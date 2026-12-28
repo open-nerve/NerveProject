@@ -3,13 +3,13 @@
 // The four layouts read the filters of the page in the route by its store type (P5b spec 2.5, re-66 H2): a cycle's page
 // reads its own preferences by the route's cycle. The router store names project A and another cycle, whose preferences
 // differ from the page's, so a layout that read the router-driven filters would show theirs.
-import { act, createElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CyclePreferences, IssueListDisplayFilters, ProjectPreferences } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
+import { button } from "@/lib/fake-dom";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -20,26 +20,10 @@ import { BaseKanBanRoot } from "./kanban/base-kanban-root";
 import { BaseListRoot } from "./list/base-list-root";
 import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days, menus and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 /** The route's cycle, whose page is shown, and the router store's, whose preferences a router-driven read would use. */
@@ -54,20 +38,9 @@ const days = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].map((node) =>
     node.getAttribute("aria-label")
   );
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.setSystemTime(new Date(2026, 11, 31, 12));
   tab.app.issue.issueCalendarView.updateCalendarFilters({
     activeMonthDate: new Date(2026, 11, 31),
@@ -174,7 +147,7 @@ it("the calendar shows the cycle page's week, weekends and card properties", asy
     "2027-01-02",
   ]);
   expect(document.querySelector(".min-h-\\[5rem\\]")).toBeNull();
-  expect(button("Dec 2026 - Jan 2027")?.disabled).toBe(true);
+  expect(button("Dec 2026 - Jan 2027").disabled).toBe(true);
   expect(document.querySelectorAll('a[data-issue-id="first"]').length).toBeGreaterThan(0);
   expect(document.body.textContent).not.toContain("A-9");
   await act(async () =>
@@ -193,16 +166,16 @@ it.each(["cycle", "project"] as const)(
     const path = shown === "cycle" ? `/api/v0/me/cycles/${C1}/preferences` : "/api/v0/me/projects/A/preferences";
     const read = await mount(<BaseCalendarRoot QuickActions={NoActions} />);
     await act(async () => read.answer(json(200, { total: 0, groups: [] })));
-    await act(async () => button("common.options")?.click());
-    expect(button("issue.calendar.week_layout")?.querySelector("svg")).not.toBeNull();
-    expect(button("issue.calendar.month_layout")?.querySelector("svg")).toBeNull();
+    await act(async () => button("common.options").click());
+    expect(button("issue.calendar.week_layout").querySelector("svg")).not.toBeNull();
+    expect(button("issue.calendar.month_layout").querySelector("svg")).toBeNull();
     await act(async () => document.querySelector<HTMLElement>('[role="switch"]')!.click());
     await until(() => writes().length === 1, "the weekends");
     const hidden = { ...page.display_filters, calendar: { layout: "week" as const, show_weekends: false } };
     expect(writes()[0]).toMatchObject({ path, body: { display_filters: hidden } });
     await act(async () => writes()[0]!.answer(json(200, { ...preferencesOf(), ...page, display_filters: hidden })));
     expect(days()).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
-    await act(async () => button("issue.calendar.month_layout")?.click());
+    await act(async () => button("issue.calendar.month_layout").click());
     await until(() => writes().length === 2, "the month");
     const month = { ...hidden, calendar: { layout: "month" as const, show_weekends: false } };
     expect(writes()[1]).toMatchObject({ path, body: { display_filters: month } });

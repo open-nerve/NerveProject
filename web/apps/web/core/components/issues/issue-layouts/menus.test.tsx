@@ -4,6 +4,7 @@ import { tab, host, renderer } from "../fake-issue-properties";
 import { act, type ComponentType } from "react";
 import { expect, it, vi } from "vitest";
 import { ModalCore, ModalTitle } from "@nerve/ui";
+import { strike } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue";
 import { WorkItemDetailQuickActions } from "./quick-action-dropdowns/issue-detail";
@@ -54,9 +55,9 @@ it("a real list row owns one menu across responsive layouts, so a context action
     (button) => button.textContent === "common.actions.open_in_new_tab"
   )!;
   await act(async () => item.focus());
-  await press(item, "Enter", true);
+  await strike(item, "Enter", { isComposing: true });
   expect(newTab).not.toHaveBeenCalled();
-  await press(item, "Enter");
+  await strike(item, "Enter");
   expect(newTab).toHaveBeenCalledTimes(1);
   expect(panel.closest("[inert]")).not.toBeNull();
   expect(panel.closest('[aria-hidden="true"]')).not.toBeNull();
@@ -66,7 +67,7 @@ it("a real list row owns one menu across responsive layouts, so a context action
   try {
     elsewhere.focus();
     await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
-    await press(document.activeElement!, "Escape");
+    await strike(document.activeElement!, "Escape");
     expect(document.activeElement).toBe(host.querySelector('a[data-issue-id="x"]'));
   } finally {
     elsewhere.remove();
@@ -74,23 +75,6 @@ it("a real list row owns one menu across responsive layouts, so a context action
 });
 const opened = () => document.querySelector<HTMLElement>('[role="menu"]:not([inert] *)');
 const trigger = () => document.querySelector<HTMLButtonElement>("[data-main-menu] > button")!;
-async function press(target: Element, key: string, composing = false) {
-  await act(async () => {
-    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, isComposing: composing });
-    target.dispatchEvent(event);
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, isComposing: composing });
-    target.dispatchEvent(up);
-    if (
-      !composing &&
-      !event.defaultPrevented &&
-      !up.defaultPrevented &&
-      (key === "Enter" || key === " ") &&
-      target instanceof HTMLButtonElement
-    )
-      target.click();
-    await vi.advanceTimersByTimeAsync(50);
-  });
-}
 async function render(Menu: ComponentType<IQuickActionProps>, modal = false) {
   const content = (
     <Menu
@@ -119,16 +103,16 @@ it.each(menus)(
     expect(document.querySelector("button button")).toBeNull();
     expect(trigger().getAttribute("aria-label")).toBe("common.options: Keyboard issue");
     await act(async () => trigger().focus());
-    await press(trigger(), "Enter");
+    await strike(trigger(), "Enter");
     expect(opened()).not.toBeNull();
-    await press(opened()!, "ArrowDown");
+    await strike(opened()!, "ArrowDown");
     expect(opened()!.getAttribute("aria-activedescendant")).toBeTruthy();
-    await press(opened()!, "Escape", true);
+    await strike(opened()!, "Escape", { isComposing: true });
     expect(opened()).not.toBeNull();
-    await press(opened()!, "Escape");
+    await strike(opened()!, "Escape");
     expect(opened()).toBeNull();
     expect(document.activeElement).toBe(trigger());
-    await press(trigger(), " ");
+    await strike(trigger(), " ");
     expect(opened()).not.toBeNull();
   }
 );
@@ -137,9 +121,9 @@ it.each(menus)(
   async (_name, Menu) => {
     await render(Menu, true);
     await act(async () => trigger().focus());
-    await press(trigger(), "Enter");
+    await strike(trigger(), "Enter");
     expect(host.closest('[aria-hidden="true"], [inert]')).not.toBeNull();
-    await press(opened()!, "Escape");
+    await strike(opened()!, "Escape");
     expect(document.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
     expect(host.closest('[aria-hidden="true"], [inert]')).not.toBeNull();
   }
@@ -158,11 +142,11 @@ it.each(menus)(
     });
     expect(panel.closest("[inert]")).toBeNull();
     expect(panel.contains(document.activeElement)).toBe(true);
-    await press(document.activeElement!, "ArrowDown");
+    await strike(document.activeElement!, "ArrowDown");
     expect(panel.contains(document.activeElement)).toBe(true);
-    await press(document.activeElement!, "Escape", true);
+    await strike(document.activeElement!, "Escape", { isComposing: true });
     expect(panel.closest("[inert]")).toBeNull();
-    await press(document.activeElement!, "Escape");
+    await strike(document.activeElement!, "Escape");
     expect(panel.closest("[inert]")).not.toBeNull();
     expect(panel.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(document.activeElement).toBe(host);
@@ -177,13 +161,13 @@ it.each(menus)(
     await render(Menu);
     const choose = async (command: string) => {
       await act(async () => trigger().focus());
-      await press(trigger(), "Enter");
+      await strike(trigger(), "Enter");
       const items = [...opened()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
       await act(async () => {
         items.find((item) => item.textContent?.endsWith(command))?.click();
         await vi.advanceTimersByTimeAsync(50);
       });
-      if (opened()) await press(opened()!, "Escape");
+      if (opened()) await strike(opened()!, "Escape");
     };
     await choose("open_in_new_tab");
     await choose("copy_link");

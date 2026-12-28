@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { watchPage, type PageWatch } from "../../fixtures/browser";
 import { unnamedControls } from "../../fixtures/names";
 import { manifestRoutes } from "../../fixtures/route-modules";
@@ -18,7 +19,7 @@ import { onboard, settingsWorld, workspaceWorld } from "../../fixtures/whole-app
 // Content-Security-Policy violation. Three layers keep the web app from third parties: the CSP (webui's csp.go, which
 // csp_test.go pins), the static keyword rules (package-license, web-absolute-urls) and this tour, which visits every
 // page of the build's route manifest (fixtures/whole-app-pages.ts's table, checked against it here), one watch for each
-// of its three page tests. The default suite runs it in Chromium, playwright.m8-pages.config.ts in each browser.
+// of its three page tests. The default suite runs it in Chromium, playwright.browsers.config.ts in each browser.
 // What the pages show comes from the API (the fixtures' calls); none of it from another origin.
 
 /** The message expectNothingElsewhere throws for page, watch and where, or "" if it throws none. */
@@ -36,12 +37,10 @@ function thrown(page: Page, watch: PageWatch, where: string): string {
  * it does; then nothing elsewhere, and no control without a name. after runs once a stop is judged, with its route.
  */
 async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, after?: (route: string) => Promise<void>) {
-  await stopsOf(tour).reduce(async (prior, stop) => {
-    await prior;
+  for (const stop of stopsOf(tour)) {
     await test.step(stop.page, async () => {
       await page.goto(addressIn(stop.address ?? stop.route, w));
-      if (stop.redirectsTo)
-        await expect(page, `${stop.page}: where it sends`).toHaveURL(addressIn(stop.redirectsTo, w));
+      if (stop.redirectsTo) await expectArrival(page, addressIn(stop.redirectsTo, w), `${stop.page}: where it sends`);
       await expect(stop.shown(page), `${stop.page}: its main area`).toBeVisible({ timeout: 30_000 });
       await stop.act?.(page, watch);
       expectNothingElsewhere(page, watch, stop.page);
@@ -50,7 +49,7 @@ async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, aft
         expect.soft(await unnamedControls(page), `${stop.page}: the controls without a name`).toEqual([]);
     });
     await after?.(stop.route);
-  }, Promise.resolve());
+  }
 }
 
 test("whole app: every page route of the build is in the tour's table", async () => {
@@ -67,9 +66,10 @@ test("whole app: every page route of the build is in the tour's table", async ()
   ).toEqual({ "routes of the build the table lacks": [], "routes of the table the build lacks": [] });
 });
 
-test("whole app (page): signed out, the sign-in page, sign-up, the API docs, a stale invitation's link and an address of no page send nothing elsewhere and meet no CSP violation; first, on the sign-in page, an inline script the CSP blocks, then a request to another origin, each fails that check", async ({
-  page,
-}) => {
+// Signed out, the sign-in page, sign-up, the API docs, a stale invitation's link and an address of no page send
+// nothing elsewhere and meet no CSP violation; first, on the sign-in page, an inline script the CSP blocks, then a
+// request to another origin, each fails that check.
+test("whole app (page): signed out, the pages send nothing elsewhere and meet no CSP violation", async ({ page }) => {
   test.setTimeout(180_000);
   // The check is live (re-123 m4), each step in a page of its own watch. One: an inline script, which script-src (only
   // 'self' and the page's own scripts' hashes) blocks, a violation without a request.
@@ -122,7 +122,10 @@ test("whole app (page): signed out, the sign-in page, sign-up, the API docs, a s
   await visit(third, await watchPage(third), "signed out", {});
 });
 
-test("whole app (page): signed in, the onboarding, a new workspace, the workspace's home, projects, work items as a list and a board, a work item with its callout's emoji picker open, cycles, modules, views, the intake, drafts, notifications, archives and her profile send nothing elsewhere and meet no CSP violation", async ({
+// Signed in, the onboarding, a new workspace, the workspace's home, projects, work items as a list and a board, a work
+// item with its callout's emoji picker open, cycles, modules, views, the intake, drafts, notifications, archives and
+// her profile send nothing elsewhere and meet no CSP violation.
+test("whole app (page): signed in, the workspace's pages send nothing elsewhere and meet no CSP violation", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -135,7 +138,10 @@ test("whole app (page): signed in, the onboarding, a new workspace, the workspac
   });
 });
 
-test("whole app (page): signed in, the workspace's settings, its members and webhooks, a webhook and its deliveries, the project's settings, members, features, states, labels and automations, and the account's settings, its tokens and its call log among them, send nothing elsewhere and meet no CSP violation", async ({
+// Signed in, the workspace's settings, its members and webhooks, a webhook and its deliveries, the project's settings,
+// members, features, states, labels and automations, and the account's settings, its tokens and its call log among
+// them, send nothing elsewhere and meet no CSP violation.
+test("whole app (page): signed in, the settings' pages send nothing elsewhere and meet no CSP violation", async ({
   api,
   signedInPage,
 }, testInfo) => {

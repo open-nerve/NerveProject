@@ -2,13 +2,15 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import type { Api } from "../fixtures/api";
-import { expectOutlinesWhole } from "../fixtures/browser";
-import { cyclePath, cycleSection, cyclesPath, dayFromToday, sectionToggle, tabKey } from "../fixtures/cycle-pages";
+import { expectOutlinesWhole, transitionsEnded } from "../fixtures/browser";
+import { cyclePath, cycleSection, cyclesPath, sectionToggle } from "../fixtures/cycle-pages";
+import { dayFromToday } from "../fixtures/days";
 import { addCondition, displayPanel } from "../fixtures/issue-filters-page";
+import { tabKey } from "../fixtures/keys";
+import { groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, moduleRow, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink } from "../fixtures/modules";
 import { cycleListWorld, openListPage, shownItems } from "../fixtures/planning-list-pages";
-import { transitionsEnded } from "../fixtures/settings-pages";
 import { expect, test } from "../fixtures/test";
 
 // G19's acceptance check of the focus outlines on the cycle and the module pages (M6 P8 spec 2.5, 2.11; M3 handoff 3;
@@ -92,13 +94,13 @@ async function workItemControls(page: Page, key: string, item: string, filter: s
     key,
     chip.getByRole("button", { name: filter, exact: true }),
     chip.getByRole("button", { name: value, exact: true }),
-    chip.getByRole("button", { name: "Remove filter", exact: true })
+    removeFilterButtons(chip)
   );
-  await chip.getByRole("button", { name: "Remove filter", exact: true }).click();
+  await removeFilterButtons(chip).click();
   await expect(chip).toHaveCount(0);
 
   // The display's grouping by group, within its panel.
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(await displayPanel(page));
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   await expectOutlinesWhole(page, key, groupBy.locator("../..").getByRole("button", { name: group, exact: true }));
   await page.keyboard.press("Escape");
@@ -141,7 +143,10 @@ async function smallScreenControls(page: Page, key: string, item: string) {
   await atWidth(page, false);
 }
 
-test("G19 (acceptance): Web's cycles list, wide and at 390 x 844: its search, filters and Add cycle, the breadcrumbs' Cycles, the card of Sprint in progress with its section, its menu, its link, its details and its tab, and the sections with Next's link and menu show their focus outlines whole", async ({
+// Web's cycles list, wide and at 390 x 844: its search, filters and Add cycle, the breadcrumbs' Cycles, the card of
+// Sprint in progress with its section, its menu, its link, its details and its tab, and the sections with Next's link
+// and menu show their focus outlines whole.
+test("G19 (acceptance): the focus outlines of the cycles list are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,
@@ -187,7 +192,9 @@ test("G19 (acceptance): Web's cycles list, wide and at 390 x 844: its search, fi
   await expectOutlinesWhole(page, key, crumb(page, "Cycles"), sectionToggle(page, "Upcoming cycle"), nextLink.first());
 });
 
-test("G19 (acceptance): Sprint's page, wide and at 390 x 844, and Next's, empty: its breadcrumbs, header, group, rows, filter, grouping, sidebar and small screen's row show their focus outlines whole, and so does the empty page's Add existing work item", async ({
+// Sprint's page, wide and at 390 x 844, and Next's, empty: its breadcrumbs, header, group, rows, filter, grouping,
+// sidebar and small screen's row show their focus outlines whole, and so does the empty page's Add existing work item.
+test("G19 (acceptance): the focus outlines of a cycle's page are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,
@@ -209,7 +216,10 @@ test("G19 (acceptance): Sprint's page, wide and at 390 x 844, and Next's, empty:
   await expectOutlinesWhole(page, key, button(page, "Add existing work item"));
 });
 
-test("G19 (acceptance): Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link and days, the breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab, and its small screen's row show their focus outlines whole, and so does the empty page's Add existing work item", async ({
+// Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link and days, the
+// breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab,
+// and its small screen's row show their focus outlines whole, and so does the empty page's Add existing work item.
+test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, unstable_serialize } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -45,9 +45,7 @@ const fixture = vi.hoisted(() => {
   };
 });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({
@@ -91,11 +89,9 @@ function Read() {
   return null;
 }
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let cache: Map<string, unknown>;
 beforeEach(() => {
   vi.useFakeTimers();
-  toasts.length = 0;
   fixture.roles = new Set(["p-web"]);
   fixture.reads = [];
   fixture.labelReads = [];
@@ -105,26 +101,16 @@ beforeEach(() => {
   detail.peekIssue = undefined;
   detail.setPeekIssue = (peek) => (detail.peekIssue = peek);
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 const render = () =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <NotificationPageStateProvider>
-          <Read />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <NotificationPageStateProvider>
+        <Read />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
 const select = (selection: NotificationSelection) => act(async () => held.state?.select(selection));
 /** The peek's stand-in, inside the preview's region. */
@@ -143,7 +129,6 @@ async function projectRead(id: string) {
   await act(async () => until(() => fixture.reads.some((read) => read.id === id), "the project's read"));
   return fixture.reads.find((read) => read.id === id)!;
 }
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
 
 const one: NotificationSelection = { notificationId: "n-one", issueId: "i-web-1", projectId: "p-web" };
 const two: NotificationSelection = { notificationId: "n-two", issueId: "i-web-2", projectId: "p-web" };
@@ -172,7 +157,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(peek()?.dataset.embed).toBe("true");
     expect(fixture.detail.peekIssue).toEqual(peekOf(one));
     expect(emptyState()).toBeNull();
-    await settled();
+    await settle();
     expect(fixture.reads).toEqual([]);
   });
 
@@ -193,7 +178,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(fixture.detail.peekIssue).toBeUndefined();
     fixture.roles.add("p-old");
     read.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(placeholder()).toBeNull();
     expect(peek()?.getAttribute("aria-label")).toBe(scopeOf(archived));
     expect(fixture.detail.peekIssue).toEqual(peekOf(archived));
@@ -203,7 +188,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).reject(refusal(404, "project.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.project_not_found" }]);
     expect(held.state?.selected).toBeUndefined();
     expect(emptyState()).not.toBeNull();
@@ -214,7 +199,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).reject(refusal(503, "service.unavailable"));
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(held.state?.selected).toBeUndefined();
 
@@ -225,7 +210,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(placeholder()?.textContent).toContain("common.loading");
     fixture.roles.add("p-old");
     fixture.reads[1]?.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(held.state?.selected).toEqual(archived);
     expect(peek()?.getAttribute("aria-label")).toBe(scopeOf(archived));
@@ -237,21 +222,21 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     const read = await projectRead("p-old");
-    await settled();
+    await settle();
     expect(fixture.labelReads).toEqual([]);
     fixture.roles.add("p-old");
     read.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(fixture.labelReads).toEqual(["p-old"]);
     // the key the project's pages read them by (use-project-fetch.ts), the session's login in it
-    expect(cache.has(unstable_serialize(["PROJECT_LABELS", "one", "p-old"]))).toBe(true);
+    expect(cache.has(unstable_serialize(["PROJECT_LABELS", "x", "p-old"]))).toBe(true);
   });
 
   it("clears the selection and says why once nerve gives the project but no role in it (one the caller has left)", async () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).resolve({ id: "p-old", member_role: null });
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
     expect(held.state?.selected).toBeUndefined();
     expect(emptyState()).not.toBeNull();
@@ -262,7 +247,7 @@ describe("NotificationsRoot, the preview", () => {
     const intake: NotificationSelection = { notificationId: "n-intake", issueId: "i-web-9", projectId: "p-web" };
     fixture.intakes.set("i-web-9", { status: "pending", snoozed_till: null, duplicate_to_id: null });
     await select(intake);
-    await settled();
+    await settle();
     expect(host.querySelector("[data-triage]")).not.toBeNull();
     expect(peek()).toBeNull();
   });
@@ -279,7 +264,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(one);
     expect(fixture.detail.peekIssue).toEqual(peekOf(one));
-    await act(async () => root.render(null));
+    await draw(null);
     expect(fixture.detail.peekIssue).toBeUndefined();
   });
 });

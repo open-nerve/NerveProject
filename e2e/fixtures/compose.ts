@@ -28,6 +28,7 @@ import {
 import type { Database } from "./db";
 import { pickHostPort } from "./host-port";
 import { readmeSteps } from "./readme";
+import { storyContext } from "./story-context";
 
 // nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its own
 // (M8 P7b spec §2.6, R4, R13), and backed up and restored as its 备份与恢复 says for the example compose (§2.10, R14). The
@@ -162,7 +163,26 @@ async function backUp(project: ComposeProject, key: string, port: number, info: 
   return { dir, members, project: project.name, key, port };
 }
 
+/** Makes the account of email on an installation, by README's users create. */
+export async function createAccount(project: Pick<ComposeProject, "compose">, email: string): Promise<void> {
+  await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
+}
+
+/** Makes n accounts on an installation (createAccount), and gives their addresses. */
+export async function createAccounts(
+  project: Pick<ComposeProject, "compose">,
+  info: TestInfo,
+  label: string,
+  n: number
+): Promise<string[]> {
+  const emails = Array.from({ length: n }, (_, k) => emailFor(info, `${label}-${k + 1}`));
+  // compose runs one users create at a time, as a person would
+  for (const email of emails) await createAccount(project, email);
+  return emails;
+}
+
 export const composeTest = base.extend<{ installed: Installed; restore: (backup: Backup) => Promise<Restored> }>({
+  context: storyContext,
   installed: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, info) => {
@@ -188,7 +208,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
         up = true;
         await project.compose(["up", "-d", "--wait", "--wait-timeout", "180"], undefined, 200_000);
         const email = emailFor(info, "owner");
-        await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
+        await createAccount(project, email);
         // README step 6: the three checks after the install, as README writes them, on the test's port
         expect((await project.shell(lines.locale)).trim(), `README's check: ${lines.locale}`).toBe(
           `${locale}|${locale}`

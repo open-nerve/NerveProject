@@ -1,5 +1,6 @@
 import { addProjectMembers, createProject, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { storedCount } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileStory } from "../../fixtures/file-story";
 import { fileWorld } from "../../fixtures/file-world";
@@ -62,27 +63,24 @@ fileStory(
     expect(await draftRead(api, w.owner.token, w.draft.id)).toMatchObject({ status: 200, draft: { payload } });
     // A->B->A exercises both UUID directions regardless of their creation order.
     for (const project of [second.id, w.project.id, null, w.project.id]) {
-      // eslint-disable-next-line no-await-in-loop -- Each move depends on the preceding persisted scope.
+      // Each move depends on the preceding persisted scope.
       expect(await draftUpdated(api, w.owner.token, w.draft.id, { project_id: project })).toMatchObject({
         status: 200,
       });
-      // eslint-disable-next-line no-await-in-loop
       const rows = await assetRows(db, ids);
       for (const row of rows)
         expect(row).toMatchObject({ draft_issue_id: w.draft.id, project_id: project, issue_id: null });
     }
     const before = await assetRows(db, ids);
     const draftBefore = await draftRead(api, w.owner.token, w.draft.id);
-    const issueCount = await db.query("SELECT count(*)::int AS n FROM issues WHERE project_id=$1", [w.project.id]);
+    const issueCount = await storedCount(db, "issues", { project_id: w.project.id });
     expect(await draftPublished(api, w.owner.token, w.draft.id)).toMatchObject({
       status: 409,
       code: "asset.not_uploaded",
     });
     expect(await assetRows(db, ids)).toEqual(before);
     expect(await draftRead(api, w.owner.token, w.draft.id)).toEqual(draftBefore);
-    expect(await db.query("SELECT count(*)::int AS n FROM issues WHERE project_id=$1", [w.project.id])).toEqual(
-      issueCount
-    );
+    expect(await storedCount(db, "issues", { project_id: w.project.id })).toBe(issueCount);
     await uploadFile(pending.upload, Buffer.from("later"), uploadStatus);
     await completeFile(api, w.owner.token, pending.asset.id);
     const origins = await assetRows(db, ids);
@@ -110,7 +108,6 @@ fileStory(
     }
     const publicIds = [history.id, current.id, attachment.id, pending.asset.id];
     for (const id of publicIds) {
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.other.token, id)).toEqual(
         id === attachment.id ? bytes : id === pending.asset.id ? Buffer.from("later") : filePixel
       );
@@ -135,8 +132,6 @@ fileStory(
     expect(await draftPublished(api, w.owner.token, w.draft.id)).toMatchObject({ status: 404 });
     expect(await draftRead(api, w.owner.token, w.draft.id)).toMatchObject({ status: 404 });
     expect(await assetRows(db, ids)).toEqual(migrated);
-    expect(await db.query("SELECT count(*)::int AS n FROM issues WHERE project_id=$1", [w.project.id])).toEqual([
-      { n: issueCount[0]!.n + 1 },
-    ]);
+    expect(await storedCount(db, "issues", { project_id: w.project.id })).toBe(issueCount + 1);
   }
 );

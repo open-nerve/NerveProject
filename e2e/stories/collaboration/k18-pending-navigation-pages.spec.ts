@@ -1,8 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { addressIs } from "../../fixtures/addresses";
+import { storedRows } from "../../fixtures/assert/stored";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import {
   detailReads,
@@ -13,11 +14,13 @@ import {
   shownRows,
   submitNamed,
 } from "../../fixtures/intake-pages";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { holdRouteModule } from "../../fixtures/route-modules";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
-import { settled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 P5 spec §2.11's "pages", §2.14 item 4; the controller's ruling of 2026-12-10 on re-115
 // m4 ②): a late answer does not take the place of the user's navigation, on the real app (HydratedRouter, its routes'
@@ -61,7 +64,11 @@ async function expectEnded(page: Page, watch: PageWatch, failures: string[] = []
   await expectQuietConsole(page, watch, { errors });
 }
 
-test("K18 (page): alice's link pending, its route's module held: the intake's list answered meanwhile selects no first row, and she lands on Web's work items, one entry more in her history, never at an intake address with inboxIssueId; Back returns to the intake as she left it. On a webhook's page, her link to Members pending, the webhook deleted meanwhile says nothing and moves nothing; she lands on Members, one entry more, never at the webhooks' list", async ({
+// Alice's link pending, its route's module held: the intake's list answered meanwhile selects no first row, and she
+// lands on Web's work items, one entry more in her history, never at an intake address with inboxIssueId; Back returns
+// to the intake as she left it. On a webhook's page, her link to Members pending, the webhook deleted meanwhile says
+// nothing and moves nothing; she lands on Members, one entry more, never at the webhooks' list.
+test("K18 (page): a link pending, its module held, does not land after another move", async ({
   api,
   db,
   signedInPage,
@@ -86,8 +93,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   const releaseList = await holdAnswer(page, "GET", `/api/v0/projects/${web.id}/intake-issues`);
   const issuesModule = await holdRouteModule(page, ":workspaceSlug/projects/:projectId/issues");
   await page.goto(intake);
-  const workItems = page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
+  const workItems = mainSidebar(page)
     .getByRole("link", { name: "Work items", exact: true })
     .and(page.locator(`a[href="${issues}"]`));
   await expect(workItems).toBeVisible();
@@ -99,7 +105,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   await releaseList();
   await expect.poll(() => shownRows(page)).toEqual([a2, a1].map(rowName));
   issuesModule.release();
-  await expect.soft(page, "the intake part: she lands").toHaveURL(issues);
+  await expect.soft(page, "the intake part: she lands").toHaveURL(addressIs(issues));
   const landed = [...addresses];
   expect.soft(shownAddress(page), "the intake part: the address is Web's work items").toBe(issues);
   expect.soft((await historyLength(page)) - before, "the intake part: one entry more, hers").toBe(1);
@@ -118,11 +124,13 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   expect.soft(left.includes("inboxIssueId="), "the intake she left: nothing selected").toBe(false);
   // Back on the intake, its first row selected; its detail's reads all sent and answered before the next load, which
   // would cancel those still out.
-  await expect.soft(page, "back on the intake: its first row selected").toHaveURL(new RegExp(`inboxIssueId=${a2.id}`));
+  await expect
+    .soft(page, "back on the intake: its first row selected")
+    .toHaveURL(addressIs(new RegExp(`inboxIssueId=${a2.id}`)));
   await expect
     .poll(() => readsOf(recorded().requests, a2.id), { message: "A2's detail read" })
     .toEqual(detailReads(a2.id));
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // The webhook's page; the settings' Members pressed, its module held: pending. Deleted meanwhile, by its dialog.
   const membersModule = await holdRouteModule(page, ":workspaceSlug/settings/members");
@@ -136,18 +144,16 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   await del.click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Delete this webhook?");
-  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${hook.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${hook.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
-  const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [hook.id]);
+  const [stamped] = await storedRows(db, "webhooks", { id: hook.id }, "deleted");
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });
   expect
     .soft(await shownWithin(toast(page, "The webhook is deleted.")), "the webhook part: said meanwhile")
     .toBe(false);
   expect.soft(shownAddress(page), "the webhook part: the address meanwhile, the webhook's").toBe(detail);
   membersModule.release();
-  await expect.soft(page, "the webhook part: she lands").toHaveURL(members);
+  await expect.soft(page, "the webhook part: she lands").toHaveURL(addressIs(members));
   const landedMembers = addresses.slice(sinceDetail);
   expect.soft(shownAddress(page), "the webhook part: the address is Members").toBe(members);
   expect.soft((await historyLength(page)) - from, "the webhook part: one entry more, hers").toBe(1);

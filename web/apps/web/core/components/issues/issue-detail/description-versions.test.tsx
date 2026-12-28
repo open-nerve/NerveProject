@@ -1,27 +1,18 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { descriptionVersionOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { descriptionVersionOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { IssueDescriptionVersions } from "./description-versions";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/core/description-versions", () => ({
   DescriptionVersionsRoot: (props: ComponentProps<typeof DescriptionVersionsRoot>) => {
@@ -31,28 +22,20 @@ vi.mock("@/components/core/description-versions", () => ({
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ComponentProps<typeof DescriptionVersionsRoot>;
-let renderer: Root;
-let container: HTMLElement;
 let cache: Cache<unknown>;
 const editor = { current: { setEditorValue: vi.fn() } };
 const route = "/api/v0/issues/x/description-versions";
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   cache = new Map();
   editor.current.setEditorValue.mockClear();
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
   await loadCore();
   tab.nerve.calls.length = 0;
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function loadCore() {
   const sent = await requestedIssue(tab.nerve, () => tab.app.issue.issueDetail.issue.fetchIssueCore("ws", "A", "x"), [
@@ -63,20 +46,17 @@ async function loadCore() {
   await sent.promise;
 }
 const render = (disabled = false) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => cache }}>
-          <IssueDescriptionVersions
-            workspaceSlug="ws"
-            projectId="A"
-            issueId="x"
-            restoreDescription={async (confirm) => editor.current.setEditorValue(await confirm(), false)}
-            isRestoreDisabled={disabled}
-          />
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache }}>
+      <IssueDescriptionVersions
+        workspaceSlug="ws"
+        projectId="A"
+        issueId="x"
+        restoreDescription={async (confirm) => editor.current.setEditorValue(await confirm(), false)}
+        isRestoreDisabled={disabled}
+      />
+    </SWRConfig>,
+    tab.app
   );
 async function loaded(disabled = false) {
   await render(disabled);
@@ -120,7 +100,7 @@ it.each([
   toasts.length = 0;
   await loaded();
   const sent = await requestedIssue(tab.nerve, () => view.handleRestore("selected"), ["PATCH", "/api/v0/issues/x"]);
-  if (leave) await act(async () => renderer.render(null));
+  if (leave) await draw(null);
   await act(async () => sent.call.answer(problem(503, "server_busy")));
   await expect(sent.promise).rejects.toMatchObject({ status: 503 });
   expect(toasts).toEqual(said);
@@ -135,7 +115,7 @@ it("guest pages send no version HTTP", async () => {
   tab.nerve.calls.length = 0;
   await render();
   expect(tab.nerve.calls).toHaveLength(0);
-  expect(container.querySelector("[data-versions]")).toBeNull();
+  expect(host.querySelector("[data-versions]")).toBeNull();
 });
 it("a permission ABA changes the SWR key and requires a fresh list", async () => {
   await loaded();
@@ -147,9 +127,9 @@ it("a permission ABA changes the SWR key and requires a fresh list", async () =>
   });
   await act(async () => until(() => tab.nerve.to(route).length === 2, "fresh version list"));
   expect(view.scopeKey).not.toBe(first);
-  expect(container.textContent).not.toContain("v");
+  expect(host.textContent).not.toContain("v");
   await act(async () =>
     tab.nerve.to(route)[1]!.answer(json(200, { data: [descriptionVersionOf("fresh")], next_cursor: null }))
   );
-  expect(container.textContent).toBe("fresh");
+  expect(host.textContent).toBe("fresh");
 });

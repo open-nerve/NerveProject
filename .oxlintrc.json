@@ -207,6 +207,13 @@
       }
     },
     {
+      "files": ["e2e/**"],
+      "rules": {
+        "no-await-in-loop": "off",
+        "no-shadow": ["error", { "ignoreOnInitialization": true }]
+      }
+    },
+    {
       "files": [
         "web/apps/web/core/components/core/description-versions/root.tsx",
         "web/apps/web/core/components/core/modals/existing-issues-list-modal.tsx",

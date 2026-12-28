@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, use, type ComponentProps, type ComponentType } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -16,10 +15,12 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateCompact } from "@nerve/propel/empty-state";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, intakeIssueOf, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { IntakeContentRoot } from "./content";
 import type { IntakeLanding } from "./landing";
@@ -50,17 +51,10 @@ const held = vi.hoisted(() => ({
   /** The navigation state each drawing of the intake page read (useNavigation), for (d)'s record. */
   drawn: [] as string[],
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p data-empty-state>{props.title}</p>,
 }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("./content", () => ({
   IntakeContentRoot: (props: ComponentProps<typeof IntakeContentRoot>) => {
     held.leave = props.selection.leave;
@@ -105,9 +99,8 @@ const CONFIGS = [
 ];
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   Object.assign(held, { where: undefined, leave: undefined, drawing: undefined, module: undefined, drawn: [] });
@@ -117,17 +110,12 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A promise the test resolves when it says. */
@@ -161,33 +149,31 @@ async function render(dataStrategy: DataStrategyFunction | undefined, more = "")
     { dataStrategy }
   );
   router = made;
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <RouterProvider router={made} />
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <RouterProvider router={made} />
+    </SWRConfig>,
+    tab.app
   );
 }
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
   return tab.nerve.to(listPath("p-web"))[before]!;
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   await act(async () => call.answer(json(200, page)));
-  await settled();
+  await settle();
 }
 /** The user's link to the cycles page, whose module the router loads until the test gives it: never awaited. */
 async function linkPending() {
   const module = deferred<{ Component: ComponentType }>();
   held.module = module.promise;
   await act(async () => void held.navigate(CYCLES));
-  await settled();
+  await settle();
   expect([router!.state.navigation.state, router!.state.navigation.location?.pathname]).toEqual(["loading", CYCLES]);
   return async () => {
     await act(async () => module.resolve({ Component: Elsewhere }));
-    await settled();
+    await settle();
   };
 }
 /** The window's address, its path and its query. */
@@ -224,7 +210,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
     const entries = window.history.length;
     const release = await linkPending();
     await act(async () => leave("i-One", "i-Two"));
-    await settled();
+    await settle();
     expect
       .soft([address(), window.history.length, routerAt(), router!.state.navigation.state])
       .toEqual([`${OPEN}&inboxIssueId=i-One`, entries, `${OPEN}&inboxIssueId=i-One`, "loading"]);
@@ -254,7 +240,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
       // jsdom goes Back in a task of its own
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     expect.soft([address(), routerAt(), held.where]).toEqual([WORK_ITEMS, WORK_ITEMS, { path: OPEN, type: "POP" }]);
     const back = { drawn: held.drawn.slice(before), notified: [...notified] };
     await answer(read, pageOf([one, two]));
@@ -265,7 +251,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
       window.history.forward();
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     await annotate(JSON.stringify({ back, forward: { drawn: held.drawn.slice(answered), notified: [...notified] } }));
     expect([address(), held.where]).toEqual([
       `${OPEN}&inboxIssueId=i-One`,
@@ -288,7 +274,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
     await answer(await listRead(0), pageOf([one, two]));
     const entries = window.history.length;
     await act(async () => held.leave!("i-One", "i-Two"));
-    await settled();
+    await settle();
     expect([address(), window.history.length, held.where]).toEqual([
       `${OPEN}&inboxIssueId=i-Two`,
       entries,

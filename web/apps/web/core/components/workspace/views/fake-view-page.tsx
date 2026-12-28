@@ -7,7 +7,6 @@
 import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig, type Cache } from "swr";
-import { vi } from "vitest";
 import type { Issue, View, WorkspaceRole } from "@nerve/api-client";
 import { Where } from "@/components/common/fake-quick-actions";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -23,14 +22,6 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 /** A tab at workspace ws whose caller has role there (a member's unless given), with its projects A and B. */
 export async function workspaceViewPageTab(role: WorkspaceRole = 15) {
   const tab = await issueSelectionTab();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   const workspace = workspaceOf("ws", { role });
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [workspace]);
   const b = projectOf("B", workspace.id, { id: "B", member_role: 5 });

@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   cycleJoined,
   cycleLeft,
@@ -7,12 +8,17 @@ import {
   lastWrite,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
+import { dayFromToday } from "../../fixtures/days";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { bodiesSent, cycleListWorld, rowOptions, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, expectListBesideButton, moveWithinApp, transitionsEnded } from "../../fixtures/settings-pages";
+import { saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { expectListBesideButton } from "../../fixtures/menus";
+import { cycleListWorld, rowOptions, shownItems } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // G4's page version (M6 P7a spec 2.4–2.6, 2.11, R2, R4, R5, R14; M2 handoff 5(a), M3 handoff 3): a work item's cycle
@@ -22,7 +28,12 @@ import { expect, test } from "../../fixtures/test";
 // starts in that cycle, the form's pick winning over the page. The API version is g4-issue-cycle.spec.ts; both assert
 // the same rows. The world is made through the API, nerve's answers read back through the database.
 
-test("G4 (page): on Fix the login's page its cycle, opened by the keyboard beside its button with its search focused, offers No cycle, Next and Now, in nerve's order, neither Done, ended, nor Old, archived; typed Now picks it in one change, Next moves it there and No cycle takes it out, each one change of its cycle alone, and Escape gives the button the focus back; Web's list names Legacy's cycle Old, archived, Web's archive read once; Now's page's new work item starts in Now, is moved to Next in the dialog and is created in Next alone, off Now's list", async ({
+// On Fix the login's page its cycle, opened by the keyboard beside its button with its search focused, offers No
+// cycle, Next and Now, in nerve's order, neither Done, ended, nor Old, archived; typed Now picks it in one change,
+// Next moves it there and No cycle takes it out, each one change of its cycle alone, and Escape gives the button the
+// focus back; Web's list names Legacy's cycle Old, archived, Web's archive read once; Now's page's new work item
+// starts in Now, is moved to Next in the dialog and is created in Next alone, off Now's list.
+test("G4 (page): mem changes a work item's cycle on its page and on Web's list", async ({
   api,
   browserName,
   db,
@@ -91,8 +102,7 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
 
   // Web's list: Legacy's row names its cycle Old, captioned archived, once Web's archive is read, once. A row's control
   // is named by its value, its caption and its row, each a box of its own, which the name parts by a space as well.
-  await moveWithinApp(page, w.projectPath);
-  await expect(page.getByRole("button", { name: /^Cycle: Old ?, Archived ?, Legacy$/ })).toBeVisible();
+  await moveWithinApp(page, w.projectPath, page.getByRole("button", { name: /^Cycle: Old ?, Archived ?, Legacy$/ }));
   expect(
     requests().requests.filter((request) => request === `GET /api/v0/projects/${w.web.id}/cycles?archived=true`),
     "the reads of Web's archive of cycles"
@@ -100,24 +110,21 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
 
   // Now's page's new work item: its dialog's cycle starts as Now; opened there, it offers the same cycles, and Next
   // picked is what the one creation sends; the work item is not Now's, and nerve has it in Next.
-  await moveWithinApp(page, w.path(now.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
+  await moveWithinApp(page, w.path(now.id), () => expect.poll(() => shownItems(page)).toEqual(["Plan"]));
   const created = `/api/v0/projects/${w.web.id}/issues`;
   const creations = await bodiesSent(page, browserName, "POST", created);
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
+  await addIssueButton(page).click();
   const form = modalDialog(page);
   // the dialog's list opens beside its button once the dialog has come in, its description's editor above the fields
-  await expect(form.locator('[contenteditable="true"]')).toBeVisible();
+  await expect(editable(form)).toBeVisible();
   await transitionsEnded(form);
   await form.getByRole("button", { name: "Cycle: Now", exact: true }).click();
   await expectListBesideButton(page, form.getByRole("button", { name: "Cycle: Now", exact: true }));
   await expect(options).toHaveText(["No cycle", "Next", "Now"]);
   await page.getByRole("option", { name: "Next", exact: true }).click();
   await expect(form.getByRole("button", { name: "Cycle: Next", exact: true })).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made on Now's page");
-  const answer = await answerTo(page, "POST", created, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
-  );
+  await titleField(form).fill("Made on Now's page");
+  const answer = await answerTo(page, "POST", created, () => saveButton(form).click());
   expect(answer.status()).toBe(201);
   const made = (await answer.json()) as { id: string };
   await expect(form).toHaveCount(0);

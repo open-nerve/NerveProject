@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationUnreadCount } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { countOf } from "@/store/notification/fake-notifications";
 import { NotificationPageStateProvider, useNotificationPageState } from "../page-state";
 import { NotificationTabs } from "./tabs";
@@ -26,28 +26,17 @@ function Read() {
   return <p>the list</p>;
 }
 
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   held.count = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const render = () =>
-  act(async () =>
-    root.render(
-      <NotificationPageStateProvider>
-        <NotificationTabs>
-          <Read />
-        </NotificationTabs>
-      </NotificationPageStateProvider>
-    )
+  draw(
+    <NotificationPageStateProvider>
+      <NotificationTabs>
+        <Read />
+      </NotificationTabs>
+    </NotificationPageStateProvider>
   );
 const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
 const names = () => tabs().map((tab) => tab.getAttribute("aria-label") ?? tab.textContent);

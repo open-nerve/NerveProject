@@ -319,3 +319,12 @@ export async function countIdentity(db: Database): Promise<IdentityCounts> {
 export async function expectNothingAdded(db: Database, before: IdentityCounts): Promise<void> {
   expect(await countIdentity(db)).toEqual(before);
 }
+
+/** The theme that the account of email chose. */
+export function themeOf(db: Database, email: string) {
+  return db.query("SELECT p.theme FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.email=$1", [email]);
+}
+
+/** The accounts nerve keeps whose address is email, in any case (none of its users is deleted here). */
+export const accountsOf = (db: Database, email: string) =>
+  db.query<{ email: string }>("SELECT email FROM users WHERE lower(email) = lower($1)", [email]);

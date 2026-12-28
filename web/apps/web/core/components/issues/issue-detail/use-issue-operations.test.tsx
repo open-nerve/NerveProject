@@ -3,18 +3,15 @@
 // M6 P7a spec 2.2, R3: the detail's operations send a change of the work item's modules as additions and removals,
 // applied in the work item's turn to the set it then holds, as the write unit's command does.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, takeDown } from "@/lib/fake-dom";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { TIssueOperations } from "./use-issue-operations";
 import { useIssueOperations } from "./use-issue-operations";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "operations" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 
 const MA = "m-alpha";
 const MB = "m-beta";
@@ -26,8 +23,6 @@ const answerOf = (module_ids: string[], updated_at: string): IssueDetail => ({
   updated_at,
 });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let operations: TIssueOperations | undefined;
 function Host() {
   operations = useIssueOperations("ws", "A", "x");
@@ -35,24 +30,18 @@ function Host() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(answerOf([MA, MG], "2026-10-29T00:00:00Z"), tab.app.issue.captureRead());
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   operations = undefined;
-  vi.useRealTimers();
 });
 
 it("adds and removes modules in the work item's turn", async () => {
   const { nerve } = tab;
-  await act(async () => renderer.render(<Host />));
+  await draw(<Host />, tab.app);
   const first = track(operations!.update("ws", "A", "x", { modules: { add: [MB] } }));
   await act(async () => until(() => nerve.calls.length === 1, "the first change"));
   expect(nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/issues/x" });

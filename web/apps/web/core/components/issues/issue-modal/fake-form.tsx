@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, useState, type ComponentProps, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import type React from "react";
 import { useFormContext } from "react-hook-form";
 import { SWRConfig } from "swr";
@@ -9,44 +8,34 @@ import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
 import type { ModalCore, ModalTitle } from "@nerve/ui";
 import { EIssuesStoreType } from "@nerve/types";
-import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
+import { host, root, takeDown } from "@/lib/fake-dom";
+import { issueDetailOf, draftOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json } from "@/lib/auth/fake-nerve";
 import { translate } from "@/lib/fake-i18n";
-import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueFormRoot, type IssueFormProps } from "./form";
 import { issueModalUse, type IssueModalMode } from "./mode";
 import type { IssueFormData, IssueFormValues } from "./types";
+import type { IssueActions } from "@/hooks/use-issues-actions";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "form-login" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "form-login" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The project selector stays real; its decorative logo's browser font polling does not belong to jsdom's form owner.
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "A" }) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["A"] }),
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/workspace-draft", () => ({ useWorkspaceDraftIssues: () => tab.app.issue.workspaceDraftIssues }));
 vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
   useUserPermissions: () => tab.app.user.permission,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssueAsGiven: create, updateIssue: formUI.updates ? update : undefined }),
+  useIssuesActions: (): Partial<Record<keyof IssueActions, unknown>> => ({
+    createIssueAsGiven: create,
+    updateIssue: formUI.updates ? update : undefined,
+  }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
@@ -89,8 +78,6 @@ export const formUI: { realDialogs: boolean; updates: boolean; extra?: Component
   /** Whether the list the form is opened from has an action that changes a work item. */
   updates: true,
 };
-export let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 export const close: Mock<() => void> = vi.fn();
 export const confirmed: Mock<() => Promise<void>> = vi.fn();
 export const create =
@@ -106,52 +93,31 @@ const update =
   >();
 export const original = () => ({ ...issueDetailOf("x"), name: "Existing", description_html: "<p>Original</p>" });
 export const writes = () => tab.nerve.calls.filter((call) => call.method !== "GET");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name)!;
 export const dirty = () => host.querySelector("[data-form-dirty]")?.textContent;
 export const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-export const click = (name: string) => act(async () => button(name).click());
 export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean } = {}) {
   beforeEach(async () => {
     formUI.realDialogs = realDialogs;
     formUI.updates = true;
     formUI.extra = undefined;
     vi.useFakeTimers();
-    if (realDialogs) vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      }
-    );
     tab = await issueStoreTab();
     tab.app.issue.issues.acceptRead(original(), tab.app.issue.captureRead());
     tab.nerve.calls.length = 0;
     if (realDialogs) vi.useRealTimers();
     close.mockReset();
     confirmed.mockReset();
-    toasts.length = 0;
     create
       .mockReset()
       .mockImplementation((project, body) => tab.app.issue.projectIssues.createIssue("ws", project, body));
     update
       .mockReset()
       .mockImplementation((project, id, body) => tab.app.issue.projectIssues.updateIssue("ws", project, id, body));
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
   });
   afterEach(async () => {
-    await act(async () => root?.unmount());
-    host?.remove();
+    await takeDown();
     tab?.app.dispose();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
   });
 }
 function DialogHost() {
@@ -233,13 +199,6 @@ function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
 }
 export const mountForm = (overrides: Partial<IssueFormProps> = {}) =>
   act(async () => root.render(withStore(<Form overrides={overrides} />)));
-export const type = (selector: string, value: string) =>
-  act(async () => {
-    const input = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
-    const proto = input.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 export function recordFocus() {
   const values: { tag: string; invalid: string | null; description: string }[] = [];
   host.addEventListener("focusin", (event) => {

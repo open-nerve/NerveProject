@@ -4,7 +4,7 @@
  */
 
 import { runInAction } from "mobx";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TProjectFilters } from "@nerve/types";
 import { projectTab } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -17,9 +17,6 @@ const beta = workspaceOf("beta");
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("ProjectFilterStore", () => {

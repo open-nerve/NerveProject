@@ -10,11 +10,9 @@ import {
   issueDetailOf,
   issueLinkOf,
   issueReactionOf,
-  issueStoreTab,
   requestedIssue,
 } from "../fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueStoreTab } from "../fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const kinds = ["core", "link", "comment", "commentReaction", "issueReaction", "relation", "subIssues"] as const;
 type Kind = (typeof kinds)[number];
@@ -117,7 +115,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each(kinds)("confirmed %s refreshes both opened collections using their last request cursors", async (kind) => {
   replies(kind);

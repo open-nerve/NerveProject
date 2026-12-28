@@ -1,8 +1,10 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createProject, createWorkspace, readProjectPreferences, slugFor } from "../../fixtures/api";
 import { createdFor, expectIssueCreated, expectIssuePage, madeBy } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
 import { createIssue, issueCreated, listIssues, updateIssue } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { listGroup } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -10,12 +12,10 @@ import {
   issueListProject,
   saveListPreferences,
   openIssueList,
-  listGroup,
   expectListOrder,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
 import { recordFocuses } from "../../fixtures/browser";
-import { sentHeld } from "../../fixtures/settings-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 
 test("I7 (API): quick-add uses ordinary creation in the chosen state, after that state's greatest position plus 10000; blank names are refused", async ({
@@ -86,7 +86,7 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, [first.id, last.id]);
   await todo.getByRole("button", { name: "New work item", exact: true }).click();
-  const name = todo.getByRole("textbox", { name: "Work item title" });
+  const name = issueTitle(todo);
   await expect(name).toBeFocused();
   const focuses = await recordFocuses(page);
   await name.fill("   ");
@@ -101,7 +101,6 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   ).toBe(false);
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toHaveAccessibleDescription("Work item title is required.");
-  await c12Evidence(page, "B05", "required-name");
   await expect(name).toBeFocused();
   const refused = (await focuses()).filter((focus) => focus.invalid === "true");
   expect(refused.at(-1)?.description).toBe("Work item title is required.");
@@ -125,7 +124,6 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   await name.fill("  Quick add  ");
   await name.press("Enter");
   await expect(name).toHaveAccessibleDescription("Too short");
-  await c12Evidence(page, "B05", "refused-name");
   await expect(name).toHaveValue("  Quick add  ");
   await expect(name).toBeFocused();
   const attempts = () => watch.apiRequests.filter((request) => request === `POST ${post}`).length;
@@ -136,7 +134,6 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   await expect(name).toHaveValue("  Quick add  ");
   expect(await sentWithin(page, "POST", post, () => page.keyboard.press("Enter"))).toBe(false);
   expect(attempts()).toBe(before + 1);
-  await c12Evidence(page, "B05", "creation-pending");
   await expectListOrder(todo, [first.id, last.id]);
   const response = await held.release();
   expect(response.status()).toBe(201);

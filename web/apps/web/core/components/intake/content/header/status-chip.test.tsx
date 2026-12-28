@@ -28,7 +28,6 @@ describe.each(["Asia/Shanghai", "UTC", "America/Los_Angeles"])("in %s", (zone) =
   beforeEach(() => void vi.stubEnv("TZ", zone));
   afterEach(() => {
     vi.unstubAllEnvs();
-    vi.useRealTimers();
   });
 
   it.each([0, 9, 23])("counts from today to the day the dialog snoozed it till, at %i o'clock", (hour) => {

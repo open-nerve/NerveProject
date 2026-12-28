@@ -4,103 +4,37 @@
 // the cycle as one value (None's null), the modules as the set then held with the source left and the target joined, so
 // an archived module stays and None leaves the source only; a board's cell sends both at once. A column nerve refuses
 // sends nothing and says nerve's sentence; nerve's own refusal says its reason, the row staying where nerve has it; a
-// cycle page reads its progress again. Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
+// cycle page reads its progress again. Hosts, cards, the drag and its hook, stores and HTTP are real.
 import { act } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { observer } from "mobx-react";
-import { MemoryRouter } from "react-router";
-import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
-import { EIssuesStoreType } from "@nerve/types";
-import type { TIssueGroupByOptions } from "@nerve/types";
-import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
-import { StoreContext } from "@/hooks/store/store-context";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
-import { KanBan } from "./kanban/default";
-import { KanBanSwimLanes } from "./kanban/swimlanes";
-import { List } from "./list/default";
-import { FakeRows } from "./fake-row-capabilities";
+import { dragIssue } from "./fake-issue-drag";
+import { GroupedPage, type Shown } from "./fake-grouped-page";
 
-type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  params: {} as Record<string, string>,
-  drops: new Map<Element, Drop>(),
-  drags: new Map<Element, Drag>(),
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "drags" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "drags" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: Drop) => {
-    fixture.drops.set(options.element, options);
-    return () => fixture.drops.delete(options.element);
-  },
-  draggable: (options: Drag) => {
-    fixture.drags.set(options.element, options);
-    return () => fixture.drags.delete(options.element);
-  },
-}));
 
-class VisibleObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal("IntersectionObserver", VisibleObserver);
-  vi.stubGlobal("ResizeObserver", VisibleObserver);
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.params = { workspaceSlug: "ws", projectId: "A" };
-  fixture.drops.clear();
-  fixture.drags.clear();
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** nerve's moment of each answer to a write, each later than the one before. */
@@ -158,74 +92,8 @@ async function list(query: Record<string, string>, page: IssueListPage, cycle?: 
   tab.nerve.calls.length = 0;
 }
 
-type Shown = { layout: "list" | "board" | "lanes"; grouping: TIssueGroupByOptions; lanes?: "module"; page?: boolean };
-const { CYCLE, PROJECT } = EIssuesStoreType;
-/** The page's host of its layout, its drops sent by the page's drag hook as the page's roots send them. */
-const Host = observer(function Host({ layout, grouping, lanes: laneGrouping, page }: Shown) {
-  const issues = page ? tab.app.issue.cycleIssues : tab.app.issue.projectIssues;
-  const onDrop = useGroupIssuesDragNDrop(page ? CYCLE : PROJECT, "sort_order", grouping, laneGrouping);
-  const common = {
-    groups: issues.groups!,
-    orderBy: "sort_order" as const,
-    collapsedGroups: { group_by: [], sub_group_by: [] },
-    handleOnDrop: onDrop,
-    showEmptyGroup: true,
-    loadMoreIssues: () => {},
-    handleCollapsedGroups: () => {},
-    disableIssueCreation: true,
-  };
-  if (layout === "list") return <List {...common} enableIssueQuickAdd={false} group_by={grouping} />;
-  const Board = layout === "lanes" ? KanBanSwimLanes : KanBan;
-  const count = issues.getGroupIssueCount;
-  const board = { enableQuickIssueCreate: false, getGroupIssueCount: count, sub_group_by: laneGrouping ?? null };
-  return <Board {...common} {...board} group_by={grouping} />;
-});
-const show = (shown: Shown) =>
-  act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <MemoryRouter>
-              <Host {...shown} />
-            </MemoryRouter>
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
-  );
+const show = (shown: Shown) => draw(<GroupedPage app={tab.app} {...shown} />);
 
-const dataOf = (drop: Drop) =>
-  drop.getData!({ element: drop.element, input: { clientX: 0, clientY: 0 } } as never) as Record<string, unknown>;
-type At = [column: string, lane?: string];
-/** The drop target of a group, or of a board's cell: its column's and its lane's. */
-function target(...[column, lane]: At) {
-  const found = [...fixture.drops.values()].filter((each) => {
-    const data = dataOf(each);
-    return data.type === "COLUMN" && data.groupId === column && data.subGroupId === lane;
-  });
-  expect(found, `the drop target of ${column} ${lane ?? ""}`).toHaveLength(1);
-  return found[0]!;
-}
-/** Drags the card of work item id, as the user may, from its group (or cell) to the end of another one, and drops it. */
-async function drag(id: string, from: At, to: At) {
-  const source = target(...from);
-  const card = [...fixture.drags.values()].find(
-    (each) => source.element.contains(each.element) && each.getInitialData!({} as never).id === id
-  );
-  expect(card?.canDrag?.({} as never), `the card of ${id} can be dragged`).toBe(true);
-  const destination = target(...to);
-  await act(async () => {
-    destination.onDrop!({
-      source: { element: card!.element, data: card!.getInitialData!({} as never) },
-      location: {
-        initial: { dropTargets: [{ element: source.element, data: dataOf(source) }] },
-        current: { dropTargets: [{ element: destination.element, data: dataOf(destination) }] },
-      },
-    } as never);
-    await vi.advanceTimersByTimeAsync(1_000);
-  });
-}
 /** The drag's request, the one PATCH nerve holds, of work item id. */
 function sentDrag(id: string) {
   const patches = tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -254,14 +122,14 @@ it.each(layouts)(
     const s1 = listIssue("s1", 10, { cycle_id: ids.sprint });
     await list({ group_by: "cycle_id" }, answer(group(ids.sprint, [s1]), group("none", [listIssue("x", 1000)])));
     await show({ layout, grouping: "cycle" });
-    await drag("x", ["none"], [ids.sprint]);
+    await dragIssue("x", ["none"], [ids.sprint]);
     const into = sentDrag("x");
     expect(into.body).toEqual({ cycle_id: ids.sprint, sort_order: 65545 });
     expect(held(ids.sprint)).toEqual([["x"], ["s1"], 1, 1]);
     await confirm(into, "x", { cycle_id: ids.sprint, sort_order: 65545 });
     expect(held(ids.sprint)).toEqual([[], ["s1", "x"], 0, 2]);
     tab.nerve.calls.length = 0;
-    await drag("x", [ids.sprint], ["none"]);
+    await dragIssue("x", [ids.sprint], ["none"]);
     const back = sentDrag("x");
     expect(back.body).toEqual({ cycle_id: null, sort_order: 65535 });
     await confirm(back, "x", { cycle_id: null, sort_order: 65535 });
@@ -290,7 +158,7 @@ it.each(layouts.flatMap((layout) => moduleDrags.map((name) => ({ layout, name })
     const groups = (from === "none" ? ["none"] : x.module_ids).map((key) => group(key, [x]));
     await list({ group_by: "module_id" }, answer(...groups));
     await show({ layout, grouping: "module" });
-    await drag("x", [from], [to]);
+    await dragIssue("x", [from], [to]);
     expect(sentDrag("x").body).toEqual({ ...sends, sort_order: 65535 });
   }
 );
@@ -305,7 +173,7 @@ it("sends a drag's modules in its turn, after the change before it", async () =>
   await act(async () => until(() => tab.nerve.calls.length === 1, "the change before"));
   const first = tab.nerve.calls[0]!;
   expect(first.body).toEqual({ add_module_ids: [ids.delta] });
-  await drag("x", [ids.alpha], [ids.beta]);
+  await dragIssue("x", [ids.alpha], [ids.beta]);
   expect(tab.nerve.calls, "the drag waits for its turn").toHaveLength(1);
   await confirm(first, "x", { module_ids: [ids.alpha, ids.gamma, ids.delta] });
   await act(async () => until(() => before.settled && tab.nerve.calls.length === 2, "the drag's turn"));
@@ -322,7 +190,7 @@ it("moves a board's cell's work item to another cycle and module in one request"
   const x = listIssue("x", 1000, { cycle_id: ids.sprint, module_ids: [ids.alpha, ids.gamma] });
   await list(byCycleAndModule, lanes(ids.sprint, { [ids.alpha]: [x], [ids.gamma]: [x] }));
   await show({ layout: "lanes", grouping: "cycle", lanes: "module" });
-  await drag("x", [ids.sprint, ids.alpha], [ids.next, ids.beta]);
+  await dragIssue("x", [ids.sprint, ids.alpha], [ids.next, ids.beta]);
   expect(sentDrag("x").body).toEqual({
     cycle_id: ids.next,
     remove_module_ids: [ids.alpha],
@@ -354,7 +222,7 @@ it.each(layouts.flatMap((layout) => refusals.map((name) => ({ layout, name }))))
     const o = listIssue("o", 10, grouping === "cycle" ? { cycle_id: key } : { module_ids: [key] });
     await list({ group_by: `${grouping}_id` }, answer(group(key, [o]), group("none", [listIssue("x", 1000)])));
     await show({ layout, grouping });
-    await drag("x", ["none"], [key]);
+    await dragIssue("x", ["none"], [key]);
     expect(tab.nerve.calls).toEqual([]);
     expect(toasts).toEqual(warning(says));
     expect(tab.app.issue.projectIssues.getIssueIds("none")).toEqual(["x"]);
@@ -374,7 +242,7 @@ it.each(layouts.flatMap((layout) => [false, true].map((off) => ({ layout, off })
     const x = listIssue("x", 1000, { module_ids: [ids.alpha, ids.gamma] });
     await list({ group_by: "module_id" }, answer(group(ids.alpha, [x]), group(ids.gamma, [x])));
     await show({ layout, grouping: "module" });
-    await drag("x", [ids.alpha], [ids.gamma]);
+    await dragIssue("x", [ids.alpha], [ids.gamma]);
     if (off) {
       expect(tab.nerve.calls).toEqual([]);
       expect(toasts).toEqual(warning("errors.planning_modules_disabled"));
@@ -395,7 +263,7 @@ it("sends no drop into a board's cell whose lane nerve refuses, and says so", as
   const y = listIssue("y", 2000, { cycle_id: ids.sprint, module_ids: [ids.gamma] });
   await list(byCycleAndModule, lanes(ids.sprint, { [ids.alpha]: [x], [ids.gamma]: [y] }));
   await show({ layout: "lanes", grouping: "cycle", lanes: "module" });
-  await drag("x", [ids.sprint, ids.alpha], [ids.sprint, ids.gamma]);
+  await dragIssue("x", [ids.sprint, ids.alpha], [ids.sprint, ids.gamma]);
   expect(tab.nerve.calls).toEqual([]);
   expect(toasts).toEqual(warning("errors.planning_archived"));
 });
@@ -405,7 +273,7 @@ it("reorders a work item within a column nerve refuses joining: only its order c
   const ended = (id: string, key: number) => listIssue(id, key, { cycle_id: ids.ended });
   await list({ group_by: "cycle_id" }, answer(group(ids.ended, [ended("e1", 10), ended("e2", 20)])));
   await show({ layout: "board", grouping: "cycle" });
-  await drag("e1", [ids.ended], [ids.ended]);
+  await dragIssue("e1", [ids.ended], [ids.ended]);
   expect(sentDrag("e1").body).toEqual({ sort_order: 65555 });
   expect(toasts).toEqual([]);
 });
@@ -414,7 +282,7 @@ it("says nerve's reason when it refuses a drop the page let through; the row sta
   const ids = await directory();
   await list({ group_by: "cycle_id" }, answer(group("none", [listIssue("x", 1000)])));
   await show({ layout: "list", grouping: "cycle" });
-  await drag("x", ["none"], [ids.sprint]);
+  await dragIssue("x", ["none"], [ids.sprint]);
   await act(async () => {
     sentDrag("x").answer(problem(409, "planning.cycle_completed"));
     await vi.advanceTimersByTimeAsync(100);
@@ -430,8 +298,8 @@ it("reads a cycle page's progress again, once, when nerve confirms a drag betwee
   fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: ids.sprint };
   const x = listIssue("x", 1000, { cycle_id: ids.sprint, module_ids: [ids.alpha, ids.gamma] });
   await list({ group_by: "module_id" }, answer(group(ids.alpha, [x]), group(ids.gamma, [x])), ids.sprint);
-  await show({ layout: "list", grouping: "module", page: true });
-  await drag("x", [ids.alpha], [ids.beta]);
+  await show({ layout: "list", grouping: "module", ofCycle: true });
+  await dragIssue("x", [ids.alpha], [ids.beta]);
   const call = sentDrag("x");
   expect(call.body).toEqual({ remove_module_ids: [ids.alpha], add_module_ids: [ids.beta], sort_order: 65535 });
   const progress = () => tab.nerve.to(cycleRequests.progress({ id: ids.sprint }));

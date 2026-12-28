@@ -8,8 +8,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, pick, shown, submitModalForm } from "@/lib/fake-controls";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
+import { emptyShown, chooseIn, shown, submitModalForm } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { SendWorkspaceInvitationModal } from "./invite-modal";
@@ -20,12 +20,9 @@ import { SendWorkspaceInvitationModal } from "./invite-modal";
 // fake-tab.ts's.
 
 const page = vi.hoisted(() => ({ invite: vi.fn(), onClose: vi.fn() }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Renders the form, types email in its one row, picks the role labelled role (its name's key), and submits it. */
 async function invite(email: string, role: string) {
@@ -34,22 +31,19 @@ async function invite(email: string, role: string) {
   const [roles] = shown.selects;
   if (!address || !roles) throw new Error("the form showed no row");
   address.onChange({ target: { value: email } });
-  pick(roles, role);
+  chooseIn(roles, role);
   await submitModalForm();
 }
 
 beforeEach(() => {
-  signedIn();
   page.invite.mockReset();
   page.invite.mockResolvedValue([]);
   page.onClose.mockClear();
-  toasts.length = 0;
   emptyShown();
 });
 
 describe("SendWorkspaceInvitationModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
     const root = createRoot(document.createElement("div"));
     const show = (isOpen: boolean) =>
@@ -58,19 +52,19 @@ describe("SendWorkspaceInvitationModal", () => {
       );
     // the one row's address as it was rendered last
     const address = () => shown.inputs.at(-1) as { value?: string; onChange: (event: object) => void };
-    const type = (text: string) => act(async () => address().onChange({ target: { value: text } }));
+    const enter = (text: string) => act(async () => address().onChange({ target: { value: text } }));
     const cancel = () =>
       act(async () =>
         shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
       );
     await show(true);
-    await type("d");
+    await enter("d");
     await cancel();
     expect(page.onClose).toHaveBeenCalledTimes(1);
     await show(false);
     await act(async () => vi.advanceTimersByTimeAsync(100));
     await show(true);
-    await type("dave@example.com");
+    await enter("dave@example.com");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(address().value).toBe("dave@example.com");
     await cancel();
@@ -108,7 +102,6 @@ describe("SendWorkspaceInvitationModal", () => {
   });
 
   it("sends nothing for an address with a Unicode domain, and says under it that it is invalid", async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     const host = document.createElement("div");
     const root = createRoot(host);
     await act(async () =>

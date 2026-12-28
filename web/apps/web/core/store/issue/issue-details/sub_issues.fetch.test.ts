@@ -3,11 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { issueOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueOf, issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = issueDetailOf("parent");
 const child = { ...issueOf("child"), parent_id: parent.id };
@@ -18,8 +17,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const store = () => tab.app.issue.issueDetail.subIssues;
 const read = () => store().fetchSubIssues("ws", "A", "parent");

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
+import { acme, detailOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import type { DescriptionInput } from "@/components/editor/rich-text/description-input";
@@ -21,21 +22,8 @@ import type { IntakeIssueContentProperties } from "./issue-properties";
 // (admins and members, IssueDescriptionVersions' own rule). Its controls are stand-ins that say whether they are
 // disabled; the stores, the caller's role (the permission store's) and the versions' component are real.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-}));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/components/issues/title-input", () => ({
   IssueTitleInput: (props: ComponentProps<typeof IssueTitleInput>) => (
@@ -64,20 +52,13 @@ vi.mock("@/components/core/description-versions", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;
@@ -105,16 +86,15 @@ async function shown(
     detailOf("x", { intake: intakeOf(status), created_by_id: creator }),
     tab.app.issue.captureRead()
   );
-  await act(async () =>
-    root.render(
-      <IntakeDetail
-        workspaceSlug="acme"
-        projectId="p-web"
-        issueId="i-x"
-        setTitleStatus={() => {}}
-        setDescriptionStatus={() => {}}
-      />
-    )
+  await draw(
+    <IntakeDetail
+      workspaceSlug="acme"
+      projectId="p-web"
+      issueId="i-x"
+      setTitleStatus={() => {}}
+      setDescriptionStatus={() => {}}
+    />,
+    tab.app
   );
 }
 /** What the caller may change: its name, its description, its properties, and restore a version (if he reads them). */

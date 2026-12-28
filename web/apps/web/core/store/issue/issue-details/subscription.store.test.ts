@@ -9,7 +9,8 @@ import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
-import { issueDetailOf, issueStoreTab } from "../fake-issues";
+import { issueDetailOf } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 // The caller's subscriptions to work items (P4 spec 2.3, R13): never optimistic. A change goes through the work item's
 // queue, after the writes of it already out; whether nerve made it or refused it, the work item is read again in the
@@ -17,8 +18,6 @@ import { issueDetailOf, issueStoreTab } from "../fake-issues";
 // after nerve made it is the work item's own (its read's retry). While a change is queued, out or being read again, it
 // is pending. The stores and HTTP are real.
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.subscription;
 const detail = (subscribed: boolean, changes: Partial<IssueDetail> = {}): IssueDetail => ({
@@ -38,8 +37,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** The request to path nerve receives once it does. */

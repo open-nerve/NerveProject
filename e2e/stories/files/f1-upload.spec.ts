@@ -26,7 +26,6 @@ test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and 
   ];
   for (const [purpose, scope, bound] of cases) {
     // One outcome at a time keeps the story below the production concurrent-transfer bound.
-    // eslint-disable-next-line no-await-in-loop
     const asset = await storedFile(api, w.owner.token, purpose, scope, filePixel, "image/png", "same.png");
     const dimension = purpose.endsWith("ATTACHMENT") ? null : 1;
     expect(asset).toMatchObject({
@@ -38,7 +37,6 @@ test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and 
       height: dimension,
       is_bound: bound,
     });
-    // eslint-disable-next-line no-await-in-loop
     await expectStoredAsset(db, asset.id, {
       kind: purpose,
       name: "same.png",
@@ -46,20 +44,16 @@ test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and 
       uploaded: true,
       bound,
     });
-    // eslint-disable-next-line no-await-in-loop
     const content = await fileContent(api, w.owner.token, asset.id);
-    // eslint-disable-next-line no-await-in-loop
     const response = await fetch(content.url, { credentials: "omit" });
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain(
       purpose.endsWith("ATTACHMENT") ? "attachment;" : "inline;"
     );
-    // eslint-disable-next-line no-await-in-loop
     expect(Buffer.from(await response.arrayBuffer())).toEqual(filePixel);
     const seconds = (Date.parse(content.expires_at) - Date.now()) / 1000;
     expect(seconds).toBeGreaterThan(290);
     expect(seconds).toBeLessThanOrEqual(65 * 60);
-    // eslint-disable-next-line no-await-in-loop
     const metadata = await api.GET("/api/v0/assets/{asset_id}", {
       params: { path: { asset_id: asset.id } },
       headers: bearer(w.owner.token),

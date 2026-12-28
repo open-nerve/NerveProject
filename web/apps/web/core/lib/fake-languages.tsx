@@ -10,7 +10,6 @@ export async function saidIn<T>(
   node: ReactNode,
   read: (host: HTMLElement) => T | Promise<T>
 ): Promise<T> {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   await initPromise;
   await setLanguage(language);
   const host = document.createElement("div");

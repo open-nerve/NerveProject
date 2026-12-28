@@ -1,12 +1,15 @@
 import type { IssueListDisplayFilters } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
-import { bodiesSent, listRow, shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { saveButton } from "../../fixtures/locators/controls";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, readsSettled, recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -26,11 +29,6 @@ import { savedQuery, viewDefaults } from "../../fixtures/views";
 // view's page is that page's; and the ways the layouts add work items work on a view's page: a group's "+" and a
 // calendar day's "add existing". The view's page itself is h12-project-view-page.spec.ts's.
 
-/** Waits for the reads page has out to be answered (recordApi's), as a story does before it moves. */
-async function settled(page: Page, recorded: () => { pending: number }): Promise<void> {
-  await expect.poll(() => recorded().pending, "the reads out answered").toBe(0);
-}
-
 /** The display of a view of layout, grouped by groupBy (nerve's words), the rest nerve's defaults. */
 function shown(layout: IssueListDisplayFilters["layout"], groupBy: IssueListDisplayFilters["group_by"] = null) {
   return { display_filters: { ...viewDefaults.display_filters, layout, group_by: groupBy } };
@@ -46,7 +44,7 @@ async function back(page: Page, slug: string, projectId: string, last: string): 
   const recorded = recordApi(page);
   await viewsCrumb(page, slug, projectId).click();
   await expect(page.getByRole("link", { name: last, exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
 }
 
 /**
@@ -63,7 +61,7 @@ async function opened(
   const recorded = recordApi(page);
   await page.getByRole("link", { name: view.name, exact: true }).click();
   await expect.poll(() => listReads(recorded().requests, projectId).length).toBe(1);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(viewReads(recorded().requests), `the reads of ${view.name}`).toEqual([viewRead(view.id)]);
   const reads = listReads(recorded().requests, projectId);
   expect(reads, `the list reads of ${view.name}`).toHaveLength(1);
@@ -71,7 +69,10 @@ async function opened(
   await back(page, slug, projectId, view.name);
 }
 
-test("H12 (page): alice's views of Web in the list, the board, the calendar and the table each open in their layout, the view read once and Web's work items once under its words with the layout's own options, listing Due and Plain; her change of Plain's priority on the list's page is that page's", async ({
+// Alice's views of Web in the list, the board, the calendar and the table each open in their layout, the view read
+// once and Web's work items once under its words with the layout's own options, listing Due and Plain; her change of
+// Plain's priority on the list's page is that page's.
+test("H12 (page): alice's views in the list, the board, the calendar and the table open in their layouts", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -114,9 +115,7 @@ test("H12 (page): alice's views of Web in the list, the board, the calendar and 
     await expect(page.getByRole("button", { name: "Todo", exact: true })).toBeVisible();
   });
   await layout("As calendar", async () => {
-    await expect(
-      page.locator(`button[aria-label="${day}"]`).locator("..").locator(`[data-issue-id="${due.id}"]`)
-    ).toBeVisible();
+    await expect(issueRow(page.locator(`button[aria-label="${day}"]`).locator(".."), due.id)).toBeVisible();
   });
   await layout("As table", async () => {
     await expect.poll(() => tableOrder(page)).toEqual([plain.id, due.id]);
@@ -125,18 +124,21 @@ test("H12 (page): alice's views of Web in the list, the board, the calendar and 
   // The list's page: Plain's priority made urgent there, one change, shown on its row.
   await page.getByRole("link", { name: "As list", exact: true }).click();
   await expect.poll(() => shownItems(page)).toEqual(["Due", "Plain"]);
-  await listRow(page, plain.id).getByRole("button", { name: "Priority: Low", exact: true }).click();
+  await issueBlock(page, plain.id).getByRole("button", { name: "Priority: Low", exact: true }).click();
   const changed = await answerTo(page, "PATCH", `/api/v0/issues/${plain.id}`, () =>
     page.getByRole("option", { name: "Urgent", exact: true }).click()
   );
   expect(changed.status()).toBe(200);
-  await expect(listRow(page, plain.id).getByRole("button", { name: "Priority: Urgent", exact: true })).toBeVisible();
+  await expect(issueBlock(page, plain.id).getByRole("button", { name: "Priority: Urgent", exact: true })).toBeVisible();
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and, by its Load more, the last by nerve's cursor; on her list of Todo by state, Todo's + opens a new work item of Todo, which joins the view's list; on her calendar, a day's Add existing work item searches those of no day and gives Plain that day", async ({
+// Alice's board of Web by state lists thirty of Backlog's 31 and, by its Load more, the last by nerve's cursor; on her
+// list of Todo by state, Todo's + opens a new work item of Todo, which joins the view's list; on her calendar, a day's
+// Add existing work item searches those of no day and gives Plain that day.
+test("H12 (page): alice's board view pages a column by nerve's cursor, and its rows' changes are its own", async ({
   api,
   browserName,
   signedInPage,
@@ -144,84 +146,89 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   const w = await viewWorld(api, testInfo);
   const states = await stateIds(api, w.alice.token, w.web.id);
   const day = weekdayThisMonth();
-  // Item 01 to Item 31, one after another, in Backlog; the newest first.
-  await Array.from({ length: 31 }, (_, index) => `Item ${String(index + 1).padStart(2, "0")}`).reduce(
-    async (previous, name) => {
-      await previous;
-      await createIssue(api, w.alice.token, w.web.id, { name, state_id: states.Backlog });
-    },
-    Promise.resolve()
-  );
-  const plain = await createIssue(api, w.alice.token, w.web.id, { name: "Plain", state_id: states.Todo });
-  const board = await w.view(w.alice, { name: "Board", ...shown("kanban", "state_id") });
-  const byState = await w.view(w.alice, {
-    name: "By state",
-    filters: { state_id: [states.Todo ?? ""] },
-    ...shown("list", "state_id"),
+  const { plain, byState, calendar, page, watch, recorded } =
+    await test.step("Item 01 to Item 31, one after another, in Backlog; the newest first", async () => {
+      for (const name of Array.from({ length: 31 }, (_, index) => `Item ${String(index + 1).padStart(2, "0")}`)) {
+        await createIssue(api, w.alice.token, w.web.id, { name, state_id: states.Backlog });
+      }
+      const plain = await createIssue(api, w.alice.token, w.web.id, { name: "Plain", state_id: states.Todo });
+      const board = await w.view(w.alice, { name: "Board", ...shown("kanban", "state_id") });
+      const byState = await w.view(w.alice, {
+        name: "By state",
+        filters: { state_id: [states.Todo ?? ""] },
+        ...shown("list", "state_id"),
+      });
+      const calendar = await w.view(w.alice, { name: "Calendar", ...shown("calendar") });
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      const recorded = recordApi(page);
+      await page.goto(`${viewsPath(w.slug, w.web.id)}/${board.id}`);
+      return { plain, byState, calendar, page, watch, recorded };
+    });
+  await test.step("Backlog's first thirty, then the last by Load more, read by nerve's cursor", async () => {
+    await expect.poll(() => blocks(page)).toBe(31);
   });
-  const calendar = await w.view(w.alice, { name: "Calendar", ...shown("calendar") });
-
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  await page.goto(`${viewsPath(w.slug, w.web.id)}/${board.id}`);
-  // Backlog's first thirty, then the last by Load more, read by nerve's cursor.
-  await expect.poll(() => blocks(page)).toBe(31);
-  // (by the keyboard: the column's quick add, as sticky as the button at its foot, lies over it)
-  const more = page.getByRole("button", { name: "Load more ↓", exact: true });
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => blocks(page)).toBe(32);
-  await expect(more).toHaveCount(0);
-  const paged = listReads(recorded().requests, w.web.id).filter((query) => query.has("cursor"));
-  expect(paged).toHaveLength(1);
-  expectQueryHolds(paged[0] ?? new URLSearchParams(), {
-    group_by: "state_id",
-    group_key: states.Backlog ?? "",
-    limit: "30",
+  await test.step("(by the keyboard: the column's quick add, as sticky as the button at its foot, lies over it)", async () => {
+    const more = page.getByRole("button", { name: "Load more ↓", exact: true });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => blocks(page)).toBe(32);
+    await expect(more).toHaveCount(0);
+    const paged = listReads(recorded().requests, w.web.id).filter((query) => query.has("cursor"));
+    expect(paged).toHaveLength(1);
+    expectQueryHolds(paged[0] ?? new URLSearchParams(), {
+      group_by: "state_id",
+      group_key: states.Backlog ?? "",
+      limit: "30",
+    });
   });
 
-  // The list by state: Todo's +, a new work item of Todo, which the view's list then shows.
-  await settled(page, recorded);
-  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${byState.id}`);
-  await expect.poll(() => shownItems(page)).toEqual(["Plain"]);
-  const created = await bodiesSent(page, browserName, "POST", `/api/v0/projects/${w.web.id}/issues`);
-  await page.getByRole("button", { name: "Create work item: Todo", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in Todo");
-  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(form).toHaveCount(0);
-  await expect.poll(() => shownItems(page)).toEqual(["Made in Todo", "Plain"]);
-  expect(created).toMatchObject([{ name: "Made in Todo", state_id: states.Todo }]);
-
-  // The calendar: a day's Add existing work item searches Web's work items of no day, and Plain chosen takes that day.
-  await settled(page, recorded);
-  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${calendar.id}`);
-  const cell = page.locator(`button[aria-label="${day}"]`).locator("..");
-  await cell.getByRole("button", { name: "Add work item", exact: true }).click();
-  const searched = await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/issue-search`, () =>
-    page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
-  );
-  expect(Object.fromEntries(new URL(searched.url()).searchParams)).toEqual({
-    project_id: w.web.id,
-    target_date: "none",
+  const { created, form } =
+    await test.step("The list by state: Todo's +, a new work item of Todo, which the view's list then shows", async () => {
+      await readsSettled(recorded);
+      await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${byState.id}`, () =>
+        expect.poll(() => shownItems(page)).toEqual(["Plain"])
+      );
+      const created = await bodiesSent(page, browserName, "POST", `/api/v0/projects/${w.web.id}/issues`);
+      await page.getByRole("button", { name: "Create work item: Todo", exact: true }).click();
+      const form = newIssueDialog(page);
+      await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
+      await titleField(form).fill("Made in Todo");
+      return { created, form };
+    });
+  await test.step("The description's editor mounts late and moves Save down, and a save before it is refused", async () => {
+    // Wait (M8 P4 spec 2.10).
+    await expect(dialogDescription(form)).toBeVisible();
+    await saveButton(form).click();
+    await expect(form).toHaveCount(0);
+    await expect.poll(() => shownItems(page)).toEqual(["Made in Todo", "Plain"]);
+    expect(created).toMatchObject([{ name: "Made in Todo", state_id: states.Todo }]);
   });
-  const dialog = modalDialog(page);
-  await expect(dialog).toHaveAccessibleName("Add existing work item");
-  const toPlain = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${plain.id}`);
-  await dialog.getByRole("option", { name: /Plain$/ }).click();
-  await answerTo(page, "PATCH", `/api/v0/issues/${plain.id}`, () =>
-    dialog.getByRole("button", { name: "Add selected work items", exact: true }).click()
-  );
-  await expect(dialog).toHaveCount(0);
-  expect(toPlain).toEqual([{ target_date: day }]);
-  await expect(cell.locator(`[data-issue-id="${plain.id}"]`)).toBeVisible();
 
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("The calendar: a day's Add existing work item searches Web's work items of no day", async () => {
+    // And Plain chosen takes that day.
+    await readsSettled(recorded);
+    const cell = page.locator(`button[aria-label="${day}"]`).locator("..");
+    await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${calendar.id}`, cell);
+    await addIssueButton(cell).click();
+    const searched = await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/issue-search`, () =>
+      page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
+    );
+    expect(Object.fromEntries(new URL(searched.url()).searchParams)).toEqual({
+      project_id: w.web.id,
+      target_date: "none",
+    });
+    const dialog = modalDialog(page);
+    await expect(dialog).toHaveAccessibleName("Add existing work item");
+    const toPlain = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${plain.id}`);
+    await dialog.getByRole("option", { name: /Plain$/ }).click();
+    await answerTo(page, "PATCH", `/api/v0/issues/${plain.id}`, () =>
+      dialog.getByRole("button", { name: "Add selected work items", exact: true }).click()
+    );
+    await expect(dialog).toHaveCount(0);
+    expect(toPlain).toEqual([{ target_date: day }]);
+    await expect(issueRow(cell, plain.id)).toBeVisible();
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });

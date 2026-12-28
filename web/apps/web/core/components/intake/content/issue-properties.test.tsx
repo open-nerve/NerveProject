@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
+import { acme, detailOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import type { IssueTitleInput } from "@/components/issues/title-input";
@@ -21,31 +22,11 @@ import type { IntakeDuplicateOf } from "./duplicate-of";
 // property controls are real, as are the stores; the name, the description, the reactions, the versions, the activity
 // and the duplicate's row are stand-ins.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "acme" }),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => tab.app.memberRoot }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-  useUserProfile: () => tab.app.user.userProfile,
-}));
 vi.mock("./widgets", () => ({ IntakeWidgets: () => null }));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/components/issues/title-input", () => ({
@@ -70,31 +51,13 @@ vi.mock("./duplicate-of", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;
@@ -120,16 +83,15 @@ async function shown(
   else await loadProjects(tab.nerve, store, acme, [web]);
   tab.nerve.calls.length = 0;
   tab.app.issue.issues.acceptRead(detailOf("x", { intake, created_by_id: creator }), tab.app.issue.captureRead());
-  await act(async () =>
-    root.render(
-      <IntakeDetail
-        workspaceSlug="acme"
-        projectId="p-web"
-        issueId="i-x"
-        setTitleStatus={() => {}}
-        setDescriptionStatus={() => {}}
-      />
-    )
+  await draw(
+    <IntakeDetail
+      workspaceSlug="acme"
+      projectId="p-web"
+      issueId="i-x"
+      setTitleStatus={() => {}}
+      setDescriptionStatus={() => {}}
+    />,
+    tab.app
   );
 }
 

@@ -4,13 +4,12 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { until, track } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { json } from "@/lib/auth/fake-nerve";
-import { issueDetailOf, issueStoreTab } from "../fake-issues";
+import { issueDetailOf } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { DetailResource } from "./resource";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -18,8 +17,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const resource = () =>
   new DetailResource<string[]>(tab.app.issue, { workspaceID: tab.workspace.id, projectIDs: [tab.project.id] });

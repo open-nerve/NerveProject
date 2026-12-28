@@ -1,14 +1,6 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  entriesOf,
-  menuEntries,
-  recordApi,
-  rowMenusKept,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { chooseFromMenu, entriesOf, menuEntries, rowMenusKept } from "../../fixtures/cycle-pages";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -19,6 +11,8 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { filterOption } from "../../fixtures/intake-pages";
+import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   APP,
   FAVORITES,
@@ -29,8 +23,10 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import {
   listedViews,
   pageMain,
@@ -52,7 +48,12 @@ import { viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
 // changed alone; Delete deletes. A project whose views are off shows its disabled page and reads none. The API version
 // is h12-project-views.spec.ts; the view's page is h12-project-view-page.spec.ts's.
 
-test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the workspace's, the project's and its views alone, and is offered Add view, Edit of her own view and Delete of each; bob, a member, Add view, Edit and Delete of his own, alice's link and a new tab alone; gus, a guest who sees his own, lists his own view alone, its link and a new tab, no Add view, and Ops' empty list's New stopped; Lab, its views off, shows its disabled page, its button alice's, and reads no views", async ({
+// Alice, Web's admin, opened anew, reads the app's start, the workspace's, the project's and its views alone, and is
+// offered Add view, Edit of her own view and Delete of each; bob, a member, Add view, Edit and Delete of his own,
+// alice's link and a new tab alone; gus, a guest who sees his own, lists his own view alone, its link and a new tab,
+// no Add view, and Ops' empty list's New stopped; Lab, its views off, shows its disabled page, its button alice's, and
+// reads no views.
+test("H12 (page): what Web's list of views, opened anew, reads and offers alice, bob and gus", async ({
   api,
   baseURL,
   browser,
@@ -102,15 +103,18 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
   await expect(bobsLink).toBeFocused();
 
   // Ops' list, empty: its New offered her; Lab's, its views off: the disabled page, its button hers, no views read.
-  await expect.poll(() => opened().pending).toBe(0);
+  await readsSettled(opened);
   const moved = recordApi(page);
-  await moveWithinApp(page, viewsPath(w.slug, ops.id));
+  await moveWithinApp(page, viewsPath(w.slug, ops.id), page.getByRole("button", { name: "Create view", exact: true }));
   await expect(page.getByRole("button", { name: "Create view", exact: true })).toBeEnabled();
-  await expect.poll(() => moved().pending).toBe(0);
-  await moveWithinApp(page, viewsPath(w.slug, lab.id));
-  await expect(page.getByText("Views are not enabled for the project.", { exact: true })).toBeVisible();
+  await readsSettled(moved);
+  await moveWithinApp(
+    page,
+    viewsPath(w.slug, lab.id),
+    page.getByText("Views are not enabled for the project.", { exact: true })
+  );
   await expect(page.getByRole("button", { name: "Manage features", exact: true })).toBeEnabled();
-  await expect.poll(() => moved().pending).toBe(0);
+  await readsSettled(moved);
   expect(viewReads(moved().requests)).toEqual([viewsRead(ops.id)]);
 
   // bob: Add view; Edit and Delete of his own; alice's link and a new tab alone. Lab's button is not his.
@@ -119,7 +123,11 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
     await expect(pageMain(other).getByRole("button", { name: "Add view", exact: true })).toBeVisible();
     expect(await menuEntries(other, "Bob's bugs")).toEqual(own);
     expect(await menuEntries(other, "Alice's board")).toEqual(others);
-    await moveWithinApp(other, viewsPath(w.slug, lab.id));
+    await moveWithinApp(
+      other,
+      viewsPath(w.slug, lab.id),
+      other.getByRole("button", { name: "Manage features", exact: true })
+    );
     await expect(other.getByRole("button", { name: "Manage features", exact: true })).toBeDisabled();
   });
   // gus: his own view alone, its link and a new tab; no Add view; Ops' New stopped.
@@ -127,7 +135,11 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
     await expect.poll(() => listedViews(other)).toEqual(["Gus's own"]);
     await expect(pageMain(other).getByRole("button", { name: "Add view", exact: true })).toHaveCount(0);
     expect(await menuEntries(other, "Gus's own")).toEqual(others);
-    await moveWithinApp(other, viewsPath(w.slug, ops.id));
+    await moveWithinApp(
+      other,
+      viewsPath(w.slug, ops.id),
+      other.getByRole("button", { name: "Create view", exact: true })
+    );
     await expect(other.getByRole("button", { name: "Create view", exact: true })).toBeDisabled();
   });
 
@@ -135,80 +147,94 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's list of Web's views, the last changed first, searched by name whatever its case, ordered by name both ways and by creation, filtered by bob as its owner and by a creation a week ago, which none matches, and cleared, reads nothing; its Filters button says whether it is open, and Escape gives the focus back to it", async ({
+// Alice's list of Web's views, the last changed first, searched by name whatever its case, ordered by name both ways
+// and by creation, filtered by bob as its owner and by a creation a week ago, which none matches, and cleared, reads
+// nothing; its Filters button says whether it is open, and Escape gives the focus back to it.
+test("H12 (page): alice searches, orders and filters Web's list of views, which reads nothing", async ({
   api,
   signedInPage,
 }, testInfo) => {
   const w = await viewWorld(api, testInfo);
-  // Roadmap, then Bugs (bob's), then Board; Roadmap renamed last, so the last changed.
-  const roadmap = await w.view(w.alice, { name: "Roadmap" });
-  await w.view(w.bob, { name: "Bugs" });
-  await w.view(w.alice, { name: "Board" });
-  viewOf(await viewCalls(api).update(w.alice.token, roadmap.id, { name: "Release roadmap" }), 200);
+  const { page, watch, listed, local } =
+    await test.step("Roadmap, then Bugs (bob's), then Board; Roadmap renamed last, so the last changed", async () => {
+      const roadmap = await w.view(w.alice, { name: "Roadmap" });
+      await w.view(w.bob, { name: "Bugs" });
+      await w.view(w.alice, { name: "Board" });
+      viewOf(await viewCalls(api).update(w.alice.token, roadmap.id, { name: "Release roadmap" }), 200);
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      await page.goto(viewsPath(w.slug, w.web.id));
+      const listed = () => listedViews(page);
+      await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
+      const local = recordApi(page);
+      return { page, watch, listed, local };
+    });
 
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  await page.goto(viewsPath(w.slug, w.web.id));
-  const listed = () => listedViews(page);
-  await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
-  const local = recordApi(page);
+  await test.step("The search, whatever its case; one that matches none says so; Escape empties it", async () => {
+    await pageMain(page).getByRole("button", { name: "Search", exact: true }).click();
+    const search = pageMain(page).getByPlaceholder("Search", { exact: true });
+    await search.fill("BUG");
+    await expect.poll(listed).toEqual(["Bugs"]);
+    await search.fill("sprint");
+    await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
+    await search.press("Escape");
+    await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
+  });
 
-  // The search, whatever its case; one that matches none says so; Escape empties it.
-  await pageMain(page).getByRole("button", { name: "Search", exact: true }).click();
-  const search = pageMain(page).getByPlaceholder("Search", { exact: true });
-  await search.fill("BUG");
-  await expect.poll(listed).toEqual(["Bugs"]);
-  await search.fill("sprint");
-  await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
-  await search.press("Escape");
-  await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
-
-  // The order: by name, the last first, then the first first; by creation, the first first.
-  const order = async (current: string, item: string) => {
-    await pageMain(page)
-      .getByRole("button", { name: `Order by: ${current}`, exact: true })
-      .click();
-    await page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).click();
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  };
-  await order("Updated at", "Name");
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
-  await order("Name", "Ascending");
-  await expect.poll(listed).toEqual(["Board", "Bugs", "Release roadmap"]);
-  await order("Name", "Created at");
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+  await test.step("The order: by name, the last first, then the first first; by creation, the first first", async () => {
+    const order = async (current: string, item: string) => {
+      await pageMain(page)
+        .getByRole("button", { name: `Order by: ${current}`, exact: true })
+        .click();
+      await page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    };
+    await order("Updated at", "Name");
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+    await order("Name", "Ascending");
+    await expect.poll(listed).toEqual(["Board", "Bugs", "Release roadmap"]);
+    await order("Name", "Created at");
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+  });
 
   // The Filters button, named so, says it is closed, then open; bob as the owner lists his own; Escape closes it and
   // gives the focus back to it.
   const filters = pageMain(page).getByRole("button", { name: "Filters", exact: true });
-  // The panel the button controls, bound anew at each opening, once the button says it is open: it mounts afresh, under
-  // a new id, each time it opens.
   const openPanel = async () => {
     await expect(filters).toHaveAttribute("aria-expanded", "true");
     return page.locator(`[id="${await filters.getAttribute("aria-controls")}"]`);
   };
-  await expect(filters).toHaveAttribute("aria-expanded", "false");
-  await filters.click();
-  await filterOption(await openPanel(), "Created by", /Bob$/).click();
-  await expect.poll(listed).toEqual(["Bugs"]);
-  await page.keyboard.press("Escape");
-  await expect(filters).toHaveAttribute("aria-expanded", "false");
-  await expect(filters).toBeFocused();
-  // Created a week ago or more: none is. Clear all lists the three again.
-  await filters.click();
-  await filterOption(await openPanel(), "Created date", "1 week ago").click();
-  await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(filters).toBeFocused();
-  await pageMain(page).getByRole("button", { name: "Clear all", exact: true }).click();
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
-  expect(local().requests, "what the list's own choices read").toEqual([]);
-
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("The panel the button controls, bound anew at each opening, once the button says it is open", async () => {
+    // It mounts afresh, under a new id, each time it opens.
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.click();
+    await filterOption(await openPanel(), "Created by", /Bob$/).click();
+    await expect.poll(listed).toEqual(["Bugs"]);
+    await page.keyboard.press("Escape");
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await expect(filters).toBeFocused();
+  });
+  await test.step("Created a week ago or more: none is", async () => {
+    // Clear all lists the three again.
+    await filters.click();
+    await filterOption(await openPanel(), "Created date", "1 week ago").click();
+    await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(filters).toBeFocused();
+    await pageMain(page).getByRole("button", { name: "Clear all", exact: true }).click();
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+    expect(local().requests, "what the list's own choices read").toEqual([]);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("H12 (page): alice's Add view opens the dialog Create View, its name empty and focused, holding the view's icon, name and description alone; Escape, the backdrop and Cancel each close it; a blank name and one of 256 characters are refused under it, its focus, nothing sent; Sprint board, its answer held, keeps the dialog, Cancel stopped and Escape taken, the focus within; let through, the dialog closes and says so, the new view's page opens, its body nerve's default display and properties and no filters, as nerve reads it back, and Web's list shows it", async ({
+// Alice's Add view opens the dialog Create View, its name empty and focused, holding the view's icon, name and
+// description alone; Escape, the backdrop and Cancel each close it; a blank name and one of 256 characters are refused
+// under it, its focus, nothing sent; Sprint board, its answer held, keeps the dialog, Cancel stopped and Escape taken,
+// the focus within; let through, the dialog closes and says so, the new view's page opens, its body nerve's default
+// display and properties and no filters, as nerve reads it back, and Web's list shows it.
+test("H12 (page): alice's Add view creates a view from the dialog, its name asked for", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -220,14 +246,14 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   const loaded = recordApi(page);
   await page.goto(viewPath(w.slug, w.web.id, triage.id));
   await expect(pageMain(page).getByRole("button", { name: "Triage", exact: true })).toBeVisible();
-  await expect.poll(() => loaded().pending).toBe(0);
+  await readsSettled(loaded);
   await viewsCrumb(page, w.slug, w.web.id).click();
   await expect.poll(() => listedViews(page)).toEqual(["Triage"]);
-  await expect.poll(() => loaded().pending).toBe(0);
+  await readsSettled(loaded);
 
   const addView = pageMain(page).getByRole("button", { name: "Add view", exact: true });
   const dialog = modalDialog(page);
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   const open = async () => {
     await addView.click();
     await expect(dialog).toHaveAccessibleName("Create View");
@@ -247,7 +273,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await open();
   expect(await closedByBackdropClick(page)).toBe(true);
   await open();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
 
   // A blank name, then one of 256 characters: refused under it, its focus, nothing sent.
@@ -268,7 +294,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await name.fill("Sprint board");
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("This sprint's");
   const sent = await sentHeld(page, "POST", views, () => create.click());
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  await expect(cancelButton(dialog)).toBeDisabled();
   await page.keyboard.press("Escape");
   expect(await closedWithin(page)).toBe(false);
   expect(await focusInDialog(page)).toBe(true);
@@ -278,7 +304,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   const made = (await answer.json()) as Awaited<ReturnType<typeof w.view>>;
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
-  await expect(page).toHaveURL(viewPath(w.slug, w.web.id, made.id));
+  await expectArrival(page, viewPath(w.slug, w.web.id, made.id));
   // The body: who the view is, and nerve's default display and properties; no filters.
   expect(sent.body).toEqual({
     name: "Sprint board",
@@ -300,7 +326,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   });
   expect(await viewCalls(api).read(w.alice.token, made.id)).toEqual({ status: 200, view: made });
   await expect(pageMain(page).getByRole("button", { name: "Sprint board", exact: true })).toBeVisible();
-  await expect.poll(() => loading().pending).toBe(0);
+  await readsSettled(loading);
   await viewsCrumb(page, w.slug, w.web.id).click();
   await expect.poll(() => listedViews(page)).toEqual(["Sprint board", "Triage"]);
 
@@ -308,7 +334,11 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's Edit of her view Triage opens Update View with its name, and sends its new description alone; her Delete of Old, by its row's right-click menu, keeps the dialog while nerve's answer is held, then closes, says so and takes the row away, Old deleted by her as stored; bob's Bugs' link copied says so, and the browser refusing the clipboard, the page says it failed", async ({
+// Alice's Edit of her view Triage opens Update View with its name, and sends its new description alone; her Delete of
+// Old, by its row's right-click menu, keeps the dialog while nerve's answer is held, then closes, says so and takes
+// the row away, Old deleted by her as stored; bob's Bugs' link copied says so, and the browser refusing the clipboard,
+// the page says it failed.
+test("H12 (page): alice's Edit of a view sends what changed alone, and a deletion waits for nerve", async ({
   api,
   browserName,
   db,
@@ -329,7 +359,7 @@ test("H12 (page): alice's Edit of her view Triage opens Update View with its nam
   // Edit: Update View, its name the view's; the new description alone is sent.
   await chooseFromMenu(page, "Triage", "Edit");
   await expect(dialog).toHaveAccessibleName("Update View");
-  await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Triage");
+  await expect(titleField(dialog)).toHaveValue("Triage");
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("Needs a look");
   const edited = await sentTo(page, "PATCH", `/api/v0/views/${triage.id}`, () =>
     dialog.getByRole("button", { name: "Update View", exact: true }).click()
@@ -342,11 +372,9 @@ test("H12 (page): alice's Edit of her view Triage opens Update View with its nam
 
   // Delete, by the row's right-click menu: held, the dialog stays; let through, it closes, says so, the row goes.
   await page.getByRole("link", { name: "Old", exact: true }).click({ button: "right" });
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page.getByRole("menu")).click();
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
-  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   await page.keyboard.press("Escape");
   expect(await closedWithin(page)).toBe(false);
   expect((await deleted.release()).status()).toBe(204);

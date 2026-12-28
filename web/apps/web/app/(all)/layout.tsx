@@ -18,7 +18,7 @@ export const meta: Route.MetaFunction = () => [
 
 /** The pages of a user signed in, and all that they can sign out by, under one guard of what nerve does not have yet. */
 export default function AppLayout() {
-  // Each session has its own stores (store-context.tsx).
+  // Each session has its own stores (store-provider.tsx).
   const session = useContext(StoreContext);
   return (
     <LeaveGuardProvider session={session}>

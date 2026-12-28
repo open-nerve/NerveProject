@@ -1,30 +1,22 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
+import { all, draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { TabNavigationRoot } from "./tab-navigation-root";
+import { isSeen } from "@/lib/fake-look";
 
 // How many of a project's tabs its header shows: as many as fit with "more" beside them, whenever "more" is shown, for
 // the tabs that do not fit or for those the caller put there (hide_in_more_menu), which are reached by it alone. The
 // bar, the router and the stores are real, over a fake nerve; jsdom lays nothing out, so the widths are the test's:
 // 100 for a tab, room for the bar.
-
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const acme = workspaceOf("acme");
 const web = projectOf("WEB", acme.id, { intake_view: true });
@@ -33,33 +25,18 @@ const [TAB, GAP, MORE] = [100, 4, 44];
 /** The width of so many tabs side by side. */
 const widthOf = (tabs: number) => tabs * TAB + (tabs - 1) * GAP;
 
-let app: RootStore, host: HTMLDivElement, root: Root;
+let app: RootStore;
 let room: number;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    }
-  );
   // the bar holds more than one link, a tab its own alone
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.querySelectorAll("a").length > 1 ? room : TAB;
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** Renders web's tab bar in so much room, hidden being the tabs the caller put under "more". */
@@ -73,24 +50,21 @@ async function open(width: number, hidden: ProjectTab[]) {
   nerve.respond = (call) =>
     call.answer(json(200, preferencesOf({ navigation: { default_tab: "work_items", hide_in_more_menu: hidden } })));
   await settle(app.projectRoot.preferences.fetchNavigation(web.id), "the tab bar");
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/*"
-              element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId/*"
+          element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
-/** The tabs shown beside "more", if it is shown: those not of the copies the bar measures, which are transparent. */
+/** The tabs shown beside "more", if it is shown: not the copies the bar measures, which no one sees. */
 function shown() {
-  const links = [...host.querySelectorAll("a")].filter((link) => !link.closest(".opacity-0"));
+  const links = [...host.querySelectorAll("a")].filter((link) => isSeen(link));
   const more = host.querySelector('[aria-label="tab_navigation.more_tabs"]');
   return { tabs: links.map((link) => link.getAttribute("href")!.split("/").at(-1)), more: more !== null };
 }
@@ -139,9 +113,7 @@ it("shows a tab in the room more took, once the one tab he hid there is turned o
 
 it("keeps the copies it measures the tabs by from the keyboard and from a screen reader", async () => {
   await open(widthOf(5) - 1, []);
-  const links = [...host.querySelectorAll("a")];
-  const reachable = links.filter((link) => !link.closest("[inert]"));
-  expect(reachable.map((link) => link.getAttribute("href")!.split("/").at(-1))).toEqual(shown().tabs);
+  expect(all("link").map((link) => link.getAttribute("href")!.split("/").at(-1))).toEqual(shown().tabs);
   // every tab but one is shown, and measured by a copy too
-  expect(links).toHaveLength(4 + 5);
+  expect(host.querySelectorAll("a")).toHaveLength(4 + 5);
 });

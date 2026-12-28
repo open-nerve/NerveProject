@@ -1,9 +1,15 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
-import { login, newAccount, shownNameOf } from "../../fixtures/auth";
-import { archiveWatermark, blockArchiveProject, completedPeriodicJobs } from "../../fixtures/auto-archive";
+import { archivalStamps } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
+import { login, shownNameOf } from "../../fixtures/auth";
+import { blockArchiveProject } from "../../fixtures/auto-archive";
 import { activityPage, createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, newBrowser } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { listStates } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
 
@@ -24,10 +30,7 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
     })
   );
   // Use the database's actual UUID order, the same order as ArchiveProjects.
-  const ordered = await db.query<{ id: string }>(
-    "SELECT id::text FROM projects WHERE id = ANY($1::uuid[]) ORDER BY id",
-    [projects.map((p) => p.id)]
-  );
+  const ordered = await storedRows(db, "projects", { id: projects.map((p) => p.id) }, "id");
   const early = ordered[0]!.id;
   const late = ordered[1]!.id;
   const states = await listStates(before, token, early);
@@ -82,14 +85,14 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
     crossing = await blocker.waitForAttempt();
     // The worker has scanned early, and is genuinely running, blocked on late.
     // All recent writes are made now, on the already-scanned, unlocked project.
-    recentStarted = await archiveWatermark(db);
+    recentStarted = await databaseNow(db);
     const recent = await createIssue(world.current.api, token, early, {
       name: "recently created completed",
       state_id: state("completed"),
     });
     controls.push(recent);
     controls.push(await updateIssue(world.current.api, token, toComplete.id, { state_id: state("completed") }));
-    watermark = await archiveWatermark(db); // the final successful recent write precedes this DB timestamp
+    watermark = await databaseNow(db); // the final successful recent write precedes this DB timestamp
     expect(
       await completedPeriodicJobs(db, "issue.auto_archive", watermark, world.current.startedAt, historical),
       "historical completed must not satisfy freshness"
@@ -160,14 +163,7 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
       expect(activities).toEqual([
         expect.objectContaining({ actor_id: null, new_value: "archive", old_value: null, verb: "updated" }),
       ]);
-      expect(
-        await db.query(
-          `SELECT i.updated_by_id, a.actor_id, a.created_by_id, a.updated_by_id AS activity_updated_by,
-              i.archived_at = i.updated_at AND a.created_at = i.archived_at AND a.updated_at = i.archived_at AS same_stamp
-       FROM issues i JOIN issue_activities a ON a.issue_id=i.id WHERE i.id=$1 AND a.field='archived_at'`,
-          [target.id]
-        )
-      ).toEqual([
+      expect(await archivalStamps(db, target.id)).toEqual([
         { updated_by_id: null, actor_id: null, created_by_id: null, activity_updated_by: null, same_stamp: true },
       ]);
     })
@@ -178,9 +174,9 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
         status: 200,
         issue: { archived_at: null, updated_by_id: admin.id },
       });
-      expect(
-        await db.query("SELECT id FROM issue_activities WHERE issue_id=$1 AND field='archived_at'", [control.id])
-      ).toEqual([]);
+      expect(await storedRows(db, "issue_activities", { issue_id: control.id, field: "archived_at" }, "id")).toEqual(
+        []
+      );
     })
   );
 });
@@ -200,14 +196,13 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   });
   const active = await createIssue(before.api, seed.member.token, seed.project.id, { name: "Old active" });
   const changed = await createIssue(before.api, seed.member.token, seed.project.id, { name: "Completed recently" });
-  const firstContext = await browser.newContext({ baseURL: before.nerve.baseURL });
+  const { page: first, close: closeFirst } = await newBrowser(browser, before.nerve.baseURL);
   try {
-    const first = await firstContext.newPage();
     const { watch } = await openIssueList(first, seed);
-    await expect(first.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
+    await expect(issueRow(first, old.id)).toBeVisible();
     await expectListPageQuiet(first, watch);
   } finally {
-    await firstContext.close();
+    await closeFirst();
   }
   const advanced = await world.advance("744h");
   expect(before.nerve.exitCode).toBe(0);
@@ -219,7 +214,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     state_id: completed,
   });
   await updateIssue(advanced.api, tokens.access_token, changed.id, { state_id: completed });
-  const watermark = await archiveWatermark(world.db);
+  const watermark = await databaseNow(world.db);
   await expect
     .poll(
       async () => (await completedPeriodicJobs(world.db, "issue.auto_archive", watermark, advanced.startedAt)).length,
@@ -241,16 +236,15 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   expect(
     (await listIssues(advanced.api, tokens.access_token, seed.project.id)).data?.map((row) => row.id).toSorted()
   ).toEqual([active.id, changed.id, recent.id].toSorted());
-  const context = await browser.newContext({ baseURL: advanced.nerve.baseURL });
+  const { page, close } = await newBrowser(browser, advanced.nerve.baseURL);
   try {
-    const page = await context.newPage();
     const archives = `/${seed.slug}/projects/${seed.project.id}/archives/issues`;
     const { watch } = await openIssueList(page, { ...seed, path: archives });
-    await expect(page.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
+    await expect(issueRow(page, old.id)).toBeVisible();
     await expect(page.locator('[id^="issue_"]')).toHaveCount(1);
-    await page.locator(`[data-issue-id="${old.id}"]`).click();
+    await issueRow(page, old.id).click();
     await page.getByRole("link", { name: "Open work item in full screen", exact: true }).click();
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByText(old.name, { exact: true })).toBeVisible();
     await expect(page.locator('textarea, [contenteditable="true"]')).toHaveCount(0);
     const archived = page.getByText("archived the work item.");
@@ -266,17 +260,15 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
         )
       ).status()
     ).toBe(200);
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     const restored = page.getByText("restored the work item.");
     await expect(restored.getByRole("link", { name: shownNameOf(seed.member.email), exact: true })).toBeVisible();
     await expect(restored.getByText("Nerve", { exact: true })).toHaveCount(0);
-    const rows = await world.db.query<{ actor_id: string | null; new_value: string }>(
-      "SELECT actor_id::text, new_value FROM issue_activities WHERE issue_id=$1 AND field='archived_at' ORDER BY created_at, id",
-      [old.id]
-    );
+    const archivals = { issue_id: old.id, field: "archived_at" };
+    const rows = await storedRows(world.db, "issue_activities", archivals, "created_at", "actor_id", "new_value");
     expect(rows).toEqual([
-      { actor_id: null, new_value: "archive" },
-      { actor_id: seed.member.id, new_value: "restore" },
+      { created_at: expect.any(String), actor_id: null, new_value: "archive" },
+      { created_at: expect.any(String), actor_id: seed.member.id, new_value: "restore" },
     ]);
     await info.attach("page-auto-archive", {
       body: JSON.stringify(
@@ -297,6 +289,6 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     await info.attach("restored-timeline", { body: await page.screenshot(), contentType: "image/png" });
     await expectListPageQuiet(page, watch);
   } finally {
-    await context.close();
+    await close();
   }
 });

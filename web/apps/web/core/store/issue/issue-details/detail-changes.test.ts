@@ -2,11 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab, wholeView } from "../fake-issue-tab";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = { ...issueDetailOf("parent"), sub_issues_count: 8 };
 const child = { ...issueDetailOf("child"), parent_id: "parent" };
@@ -21,8 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("a core parent PATCH refreshes both old and new parents without guessing either count", async () => {
   const root = tab.app.issue;

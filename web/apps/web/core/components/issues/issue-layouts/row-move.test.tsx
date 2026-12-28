@@ -3,12 +3,11 @@
 // The keyboard's way to what dragging a row within its group does: under the manual order, the row's menu moves its work
 // item to the top, up, down and to the bottom, through the drop's own write. The layouts, the menus, the store and the
 // requests are real; jsdom has no viewport geometry, so each row is drawn.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueListDisplayFilters } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -19,25 +18,9 @@ import { BaseKanBanRoot } from "./kanban/base-kanban-root";
 import { BaseListRoot } from "./list/base-list-root";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const LAYOUTS = { list: BaseListRoot, kanban: BaseKanBanRoot };
@@ -53,17 +36,7 @@ const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   scrolledTo.length = 0;
-  toasts.length = 0;
   Object.assign(HTMLElement.prototype, {
     scrollIntoView(this: HTMLElement) {
       scrolledTo.push(this.id);

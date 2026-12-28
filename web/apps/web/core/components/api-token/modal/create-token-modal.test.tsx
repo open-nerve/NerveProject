@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiTokenCreate, ApiTokenCreated } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { CreateApiTokenModal } from "./create-token-modal";
 
@@ -27,8 +27,6 @@ vi.mock("@nerve/utils", async (original) => ({
 vi.mock("./form", () => ({ CreateApiTokenForm: tokens.form }));
 vi.mock("./generated-token-details", () => ({ GeneratedTokenDetails: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 // in UTC the 19th already; in the browser's Los Angeles the evening of the 18th
 const EXPIRES = "2026-10-19T04:00:00.000Z";
@@ -58,7 +56,6 @@ function submitted(): Promise<void> {
 
 beforeEach(() => {
   vi.stubEnv("TZ", "America/Los_Angeles");
-  signedIn();
   tokens.createToken.mockReset();
   tokens.createToken.mockResolvedValue(created);
   tokens.csvDownload.mockReset();

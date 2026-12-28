@@ -3,13 +3,12 @@
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage, Label } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, EIssuesStoreType, FILTER_FIELD_TYPE } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { seedAccount } from "@/store/user/fake-account";
 import { accountOf } from "@/store/member/fake-users";
@@ -22,22 +21,6 @@ import { ProfileIssuesPage } from "./profile-issues";
 // The profile's work items read the workspace's label catalog once as they mount, for whom may list them, its admins
 // and members (M7/P6b spec 2.12, R18): the label groups' names and the label filter's options come from it, a label
 // nerve deleted after the read being the only "—".
-
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "profile-catalog" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "profile-catalog" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
@@ -52,16 +35,7 @@ const groupNames = () =>
   [...document.querySelectorAll(".line-clamp-1.inline-block.truncate.font-medium")].map((title) => title.textContent);
 beforeEach(async () => {
   localStorage.clear();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   tab.app.router.setQuery({ workspaceSlug: "ws", userId: "u-bob", profileViewId: "assigned" });
 });

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -38,9 +38,7 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: undefined, updateCurrentUser: page.updateCurrentUser, userProfile: { data: undefined } }),
   useUserProfile: () => ({ data: undefined, updateUserProfile: page.updateUserProfile }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/lib/fake-i18n")),
@@ -72,14 +70,12 @@ const preferences = [
 ];
 
 beforeEach(() => {
-  signedIn();
   emptyShown();
   page.timezone = undefined;
   page.updateCurrentUser.mockReset();
   page.updateCurrentUser.mockResolvedValue(undefined);
   page.updateUserProfile.mockReset();
   page.updateUserProfile.mockResolvedValue(undefined);
-  toasts.length = 0;
   renderToStaticMarkup(<ProfileSettingsLanguageAndTimezonePreferencesList />);
 });
 

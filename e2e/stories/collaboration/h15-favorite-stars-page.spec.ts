@@ -1,9 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { addProjectMembers, archiveProject, createProject } from "../../fixtures/api";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { cycleRow, cyclePath, cyclesPath, dismissToasts, toast } from "../../fixtures/cycle-pages";
+import { cycleRow, cyclePath, cyclesPath } from "../../fixtures/cycle-pages";
 import {
   expectStar,
   favor,
@@ -12,7 +13,6 @@ import {
   favoritesReads,
   favoritesToggle,
   favoritesWorld,
-  mainSidebar,
   pressedHeld,
   shownFavorites,
   starOf,
@@ -21,12 +21,14 @@ import {
   storedOf,
 } from "../../fixtures/favorite-pages";
 import type { Favorite } from "../../fixtures/favorites";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { layoutButton, modulePath, moduleRow, openModulesList } from "../../fixtures/module-pages";
+import { anotherBrowser } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 
 // H15's page version, the stars (M7 design 2, 3.8; M7/P7 spec 2.5, R9, R10): a target's star, on a project's card,
@@ -52,9 +54,9 @@ async function workspaceViews(page: Page, slug: string): Promise<void> {
     .getByRole("link", { name: "Views", exact: true })
     .and(page.locator(`a[href="${all}"]`))
     .click();
-  await expect(page).toHaveURL(all);
+  await expectArrival(page, all);
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
-  await expect(page).toHaveURL(workspaceViewsPath(slug));
+  await expectArrival(page, workspaceViewsPath(slug));
 }
 
 /** Presses Shift+F on page, the focus outside any field, and resolves with nerve's answer to the write it sends. */
@@ -76,7 +78,11 @@ async function paletteOffers(page: Page, shown: string, favorite?: RegExp): Prom
   return (await page.getByRole("option").allTextContents()).filter((title) => /favorites|Copy URL/.test(title));
 }
 
-test("H15 (page): bob, Acme's member, with no favorite, has no section; Web's card, his project's, offers its star, Open's, public but not his, none; pressed by Enter, held, the star is out of use, keeps the focus, and turns pressed once nerve made it, its kind and id alone sent, the section open on Web; pressed again, held, it removes it, and the section goes; Old, his but archived, has no star among the archived projects", async ({
+// Bob, Acme's member, with no favorite, has no section; Web's card, his project's, offers its star, Open's, public but
+// not his, none; pressed by Enter, held, the star is out of use, keeps the focus, and turns pressed once nerve made
+// it, its kind and id alone sent, the section open on Web; pressed again, held, it removes it, and the section goes;
+// Old, his but archived, has no star among the archived projects.
+test("H15 (page): bob stars Web's card, and his sidebar has a section of favorites", async ({
   api,
   db,
   signedInPage,
@@ -126,7 +132,10 @@ test("H15 (page): bob, Acme's member, with no favorite, has no section; Web's ca
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind and id alone sent; on Sprint's page the palette offers its removal first, and Shift+F removes it; Core's row on the modules list, then its card, each pressed as the other leaves it; on Core's page the palette's Add to favorites favors it, and Shift+F removes it", async ({
+// Bob stars Sprint's row on Web's cycles list, held, its kind and id alone sent; on Sprint's page the palette offers
+// its removal first, and Shift+F removes it; Core's row on the modules list, then its card, each pressed as the other
+// leaves it; on Core's page the palette's Add to favorites favors it, and Shift+F removes it.
+test("H15 (page): bob stars a cycle and a module on their lists, sent held", async ({
   api,
   db,
   signedInPage,
@@ -150,7 +159,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .locator(`a[href="${cyclePath(slug, w.web.id, w.sprint.id)}"]`)
     .getByText("Sprint")
     .click();
-  await expect(page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
+  await expectArrival(page, cyclePath(slug, w.web.id, w.sprint.id));
   expect(await paletteOffers(page, "Sprint", /^Remove from favorites/)).toEqual([
     expect.stringMatching(/^Remove from favorites/),
     expect.stringMatching(/^Copy URL/),
@@ -184,7 +193,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .locator(`a[href="${modulePath(slug, w.web.id, w.core.id)}"]`)
     .getByText("Core")
     .click();
-  await expect(page).toHaveURL(modulePath(slug, w.web.id, w.core.id));
+  await expectArrival(page, modulePath(slug, w.web.id, w.core.id));
   expect(await paletteOffers(page, "Core", /^Add to favorites/)).toEqual([
     expect.stringMatching(/^Add to favorites/),
     expect.stringMatching(/^Copy URL/),
@@ -206,7 +215,10 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): bob stars Triage's row on Web's views list, its kind and id alone sent; on the workspace's views list the four default views have no star and Roadmap's row has; Roadmap favored meanwhile in another session, its star still says Add, and pressed, nerve answers the favorite he has, listed once", async ({
+// Bob stars Triage's row on Web's views list, its kind and id alone sent; on the workspace's views list the four
+// default views have no star and Roadmap's row has; Roadmap favored meanwhile in another session, its star still says
+// Add, and pressed, nerve answers the favorite he has, listed once.
+test("H15 (page): bob stars a project's view on Web's views list and on its page", async ({
   api,
   db,
   signedInPage,
@@ -244,7 +256,10 @@ test("H15 (page): bob stars Triage's row on Web's views list, its kind and id al
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's stars and favors Sprint; gus, Acme's guest and Web's, has no star on Web's cycles, modules or views, nor the palette's command on Sprint's page, and Shift+F there sends nothing", async ({
+// Nia, Acme's member and Web's guest, has Sprint's and Core's stars and favors Sprint; gus, Acme's guest and Web's,
+// has no star on Web's cycles, modules or views, nor the palette's command on Sprint's page, and Shift+F there sends
+// nothing.
+test("H15 (page): nia, Acme's member and Web's guest, favors Web's cycle", async ({
   api,
   baseURL,
   browser,
@@ -276,7 +291,7 @@ test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's st
     .locator(`a[href="${cyclePath(slug, w.web.id, w.sprint.id)}"]`)
     .getByText("Sprint")
     .click();
-  await expect(guest.page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
+  await expectArrival(guest.page, cyclePath(slug, w.web.id, w.sprint.id));
   expect(await paletteOffers(guest.page, "Sprint")).toEqual([expect.stringMatching(/^Copy URL/)]);
   await guest.page.keyboard.press("Escape");
   await expect(guest.page.getByRole("combobox")).toHaveCount(0);

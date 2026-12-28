@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem as ModuleRow } from "@nerve/api-client";
+import { draw, host, settle } from "@/lib/fake-dom";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -30,8 +31,6 @@ const held = vi.hoisted(() => ({
   setLayout: undefined as ((layout: "list" | "board") => void) | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/user", () => ({
@@ -87,7 +86,6 @@ const rows: ModuleRow[] = [
   moduleRowOf(moduleOf(web, "Cache", { status: "completed" }), counts(3, 2, 1)),
 ];
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let location: Location | undefined;
 function Where() {
   location = useLocation();
@@ -97,39 +95,21 @@ function Layout() {
   held.setLayout = useModuleDisplay(web.id).setLayout;
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 21, 30) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, rows);
   held.modules.show("modules", ops.id, [moduleRowOf(moduleOf(ops, "Ops"))]);
   held.filters = new ModuleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   await render(<ModulesListView workspaceSlug="acme" projectId={web.id} />);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 async function render(content: React.ReactNode, path = `/acme/projects/${web.id}/modules`) {
-  await act(async () =>
-    root.render(
+  await draw(
+    <EmptyStores>
       <SWRConfig value={{ provider: () => new Map() }}>
         <MemoryRouter initialEntries={[path]}>
           {content}
@@ -137,10 +117,9 @@ async function render(content: React.ReactNode, path = `/acme/projects/${web.id}
           <Where />
         </MemoryRouter>
       </SWRConfig>
-    )
+    </EmptyStores>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 /** The links of the modules the list shows, in its order. */
 const links = () => [...host.querySelectorAll<HTMLAnchorElement>("a[href]")];

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspacePreferences, WorkspacePreferencesUpdate } from "@nerve/api-client";
 import { preferencesChangeOf } from "@/hooks/navigation-preferences";
 import { ApiError } from "@/lib/api-error";
@@ -65,9 +65,6 @@ async function loaded() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("WorkspacePreferencesStore", () => {

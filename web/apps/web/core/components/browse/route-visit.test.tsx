@@ -5,17 +5,16 @@
  */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useOutletContext, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import type { IssueDetail } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { click, draw, settle, takeDown } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 
 // The record of a visit of a work item's page (M7/P7 spec 2.8, R11): the route's real layout and its own lookup, the
@@ -24,16 +23,6 @@ import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projec
 // its intake, the work item alone; not while it is out, nor when it is refused, nor for a work item the intake selects
 // instead; once a mount, a read made again recording nothing more; a new visit (another work item, or Back) its own.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "visit" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "visit" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/header", () => ({
   ProjectWorkItemDetailsHeader: () => null,
 }));
@@ -43,8 +32,6 @@ const LOOKUP = "/api/v0/workspaces/ws/issues/";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let router: ReturnType<typeof createMemoryRouter>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 /**
  * nerve's work items by identifier: its lookup and the read of its work item answer it alike, a status refuses both;
  * the lookup of one not here is held until the test answers it.
@@ -82,13 +69,8 @@ const answerOf = (item: IssueDetail | number) =>
   typeof item === "number" ? problem(item, "forbidden") : json(200, item);
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 20 }]);
   tab.nerve.calls.length = 0;
   items = { "A-1": detail("one"), "A-2": detail("two") };
@@ -106,11 +88,9 @@ beforeEach(async () => {
   };
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Opens path, after another page. */
@@ -127,14 +107,11 @@ async function open(path: string) {
     ],
     { initialEntries: ["/before", path], initialIndex: 1 }
   );
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <RouterProvider router={router} />
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <RouterProvider router={router} />
+    </SWRConfig>,
+    tab.app
   );
 }
 /** Answers the k-th lookup with nerve's answer of item. */
@@ -145,25 +122,23 @@ const answer = (k: number, item: IssueDetail) =>
     lookups()[k]!.answer(answerOf(item));
     await vi.advanceTimersByTimeAsync(100);
   });
-/** Lets a second of the fake time pass, for what the page would send by then. */
-const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 const move = (to: string | number) =>
   act(async () => {
     await (typeof to === "number" ? router.navigate(to) : router.navigate(to));
     await vi.advanceTimersByTimeAsync(100);
   });
-const readAgain = () => act(async () => document.querySelector<HTMLButtonElement>("main button")!.click());
+const readAgain = () => click(document.querySelector<HTMLButtonElement>("main button"));
 
 describe("IssueRouteVisit's record of the visit", () => {
   it("records the work item once its own lookup has answered it, the work item alone; nothing while it is out", async () => {
     delete items["A-1"];
     await open("/ws/browse/A-1");
     await act(async () => until(() => lookups().length === 1, "the lookup"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["reading", []]);
     await answer(0, detail("one"));
     await act(async () => until(() => visits().length === 1, "the record"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["Item one", [visited("one")]]);
   });
 
@@ -173,7 +148,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = { ...detail("one"), name: "Item one renamed" };
     await readAgain();
     await act(async () => until(() => lookups().length === 2 && shown() === "Item one renamed", "the read again"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([visited("one")]);
   });
 
@@ -181,12 +156,12 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = 403;
     await open("/ws/browse/A-1");
     await act(async () => until(() => shown() === "refused", "the refusal"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([]);
     items["A-1"] = detail("one");
     await readAgain();
     await act(async () => until(() => visits().length === 1, "the record"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["Item one", [visited("one")]]);
   });
 
@@ -194,7 +169,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = detail("one", { status: "pending", snoozed_till: null, duplicate_to_id: null });
     await open("/ws/browse/A-1");
     await act(async () => until(() => router.state.location.pathname === "/ws/projects/A/intake", "the intake"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([]);
   });
 
@@ -207,7 +182,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     delete items["A-1"];
     await move(-1);
     await act(async () => until(() => lookups().length === 3, "one's lookup again"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["reading", [visited("one"), visited("two")]]);
     await answer(2, detail("one"));
     await act(async () => until(() => visits().length === 3, "one's record again"));

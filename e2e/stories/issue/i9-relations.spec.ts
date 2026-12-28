@@ -1,4 +1,6 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import type { Page } from "@playwright/test";
+
+import { storedRows } from "../../fixtures/assert/stored";
 import {
   addProjectMembers,
   changeProject,
@@ -10,7 +12,8 @@ import {
 } from "../../fixtures/api";
 import { createdFor, expectIssueUpdated, itemRef, madeBy, relatedRow, unrelatedRow } from "../../fixtures/assert/issue";
 import { expectRelations } from "../../fixtures/assert/relation";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import {
   createIssue,
   createIssueRelations,
@@ -19,12 +22,20 @@ import {
   listIssueRelations,
   issueUpdated,
 } from "../../fixtures/issues";
+import { descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, newBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, registerOnboarded, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 
-test("I9 (page): native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member authorized only at the other end deletes the cross-project relation with both activities", async ({
+/** The section of the one relation of the work item that host shows. */
+const relationsOf = (host: Page) => host.getByRole("button", { name: "Relations 1", exact: true });
+
+// Native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member
+// authorized only at the other end deletes the cross-project relation with both activities.
+test("I9 (page): relations are made from the picker and shown from both ends", async ({
   api,
   db,
   page,
@@ -50,7 +61,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   });
   const watch = await openIssueDetail(page, seed, source);
   // These relation actions start on the loaded detail; C10 separately exercises the pending editor layout.
-  await expect(page.locator(`[id="editor-container-${source.id}"] [contenteditable]`)).toBeVisible();
+  await expect(descriptionOf(page, source.id)).toBeVisible();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const modal = page.getByRole("dialog", { name: "Add existing work item", exact: true });
   const firstSearch = await answerTo(page, "GET", searchPath, async () => {
@@ -70,29 +81,27 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   try {
     expect(held.body).toEqual({ relation_type: "blocking", issue_ids: [target.id] });
     await expect
-      .poll(() =>
-        db.query("SELECT relation_type FROM issue_relations WHERE related_issue_id=$1 AND deleted_at IS NULL", [
-          source.id,
-        ])
-      )
+      .poll(() => storedRows(db, "issue_relations", { related_issue_id: source.id, deleted: false }, "relation_type"))
       .toEqual([{ relation_type: "blocked_by" }]);
     await expect(modal).toHaveCount(1);
-    await c12Evidence(page, "B12", "relation-pending");
-    await expect(page.locator(`[data-issue-id="${target.id}"]`)).toHaveCount(0);
+    await expect(issueRow(page, target.id)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(201);
   }
   await expect(modal).toHaveCount(0);
   // The section it was added to opened for it.
-  await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(`[data-issue-id="${target.id}"]`)).toBeVisible();
+  await expect(relationsOf(page)).toHaveAttribute("aria-expanded", "true");
+  await expandBelowDescription(descriptionEditor(page, source.id), relationsOf(page));
+  await expect(issueRow(page, target.id)).toBeVisible();
   // the one beside the name of the section
   await page.getByRole("button", { name: "Add relation", exact: true }).last().click();
   await answerTo(page, "GET", searchPath, () =>
     page.getByRole("menuitem", { name: "Relates to", exact: true }).click()
   );
   await expect(modal.getByRole("option").filter({ hasText: target.name })).toHaveCount(0);
+  // The switch is small, and moves by about half of itself as the dialog comes in.
+  await transitionsEnded(modal);
   const workspaceSearch = await answerTo(page, "GET", searchPath, () =>
     modal.getByRole("switch", { name: "Workspace level" }).click()
   );
@@ -121,8 +130,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     ).status()
   ).toBe(201);
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${cross.id}"]`)).toBeVisible();
-  await c12Evidence(page, "B12", "cross-project-relation-confirmed");
+  await expect(issueRow(page, cross.id)).toBeVisible();
   await expectRelations(
     db,
     [source.id],
@@ -157,22 +165,16 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   const answered = await Promise.all(directories);
   expect(await Promise.all(answered.map((answer) => answer.finished()))).toEqual([null, null, null]);
   await page.goto(`/${seed.slug}/browse/WEB-${target.sequence_id}`);
-  await expect(page.locator(`[id="editor-container-${target.id}"] [contenteditable]`)).toBeVisible();
-  await page.getByRole("button", { name: "Relations 1", exact: true }).click();
+  await expandBelowDescription(descriptionOf(page, target.id), relationsOf(page));
   await expect(page.getByRole("button", { name: "Blocked by", exact: true })).toBeVisible();
-  await expect(page.locator(`[data-issue-id="${source.id}"]`)).toBeVisible();
+  await expect(issueRow(page, source.id)).toBeVisible();
   await expectListPageQuiet(page, watch);
 
-  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const { page: otherPage, close } = await newBrowser(browser, new URL(page.url()).origin);
   try {
-    const otherPage = await context.newPage();
     const otherWatch = await openIssueDetail(otherPage, { ...seed, project: ops, member: peer }, cross);
-    await expect(otherPage.locator(`[id="editor-container-${cross.id}"] [contenteditable]`)).toBeVisible();
-    const relationsButton = otherPage.getByRole("button", { name: "Relations 1", exact: true });
-    await relationsButton.click();
-    // Finish revealing the row before Playwright scrolls and clicks its menu through the clip.
-    await transitionsEnded(relationsButton.locator("../.."));
-    const row = otherPage.locator(`[data-issue-id="${source.id}"]`);
+    await expandBelowDescription(descriptionOf(otherPage, cross.id), relationsOf(otherPage));
+    const row = issueRow(otherPage, source.id);
     await expect(row).toBeVisible();
     const relations = await listIssueRelations(api, peer.token, cross.id);
     const relation = relations.find((r) => r.issue.id === source.id);
@@ -189,7 +191,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     await expect(row).toHaveCount(0);
     await expectListPageQuiet(otherPage, otherWatch);
   } finally {
-    await context.close();
+    await close();
   }
   await expectRelations(
     db,
@@ -219,7 +221,14 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
 // activity, the reverse one of the other's project, the refusals, the lists, a deletion from either work item). The
 // page version is P14's.
 
-test("I9 (API): a member relates a work item blocking another of its project and one of another project, each stored as the other's blocked_by, of the other's project: one row each, and each relation a row of the activity of each work item, of the work item's project, as the work item reads it; the other work item lists it as blocked_by; a pair related already, either way, and a work item of a project she does not see are refused at once (422); a list holds no relation to a work item its caller does not see; a member of one of the two projects deletes the relation across them, stored from the work item he may not change, and one stored from the work item he may change to one he does not see, a row more on each work item: neither is listed any more, nor found again (404)", async ({
+// A member relates a work item blocking another of its project and one of another project, each stored as the other's
+// blocked_by, of the other's project: one row each, and each relation a row of the activity of each work item, of the
+// work item's project, as the work item reads it; the other work item lists it as blocked_by; a pair related already,
+// either way, and a work item of a project she does not see are refused at once (422); a list holds no relation to a
+// work item its caller does not see; a member of one of the two projects deletes the relation across them, stored from
+// the work item he may not change, and one stored from the work item he may change to one he does not see, a row more
+// on each work item: neither is listed any more, nor found again (404).
+test("I9 (API): a member relates work items across projects, and the relations read from both ends", async ({
   api,
   db,
 }, testInfo) => {

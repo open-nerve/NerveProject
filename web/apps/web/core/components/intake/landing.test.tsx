@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -12,6 +11,7 @@ import {
   type DataStrategyResult,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { useIntakeLanding, type IntakeLanding } from "./landing";
 
 // Where the intake page's focus lands as its selection leaves a work item (P5a spec 2.8, R14, R35): with the list on
@@ -29,7 +29,6 @@ const held = {
   first: undefined as string | undefined,
   where: undefined as { search: string; type: string } | undefined,
 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function Page() {
   const [params, setParams] = useSearchParams();
@@ -64,18 +63,13 @@ function Page() {
   );
 }
 
-let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
 beforeEach(() => {
   held.list = true;
   held.first = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
 });
@@ -86,7 +80,7 @@ async function render(selected: string, dataStrategy?: DataStrategyFunction) {
     dataStrategy,
   });
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
 }
 /** Leaves from for to, as an action's end does, and lets the page settle: its microtasks, then its selection of a row. */
 async function leave(from: string, to: string | undefined) {

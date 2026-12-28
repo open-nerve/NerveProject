@@ -1,8 +1,9 @@
+import { storedCount, storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { profileImagePage, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect } from "../../fixtures/test";
 
 pageFileStory(
@@ -48,11 +49,7 @@ pageFileStory(
     await image.observeOwner("PATCH", updatePath);
     expect(image.calls("PATCH", updatePath)).toHaveLength(0);
     await image.persisted(id);
-    expect(
-      await db.query("SELECT count(*)::int AS n FROM projects WHERE workspace_id=$1 AND identifier='IMAGE'", [
-        image.workspace.id,
-      ])
-    ).toEqual([{ n: 1 }]);
+    expect(await storedCount(db, "projects", { workspace_id: image.workspace.id, identifier: "IMAGE" })).toBe(1);
     await page.goto(`${baseURL}/${slug}/settings/projects/${project.id}`);
     await page.locator("#name").fill("Edited image project");
     await page.getByRole("button", { name: "Change cover", exact: true }).click();
@@ -119,9 +116,9 @@ pageFileStory(
       headers: bearer(image.owner.token),
     });
     expect(final.data).toMatchObject({ cover_image_asset_id: null, cover_builtin_id: null, cover_image_url: null });
-    expect(
-      await db.query("SELECT cover_image_asset_id, cover_builtin_id FROM projects WHERE id=$1", [project.id])
-    ).toEqual([{ cover_image_asset_id: null, cover_builtin_id: null }]);
+    expect(await storedRows(db, "projects", { id: project.id }, "cover_image_asset_id", "cover_builtin_id")).toEqual([
+      { cover_image_asset_id: null, cover_builtin_id: null },
+    ]);
     await image.finish();
   }
 );

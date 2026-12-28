@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { useNotificationLanding, type NotificationLanding } from "./landing";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
@@ -22,7 +22,6 @@ const held = {
   state: undefined as ReturnType<typeof useNotificationPageState> | undefined,
   shown: "cards" as Shown,
 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const one: NotificationSelection = { notificationId: "n-one", issueId: "i-web-1", projectId: "p-web" };
 const two: NotificationSelection = { notificationId: "n-two", issueId: "i-web-2", projectId: "p-web" };
@@ -71,26 +70,16 @@ function Page() {
   );
 }
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   held.shown = "cards";
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** Draws the page with the notification selected, its close having the focus. */
 async function selectedWith(selection: NotificationSelection) {
-  await act(async () =>
-    root.render(
-      <NotificationPageStateProvider>
-        <Page />
-      </NotificationPageStateProvider>
-    )
+  await draw(
+    <NotificationPageStateProvider>
+      <Page />
+    </NotificationPageStateProvider>
   );
   await act(async () => held.state!.select(selection));
   host.querySelector<HTMLElement>('[aria-label="close"]')!.focus();

@@ -9,7 +9,6 @@ import { answered, json } from "@/lib/auth/fake-nerve";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProject, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { IssuePeekOverview } from "./root";
 import { openIssuePeek } from "./selection";
 
@@ -20,22 +19,11 @@ import { openIssuePeek } from "./selection";
 // answered); the state's name the button shows is the one that read gives, the property read-only: the project is
 // archived. The other properties have their own tests; here they are absent.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
   useNavigate: () => () => undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("../issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("../issue-detail-widgets/issue-detail-widget-collapsibles", () => ({
   IssueDetailWidgetCollapsibles: () => null,
@@ -55,7 +43,6 @@ const STATES = "/api/v0/projects/A/states";
 
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   const { nerve, app, workspace, project } = tab;
   nerve.respond = undefined;
   // the workspace shell's catalog, before the project was archived: none of the project's (it was not his then)

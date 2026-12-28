@@ -6,7 +6,7 @@
 
 import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
-import { vi } from "vitest";
+import { button, click, key, settle } from "@/lib/fake-dom";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/layout";
 import AppLayout from "@/app/(all)/layout";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -127,42 +127,41 @@ export async function openPreview(kind: "peek" | "intake") {
 export async function showSecond() {
   const cards = [...document.querySelectorAll("button")].filter((card) => card.textContent?.includes("Sign-in"));
   await act(async () => cards[1]!.click());
-  await settled();
+  await settle(400);
 }
 
-export const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 export const at = () => router!.state.location.pathname + router!.state.location.search;
 export const go = async (to: string | number) => {
   await act(async () => void (typeof to === "number" ? router!.navigate(to) : router!.navigate(to)));
-  await settled();
+  await settle(400);
 };
 /** The two ways the router takes the user off the page, and where each takes them. */
 export const ways = [
   ["Back", () => go(-1), BEFORE],
   ["a navigation", () => go(NEXT), NEXT],
 ] as const;
-const press = (target: Element | Document, event: Event) => act(async () => void target.dispatchEvent(event));
+const send = (target: Element | Document, event: Event) => act(async () => void target.dispatchEvent(event));
 /** The ways of closing the peek; each gives the event it was, if it is one that others hear. */
 export const closings = {
   "a press outside": async () => {
     const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    await press(tab.button("outside"), down);
-    await settled();
+    await send(button("outside"), down);
+    await settle(400);
     return down;
   },
   Escape: async () => {
     // An editor takes the Escape pressed in it, which it knows by the key's code.
     const down = new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true });
-    await press(document.activeElement!, down);
-    await settled();
+    await send(document.activeElement!, down);
+    await settle(400);
     return down;
   },
   "the close button": async () => {
     await act(async () => {
-      tab.button("common.close_peek_view").focus();
-      tab.button("common.close_peek_view").click();
+      button("common.close_peek_view").focus();
+      button("common.close_peek_view").click();
     });
-    await settled();
+    await settle(400);
     return undefined;
   },
 };
@@ -184,7 +183,7 @@ export const card = () => document.getElementById(`comment-${tab.comment.id}`);
 export const editing = () => card()?.querySelector<Field>(writable) ?? null;
 export const untilComments = () =>
   waitForPickerDOM(() => !!composer() && !!card()?.querySelector(".tiptap"), "the comments");
-export const type = (field: Field, words: string) =>
+export const write = (field: Field, words: string) =>
   act(async () => {
     field.focus();
     field.editor.view.dispatch(field.editor.state.tr.insertText(words));
@@ -200,8 +199,7 @@ export const empty = (field: Field) =>
     const { tr, doc } = field.editor.state;
     field.editor.view.dispatch(tr.delete(0, doc.content.size));
   });
-export const enter = (field: Field) =>
-  act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+export const enter = (field: Field) => key("Enter", {}, field);
 /** Chooses Edit in the comment's menu. */
 export async function edit() {
   await act(async () => card()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
@@ -228,12 +226,12 @@ export const question = () =>
   );
 export const asked = () => question() !== undefined;
 export const stay = async () => {
-  await tab.click("common.cancel", question());
-  await settled();
+  await click("common.cancel", question());
+  await settle(400);
 };
 export const discard = async () => {
-  await tab.click("discard", question());
-  await settled();
+  await click("discard", question());
+  await settle(400);
 };
 /** Whether the browser would ask before a reload. */
 export const reloadAsks = () => {

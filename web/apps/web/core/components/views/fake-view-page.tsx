@@ -11,7 +11,8 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { ME, viewOf } from "@/store/views/fake-views";
 
 /** What a test says of the page: the caller's role and its project's fields. */
@@ -49,14 +50,6 @@ function viewsOf(project: Project, nerve: FakeNerve) {
 /** A tab at project A, whose stores and layouts the page uses, with the caller of fields' role. */
 export async function viewPageTab(fields: PageFields = {}) {
   const tab = await issueSelectionTab();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({
     ...project,
     member_role: fields.role ?? 15,
@@ -69,7 +62,6 @@ export async function viewPageTab(fields: PageFields = {}) {
 
 /** A tab at project A whose stores a part of the page uses that draws nothing of the layouts (no menu, no list). */
 export async function viewReadTab() {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   const tab = await issueStoreTab();
   const container = document.createElement("div");

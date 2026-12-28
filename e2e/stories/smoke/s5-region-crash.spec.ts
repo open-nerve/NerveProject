@@ -1,11 +1,16 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
-import { favoritesPath, favoritesToggle, mainSidebar } from "../../fixtures/favorite-pages";
+import { favoritesPath, favoritesToggle } from "../../fixtures/favorite-pages";
 import { createFavorite } from "../../fixtures/favorites";
 import { createIssue, updateIssue } from "../../fixtures/issues";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { turnViews } from "../../fixtures/view-pages";
 import { createProjectView } from "../../fixtures/views";
@@ -63,7 +68,7 @@ test("S5: the sidebar and a dialog crash each by themselves, the comment not sen
   await spoil(page, favoritesPath(slug), "name");
   await spoil(page, `/api/v0/workspaces/${slug}/issue-search`, "name");
   await page.goto(`/${slug}/browse/WEB-${issue.sequence_id}`);
-  const comment = page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+  const comment = newCommentEditor(page, issue.id);
   await comment.click();
   await page.keyboard.type("Not sent yet");
 
@@ -91,14 +96,14 @@ test("S5: a peek's content crashes in the peek, which still closes, and another 
   const whole = await createIssue(api, token, project.id, { name: "Write notes" });
   await spoil(page, `/api/v0/issues/${broken.id}/activities`, "new_value");
   await page.goto(`/${slug}/projects/${project.id}/issues`);
-  await page.locator(`[data-issue-id="${broken.id}"]`).click();
+  await issueRow(page, broken.id).click();
   await expect(crashed(page.locator("body"))).toBeVisible();
-  await expect(page.locator(`[data-issue-id="${whole.id}"]`)).toBeVisible();
-  await page.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await expect(issueRow(page, whole.id)).toBeVisible();
+  await closePeekButton(page).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  await page.locator(`[data-issue-id="${whole.id}"]`).click();
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Write notes");
+  await issueRow(page, whole.id).click();
+  await expect(issueTitle(page)).toHaveValue("Write notes");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -113,7 +118,7 @@ test("S5: a page's body crashes beside its sidebar, which goes to a page that is
   await page.goto(`/${slug}/projects/${project.id}/views`);
   await expect(crashed(page.locator("body"))).toBeVisible();
   await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("main").getByText("Web", { exact: true }).first()).toBeVisible();
 });

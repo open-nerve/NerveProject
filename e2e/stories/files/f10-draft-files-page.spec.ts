@@ -2,6 +2,7 @@
 import type { Locator, Page, Request } from "@playwright/test";
 
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import {
   attachmentsRead,
   chooseAttachment,
@@ -12,27 +13,32 @@ import {
 } from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { cancelButton, saveButton } from "../../fixtures/locators/controls";
+import { editorImages } from "../../fixtures/locators/editor";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { test } from "../../fixtures/profile-image-wire";
 import { deferred } from "../../fixtures/deferred";
 import { createDraft, draftRead, draftUpdated, updateIssue } from "../../fixtures/issues";
 import { expectDecoded } from "../../fixtures/profile-images-page";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { filePixel, prepareFile, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 /** The real drafts page row menu opens the draft's own modal. */
 async function openDraft(page: Page, baseURL: string, slug: string, draftID: string, images: number, action = "Edit") {
   await page.goto(`${baseURL}/${slug}/drafts`);
-  const row = page.locator(`[data-issue-id="${draftID}"]`);
+  const row = issueRow(page, draftID);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   await page.getByRole("menuitem", { name: action, exact: true }).press("Enter");
   const modal = modalDialog(page);
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(titleField(modal)).toBeVisible();
   // The form refuses to leave while its description, images included, is still loading.
   await expect(modal.locator(".ProseMirror")).toBeVisible();
-  const shown = modal.locator("img.image-component");
+  const shown = editorImages(modal);
   await expect(shown).toHaveCount(images);
   for (const index of Array.from({ length: images }, (_, i) => i))
-    // eslint-disable-next-line no-await-in-loop -- Each image decodes before the form can be submitted.
+    // Each image decodes before the form can be submitted.
     await expectDecoded(shown.nth(index));
   // A copy has no files of its own yet, and its modal no attachments.
   if (action !== "Make a copy") await attachmentsRead(filesOf(modal));
@@ -73,7 +79,7 @@ pageFileStory(
     await files.persisted(noteID, note);
     await dropFiles(editorOf(modal), [picture]);
     const pictureID = await files.transfer(1, "DRAFT_ISSUE_DESCRIPTION", scope, picture);
-    await expectDecoded(modal.locator("img.image-component"));
+    await expectDecoded(editorImages(modal));
     await files.persisted(pictureID, picture, false);
     const saved = page.waitForResponse(
       (r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === `/api/v0/drafts/${draft.id}`
@@ -114,16 +120,10 @@ pageFileStory(
       content_type: "text/plain",
     });
     const pendingRows = async () =>
-      (
-        await db.query<{ id: string }>(
-          "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND NOT is_deleted ORDER BY id",
-          [draft.id]
-        )
-      ).map(({ id }) => id);
+      (await storedRows(db, "file_assets", { draft_issue_id: draft.id, is_deleted: false }, "id")).map(({ id }) => id);
     const everyID = await pendingRows();
     expect(everyID).toHaveLength(3);
-    const issues = () =>
-      db.query<{ n: number }>("SELECT count(*)::int AS n FROM issues WHERE project_id=$1", [project.id]);
+    const issues = () => storedCount(db, "issues", { project_id: project.id });
     const issuesBefore = await issues();
     modal = await openDraft(page, baseURL, workspace.slug, draft.id, 1, "Move to project");
     const before = await assetRows(db, everyID);
@@ -138,9 +138,9 @@ pageFileStory(
     await expect(
       modal.getByRole("alert").filter({ hasText: "Some files of this draft are unfinished." })
     ).toBeVisible();
-    await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(draft.payload.name!);
+    await expect(titleField(modal)).toHaveValue(draft.payload.name!);
     expect(await assetRows(db, everyID)).toEqual(before);
-    expect(await issues()).toEqual(issuesBefore);
+    expect(await issues()).toBe(issuesBefore);
     expect(await draftRead(api, owner.token, draft.id)).toMatchObject({ status: 200 });
 
     // The review lists the unfinished file; cancelling keeps it, an explicit discard deletes exactly it.
@@ -148,7 +148,7 @@ pageFileStory(
     const discard = filesOf(modal).getByRole("button", { name: "Discard file later.txt", exact: true });
     await discard.click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Discard draft file" });
-    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cancelButton(confirm).click();
     await expect(confirm).toHaveCount(0);
     expect(files.calls("DELETE", /^\/api\/v0\/assets\//)).toHaveLength(0);
     await discard.click();
@@ -183,6 +183,7 @@ pageFileStory(
         { timeout: 15_000 }
       );
     const [mine, theirs] = [outcome(page), outcome(other)];
+    const recorded = [recordApi(page), recordApi(other)];
     await Promise.all([
       modal.getByRole("button", { name: "Add to project", exact: true }).click(),
       otherModal.getByRole("button", { name: "Add to project", exact: true }).click(),
@@ -192,7 +193,7 @@ pageFileStory(
     const loser = results.find((r) => r !== winner);
     expect(winner?.request().method()).toBe("POST");
     expect(loser?.status()).toBe(404);
-    expect(await issues()).toEqual([{ n: issuesBefore[0]!.n + 1 }]);
+    expect(await issues()).toBe(issuesBefore + 1);
     const published = await winner!.json();
     for (const row of await assetRows(db, ids))
       expect(row).toMatchObject({ draft_issue_id: null, issue_id: published.id, project_id: project.id });
@@ -206,7 +207,7 @@ pageFileStory(
         (r) => ["PATCH", "POST"].includes(r.method()) && new URL(r.url()).pathname.startsWith(draftPath)
       ).length;
     const settledWrites = writes();
-    await page.waitForTimeout(1000);
+    await Promise.all(recorded.map((one) => readsSettled(one)));
     expect(writes()).toBe(settledWrites);
     await other.close();
     // The refused publication, and whichever of this tab's reads met the consumed draft.
@@ -216,9 +217,7 @@ pageFileStory(
   }
 );
 
-test("F10 (page): a lost prepare answer leaves a file only the review finds; another tab's upload in progress is listed and kept, an explicit discard deletes exactly the lost one, and publication then succeeds once [local]", async ({
-  imageWorld: world,
-}, info) => {
+test("F10 (page): a lost prepare answer leaves a file only the review finds", async ({ imageWorld: world }, info) => {
   info.setTimeout(120_000);
   const { page, baseURL, db } = world;
   const files = await contentFilesPage(world, info);
@@ -229,108 +228,119 @@ test("F10 (page): a lost prepare answer leaves a file only the review finds; ano
   const publishPath = `/api/v0/drafts/${draft.id}/publish`;
   const modal = await openDraft(page, baseURL, workspace.slug, draft.id, 0, "Move to project");
 
-  // The server keeps the pending row; its answer never reaches the page, which sends nothing else for it.
-  await page.route(
-    (url) => url.pathname === "/api/v0/assets",
-    async (route) => {
-      if (route.request().method() !== "POST") return route.fallback();
-      await route.fetch();
-      await route.abort("failed");
-    },
-    { times: 1 }
-  );
-  await chooseAttachment(page, filesOf(modal), lost);
-  await expect(filesOf(modal).getByRole("alert")).toBeVisible();
-  await expect(filesOf(modal).getByRole("button", { name: "Retry upload", exact: true })).toBeVisible();
-  const [lostRow] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2",
-    [draft.id, lost.name]
-  );
-  expect(lostRow).toMatchObject({ uploaded: false });
-  expect(files.calls("POST", "/api/v0/assets").map((r) => r.postDataJSON())).toEqual([
-    { purpose: "DRAFT_ISSUE_ATTACHMENT", scope, name: lost.name, content_type: lost.type, size: lost.bytes.length },
-  ]);
-  expect(files.requests.filter((r) => r.method() === "PUT")).toHaveLength(0);
+  const lostRow =
+    await test.step("The server keeps the pending row; its answer never reaches the page, which sends nothing else for it", async () => {
+      await page.route(
+        (url) => url.pathname === "/api/v0/assets",
+        async (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          await route.fetch();
+          await route.abort("failed");
+        },
+        { times: 1 }
+      );
+      await chooseAttachment(page, filesOf(modal), lost);
+      await expect(filesOf(modal).getByRole("alert")).toBeVisible();
+      await expect(filesOf(modal).getByRole("button", { name: "Retry upload", exact: true })).toBeVisible();
+      const [lostRow] = await storedRows(
+        db,
+        "file_assets",
+        { draft_issue_id: draft.id, name: lost.name },
+        "id",
+        "uploaded"
+      );
+      expect(lostRow).toMatchObject({ uploaded: false });
+      expect(files.calls("POST", "/api/v0/assets").map((r) => r.postDataJSON())).toEqual([
+        { purpose: "DRAFT_ISSUE_ATTACHMENT", scope, name: lost.name, content_type: lost.type, size: lost.bytes.length },
+      ]);
+      expect(files.requests.filter((r) => r.method() === "PUT")).toHaveLength(0);
+      return lostRow;
+    });
 
-  // Publication is refused with the review pointed out; the form stays.
-  const refused = page.waitForResponse(
-    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === publishPath,
-    { timeout: 15_000 }
-  );
-  await modal.getByRole("button", { name: "Add to project", exact: true }).click();
-  expect((await refused).status()).toBe(409);
-  await expect(modal.getByRole("alert").filter({ hasText: "Some files of this draft are unfinished." })).toBeVisible();
-
-  // Another tab of the same person is uploading to the same draft; its file is unfinished until its answer arrives.
-  const other = await page.context().newPage();
-  // Its confirmation waits before it leaves the tab (route.fetch would resend WebKit's PUT without its File body).
-  const confirmation = deferred();
-  await other.route(
-    (url) => /^\/api\/v0\/assets\/[^/]+\/complete$/.test(url.pathname),
-    async (route) => {
-      await confirmation.promise;
-      await route.continue();
-    }
-  );
-  const release = async () => confirmation.resolve();
-  const otherModal = await openDraft(other, baseURL, workspace.slug, draft.id, 0);
-  await chooseAttachment(other, filesOf(otherModal), elsewhere);
-  await expect
-    .poll(
-      async () =>
-        (
-          await db.query("SELECT 1 FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2", [
-            draft.id,
-            elsewhere.name,
-          ])
-        ).length
-    )
-    .toBe(1);
-
-  // The review lists both with its warning; the person keeps the other tab's file and discards only the lost one.
-  await filesOf(modal).getByRole("button", { name: "Review unfinished draft files", exact: true }).click();
-  await expect(filesOf(modal).getByText(/They may be in use in another tab/)).toBeVisible();
-  const discardOf = (name: string) => filesOf(modal).getByRole("button", { name: `Discard file ${name}`, exact: true });
-  await expect(discardOf(lost.name)).toBeVisible();
-  await expect(discardOf(elsewhere.name)).toBeVisible();
-  await discardOf(elsewhere.name).click();
-  const confirm = page.getByRole("dialog").filter({ hasText: "Discard draft file" });
-  await expect(confirm).toContainText("This file may be uploading in another tab");
-  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await discardOf(lost.name).click();
-  await confirm.getByRole("button", { name: "Discard file", exact: true }).click();
-  await expect(discardOf(lost.name)).toHaveCount(0);
-  const deletions = files.calls("DELETE", /^\/api\/v0\/assets\//);
-  expect(deletions.map((r) => new URL(r.url()).pathname)).toEqual([`/api/v0/assets/${lostRow!.id}`]);
-  expect((await deletions[0]!.response())?.status()).toBe(204);
-
-  // The other tab's answer arrives: its file is attached, and the publication carries it.
-  await release();
-  const elsewhereID = await (async () => {
-    await expect(
-      filesOf(otherModal).getByRole("button", { name: `Download ${elsewhere.name}`, exact: true })
-    ).toBeVisible();
-    const [row] = await db.query<{ id: string }>(
-      "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2",
-      [draft.id, elsewhere.name]
+  await test.step("Publication is refused with the review pointed out; the form stays", async () => {
+    const refused = page.waitForResponse(
+      (r) => r.request().method() === "POST" && new URL(r.url()).pathname === publishPath,
+      { timeout: 15_000 }
     );
-    return row!.id;
-  })();
-  await files.persisted(elsewhereID, elsewhere);
-  await other.close();
-  const published = page.waitForResponse(
-    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === publishPath,
-    { timeout: 15_000 }
-  );
-  await modal.getByRole("button", { name: "Add to project", exact: true }).click();
-  expect((await published).status()).toBe(201);
-  const issue = await (await published).json();
-  expect(issue).toMatchObject({ project_id: project.id, attachment_count: 1 });
-  expect(await assetRows(db, [elsewhereID])).toMatchObject([{ issue_id: issue.id, draft_issue_id: null }]);
-  expect(files.calls("POST", publishPath)).toHaveLength(2);
-  expect(files.calls("POST", "/api/v0/assets")).toHaveLength(1);
-  await files.finish((failure) => failure === `409 POST ${publishPath}` || failure.endsWith("POST /api/v0/assets"));
+    await modal.getByRole("button", { name: "Add to project", exact: true }).click();
+    expect((await refused).status()).toBe(409);
+    await expect(
+      modal.getByRole("alert").filter({ hasText: "Some files of this draft are unfinished." })
+    ).toBeVisible();
+  });
+
+  const other = await test.step("Another tab of the same person is uploading to the same draft", async () => {
+    // Its file is unfinished until its answer arrives.
+
+    return page.context().newPage();
+  });
+  const confirmation = deferred();
+  const release = async () => confirmation.resolve();
+  const otherModal = await test.step("Its confirmation waits before it leaves the tab", async () => {
+    // (route.fetch would resend WebKit's PUT without its File body).
+    await other.route(
+      (url) => /^\/api\/v0\/assets\/[^/]+\/complete$/.test(url.pathname),
+      async (route) => {
+        await confirmation.promise;
+        await route.continue();
+      }
+    );
+    const otherModal = await openDraft(other, baseURL, workspace.slug, draft.id, 0);
+    await chooseAttachment(other, filesOf(otherModal), elsewhere);
+    await expect
+      .poll(
+        async () =>
+          (await storedRows(db, "file_assets", { draft_issue_id: draft.id, name: elsewhere.name }, "id")).length
+      )
+      .toBe(1);
+    return otherModal;
+  });
+
+  await test.step("The review lists both with its warning", async () => {
+    // The person keeps the other tab's file and discards only the lost one.
+    await filesOf(modal).getByRole("button", { name: "Review unfinished draft files", exact: true }).click();
+    await expect(filesOf(modal).getByText(/They may be in use in another tab/)).toBeVisible();
+    const discardOf = (name: string) =>
+      filesOf(modal).getByRole("button", { name: `Discard file ${name}`, exact: true });
+    await expect(discardOf(lost.name)).toBeVisible();
+    await expect(discardOf(elsewhere.name)).toBeVisible();
+    await discardOf(elsewhere.name).click();
+    const confirm = page.getByRole("dialog").filter({ hasText: "Discard draft file" });
+    await expect(confirm).toContainText("This file may be uploading in another tab");
+    await cancelButton(confirm).click();
+    await expect(confirm).toHaveCount(0);
+    await discardOf(lost.name).click();
+    await confirm.getByRole("button", { name: "Discard file", exact: true }).click();
+    await expect(discardOf(lost.name)).toHaveCount(0);
+    const deletions = files.calls("DELETE", /^\/api\/v0\/assets\//);
+    expect(deletions.map((r) => new URL(r.url()).pathname)).toEqual([`/api/v0/assets/${lostRow!.id}`]);
+    expect((await deletions[0]!.response())?.status()).toBe(204);
+  });
+
+  await test.step("The other tab's answer arrives: its file is attached, and the publication carries it", async () => {
+    await release();
+    const elsewhereID = await (async () => {
+      await expect(
+        filesOf(otherModal).getByRole("button", { name: `Download ${elsewhere.name}`, exact: true })
+      ).toBeVisible();
+      const [row] = await storedRows(db, "file_assets", { draft_issue_id: draft.id, name: elsewhere.name }, "id");
+      return row!.id;
+    })();
+    await files.persisted(elsewhereID, elsewhere);
+    await other.close();
+    const published = page.waitForResponse(
+      (r) => r.request().method() === "POST" && new URL(r.url()).pathname === publishPath,
+      { timeout: 15_000 }
+    );
+    await modal.getByRole("button", { name: "Add to project", exact: true }).click();
+    expect((await published).status()).toBe(201);
+    const issue = await (await published).json();
+    expect(issue).toMatchObject({ project_id: project.id, attachment_count: 1 });
+    expect(await assetRows(db, [elsewhereID])).toMatchObject([{ issue_id: issue.id, draft_issue_id: null }]);
+    expect(files.calls("POST", publishPath)).toHaveLength(2);
+    expect(files.calls("POST", "/api/v0/assets")).toHaveLength(1);
+    await files.finish((failure) => failure === `409 POST ${publishPath}` || failure.endsWith("POST /api/v0/assets"));
+  });
 });
 
 pageFileStory(
@@ -356,7 +366,7 @@ pageFileStory(
     await updateIssue(api, owner.token, issue.id, { description_html: `<p>Copied body</p>${imageHTML(source.id)}` });
     const sourceBefore = await assetRows(db, [source.id]);
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    await expectDecoded(page.locator("img.image-component").first());
+    await expectDecoded(editorImages(page).first());
     await page.getByRole("button", { name: `Options: ${issue.name}`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
     let modal = modalDialog(page);
@@ -366,7 +376,7 @@ pageFileStory(
       (r) => r.request().method() === "POST" && /^\/api\/v0\/drafts\/[^/]+\/publish$/.test(new URL(r.url()).pathname),
       { timeout: 20_000 }
     );
-    await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await saveButton(modal).click();
     expect((await publication).status()).toBe(201);
     const copied = await (await publication).json();
     const copiedImage = imageOf(copied.description_html);
@@ -437,10 +447,8 @@ pageFileStory(
       draft: { payload: sourcePayload },
     });
     const targetImage = imageOf(target.payload.description_html);
-    const [lostCopy] = await db.query<{ id: string }>(
-      "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND id<>$2 AND NOT is_deleted",
-      [target.id, targetImage]
-    );
+    const copies = await storedRows(db, "file_assets", { draft_issue_id: target.id, is_deleted: false }, "id");
+    const lostCopy = copies.find(({ id }) => id !== targetImage);
     expect(lostCopy).toBeDefined();
 
     // The new draft lists the copy whose answer was lost; discarding it leaves the draft's own image.
@@ -456,7 +464,7 @@ pageFileStory(
       .click();
     await expect(discard).toHaveCount(0);
     expect(files.calls("DELETE", `/api/v0/assets/${lostCopy!.id}`)).toHaveLength(1);
-    await expectDecoded(modal.locator("img.image-component"));
+    await expectDecoded(editorImages(modal));
     expect(await assetRows(db, [draftImage.id])).toMatchObject([{ draft_issue_id: draft.id, is_deleted: false }]);
     await files.finish((failure) => failure === `503 POST ${duplicatePath}`);
   }

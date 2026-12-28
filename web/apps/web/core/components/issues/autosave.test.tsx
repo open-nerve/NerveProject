@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError, NotMadeError, UnansweredError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -11,14 +11,10 @@ import { DescriptionInput } from "@/components/editor/rich-text/description-inpu
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<void>[];
 const save = vi.fn<(value: string) => Promise<void>>();
 const nextSave = vi.fn<(value: string) => Promise<void>>();
@@ -27,15 +23,6 @@ let detail: Awaited<ReturnType<typeof detailInputs>>;
 let another: Awaited<ReturnType<typeof detailInputs>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   requests = [];
   save.mockReset().mockImplementation(() => {
     const held = heldChange<void>();
@@ -43,18 +30,13 @@ beforeEach(async () => {
     return held.sent;
   });
   nextSave.mockReset().mockResolvedValue();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   mounted = true;
   [detail, another] = [await detailInputs(), await detailInputs()];
 });
 afterEach(async () => {
-  if (mounted) await act(async () => root.unmount());
-  host.remove();
+  if (mounted) await takeDown();
   detail.dispose();
   another.dispose();
-  vi.useRealTimers();
 });
 type Kind = "title" | "description";
 function Harness({
@@ -103,19 +85,19 @@ function Harness({
   );
 }
 const render = async (kind: Kind, confirmed = "original", submit = save) =>
-  act(async () => root.render(<Harness kind={kind} confirmed={confirmed} submit={submit} />));
+  draw(<Harness kind={kind} confirmed={confirmed} submit={submit} />);
 function input(value: string) {
   const textarea = host.querySelector("textarea")!;
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, value);
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
 }
-const type = async (value: string) => act(async () => input(value));
+const enter = async (value: string) => act(async () => input(value));
 const debounce = async () => {
   await act(async () => vi.advanceTimersByTimeAsync(1500));
   await act(async () => {});
 };
 const unmount = async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   mounted = false;
 };
 for (const kind of ["title", "description"] as const) {
@@ -135,11 +117,9 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} ignores a late answer after the editor owner has been replaced`, async () => {
     await render(kind);
-    await type("old owner");
+    await enter("old owner");
     await debounce();
-    await act(async () =>
-      root.render(<Harness key="another-owner" owner={another} kind={kind} confirmed="new owner" />)
-    );
+    await draw(<Harness key="another-owner" owner={another} kind={kind} confirmed="new owner" />);
     await act(async () => requests[0]!.answer());
     expect(host.querySelector("textarea")!.value).toBe("new owner");
     expect(host.querySelector("output")!.textContent).toBe("saved");
@@ -148,7 +128,7 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} preserves refused input, shows failure and retries only on request`, async () => {
     await render(kind);
-    await type("keep this");
+    await enter("keep this");
     await debounce();
     expect(save).toHaveBeenCalledExactlyOnceWith("keep this");
     await act(async () =>
@@ -171,7 +151,7 @@ for (const kind of ["title", "description"] as const) {
     ["was read again and is not there", "failed", new NotMadeError(undefined), "errors.not_made"],
   ])(`${kind} says so of a save that %s, and sends it again on request`, async (_what, status, error, message) => {
     await render(kind);
-    await type("keep this");
+    await enter("keep this");
     await debounce();
     await act(async () => requests[0]!.refuse(error));
     expect(host.querySelector("output")!.textContent).toBe(status);
@@ -183,9 +163,9 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} does not let an older confirmation overwrite newer input or mark it saved`, async () => {
     await render(kind);
-    await type("first");
+    await enter("first");
     await debounce();
-    await type("second");
+    await enter("second");
     await act(async () => requests[0]!.answer());
     await render(kind, "first");
     expect(host.querySelector("textarea")!.value).toBe("second");
@@ -197,7 +177,7 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} does not resend an in-flight write when its owner unmounts`, async () => {
     await render(kind);
-    await type("once");
+    await enter("once");
     await debounce();
     expect(save).toHaveBeenCalledTimes(1);
     await unmount();
@@ -207,7 +187,7 @@ for (const kind of ["title", "description"] as const) {
   it(`${kind} uses the current submit callback for the next edit`, async () => {
     await render(kind);
     await render(kind, "original", nextSave);
-    await type("new callback");
+    await enter("new callback");
     await debounce();
     expect(nextSave).toHaveBeenCalledExactlyOnceWith("new callback");
     expect(save).not.toHaveBeenCalled();
@@ -217,9 +197,9 @@ for (const kind of ["title", "description"] as const) {
 for (const kind of ["title", "description"] as const) {
   it(`${kind} saves a user reversion while an earlier value is still in flight`, async () => {
     await render(kind);
-    await type("first");
+    await enter("first");
     await debounce();
-    await type("original");
+    await enter("original");
     await act(async () => requests[0]!.answer());
     await render(kind, "first");
     expect(host.querySelector("textarea")!.value).toBe("original");
@@ -229,12 +209,12 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} takes edits that came back to the value in flight as saved by its answer`, async () => {
     await render(kind);
-    await type("first");
+    await enter("first");
     await debounce();
     // nerve answered and the store took it; the write's own reads that follow are still out.
     await render(kind, "first");
-    await type("undo");
-    await type("first");
+    await enter("undo");
+    await enter("first");
     await act(async () => requests[0]!.answer());
     await debounce();
     expect(save.mock.calls.map(([value]) => value)).toEqual(["first"]);
@@ -242,11 +222,11 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} keeps an edit back to an answered value unsaved while a later different write is out`, async () => {
     await render(kind);
-    await type("first");
+    await enter("first");
     await debounce();
-    await type("second");
+    await enter("second");
     await debounce();
-    await type("first");
+    await enter("first");
     await act(async () => requests[0]!.answer());
     await act(async () => requests[1]!.answer());
     await debounce();
@@ -255,7 +235,7 @@ for (const kind of ["title", "description"] as const) {
   });
   it(`${kind} flushes a never-attempted last edit once on unmount`, async () => {
     await render(kind);
-    await type("last edit");
+    await enter("last edit");
     await unmount();
     expect(save).toHaveBeenCalledExactlyOnceWith("last edit");
     await act(async () => requests[0]!.answer());

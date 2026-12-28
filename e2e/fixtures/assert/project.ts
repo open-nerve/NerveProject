@@ -350,3 +350,67 @@ export async function projectSettingsOf(db: Database, id: string): Promise<unkno
   );
   return row;
 }
+
+/** The labels of the deleted project, and whether each was deleted before it was. */
+export function labelsDeletedBefore(db: Database, projectId: string) {
+  return db.query(
+    `SELECT l.name, l.deleted_at < p.deleted_at AS before_web
+         FROM labels l JOIN projects p ON p.id = l.project_id WHERE p.id = $1 ORDER BY l.sort_order`,
+    [projectId]
+  );
+}
+
+/** How many moments the deleted labels of the project were deleted at. */
+export function labelDeletionMoments(db: Database, projectId: string) {
+  return db.query(
+    `SELECT count(DISTINCT deleted_at)::int AS moments FROM labels WHERE project_id = $1 AND deleted_at IS NOT NULL`,
+    [projectId]
+  );
+}
+
+/** The membership of the account of email of the project: its id, role, whether it is active, and who wrote it last. */
+export function membershipRow(db: Database, projectId: string, email: string) {
+  return db.query<{ id: string }>(
+    `SELECT m.id, m.role, m.is_active, w.email AS by FROM project_members m
+           JOIN users u ON u.id = m.member_id JOIN users w ON w.id = m.updated_by_id WHERE m.project_id = $1 AND u.email = $2`,
+    [projectId, email]
+  );
+}
+
+/** The drafts of the deleted project, each with the project's deletion as its own last write and its deletion. */
+export function draftsEndedWith(db: Database, projectId: string) {
+  return db.query(
+    `SELECT d.id, p.deleted_at::text AS updated_at, p.deleted_at::text AS deleted_at, p.updated_by_id
+       FROM draft_issues d JOIN projects p ON p.id=d.project_id WHERE p.id=$1 ORDER BY d.id`,
+    [projectId]
+  );
+}
+
+/** The states of the project of projectId as nerve holds them, its triage state aside, in their order: id and name. */
+export const statesHeld = (db: Database, projectId: string) =>
+  db.query<{ id: string; name: string }>(
+    `SELECT id::text, name FROM states WHERE project_id = $1 AND "group" <> 'triage' AND deleted_at IS NULL
+      ORDER BY sequence, id`,
+    [projectId]
+  );
+
+/** The account of email's display settings in the project as stored, and who wrote them last. */
+export async function displaySettingsOf(db: Database, id: string, email: string): Promise<unknown[]> {
+  return db.query(
+    `SELECT s.preferences, s.sort_order, b.email AS by
+       FROM project_user_properties s JOIN users u ON u.id = s.user_id JOIN users b ON b.id = s.updated_by_id
+      WHERE s.project_id = $1 AND u.email = $2 AND s.deleted_at IS NULL`,
+    [id, email]
+  );
+}
+
+/** Whether the project is archived as stored, and who changed it last. */
+export async function archiving(db: Database, id: string): Promise<unknown> {
+  const [row] = await db.query(
+    `SELECT p.archived_at IS NOT NULL AS archived, p.archived_at IS NOT DISTINCT FROM p.updated_at OR p.archived_at IS NULL AS at_its_change,
+            u.email AS by
+       FROM projects p JOIN users u ON u.id = p.updated_by_id WHERE p.id = $1`,
+    [id]
+  );
+  return row;
+}

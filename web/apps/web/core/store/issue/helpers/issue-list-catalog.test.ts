@@ -16,8 +16,6 @@ import { IssueListBinding } from "./issue-list-binding";
 // M4): with the workspace's label catalog held (M7/P6b spec 2.2, R17), a project the catalog lists has its labels, and
 // the list reads none of its own.
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -44,7 +42,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
 it("orders a project's list by label name from the workspace's catalog, reading none of the project's labels", async () => {

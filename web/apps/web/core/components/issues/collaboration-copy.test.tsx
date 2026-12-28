@@ -1,25 +1,18 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { CreateIssueToastActionItems } from "./create-issue-toast-action-items";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
 import { useMenuItems } from "@/components/common/menu-commands";
 import { useLinkCommands, type MenuCommands } from "./issue-layouts/quick-action-dropdowns/menu-commands";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-const session = vi.hoisted(() => ({ loginId: "copy" }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: session }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let clipboard: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
@@ -51,29 +44,21 @@ function Consumer({ kind }: { kind: ConsumerKind }) {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  session.loginId = "copy";
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  signedIn("copy");
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-  toasts.length = 0;
   escaped = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
   clipboard.answer();
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 for (const kind of ["creation", "comment", "layout"] as const) {
   it.each([
@@ -84,14 +69,14 @@ for (const kind of ["creation", "comment", "layout"] as const) {
   ])(
     `copyWaitsForClipboardAndReportsOnlyItsSession: ${kind} $outcome, switched=$switched`,
     async ({ outcome, switched }) => {
-      await act(async () => root.render(<Consumer kind={kind} />));
+      await draw(<Consumer kind={kind} />, tab.app);
       await act(async () => host.querySelector("button")!.click());
       expect(write).toHaveBeenCalledExactlyOnceWith(
         `${window.location.origin}/ws/browse/A-1${kind === "comment" ? "#comment-discussion" : ""}`
       );
       expect(toasts).toEqual([]);
       expect(host.textContent).not.toContain("Copied!");
-      if (switched) session.loginId = "other-account";
+      if (switched) signedIn("other-account");
       await act(async () => {
         if (outcome === "success") clipboard.answer();
         else clipboard.refuse(new DOMException("Denied", "NotAllowedError"));

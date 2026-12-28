@@ -15,16 +15,21 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { watchPage } from "../../fixtures/browser";
-import { chooseFromMenu, cyclesPath, itemMenu, toast } from "../../fixtures/cycle-pages";
+import { chooseFromMenu, cyclesPath, itemMenu } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { closedWithin, modalDialog } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
+import { deleteButton } from "../../fixtures/locators/controls";
 import { cycleListWorld } from "../../fixtures/planning-list-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
-test("G14 (page): the admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there, taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that deletion, while Plan, in Next, is left as it is", async ({
+// The admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there,
+// taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that
+// deletion, while Plan, in Next, is left as it is.
+test("G14 (page): deleting a cycle and a module leaves their work items", async ({
   api,
   db,
   signedInPage,
@@ -50,9 +55,7 @@ test("G14 (page): the admin deletes Sprint, mem's, by its row's menu on Web's cy
   await chooseFromMenu(page, "Sprint", "Delete");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Delete cycle");
-  const deleted = await answerTo(page, "DELETE", `/api/v0/cycles/${sprint.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/cycles/${sprint.id}`, () => deleteButton(dialog).click());
   expect(deleted.status(), "nerve's answer to Sprint's deletion").toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Cycle deleted successfully.")).toBeVisible();

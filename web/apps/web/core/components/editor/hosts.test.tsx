@@ -14,7 +14,6 @@ vi.mock("@nerve/editor", () => {
   };
   return { LiteTextEditorWithRef: Editor, RichTextEditorWithRef: Editor };
 });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/editor/use-editor-mention", () => ({
   useEditorMention: () => ({ openMentions: vi.fn(), mentionScope: "" }),
@@ -23,7 +22,6 @@ vi.mock("@/hooks/use-parse-editor-content", () => ({ useParseEditorContent: () =
 vi.mock("./lite-text/toolbar", () => ({ IssueCommentToolbar: () => null }));
 vi.mock("@/components/editor/embeds/mentions", () => ({ EditorMentionsRoot: () => null }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const scope = { workspaceSlug: "acme", workspaceId: "w1", id: "e1", label: "Text", initialValue: "<p></p>" };
 
 // what the editor's extensions are built from: another list, though as empty, has them built at each render

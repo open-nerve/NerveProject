@@ -4,7 +4,7 @@
 // in the list and on the board, it is one PATCH of the cycle alone; once nerve confirms it the row leaves the page and
 // the page reads its cycle's progress again, as the page's other writes are followed. The layouts, rows, dropdowns,
 // stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { json } from "@/lib/auth/fake-nerve";
@@ -13,36 +13,18 @@ import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { C1, planningPageTab, cyclePreferencesOf, layouts } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 
@@ -59,7 +41,6 @@ it.each(["list", "kanban"] as const)(
   "moves a row to another cycle in one PATCH from the %s; once nerve confirms, the row leaves and the progress is read again",
   async (layout) => {
     page = await planningPageTab(EIssuesStoreType.CYCLE);
-    bound.app = page.app;
     await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
     expect(cycleControl()?.textContent).toBe("common.cycle: Now, first");
     await act(async () => cycleControl()!.click());

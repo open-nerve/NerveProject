@@ -9,7 +9,7 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { createIssue } from "../../fixtures/issues";
 import {
@@ -20,6 +20,7 @@ import {
   unreadNotifications,
   type Notification,
 } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H5–H7, a receiver's notifications as he reads and changes them (M7 design 2, 3.4; P1c spec 2.3, 2.5, 2.7): the API
@@ -69,7 +70,7 @@ const mustBeFuture = {
   errors: [{ field: "snoozed_till", code: "must_be_future" }],
 };
 
-test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notifications and marks one unread, alike with a personal access token and his browser session, and the filters and the two tabs' unread counts follow; a snooze ends by itself; marking the all tab read leaves the mentions and the archived unread; a past snooze is refused, and another's notification as none", async ({
+test("H5–H7 (API): a member reads, archives and snoozes his notifications, and the filters and counts follow", async ({
   api,
 }, testInfo) => {
   const { alice, bob, slug, web } = await acmeWeb(api, testInfo);
@@ -97,7 +98,6 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
   /** The notifications of all that are among notes, in the list's order. */
   const listed = (...notes: Notification[]) => all.filter((n) => notes.includes(n));
 
-  // bob's unread counts are counts, alike with each credential, and his lists of the queries given those given.
   const shows = async (
     counts: { all: number; mentions: number },
     lists: [NonNullable<Parameters<typeof listNotifications>[3]>, Notification[]][]
@@ -130,114 +130,127 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
     }
     return changed.notification;
   };
-
-  expect((await listNotifications(api, session.token, slug)).data, `bob's all tab with ${session.what}`).toEqual(all);
-  await shows({ all: 3, mentions: 1 }, [
-    [{ read: false }, all],
-    [{ tab: "mentions" }, [mention]],
-  ]);
-
-  // Read with his session, and again with his token: one moment, the first's.
-  const read = await change(session, looks, { read: true });
-  expect(read, "the comment read").toEqual({ ...looks, read_at: expect.any(String) });
-  expect(await change(pat, looks, { read: true }), "the comment read again").toEqual(read);
-  await shows({ all: 2, mentions: 1 }, [
-    [{ read: true }, [looks]],
-    [{ read: false }, listed(creation, assignment)],
-  ]);
-
-  // Archived with his token: listed only with archived=true, and no more counted, though unread.
-  expect(await change(pat, assignment, { archived: true }), "the assignment archived").toEqual({
-    ...assignment,
-    archived_at: expect.any(String),
+  await test.step("bob's unread counts are counts, alike with each credential", async () => {
+    // And his lists of the queries given those given.
+    expect((await listNotifications(api, session.token, slug)).data, `bob's all tab with ${session.what}`).toEqual(all);
+    await shows({ all: 3, mentions: 1 }, [
+      [{ read: false }, all],
+      [{ tab: "mentions" }, [mention]],
+    ]);
   });
-  await shows({ all: 1, mentions: 1 }, [
-    [{}, listed(looks, creation)],
-    [{ archived: true }, [assignment]],
-  ]);
 
-  // Snoozed for an hour with his session: listed only with snoozed=true, and no more counted, till then.
-  const hour = 60 * 60 * 1000;
-  const till = new Date(Date.now() + hour).toISOString();
-  const snoozed = await change(session, creation, { snoozed_till: till });
-  expect(snoozed, "the creation snoozed").toEqual({ ...creation, snoozed_till: expect.any(String) });
-  expect(Date.parse(snoozed.snoozed_till ?? ""), "the creation's snoozed_till").toBe(Date.parse(till));
-  await shows({ all: 0, mentions: 1 }, [
-    [{}, [looks]],
-    [{ snoozed: true }, [creation]],
-  ]);
-
-  // A snooze till a moment past is refused on his own; alice's change of his, with that body or another, is refused as
-  // a change of no notification is.
-  const past = new Date(Date.now() - hour).toISOString();
-  expect(
-    await notificationUpdated(api, pat.token, creation.id, { snoozed_till: past }),
-    "bob's snooze till the past"
-  ).toEqual(mustBeFuture);
-  const refused = [{ read: true }, { snoozed_till: past }].flatMap((body) => [
-    { what: `alice's ${JSON.stringify(body)} of bob's`, id: creation.id, body },
-    { what: `alice's ${JSON.stringify(body)} of none`, id: crypto.randomUUID(), body },
-  ]);
-  await Promise.all(
-    refused.map(async ({ what, id, body }) =>
-      expect(await notificationUpdated(api, alice.token, id, body), what).toEqual(notFound)
-    )
-  );
-
-  // Unsnoozed with his token: as it was.
-  expect(await change(pat, creation, { snoozed_till: null }), "the creation unsnoozed").toEqual(creation);
-  await shows({ all: 1, mentions: 1 }, [
-    [{}, listed(looks, creation)],
-    [{ snoozed: true }, []],
-  ]);
-
-  // Marking the all tab read with his session marks its unread that are neither archived nor snoozed, the creation
-  // alone: the mention, of the other tab, and the archived assignment stay unread.
-  expect(await allNotificationsMarked(api, session.token, slug, { tab: "all" }), "the all tab marked read").toEqual({
-    status: 200,
-    marked: 1,
+  await test.step("Read with his session, and again with his token: one moment, the first's", async () => {
+    const read = await change(session, looks, { read: true });
+    expect(read, "the comment read").toEqual({ ...looks, read_at: expect.any(String) });
+    expect(await change(pat, looks, { read: true }), "the comment read again").toEqual(read);
+    await shows({ all: 2, mentions: 1 }, [
+      [{ read: true }, [looks]],
+      [{ read: false }, listed(creation, assignment)],
+    ]);
   });
-  await shows({ all: 0, mentions: 1 }, [
-    [{ read: false }, []],
-    [{ tab: "mentions", read: false }, [mention]],
-    [{ archived: true, read: false }, [assignment]],
-  ]);
 
-  // Unread again with his token.
-  expect(await change(pat, looks, { read: false }), "the comment unread").toEqual(looks);
-  await shows({ all: 1, mentions: 1 }, [[{ read: false }, [looks]]]);
-
-  // Snoozed till two seconds from now with his session, the comment is counted again once they are over, with no
-  // write: not before, as nerve reads the snooze at the moment of each read. The change must reach nerve before the
-  // moment it names, or it is refused as past (422 must_be_future): on a runner stalled that long it is sent again, till
-  // a fresh moment, three times at most. The moment accepted is the one its end is measured against.
-  const snoozedSoon = async (attempt: number): Promise<number> => {
-    const soon = Date.now() + 2000;
-    const answered = await notificationUpdated(api, session.token, looks.id, {
-      snoozed_till: new Date(soon).toISOString(),
+  await test.step("Archived with his token: listed only with archived=true, and no more counted, though unread", async () => {
+    expect(await change(pat, assignment, { archived: true }), "the assignment archived").toEqual({
+      ...assignment,
+      archived_at: expect.any(String),
     });
-    if ("notification" in answered) {
-      expect(answered.status, "the comment snoozed till two seconds on").toBe(200);
-      return soon;
-    }
-    expect(answered, `the comment's snooze till two seconds on, attempt ${attempt}`).toEqual(mustBeFuture);
-    if (attempt === 3) {
-      throw new Error("the comment's snooze till two seconds on was refused as past three times");
-    }
-    return snoozedSoon(attempt + 1);
-  };
-  const soon = await snoozedSoon(1);
-  await expect
-    .poll(() => unreadNotifications(api, pat.token, slug), { intervals: [50, 100], message: "the snooze over" })
-    .toEqual({ all: 1, mentions: 1 });
-  expect(Date.now(), "counted again only once its snooze is over").toBeGreaterThanOrEqual(soon);
-  await shows({ all: 1, mentions: 1 }, [
-    [{ read: false }, [looks]],
-    [{ snoozed: true }, []],
-  ]);
+    await shows({ all: 1, mentions: 1 }, [
+      [{}, listed(looks, creation)],
+      [{ archived: true }, [assignment]],
+    ]);
+  });
+
+  const hour = 60 * 60 * 1000;
+  await test.step("Snoozed for an hour with his session: listed only with snoozed=true, and no more counted, till then", async () => {
+    const till = new Date(Date.now() + hour).toISOString();
+    const snoozed = await change(session, creation, { snoozed_till: till });
+    expect(snoozed, "the creation snoozed").toEqual({ ...creation, snoozed_till: expect.any(String) });
+    expect(Date.parse(snoozed.snoozed_till ?? ""), "the creation's snoozed_till").toBe(Date.parse(till));
+    await shows({ all: 0, mentions: 1 }, [
+      [{}, [looks]],
+      [{ snoozed: true }, [creation]],
+    ]);
+  });
+
+  await test.step("A snooze till a moment past is refused on his own", async () => {
+    // Alice's change of his, with that body or another, is refused as a change of no notification is.
+    const past = new Date(Date.now() - hour).toISOString();
+    expect(
+      await notificationUpdated(api, pat.token, creation.id, { snoozed_till: past }),
+      "bob's snooze till the past"
+    ).toEqual(mustBeFuture);
+    const refused = [{ read: true }, { snoozed_till: past }].flatMap((body) => [
+      { what: `alice's ${JSON.stringify(body)} of bob's`, id: creation.id, body },
+      { what: `alice's ${JSON.stringify(body)} of none`, id: crypto.randomUUID(), body },
+    ]);
+    await Promise.all(
+      refused.map(async ({ what, id, body }) =>
+        expect(await notificationUpdated(api, alice.token, id, body), what).toEqual(notFound)
+      )
+    );
+  });
+
+  await test.step("Unsnoozed with his token: as it was", async () => {
+    expect(await change(pat, creation, { snoozed_till: null }), "the creation unsnoozed").toEqual(creation);
+    await shows({ all: 1, mentions: 1 }, [
+      [{}, listed(looks, creation)],
+      [{ snoozed: true }, []],
+    ]);
+  });
+
+  await test.step("Marking the all tab read with his session marks its unread that are neither archived nor snoozed", async () => {
+    // The creation alone: the mention, of the other tab, and the archived assignment stay unread.
+    expect(await allNotificationsMarked(api, session.token, slug, { tab: "all" }), "the all tab marked read").toEqual({
+      status: 200,
+      marked: 1,
+    });
+    await shows({ all: 0, mentions: 1 }, [
+      [{ read: false }, []],
+      [{ tab: "mentions", read: false }, [mention]],
+      [{ archived: true, read: false }, [assignment]],
+    ]);
+  });
+
+  await test.step("Unread again with his token", async () => {
+    expect(await change(pat, looks, { read: false }), "the comment unread").toEqual(looks);
+    await shows({ all: 1, mentions: 1 }, [[{ read: false }, [looks]]]);
+  });
+
+  await test.step("Snoozed till two seconds from now with his session, the comment is counted again once they are over", async () => {
+    // With no write: not before, as nerve reads the snooze at the moment of each read. The change must reach nerve
+    // before the moment it names, or it is refused as past (422 must_be_future): on a runner stalled that long it
+    // is sent again, till a fresh moment, three times at most. The moment accepted is the one its end is measured
+    // against.
+    const snoozedSoon = async (attempt: number): Promise<number> => {
+      const soon = Date.now() + 2000;
+      const answered = await notificationUpdated(api, session.token, looks.id, {
+        snoozed_till: new Date(soon).toISOString(),
+      });
+      if ("notification" in answered) {
+        expect(answered.status, "the comment snoozed till two seconds on").toBe(200);
+        return soon;
+      }
+      expect(answered, `the comment's snooze till two seconds on, attempt ${attempt}`).toEqual(mustBeFuture);
+      if (attempt === 3) {
+        throw new Error("the comment's snooze till two seconds on was refused as past three times");
+      }
+      return snoozedSoon(attempt + 1);
+    };
+    const soon = await snoozedSoon(1);
+    await expect
+      .poll(() => unreadNotifications(api, pat.token, slug), { intervals: [50, 100], message: "the snooze over" })
+      .toEqual({ all: 1, mentions: 1 });
+    expect(Date.now(), "counted again only once its snooze is over").toBeGreaterThanOrEqual(soon);
+    await shows({ all: 1, mentions: 1 }, [
+      [{ read: false }, [looks]],
+      [{ snoozed: true }, []],
+    ]);
+  });
 });
 
-test("H5 (API): a member removed from a project is listed, counted, and lets change and mark read none of its notifications, those of the workspace's other project still; added back, he is listed them again, unread as they were", async ({
+// A member removed from a project is listed, counted, and lets change and mark read none of its notifications, those
+// of the workspace's other project still; added back, he is listed them again, unread as they were.
+test("H5 (API): a member removed from a project no longer has its notifications listed or counted", async ({
   api,
 }, testInfo) => {
   const { alice, bob, slug, web, membership } = await acmeWeb(api, testInfo);

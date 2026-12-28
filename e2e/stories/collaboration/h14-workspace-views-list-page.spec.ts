@@ -1,25 +1,19 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  entriesOf,
-  itemMenu,
-  menuEntries,
-  recordApi,
-  rowMenusKept,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { chooseFromMenu, entriesOf, itemMenu, menuEntries, rowMenusKept } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin, shownWithin } from "../../fixtures/dialogs";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
+import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { listedViews, pageMain } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewRow } from "../../fixtures/views";
 import {
   recordShown,
-  settled,
   switcher,
   workspaceViewContent,
   workspaceViewPath,
@@ -45,7 +39,13 @@ const [OWN, SEEN] = [
   ["Open in new tab", "Copy link"],
 ];
 
-test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the workspace's and its views once, and lists the four default views, then Acme's own, the newest first; Add view hers, Edit of her own view and Delete of each, a default view's link and a new tab; each row's right-click menu its button's, inert while closed; the search, whatever its case, keeps the rows whose names hold it and says when none does, reading nothing; bob, a member, Add view, Edit and Delete of his own, alice's link and a new tab alone; gus, the guest, the default views alone, no Add view, no views read", async ({
+// Alice, Acme's admin, opened anew, reads the app's start, the workspace's and its views once, and lists the four
+// default views, then Acme's own, the newest first; Add view hers, Edit of her own view and Delete of each, a default
+// view's link and a new tab; each row's right-click menu its button's, inert while closed; the search, whatever its
+// case, keeps the rows whose names hold it and says when none does, reading nothing; bob, a member, Add view, Edit and
+// Delete of his own, alice's link and a new tab alone; gus, the guest, the default views alone, no Add view, no views
+// read.
+test("H14 (page): Acme's views, opened anew by alice, its admin, list the defaults and Acme's own", async ({
   api,
   baseURL,
   browser,
@@ -62,7 +62,7 @@ test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the w
   const opened = recordApi(page);
   await page.goto(workspaceViewsPath(w.slug));
   await expect.poll(() => listedViews(page)).toEqual(all);
-  await settled(page, opened);
+  await readsSettled(opened);
   expect(opened().requests).toEqual(
     [
       ...[...APP, ...WORKSPACE, ...FAVORITES].map((request) => valued(request, { [w.slug]: "{slug}" })),
@@ -126,7 +126,11 @@ test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the w
   await expectQuietConsole(page, watch);
 });
 
-test("H14 (page): bob's Add view opens Create View, its name empty and focused; a blank name and one of 256 characters are refused under it, its focus, nothing sent; Plan, sent, closes the dialog and says so, the new view's page opening: its body the table's display and every property, no filters, a view of Acme's own, of no project, his as stored and as nerve reads it back, listed first of Acme's own", async ({
+// Bob's Add view opens Create View, its name empty and focused; a blank name and one of 256 characters are refused
+// under it, its focus, nothing sent; Plan, sent, closes the dialog and says so, the new view's page opening: its body
+// the table's display and every property, no filters, a view of Acme's own, of no project, his as stored and as nerve
+// reads it back, listed first of Acme's own.
+test("H14 (page): bob's Add view creates a view of Acme's own, its name asked for", async ({
   api,
   db,
   signedInPage,
@@ -140,18 +144,18 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   const loaded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, board.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
   await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/views`, () =>
     pageMain(page).getByRole("link", { name: "Views", exact: true }).click()
   );
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Alice's board"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
 
   // Add view: Create View, its name empty and focused.
   await pageMain(page).getByRole("button", { name: "Add view", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("");
   await expect(name).toBeFocused();
   // A blank name, then one of 256 characters: refused under it, its focus, nothing sent.
@@ -177,7 +181,7 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   const made = (await sent.answer.json()) as typeof board;
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, made.id));
+  await expectArrival(page, workspaceViewPath(w.slug, made.id));
   await expect(switcher(page, "Plan")).toBeVisible();
   expect(made).toEqual({
     ...viewDefaults,
@@ -202,7 +206,7 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   expect(await viewCalls(api).read(w.bob.token, made.id)).toEqual({ status: 200, view: made });
   // Back on the list by the crumb: Plan first of Acme's own.
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Plan", "Alice's board"]);
 
@@ -210,7 +214,11 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   await expectQuietConsole(page, watch);
 });
 
-test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme's views, saying so and never that Old does not exist; there, her Edit of Triage sends its new name alone; her Delete of bob's Bugs, by its row's right-click menu, says so and takes the row away, Bugs deleted by her as stored; Triage's link and Assigned's copied say so, and the browser refusing the clipboard, Triage's says it failed", async ({
+// Alice's deletion of Old from its own page's menu goes to Acme's views, saying so and never that Old does not exist;
+// there, her Edit of Triage sends its new name alone; her Delete of bob's Bugs, by its row's right-click menu, says so
+// and takes the row away, Bugs deleted by her as stored; Triage's link and Assigned's copied say so, and the browser
+// refusing the clipboard, Triage's says it failed.
+test("H14 (page): alice's deletion of a view from its own page goes to Acme's views, saying so", async ({
   api,
   browserName,
   db,
@@ -228,29 +236,27 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, old.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await itemMenu(page, "Old").click();
   expect(await entriesOf(page.getByRole("menu"))).toEqual(OWN);
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page.getByRole("menu")).click();
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
   const notFound = await recordShown(page, "View does not exist");
-  const gone = await answerTo(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const gone = await answerTo(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   expect(gone.status()).toBe(204);
   await expect(toast(page, "View deleted successfully.")).toBeVisible();
-  await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+  await expectArrival(page, workspaceViewsPath(w.slug));
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Triage", "Bugs"]);
   expect(await notFound(), "Old's page said it does not exist").toBe(false);
   expect(await viewRow(db, old.id)).toMatchObject({ project_id: null, deleted: true, written_by: w.alice.id });
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await dismissToasts(page);
 
   // Edit of Triage: Update View, its name the view's; the new name alone is sent.
   await chooseFromMenu(page, "Triage", "Edit");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Update View");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("Triage");
   await name.fill("Triage board");
   const edited = await sentTo(page, "PATCH", `/api/v0/views/${triage.id}`, () =>
@@ -263,10 +269,8 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
 
   // bob's Bugs, by its row's right-click menu: the dialog closes, says so, and the row goes, Bugs deleted by her.
   await page.getByRole("link", { name: "Bugs", exact: true }).click({ button: "right" });
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
-  const deleted = await answerTo(page, "DELETE", `/api/v0/views/${bugs.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  await deleteItem(page.getByRole("menu")).click();
+  const deleted = await answerTo(page, "DELETE", `/api/v0/views/${bugs.id}`, () => deleteButton(confirm).click());
   expect(deleted.status()).toBe(204);
   await expect(confirm).toHaveCount(0);
   await expect(toast(page, "View deleted successfully.")).toBeVisible();

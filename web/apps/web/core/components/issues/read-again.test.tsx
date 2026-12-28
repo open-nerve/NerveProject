@@ -5,6 +5,7 @@
 // stays, and stays in use; it is only said to be busy.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { button, click, press, settle, type } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -13,43 +14,23 @@ import { toasts } from "@/lib/fake-toast";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf, updatedBy } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
-  toasts.length = 0;
   editorDOM();
   tab = await bodyImagesTab();
-  bound.app = tab.app;
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const KINDS = ["detail", "peek", "intake"] as const;
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 async function open(kind: (typeof KINDS)[number]) {
   if (kind === "intake") await tab.toIntake();
   // The page's route reads all it shows; the peek and the intake read that themselves.
@@ -57,7 +38,7 @@ async function open(kind: (typeof KINDS)[number]) {
     await act(async () => void (await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", tab.issue.id)));
   await tab.render(kind);
   await waitForPickerDOM(() => !!document.getElementById(`comment-${tab.comment.id}`), "the comments");
-  await settled();
+  await settle(400);
 }
 /** nerve keeps the reads again of the work item from now on, until the function returned has it answer them. */
 function heldReads() {
@@ -69,16 +50,10 @@ function heldReads() {
     release: async () => {
       tab.control.core = core;
       await act(async () => reads.splice(0).forEach(core));
-      await settled();
+      await settle(400);
     },
   };
 }
-/** The user presses the control by the keyboard, which it has the focus of then. */
-const press = (control: HTMLElement) =>
-  act(async () => {
-    control.focus();
-    control.click();
-  });
 /** The controls the user can use now, wherever they are drawn. */
 const inUse = () =>
   [...document.querySelectorAll<HTMLElement>("a, button, input, textarea, [contenteditable='true']")].filter(
@@ -104,14 +79,14 @@ it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once i
   await open(kind);
   // The intake has no start date.
   const controls = ["common.priority: none", "issue.add.start_date", "issue.add.due_date"].flatMap(
-    (text) => [...document.querySelectorAll("button")].find((button) => button.textContent === text) ?? []
+    (text) => [...document.querySelectorAll("button")].find((control) => control.textContent === text) ?? []
   );
   const same = [tab.titleField()!, tab.editor()!, ...controls];
   const changed = { name: "Renamed", description_html: "<p>Rewritten</p>", priority: "urgent" };
   const dates = { start_date: "2026-12-01", target_date: "2026-12-24", updated_at: "2027-01-01T00:00:00Z" };
   tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), ...changed, ...dates }));
   await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
-  await settled();
+  await settle(400);
   expect(same.map((control) => control.isConnected)).not.toContain(false);
   expect([tab.titleField()!.value, ...same.slice(1).map(({ textContent }) => textContent)]).toEqual([
     "Renamed",
@@ -130,7 +105,7 @@ const waits = (control: Element) => [
 ];
 const WAITS = ["true", "true", true];
 const FREE = ["false", null, false];
-const chip = (name: string) => [...document.querySelectorAll("button")].find((button) => button.textContent === name);
+const chip = (name: string) => [...document.querySelectorAll("button")].find((control) => control.textContent === name);
 it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay in use until then", async (kind) => {
   const labels = ["Bug", "UI", "Docs"].map((name, at) => labelOf(tab.project, name, at + 1));
   let label_ids = labels.map(({ id }) => id);
@@ -147,7 +122,7 @@ it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay
     ({ label_ids } = updatedBy({ ...tab.canonical(), label_ids }, patches[at]!.body));
     const updated_at = `2027-01-0${at + 1}T00:00:00Z`;
     await act(async () => patches[at]!.answer(json(200, { ...tab.canonical(), label_ids, updated_at })));
-    await settled();
+    await settle(400);
   };
   const shown = () => {
     const chips = ["Bug", "UI", "Docs"].map(chip);
@@ -219,9 +194,9 @@ it.each(["detail", "peek"] as const)(
     // Its links and its sub-work items are shown to begin with; what is under one of these is not.
     for (const name of ["common.relations1", "content_files.title1", "common.sub_work_items"]) {
       // oxlint-disable-next-line no-await-in-loop -- each is pressed once the one before is open
-      await tab.click(name);
+      await click(name);
     }
-    await settled();
+    await settle(400);
     const before = words();
     const things = [
       "Its link",
@@ -247,11 +222,11 @@ it.each(["detail", "peek"] as const)(
       ])
         void read("ws", "A", id).catch(() => undefined);
     });
-    const toggle = tab.button("common.sub_work_items");
+    const toggle = button("common.sub_work_items");
     await press(toggle);
     expect(words(), "its child closed").not.toContain("Its grandchild");
     await press(toggle);
-    await settled();
+    await settle(400);
     const paths = ["links", "activities", "comments", "reactions", "relations", "sub-issues"];
     expect(new Set(reads.map(({ path }) => path.replace("/api/v0/issues/", "")))).toEqual(
       new Set([...paths.map((path) => `${id}/${path}`), "child/sub-issues"])
@@ -259,7 +234,7 @@ it.each(["detail", "peek"] as const)(
     expect([words(), spins(), document.activeElement === toggle]).toEqual([before, 0, true]);
     tab.nerve.respond = answer;
     await act(async () => reads.forEach(answer));
-    await settled();
+    await settle(400);
     expect([words(), spins(), document.activeElement === toggle]).toEqual([before, 0, true]);
   }
 );
@@ -279,17 +254,14 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
         call.answer(json(201, issueLinkOf("link", id)));
       else respond(call);
     };
-    await tab.click("content_files.title0");
+    await click("content_files.title0");
     const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!.parentElement!;
     await tab.select([new File(["body"], "note.txt", { type: "text/plain" })], files);
-    await tab.click("content_files.upload", files);
+    await click("content_files.upload", files);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file, on its way");
-    await tab.click("issue.add.link");
+    await click("issue.add.link");
     await waitForPickerDOM(() => !!url(), "the link's dialog");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), "https://example.test/");
-      url()!.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(url(), "https://example.test/");
     const add = {
       link: () => act(async () => url()!.form!.requestSubmit()),
       file: () => act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 }))),
@@ -299,7 +271,7 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
     await add[first === "link" ? "file" : "link"]();
     await waitForPickerDOM(() => activities.length === 2, "its activity, read after the second");
     await act(async () => activities.forEach(respond));
-    await settled();
+    await settle(400);
     expect(toasts.map(({ message }) => message).toSorted()).toEqual([
       "content_files.confirmed_upload",
       "links.toasts.created.message",
@@ -339,7 +311,7 @@ describe.each(["the work item", "its comment"] as const)("a reaction to %s", (of
     const within = comment ? document.getElementById(`comment-${tab.comment.id}`)! : document;
     const buttons = [...within.querySelectorAll<HTMLButtonElement>("fieldset button[aria-pressed]")];
     return {
-      pills: emoji.map((one) => buttons.find((button) => button.textContent!.startsWith(PILLS[one]))!),
+      pills: emoji.map((one) => buttons.find((control) => control.textContent!.startsWith(PILLS[one]))!),
       sent: () => writes.map(({ body }) => (body as { reaction: string }).reaction),
       /** nerve makes the last one sent, and is asked for what follows it. */
       made: async () => {
@@ -352,24 +324,30 @@ describe.each(["the work item", "its comment"] as const)("a reaction to %s", (of
       followed: async () => {
         keepsReads = false;
         await act(async () => reads.splice(0).forEach(answer));
-        await settled();
+        await settle(400);
       },
     };
   }
 
   it.each(KINDS)("%s: is sent once, what was pressed keeping the focus until all is read again", async (kind) => {
     const { pills, sent, made, followed } = await reactions(kind, ["128077"]);
-    const button = pills[0]!;
-    const shown = () => [button.isConnected, button.matches(":disabled"), document.activeElement === button];
-    await press(button);
+    const control = pills[0]!;
+    const shown = () => [control.isConnected, control.matches(":disabled"), document.activeElement === control];
+    await press(control);
     await waitForPickerDOM(() => sent().length === 1, "the reaction");
-    expect([...shown(), waits(button)], "while it is made").toEqual([true, false, true, WAITS]);
-    await press(button);
+    expect([...shown(), waits(control)], "while it is made").toEqual([true, false, true, WAITS]);
+    await press(control);
     await made();
-    expect([...shown(), waits(button)], "while that is read").toEqual([true, false, true, WAITS]);
-    await press(button);
+    expect([...shown(), waits(control)], "while that is read").toEqual([true, false, true, WAITS]);
+    await press(control);
     await followed();
-    expect([...shown(), waits(button), button.getAttribute("aria-pressed")]).toEqual([true, false, true, FREE, "true"]);
+    expect([...shown(), waits(control), control.getAttribute("aria-pressed")]).toEqual([
+      true,
+      false,
+      true,
+      FREE,
+      "true",
+    ]);
     expect(sent()).toEqual(["128077"]);
   });
 

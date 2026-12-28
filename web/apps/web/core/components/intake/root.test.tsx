@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, use, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createBrowserRouter, Link, RouterProvider, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateCompact } from "@nerve/propel/empty-state";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, intakeIssueOf, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { IntakeContentRoot } from "./content";
 import { IntakePageStateProvider } from "./page-state";
@@ -35,17 +36,10 @@ const held = vi.hoisted(() => ({
   /** While set, the project's cycles page is still loading (its module, its data): the router cannot draw it yet. */
   loading: undefined as Promise<void> | undefined,
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p data-empty-state>{props.title}</p>,
 }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("./content", () => ({
   IntakeContentRoot: (props: ComponentProps<typeof IntakeContentRoot>) => <p data-detail={props.intakeIssueId} />,
 }));
@@ -74,9 +68,8 @@ function Loading() {
 }
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   held.loading = undefined;
@@ -86,17 +79,12 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 async function render(search = "?currentTab=open") {
@@ -115,22 +103,20 @@ async function render(search = "?currentTab=open") {
     },
   ]);
   router = made;
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <RouterProvider router={made} />
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <RouterProvider router={made} />
+    </SWRConfig>,
+    tab.app
   );
 }
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
   return tab.nerve.to(listPath("p-web"))[before]!;
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   call.answer(json(200, page));
-  await settled();
+  await settle();
 }
 const one = intakeIssueOf("One", { sequence_id: 1 });
 const two = intakeIssueOf("Two", { sequence_id: 2 });
@@ -152,13 +138,6 @@ describe("IntakeIssueRoot", () => {
     expect(sidebar()).not.toBeNull();
   });
 
-  it("selects the list's first row by a replace once it is read with rows and nothing is selected", async () => {
-    await render();
-    await answer(await listRead(0), pageOf([one, two]));
-    expect(held.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-One", type: "REPLACE" });
-    expect(detail()).toBe("i-One");
-  });
-
   it("keeps the selection the address names, selecting nothing else", async () => {
     await render("?currentTab=open&inboxIssueId=i-Two");
     await answer(await listRead(0), pageOf([one, two]));
@@ -175,7 +154,7 @@ describe("IntakeIssueRoot", () => {
     // not awaited: a data router's Back settles once its popstate is followed, in jsdom's task the fake timers run
     await act(async () => void held.navigate(-1));
     // jsdom goes Back in a task of its own
-    await settled();
+    await settle();
     expect(held.where?.search).toBe("?currentTab=open&inboxIssueId=i-One");
     expect(detail()).toBe("i-One");
   });
@@ -257,7 +236,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
         read.answer(json(200, pageOf([one, two])));
         await vi.advanceTimersByTimeAsync(50);
       });
-      await settled();
+      await settle();
       // the user's address, in the window and drawn, no selection written over it; the control's, the page's replace
       expect([address(), held.where]).toEqual([landed, where]);
     }
@@ -271,7 +250,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
     await render();
     await act(async () => held.navigate(CYCLES));
     await act(async () => held.navigate(`${INTAKE}?currentTab=open`));
-    await settled();
+    await settle();
     const read = tab.nerve.to(listPath("p-web")).at(-1)!;
     held.loading = new Promise<void>(() => {});
     await act(async () => {
@@ -292,7 +271,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
       held.navigate(1);
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     expect([address(), held.where]).toEqual([
       `${INTAKE}?currentTab=open&inboxIssueId=i-One`,
       { search: "?currentTab=open&inboxIssueId=i-One", type: "REPLACE" },
@@ -315,7 +294,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
       closed.answer(json(200, pageOf([two])));
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     // the page draws the open tab, nothing selected, and reads its list, whose first row it selects then
     expect([address(), held.where]).toEqual([`${INTAKE}?currentTab=open`, { search: "?currentTab=open", type: "POP" }]);
     await answer(await listRead(1), pageOf([one, two]));

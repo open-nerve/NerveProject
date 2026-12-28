@@ -5,10 +5,11 @@ import { addProjectMembers, createProject, type Api } from "../fixtures/api";
 import { cyclesPath, turnCycles } from "../fixtures/cycle-pages";
 import { listCycles } from "../fixtures/cycles";
 import { modalDialog } from "../fixtures/dialogs";
+import { titleField } from "../fixtures/locators/issue-dialog";
 import { modulesPath, noModulesYet, turnModules } from "../fixtures/module-pages";
 import { listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
-import { answerTo } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G1's and G9's acceptance check of the project of a new cycle's and a new module's dialog (M6 P8 spec 2.11; M2
@@ -58,7 +59,10 @@ async function pickOps(page: Page, dialog: Locator): Promise<void> {
   await expect(project("Ops")).toBeFocused();
 }
 
-test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project, opened by the keyboard with its search focused, offers Web and Ops, not Infra, whose cycles are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its cycle Held is made in Ops, none in Web", async ({
+// Mem's new cycle dialog on Web's cycles list: its project, opened by the keyboard with its search focused, offers Web
+// and Ops, not Infra, whose cycles are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its
+// cycle Held is made in Ops, none in Web.
+test("G1 (acceptance): the new cycle dialog picks its project by the keyboard, among those whose cycles are on", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -71,7 +75,7 @@ test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project,
   await expect(dialog).toHaveAccessibleName("Create cycle");
 
   await pickOps(page, dialog);
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Held");
+  await titleField(dialog).fill("Held");
   const made = await answerTo(page, "POST", `/api/v0/projects/${w.ops.id}/cycles`, () =>
     dialog.getByRole("button", { name: "Create cycle", exact: true }).click()
   );
@@ -81,7 +85,10 @@ test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project,
   expect(await listCycles(api, w.token, w.web.id)).toEqual([]);
 });
 
-test("G9 (acceptance): mem's new module dialog on Web's modules list: its project, opened by the keyboard with its search focused, offers Web and Ops, not Infra, whose modules are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its module Held is made in Ops, none in Web", async ({
+// Mem's new module dialog on Web's modules list: its project, opened by the keyboard with its search focused, offers
+// Web and Ops, not Infra, whose modules are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and
+// its module Held is made in Ops, none in Web.
+test("G9 (acceptance): the new module dialog picks its project by the keyboard, among those whose modules are on", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -94,7 +101,7 @@ test("G9 (acceptance): mem's new module dialog on Web's modules list: its projec
   await expect(dialog).toHaveAccessibleName("Create Module");
 
   await pickOps(page, dialog);
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Held");
+  await titleField(dialog).fill("Held");
   const made = await answerTo(page, "POST", `/api/v0/projects/${w.ops.id}/modules`, () =>
     dialog.getByRole("button", { name: "Create Module", exact: true }).click()
   );

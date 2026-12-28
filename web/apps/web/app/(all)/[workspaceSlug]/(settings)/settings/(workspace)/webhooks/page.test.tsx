@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, Workspace, WorkspaceMember } from "@nerve/api-client";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -20,14 +20,11 @@ import Page from "./page";
 // dialog that creates one is create-webhook-modal.test.tsx.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   store: undefined as unknown,
   workspace: null as Workspace | null,
   members: {} as Record<string, WorkspaceMember>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.workspace }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -76,20 +73,10 @@ function webhookOf(n: number, fields: Partial<Webhook> = {}): Webhook {
 }
 
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
   held.members = { "u-ann": membershipOf("ann"), "u-bob": membershipOf("bob", { is_active: false }) };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 /** A session of the tab, signed in as a login of its own, and its stores: their client sends with its token. */
@@ -102,8 +89,8 @@ function signIn(workspace: Workspace) {
       return request;
     },
   });
+  signedIn(loginId);
   Object.assign(held, {
-    session: { status: "signed-in", loginId },
     workspace,
     store: new WebhooksStore({ workspaces: [workspace], getWorkspaceBySlug: () => workspace }, api),
   });
@@ -116,21 +103,18 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={useParams()} />;
 }
 async function render() {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/settings/webhooks"]}>
-        <Routes>
-          <Route
-            path=":workspaceSlug/settings/webhooks"
-            element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/acme/settings/webhooks"]}>
+      <Routes>
+        <Route
+          path=":workspaceSlug/settings/webhooks"
+          element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
+        />
+      </Routes>
+    </MemoryRouter>
   );
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 const reads = () => nerve.calls.filter((call) => call.path === LIST);
 /** nerve answers the k-th read of the list with response. */

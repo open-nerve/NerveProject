@@ -95,7 +95,8 @@ export const meta: Route.MetaFunction = () => [
 
 // Root stays shell-thin: in SPA mode React Router server-builds only the root route, so
 // everything imported here is evaluated in Node just to prerender the fallback index.html.
-// Providers, the store layer, and app chrome belong in app/layout.tsx — never import them here.
+// Providers, the store layer, and app chrome belong in app/layout.tsx — never import them here: this
+// file also runs before entry.client.tsx decides the tab's session, which the first stores are made for.
 export default function Root() {
   return <Outlet />;
 }

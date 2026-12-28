@@ -4,7 +4,6 @@ import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Workspace, WorkspaceMember } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { answered, json } from "@/lib/auth/fake-nerve";
@@ -13,18 +12,6 @@ import { membershipOf } from "@/store/member/workspace/fake-members";
 import { userOf } from "@/store/member/fake-users";
 import { ButtonAvatars } from "./avatar";
 import { NameColumn } from "@/components/workspace/settings/member-columns";
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "member-images" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // Keep native image events visible in jsdom; the authorization/read/store path is real.
 vi.mock("@makeplane/propel/components/avatar", () => ({
   Avatar: ({ src, alt, fallback }: { src?: string; alt?: string; fallback?: string }) => (
@@ -66,7 +53,6 @@ const renders = (workspace: Workspace = tab.workspace, suspended = false) =>
     </Routes>
   );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   elsewhere = workspaceOf("elsewhere");
@@ -94,8 +80,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("three consumers reauthorize one current workspace list and ignore another workspace's global avatar", async () => {
   await renders();

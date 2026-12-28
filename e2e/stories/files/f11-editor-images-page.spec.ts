@@ -8,13 +8,13 @@ import { assetRows, imageHTML } from "../../fixtures/assert/storage";
 import { contentFilesPage, copyFrom, dropFiles, pasteInto, pngFile, textFile } from "../../fixtures/content-files-page";
 import { pageFileStory } from "../../fixtures/file-story";
 import { createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
+import { editorImages } from "../../fixtures/locators/editor";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { expectDecoded } from "../../fixtures/profile-images-page";
 import { stateIds } from "../../fixtures/states";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
-const editorOf = (page: Page, issueID: string) =>
-  page.locator(`[id="editor-container-${issueID}"] [contenteditable="true"]`);
 /**
  * The caret after the image that ends the body, put there the same way on every platform; a paste at a selected image
  * would replace it (M6-M8-07). Not Ctrl+End: on Linux it is a native move to the end of the text before the image,
@@ -23,7 +23,7 @@ const editorOf = (page: Page, issueID: string) =>
  * gapcursor plugin), checked here so that any other caret fails where it is put, not after the paste.
  */
 async function caretAfterImage(page: Page, editor: Locator) {
-  await editor.locator("img.image-component").click();
+  await editorImages(editor).click();
   await page.keyboard.press("ArrowRight");
   await expect(editor.locator(".ProseMirror-gapcursor")).toHaveCount(1);
 }
@@ -79,8 +79,8 @@ pageFileStory(
 
     // The editor's own copy of the source body, as a clipboard carries it.
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${source.sequence_id}`);
-    const sourceEditor = editorOf(page, source.id);
-    await expectDecoded(sourceEditor.locator("img.image-component"));
+    const sourceEditor = descriptionEditor(page, source.id);
+    await expectDecoded(editorImages(sourceEditor));
     await sourceEditor.click();
     await page.keyboard.press("ControlOrMeta+A");
     const clipboard = await copyFrom(sourceEditor);
@@ -88,7 +88,7 @@ pageFileStory(
 
     // Pasted into the target: one server copy into the target's own scope; only its new identity is saved.
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${target.sequence_id}`);
-    const editor = editorOf(page, target.id);
+    const editor = descriptionEditor(page, target.id);
     // The target's body is empty, one paragraph: a click puts the caret in it.
     await editor.click();
     const duplicatePath = `/api/v0/assets/${original.id}/duplicate`;
@@ -107,7 +107,7 @@ pageFileStory(
     });
     const copy = ((await copied.json()) as { id: string }).id;
     expect(imageIDs(savedHTML)).toEqual([copy]);
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
     await files.persisted(copy, pngFile("original.png"));
     expect(await assetRows(db, [original.id])).toEqual(originalBefore);
 
@@ -118,11 +118,11 @@ pageFileStory(
     await saved;
     saved = savedWith(target.id, (html) => imageIDs(html).join() === copy);
     await page.keyboard.press("ControlOrMeta+Z");
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
     await saved;
     saved = savedWith(target.id, (html) => imageIDs(html).length === 0);
     await page.keyboard.press("ControlOrMeta+Shift+Z");
-    await expect(editor.locator("img.image-component")).toHaveCount(0);
+    await expect(editorImages(editor)).toHaveCount(0);
     await saved;
     saved = savedWith(target.id, (html) => imageIDs(html).join() === copy);
     await page.keyboard.press("ControlOrMeta+Z");
@@ -171,7 +171,7 @@ pageFileStory(
     const done = (await stateIds(api, owner.token, project.id)).Done;
     const archived = await createIssue(api, owner.token, project.id, { name: "Archived target", state_id: done });
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${archived.sequence_id}`);
-    const archivedEditor = editorOf(page, archived.id);
+    const archivedEditor = descriptionEditor(page, archived.id);
     // A new work item's body is empty too.
     await archivedEditor.click();
     expect(await issueArchived(api, owner.token, archived.id)).toMatchObject({ status: 200 });

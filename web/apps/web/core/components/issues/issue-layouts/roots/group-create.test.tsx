@@ -6,12 +6,13 @@
 // open with what was typed in it; it sends one request. The host holds it by the route's project; on a page of no project,
 // by the group's project when grouped by project, else by the caller's workspace. It keeps a cycle's page's project,
 // not the project's page's. The pages, layouts, headers, the dialog's form, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -34,28 +35,13 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form's own fields are real, its
+// jsdom has no dialog transitions, editor or font loading; the form's own fields are real, its
 // default properties have their own tests (planning-create.test.tsx).
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -92,7 +78,6 @@ async function shown(name: string) {
   const { params, layout, cycle } = pages[name]!;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...params };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   const list = layouts[layout].page();
   if (cycle) return page.show(cyclePreferencesOf(layouts[layout].display), list);
   await page.render(
@@ -109,13 +94,6 @@ async function shown(name: string) {
   await until(() => page.lists().length === 1, "the project's list");
   await act(async () => page.lists()[0]!.answer(json(200, list)));
 }
-/** Types name as the new work item's in the open dialog. */
-const type = (name: string) =>
-  act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 const typed = () => form()?.querySelector<HTMLInputElement>("#name")?.value;
 
 it.each(Object.keys(pages))(
@@ -126,7 +104,7 @@ it.each(Object.keys(pages))(
     await act(async () => plus()!.click());
     expect(form(), "the dialog").not.toBeNull();
     expect(projectField()?.disabled, "whether the form keeps the page's project").toBe(pages[name]!.locked);
-    await type("Kept");
+    await type(form()!.querySelector<HTMLInputElement>("#name"), "Kept");
     // someone else has archived the group's one work item, which the page learns as its preview reads it
     const archived = { ...first(), archived_at: "2026-12-31T11:00:00Z", updated_at: "2026-12-31T11:00:00Z" };
     const lists = new FakeIssueLists([archived]);
@@ -155,7 +133,6 @@ it.each(Object.keys(pages))(
 async function personsGroup(payload: Partial<IssueDetail>) {
   bound.params = { workspaceSlug: "ws", userId: "u-actor" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.render(

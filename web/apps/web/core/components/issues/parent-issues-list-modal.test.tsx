@@ -3,27 +3,16 @@
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
+import { button } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
+import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import {
-  issueSelectionTab,
-  clickSelection,
-  searchSelection,
-  selectionButton,
-} from "@/components/core/modals/fake-issue-selection";
+import { issueSelectionTab, clickSelection, searchSelection } from "@/components/core/modals/fake-issue-selection";
 import { ParentIssuesListModal } from "./parent-issues-list-modal";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parent" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let pending: ReturnType<typeof heldChange<void>>;
 const close = vi.fn();
@@ -157,7 +146,7 @@ it("reports a current read refusal, retries only GET, and names the modal withou
   await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(document.querySelector('[role="listbox"] button')).toBeNull();
-  await act(async () => selectionButton("common.retry").click());
+  await act(async () => button("common.retry").click());
   await answer();
   expect(tab.searches()).toHaveLength(2);
   expect(document.querySelector('[role="alert"]')).toBeNull();

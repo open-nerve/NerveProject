@@ -3,11 +3,11 @@
 import { tab, host, renderer, changed, choices, posts, open, enter } from "./fake-issue-properties";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { button } from "@/lib/fake-dom";
 import { labelOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { IssuePropertyLabels } from "./issue-layouts/properties/labels";
-import { namedButton } from "./fake-issue-properties";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { problem } from "@/lib/auth/fake-nerve";
@@ -179,8 +179,8 @@ it("takes a second label off in its turn, and leaves alone one that someone else
   tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: [first!, second!] }, tab.app.issue.captureRead());
   await act(async () => renderer.render(<IssueLabel workspaceSlug="ws" projectId="A" issueId="x" disabled={false} />));
   const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-  await act(async () => namedButton("First").click());
-  await act(async () => namedButton("Second").click());
+  await act(async () => button("First").click());
+  await act(async () => button("Second").click());
   await act(async () => until(() => writes().length === 1, "remove First"));
   expect(writes()[0]!.body).toEqual({ remove_label_ids: [first] });
   const answer = (at: number, label_ids: string[]) =>
@@ -213,8 +213,8 @@ it.each([0, 1, 3])("keeps the readonly label layout inert with %s selected label
   );
   const buttons = [...document.querySelectorAll("button")];
   expect(buttons.length).toBeGreaterThan(0);
-  expect(buttons.every((button) => button.disabled)).toBe(true);
-  await act(async () => buttons.forEach((button) => button.click()));
+  expect(buttons.every((control) => control.disabled)).toBe(true);
+  await act(async () => buttons.forEach((control) => control.click()));
   expect(tab.nerve.calls).toHaveLength(0);
   expect(changed).not.toHaveBeenCalled();
 });

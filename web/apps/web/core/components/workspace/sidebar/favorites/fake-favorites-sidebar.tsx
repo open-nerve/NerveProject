@@ -11,8 +11,8 @@ import { act, type ComponentType, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
-import { vi } from "vitest";
 import type { Favorite, WorkspaceRole } from "@nerve/api-client";
+import { find, settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { acme, favoritesTab, listOf } from "@/store/favorites/fake-favorites";
@@ -60,9 +60,6 @@ export function newTab(role: WorkspaceRole) {
   cache = new Map();
   window.localStorage.clear();
 }
-
-/** Lets the page's timers run. */
-export const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 
 /**
  * Mounts the app's sidebar, AppSidebar as the test imports it (this module, which stands in for what the sidebar
@@ -115,12 +112,6 @@ export const toggle = () =>
     (button) => button.textContent?.trim() === "favorites"
   );
 
-/** Presses an element. */
-export const press = (element: HTMLElement | null | undefined) =>
-  act(async () => {
-    element?.click();
-  });
-
 /** The section's rows and folders as they show, in order: a row by its link's name, a folder by its toggle's (no menu's). */
 export const shownNames = () =>
   [...shown().querySelectorAll<HTMLElement>("a[href], button[aria-expanded]:not([aria-haspopup])")]
@@ -132,7 +123,4 @@ export const shownLinks = () =>
   [...shown().querySelectorAll<HTMLAnchorElement>("a[href]")].map((a) => a.getAttribute("href"));
 
 /** The button named name (its aria-label, or its text). */
-export const buttonNamed = (name: string) =>
-  [...shown().querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.getAttribute("aria-label") === name || button.textContent?.trim() === name
-  );
+export const buttonNamed = (name: string) => find("button", name, shown());

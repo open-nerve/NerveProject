@@ -19,8 +19,6 @@ const store = vi.hoisted(() => ({ deactivateAccount: vi.fn<() => Promise<boolean
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ deactivateAccount: store.deactivateAccount }) }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Renders the open dialog and confirms it, as its confirm button would; gives onClose once the dialog has followed. */
 async function confirm() {
@@ -33,7 +31,6 @@ async function confirm() {
 
 beforeEach(() => {
   store.deactivateAccount.mockReset();
-  toasts.length = 0;
   emptyShown();
 });
 

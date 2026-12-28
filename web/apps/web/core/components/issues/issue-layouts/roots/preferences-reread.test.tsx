@@ -7,11 +7,12 @@
 // the line is gone. A first read that fails is as before: the cycle's and the module's page say why with a retry
 // (ReadFailure), the project's page says M4's words alone (spec 5, M8). The pages' headers and work items, the
 // stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
@@ -19,10 +20,8 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { IssuesHeader } from "../../header";
 import {
-  buttonOf,
   C1,
   cyclePreferencesOf,
   inHeader,
@@ -33,26 +32,10 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the rows and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 // The crumbs and the cycle's and the module's quick actions have their own tests.
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -79,7 +62,6 @@ const header = (node: ReactNode) => <div data-header>{node}</div>;
 /** A planning page of project A for a member, as planningPageTab: the cycle's C1 or the module's M1. */
 async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE): Promise<Opened> {
   const page = await planningPageTab(type, { role: 15 });
-  bound.app = page.app;
   const cycle = type === EIssuesStoreType.CYCLE;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...(cycle ? { cycleId: C1 } : { moduleId: M1 }) };
   const before = page.nerve.respond;
@@ -110,7 +92,6 @@ async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODU
 /** The project A's work items page for one of its members, as the page puts its header and its work items. */
 async function projectPage(): Promise<Opened> {
   const tab = await issueSelectionTab();
-  bound.app = tab.app;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
@@ -241,7 +222,7 @@ it.each(pages)(
     await reconnected(opened);
     await act(async () => opened.preferences()[1]!.answer(problem(503, "server_busy")));
     expect(notice(), "the line that says the read again failed").toBeDefined();
-    await act(async () => buttonOf("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 3, "the page's preferences on retry"));
     await act(async () => opened.preferences()[2]!.answer(problem(403, "forbidden")));
     expect(notice(), "the line, its retry failed").toBeDefined();
@@ -263,7 +244,7 @@ it.each(planningPages)(
     expect(notice(), "no line of a read again").toBeUndefined();
     expect(opened.lists()).toEqual([]);
     expect(offered()).toEqual({ layouts: [], filters: false, display: false });
-    await act(async () => buttonOf("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 2, "the page's preferences on retry"));
     await act(async () => opened.preferences()[1]!.answer(json(200, opened.read)));
     await act(async () => until(() => opened.lists().length === 1, "the page's list"));
@@ -277,7 +258,7 @@ it("the project's page says M4's words alone when nerve could not give its first
   await act(async () => until(() => opened.preferences().length === 1, "the page's preferences"));
   await act(async () => opened.preferences()[0]!.answer(problem(503, "server_busy")));
   expect(alerts().map((node) => node.textContent)).toEqual(["errors.server_busy"]);
-  expect(buttonOf("common.retry"), "no retry (M8)").toBeUndefined();
+  expect(find("button", "common.retry"), "no retry (M8)").toBeUndefined();
   expect(opened.lists()).toEqual([]);
   expect(offered()).toEqual({ layouts: [], filters: false, display: false });
 });

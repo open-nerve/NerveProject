@@ -7,7 +7,11 @@ import { assetRows, imageHTML } from "../../fixtures/assert/storage";
 import { contentFilesPage, dropFiles, pngFile } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { pageFileStory } from "../../fixtures/file-story";
+import { pastAutosave } from "../../fixtures/issue-detail-page";
 import { descriptionPage, issueRead, updateIssue } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { editorImages } from "../../fixtures/locators/editor";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -58,22 +62,22 @@ pageFileStory(
 
     // Opening it saves nothing.
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
-    await expectDecoded(editor.locator("img.image-component"));
-    await page.waitForTimeout(3000);
+    const editor = descriptionEditor(page, issue.id);
+    await expectDecoded(editorImages(editor));
+    await pastAutosave(page);
     expect(sent).toEqual([]);
     expect(await versions()).toBe(versionsBefore);
 
     // Replacing it: the old image leaves the body, the new one is saved by identity, and the old asset is kept. The
     // button is held a while, as a person's is: what the browser does as it is let go of leaves the image selected.
-    await editor.locator("img.image-component").click({ delay: 600 });
+    await editorImages(editor).click({ delay: 600 });
     await page.keyboard.press("Delete");
-    await expect(editor.locator("img.image-component")).toHaveCount(0);
+    await expect(editorImages(editor)).toHaveCount(0);
     const replacement = pngFile("replacement.png", redPixel);
     let saved = savedWhere((patch) => imageIDs(patch.description_html ?? "").length === 1);
     expect(await dropFiles(editor.locator("p").last(), [replacement])).toBe(true);
     const replacementID = await files.transfer(0, "ISSUE_DESCRIPTION", { kind: "issue", id: issue.id }, replacement);
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
     let body = (await saved).request().postDataJSON() as Saved;
     expect(imageIDs(body.description_html!)).toEqual([replacementID]);
     await files.persisted(replacementID, replacement);
@@ -88,7 +92,7 @@ pageFileStory(
     body = (await saved).request().postDataJSON() as Saved;
     const order = imageIDs(body.description_html!);
     expect(order.toSorted()).toEqual([replacementID, secondID].toSorted());
-    await expect(editor.locator("img.image-component")).toHaveCount(2);
+    await expect(editorImages(editor)).toHaveCount(2);
     const reversed = order.toReversed();
     saved = savedWhere((patch) => imageIDs(patch.description_html ?? "").join() === reversed.join());
     await moveLowerImageAbove(editor);
@@ -104,7 +108,7 @@ pageFileStory(
     await page.getByRole("button", { name: /^Last edited by/ }).click();
     await page.getByRole("menuitem", { name: /\bAda\b/ }).press("Enter");
     const history = page.getByRole("dialog", { name: "Description history", exact: true });
-    await expectDecoded(history.locator("img.image-component").first());
+    await expectDecoded(editorImages(history).first());
     expect(files.calls("GET", `/api/v0/assets/${first.id}/content`).length).toBeGreaterThan(reads);
     await expect(history.locator('input[type="file"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -136,13 +140,14 @@ pageFileStory(
       }
     );
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+    const editor = descriptionEditor(page, issue.id);
     await expect(editor).toBeVisible();
     const first = pngFile("first-choice.png");
     const second = pngFile("second-choice.png", redPixel);
     expect(await dropFiles(editor.locator("p").last(), [first])).toBe(true);
     const placeholder = editor.locator(".image-upload-component");
     await expect.poll(() => held.length).toBe(1);
+    const firstUpload = files.calls("PUT", /./)[0]!;
     await expect(placeholder.getByText("Uploading image", { exact: true })).toBeVisible();
 
     // The person chooses another image for the same placeholder while the first is still on its way.
@@ -152,10 +157,10 @@ pageFileStory(
     await (await chooser).setFiles({ name: second.name, mimeType: second.type, buffer: second.bytes });
     await expect.poll(() => held.length).toBe(2);
     await expect(placeholder.getByText("Uploading image", { exact: true })).toBeVisible();
-    // The first transfer ended with its own generation: its end reaches nothing the second one shows.
-    await page.waitForTimeout(1000);
+    // The page dropped the first transfer as the second one was chosen: its end reaches nothing the second one shows.
+    await expect.poll(() => firstUpload.failure()).not.toBeNull();
     await expect(placeholder.getByRole("alert")).toHaveCount(0);
-    await expect(placeholder.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await expect(retryButton(placeholder)).toHaveCount(0);
     const prepares = files.calls("POST", "/api/v0/assets");
     expect(prepares.map((request) => (request.postDataJSON() as { name: string }).name)).toEqual([
       first.name,
@@ -176,15 +181,14 @@ pageFileStory(
       { timeout: 20_000 }
     );
     held[1]!();
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
     expect(imageIDs(((await saved).request().postDataJSON() as Saved).description_html!)).toEqual([secondID]);
     await files.persisted(secondID!, second);
     held[0]!();
-    await page.waitForTimeout(1000);
     expect(files.calls("POST", `/api/v0/assets/${secondID}/complete`)).toHaveLength(1);
     expect(files.calls("POST", `/api/v0/assets/${firstID}/complete`)).toHaveLength(0);
     expect(await assetRows(db, [firstID!])).toMatchObject([{ is_uploaded: false }]);
-    await expect(editor.locator("img.image-component")).toHaveCount(1);
+    await expect(editorImages(editor)).toHaveCount(1);
     await files.finish();
   }
 );

@@ -21,6 +21,7 @@ import type {
   ProjectIssueFilters,
 } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, settle, type } from "@/lib/fake-dom";
 import { answered, json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -150,16 +151,8 @@ export function PlanningPageWorkItems(props: { type: PlanningPageStoreType }) {
  * the page's cycle C1, current, or its module M1, in its backlog, unless fields say otherwise. Today is Dec 31, 2026,
  * the calendar's week Dec 27–Jan 2.
  */
-export async function planningPageTab(type: PlanningPageStoreType, fields: PageFields = {}) {
+export async function planningPageTab(kind: PlanningPageStoreType, fields: PageFields = {}) {
   const tab = await issueSelectionTab();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.setSystemTime(new Date(2026, 11, 31, 12));
   tab.app.issue.issueCalendarView.updateCalendarFilters({
     activeMonthDate: new Date(2026, 11, 31),
@@ -171,9 +164,9 @@ export async function planningPageTab(type: PlanningPageStoreType, fields: PageF
     ...fields.project,
   }));
   await tab.app.state.fetchProjectStates("A");
-  await pages[type].hold(tab, fields);
+  await pages[kind].hold(tab, fields);
   tab.nerve.calls.length = 0;
-  const preferences = () => tab.nerve.to(pages[type].preferences);
+  const preferences = () => tab.nerve.to(pages[kind].preferences);
   const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
   /** Renders the page's work items, after what else of the page the test puts before them (its header, its modals). */
   const mount = (before?: ReactNode) =>
@@ -181,7 +174,7 @@ export async function planningPageTab(type: PlanningPageStoreType, fields: PageF
       <SWRConfig value={{ provider: () => new Map() }}>
         <MemoryRouter>
           {before}
-          <PlanningPageWorkItems type={type} />
+          <PlanningPageWorkItems type={kind} />
         </MemoryRouter>
       </SWRConfig>
     );
@@ -196,7 +189,7 @@ export async function planningPageTab(type: PlanningPageStoreType, fields: PageF
     lists,
     mount,
     /** nerve's list of the page for layout, of the page's one work item or of none. */
-    listOf: (layout: Layout, rows = true) => layouts[layout].page(rows, pages[type].row),
+    listOf: (layout: Layout, rows = true) => layouts[layout].page(rows, pages[kind].row),
     /** Renders the page's work items, as mount; nerve answers its preferences and, when given, its list. */
     show: async (page: CyclePreferences | ModulePreferences, list?: unknown, before?: ReactNode) => {
       await mount(before);
@@ -220,10 +213,6 @@ function current(): PlanningPageTab {
   return opened;
 }
 
-/** The button of the page whose text is text. */
-export const buttonOf = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
-
 /** The header's button of name: its aria-label, or else its text. */
 export const inHeader = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("[data-header] button")].find(
@@ -242,10 +231,10 @@ export const dialogTitle = () =>
   document.querySelector<HTMLInputElement>('[role="dialog"] input[name="name"]')?.value ?? null;
 /** Chooses the row's quick action of name. */
 export const choose = (name: string) =>
-  act(async () =>
-    [...document.querySelectorAll<HTMLButtonElement>('[data-context-menu="true"] [role="menuitem"]')]
-      .find((node) => node.textContent === name)
-      ?.click()
+  click(
+    [...document.querySelectorAll<HTMLButtonElement>('[data-context-menu="true"] [role="menuitem"]')].find(
+      (node) => node.textContent === name
+    )
   );
 /** The page's work item "first" as nerve reads it: the row's own fields, with its description. */
 const detail = (): IssueDetail => {
@@ -274,19 +263,18 @@ export async function outlivesTheRow(name: string, title: string, list: unknown)
     else normal?.(call);
   };
   await choose(name);
-  const settled = () => act(async () => vi.advanceTimersByTimeAsync(100));
-  await settled();
+  await settle();
   const seen = () => [dialogTitle(), rowShown()];
   expect(seen(), "opened").toEqual([title, true]);
   const check = async () => {
     void page.app.issue.issues.refreshAuthoritative("first").catch(() => undefined);
-    await settled();
+    await settle();
   };
   holding = true;
   await check();
   expect(seen(), "while the work item is checked").toEqual([title, true]);
   await act(async () => page.nerve.to("/api/v0/issues/first").at(-1)!.answer(problem(503, "server_busy")));
-  await settled();
+  await settle();
   expect(seen(), "once the check has failed").toEqual([title, false]);
   holding = false;
   await check();
@@ -315,7 +303,7 @@ export const moduleField = () => fieldOf("common.modules");
 /** Whether the field shows loading. */
 export const loading = (field: HTMLButtonElement | undefined) => field?.querySelector('[role="status"]') != null;
 /** Opens the field's list and picks its option of name, as a pointer does. */
-export async function pick(field: () => HTMLButtonElement | undefined, name: string) {
+export async function pickFrom(field: () => HTMLButtonElement | undefined, name: string) {
   await act(async () => {
     field()!.click();
     await vi.advanceTimersByTimeAsync(20);
@@ -355,11 +343,7 @@ export function answeringPlanningLists(lists: PlanningLists) {
 }
 /** Types the name of the new work item in the input of selector and sends what it is in. */
 export async function send(selector: string, name: string, at: () => HTMLFormElement | null) {
-  await act(async () => {
-    const input = at()!.querySelector<HTMLInputElement>(selector)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(at()!.querySelector<HTMLInputElement>(selector), name);
   await act(async () => at()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the creation");
 }

@@ -2,6 +2,7 @@
 import type { components } from "@nerve/api-client";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { acmeWorld } from "./acme-world";
 import {
   addProjectMembers,
   archiveProject,
@@ -9,24 +10,19 @@ import {
   changeRole,
   createLabel,
   createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
   type Api,
 } from "./api";
-import { focusedName } from "./intake-focus";
 import { demoteToGuest } from "./intake-pages";
 import { createIssue, issueSubscribed } from "./issues";
+import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { WORKSPACE_LABELS, WORKSPACE_VIEWS, valued } from "./mounts";
-import { person } from "./notification-pages";
+import { namedPerson } from "./people";
 import { pageMain, rowButton } from "./view-pages";
 import { createWorkspaceView, viewDefaults } from "./views";
 
 // A workspace's views pages (M7/P6b spec 2.5, 2.7–2.10, 2.15), as a person uses them: their addresses and reads, what a
 // story finds on them by role and name, the controls Update view stops, and the world of their stories. What they share
-// with the project's views pages (pageMain, rowButton), the cycle, the notification and the settings pages' stories
-// (recordApi, toast, failedLoads, seenBy; person; holdAnswer, sentHeld) they import from there, not copied here; the
-// views' calls and rows are views.ts's.
+// with the project's views pages (pageMain, rowButton) is view-pages.ts's; the views' calls and rows are views.ts's.
 
 type ViewCreate = components["schemas"]["ViewCreate"];
 
@@ -40,33 +36,23 @@ type ViewCreate = components["schemas"]["ViewCreate"];
  * Deploy, Note and Typo, gus's Deploy and Note.
  */
 export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  const acme = await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 15);
-  const [web, ops, lab, shelf] = await Promise.all(
+  const world = await acmeWorld(api, testInfo, namedPerson, "alice", { bob: [15, 15], gus: [15, 15] });
+  const { alice, bob, gus, slug, web } = world;
+  const [ops, lab, shelf] = await Promise.all(
     (
       [
-        ["Web", "WEB"],
         ["Ops", "OPS"],
         ["Lab", "LAB"],
         ["Shelf", "SHF"],
       ] as const
     ).map(([name, identifier]) => createProject(api, alice.token, slug, { name, identifier }))
   );
-  if (!web || !ops || !lab || !shelf) throw new Error("missing projects");
-  const bobAndGus = [
-    { member_id: bob.id, role: 15 as const },
-    { member_id: gus.id, role: 15 as const },
-  ];
+  if (!ops || !lab || !shelf) throw new Error("missing projects");
   await Promise.all([
-    addProjectMembers(api, alice.token, web.id, bobAndGus),
-    addProjectMembers(api, alice.token, ops.id, bobAndGus),
+    addProjectMembers(api, alice.token, ops.id, [
+      { member_id: bob.id, role: 15 },
+      { member_id: gus.id, role: 15 },
+    ]),
     addProjectMembers(api, alice.token, shelf.id, [{ member_id: bob.id, role: 15 }]),
     changeProject(api, alice.token, ops.id, { guest_view_all_features: true }),
   ]);
@@ -95,7 +81,7 @@ export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
   await Promise.all([demoteToGuest(api, alice.token, web, gus.id), demoteToGuest(api, alice.token, ops, gus.id)]);
   await changeRole(api, alice.token, slug, gus.id, 5);
   await archiveProject(api, alice.token, shelf.id);
-  return { alice, bob, gus, slug, acme, web, ops, lab, bug, infra, crash, typo, note, deploy };
+  return { ...world, ops, lab, bug, infra, crash, typo, note, deploy };
 }
 
 /**
@@ -105,28 +91,14 @@ export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
  * as the web app makes one (workspaceViewContent) unless body says otherwise.
  */
 export async function workspaceViewsWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  const acme = await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, alice.token, web.id, [{ member_id: bob.id, role: 15 }]);
+  const world = await acmeWorld(api, testInfo, namedPerson, "alice", { bob: [15, 15], gus: [5] });
+  const { alice, slug, web } = world;
   await Promise.all([
     createIssue(api, alice.token, web.id, { name: "Crash", priority: "urgent" }),
     createIssue(api, alice.token, web.id, { name: "Typo", priority: "low" }),
   ]);
   return {
-    alice,
-    bob,
-    gus,
-    slug,
-    acme,
-    web,
+    ...world,
     view: (who: { token: string }, body: ViewCreate, of = slug) =>
       createWorkspaceView(api, who.token, of, { ...workspaceViewContent, ...body }),
   };
@@ -151,28 +123,6 @@ export async function recordShown(page: Page, text: string): Promise<() => Promi
     return seen;
   }, text);
   return async () => (await record.jsonValue()).shown;
-}
-
-/**
- * Waits for the reads page has out to be answered (recordApi's), as a story does before it moves or changes nerve: all
- * of them, or all but held, those whose answers the story holds. An answer may have the page read more, so that none is
- * out for a moment: they are answered once it has sent none between two looks, 200 ms apart.
- */
-export async function settled(
-  page: Page,
-  recorded: () => { pending: number; requests: string[] },
-  held = 0
-): Promise<void> {
-  let sent = -1;
-  const look = () => {
-    const { pending, requests } = recorded();
-    const more = requests.length !== sent;
-    sent = requests.length;
-    return { pending, more };
-  };
-  await expect
-    .poll(look, { message: "the reads out answered, and no more sent", intervals: [200] })
-    .toEqual({ pending: held, more: false });
 }
 
 /** The address of the workspace's views list of slug. */
@@ -253,26 +203,9 @@ export const TABLE_PROPERTIES = [
   "Updated on",
 ];
 
-/** Notes where page's focus is (focusedName, its first 60 characters) under step: each engine's, read in its report. */
-export async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
-  testInfo.annotations.push({ type: "focus", description: `${step}: ${(await focusedName(page)).slice(0, 60)}` });
-}
-
-/** The names of the options the list open on page offers, in its order: a condition's values, the switcher's views. */
-export async function offered(page: Page): Promise<string[]> {
-  const options = page.getByRole("listbox").getByRole("option");
-  await expect(options.first()).toBeVisible();
-  return (await options.allTextContents()).map((text) => text.trim());
-}
-
 /** The button of the header's switcher, named by the view the page shows. */
 export function switcher(page: Page, name: string): Locator {
   return pageMain(page).getByRole("button", { name, exact: true });
-}
-
-/** The page's Display button, in its header. */
-function displayButton(page: Page): Locator {
-  return pageMain(page).getByRole("button", { name: "Display", exact: true });
 }
 
 /** The buttons of the table's column headers, each of which orders the table by its column. */
@@ -313,13 +246,11 @@ export async function rowLabels(page: Page): Promise<Record<string, string>> {
  */
 export async function expectPageControls(page: Page, enabled: boolean, conditions: number): Promise<void> {
   const state = enabled ? "toBeEnabled" : "toBeDisabled";
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(
-    enabled ? conditions : 0
-  );
-  await expect(pageMain(page).getByRole("button", { name: "Add filter", exact: true })).toHaveCount(enabled ? 1 : 0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(enabled ? conditions : 0);
+  await expect(addFilterButton(pageMain(page))).toHaveCount(enabled ? 1 : 0);
   await expect(rowButton(page, "Clear all"))[state]();
   await expect(rowButton(page, "Save view"))[state]();
-  await expect(displayButton(page))[state]();
+  await expect(displayButton(pageMain(page)))[state]();
   const columns = await columnButtons(page).all();
   expect(columns.length, "the table's columns").toBeGreaterThan(0);
   await Promise.all(columns.map((button) => expect(button)[state]()));

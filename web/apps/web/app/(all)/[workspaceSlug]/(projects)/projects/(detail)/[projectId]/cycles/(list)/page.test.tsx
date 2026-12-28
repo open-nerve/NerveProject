@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -34,7 +33,6 @@ const held = vi.hoisted(() => ({
   mobileHeader: undefined as unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-command-palette", () => ({
@@ -73,39 +71,14 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={params} />;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   held.toggle.mockReset();
   Object.assign(held, { mobileHeader: undefined, filters: new CycleFilterStore() });
   held.cycles = listedCycles();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 /** The caller of a role in acme and in web, at web's cycles list, web being as project says. */
 async function opened(caller: Caller, project: Partial<Project> = {}) {
@@ -116,19 +89,17 @@ async function opened(caller: Caller, project: Partial<Project> = {}) {
     project
   );
   Object.assign(held, { permissions, projects });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles`]}>
-          <Routes>
-            <Route path=":workspaceSlug/projects/:projectId/cycles" element={<RouteOf Component={routeOf(Layout)} />}>
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/settings/projects/:projectId/features/cycles" element={<p>the features</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles`]}>
+        <Routes>
+          <Route path=":workspaceSlug/projects/:projectId/cycles" element={<RouteOf Component={routeOf(Layout)} />}>
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+          <Route path=":workspaceSlug/settings/projects/:projectId/features/cycles" element={<p>the features</p>} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   return { acme, web };
@@ -143,7 +114,7 @@ it.each([
     await opened(caller, { cycle_view: false });
     expect(text()).toContain("disabled_project.empty_state.cycle.title");
     expect(held.cycles.asked()).toEqual([]);
-    const manage = button("disabled_project.empty_state.cycle.primary_button.text");
+    const manage = find("button", "disabled_project.empty_state.cycle.primary_button.text");
     expect(manage?.disabled).toBe(!may);
     await act(async () => manage?.click());
     expect(text().includes("the features")).toBe(may);
@@ -163,7 +134,7 @@ it("says why nerve could not list them, waiting no more, and lists them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(host.querySelector('[role="status"]')).toBeNull();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.cycles.asked()).toEqual([`cycles of ${web.id}`, `cycles of ${web.id}`]);
   await held.cycles.answer("cycles", [rowOf(cycleOf(web, "S1"))]);
@@ -184,7 +155,7 @@ it.each([
     await held.cycles.answer("cycles", []);
     await settle();
     expect(text()).toContain("project_empty_state.cycles.title");
-    const first = button("project_empty_state.cycles.cta_primary");
+    const first = find("button", "project_empty_state.cycles.cta_primary");
     expect(first?.disabled).toBe(!may);
     await act(async () => first?.click());
     expect(held.toggle.mock.calls).toEqual(may ? [[true]] : []);
@@ -196,14 +167,14 @@ it("shows the project's cycles, under the filters applied to them", async () => 
   await held.cycles.answer("cycles", [rowOf(cycleOf(web, "S1"))]);
   await settle();
   expect(text()).toContain(`the cycles of ${web.id}`);
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
   await act(async () => held.filters.updateFilters(web.id, "archived", { start_date: ["2026-11-01;after"] }));
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
   await act(async () => held.filters.updateFilters(web.id, "default", { status: ["draft"] }));
   expect(text()).toContain("project_cycles.status.draft");
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(held.filters.getFilters(web.id, "default")).toEqual({});
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
 });
 
 it.each([
@@ -218,8 +189,8 @@ it.each([
     const { acme, web } = await opened(caller);
     const crumb = [...host.querySelectorAll("header a")].find((link) => link.textContent === "cycles");
     expect(crumb?.getAttribute("href")).toBe(`/${acme.slug}/projects/${web.id}/cycles`);
-    expect(button("common.search.label") !== undefined).toBe(may);
-    expect(button("common.filters") !== undefined).toBe(may);
+    expect(find("button", "common.search.label") !== undefined).toBe(may);
+    expect(find("button", "common.filters") !== undefined).toBe(may);
     const add = [...host.querySelectorAll("header button")].find((one) =>
       one.textContent?.includes("project_cycles.add_cycle")
     );
@@ -233,8 +204,8 @@ it.each([
 it("gives no one the search, the filters nor a new cycle while the project's cycles are turned off", async () => {
   await opened(its.admin, { cycle_view: false });
   expect(text()).toContain("disabled_project.empty_state.cycle.title");
-  expect(button("common.search.label")).toBeUndefined();
-  expect(button("common.filters")).toBeUndefined();
+  expect(find("button", "common.search.label")).toBeUndefined();
+  expect(find("button", "common.filters")).toBeUndefined();
   expect(text()).not.toContain("project_cycles.add_cycle");
 });
 

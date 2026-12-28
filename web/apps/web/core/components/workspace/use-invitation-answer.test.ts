@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -26,9 +26,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ acceptInvitation: page.acceptInvitation, declineInvitation: page.declineInvitation }),
 }));
 vi.mock("@/hooks/use-open-workspace", () => ({ useOpenWorkspace: () => page.openWorkspace }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const acme = workspaceOf("acme", { role: 15 });
 /** The page's hook, with the page's follow-ups: reading the invitation again, and saying it is another address's. */
@@ -44,13 +41,11 @@ const given = [
 const followed = () => [page.openWorkspace.mock.calls, page.reread.mock.calls, page.mismatched.mock.calls, toasts];
 
 beforeEach(() => {
-  signedIn();
   page.acceptInvitation.mockReset();
   page.acceptInvitation.mockResolvedValue(acme);
   page.declineInvitation.mockReset();
   page.declineInvitation.mockResolvedValue(undefined);
   for (const followUp of [page.openWorkspace, page.reread, page.mismatched]) followUp.mockReset();
-  toasts.length = 0;
 });
 
 describe("useInvitationAnswer", () => {

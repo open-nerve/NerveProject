@@ -3,23 +3,12 @@
 // What the form of an existing work item or draft sends: what the user edited, and nothing when he edited nothing.
 import { act } from "react";
 import { expect, it } from "vitest";
+import { click, host, type } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { draftOf } from "@/store/issue/fake-issues";
-import {
-  click,
-  close,
-  dirty,
-  host,
-  mountExisting,
-  original,
-  submit,
-  tab,
-  type,
-  useFormFixture,
-  writes,
-} from "./fake-form";
+import { close, dirty, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
 
 useFormFixture();
 it.each(["issue", "draft"] as const)(
@@ -35,7 +24,7 @@ it.each(["issue", "draft"] as const)(
 );
 it.each(["issue", "draft"] as const)("the description edited in an existing %s is saved", async (kind) => {
   await mountExisting(kind);
-  await type('textarea[aria-label="description"]', "<p>User edit</p>");
+  await type(host.querySelector('textarea[aria-label="description"]'), "<p>User edit</p>");
   expect(dirty()).toBe("true");
   await submit();
   await act(async () => until(() => writes().length === 1, "explicit save"));
@@ -53,7 +42,7 @@ it("a title edit leaves out the description written elsewhere while the form was
   await mountExisting("issue");
   const elsewhere = { ...original(), description_html: "<p>Written elsewhere</p>" };
   await act(async () => tab.app.issue.issues.acceptRead(elsewhere, tab.app.issue.captureRead()));
-  await type("#name", "Renamed");
+  await type(host.querySelector("#name"), "Renamed");
   await submit();
   await act(async () => until(() => writes().length === 1, "title"));
   expect(writes()[0]!.body).toEqual({ name: "Renamed" });
@@ -62,8 +51,8 @@ it("a title edit leaves out the description written elsewhere while the form was
 });
 it("a description edited beside the title is sent with it", async () => {
   await mountExisting("issue");
-  await type("#name", "Renamed");
-  await type('textarea[aria-label="description"]', "<p>User edit</p>");
+  await type(host.querySelector("#name"), "Renamed");
+  await type(host.querySelector('textarea[aria-label="description"]'), "<p>User edit</p>");
   await submit();
   await act(async () => until(() => writes().length === 1, "title and description"));
   expect(writes()[0]!.body).toEqual({ name: "Renamed", description_html: "<p>User edit</p>" });
@@ -77,8 +66,8 @@ it.each([
 ])("saving an existing work item with $what changed sends nothing, and closes the form as saved", async ({ edit }) => {
   await mountExisting("issue");
   if (edit) {
-    await type('textarea[aria-label="description"]', edit);
-    await type('textarea[aria-label="description"]', original().description_html);
+    await type(host.querySelector('textarea[aria-label="description"]'), edit);
+    await type(host.querySelector('textarea[aria-label="description"]'), original().description_html);
   }
   expect(dirty()).toBe("false");
   await submit();
@@ -88,7 +77,7 @@ it.each([
 });
 it("a stored draft is saved whole: a title edit sends its description too", async () => {
   await mountExisting("draft");
-  await type("#name", "Renamed");
+  await type(host.querySelector("#name"), "Renamed");
   await submit();
   await act(async () => until(() => writes().length === 1, "the draft's save"));
   const payload = { name: "Renamed", description_html: "<p>Original</p>" };

@@ -1,21 +1,14 @@
 import { expect, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createLabel,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { addProjectMembers, changeProject, createLabel, createProject, type Api } from "./api";
 import { expectIssuePage } from "./assert/issue";
-import { login, newAccount } from "./auth";
+import { login } from "./auth";
 import { createCycle, cycleCalls } from "./cycles";
 import type { Database } from "./db";
 import { createIssue, updateIssue, type IssueCreate, type IssuePage } from "./issues";
 import { createModule, moduleCalls } from "./modules";
+import { newAccount } from "./people";
 
 // The world and the helpers of the stories of G15, a project's work items listed by their cycle and their modules
 // (M6 design G15, M6 P3b spec 2.1, A1–A3): the ids a list orders, the groups and cells it answers, its pages, and the
@@ -56,12 +49,11 @@ export function seen(g: { key: string; total: number; data?: { id: string }[]; n
 export async function expectPages(read: (cursor?: string) => Promise<IssuePage>, want: string[], limit: number) {
   const starts = want.flatMap((_, n) => (n % limit === 0 ? [n] : []));
   let cursor: string | undefined;
-  await starts.reduce(async (before, start, n) => {
-    await before;
+  for (const [n, start] of starts.entries()) {
     const page = await read(cursor);
     expectIssuePage(page, want.slice(start, start + limit), want.length, n < starts.length - 1);
     cursor = page.next_cursor ?? undefined;
-  }, Promise.resolve());
+  }
 }
 
 /**
@@ -98,19 +90,11 @@ export function memberships(db: Database, projectId: string) {
  * - Deploy, Ops', in Gamma and Delta.
  */
 export async function g15World(api: Api, testInfo: TestInfo) {
-  const admin = await newAccount(api, testInfo, "admin");
-  const mem = await newAccount(api, testInfo, "mem");
-  const gil = await newAccount(api, testInfo, "gil");
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await inviteAndAccept(api, admin.token, slug, mem, 15);
-  await inviteAndAccept(api, admin.token, slug, gil, 15);
-  const web = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
+  const { admin, mem, gil, slug, web } = await acmeWorld(api, testInfo, newAccount, "admin", {
+    mem: [15, 15],
+    gil: [15, 15],
+  });
   const ops = await createProject(api, admin.token, slug, { name: "Ops", identifier: "OPS" });
-  await addProjectMembers(api, admin.token, web.id, [
-    { member_id: mem.id, role: 15 },
-    { member_id: gil.id, role: 15 },
-  ]);
   await addProjectMembers(api, admin.token, ops.id, [{ member_id: mem.id, role: 15 }]);
   expect(
     [

@@ -20,7 +20,6 @@ vi.mock("@nerve/propel/charts/area-chart", () => ({
     return null;
   },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A burndown of the days given, each with the work left at its end (null after today), from scope work items. */
 function burndownOf(scope: number, days: [string, number | null][]): Burndown {

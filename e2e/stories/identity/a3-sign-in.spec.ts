@@ -1,22 +1,15 @@
-import type { Browser, Page } from "@playwright/test";
-
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
 import { expectSignedIn } from "../../fixtures/assert/session";
 import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { bearer, emailFor, login, newAccount, password, recordOf, register } from "../../fixtures/auth";
+import { bearer, emailFor, login, password, recordOf, register } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { onboard } from "../../fixtures/cycle-progress-pages";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { newAccount, newBrowser } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // A3, signing in (M2 design 2), with next_path (3.18).
-
-/** A page in a browser context of its own: signed out, whatever the other pages did. */
-async function freshPage(browser: Browser, baseURL: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL });
-  return context.newPage();
-}
 
 test("A3 (page): signing in comes back to the page asked for, and only to a page of this site", async ({
   browser,
@@ -36,12 +29,12 @@ test("A3 (page): signing in comes back to the page asked for, and only to a page
   // Signed out, a page behind the sign-in goes to the sign-in page; the page comes back after it, with
   // its query and fragment.
   const asked = "/settings/profile/general?tab=x#y";
-  const page = await freshPage(browser, nerve.baseURL);
+  const { page, close } = await newBrowser(browser, nerve.baseURL);
   await page.goto(asked);
-  await expect(page).toHaveURL(signInPath(asked));
+  await expectArrival(page, signInPath(asked));
   expect(signInPath(asked)).toBe("/?next_path=%2Fsettings%2Fprofile%2Fgeneral%3Ftab%3Dx%23y");
   expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).toHaveURL(asked);
+  await expectArrival(page, asked);
   const userAgent = await page.evaluate(() => navigator.userAgent);
   await expectSignedIn(db, {
     email,
@@ -49,23 +42,23 @@ test("A3 (page): signing in comes back to the page asked for, and only to a page
     userAgent,
     ip: "127.0.0.1",
   });
-  await page.context().close();
+  await close();
 
   // A next_path that could lead elsewhere is dropped: the landing instead, which for an account with no
   // workspace is /create-workspace (M3 design 3.14). Neither the landing nor that page asks an older API as
   // it mounts (M2 design 3.1): the landing asks nerve for the account's workspaces.
   await Promise.all(
     ["//evil.example", "/\\evil.example", "javascript:alert(1)", "/\t/evil.example"].map(async (nextPath) => {
-      const other = await freshPage(browser, nerve.baseURL);
+      const { page: other, close: closeOther } = await newBrowser(browser, nerve.baseURL);
       const watch = await watchPage(other);
       await other.goto(`/?next_path=${encodeURIComponent(nextPath)}`);
       expect(await submitSignIn(other, email, password), nextPath).toBe(200);
-      await expect(other, nextPath).toHaveURL("/create-workspace");
+      await expectArrival(other, "/create-workspace", nextPath);
       await expect(other.locator("#workspaceName"), nextPath).toBeVisible();
       expect(watch.oldApiRequests, nextPath).toEqual([]);
       expect(watch.apiFailures, nextPath).toEqual([]);
       expect(watch.pageErrors, nextPath).toEqual([]);
-      await other.context().close();
+      await closeOther();
     })
   );
 });
@@ -83,7 +76,7 @@ test("A3 (page): a wrong password and an unknown address get the same message, a
   const expectRefused = async (address: string, pw: string) => {
     expect(await submitSignIn(page, address, pw), address).toBe(401);
     await expect(formAlert(page)).toHaveText("The email or the password is wrong.");
-    await expect(page).toHaveURL("/");
+    await expectArrival(page, "/");
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(address);
   };
   await expectRefused(email, "Wr0ng-password");
@@ -155,9 +148,12 @@ test("A3 (page): a browser that lets the site store nothing signs in all the sam
   await page.goto("/");
   await expect(notice).toBeVisible();
   expect(await submitSignIn(page, owner.email, password)).toBe(200);
-  await expect(page).toHaveURL(`/${workspace.slug}`);
-  await moveWithinApp(page, `/${workspace.slug}/projects`);
-  await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+  await expectArrival(page, `/${workspace.slug}`);
+  await moveWithinApp(
+    page,
+    `/${workspace.slug}/projects`,
+    page.getByRole("button", { name: "Add Project", exact: true })
+  );
   expect(watch.pageErrors).toEqual([]);
 
   await page.reload();

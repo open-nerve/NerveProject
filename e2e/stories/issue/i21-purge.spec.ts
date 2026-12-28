@@ -10,19 +10,21 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { accountId, bearer, createPAT, emailFor, login, newAccount } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
+import { accountId, bearer, createPAT, emailFor, login } from "../../fixtures/auth";
 import { keysBelow, projectTables, workspaceTables } from "../../fixtures/assert/catalog";
 import { expectIssueDeleted } from "../../fixtures/assert/issue";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import { expectExpiredPreparations, expectRetainedBoundAssets } from "../../fixtures/assert/storage";
 import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
-import { archiveWatermark, completedPeriodicJobs } from "../../fixtures/auto-archive";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import type { Database } from "../../fixtures/db";
 import { furnishAcceptedIntake, furnishIssueRows, furnishPlanningRows, furnishWorkspace } from "../../fixtures/furnish";
 import { createIssue, createIssueRelations, issueDeleted, issueRead } from "../../fixtures/issues";
+import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { completedLinkCrawl, createIssueLink } from "../../fixtures/links";
 import { expectModuleLinkCrawled } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { filePixel, furnishIssueFiles, storedFile, waitForFileSafety } from "../../fixtures/storage";
 import { clockTest as test, expect } from "../../fixtures/test";
 
@@ -63,7 +65,6 @@ async function issueIDs(db: Database, root: string) {
     grew = false;
     for (const key of keys) {
       // Each edge consumes IDs discovered by earlier edges; repeat until the FK closure stops growing.
-      // eslint-disable-next-line no-await-in-loop
       const rows = await db.query<{ id: string }>(
         `SELECT id FROM ${escapeIdentifier(key.child)} WHERE ${escapeIdentifier(key.column)}=ANY($1::uuid[])`,
         [[...(ids.get(key.parent) ?? [])]]
@@ -108,12 +109,12 @@ async function parentIDs(db: Database, table: "projects" | "workspaces", id: str
 async function finishLinks(db: Database, ids: Map<string, Set<string>>) {
   await Promise.all([
     ...[...(ids.get("issue_links") ?? [])].map(async (id) => {
-      const [link] = await db.query<{ url: string }>("SELECT url FROM issue_links WHERE id=$1", [id]);
+      const [link] = await storedRows(db, "issue_links", { id }, "url");
       if (!link) throw new Error(`missing furnished link ${id}`);
       await completedLinkCrawl(db, id, link.url);
     }),
     ...[...(ids.get("module_links") ?? [])].map(async (id) => {
-      const [link] = await db.query<{ url: string }>("SELECT url FROM module_links WHERE id=$1", [id]);
+      const [link] = await storedRows(db, "module_links", { id }, "url");
       if (!link) throw new Error(`missing furnished module link ${id}`);
       await expectModuleLinkCrawled(db, id, [link.url]);
     }),
@@ -343,7 +344,7 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
       expect(await accountId(api, session.access_token)).toBe(account.id);
     })
   );
-  const watermark = await archiveWatermark(db); // after the final successful API write, never rounded through Date
+  const watermark = await databaseNow(db); // after the final successful API write, never rounded through Date
   // A purge leaves a row a constraint still protects (blocked) to its next run, as a tombstoned file whose object the
   // asset cleanup, running in the same tick, has not removed yet: the old rows are gone once a fresh run went through
   // every table (complete) and left none.
@@ -404,7 +405,7 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
     world.current.nerve.storageRoot,
     world.current.startedAt
   );
-  expect(await db.query("SELECT id FROM users WHERE id=ANY($1::uuid[]) ORDER BY id", [[admin.id, member.id]])).toEqual(
+  expect(await storedRows(db, "users", { id: [admin.id, member.id] }, "id")).toEqual(
     [admin.id, member.id].toSorted().map((id) => ({ id }))
   );
   expect((await issueRead(api, admin.token, live.root.id)).status).toBe(200);

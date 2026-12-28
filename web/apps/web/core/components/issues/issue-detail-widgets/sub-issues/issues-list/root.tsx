@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback } from "react";
+import { useCallback, useContext } from "react";
 import type { Issue } from "@nerve/api-client";
 import { observer } from "mobx-react";
 // nerve imports
@@ -15,6 +15,7 @@ import type { TSubIssueOperations } from "@nerve/types";
 // components
 import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 // hooks
+import { StoreContext } from "@/hooks/store/store-context";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
 import { SubIssuesListGroup } from "./list-group";
@@ -43,6 +44,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   } = props;
   const { t } = useTranslation();
   // store hooks
+  const stores = useContext(StoreContext);
   const {
     subIssues: {
       subIssuesByIssueId,
@@ -79,6 +81,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     : { "": subIssuesByIssueId(parentIssueId) ?? [] };
 
   const groups = getGroupByColumns({
+    stores,
     t,
     groupBy: group_by,
     includeNone: true,

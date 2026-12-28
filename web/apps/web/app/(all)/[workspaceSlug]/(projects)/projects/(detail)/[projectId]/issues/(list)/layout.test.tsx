@@ -6,35 +6,18 @@
 // while that first read failed. The row's trigger shows the page's layout, and a pick changes the page's preferences.
 // The header at a wider width has its own tests (core/components/issues/header.test.tsx); the stores, the page's work
 // items and HTTP are real.
-import { act, createElement, type ComponentType, type ReactNode } from "react";
+import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, find } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Layout from "./layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the rows below and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("./header", () => ({ ProjectIssuesHeader: () => null }));
 // each layout's icon says which it is
 vi.mock("@/components/issues/issue-layouts/layout-icon", () => ({
@@ -51,7 +34,6 @@ function RouteOf({ Component }: { Component: unknown }) {
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
 });
@@ -71,18 +53,14 @@ const mount = () =>
       </MemoryRouter>
     </SWRConfig>
   );
-const button = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (node) => (node.getAttribute("aria-label") ?? node.textContent?.trim()) === name
-  );
 const menuItem = (text: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent?.trim() === text);
 /** What of the page's preferences the small screen's row offers: the layout its trigger shows, and the display. */
 function offered() {
-  const layout = button("common.layout");
+  const layout = find("button", "common.layout");
   return {
     layout: layout && [...layout.querySelectorAll("[data-layout]")].map((icon) => icon.getAttribute("data-layout")),
-    display: !!button("common.display"),
+    display: !!find("button", "common.display"),
   };
 }
 
@@ -92,7 +70,7 @@ it("offers the page's layouts and display once nerve gives the preferences the p
   expect(offered()).toEqual({ layout: undefined, display: false });
   await act(async () => preferences()[0]!.answer(json(200, preferencesOf())));
   expect(offered()).toEqual({ layout: ["list"], display: true });
-  await act(async () => button("common.layout")!.click());
+  await act(async () => button("common.layout").click());
   await act(async () => menuItem("issue.layouts.kanban")!.click());
   await until(() => preferences().length === 2, "the change of the page's layout");
   expect(preferences()[1]).toMatchObject({ method: "PATCH", body: { display_filters: { layout: "kanban" } } });

@@ -1,6 +1,4 @@
 import path from "node:path";
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 
 import { expect, test as base, type Page } from "@playwright/test";
 
@@ -8,8 +6,9 @@ import { createApi, type Api } from "./api";
 import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
-import { watchForRepeatedIds } from "./repeated-ids";
+import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
+import { storyContext } from "./story-context";
 import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 
 export { expect };
@@ -67,11 +66,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // let those fire and report first.
     { scope: "worker", timeout: nerveFixtureTimeoutMs },
   ],
-  context: async ({ context }, use) => {
-    const repeatedIds = await watchForRepeatedIds(context);
-    await use(context);
-    expect(repeatedIds(), "DOM ids that two elements of a page had").toEqual([]);
-  },
+  context: storyContext,
   // page and request resolve relative URLs against the worker's nerve.
   baseURL: async ({ nerve }, use) => {
     await use(nerve.baseURL);
@@ -96,14 +91,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     });
   },
   databaseSnapshot: [
-    async ({ db }, use, testInfo) => {
-      await use();
-      if (testInfo.status !== testInfo.expectedStatus) {
-        const file = testInfo.outputPath("database.sql");
-        await db.dump(file);
-        await testInfo.attach("database", { path: file, contentType: "application/sql" });
-      }
-    },
+    ({ db }, use, info) =>
+      inOwnWorld(info, async (own) => {
+        own.database(db.name);
+        await use();
+      }),
     { auto: true },
   ],
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
@@ -118,66 +110,18 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 export const clockTest = base.extend<{ clockEnv: Record<string, string>; clockWorld: ClockWorld }>({
   clockEnv: [{}, { option: true }],
   clockWorld: [
-    async ({ clockEnv }, use, testInfo) => {
-      const hash = createHash("sha256")
-        .update(`${testInfo.testId}:${testInfo.repeatEachIndex}:${testInfo.retry}`)
-        .digest("hex")
-        .slice(0, 12);
-      const databaseName = `e2e_clock_w${testInfo.workerIndex}_r${testInfo.retry}_${hash}`;
-      const logFile = (generation: number) => testInfo.outputPath(`clock-${generation}.log`);
-      let generation = 0;
-      let world: ClockWorld | undefined;
-      let failed = false;
-      const errors: unknown[] = [];
-      try {
-        world = await createClockWorld({
+    ({ clockEnv }, use, info) =>
+      inOwnWorld(info, async (own) => {
+        const databaseName = ownDatabaseName(info, "clock");
+        own.database(databaseName);
+        const world = await createClockWorld({
           databaseName,
           env: clockEnv,
-          logFile: (number) => {
-            generation = number + 1;
-            return logFile(number);
-          },
+          logFile: (generation) => own.log(info.outputPath(`clock-${generation}.log`)),
         });
+        own.closes(world.close);
         await use(world);
-        failed = testInfo.status !== testInfo.expectedStatus;
-      } catch (error) {
-        failed = true;
-        errors.push(error);
-      } finally {
-        try {
-          if (failed) {
-            // Each artifact is independent: a failed dump/attachment must not
-            // prevent process logs from being attached or hide the original error.
-            const diagnostics = await Promise.allSettled([
-              (async () => {
-                const db = world?.db ?? openDatabase(databaseName);
-                try {
-                  const file = testInfo.outputPath("clock-database.sql");
-                  await db.dump(file);
-                  await testInfo.attach("clock-database", { path: file, contentType: "application/sql" });
-                } finally {
-                  if (!world) await db.close();
-                }
-              })(),
-              ...Array.from({ length: generation }, async (_, number) => {
-                const file = logFile(number);
-                if (existsSync(file))
-                  await testInfo.attach(`clock-${number}`, { path: file, contentType: "text/plain" });
-              }),
-            ]);
-            for (const result of diagnostics) if (result.status === "rejected") errors.push(result.reason);
-          }
-        } finally {
-          try {
-            await world?.close();
-          } catch (error) {
-            errors.push(error);
-          }
-        }
-      }
-      if (errors.length === 1) throw errors[0];
-      if (errors.length > 1) throw new AggregateError(errors, "clock fixture and diagnostics failed");
-    },
+      }),
     // Setup may wait for readiness; failure artifacts may need pg_dump before teardown.
     { timeout: nerveFixtureTimeoutMs + 110_000 },
   ],

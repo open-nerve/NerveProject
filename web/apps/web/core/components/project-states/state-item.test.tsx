@@ -1,29 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import type { Root } from "react-dom/client";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { click, draw, host } from "@/lib/fake-dom";
+import { dragBy, isAnyDragged, places } from "@/lib/fake-drag";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { StateItem } from "./state-item";
 
-// How a state's row is dragged and dropped on (M3 design 7.6). The drag library is a stand-in that keeps what is
-// registered for each element until its cleanup; the row's title and its form are buttons that open and leave the edit.
+// How a state's row is dragged and dropped on (M3 design 7.6). The row's title and its form are buttons that open and
+// leave the edit; what a drop asks for is use-state-changes.test.ts's.
 
-type Data = Record<string, unknown>;
-type Drag = { canDrag: () => boolean; getInitialData: () => Data };
-type Drop = { canDrop?: (args: { source: { data: Data } }) => boolean };
-const dnd = vi.hoisted(() => ({ drags: new Map<Element, Drag>(), drops: new Map<Element, Drop>() }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
-  draggable: ({ element, ...drag }: Drag & { element: Element }) => {
-    dnd.drags.set(element, drag);
-    return () => dnd.drags.delete(element);
-  },
-  dropTargetForElements: ({ element, ...drop }: Drop & { element: Element }) => {
-    dnd.drops.set(element, drop);
-    return () => dnd.drops.delete(element);
-  },
-}));
 // the same function at every render: the row cannot count on a new one
 const changes = vi.hoisted(() => ({ move: vi.fn() }));
 vi.mock("./use-state-changes", () => ({ useStateChanges: () => changes }));
@@ -36,41 +21,48 @@ vi.mock("./create-update/update", () => ({
   StateUpdate: ({ handleClose }: { handleClose: () => void }) => <button onClick={handleClose}>cancel</button>,
 }));
 
-const review = stateOf(projectOf("WEB", "w-acme"), "Review", "started", 70000);
-let host: HTMLDivElement;
-let root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  vi.useFakeTimers();
+  changes.move.mockClear();
 });
 
-/** Shows Review's row, one of totalStates in its group, its controls withheld or not. */
+const review = stateOf(projectOf("WEB", "w-acme"), "Review", "started", 70000);
+
+const doing = { ...review, id: "s-doing", name: "Doing" };
+/** Shows the rows of Review and of Doing, two of totalStates in their group, their controls withheld or not. */
 const show = (totalStates = 2, disabled = false) =>
-  act(async () =>
-    root.render(<StateItem groupKey="started" totalStates={totalStates} state={review} disabled={disabled} />)
+  draw(
+    [review, doing].map((state) => (
+      <StateItem key={state.id} groupKey="started" totalStates={totalStates} state={state} disabled={disabled} />
+    ))
   );
-const press = () => act(async () => host.querySelector("button")!.click());
-const row = () => host.querySelector(".group")!;
+const rows = () => [...host.querySelectorAll(".group")];
 
 it("can be dragged and dropped on again once its edit is left", async () => {
   await show();
-  await press();
-  expect([dnd.drags.size, dnd.drops.size]).toEqual([0, 0]);
-  await press();
-  expect([[...dnd.drags.keys()], [...dnd.drops.keys()]]).toEqual([[row()], [row()]]);
+  await click(host.querySelector("button"));
+  expect((await places()).map(({ element }) => element)).toEqual(rows());
+  expect(rows()).toHaveLength(1);
+  await click(host.querySelector("button"));
+  expect(rows()).toHaveLength(2);
+  expect((await places()).map(({ element }) => element)).toEqual(rows());
+  expect(await isAnyDragged([rows()[0]!])).toBe(true);
 });
 
-it("takes another state dropped on it, not itself", async () => {
+it.each([
+  { half: "top", y: 0.1, below: false },
+  { half: "bottom", y: 0.9, below: true },
+])("puts another state dropped on its $half half there, showing where, and takes not itself", async ({ y, below }) => {
   await show();
-  const itself = dnd.drags.get(row())!.getInitialData();
-  const takes = (data: Data) => dnd.drops.get(row())!.canDrop?.({ source: { data } });
-  expect([takes({ ...itself, id: "s-doing" }), takes(itself)]).toEqual([true, false]);
+  const [row, other] = rows();
+  const drag = await dragBy(other!);
+  expect(await drag!.over(other!)).toBe(false);
+  expect(await drag!.over(row!, y)).toBe(true);
+  // the lines above and below the row
+  const lines = [row!.previousElementSibling, row!.nextElementSibling];
+  expect(lines.map((line) => line!.classList.contains("bg-accent-primary"))).toEqual([!below, below]);
+  await drag!.drop();
+  expect(changes.move.mock.calls).toEqual([[doing.id, "started", review.id, below]]);
 });
 
 it.each([
@@ -79,5 +71,6 @@ it.each([
   { of: "one of several, for who may not change it", totalStates: 2, disabled: true, dragged: false },
 ])("shows the hand of a drag only where it can be dragged: $of", async ({ totalStates, disabled, dragged }) => {
   await show(totalStates, disabled);
-  expect([dnd.drags.get(row())!.canDrag(), row().classList.contains("cursor-grab")]).toEqual([dragged, dragged]);
+  const [row] = rows();
+  expect([await isAnyDragged([row!]), row!.classList.contains("cursor-grab")]).toEqual([dragged, dragged]);
 });

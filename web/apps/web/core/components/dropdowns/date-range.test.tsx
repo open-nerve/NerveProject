@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DateRange } from "@nerve/propel/calendar";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
+import { click, draw, host, settle } from "@/lib/fake-dom";
 import { DateRangeDropdown } from "./date-range";
 import { calendarDay, clearButton, datesButton, pickDays } from "./fake-calendar";
 
@@ -14,24 +14,13 @@ import { calendarDay, clearButton, datesButton, pickDays } from "./fake-calendar
 // other. A host keeps every step (a form) or whole ranges alone (a sidebar, a row, a card: Whole); left before the other
 // day is picked, the calendar shows the host's range again. The calendar and its popover are the real ones.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 /** What the host was told, in order: a range as "from → to", its days of November 2026, "-" for none. */
 let told: string[];
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   told = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 const dayOf = (day: string | undefined) => (day === undefined || day === "-" ? undefined : getDate(`2026-11-${day}`));
@@ -64,9 +53,8 @@ function Host({ start, whole, control }: { start: string; whole: boolean; contro
   );
 }
 const shown = (start: string, whole: boolean, control?: Control) =>
-  act(async () => root.render(<Host start={start} whole={whole} control={control} />));
-const pick = (days: string) => pickDays(datesButton(), ...days.split(", ").map((day) => `2026-11-${day}`));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
+  draw(<Host start={start} whole={whole} control={control} />);
+const pickDates = (days: string) => pickDays(datesButton(), ...days.split(", ").map((day) => `2026-11-${day}`));
 /** The days the open calendar marks as the range's. */
 const marked = () =>
   [...document.querySelectorAll<HTMLElement>('[data-day][aria-selected="true"]')].map((day) =>
@@ -99,7 +87,7 @@ describe.each(HOSTS)("in a host that keeps $keeps", ({ whole }) => {
     ["an end alone, a later day", "- → 15", "20", ["15 → 20"]],
   ])("tells it each step from %s", async (_, start, days, steps) => {
     await shown(start, whole);
-    await pick(days);
+    await pickDates(days);
     expect(told).toEqual(steps);
   });
 
@@ -121,15 +109,15 @@ describe.each(HOSTS)("in a host that keeps $keeps", ({ whole }) => {
     ["an end on their last day", { maxDate: new Date(2026, 10, 20, 12) }, "15 → 20", "12", ["12 → -"]],
   ])("keeps an end the calendar does not offer: %s", async (_, control, start, days, steps) => {
     await shown(start, whole, control);
-    await pick(days);
+    await pickDates(days);
     expect(told).toEqual(steps);
   });
 
   it("shows the day picked alone until the other is, in the calendar and on the button", async () => {
     await shown("10 → 15", whole);
-    await pick("20");
+    await pickDates("20");
     expect([datesButton().textContent, marked()]).toEqual(["Nov 20, 2026", ["20"]]);
-    await pick("22");
+    await pickDates("22");
     expect([datesButton().textContent, marked()]).toEqual(["Nov 20 - 22, 2026", ["20", "21", "22"]]);
   });
 
@@ -163,37 +151,35 @@ describe.each(HOSTS)("in a host that keeps $keeps", ({ whole }) => {
     ],
   ])("left with one day picked, by %s: shows the host's range again, and starts anew", async (_, leave) => {
     await shown("10 → 15", whole);
-    await pick("20");
+    await pickDates("20");
     await leave();
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     // a form has kept the day; a sidebar, a row or a card never took it
     expect(datesButton().textContent).toBe(whole ? "Nov 10 - 15, 2026" : "Nov 20, 2026");
     told = [];
-    await pick("25");
+    await pickDates("25");
     expect(told).toEqual([whole ? "25 → -" : "20 → 25"]);
   });
 });
 
 it("drops a day picked alone when the host's range changes meanwhile, and only then", async () => {
   const given = (range: string) =>
-    act(async () =>
-      root.render(
-        <DateRangeDropdown
-          buttonVariant="border-with-text"
-          mergeDates
-          value={{ from: rangeOf(range).from, to: rangeOf(range).to }}
-          onSelect={(picked) => void told.push(say(picked))}
-        />
-      )
+    draw(
+      <DateRangeDropdown
+        buttonVariant="border-with-text"
+        mergeDates
+        value={{ from: rangeOf(range).from, to: rangeOf(range).to }}
+        onSelect={(picked) => void told.push(say(picked))}
+      />
     );
   await given("10 → 15");
-  await pick("20");
+  await pickDates("20");
   await given("10 → 15");
   expect(datesButton().textContent).toBe("Nov 20, 2026");
   await given("10 → 18");
   expect(datesButton().textContent).toBe("Nov 10 - 18, 2026");
-  await pick("25");
+  await pickDates("25");
   expect(told).toEqual(["20 → -", "25 → -"]);
 });
 
@@ -208,7 +194,7 @@ const saying = () =>
   ]);
 it("busy with the range picked last, closes its calendar, keeps the focus and takes no other until it is free", async () => {
   await shown("10 → 15", true, { isClearable: true });
-  await pick("20, 22");
+  await pickDates("20, 22");
   await shown("10 → 15", true, { isClearable: true, busy: true });
   await settle();
   expect([calendar(), document.activeElement]).toEqual([null, datesButton()]);
@@ -225,16 +211,14 @@ it("busy with the range picked last, closes its calendar, keeps the focus and ta
     [false, "false", null, false],
     [false, null, null, false],
   ]);
-  await pick("25");
+  await pickDates("25");
   expect(told.at(-1)).toBe("25 → -");
 });
 
 describe("the button that clears the days", () => {
-  const press = () => act(async () => clearButton()!.click());
-
   it("clears both at once, and goes with them", async () => {
     await shown("10 → 15", true, { isClearable: true });
-    await press();
+    await click(clearButton());
     expect(told).toEqual(["- → -"]);
     expect([datesButton().textContent, clearButton()]).toEqual([
       "project_cycles.add_dateproject_cycles.add_date",
@@ -246,7 +230,7 @@ describe("the button that clears the days", () => {
     await shown("10 → 15", true, { isClearable: true });
     // Tab brings the focus to it, and Enter is its click
     await act(async () => clearButton()!.focus());
-    await press();
+    await click(clearButton());
     expect(clearButton()).toBeNull();
     expect(document.activeElement).toBe(datesButton());
   });
@@ -254,17 +238,17 @@ describe("the button that clears the days", () => {
   // closing the calendar gives the host's days back, which moves the button from under the pointer pressing it
   it("is not offered beside a day picked alone that the host does not keep, and is again once the calendar is left", async () => {
     await shown("10 → 15", true, { isClearable: true });
-    await pick("20");
+    await pickDates("20");
     expect(clearButton()).toBeNull();
     await act(async () => datesButton().click());
-    await press();
+    await click(clearButton());
     expect(told).toEqual(["20 → -", "- → -"]);
   });
 
   it("clears a day picked alone that the host keeps", async () => {
     await shown("10 → 15", false, { isClearable: true });
-    await pick("20");
-    await press();
+    await pickDates("20");
+    await click(clearButton());
     expect(told).toEqual(["20 → -", "- → -"]);
     expect([marked(), clearButton()]).toEqual([[], null]);
   });

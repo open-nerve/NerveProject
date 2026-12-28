@@ -4,11 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueDetailOf, issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { wholeView } from "../fake-issue-tab";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -18,7 +17,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 const accept = (issues: Issue[]) => app.issue.acceptListIssues(issues, app.issue.captureRead());
 const load = () => loadProjectPage({ app, nerve });

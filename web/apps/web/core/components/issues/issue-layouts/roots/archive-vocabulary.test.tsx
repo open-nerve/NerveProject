@@ -7,13 +7,13 @@
 // filtered by them; its groups are named through usePlanningNames, an archived value by name and caption once the
 // project's archive is read; a read-only list adds nothing to a group. While a domain is off neither word is offered,
 // and a saved grouping and filter by it stay, to change and remove: the group unnamed, the value unavailable (P7b R8).
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
+import { click, settle } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { accountOf } from "@/store/member/fake-users";
 import { issuePageOf, listIssue } from "@/store/issue/fake-issues";
@@ -26,40 +26,16 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ArchivedIssuesHeader } from "../../archived-issues-header";
 import { ArchivedIssueLayoutRoot } from "./archived-issue-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive-words" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "archive-words" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// Only the browser viewport transport is replaced; the header, filters, list and rows are real.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
@@ -146,7 +122,6 @@ const grouped = (groups: [string, object][]) => ({
 /** The project's reads of a domain's lists so far, by their query: {} for its list, archived=true for its archive. */
 const reads = (path: string) =>
   tab.nerve.calls.filter((call) => call.method === "GET" && call.path === path).map((call) => call.query);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const filter = (): IWorkItemFilterInstance => tab.app.workItemFilters.getFilter(EIssuesStoreType.ARCHIVED, "A")!;
 /** What "add filter" lists. */
 const offered = () => filter().configManager.allAvailableConfigs.map((config) => config.id);
@@ -164,11 +139,6 @@ const grouping = (title: string) => groupingButtons().find((b) => b.textContent 
 const headers = () => [...document.querySelectorAll('[class~="group/list-header"]')];
 const groupNames = () => headers().map((h) => h.querySelector("button[aria-expanded]")?.getAttribute("aria-label"));
 const adders = () => [...document.querySelectorAll('[class~="group/list-header"] button:not([aria-expanded])')];
-const click = (element: HTMLElement | null | undefined) =>
-  act(async () => {
-    expect(element).toBeTruthy();
-    element!.click();
-  });
 const display = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => b.getAttribute("aria-label") === "common.display" || b.textContent?.trim() === "common.display"

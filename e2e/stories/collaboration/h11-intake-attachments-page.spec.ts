@@ -1,24 +1,20 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject } from "../../fixtures/api";
 import { uploadsNamed } from "../../fixtures/assert/intake";
-import { expectQuietConsole } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads } from "../../fixtures/browser";
 import { chooseAttachment, downloadedExactly, textFile } from "../../fixtures/content-files-page";
-import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
-import {
-  assetOf,
-  attachmentsOf,
-  confirmation,
-  descriptionOf,
-  holdUploads,
-  intakeFilesWorld,
-} from "../../fixtures/intake-files";
+import { assetOf, attachmentsOf, confirmation, holdUploads, intakeFilesWorld } from "../../fixtures/intake-files";
 import { expectHeaderOf, intakeDetail, intakeRow, selecting } from "../../fixtures/intake-pages";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
+import { expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { descriptionOf } from "../../fixtures/locators/issue-detail";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { issueAttachmentIds, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { recordToasts, toast } from "../../fixtures/toasts";
 
 // H11's page version, the attachments of a work item of a project's intake (M7 design 2, 3.6; P5b spec 2.3, 2.8, R9,
 // R12): while it is in the intake, its submitter adds them, a guest too, as its admins do (the intake's rule,
@@ -34,8 +30,12 @@ import { expect } from "../../fixtures/test";
 // files/f15-cleanup.spec.ts covers it on a clock world. The API version is h11-intake-assets.spec.ts; the attachments'
 // paging, drops and lost answers are M5's F8 (R12).
 
+// gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the
+// storage and confirmed, which a toast says (File uploaded.), and downloaded byte for byte; bob, a member who did not
+// submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns
+// the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says.
 pageFileStory(
-  "H11 (page): gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the storage and confirmed, which a toast says (File uploaded.), and downloaded byte for byte; bob, a member who did not submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says",
+  "H11 (page): a guest attaches a file to the work item he submitted to intake, and a member only reads it; with the intake off, it is refused",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db } = world;
@@ -48,7 +48,7 @@ pageFileStory(
     await intake.open(own, login);
     const detail = intakeDetail(own.page);
     const files = attachmentsOf(detail);
-    await files.count(0).click();
+    await expandBelowDescription(descriptionOf(detail, login.id), files.count(0));
     await expect(files.panel.getByText("No attachments.", { exact: true })).toBeVisible();
     await own.settled();
     const log = textFile("console.log", "TypeError: session is undefined");
@@ -80,7 +80,7 @@ pageFileStory(
     const reader = await intake.signIn(bob);
     await intake.open(reader, login);
     const listed = attachmentsOf(intakeDetail(reader.page));
-    await listed.count(1).click();
+    await expandBelowDescription(descriptionOf(reader.page, login.id), listed.count(1));
     const download = listed.panel.getByRole("button", { name: `Download ${log.name}`, exact: true });
     await expect(download).toBeVisible();
     await expect(listed.panel.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
@@ -135,8 +135,12 @@ pageFileStory(
   }
 );
 
+// alice, Web's admin, stops a file's transfer to a work item of its intake on its way, and nothing is confirmed; she
+// selects another work item while a transfer is on its way, and its late end confirms nothing, the attachments of
+// either as they were; she deletes an attachment of that one, gone from its list and from nerve's reads, its object
+// kept for the cleanup job.
 pageFileStory(
-  "H11 (page): alice, Web's admin, stops a file's transfer to a work item of its intake on its way, and nothing is confirmed; she selects another work item while a transfer is on its way, and its late end confirms nothing, the attachments of either as they were; she deletes an attachment of that one, gone from its list and from nerve's reads, its object kept for the cleanup job",
+  "H11 (page): a transfer to an intake work item, stopped or left on its way, confirms nothing, and a deleted attachment is gone",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db, uploadStatus } = world;
@@ -165,7 +169,7 @@ pageFileStory(
         .evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute("aria-label")?.slice("Download ".length))
         );
-    await files.count(1).click();
+    await expandBelowDescription(descriptionOf(detail, signup.id), files.count(1));
     await expect.poll(listed).toEqual([steps.name]);
     await admin.settled();
     const uploads = await holdUploads(admin.page);
@@ -193,9 +197,9 @@ pageFileStory(
     await expect.poll(() => uploads.length).toBe(2);
     await admin.settled();
     await intakeRow(admin.page, login).click();
-    await expect(admin.page).toHaveURL(selecting(login));
+    await expectArrival(admin.page, selecting(login));
     await expectHeaderOf(admin.page, login);
-    await expect(descriptionOf(admin.page, login)).toBeVisible();
+    await expect(descriptionOf(admin.page, login.id)).toBeVisible();
     await expect.poll(listed).toEqual([trace.name]);
     await admin.settled();
     uploads[1]!.release();

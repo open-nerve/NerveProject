@@ -8,11 +8,9 @@ import { json, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { IssueRootStore } from "../root.store";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import type { IssueListBinding } from "./issue-list-binding";
-
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let root: IssueRootStore;
@@ -35,7 +33,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Reads the n-th list of each store: of another cycle or module, or with another page size, as another layout has. */

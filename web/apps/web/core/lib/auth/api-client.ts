@@ -49,13 +49,17 @@ export const tokenManager = new TokenManager({
   randomHex,
 });
 
-// Another tab signed in, signed out or refreshed: the token manager reads the record there now.
-onSiteStorageChange((key) => {
-  if (key === AUTH_KEY || key === null) tokenManager.handleStorageChange();
-});
-
-// The session is decided once, as the app loads: before the stores exist, so they start with it.
-void tokenManager.start();
+/**
+ * Starts the tab's session. The app's entry calls it once, as it runs, so that the session is decided before the stores
+ * exist, and they start with it (store-provider.tsx); importing this file starts nothing.
+ */
+export function startTabSession(): void {
+  // Another tab signed in, signed out or refreshed: the token manager reads the record there now.
+  onSiteStorageChange((key) => {
+    if (key === AUTH_KEY || key === null) tokenManager.handleStorageChange();
+  });
+  void tokenManager.start();
+}
 
 /**
  * The client of every other operation for the stores of the session loginId (undefined: none): the access

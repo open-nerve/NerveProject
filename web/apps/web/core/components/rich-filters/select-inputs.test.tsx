@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { CustomSearchSelect } from "@nerve/ui";
 import { WorkItemFilterStore } from "@nerve/shared-state";
 import { getStartDateFilterConfig } from "@nerve/utils";
 import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE, EIssuesStoreType } from "@nerve/types";
 import type { IFilterOption, TMultiSelectFilterFieldConfig, TWorkItemFilterProperty } from "@nerve/types";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { FilterValueInput } from "./filter-value-input/root";
 import { AddFilterDropdown } from "./add-filters/dropdown";
 import { FilterItem } from "./filter-item/root";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
@@ -23,50 +26,27 @@ const config = (getOptions: Config["getOptions"]): Config => ({
   getOptions,
   singleValueOperator: EQUALITY_OPERATOR.EXACT,
 });
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn();
 beforeAll(async () => {
   await initPromise;
 });
 beforeEach(async () => {
   await setLanguage("en");
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   changed.mockClear();
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
 async function render(field: Config, value: string | string[] = [], id = "condition") {
-  await act(async () =>
-    root.render(
-      <FilterValueInput
-        filterFieldConfig={field}
-        condition={{
-          id,
-          property: "label_id",
-          operator: COLLECTION_OPERATOR.IN,
-          value,
-        }}
-        onChange={changed}
-      />
-    )
+  await draw(
+    <FilterValueInput
+      filterFieldConfig={field}
+      condition={{
+        id,
+        property: "label_id",
+        operator: COLLECTION_OPERATOR.IN,
+        value,
+      }}
+      onChange={changed}
+    />
   );
 }
 const popup = () => document.querySelector('[role="listbox"]');
@@ -162,23 +142,19 @@ it.each(["en", "zh-CN"] as const)(
       getStartDateFilterConfig<TWorkItemFilterProperty>("start_date")({ label: "Start date", isEnabled: true }),
     ]);
     filter.configManager.setAreConfigsReady(true);
-    await act(async () =>
-      root.render(
-        <AddFilterDropdown
-          filter={filter}
-          handleFilterSelect={changed}
-          customButton={<span>Add filter</span>}
-          buttonConfig={{ defaultOpen: true }}
-        />
-      )
+    await draw(
+      <AddFilterDropdown
+        filter={filter}
+        handleFilterSelect={changed}
+        customButton={<span>Add filter</span>}
+        buttonConfig={{ defaultOpen: true }}
+      />
     );
     expect(document.querySelector<HTMLInputElement>('[role="combobox"]')?.placeholder).toBe(
       language === "en" ? "Search" : "搜索"
     );
     expect(document.querySelector('[role="option"]')?.textContent).toContain("Start date");
-    await act(async () =>
-      root.render(<FilterItem filter={filter} condition={filter.allConditions[0]} showTransition={false} />)
-    );
+    await draw(<FilterItem filter={filter} condition={filter.allConditions[0]} showTransition={false} />);
     const operator = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === (language === "en" ? "is" : "是")
     );
@@ -203,8 +179,8 @@ it("notifies one opening while a real search select rerenders with new options",
       options={ready ? [{ value: "x", query: "x", content: "Ready" }] : undefined}
     />
   );
-  await act(async () => root.render(view(false)));
-  await act(async () => root.render(view(true)));
+  await draw(view(false));
+  await draw(view(true));
   expect(popup()).not.toBeNull();
   expect(opened).toHaveBeenCalledTimes(1);
 });
@@ -215,15 +191,13 @@ it("an exhausted add-filter menu keeps its explanatory option disabled and never
     entityId: "exhausted",
   });
   filter.configManager.setAreConfigsReady(true);
-  await act(async () =>
-    root.render(
-      <AddFilterDropdown
-        filter={filter}
-        handleFilterSelect={changed}
-        customButton={<span>Add filter</span>}
-        buttonConfig={{ defaultOpen: true }}
-      />
-    )
+  await draw(
+    <AddFilterDropdown
+      filter={filter}
+      handleFilterSelect={changed}
+      customButton={<span>Add filter</span>}
+      buttonConfig={{ defaultOpen: true }}
+    />
   );
   const disabled = document.querySelector<HTMLElement>('[role="option"]')!;
   expect(disabled).not.toBeNull();

@@ -1,18 +1,21 @@
 import type { components } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
-import { cyclePath, dismissToasts, recordApi, toast } from "../../fixtures/cycle-pages";
+import { cyclePath } from "../../fixtures/cycle-pages";
 import { createCycle, cyclePreferencesRead } from "../../fixtures/cycles";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { modulePath } from "../../fixtures/module-pages";
 import { createModule, modulePreferencesRead } from "../../fixtures/modules";
-import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentTo } from "../../fixtures/settings-pages";
+import { shownItems } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import {
   deleteLabel,
   expectQueryHolds,
@@ -44,7 +47,7 @@ async function saveAs(page: Page, browserName: string, projectId: string, name: 
   await rowButton(page, "Save view").click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  const field = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const field = titleField(dialog);
   await expect(field).toHaveValue("");
   await field.fill(name);
   const views = `/api/v0/projects/${projectId}/views`;
@@ -59,9 +62,9 @@ async function saveAs(page: Page, browserName: string, projectId: string, name: 
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
   // the new view's page, its read of the view and of the list answered
-  await expect(page).toHaveURL(new RegExp(`/views/${made.id}$`));
+  await expectArrival(page, new RegExp(`/views/${made.id}$`));
   await expect(pageMain(page).getByRole("button", { name, exact: true })).toBeVisible();
-  await expect.poll(() => recorded().pending).toBe(0);
+  await readsSettled(recorded);
   expect(recorded().requests).toContain(viewRead(made.id));
   await dismissToasts(page);
   return { body, made };
@@ -76,7 +79,11 @@ async function urgentOnly(page: Page, projectId: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("H12 (page): on alice's view Hot, the table chosen wide and the calendar narrow change its draft alone, nothing sent; Save view's new view keeps its urgent condition and its calendar, its name empty to start with, and its page opens; Web's work items page offers Save view once it holds a condition, and the new view keeps it and the display Web's page has confirmed", async ({
+// On alice's view Hot, the table chosen wide and the calendar narrow change its draft alone, nothing sent; Save view's
+// new view keeps its urgent condition and its calendar, its name empty to start with, and its page opens; Web's work
+// items page offers Save view once it holds a condition, and the new view keeps it and the display Web's page has
+// confirmed.
+test("H12 (page): a view's layouts change its draft alone, and Save view makes a new view of it", async ({
   api,
   browserName,
   signedInPage,
@@ -123,8 +130,9 @@ test("H12 (page): on alice's view Hot, the table chosen wide and the calendar na
   expect(await viewCalls(api).read(w.alice.token, fromView.made.id)).toEqual({ status: 200, view: fromView.made });
 
   // Web's work items: no Save view without a condition; with Urgent, the new view keeps it and Web's display.
-  await moveWithinApp(page, `/${w.slug}/projects/${w.web.id}/issues`);
-  await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
+  await moveWithinApp(page, `/${w.slug}/projects/${w.web.id}/issues`, () =>
+    expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"])
+  );
   await expect(rowButton(page, "Save view")).toHaveCount(0);
   await urgentOnly(page, w.web.id);
   const confirmed = await readProjectPreferences(api, w.alice.token, w.web.id);
@@ -142,7 +150,9 @@ test("H12 (page): on alice's view Hot, the table chosen wide and the calendar na
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a condition, and each new view keeps it, its cycle or its module, and the display the page has confirmed, its name empty to start with", async ({
+// Sprint's page and Alpha's offer Save view once they hold a condition, and each new view keeps it, its cycle or its
+// module, and the display the page has confirmed, its name empty to start with.
+test("H12 (page): a cycle's and a module's page offer Save view once they hold a condition", async ({
   api,
   browserName,
   signedInPage,
@@ -171,7 +181,7 @@ test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a con
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
   };
   const savedFrom = async (path: string, pages: "cycle" | "module", id: string, read: () => Promise<unknown>) => {
-    await moveWithinApp(page, path);
+    await moveWithinApp(page, path, page.getByRole("button", { name: "Toggle details", exact: true }));
     await details();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
     await expect(rowButton(page, "Save view")).toHaveCount(0);
@@ -202,7 +212,9 @@ test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a con
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's view Legacy, whose label was deleted, shows its condition's value as unavailable and lists under it as it is, offering no Update view; with Urgent besides, Update view saves the deleted label back as it was", async ({
+// Alice's view Legacy, whose label was deleted, shows its condition's value as unavailable and lists under it as it
+// is, offering no Update view; with Urgent besides, Update view saves the deleted label back as it was.
+test("H12 (page): a view whose label was deleted shows the condition as unavailable and lists under it", async ({
   api,
   signedInPage,
 }, testInfo) => {

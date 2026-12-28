@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project, ProjectRole } from "@nerve/api-client";
+import { button, dialog, draw, escape, host, settle, type } from "@/lib/fake-dom";
 import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -26,9 +26,6 @@ const ui = vi.hoisted(() => ({
   update: vi.fn(),
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ getModuleById: (id: string) => ui.modules.get(id), create: ui.create, update: ui.update }),
 }));
@@ -44,8 +41,6 @@ let a: Project;
 let auth: Module;
 const close = vi.fn();
 let sent: HeldChange<Module>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
   // the caller, a member of acme, writes the modules of A (its member) and B (its admin); not of G, where he is a
@@ -63,17 +58,6 @@ beforeEach(async () => {
     project("M", 15, { module_view: false }),
   ];
   ui.permissions = (await permissionsOver([acme], projects)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   emptyPickers();
   auth = moduleOf(a, "Auth", {
@@ -89,16 +73,6 @@ beforeEach(async () => {
   sent = heldChange<Module>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A page with the control that opens the dialog, of project A: a new module's, or the change of the module of id. */
@@ -122,14 +96,10 @@ function Page({ moduleId }: { moduleId?: string }) {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const opener = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "opener")!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const opener = () => [...host.querySelectorAll("button")].find((found) => found.textContent === "opener")!;
 const field = (name: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === name)!;
 async function open(moduleId?: string) {
-  await act(async () => root.render(<Page moduleId={moduleId} />));
+  await draw(<Page moduleId={moduleId} />);
   await act(async () => {
     opener().focus();
     opener().click();
@@ -138,21 +108,16 @@ async function open(moduleId?: string) {
   expect(dialog()).not.toBeNull();
 }
 async function fill(name: string, value: string) {
-  await act(async () => {
-    const input = field(name);
-    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(field(name), value);
 }
 /** Presses days of November 2026, one after the other, in the calendar of the days. */
-const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** Picks in the members' dropdown of its placeholder ("lead", "members"), as its list would. */
 const choose = (placeholder: string, value: string | string[] | null) =>
   act(async () => (pickers.members[placeholder].onChange as (picked: typeof value) => void)(value));
 /** The status's select: opens its list and picks the status of its label. */
 async function pickStatus(label: string) {
-  const select = button(`project_modules.status.${auth.status}`);
+  const select = button(`project_modules.status.${auth.status}`, dialog());
   await act(async () => {
     select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     select.click();
@@ -172,14 +137,6 @@ async function submit() {
   );
   await settle();
 }
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 const answer = async (module: Module) => {
   await act(async () => sent.answer(module));
   await settle();
@@ -225,7 +182,7 @@ it("creates a module in a project whose modules the caller writes: its descripti
   await act(async () => pickers.project!.onChange("B"));
   await fill("name", "Checkout");
   await fill("description", "Pay and ship");
-  await pick(16, 27);
+  await pickDates(16, 27);
   await choose("lead", "u-cat");
   await choose("members", ["u-cat"]);
   await submit();
@@ -248,7 +205,7 @@ it("creates a module in a project whose modules the caller writes: its descripti
 it("creates a module of one day picked alone, its calendar left: that day's key, not the other's", async () => {
   await open();
   await fill("name", "Spike");
-  await pick(20);
+  await pickDates(20);
   await act(async () => datesButton().click());
   await settle();
   expect(datesButton().textContent).toBe("Nov 20, 2026end_date");
@@ -277,7 +234,7 @@ it.each([
   ["its description, cleared", async () => fill("description", ""), { description: "" }],
   [
     "its target day, sent with its start",
-    async () => pick(16, 30),
+    async () => pickDates(16, 30),
     { start_date: "2026-11-16", target_date: "2026-11-30" },
   ],
   [
@@ -300,7 +257,7 @@ it.each([
   expect(close).not.toHaveBeenCalled();
   await answer({ ...auth, ...body });
   expect(close).toHaveBeenCalledOnce();
-  expect(toasts.map(({ type, message }) => [type, message])).toEqual([
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([
     ["success", "project_module.action.update.success.description"],
   ]);
 });
@@ -324,7 +281,7 @@ it.each([
   async (_, error, why) => {
     await open();
     await fill("name", "Auth");
-    await pick(16, 27);
+    await pickDates(16, 27);
     await choose("lead", "u-bob");
     await submit();
     await refuse(error);
@@ -342,7 +299,7 @@ it.each([
     expect(ui.create.mock.calls[1]).toStrictEqual(ui.create.mock.calls[0]);
     await answer(moduleOf(a, "Auth"));
     expect(close).toHaveBeenCalledOnce();
-    expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
+    expect(toasts.map(({ type: kind }) => kind)).toEqual(["error", "success"]);
   }
 );
 
@@ -350,8 +307,8 @@ it.each([
   ["name", "too_long", () => field("name")],
   ["start_date", "not_allowed", () => datesButton()],
   ["target_date", "required", () => datesButton()],
-  ["lead_id", "not_allowed", () => button("lead")],
-  ["member_ids[1]", "not_allowed", () => button("members")],
+  ["lead_id", "not_allowed", () => button("lead", dialog())],
+  ["member_ids[1]", "not_allowed", () => button("members", dialog())],
 ])(
   "says nerve's refusal of the %s under its field, which takes the focus, invalid and described",
   async (name, code, control) => {
@@ -407,8 +364,8 @@ async function clickOutside() {
   const backdrop = document.querySelector<HTMLElement>('[class*="bg-backdrop"]');
   expect(backdrop).not.toBeNull();
   await act(async () => {
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
-      backdrop!.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    for (const kind of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+      backdrop!.dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true }));
     backdrop!.click();
   });
   await settle();
@@ -435,7 +392,7 @@ it("closes on Escape and a click outside through its handleClose, giving the foc
   await submit();
   await escape();
   await clickOutside();
-  expect(button("common.cancel").disabled).toBe(true);
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
 });
@@ -447,7 +404,7 @@ it.each([
   await open();
   await fill("name", "Auth 6");
   await submit();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => settleIt(sent));
   await settle();
   expect(ui.create).toHaveBeenCalledOnce();

@@ -28,20 +28,20 @@ it.each(["ctrlKey", "metaKey"] as const)(
       }
     );
     // Production hydrates at document: stopping propagation there cannot stop another document listener.
-    const press = (details: KeyboardEventInit = {}) =>
+    const struck = (details: KeyboardEventInit = {}) =>
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "k", [modifier]: true, bubbles: true, cancelable: true, ...details })
       );
     document.addEventListener("keydown", consume);
     document.addEventListener("keydown", handler.handleKeyDown);
     try {
-      press();
+      struck();
       expect(opened).toBe(0);
       document.removeEventListener("keydown", consume);
-      press({ isComposing: true });
-      press({ keyCode: 229 });
+      struck({ isComposing: true });
+      struck({ keyCode: 229 });
       expect(opened).toBe(0);
-      press();
+      struck();
       expect(opened).toBe(1);
     } finally {
       document.removeEventListener("keydown", consume);
@@ -99,7 +99,7 @@ describe("the shortcuts of the commands", () => {
     handler.destroy();
   });
   /** Presses a key: the commands it runs, and whether its default is kept from the browser. */
-  function press(keys: KeyboardEventInit, target: Element = document.body) {
+  function struck(keys: KeyboardEventInit, target: Element = document.body) {
     ran = [];
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys });
     target.dispatchEvent(event);
@@ -120,7 +120,7 @@ describe("the shortcuts of the commands", () => {
     ["Ctrl+Shift+' on a German keyboard, whose ' is Shift+#", { key: "'", code: "Backslash", ...shift }, "copy title"],
     ["Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...ctrl }, "delete"],
   ])("runs the command of a shortcut wherever the keyboard has its keys: %s", (_, keys, id) => {
-    expect(press(keys)).toEqual({ ran: [id], prevented: true });
+    expect(struck(keys)).toEqual({ ran: [id], prevented: true });
   });
 
   it.each<[string, KeyboardEventInit]>([
@@ -132,7 +132,7 @@ describe("the shortcuts of the commands", () => {
     ],
     ["Ctrl+Shift+Backspace, no Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...shift }],
   ])("leaves the browser the keys that are no shortcut: %s", (_, keys) => {
-    expect(press(keys)).toEqual({ ran: [], prevented: false });
+    expect(struck(keys)).toEqual({ ran: [], prevented: false });
   });
 
   it.each<[string, KeyboardEventInit]>([
@@ -141,7 +141,7 @@ describe("the shortcuts of the commands", () => {
     ["on a German keyboard, where it is Shift+7", { key: "/", code: "Digit7", shiftKey: true }],
     ["on a French keyboard, where it is Shift+:", { key: "/", code: "Period", shiftKey: true }],
   ])("runs the command of a mark by the key that types it, held Shift or not: / %s", (_, keys) => {
-    expect(press(keys)).toEqual({ ran: ["search"], prevented: true });
+    expect(struck(keys)).toEqual({ ran: ["search"], prevented: true });
   });
 
   it("leaves a mark to a field it is typed in and to an open dialog, and is none with Ctrl, Alt or Cmd held", () => {
@@ -149,11 +149,11 @@ describe("the shortcuts of the commands", () => {
     document.body.append(field);
     onTestFinished(() => field.remove());
     for (const target of [field, buttonIn("dialog")])
-      expect(press({ key: "/", code: "Slash" }, target)).toEqual({ ran: [], prevented: false });
-    expect(press({ key: "/", code: "Slash", altKey: true })).toEqual({ ran: [], prevented: false });
-    expect(press({ key: "/", code: "Slash", metaKey: true })).toEqual({ ran: ["help"], prevented: true });
+      expect(struck({ key: "/", code: "Slash" }, target)).toEqual({ ran: [], prevented: false });
+    expect(struck({ key: "/", code: "Slash", altKey: true })).toEqual({ ran: [], prevented: false });
+    expect(struck({ key: "/", code: "Slash", metaKey: true })).toEqual({ ran: ["help"], prevented: true });
     // a letter with Shift is another key than the letter
-    expect(press({ key: "I", shiftKey: true })).toEqual({ ran: [], prevented: false });
+    expect(struck({ key: "I", shiftKey: true })).toEqual({ ran: [], prevented: false });
   });
 
   /** A button on the page, in an element of role when one is given, until the test ends. */
@@ -168,33 +168,33 @@ describe("the shortcuts of the commands", () => {
 
   it("runs a command by one key, by two in a row, and by a letter with Shift, pressed on a button of the page", () => {
     const button = buttonIn();
-    expect(press({ key: "i" }, button)).toEqual({ ran: ["assign to me"], prevented: true });
-    expect(press({ key: "g" }, button)).toEqual({ ran: [], prevented: false });
-    expect(press({ key: "h" }, button)).toEqual({ ran: ["go home"], prevented: true });
-    expect(press({ key: "F", shiftKey: true }, button)).toEqual({ ran: ["favorite"], prevented: true });
+    expect(struck({ key: "i" }, button)).toEqual({ ran: ["assign to me"], prevented: true });
+    expect(struck({ key: "g" }, button)).toEqual({ ran: [], prevented: false });
+    expect(struck({ key: "h" }, button)).toEqual({ ran: ["go home"], prevented: true });
+    expect(struck({ key: "F", shiftKey: true }, button)).toEqual({ ran: ["favorite"], prevented: true });
   });
 
   it.each(["Escape", "Tab", "ArrowDown", "Enter", "Home", "CapsLock"])(
     "runs a command by the key pressed right after %s, which types nothing: neither by itself nor in a row with others",
     (key) => {
-      expect(press({ key })).toEqual({ ran: [], prevented: false });
-      expect(press({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
-      press({ key });
-      expect(press({ key: "g" }).ran).toEqual([]);
-      expect(press({ key: "h" })).toEqual({ ran: ["go home"], prevented: true });
+      expect(struck({ key })).toEqual({ ran: [], prevented: false });
+      expect(struck({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
+      struck({ key });
+      expect(struck({ key: "g" }).ran).toEqual([]);
+      expect(struck({ key: "h" })).toEqual({ ran: ["go home"], prevented: true });
       // it ends what was begun before it, too
-      press({ key: "g" });
-      press({ key });
-      expect(press({ key: "h" }).ran).toEqual([]);
-      press({ key });
-      press({ key: "x" });
-      press({ key });
-      expect(press({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
+      struck({ key: "g" });
+      struck({ key });
+      expect(struck({ key: "h" }).ran).toEqual([]);
+      struck({ key });
+      struck({ key: "x" });
+      struck({ key });
+      expect(struck({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
     }
   );
 
   it("runs a command by the key pressed right after a wrong one: by itself, and in a row begun anew", () => {
-    const runs = (...keys: string[]) => keys.flatMap((key) => press({ key }).ran);
+    const runs = (...keys: string[]) => keys.flatMap((key) => struck({ key }).ran);
     expect(runs("x", "i")).toEqual(["assign to me"]);
     expect(runs("g", "x", "i")).toEqual(["assign to me"]);
     expect(runs("g", "x", "g", "h")).toEqual(["go home"]);
@@ -216,7 +216,7 @@ describe("the shortcuts of the commands", () => {
       document.body.append(editable);
       onTestFinished(() => editable.remove());
       for (const target of [editable, link])
-        expect(press({ key: "i" }, target), `contenteditable="${written}"`).toEqual({ ran: [], prevented: false });
+        expect(struck({ key: "i" }, target), `contenteditable="${written}"`).toEqual({ ran: [], prevented: false });
     }
   });
 
@@ -227,7 +227,7 @@ describe("the shortcuts of the commands", () => {
     control.setAttribute("contenteditable", "false");
     document.body.append(editable);
     onTestFinished(() => editable.remove());
-    expect(press({ key: "i" }, control)).toEqual({ ran: ["assign to me"], prevented: true });
+    expect(struck({ key: "i" }, control)).toEqual({ ran: ["assign to me"], prevented: true });
   });
 
   it.each(["dialog", "menu", "listbox"])(
@@ -236,11 +236,11 @@ describe("the shortcuts of the commands", () => {
       const button = buttonIn(role);
       for (const target of [button, button.parentElement!]) {
         for (const keys of [{ key: "i" }, { key: "g" }, { key: "h" }, { key: "F", shiftKey: true }])
-          expect(press(keys, target), keys.key).toEqual({ ran: [], prevented: false });
-        expect(press({ key: "/", code: "Slash", ctrlKey: true }, target)).toEqual({ ran: ["help"], prevented: true });
+          expect(struck(keys, target), keys.key).toEqual({ ran: [], prevented: false });
+        expect(struck({ key: "/", code: "Slash", ctrlKey: true }, target)).toEqual({ ran: ["help"], prevented: true });
       }
       expect(opened).toBe(0);
-      expect(press({ key: "k", metaKey: true }, button)).toEqual({ ran: [], prevented: true });
+      expect(struck({ key: "k", metaKey: true }, button)).toEqual({ ran: [], prevented: true });
       expect(opened).toBe(1);
     }
   );

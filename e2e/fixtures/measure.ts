@@ -140,7 +140,7 @@ async function fetchAssets(baseURL: string) {
   for (let wave = ["/"]; wave.length > 0; ) {
     const next: string[] = [];
     for (let k = 0; k < wave.length; k += 16) {
-      // eslint-disable-next-line no-await-in-loop -- sixteen files at a time, as a browser takes a few at once
+      // sixteen files at a time, as a browser takes a few at once
       await Promise.all(wave.slice(k, k + 16).map((at) => take(at, next)));
     }
     wave = next;
@@ -247,7 +247,7 @@ export const measureFixture: [TestFixture<Measure, Measured>, { timeout: number 
           const answers: { status: number; code?: string; ms: number }[] = [];
           for (let k = 0; k < batch; k++) {
             const at = performance.now();
-            // eslint-disable-next-line no-await-in-loop -- one request at a time: what each costs, not a burst
+            // one request at a time: what each costs, not a burst
             const { response, error } = await call();
             const code = (error as { code?: string } | undefined)?.code;
             answers.push({ status: response.status, code, ms: performance.now() - at });

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { assetRows } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import {
@@ -55,10 +56,7 @@ test("F3 (API): confirmation is idempotent, old PUT cannot replace a final, copi
   expect(new Set([completed.id, first.id, second.id]).size).toBe(3);
   expect(await readFile(api, w.owner.token, first.id)).toEqual(bytes);
   expect(await readFile(api, w.owner.token, second.id)).toEqual(bytes);
-  const objects = await db.query<{ key: string; hash: string }>(
-    "SELECT storage_metadata->'final'->>'key' AS key, storage_metadata->'final'->>'sha256' AS hash FROM file_assets WHERE id=ANY($1::uuid[])",
-    [[completed.id, first.id, second.id]]
-  );
+  const objects = await storedRows(db, "file_assets", { id: [completed.id, first.id, second.id] }, "key", "hash");
   expect(new Set(objects.map(({ key }) => key)).size).toBe(3);
   expect(objects.map(({ hash }) => hash)).toEqual(Array(3).fill(createHash("sha256").update(bytes).digest("hex")));
   expect(await rows()).toEqual(before);
@@ -77,10 +75,7 @@ test("F3 (API): confirmation is idempotent, old PUT cannot replace a final, copi
   });
   expect(failure.response.status).toBe(422);
   expect(failure.error?.code).toBe("asset.content_invalid");
-  expect(
-    await db.query(
-      "SELECT is_uploaded, storage_metadata->'final' AS final, jsonb_array_length(storage_metadata->'candidates') AS candidates FROM file_assets WHERE id=$1",
-      [invalid.asset.id]
-    )
-  ).toEqual([{ is_uploaded: false, final: null, candidates: 1 }]);
+  expect(await storedRows(db, "file_assets", { id: invalid.asset.id }, "uploaded", "published", "candidates")).toEqual([
+    { uploaded: false, published: false, candidates: 1 },
+  ]);
 });

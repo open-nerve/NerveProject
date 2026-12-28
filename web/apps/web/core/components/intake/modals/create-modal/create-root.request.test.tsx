@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runInAction } from "mobx";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { draw, host, type } from "@/lib/fake-dom";
 import { IntakeIssueCreateRoot } from "./create-root";
 import type { IntakeIssueProperties } from "./issue-properties";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -12,8 +12,6 @@ import { toasts } from "@/lib/fake-toast";
 import { detailOf, listPath, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake" } }, publicClient: {} }));
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -33,69 +31,46 @@ beforeEach(async () => {
   await loadWorkspaces(nerve, app.workspaceRoot, [ws]);
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
 }));
 const ui = vi.hoisted(() => ({ navigate: vi.fn(), close: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate }));
-vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => app.issue.intake }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => app.workspaceRoot }));
 vi.mock("./issue-properties", () => ({
   IntakeIssueProperties: (props: React.ComponentProps<typeof IntakeIssueProperties>) => (
     <button type="button" aria-label="due date" onClick={() => props.change({ target_date: "2026-12-01" })} />
   ),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-let root: Root;
-let container: HTMLElement;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ui.navigate.mockReset();
   ui.close.mockReset();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <IntakeIssueCreateRoot
-        workspaceSlug={ws.slug}
-        projectId={project.id}
-        handleModalClose={ui.close}
-        onSubmittingChange={() => {}}
-      />
-    )
+  await draw(
+    <IntakeIssueCreateRoot
+      workspaceSlug={ws.slug}
+      projectId={project.id}
+      handleModalClose={ui.close}
+      onSubmittingChange={() => {}}
+    />,
+    app
   );
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
 async function fill(html: string) {
-  const input = container.querySelector<HTMLInputElement>("input[name=name]")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New intake");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  const description = container.querySelector<HTMLTextAreaElement>("textarea")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(description, html);
-    description.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  const input = host.querySelector<HTMLInputElement>("input[name=name]")!;
+  await type(input, "New intake");
+  const description = host.querySelector<HTMLTextAreaElement>("textarea")!;
+  await type(description, html);
 }
 /** Submits the form; waits till its request is out. */
 async function submit() {
   await act(async () => {
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await until(() => nerve.calls.length === 1, "the submission");
   });
 }
@@ -139,7 +114,7 @@ it.each(["<p>create</p>", ""])(
 );
 it("sends the day chosen as a date string", async () => {
   await fill("<p>due</p>");
-  await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label='due date']")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("button[aria-label='due date']")!.click());
   await submit();
   expect(nerve.calls[0]?.body).toStrictEqual({
     name: "New intake",
@@ -162,6 +137,6 @@ it("says nerve's refusal through the refusal toast, without console.error and wi
   expect(ui.navigate).not.toHaveBeenCalled();
   expect(ui.close).not.toHaveBeenCalled();
   expect(nerve.calls, "the list held is not read again").toHaveLength(1);
-  expect(container.querySelector("textarea")!.value).toBe("<p>retry</p>");
+  expect(host.querySelector("textarea")!.value).toBe("<p>retry</p>");
   log.mockRestore();
 });

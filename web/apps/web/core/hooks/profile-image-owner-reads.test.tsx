@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -15,27 +15,13 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { accountOf, userOf } from "@/store/member/fake-users";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
-import type { RootStore } from "@/store/root.store";
 import { useProfileImage, type ProfileImageView } from "./use-profile-image";
 import { useWorkspacesFetch } from "./use-workspaces-fetch";
 import { useWorkspaceMembersFetch } from "./use-workspace-members-fetch";
 import { useCurrentUserFetch } from "./use-current-user-fetch";
 import { useProjectRead } from "./use-project-read";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "owner-read-session" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof assetTab>>;
-let renderer: Root;
-let container: HTMLDivElement;
 let view: ProfileImageView;
 let cache: Map<string, never>;
 const Image = observer(function Image({ source }: { source: ProfileImageSource }) {
@@ -51,17 +37,15 @@ function PageRead({ source }: { source: ProfileImageSource }) {
   return null;
 }
 async function render(source: ProfileImageSource, page: boolean, images: boolean | number = true) {
-  await act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
-        <StoreContext.Provider value={tab.app}>
-          {page && <PageRead source={source} />}
-          {Array.from({ length: Number(images) }, (_, index) => (
-            <Image key={index} source={source} />
-          ))}
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
+      <StoreContext.Provider value={tab.app}>
+        {page && <PageRead source={source} />}
+        {Array.from({ length: Number(images) }, (_, index) => (
+          <Image key={index} source={source} />
+        ))}
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   await act(async () => vi.advanceTimersByTimeAsync(0));
 }
@@ -114,7 +98,6 @@ function fetchOwner(source: ProfileImageSource): Promise<unknown> {
 }
 const queries = (source: ProfileImageSource) => tab.nerve.calls.filter((call) => call.path === path(source));
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") });
   tab = await assetTab();
   tab.workspace = { ...tab.workspace, logo_url: "/static/image", logo_url_expires_at: expiry() };
@@ -133,17 +116,10 @@ beforeEach(async () => {
     if (call.path === "/api/v0/me/profile") call.answer(json(200, profileOf()));
   };
   cache = new Map<string, never>();
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it.each(["self", "workspace", "project", "member"] as const)(
   "PC3 %s page and image share one owner request",
@@ -157,7 +133,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
       for (const call of queries(source)) call.answer(json(200, body(source)));
     });
     expect(count).toBe(1);
-    await act(async () => until(() => !!container.querySelector("img"), "shared current image"));
+    await act(async () => until(() => !!host.querySelector("img"), "shared current image"));
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -172,7 +148,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
       for (const call of queries(source)) call.answer(json(200, body(source)));
     });
     expect(count).toBe(1);
-    await act(async () => until(() => !!container.querySelector("img"), "successful shared answer"));
+    await act(async () => until(() => !!host.querySelector("img"), "successful shared answer"));
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -188,7 +164,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => queries(source)[0]!.answer(json(200, body(source))));
     await act(async () => until(() => !view.loading, "old image settled"));
     expect(view.error).toBeUndefined();
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -202,7 +178,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => until(() => next.settled, "new host answer"));
     await act(async () => queries(source)[0]!.answer(problem(403, "forbidden")));
     expect(view.error).toBeUndefined();
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -216,7 +192,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => until(() => next.settled, "new refusal"));
     await act(async () => queries(source)[0]!.answer(json(200, body(source))));
     expect(view.error).toBeDefined();
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(10_000));
     expect(queries(source)).toHaveLength(2);
     const retry = track(view.retry());
@@ -224,7 +200,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => queries(source)[2]!.answer(json(200, body(source))));
     await act(async () => until(() => retry.settled, "retry success"));
     expect(view.error).toBeUndefined();
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -234,10 +210,10 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await render(source, true, false);
     await act(async () => queries(source)[0]!.answer(json(200, body(source))));
     await render(source, true);
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     await act(async () => until(() => queries(source).length === 2, "the image's own read"));
     await act(async () => queries(source)[1]!.answer(json(200, body(source))));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -249,16 +225,16 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await render(source, false, false);
     await act(async () => vi.advanceTimersByTimeAsync(5_000));
     await render(source, false);
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
     await render(source, false, false);
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(queries(source)).toHaveLength(1);
     await render(source, false);
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     expect(queries(source)).toHaveLength(2);
     tab.workspace = { ...tab.workspace, logo_url_expires_at: expiry() };
     await act(async () => queries(source)[1]!.answer(json(200, body(source))));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -272,7 +248,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     // SWR defers a cached mount's read to the next animation frame.
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(queries(source)).toHaveLength(1);
-    expect(container.querySelectorAll("img")).toHaveLength(2);
+    expect(host.querySelectorAll("img")).toHaveLength(2);
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -287,11 +263,11 @@ it.each(["self", "workspace", "project", "member"] as const)(
       await until(() => queries(source).length === 2, "another's read");
     });
     expect(view.loading).toBe(true);
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
     const fresh = JSON.parse(JSON.stringify(body(source)).replaceAll("/static/image", "/static/fresh"));
     await act(async () => queries(source)[1]!.answer(json(200, fresh)));
     await act(async () => until(() => next.settled, "another's answer"));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(
@@ -304,11 +280,11 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => until(() => queries(source).length === 2, "another's read"));
     await act(async () => queries(source)[1]!.answer(problem(503, "server_busy")));
     await act(async () => until(() => next.settled, "another's failure"));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
     // An image that shows has nothing to retry.
     expect(view.error).toBeUndefined();
     await act(async () => vi.advanceTimersByTimeAsync(61_000));
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     expect(queries(source)).toHaveLength(3);
     await act(async () => queries(source)[2]!.answer(problem(503, "server_busy")));
     await act(async () => vi.advanceTimersByTimeAsync(180_000));
@@ -326,7 +302,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => until(() => queries(source).length === 2, "another's read"));
     await act(async () => queries(source)[1]!.answer(problem(403, "forbidden")));
     await act(async () => until(() => next.settled, "nerve's refusal"));
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     expect(view.error).toBeDefined();
   }
 );
@@ -337,19 +313,17 @@ const Member = observer(function Member({ id }: { id: string }) {
   return image.url ? <img id={id} src={image.url} alt="" /> : <span>placeholder</span>;
 });
 async function renderMembers(...ids: string[]) {
-  await act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
-        <StoreContext.Provider value={tab.app}>
-          <Members ids={ids} />
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
+      <StoreContext.Provider value={tab.app}>
+        <Members ids={ids} />
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   // SWR defers a cached mount's read to the next animation frame.
   await act(async () => vi.advanceTimersByTimeAsync(100));
 }
-const shown = (id: string) => container.querySelector(`#${id}`)?.getAttribute("src");
+const shown = (id: string) => host.querySelector(`#${id}`)?.getAttribute("src");
 /** The members' list: bob's avatar until his day, and carol's until hers, without one if she has none. */
 const memberList = (bobUntil: string, carolUntil: string | null) => {
   const memberOf = (name: string, expires: string | null) =>
@@ -437,7 +411,7 @@ async function readBy(source: ProfileImageSource, answer: unknown) {
   await act(async () => queries(source)[sent]!.answer(json(200, answer)));
   await act(async () => until(() => read.settled, "another's answer"));
 }
-const picture = () => container.querySelector("img");
+const picture = () => host.querySelector("img");
 it.each(["self", "workspace", "project"] as const)(
   "a %s image keeps its address while that is good and the file the same, then takes the one signed later without a read",
   async (kind) => {
@@ -491,7 +465,7 @@ it("an image that turns from the caller's own to another's and back reads the ac
   await act(async () => vi.advanceTimersByTimeAsync(5_000));
   await render(sourceOf("self"), false);
   await act(async () => vi.advanceTimersByTimeAsync(100));
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   expect(queries(sourceOf("self"))).toHaveLength(1);
 });
 it("PC3 a restored member scope starts a new read despite an old same-key SWR request", async () => {
@@ -499,14 +473,14 @@ it("PC3 a restored member scope starts a new read despite an old same-key SWR re
   await render(source, false);
   const old = queries(source)[0]!;
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
   await act(async () => vi.advanceTimersByTimeAsync(0));
   expect(queries(source)).toHaveLength(2);
   await act(async () => old.answer(json(200, body(source))));
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => queries(source)[1]!.answer(json(200, body(source))));
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
 });
 it("the proof in hand ends with its scope's permission while no image shows, and does not come back with it", async () => {
   const source = sourceOf("member");
@@ -516,10 +490,10 @@ it("the proof in hand ends with its scope's permission while no image shows, and
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
   await render(source, false);
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   expect(queries(source)).toHaveLength(2);
   await act(async () => queries(source)[1]!.answer(json(200, body(source))));
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
 });
 it("PC3 workspace logo authorization survives unrelated project and membership role changes", async () => {
   const source = sourceOf("workspace");
@@ -528,7 +502,7 @@ it("PC3 workspace logo authorization survives unrelated project and membership r
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
   await act(async () => queries(source)[0]!.answer(json(200, body(source))));
   expect(view.error).toBeUndefined();
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
 });
 it.each(["self", "workspace", "project", "member"] as const)(
   "PC3 reconnect cannot retry an invalid %s capability behind the explicit retry control",
@@ -545,7 +519,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
             : { data: [{ ...member(), member: { ...member().member, avatar_url_expires_at: "invalid" } }] };
     await act(async () => queries(source)[0]!.answer(json(200, invalid)));
     expect(view.error).toBeDefined();
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     await act(async () => {
       window.dispatchEvent(new Event("online"));
       window.dispatchEvent(new Event("focus"));
@@ -558,7 +532,7 @@ it.each(["self", "workspace", "project", "member"] as const)(
     await act(async () => until(() => queries(source).length === 2, "explicit capability retry"));
     await act(async () => queries(source)[1]!.answer(json(200, body(source))));
     await act(async () => until(() => retry.settled, "explicit retry success"));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
 it.each(["self", "workspace", "project", "member"] as const)(

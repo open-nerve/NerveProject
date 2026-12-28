@@ -6,30 +6,25 @@ import { expect, it, vi } from "vitest";
 import { SWRConfig } from "swr";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draftOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-}));
 vi.mock("@nerve/i18n", async (original) => ({
   ...(await original()),
   useTranslation: () => ({ t: (s: string) => s }),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-page" } }, publicClient: {} }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ workspaceProjectIds: [] }) }));
 vi.mock("@/hooks/store/use-command-palette", () => ({
   useCommandPalette: () => ({ toggleCreateProjectModal: vi.fn() }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-page" }) }));
 vi.mock("./empty-state", () => ({ WorkspaceDraftEmptyState: () => <div>empty</div> }));
 vi.mock("./draft-issue-block", () => ({
   DraftIssueBlock: ({ issueId }: { issueId: string }) => <div>draft:{issueId}</div>,
 }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 it("renders unassigned native drafts with no project directory and no preference access", async () => {
   vi.useFakeTimers();
   const { StoreContext } = await import("@/hooks/store/store-context");

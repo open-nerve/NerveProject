@@ -5,27 +5,23 @@ import { useFormContext } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { button, click, find, press, settle } from "@/lib/fake-dom";
 import type { IssueFormValues } from "@/components/issues/issue-modal/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { issueCommentOf } from "@/store/issue/fake-issues";
 import { detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { stateOf } from "@/store/project/fake-projects";
 import {
   answer,
-  buttonSaying,
   callTo,
   callsTo,
   detailRegion,
-  dialogNamed,
   listRegion,
   opened,
   page,
-  pressByKeyboard,
   rowOf,
   selected,
-  settled,
   useIntakePageFixture,
 } from "../fake-intake-page";
 
@@ -40,21 +36,12 @@ import {
 // gone from the intake). The page is the fixture's (fake-intake-page.tsx); the form's editor and its properties but a
 // priority are stand-ins.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p>{props.title}</p>,
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p>{props.title}</p>,
 }));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["p-web"] }),
 }));
@@ -123,20 +110,20 @@ async function accepting() {
     })
   );
   await act(async () => void (await states));
-  await pressByKeyboard(buttonSaying("intake_issue.actions.accept", detailRegion()!));
-  await settled();
+  await press("intake_issue.actions.accept", detailRegion());
+  await settle();
 }
-const modal = () => dialogNamed(MOVE) ?? dialogNamed(ACCEPTED);
+const modal = () => find("dialog", MOVE) ?? find("dialog", ACCEPTED);
 const submit = async () => {
   await act(async () => modal()!.querySelector("form")!.requestSubmit());
-  await settled();
+  await settle();
 };
-const pickUrgent = () => act(async () => buttonSaying("urgent", modal()!)!.click());
+const pickUrgent = () => click("urgent", modal());
 /** The accept triage answered, its read again answering detail. */
 async function acceptedAs(detail: IssueDetail) {
   await answer(callTo("POST", TRIAGE), json(200, detail));
   await answer(callTo("GET", ISSUE), json(200, detail));
-  await settled();
+  await settle();
 }
 /**
  * A comment written on x, its creation answered: its read again of x in its turn (the n-th read of x) is out; gives
@@ -159,7 +146,7 @@ const refusedUnder = (field: string) =>
 describe("the accept modal (R12, re-94 I2)", () => {
   it("starts at the project's default state, the work item as held when it opened, named to move it", async () => {
     await accepting();
-    expect(modal()).toBe(dialogNamed(MOVE));
+    expect(modal()).toBe(find("dialog", MOVE));
     expect(modal()!.querySelector("[data-state]")?.textContent).toBe("s-todo");
     expect(modal()!.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("x");
   });
@@ -176,10 +163,10 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await acceptedAs(detailOf("x", { ...elsewhere, state_id: "s-todo" }));
     const update = await callTo("PATCH", ISSUE);
     expect(update.body).toEqual({ priority: "urgent" });
-    expect(modal()).toBe(dialogNamed(ACCEPTED));
+    expect(modal()).toBe(find("dialog", ACCEPTED));
     expect(selected()).toBe("i-x");
     await answer(update, json(200, detailOf("x", { ...elsewhere, priority: "urgent" })));
-    await settled();
+    await settle();
     expect(modal()).toBeUndefined();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-y"));
@@ -202,10 +189,10 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await pickUrgent();
     await submit();
     await answer(callTo("POST", TRIAGE), problem(403, "forbidden"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
     expect(callsTo("PATCH", ISSUE)).toEqual([]);
-    expect(modal()).toBe(dialogNamed(MOVE));
+    expect(modal()).toBe(find("dialog", MOVE));
     expect(selected()).toBe("i-x");
   });
 
@@ -215,14 +202,14 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
     await answer(callTo("PATCH", ISSUE), refusedUnder("name"));
-    await settled();
-    expect(modal()).toBe(dialogNamed(ACCEPTED));
+    await settle();
+    expect(modal()).toBe(find("dialog", ACCEPTED));
     expect(modal()!.querySelector('input[name="name"]')?.getAttribute("aria-invalid")).toBe("true");
     expect(selected()).toBe("i-x");
     await submit();
     expect(callsTo("POST", TRIAGE)).toHaveLength(1);
     await answer(callTo("PATCH", ISSUE, 2), json(200, detailOf("x", { intake: accepted, priority: "urgent" })));
-    await settled();
+    await settle();
     expect(modal()).toBeUndefined();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
   });
@@ -233,10 +220,10 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
     await answer(callTo("PATCH", ISSUE), problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(selected()).toBe("i-x");
-    await act(async () => buttonSaying("discard", modal()!)!.click());
-    await settled();
+    await click("discard", modal());
+    await settle();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-y"));
   });
@@ -253,7 +240,7 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     expect(callsTo("POST", TRIAGE)).toEqual([]);
     await answer(callTo("PATCH", ISSUE), json(200, detailOf("x", { intake: accepted, priority: "urgent" })));
-    await settled();
+    await settle();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
   });
 
@@ -300,7 +287,7 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     await answer(callTo("POST", TRIAGE), problem(409, "issue.intake_transition_not_allowed"));
     await answer(callTo("GET", ISSUE), json(200, detailOf("x", { intake: { ...accepted, status: "declined" } })));
-    await settled();
+    await settle();
     expect(toasts).toEqual([
       { type: "error", title: "toast.error", message: "errors.issue_intake_transition_not_allowed" },
     ]);
@@ -314,7 +301,7 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await accepting();
     await submit();
     await answer(callTo("POST", TRIAGE), problem(404, "issue.intake_not_found"));
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(modal()).toBeUndefined();
     expect(callsTo("PATCH", ISSUE)).toEqual([]);
@@ -325,11 +312,11 @@ describe("the accept modal (R12, re-94 I2)", () => {
 
   it("is cancelled with nothing sent, the selection kept, the focus back on Accept", async () => {
     await accepting();
-    await act(async () => buttonSaying("discard", modal()!)!.click());
-    await settled();
+    await click("discard", modal());
+    await settle();
     expect(modal()).toBeUndefined();
     expect(page.tab.nerve.calls.filter((call) => call.method !== "GET")).toEqual([]);
     expect(selected()).toBe("i-x");
-    expect(document.activeElement).toBe(buttonSaying("intake_issue.actions.accept", detailRegion()!));
+    expect(document.activeElement).toBe(button("intake_issue.actions.accept", detailRegion()));
   });
 });

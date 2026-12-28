@@ -5,31 +5,16 @@
 // real.
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, allNamed, type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { invitationOf } from "@/store/member/workspace/fake-members";
-import type { RootStore } from "@/store/root.store";
 import { InviteTeamStep } from "./root";
-
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "invite-team" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const INVITATIONS = "/api/v0/workspaces/ws/invitations";
 let tab: Awaited<ReturnType<typeof profilePage>>;
 const done = vi.fn(async () => {});
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   tab.nerve.respond = (call) => {
@@ -41,17 +26,9 @@ beforeEach(async () => {
 afterEach(async () => {
   await tab.dispose();
   done.mockClear();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const addresses = () => [...tab.container.querySelectorAll<HTMLInputElement>('input[id$=".email"]')];
-const type = (input: HTMLInputElement, value: string) =>
-  act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 /**
  * Enter pressed on the focused element, with what a browser then does by itself and jsdom does not, unless a handler
  * prevented it: a click of the button, or, in a form's input, of the form's first button that submits it.
@@ -61,7 +38,7 @@ const enter = (element: HTMLInputElement | HTMLButtonElement) =>
     element.focus();
     const key = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true });
     if (!element.dispatchEvent(key)) return;
-    const submits = [...element.form!.querySelectorAll("button")].find((button) => button.type === "submit");
+    const submits = [...element.form!.querySelectorAll("button")].find((control) => control.type === "submit");
     (element instanceof HTMLButtonElement ? element : submits)?.click();
     await vi.advanceTimersByTimeAsync(20);
   });
@@ -69,7 +46,7 @@ const sent = () => tab.nerve.to(INVITATIONS).map((call) => call.body);
 
 it.each([
   { where: "in an address", on: () => addresses()[0]! },
-  { where: "on Continue", on: () => tab.button("continue") },
+  { where: "on Continue", on: () => button("continue") },
 ])("Enter $where sends the invitations", async ({ on }) => {
   await type(addresses()[0]!, "ann@example.com");
   await enter(on());
@@ -78,11 +55,11 @@ it.each([
 });
 
 it("Enter on the step's other buttons adds a row, takes it out, and puts the invitations off", async () => {
-  await enter(tab.button("onboarding.invite.add_another"));
+  await enter(button("onboarding.invite.add_another"));
   expect(addresses()).toHaveLength(2);
-  await enter(tab.button("workspace_settings.settings.members.modal.remove_row"));
+  await enter(allNamed("button", "workspace_settings.settings.members.modal.remove_row")[0]!);
   expect(addresses()).toHaveLength(1);
-  await enter(tab.button("onboarding.invite.later"));
+  await enter(button("onboarding.invite.later"));
   expect(done).toHaveBeenCalledOnce();
   expect(sent()).toEqual([]);
 });

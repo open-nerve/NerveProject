@@ -6,21 +6,13 @@
 // answers held and released in order.
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
+import { click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { issueReactionOf } from "@/store/issue/fake-issues";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -35,22 +27,12 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {
       readonly clipboardData = null;
     }
   );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
@@ -61,9 +43,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const text = () => document.body.textContent ?? "";
@@ -175,12 +154,12 @@ it("a save whose turn comes once the work item could not be read again is said t
   await core.refuse();
   await act(async () => void (await sent));
   expect([tab.titleField(), tab.patches().length], "the body is withdrawn").toEqual([null, 0]);
-  await tab.click("common.retry");
+  await click("common.retry");
   await waitForPickerDOM(() => !!tab.titleField(), "the body drawn anew");
   expect(tab.patches()).toHaveLength(0);
   expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.unknown");
   expect([tab.titleField()!.value, text().includes("content_files.input.preserved")]).toEqual(["Mine", true]);
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   await waitForPickerDOM(() => tab.patches().length === 1, "the title");
   expect(saved()).toEqual(["Mine"]);
 });

@@ -16,9 +16,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as IProjectStore | undefined,
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-// The commands bring their pages' menus with them, whose stores no test here opens.
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "me" }, permission: held.permissions }) }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({}) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.projects }));

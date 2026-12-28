@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
-import { tokenManager } from "@/lib/auth/api-client";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
@@ -25,14 +24,12 @@ import { MODULE_PAGE } from "./modules/(detail)/chrome";
 
 // the route's params, a module's page's naming its module
 const route = vi.hoisted(() => ({ params: { workspaceSlug: "ws", projectId: "p-proj" } as Record<string, string> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => vi.fn(),
   useParams: () => route.params,
 }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
@@ -43,7 +40,6 @@ document.body.append(container);
 const root = createRoot(container);
 afterEach(async () => {
   await act(async () => root.render(null));
-  vi.restoreAllMocks();
   route.params = { workspaceSlug: "ws", projectId: "p-proj" };
 });
 
@@ -72,7 +68,6 @@ it("module details and its own loader, then the module's work items under the pa
   const fetch = vi.spyOn(ModulesService.prototype, "get").mockReturnValue(new Promise<never>(() => {}));
   vi.spyOn(ModulesService.prototype, "progress").mockReturnValue(new Promise<never>(() => {}));
   vi.spyOn(ModulesService.prototype, "links").mockReturnValue(new Promise<never>(() => {}));
-  vi.spyOn(tokenManager, "state", "get").mockReturnValue({ status: "signed-in", loginId: "x" });
   const { display_filters, display_properties } = preferencesOf();
   const preferences = vi
     .spyOn(ModulePreferencesService.prototype, "get")

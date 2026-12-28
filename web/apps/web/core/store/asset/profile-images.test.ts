@@ -9,17 +9,10 @@ import { accountOf, userOf } from "@/store/member/fake-users";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { start: async () => {}, state: { status: "signed-in" } },
-  publicClient: {},
-}));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") }));
 afterEach(() => {
   close.splice(0).forEach((dispose) => dispose());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const expiry = () => new Date(Date.now() + 60_000).toISOString();
 async function fixture() {

@@ -1,67 +1,35 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ProjectUpdate } from "@nerve/api-client";
+import { draw, settle, type } from "@/lib/fake-dom";
 import { SelectMonthModal } from "./select-month-modal";
 
 // The auto-archiving's custom range (M3 design 3.19): it opens on the months the project has by then, not on those it
 // had as the page loaded nor on what was typed and left the time before; and sends a number of months, as nerve's
 // ProjectUpdate takes archive_in, closing once nerve has made it.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 const handleClose = vi.fn();
 const handleChange = vi.fn(async (_formData: Pick<ProjectUpdate, "archive_in">, _done: () => void) => {});
 
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   handleClose.mockClear();
   handleChange.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 /** Shows the range open or closed, the project's months being these. */
 async function show(isOpen: boolean, months: number) {
-  await act(async () =>
-    root.render(
-      <SelectMonthModal isOpen={isOpen} months={months} handleClose={handleClose} handleChange={handleChange} />
-    )
+  await draw(
+    <SelectMonthModal isOpen={isOpen} months={months} handleClose={handleClose} handleChange={handleChange} />
   );
-  await settle();
+  await settle(1_000);
 }
 const field = () => document.querySelector<HTMLInputElement>("#archive_in");
-async function type(months: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field(), months);
-    field()?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 async function submit() {
   await act(async () => field()?.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  await settle();
+  await settle(1_000);
 }
 
 it("holds the project's months at each opening", async () => {
@@ -69,7 +37,7 @@ it("holds the project's months at each opening", async () => {
   expect(field()).toBeNull();
   await show(true, 7);
   expect(field()?.value).toBe("7");
-  await type("9");
+  await type(field(), "9");
   expect(field()?.value).toBe("9");
   await show(false, 7);
   await show(true, 7);
@@ -78,7 +46,7 @@ it("holds the project's months at each opening", async () => {
 
 it("sends the months typed as a number", async () => {
   await show(true, 1);
-  await type("6");
+  await type(field(), "6");
   await submit();
   expect(handleChange.mock.calls.map(([formData]) => formData)).toEqual([{ archive_in: 6 }]);
 });

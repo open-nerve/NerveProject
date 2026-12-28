@@ -9,21 +9,14 @@ import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
-import type { RootStore } from "@/store/root.store";
 import { CalendarOptionsDropdown } from "./calendar/dropdowns/options-dropdown";
 import { DraftBusyContext } from "./draft-busy";
 import { ProjectListEmptyState } from "./empty-states/project-issues";
 import { SpreadsheetHeaderColumn } from "./spreadsheet/spreadsheet-header-column";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -44,14 +37,12 @@ const onPage = (busy: boolean | undefined, part: ReactNode) =>
       {busy === undefined ? part : <DraftBusyContext.Provider value={busy}>{part}</DraftBusyContext.Provider>}
     </MemoryRouter>
   );
-const buttonOf = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
 /** Clicks button and lets its menu or popover open. */
-const press = (button: HTMLButtonElement) =>
+const openAt = (control: HTMLButtonElement) =>
   act(async () => {
-    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 180, 40));
-    button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    button.click();
+    vi.spyOn(control, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 180, 40));
+    control.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    control.click();
     await vi.advanceTimersByTimeAsync(50);
   });
 
@@ -77,7 +68,7 @@ it.each([
   );
   const trigger = document.querySelector<HTMLButtonElement>("th button")!;
   expect(trigger.disabled).toBe(busy === true);
-  await press(trigger);
+  await openAt(trigger);
   const first = document.querySelector<HTMLButtonElement>('[role="menuitem"]');
   if (first) await act(async () => first.click());
   expect(changes).toEqual(sorted);
@@ -92,10 +83,10 @@ it.each([
     busy,
     <CalendarOptionsDropdown calendarLayout="month" showWeekends={false} updateCalendar={(c) => changes.push(c)} />
   );
-  const trigger = buttonOf("common.options")!;
+  const trigger = button("common.options");
   expect(trigger.disabled).toBe(busy === true);
-  await press(trigger);
-  const week = buttonOf("issue.calendar.week_layout");
+  await openAt(trigger);
+  const week = find("button", "issue.calendar.week_layout");
   if (week) await act(async () => week.click());
   expect(changes).toEqual(changed);
 });
@@ -111,7 +102,7 @@ it.each([
     onExpressionChange: () => {},
   });
   await onPage(busy, <ProjectListEmptyState storeType={EIssuesStoreType.PROJECT_VIEW} filterId={V} />);
-  const clear = buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text")!;
+  const clear = button("project_issues.empty_state.issues_empty_filter.secondary_button.text");
   expect(clear.disabled).toBe(busy === true);
   await act(async () => clear.click());
   expect(view.hasActiveFilters).toBe(applies);

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { ProjectPreferences } from "@nerve/api-client";
+import { expectArrival } from "./addresses";
 import {
   changeProjectPreferences,
   createProject,
@@ -9,9 +10,9 @@ import {
   type Api,
 } from "./api";
 import { accountId, emailFor, password } from "./auth";
-import { expectArrival, signInPath, submitSignIn } from "./auth-pages";
+import { signInPath, submitSignIn } from "./auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "./browser";
-import { registerOnboarded } from "./settings-pages";
+import { registerOnboarded } from "./people";
 import { stateIds } from "./states";
 
 /** Independent account and real project for the list page stories; no fabricated page response. */
@@ -50,12 +51,6 @@ export async function openIssueList(page: Page, seed: ListProject) {
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
   await expectArrival(page, seed.path);
   return { watch, queries };
-}
-export function listGroup(page: Page, title: string): Locator {
-  return page
-    .locator('[class~="group/list-header"]')
-    .filter({ has: page.getByText(title, { exact: true }) })
-    .locator("../..");
 }
 /** Outer row identities remain in the DOM when their property contents are outside the virtual viewport. */
 export async function expectListOrder(group: Locator, ids: readonly string[]) {

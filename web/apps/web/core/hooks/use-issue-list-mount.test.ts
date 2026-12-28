@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { sessionKey } from "@/lib/session-key";
-import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
@@ -29,8 +30,6 @@ vi.mock("./use-list-read", () => ({
     f.calls.push([key, select]);
   },
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 beforeEach(() => {
   vi.useFakeTimers();
   f.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };

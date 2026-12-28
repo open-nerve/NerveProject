@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberUser, NotificationChange } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { notificationOf } from "@/store/notification/fake-notifications";
 import { NotificationSentence } from "./sentence";
 
@@ -15,18 +14,9 @@ const members = vi.hoisted(() => new Map<string, Pick<MemberUser, "id" | "displa
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: (id: string) => members.get(id) }) }));
 
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   members.clear();
   members.set("u-ann", { id: "u-ann", display_name: "ann" });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const base = notificationOf("one");
@@ -37,7 +27,7 @@ async function sentence(change: Partial<NotificationChange>, actor: string | nul
     triggered_by_id: actor,
     data: { ...base.data, change: { ...base.data.change, ...change } },
   };
-  await act(async () => root.render(<NotificationSentence notification={notification} />));
+  await draw(<NotificationSentence notification={notification} />);
   return host.textContent;
 }
 

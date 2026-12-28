@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, container, setGrouping, renderBoard } from "./fake-kanban";
+import { tab, setGrouping, renderBoard } from "./fake-kanban";
 import { act } from "react";
 import { expect, it } from "vitest";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { changedElsewhere, listIssue } from "@/store/issue/fake-issues";
+import { listIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere } from "@/store/issue/fake-issue-tab";
 import { labelOf } from "@/store/project/fake-projects";
+import { host } from "@/lib/fake-dom";
 
 it("swimlane uses unique subgroup total, independent cell cursors and one canonical entity", async () => {
   setGrouping("labels", "priority");
@@ -38,10 +40,10 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
     "swimlanes"
   );
   await renderBoard();
-  const lane = [...container.querySelectorAll("button")].find((button) => button.textContent === "high4");
+  const lane = [...host.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
-  expect(container.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
-  const cell = (id: string) => container.querySelector(`[id="${id}__high"]`)!;
+  expect(host.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
+  const cell = (id: string) => host.querySelector(`[id="${id}__high"]`)!;
   const more = (id: string) =>
     [...cell(id).querySelectorAll("button")].find((el) => el.textContent === "common.load_more ↓")!;
   tab.nerve.calls.length = 0;
@@ -80,7 +82,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
   // both cells show the one work item, as it now is
   await act(async () => changedElsewhere(tab, { ...shared, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
-  expect([...container.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
+  expect([...host.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
     expect.stringContaining("Renamed"),
     expect.stringContaining("Renamed"),
   ]);

@@ -8,12 +8,8 @@ export async function highlightCommand(page: Page, name: RegExp, input: Locator 
   const target = page.getByRole("option", { name });
   await expect(target).toBeVisible();
   const count = await page.getByRole("option").count();
-  const advance = async (remaining: number): Promise<void> => {
-    if (remaining === 0 || (await target.getAttribute("aria-selected")) === "true") return;
+  for (let pressed = 0; pressed <= count && (await target.getAttribute("aria-selected")) !== "true"; pressed++)
     await input.press("ArrowDown");
-    await advance(remaining - 1);
-  };
-  await advance(count + 1);
   await expect(target).toHaveAttribute("aria-selected", "true");
   return target;
 }

@@ -1,9 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, Response } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { intakeLinksOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
   expectHeaderOf,
@@ -13,13 +13,15 @@ import {
   intakePath,
   intakeWorld,
   selecting,
-  writesSeen,
-  wrote,
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
 import { completedLinkCrawl, createIssueLink, listIssueLinks } from "../../fixtures/links";
-import { expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
+import { deleteItem } from "../../fixtures/locators/controls";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { seenBy } from "../../fixtures/people";
+import { holdAnswer, readsSettled, recordApi, writesSeen, wrote } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H11's page version, the links and the assignees of a work item of a project's intake (M7 design 2, 3.6; P5b spec
 // 2.3, 2.6, 2.8, R10, R19, R21). Its links are the work item's own, the contract's issue.update: an admin or a member
@@ -54,7 +56,11 @@ function crawledRead(page: Page, issue: Issue, url: string): Promise<Response> {
   );
 }
 
-test("H11 (page): bob, a member of Web who did not submit it, adds a link to the work item gus submitted to its intake, declined, changes its title and deletes alice's, each by the work item's own links (issue.update, whatever its status) while the rest of its detail is his to read alone, nerve keeping the links as he wrote them; gus, the guest who submitted it, sees its link, offered neither an Add link button nor its options", async ({
+// Bob, a member of Web who did not submit it, adds a link to the work item gus submitted to its intake, declined,
+// changes its title and deletes alice's, each by the work item's own links (issue.update, whatever its status) while
+// the rest of its detail is his to read alone, nerve keeping the links as he wrote them; gus, the guest who submitted
+// it, sees its link, offered neither an Add link button nor its options.
+test("H11 (page): bob, a member who did not submit it, adds, retitles and deletes links of a declined work item", async ({
   api,
   baseURL,
   browser,
@@ -76,14 +82,14 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(address);
-  await expect(page).toHaveURL(selecting(login));
+  await expectArrival(page, selecting(login));
   await expectHeaderOf(page, login);
   const detail = intakeDetail(page);
   await expect(intakeDescription(page, login)).toHaveAttribute("contenteditable", "false");
   await expect(detail.getByRole("button", { name: "Add assignees", exact: true })).toBeDisabled();
   await expect(linked(detail, notesURL, "Notes")).toBeVisible();
   await expect(detail.getByRole("button", { name: "Links 1", exact: true })).toBeVisible();
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
 
   // His link, added by the named button: listed by its title once nerve has it, its crawl's refusal read in turn.
   const specURL = "http://169.254.169.254/h11/spec";
@@ -106,7 +112,7 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   expect(spec, "bob's link as nerve lists it").toBeDefined();
   await completedLinkCrawl(db, spec!.id, specURL);
   await crawled;
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await dismissToasts(page);
 
   // Its title changed by its options' Edit, the address kept.
@@ -123,13 +129,13 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expect(updating).toHaveCount(0);
   await expect(toast(page, "The link has been successfully updated")).toBeVisible();
   await expect(linked(detail, specURL, "Login spec")).toBeVisible();
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await dismissToasts(page);
 
   // Alice's deleted by its options' Delete: gone once nerve has deleted it, which the detail says once it has read the
   // work item again.
   await detail.getByRole("button", { name: "Notes options", exact: true }).click();
-  const remove = page.getByRole("menuitem", { name: "Delete", exact: true });
+  const remove = deleteItem(page);
   expect(await wrote(page, writes, "DELETE", `/api/v0/issue-links/${notes.id}`, () => remove.click())).toEqual([
     null,
     204,
@@ -138,7 +144,7 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expect(detail.getByRole("button", { name: "Links 1", exact: true })).toBeVisible();
   await expect(linked(detail, specURL, "Login spec")).toBeVisible();
   await expect(toast(page, "The link has been successfully removed")).toBeVisible();
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await dismissToasts(page);
   expect(writes.map(({ write }) => write)).toEqual([
     `POST ${linksPath}`,
@@ -166,7 +172,11 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she picks Bob, and Odo while nerve's answer to Bob's change is held: the second change adds Odo alone, and nerve keeps both", async ({
+// Alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter
+// opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she
+// picks Bob, and Odo while nerve's answer to Bob's change is held: the second change adds Odo alone, and nerve keeps
+// both.
+test("H11 (page): alice chooses the assignees of a pending work item by the keyboard", async ({
   api,
   browserName,
   db,
@@ -181,10 +191,10 @@ test("H11 (page): alice, Web's admin, opens the assignees of a pending work item
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(`${intakePath(slug, web.id)}?inboxIssueId=${crash.id}`);
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   await expectHeaderOf(page, crash);
   await expect(intakeDescription(page, crash)).toHaveAttribute("contenteditable", "true");
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
 
   // By the keyboard (R21): Enter opens the list beside the button, its search focused; Escape back on the button.
   const assignees = intakeDetail(page).getByRole("button", { name: "Add assignees", exact: true });
@@ -217,7 +227,7 @@ test("H11 (page): alice, Web's admin, opens the assignees of a pending work item
   expect(writes.map(({ write }) => write)).toEqual([`PATCH ${edit}`]);
   await release();
   await expect.poll(() => answers).toEqual([200, 200]);
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   expect(writes).toEqual([
     { write: `PATCH ${edit}`, body: { add_assignee_ids: [bob.id] } },
     { write: `PATCH ${edit}`, body: { add_assignee_ids: [odo.id] } },

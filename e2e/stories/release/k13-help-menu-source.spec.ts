@@ -3,7 +3,7 @@ import { expectSourceOfTheRunningCommit } from "../../fixtures/assert/instance";
 import { emailFor } from "../../fixtures/auth";
 import { requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { tourTaken } from "../../fixtures/home-pages";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K13, the version and the source (M8 design §2 K13, §7; M8 P7c spec §2.8, R3): the page version. The help menu's last
@@ -18,7 +18,10 @@ import { expect, test } from "../../fixtures/test";
 /** What this context answers for the source's host: a page of one title. */
 const standIn = "The source, answered here";
 
-test("K13 (page): the help menu names the version and the commit make build was given, and its Source code opens the address of that commit's source in a new tab without a handle on this one; the page sends nothing elsewhere and the CSP blocks nothing", async ({
+// The help menu names the version and the commit make build was given, and its Source code opens the address of that
+// commit's source in a new tab without a handle on this one; the page sends nothing elsewhere and the CSP blocks
+// nothing.
+test("K13 (page): the help menu names the version and the commit make build was given", async ({
   api,
   signedInPage,
 }, testInfo) => {

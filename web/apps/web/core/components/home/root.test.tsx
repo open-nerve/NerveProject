@@ -5,7 +5,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WorkspaceHomeView } from "./root";
@@ -29,9 +29,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: undefined }),
   useUserProfile: () => ({ data: { is_tour_completed: false }, updateTourCompleted: page.updateTourCompleted }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Opens the home of one who has not ended the tour, and gives how the tour ends. */
 function opened(): () => void {
@@ -41,11 +38,9 @@ function opened(): () => void {
 }
 
 beforeEach(() => {
-  signedIn();
   page.complete = undefined;
   page.updateTourCompleted.mockReset();
   page.updateTourCompleted.mockResolvedValue({});
-  toasts.length = 0;
 });
 
 describe("WorkspaceHomeView", () => {

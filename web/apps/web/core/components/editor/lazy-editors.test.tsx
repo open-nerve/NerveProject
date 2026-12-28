@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createRef, forwardRef, useEffect, useImperativeHandle, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorRefApi } from "@nerve/editor";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { RichTextEditor } from "./rich-text/editor";
 import { ErrorBoundary } from "@nerve/ui";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 type Props = ComponentProps<typeof RichTextEditor>;
 // The implementation leaf exposes the public ref and lifecycle; these tests exercise
 // the real wrappers' dynamic boundary, not TipTap's separately tested editing behavior.
@@ -31,19 +30,11 @@ const ReadyEditor = forwardRef(function ReadyEditor(props: Props, ref) {
     </button>
   );
 });
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.resetModules();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
+  await takeDown();
   vi.doUnmock("./rich-text/editor-implementation");
   vi.doUnmock("./lite-text/editor-implementation");
 });
@@ -88,11 +79,11 @@ for (const kind of ["rich", "lite"] as const) {
       />
     );
     expect(loading.requests()).toBe(0);
-    await act(async () => root.render(view("Old")));
+    await draw(view("Old"));
     expect(ref.current).toBeNull();
     expect(ready).not.toHaveBeenCalled();
     expect(host.querySelector("button")).toBeNull();
-    await act(async () => root.render(view("Current")));
+    await draw(view("Current"));
     await act(async () => {
       loading.resolve();
       await vi.dynamicImportSettled();
@@ -104,7 +95,7 @@ for (const kind of ["rich", "lite"] as const) {
     expect(ready).toHaveBeenCalledExactlyOnceWith(true);
     await act(async () => host.querySelector("button")!.click());
     expect(changed).toHaveBeenCalledExactlyOnceWith({}, "<p>Typed</p>");
-    await act(async () => root.render(null));
+    await draw(null);
     expect(ref.current).toBeNull();
     expect(ready).toHaveBeenLastCalledWith(false);
   });
@@ -113,20 +104,18 @@ for (const kind of ["rich", "lite"] as const) {
     const { Editor } = loading;
     const ready = vi.fn();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    await act(async () =>
-      root.render(
-        <ErrorBoundary>
-          <Editor
-            editable={false}
-            workspaceSlug="ws"
-            workspaceId="workspace"
-            id="description"
-            label="Text"
-            initialValue="Saved"
-            handleEditorReady={ready}
-          />
-        </ErrorBoundary>
-      )
+    await draw(
+      <ErrorBoundary>
+        <Editor
+          editable={false}
+          workspaceSlug="ws"
+          workspaceId="workspace"
+          id="description"
+          label="Text"
+          initialValue="Saved"
+          handleEditorReady={ready}
+        />
+      </ErrorBoundary>
     );
     const error = new Error("editor import unavailable");
     await act(async () => {
@@ -146,21 +135,19 @@ for (const kind of ["rich", "lite"] as const) {
     const { Editor } = loading;
     const ready = vi.fn();
     const ref = createRef<EditorRefApi>();
-    await act(async () =>
-      root.render(
-        <Editor
-          editable={false}
-          workspaceSlug="ws"
-          workspaceId="workspace"
-          id="old"
-          label="Text"
-          initialValue="Old"
-          ref={ref}
-          handleEditorReady={ready}
-        />
-      )
+    await draw(
+      <Editor
+        editable={false}
+        workspaceSlug="ws"
+        workspaceId="workspace"
+        id="old"
+        label="Text"
+        initialValue="Old"
+        ref={ref}
+        handleEditorReady={ready}
+      />
     );
-    await act(async () => root.render(null));
+    await draw(null);
     await act(async () => {
       loading.resolve();
       await vi.dynamicImportSettled();

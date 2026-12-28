@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import type { ProjectCreate } from "@nerve/api-client";
+import { type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { projectOf } from "@/store/project/fake-projects";
@@ -26,10 +27,7 @@ export async function projectPage() {
   const name = async (value = "Fresh") => {
     const input = document.querySelector<HTMLInputElement>('input[name="name"]');
     if (!input) throw new Error("project name input absent");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(input, value);
   };
   const submit = async () => {
     const form = document.querySelector("form");

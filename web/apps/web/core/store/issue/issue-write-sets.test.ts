@@ -7,10 +7,10 @@ import type { IssueChange, SetChange } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { inTurn } from "@/store/fake-queue";
-import { issueDetailOf, issueStoreTab } from "./fake-issues";
-import { acme, detailOf, holdDetail, writesTab } from "./intake/fake-intake";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueDetailOf } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
+import { acme, detailOf } from "./intake/fake-intake";
+import { holdDetail, writesTab } from "./intake/fake-intake-tab";
 
 const SETS = [
   ["labels", "label"],
@@ -44,7 +44,6 @@ describe.each(SETS)("a work item's %s", (field, name) => {
   });
   afterEach(() => {
     tab.app.dispose();
-    vi.useRealTimers();
   });
   const senders: [string, (set: SetChange) => Promise<unknown>][] = [
     ["a list's update", (set) => tab.app.issue.projectIssues.updateIssue("ws", "A", "x", change(set))],
@@ -104,7 +103,6 @@ describe("a work item of a project's intake", () => {
   });
   afterEach(() => {
     tab.app.dispose();
-    vi.useRealTimers();
   });
 
   it("sends its labels' and assignees' changes by the intake's route, and none of its modules", async () => {

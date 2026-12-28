@@ -1,17 +1,19 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { addressIs, moveWithinApp } from "../../fixtures/addresses";
 import { answer, createWorkspace, slugFor } from "../../fixtures/api";
+import { accountsOf } from "../../fixtures/assert/identity";
+import { invitationsTo } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
-import { moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
+import { registerOnboarded } from "../../fixtures/people";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationFormRow } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.14 item 1): accounts. One rule of e-mail addresses for
 // the pages and nerve (§2.6, M3-08): an address is printable ASCII, an internationalised domain comes in its xn-- form
@@ -24,18 +26,6 @@ import { settled } from "../../fixtures/workspace-view-pages";
 
 /** The local part of an address of this run (emailFor's): the users of a worker's database are its tests'. */
 const localOf = (email: string) => email.slice(0, email.indexOf("@"));
-
-/** The accounts nerve keeps whose address is email, in any case (none of its users is deleted here). */
-const accountsOf = (db: Database, email: string) =>
-  db.query<{ email: string }>("SELECT email FROM users WHERE lower(email) = lower($1)", [email]);
-
-/** The invitations to the workspace of slug that nerve keeps, undeleted, each by its address. */
-const invitationsTo = (db: Database, slug: string) =>
-  db.query<{ email: string }>(
-    `SELECT i.email FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
-      WHERE w.slug = $1 AND i.deleted_at IS NULL ORDER BY i.email`,
-    [slug]
-  );
 
 /**
  * The status of nerve's answer to the request of method to path that act makes page send, or "none" when page sends
@@ -70,7 +60,10 @@ const invalidFormat = (field: string) => ({
   errors: [{ field, code: "invalid_format" }],
 });
 
-test("K18 (API): an address at bücher.de is refused, at the sign-up and in an invitation, 422 invalid_format on its field, and nerve keeps neither; the same domain in its xn-- form signs up, one account; o'brien@example.com, an apostrophe in it, is invited", async ({
+// An address at bücher.de is refused, at the sign-up and in an invitation, 422 invalid_format on its field, and nerve
+// keeps neither; the same domain in its xn-- form signs up, one account; o'brien@example.com, an apostrophe in it, is
+// invited.
+test("K18 (API): an address of a domain beyond ASCII is refused at the sign-up and in an invitation", async ({
   api,
   db,
 }, testInfo) => {
@@ -106,7 +99,9 @@ test("K18 (API): an address at bücher.de is refused, at the sign-up and in an i
     .toEqual([{ email: "o'brien@example.com" }]);
 });
 
-test("K18 (page): the sign-up page says Email is invalid of an address at bücher.de and sends nothing; the invitation form says the same of cd@bücher.de under its address and sends nothing, and sends o'brien@example.com, which nerve invites", async ({
+// The sign-up page says Email is invalid of an address at bücher.de and sends nothing; the invitation form says the
+// same of cd@bücher.de under its address and sends nothing, and sends o'brien@example.com, which nerve invites.
+test("K18 (page): the sign-up page refuses an address of a domain beyond ASCII and sends nothing", async ({
   api,
   db,
   page,
@@ -156,7 +151,7 @@ test("K18 (page): the sign-up page says Email is invalid of an address at büche
   await expectEnded(page, watch);
 });
 
-test("K18 (page): A signs out at Beta and B, no member of it, signs in on that page: B lands in B's own workspace, never at Beta; B opens Beta, which says Workspace not found, and signs out there: the sign-in page keeps Beta as next_path, and A, signing in, is back at Beta, not at A's first workspace", async ({
+test("K18 (page): another account signing in where the last one signed out lands in its own workspace", async ({
   api,
   page,
   signedInPage,
@@ -165,50 +160,63 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
   const a = await registerOnboarded(api, aEmail);
   const b = await registerOnboarded(api, bEmail);
   const [alpha, beta, own] = [slugFor(testInfo, "alpha"), slugFor(testInfo, "beta"), slugFor(testInfo, "own")];
-  // Alpha first: A's landing without a next_path (created first), so that following none is told from following Beta.
-  await createWorkspace(api, a.access_token, { name: "Alpha", slug: alpha });
-  await createWorkspace(api, a.access_token, { name: "Beta", slug: beta });
-  await createWorkspace(api, b.access_token, { name: "Own", slug: own });
-  await signedInPage(a);
-  const watch = await watchPage(page);
-  const requests = recordApi(page);
-  // The addresses the tab commits, each its path and query, in order.
+  const { watch, requests } =
+    await test.step("Alpha first: A's landing without a next_path (created first)", async () => {
+      // So that following none is told from following Beta.
+      await createWorkspace(api, a.access_token, { name: "Alpha", slug: alpha });
+      await createWorkspace(api, a.access_token, { name: "Beta", slug: beta });
+      await createWorkspace(api, b.access_token, { name: "Own", slug: own });
+      await signedInPage(a);
+      const watch = await watchPage(page);
+      const requests = recordApi(page);
+      return { watch, requests };
+    });
   const addresses: string[] = [];
-  page.on("framenavigated", (frame) => {
-    if (frame !== page.mainFrame()) return;
-    const { pathname, search } = new URL(frame.url());
-    addresses.push(pathname + search);
+  await test.step("The addresses the tab commits, each its path and query, in order", async () => {
+    page.on("framenavigated", (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const { pathname, search } = new URL(frame.url());
+      addresses.push(pathname + search);
+    });
   });
 
-  // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18). The
-  // page's reads are answered first, here and for B below: nerve refuses one whose session has ended meanwhile.
-  await page.goto(`/${beta}`);
-  await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
-  await settled(page, requests);
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
-  await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(signInPath(`/${beta}`));
-  // B signs in there: B's own workspace; what the tab committed since, read as B lands, holds no address of Beta.
-  const signedOut = addresses.length;
-  expect(await submitSignIn(page, bEmail, password), "B's sign-in").toBe(200);
-  await expect.soft(page, "B, signed in: B's own workspace").toHaveURL(`/${own}`);
-  const sinceB = addresses.slice(signedOut);
-  expect
-    .soft(
-      sinceB.filter((path) => path.startsWith(`/${beta}`)),
-      "B's addresses: none of Beta"
-    )
-    .toEqual([]);
+  await test.step("A, at Beta, signs out by the workspace switcher's menu", async () => {
+    // The sign-in page, Beta its next_path (M2 design 3.18). The page's reads are answered first, here and for B
+    // below: nerve refuses one whose session has ended meanwhile.
+    await page.goto(`/${beta}`);
+    await workspaceMenuButton(page).click();
+    await readsSettled(requests);
+    await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+    await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(addressIs(signInPath(`/${beta}`)));
+  });
+  await test.step("B signs in there: B's own workspace", async () => {
+    // What the tab committed since, read as B lands, holds no address of Beta.
+    const signedOut = addresses.length;
+    expect(await submitSignIn(page, bEmail, password), "B's sign-in").toBe(200);
+    await expect.soft(page, "B, signed in: B's own workspace").toHaveURL(addressIs(`/${own}`));
+    const sinceB = addresses.slice(signedOut);
+    expect
+      .soft(
+        sinceB.filter((path) => path.startsWith(`/${beta}`)),
+        "B's addresses: none of Beta"
+      )
+      .toEqual([]);
+  });
 
-  // B opens Beta, within the app (a load would cancel the reads of B's page still out): Workspace not found; B signs out
-  // there: the sign-in page keeps Beta as next_path.
-  await settled(page, requests);
-  await moveWithinApp(page, `/${beta}`);
-  await expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible();
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect.soft(page, "B signed out on Workspace not found: next_path Beta").toHaveURL(signInPath(`/${beta}`));
-  // A signs in there: back at Beta.
-  expect(await submitSignIn(page, aEmail, password), "A's sign-in").toBe(200);
-  await expect.soft(page, "A, signed in: back at Beta").toHaveURL(`/${beta}`);
-
-  await expectEnded(page, watch);
+  await test.step("B opens Beta, within the app (a load would cancel the reads of B's page still out): Workspace not found", async () => {
+    // B signs out there: the sign-in page keeps Beta as next_path.
+    await readsSettled(requests);
+    await moveWithinApp(page, `/${beta}`, () =>
+      expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible()
+    );
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect
+      .soft(page, "B signed out on Workspace not found: next_path Beta")
+      .toHaveURL(addressIs(signInPath(`/${beta}`)));
+  });
+  await test.step("A signs in there: back at Beta", async () => {
+    expect(await submitSignIn(page, aEmail, password), "A's sign-in").toBe(200);
+    await expect.soft(page, "A, signed in: back at Beta").toHaveURL(addressIs(`/${beta}`));
+    await expectEnded(page, watch);
+  });
 });

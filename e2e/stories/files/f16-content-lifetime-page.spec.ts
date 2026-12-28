@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, Request } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -12,29 +13,42 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { assetRows } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { createIssueComment } from "../../fixtures/comments";
 import { bearer, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
 import {
   attachmentsRead,
   chooseAttachment,
-  contentFilesPage,
-  textFile,
   type ContentFile,
+  contentFilesPage,
+  putEnded,
+  textFile,
 } from "../../fixtures/content-files-page";
-import { recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
-import { expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, pastAutosave } from "../../fixtures/issue-detail-page";
 import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtures/issues";
+import { retryButton, saveButton } from "../../fixtures/locators/controls";
+import { editorImages } from "../../fixtures/locators/editor";
+import {
+  commentOf,
+  descriptionEditor,
+  descriptionOf,
+  issueTitle,
+  newCommentEditor,
+} from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { recordToasts, toast } from "../../fixtures/toasts";
 
 type Host = "detail" | "peek";
 type Issue = { id: string; sequence_id: number };
@@ -54,9 +68,9 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
     return page.locator("body");
   }
   await page.goto(`${baseURL}/${slug}/projects/${projectID}/issues`);
-  await page.locator(`[data-issue-id="${issue.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await issueRow(page, issue.id).click();
+  const peek = peekView(page);
+  await expect(closePeekButton(peek)).toBeVisible();
   return peek;
 }
 
@@ -64,11 +78,11 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
 function controls(host: Locator, issueID: string, commentID = "") {
   const card = host.locator(`#comment-${commentID}`);
   return {
-    title: host.getByRole("textbox", { name: "Work item title", exact: true }),
+    title: issueTitle(host),
     /** The body as it shows, editable or not. */
-    document: host.locator(`[id="editor-container-${issueID}"] .ProseMirror`),
-    body: host.locator(`[id="editor-container-${issueID}"] [contenteditable="true"]`),
-    composer: host.locator(`[id^="editor-container-add_comment_${issueID}_"] [contenteditable="true"]`),
+    document: descriptionOf(host, issueID),
+    body: descriptionEditor(host, issueID),
+    composer: newCommentEditor(host, issueID),
     card,
     edit: card.getByRole("textbox", { name: "Comment", exact: true }),
     trigger: host.getByRole("button", { name: /^Attachments \d+$/ }),
@@ -204,7 +218,7 @@ for (const kind of ["detail", "peek"] as const)
       const host = await openHost(page, baseURL, workspace.slug, project.id, issue, kind);
       const c = controls(host, issue.id, comment.id);
       await expect(c.title).toHaveValue(issue.name);
-      await expectDecoded(c.body.locator("img.image-component"));
+      await expectDecoded(editorImages(c.body));
       const contentReads = () => files.calls("GET", `/api/v0/assets/${image.id}/content`).length;
 
       // The body edit is refused (a known 422): its text and image stay in the editor, unsaved.
@@ -216,7 +230,7 @@ for (const kind of ["detail", "peek"] as const)
       await c.edit.click();
       await c.edit.press("ControlOrMeta+A");
       await page.keyboard.insertText("Edited comment whose answer is lost");
-      await c.card.getByRole("button", { name: "Save", exact: true }).click();
+      await saveButton(c.card).click();
       await expect(c.card.getByText(/^The comment may have been saved\./)).toBeVisible();
       expect(commentEdits).toHaveLength(1);
       // A new comment the person has not sent.
@@ -237,7 +251,7 @@ for (const kind of ["detail", "peek"] as const)
       // retry is offered, and nothing of the input is sent.
       read.answer({ status: 503, code: "server_busy" });
       const retry = host.getByRole("alert").filter({ hasText: "The server is busy." });
-      await expect(retry.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(retryButton(retry)).toBeVisible();
       await expect(c.title).toHaveCount(0);
       await expect(c.body).toHaveCount(0);
       await expect(c.composer).toHaveCount(0);
@@ -246,19 +260,19 @@ for (const kind of ["detail", "peek"] as const)
       // Meanwhile another member changes the body the refused edit started from.
       await updateIssue(api, other.token, issue.id, { description_html: "<p>Body from the other member</p>" });
       const readsBefore = contentReads();
-      await retry.getByRole("button", { name: "Retry", exact: true }).click();
+      await retryButton(retry).click();
 
       // The fresh owner: every input is back; the changed body waits for the person's choice.
       await expect(c.body).toContainText("Stored body and a refused edit");
       await expect(c.body).not.toContainText("Body from the other member");
-      await expectDecoded(c.body.locator("img.image-component"));
+      await expectDecoded(editorImages(c.body));
       expect(contentReads()).toBeGreaterThan(readsBefore);
       await expect(c.status("This content changed while your input was preserved.")).toBeVisible();
       await expect(c.composer).toHaveText("Unsent comment");
       await expect(c.edit).toHaveText("Edited comment whose answer is lost");
       await expect(c.card.getByText(/^The comment may have been saved\./)).toBeVisible();
       await expect(c.title).toHaveValue(issue.name);
-      await page.waitForTimeout(2500);
+      await pastAutosave(page);
       expect(bodies.saves).toHaveLength(1);
       expect(commentEdits).toHaveLength(1);
       expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
@@ -297,7 +311,7 @@ for (const kind of ["detail", "peek"] as const)
         .toContain("Stored body and a refused edit");
       await c.card.getByRole("button", { name: "Read comments to check", exact: true }).click();
       await c.card.getByRole("button", { name: "I checked; allow another submission", exact: true }).click();
-      await c.card.getByRole("button", { name: "Save", exact: true }).click();
+      await saveButton(c.card).click();
       await expect(c.edit).toHaveCount(0);
       await expect(c.card).toContainText("Edited comment whose answer is lost");
       // The explicit resend is the very edit whose answer was lost.
@@ -309,9 +323,7 @@ for (const kind of ["detail", "peek"] as const)
       await expect(c.composer).toBeEmpty();
       await expect(host.getByText("Unsent comment", { exact: true })).toBeVisible();
       expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(1);
-      const [edited] = await db.query<{ comment_html: string }>("SELECT comment_html FROM issue_comments WHERE id=$1", [
-        comment.id,
-      ]);
+      const [edited] = await storedRows(db, "issue_comments", { id: comment.id }, "comment_html");
       expect(edited?.comment_html).toContain("Edited comment whose answer is lost");
       await files.finish(
         (failure) =>
@@ -358,10 +370,10 @@ for (const [status, kind] of [
 
     // The same work item, visible again: a new owner holding none of the old input. The detail's reader asks for it;
     // the peek's 404 has the page read again the list it came from, which still holds it, and it shows by itself.
-    if (kind === "detail") await host.getByRole("alert").getByRole("button", { name: "Retry", exact: true }).click();
+    if (kind === "detail") await retryButton(host.getByRole("alert")).click();
     await expect(c.title).toHaveValue(issue.name);
     await expectNoOldInput(c);
-    await page.waitForTimeout(2500);
+    await pastAutosave(page);
     expect(bodies.saves).toHaveLength(1);
     expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
     await files.finish(
@@ -407,7 +419,7 @@ test("F16 (page): a canonical re-read refused once with 401 is renewed and sent 
   expect(tokens).toHaveLength(2);
   expect(tokens[1]).toMatch(/^Bearer /);
   expect(tokens[1]).not.toBe(tokens[0]);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   // It is the same body all along, with nothing to ask about input that was never put away.
   expect(await body!.evaluate((node) => node.isConnected)).toBe(true);
@@ -458,10 +470,11 @@ test("F16 (page): a canonical 401 after another session changed the password end
   expect(await submitSignIn(page, other.email, password)).toBe(200);
   await expect(page.getByRole("button", { name: "Go to workspace", exact: true })).toHaveCount(0);
   if (!page.url().includes(`/browse/FILE-${issue.sequence_id}`))
-    await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  await expect(c.title).toHaveValue(issue.name);
+    await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`, () =>
+      expect(c.title).toHaveValue(issue.name)
+    );
   await expectNoOldInput(c);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
   await files.finish((failure) => failure === `422 PATCH /api/v0/issues/${issue.id}` || failure.startsWith("401 "));
@@ -478,6 +491,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   // The raw upload waits here until the story lets it go on.
   const putReached = deferred();
   const putReleased = deferred();
+  const ended = putEnded(page);
   let held = false;
   await page.route(
     () => true,
@@ -505,22 +519,19 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   const awayFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${next.id}/attachments`
   );
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${next.sequence_id}`);
-  await expect(away.title).toHaveValue(next.name);
+  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${next.sequence_id}`, () =>
+    expect(away.title).toHaveValue(next.name)
+  );
   await awayFiles;
   await page.goBack();
   await expect(detail.title).toHaveValue(issue.name);
   await openFiles(detail);
   await expect(detail.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   putReleased.resolve();
-  await page.waitForTimeout(1500);
-  // The left transfer is confirmed nowhere and shows nowhere: no file, no confirmation, the count unchanged.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
-  expect(row).toMatchObject({ uploaded: false });
-  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
+  await ended;
+  // The page dropped the transfer as it was left, so no event tells when a late end would have shown: it has 1.5 s to.
+  await page.waitForTimeout(1_500);
+  // The left transfer shows nowhere: no file, no confirmation, the count unchanged.
   expect(await told()).not.toContain("File uploaded.");
   await expect(detail.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
@@ -529,6 +540,10 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(away.title).toHaveValue(next.name);
   await openFiles(away);
   await expect(away.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
+  // Nor was it confirmed, all these reads answered since its end.
+  const [row] = await storedRows(db, "file_assets", { name: file.name }, "id", "uploaded");
+  expect(row).toMatchObject({ uploaded: false });
+  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
@@ -551,6 +566,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   // The raw upload waits here until the story lets it go on.
   const putReached = deferred();
   const putReleased = deferred();
+  const ended = putEnded(page);
   let held = false;
   await page.route(
     () => true,
@@ -578,18 +594,15 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   const awayFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${away.id}/attachments`
   );
-  await moveWithinApp(page, `/${elsewhere.slug}/browse/ELSE-${away.sequence_id}`);
-  await expect(thereControls.title).toHaveValue(away.name);
+  await moveWithinApp(page, `/${elsewhere.slug}/browse/ELSE-${away.sequence_id}`, () =>
+    expect(thereControls.title).toHaveValue(away.name)
+  );
   await awayFiles;
   putReleased.resolve();
-  await page.waitForTimeout(1500);
-  // The left transfer is confirmed nowhere and shows nowhere.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
-  expect(row).toMatchObject({ uploaded: false });
-  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
+  await ended;
+  // The page dropped the transfer as it was left, so no event tells when a late end would have shown: it has 1.5 s to.
+  await page.waitForTimeout(1_500);
+  // The left transfer shows nowhere.
   await openFiles(thereControls);
   await expect(thereControls.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   await expect(thereControls.widget.getByRole("button", { name: /^Download / })).toHaveCount(0);
@@ -598,10 +611,15 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   const hereFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${issue.id}/attachments`
   );
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  await expect(here.title).toHaveValue(issue.name);
+  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`, () =>
+    expect(here.title).toHaveValue(issue.name)
+  );
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
+  // The left transfer was confirmed nowhere, all these reads answered since its end.
+  const [row] = await storedRows(db, "file_assets", { name: file.name }, "id", "uploaded");
+  expect(row).toMatchObject({ uploaded: false });
+  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
@@ -623,11 +641,13 @@ test("F16 (page): a reconnect does not read the proven browse route again, so it
   const title = await c.title.elementHandle();
   const lookups = files.calls("GET", route).length;
 
-  // The network goes away and comes back: the browser announces it to the page.
+  // The network goes away and comes back: the browser announces it to the page, which reads again what it keeps fresh.
+  const recorded = recordApi(page);
   await page.context().setOffline(true);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await page.context().setOffline(false);
-  await page.waitForTimeout(1500);
+  await expect.poll(() => recorded().requests.length, { message: "what the page reads as it reconnects" }).not.toBe(0);
+  await readsSettled(recorded);
   // The route is not read again and its detail stays the same mount, with what it keeps.
   expect(files.calls("GET", route)).toHaveLength(lookups);
   expect(await title!.evaluate((node) => node.isConnected)).toBe(true);
@@ -651,11 +671,11 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
 
   // The sub-item's peek is a second host above the first: neither sees the other's input.
   const subs = page.getByRole("button", { name: /^Sub-work items/ });
-  if ((await subs.getAttribute("aria-expanded")) !== "true") await subs.click();
-  const peekHost = page.locator("#full-screen-portal");
+  await expandBelowDescription(detail.document, subs);
+  const peekHost = peekView(page);
   const peek = controls(peekHost, sub.id);
   const openPeek = async () => {
-    await page.locator(`[data-issue-id="${sub.id}"]`).click();
+    await issueRow(page, sub.id).click();
     await expect(peek.title).toHaveValue(sub.name);
   };
   await openPeek();
@@ -666,7 +686,7 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
   // Closing the peek ends its host, once the person lets go of the comment in it; opening it again starts a new one.
   const question = page.getByRole("dialog", { name: "Discard unsaved changes?", exact: true });
   const letGo = () => question.getByRole("button", { name: "Discard", exact: true }).click();
-  await peekHost.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peekHost).click();
   await letGo();
   await expect(peek.title).toHaveCount(0);
   await openPeek();
@@ -693,44 +713,50 @@ test("F16 (page): a project role that changes and changes back retires the membe
   const { api, page, baseURL } = world;
   const files = await contentFilesPage(world, info, "member");
   const { owner, other, workspace, project, issue } = files;
-  // Guests see every work item of this project, so the guest still reads this one.
-  expect(await changeProject(api, owner.token, project.id, { guest_view_all_features: true })).toMatchObject({
-    status: 200,
+  await test.step("Guests see every work item of this project, so the guest still reads this one", async () => {
+    expect(await changeProject(api, owner.token, project.id, { guest_view_all_features: true })).toMatchObject({
+      status: 200,
+    });
+    await storeBody(world, owner.token, issue.id);
   });
-  await storeBody(world, owner.token, issue.id);
-  // The owner's comment carries a file, which neither a member nor a guest that did not write it may remove.
-  const ownerComment = await createIssueComment(api, owner.token, issue.id, "<p>The owner's note</p>");
-  const ownerFile = textFile("owner-note.txt", "bytes of the owner's comment");
-  const kind = { kind: "comment", id: ownerComment.id } as const;
-  await storedFile(api, owner.token, "COMMENT_ATTACHMENT", kind, ownerFile.bytes, ownerFile.type, ownerFile.name);
-  const bodies = await refuseBodies(page, issue.id);
-  const host = await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
-  const c = controls(host, issue.id);
-  const ownerSection = host
-    .locator(`[id="comment-${ownerComment.id}"]`)
-    .getByRole("button", { name: "Attachments", exact: true });
-  const ownerFileReadOnly = async () => {
-    await expandBelowDescription(c.document, ownerSection);
-    const section = ownerSection.locator("xpath=..");
-    await expect(section.getByRole("button", { name: `Download ${ownerFile.name}`, exact: true })).toBeVisible();
-    await expect(section.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
-    await expect(section.getByRole("button", { name: `Delete file ${ownerFile.name}`, exact: true })).toHaveCount(0);
-  };
-  await ownerFileReadOnly();
-  const file = textFile("member-file.txt", "bytes the member attached");
-  await upload(page, files, c, issue.id, file);
-  await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toBeVisible();
-  await refusedEdit(page, host, c, bodies.saves);
-  await c.composer.click();
-  await page.keyboard.insertText("Unsent comment");
-  const membership = await projectMembershipOf(api, owner.token, project.id, other.id);
-  const roles = projectMemberWrites(api, project.id);
-  // Every read of the workspace's projects, with when the page sent it.
-  const projectsPath = `/api/v0/workspaces/${workspace.slug}/projects`;
+  const { bodies, c, ownerFileReadOnly, file, membership, roles } =
+    await test.step("The owner's comment carries a file", async () => {
+      // Which neither a member nor a guest that did not write it may remove.
+      const ownerComment = await createIssueComment(api, owner.token, issue.id, "<p>The owner's note</p>");
+      const ownerFile = textFile("owner-note.txt", "bytes of the owner's comment");
+      const kind = { kind: "comment", id: ownerComment.id } as const;
+      await storedFile(api, owner.token, "COMMENT_ATTACHMENT", kind, ownerFile.bytes, ownerFile.type, ownerFile.name);
+      const bodies = await refuseBodies(page, issue.id);
+      const host = await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
+      const c = controls(host, issue.id);
+      const ownerSection = commentOf(host, ownerComment.id).getByRole("button", { name: "Attachments", exact: true });
+      const ownerFileReadOnly = async () => {
+        await expandBelowDescription(c.document, ownerSection);
+        const section = ownerSection.locator("xpath=..");
+        await expect(section.getByRole("button", { name: `Download ${ownerFile.name}`, exact: true })).toBeVisible();
+        await expect(section.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
+        await expect(section.getByRole("button", { name: `Delete file ${ownerFile.name}`, exact: true })).toHaveCount(
+          0
+        );
+      };
+      await ownerFileReadOnly();
+      const file = textFile("member-file.txt", "bytes the member attached");
+      await upload(page, files, c, issue.id, file);
+      await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toBeVisible();
+      await refusedEdit(page, host, c, bodies.saves);
+      await c.composer.click();
+      await page.keyboard.insertText("Unsent comment");
+      const membership = await projectMembershipOf(api, owner.token, project.id, other.id);
+      const roles = projectMemberWrites(api, project.id);
+      return { bodies, c, ownerFileReadOnly, file, membership, roles };
+    });
   const directoryReads: { sent: number; request: Request }[] = [];
-  page.on("request", (request) => {
-    if (request.method() === "GET" && new URL(request.url()).pathname === projectsPath)
-      directoryReads.push({ sent: Date.now(), request });
+  await test.step("Every read of the workspace's projects, with when the page sent it", async () => {
+    const projectsPath = `/api/v0/workspaces/${workspace.slug}/projects`;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === projectsPath)
+        directoryReads.push({ sent: Date.now(), request });
+    });
   });
   // The command palette reads the workspace's projects as it opens, unless SWR deduplicates a read begun in the
   // last 2 s: it is opened until a read sent after the role changed has answered, and the page knows the role then.
@@ -746,36 +772,41 @@ test("F16 (page): a project role that changes and changes back retires the membe
       expect(answers).toContain(200);
     }).toPass({ intervals: [2_100], timeout: 20_000 });
 
-  // A guest: the same work item, its stored body and its files, none of them writable and none of the old input.
-  expect(await roles.change(owner.token, membership, 5)).toEqual({ status: 200 });
-  await learnRole(Date.now());
-  // A guest reads the title as text and the body without an editor; a guest may still comment, from empty.
-  await expect(c.document).toContainText("Stored body");
-  await expect(c.document).not.toContainText("refused edit");
-  await expect(c.title).toHaveCount(0);
-  await expect(c.body).toHaveCount(0);
-  await expect(c.composer).toBeEmpty();
-  await openFiles(c);
-  await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
-  await expect(c.widget.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
-  await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toHaveCount(0);
-  await ownerFileReadOnly();
+  await test.step("A guest: the same work item, its stored body and its files", async () => {
+    // None of them writable and none of the old input.
+    expect(await roles.change(owner.token, membership, 5)).toEqual({ status: 200 });
+    await learnRole(Date.now());
+  });
+  await test.step("A guest reads the title as text and the body without an editor", async () => {
+    // A guest may still comment, from empty.
+    await expect(c.document).toContainText("Stored body");
+    await expect(c.document).not.toContainText("refused edit");
+    await expect(c.title).toHaveCount(0);
+    await expect(c.body).toHaveCount(0);
+    await expect(c.composer).toBeEmpty();
+    await openFiles(c);
+    await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
+    await expect(c.widget.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
+    await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toHaveCount(0);
+    await ownerFileReadOnly();
+  });
 
-  // A member again: the work item is writable once more, and nothing of the old input comes back.
-  expect(await roles.change(owner.token, membership, 15)).toEqual({ status: 200 });
-  await learnRole(Date.now());
-  await expect(c.title).toHaveValue(issue.name);
-  await expect(c.body).toBeVisible();
-  await expectNoOldInput(c);
-  await page.waitForTimeout(2500);
-  expect(bodies.saves).toHaveLength(1);
-  expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
-  await files.finish(
-    (failure) =>
-      failure === `422 PATCH /api/v0/issues/${issue.id}` ||
-      // A role change ends the member's content view, and with it the view's reads still in flight.
-      (/ GET \/api\/v0\/assets\/[^/]+(\/content)?$/.test(failure) && !/^\d{3} /.test(failure))
-  );
+  await test.step("A member again: the work item is writable once more, and nothing of the old input comes back", async () => {
+    expect(await roles.change(owner.token, membership, 15)).toEqual({ status: 200 });
+    await learnRole(Date.now());
+    await expect(c.title).toHaveValue(issue.name);
+    await expect(c.body).toBeVisible();
+    await expectNoOldInput(c);
+    await pastAutosave(page);
+    expect(bodies.saves).toHaveLength(1);
+    expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
+    await files.finish(
+      (failure) =>
+        failure === `422 PATCH /api/v0/issues/${issue.id}` ||
+        // A role change ends the member's content view, and with it the view's reads still in flight.
+        (/ GET \/api\/v0\/assets\/[^/]+(\/content)?$/.test(failure) && !/^\d{3} /.test(failure))
+    );
+  });
 });
 
 test("F16 (page): archived during the confirmation's re-read, the fresh owner is read-only and shows its saved body, not the refused edit it keeps [local]", async ({
@@ -801,7 +832,7 @@ test("F16 (page): archived during the confirmation's re-read, the fresh owner is
   await expect(c.document).toContainText("Stored body");
   await expect(c.document).not.toContainText("refused edit");
   await expect(c.body).toHaveCount(0);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   const stored = await issueRead(api, owner.token, issue.id);
   expect("issue" in stored && stored.issue.description_html).not.toContain("refused edit");
@@ -830,7 +861,7 @@ test("F16 (page): an image's content grant answered as about to expire is renewe
     }
   );
   await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
-  const shown = controls(page.locator("body"), issue.id).body.locator("img.image-component");
+  const shown = editorImages(controls(page.locator("body"), issue.id).body);
   await expectDecoded(shown);
   expect(files.calls("GET", contentPath)).toHaveLength(1);
   await expect.poll(() => files.calls("GET", contentPath).length, { timeout: 15_000 }).toBe(2);

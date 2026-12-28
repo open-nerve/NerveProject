@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { dialog, draw, host, settle, type } from "@/lib/fake-dom";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -28,9 +28,6 @@ const ui = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   page: undefined as ReturnType<typeof useModulesPage> | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ getModuleById: (id: string) => ui.modules.get(id), create: vi.fn(), update: ui.update }),
 }));
@@ -45,37 +42,14 @@ vi.mock("@/hooks/use-directory-read", () => import("./fake-module-dialog"));
 const web = projectOf("WEB", workspaceOf("acme").id);
 const auth = moduleOf(web, "Auth");
 let sent: HeldChange<Module>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   ui.permissions = (await callerInWeb(its.admin.workspaceRole, its.admin.projectRole)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   emptyPickers();
   ui.modules = new Map([[auth.id, auth]]);
   ui.page = undefined;
   sent = heldChange<Module>();
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A row of the page: its button asks the page for the module's change. */
@@ -91,22 +65,18 @@ function Row({ module }: { module: Module }) {
 
 /** The page of web's modules, with Auth's row while it shows it; or another page, elsewhere, of no modules. */
 function render(page: "with its row" | "without its row" | "elsewhere") {
-  return act(async () =>
-    root.render(
-      <MemoryRouter>
-        {page === "elsewhere" ? (
-          <p>elsewhere</p>
-        ) : (
-          <ModuleActionsHost workspaceSlug="acme" projectId={web.id}>
-            {page === "with its row" && <Row module={auth} />}
-          </ModuleActionsHost>
-        )}
-      </MemoryRouter>
-    )
+  return draw(
+    <MemoryRouter>
+      {page === "elsewhere" ? (
+        <p>elsewhere</p>
+      ) : (
+        <ModuleActionsHost workspaceSlug="acme" projectId={web.id}>
+          {page === "with its row" && <Row module={auth} />}
+        </ModuleActionsHost>
+      )}
+    </MemoryRouter>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 async function change(name: string) {
   await render("with its row");
@@ -115,10 +85,7 @@ async function change(name: string) {
   expect(title()).toBe("project_module.update_module");
   const input = document.querySelector<HTMLInputElement>('input[name="name"]')!;
   expect(input.value).toBe("Auth");
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, name);
   await act(async () =>
     dialog()!
       .querySelector("form")!
@@ -173,5 +140,5 @@ it("follows nothing of a change answered after another tab moved this one to ano
 
 it("is required by a module's row: none outside a page of modules", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await expect(act(async () => root.render(<Row module={auth} />))).rejects.toThrow(/ModuleActionsHost/);
+  await expect(draw(<Row module={auth} />)).rejects.toThrow(/ModuleActionsHost/);
 });

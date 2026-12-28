@@ -9,12 +9,13 @@
 // retry: the form holds none of what was given of it, which the modal keeps until a retry answers (P7a T12, the
 // controller's ruling on a failed read). The copy asked from the work item's own menu, on its page or its preview, is
 // the row's. The pages, the rows, the headers, the dialog's form and its fields, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, type } from "@/lib/fake-dom";
 import { IssueDetailHost } from "@/components/issues/detail-host";
 import { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
 import { IssuePeekOverviewHeader } from "@/components/issues/peek-overview/header";
@@ -25,7 +26,6 @@ import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycle, rowOf } from "@/store/planning/fake-cycles";
 import { loadModule, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -39,32 +39,16 @@ import {
   loading,
   moduleField,
   modulePreferencesOf,
-  pick,
+  pickFrom,
   planningPageTab,
   projectField,
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form and its fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
@@ -130,7 +114,6 @@ async function holdNames() {
 /** Shows the module's page, its one work item "first" (held) in the list, the names held. */
 async function shown() {
   page = await planningPageTab(EIssuesStoreType.MODULE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   const list = layouts.list.page(true, held);
   await page.show(modulePreferencesOf(layouts.list.display), list);
@@ -140,7 +123,6 @@ async function shown() {
 async function projectShown() {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -189,8 +171,7 @@ async function retry(index: number) {
   await act(async () => button!.click());
 }
 /** The form's "discard", which closes it. */
-const discard = () =>
-  act(async () => [...form()!.querySelectorAll("button")].find((button) => button.textContent === "discard")!.click());
+const discard = () => click([...form()!.querySelectorAll("button")].find((button) => button.textContent === "discard"));
 /**
  * Opens the row's copy; resolves once its form has read the work item's description, its editor shown (its save waits
  * for the project's two lists too, which the tests answer).
@@ -249,7 +230,6 @@ it.each([
 ])("copies the work item from its own $where with its cycle and modules, as from its row", async ({ header }) => {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   const { issue } = page.app;
   issue.issues.acceptRead({ ...issueDetailOf("first"), ...own }, issue.captureRead());
@@ -302,7 +282,6 @@ it("starts the copy with what it may join as its defaults, not as an edit: disca
 it("keeps a form's own cycle once its project changed before the lists of the project it opened with answer", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.show(
@@ -314,17 +293,13 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
   await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
   expect(cycleField()?.textContent).toContain("Now");
-  await pick(projectField, "B");
+  await pickFrom(projectField, "B");
   await until(() => fieldOf("common.project")?.textContent === "common.project: B", "the project B");
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
   await answerLists();
   expect(cycleField()?.textContent, "B's form, once A's lists answered").toBe("common.cycle: cycle.label");
   const elsewhere = () => page.nerve.to("/api/v0/projects/B/issues").filter((call) => call.method === "POST");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Moved");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Moved");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => elsewhere().length === 1, "the creation in B");
   expect(elsewhere()[0]!.body).not.toHaveProperty("cycle_id");
@@ -333,7 +308,6 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
 it("keeps no cycle in a form whose project changed and changed back before the lists of that project answer", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.show(
@@ -345,18 +319,14 @@ it("keeps no cycle in a form whose project changed and changed back before the l
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
   expect(cycleField()?.textContent).toContain("Now");
   const project = () => fieldOf("common.project");
-  await pick(project, "B");
+  await pickFrom(project, "B");
   await until(() => project()?.textContent === "common.project: B", "the project B");
-  await pick(project, "A");
+  await pickFrom(project, "A");
   await until(() => project()?.textContent === "common.project: A", "the project A again");
   await answerLists();
   expect(loading(cycleField()), "the field, once the lists answered").toBe(false);
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Back");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Back");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the creation");
   expect(creates()[0]!.body).toMatchObject({ name: "Back" });

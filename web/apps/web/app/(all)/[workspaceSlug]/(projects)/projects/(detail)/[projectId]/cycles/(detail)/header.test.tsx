@@ -5,18 +5,17 @@
 // filters and its display, which the page's own preferences keep, with the cycle page's grouping, never by cycle; a
 // new work item of the cycle for those who may create one while the cycle takes them. None of the list's while the
 // project's cycles are off. The stores, the work items below and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { ISSUE_GROUP_BY_OPTIONS, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
-  buttonOf,
   C1,
   inHeader,
   planningPageTab,
@@ -26,26 +25,10 @@ import {
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "./chrome";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the rows below and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 // P5a's crumbs and the cycle's quick actions have their own tests (page.test.tsx, actions-host.test.tsx).
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -56,7 +39,6 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 /** A tab at the cycle's page of project A, as planningPageTab, whose stores the page uses. */
 async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
   page = await planningPageTab(EIssuesStoreType.CYCLE, fields);
-  bound.app = page.app;
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
@@ -169,7 +151,7 @@ it("offers no layout, filter or display while nerve could not give the page's pr
   await act(async () => inHeader("issue.layouts.title.kanban")?.click());
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect(page.preferences().map(({ method }) => method)).toEqual(["GET"]);
-  await act(async () => buttonOf("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => page.preferences().length === 2, "the preferences again");
   await act(async () => page.preferences()[1]!.answer(json(200, cyclePreferencesOf(layouts.list.display))));
   expect(offered()).toMatchObject({ layouts: all, filters: true, display: true, create: true });

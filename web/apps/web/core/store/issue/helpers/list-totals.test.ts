@@ -8,10 +8,8 @@ import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
-
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueDetailOf, listIssue, requestedIssue } from "../fake-issues";
+import { changedElsewhere, issueStoreTab, wholeView } from "../fake-issue-tab";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;
@@ -24,7 +22,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const A = { state_id: "A", priority: "high" } as const;

@@ -52,8 +52,6 @@ vi.mock("@/components/project/settings/member-columns", () => ({
   AccountTypeColumn: () => null,
 }));
 vi.mock("@/components/project/member-header-column", () => ({ MemberHeaderColumn: () => null }));
-// the workspace members' fakes build the account's store, which imports the tab's session
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** The columns of web's members page, as the hook gives them in a render. */
 const rendered: { columns: ReturnType<typeof useProjectColumns>["columns"] } = { columns: [] };

@@ -350,7 +350,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
           kept(error);
         }
         for (const log of logs) {
-          // eslint-disable-next-line no-await-in-loop -- the report lists the logs in the order they were written.
+          // the report lists the logs in the order they were written.
           if (existsSync(log)) await info.attach(path.basename(log), { path: log, contentType: "text/plain" });
         }
         try {

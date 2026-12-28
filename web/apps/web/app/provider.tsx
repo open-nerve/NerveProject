@@ -15,7 +15,7 @@ import { Toast } from "@nerve/propel/toast";
 // helpers
 import { resolveGeneralTheme } from "@nerve/utils";
 // mobx store provider
-import { StoreProvider } from "@/hooks/store/store-context";
+import { StoreProvider } from "@/hooks/store/store-provider";
 
 // lazy imports
 const AppProgressBar = lazy(function AppProgressBar() {

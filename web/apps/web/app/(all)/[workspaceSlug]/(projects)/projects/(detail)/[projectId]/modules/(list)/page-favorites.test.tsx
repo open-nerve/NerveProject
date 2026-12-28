@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
+import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
@@ -35,7 +34,6 @@ const held = vi.hoisted(() => ({
   favorites: undefined as unknown as ReturnType<typeof import("@/store/favorites/fake-favorites").favoritesTab>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-command-palette", () => ({
@@ -81,45 +79,20 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={params} />;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
   held.modules = listedModules();
   held.filters = new ModuleFilterStore();
   held.favorites = favoritesTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 /** The modules the list shows. */
 const shown = () => [...host.querySelectorAll("[data-shown]")].map((one) => one.textContent);
 /** Whether the header's filters' button is marked as filtering the list. */
 const lit = () => host.querySelector('header button[aria-label="common.filters"] .bg-accent-primary') !== null;
 /** Whether the filters applied show above the list. */
-const applied = () => button("common.clear_all") !== undefined;
+const applied = () => find("button", "common.clear_all") !== undefined;
 
 /** A member of acme and web at web's modules list, Auth and Cache, Cache his favorite. */
 async function opened() {
@@ -127,18 +100,16 @@ async function opened() {
   Object.assign(held, { permissions, projects, workspace: acme });
   const [auth, cache] = [moduleOf(web, "Auth"), moduleOf(web, "Cache")];
   await loadFavorites(held.favorites.nerve, held.favorites.store, [favoriteOfTarget("module", cache.id, web.id)]);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
-          <Routes>
-            <Route path=":workspaceSlug/projects/:projectId/modules" element={<RouteOf Component={routeOf(Layout)} />}>
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
+        <Routes>
+          <Route path=":workspaceSlug/projects/:projectId/modules" element={<RouteOf Component={routeOf(Layout)} />}>
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   await held.modules.answer("modules", [moduleRowOf(auth), moduleRowOf(cache)]);
@@ -148,9 +119,9 @@ async function opened() {
 
 /** The person turns the favorites filter on in the header's filters' menu. */
 async function favoritesOnly() {
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
-  await act(async () => button("favorites")?.click());
+  await act(async () => button("favorites").click());
   await settle();
 }
 
@@ -159,7 +130,7 @@ it("shows the favorites filter alone applied above the list, marks the header, a
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
   await favoritesOnly();
   expect([shown(), applied(), lit()]).toEqual([[cache.id], true, true]);
-  await act(async () => button("common.remove_item favorites")?.click());
+  await act(async () => button("common.remove_item favorites").click());
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
 });
 
@@ -168,7 +139,7 @@ it("clears the favorites filter with the others applied", async () => {
   await favoritesOnly();
   await act(async () => held.filters.updateFilters(web.id, "default", { status: ["backlog"] }));
   expect(shown()).toEqual([cache.id]);
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
   expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(false);
 });

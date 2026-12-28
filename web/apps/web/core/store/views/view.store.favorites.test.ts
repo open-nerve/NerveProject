@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogoProps, View } from "@nerve/api-client";
 import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
@@ -36,9 +36,6 @@ const rocket: LogoProps = { in_use: "emoji", emoji: { value: "128640" } };
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** The caller's favorites in acme as nerve lists them: the view's among the others, a folder and a project's. */

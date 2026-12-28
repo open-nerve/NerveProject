@@ -8,11 +8,11 @@ import { favoritesWorld } from "./favorite-pages";
 import { submitIntakeIssue } from "./intake";
 import { createIssue, type Issue } from "./issues";
 import { recentVisitRows, type RecentVisitCreate } from "./recent-visits";
-import { answerTo } from "./settings-pages";
+import { answerTo } from "./requests";
 
 // The visits the pages record and the home's Recents (M7/P7 spec 2.8–2.10, 2.13), as a person meets them: the world of
 // their stories, the addresses he moves among, the visits a page sends and nerve keeps, the Recents' rows and filter.
-// The calls are recent-visits.ts's; what other pages' stories share (recordApi, moveWithinApp…) is imported from there.
+// The calls are recent-visits.ts's.
 
 /** Marks the home's tour of the account of token taken, so that its dialog does not cover the home of his workspace. */
 export async function tourTaken(api: Api, token: string): Promise<void> {

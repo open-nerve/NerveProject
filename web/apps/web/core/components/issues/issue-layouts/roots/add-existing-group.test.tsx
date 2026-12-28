@@ -6,22 +6,21 @@
 // dialog once the headers are gone too. It is offered where the "+" is, while the page's cycle or module
 // takes work items: not on the project's page, not to a guest, not on a read-only page, not on a column nerve refuses
 // (an archived module's), not once the project's cycles are off. The pages, headers, dialog, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf, listIssue } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf, preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { IssueListCommandHost } from "../command-host";
 import { HeaderGroupByCard } from "../list/headers/group-by-card";
 import {
@@ -37,26 +36,10 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const ARCHIVED = "2026-10-20T09:00:00Z";
@@ -105,7 +88,6 @@ async function shown(name: string, fields: Parameters<typeof planningPageTab>[1]
   const { type, params, layout } = pages[name]!;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...params };
   page = await planningPageTab(type, fields);
-  bound.app = page.app;
   const preferences = type === EIssuesStoreType.CYCLE ? cyclePreferencesOf : modulePreferencesOf;
   await page.show(preferences(layouts[layout].display), page.listOf(layout));
   await until(() => groupShown("Todo"), "the group Todo");
@@ -118,8 +100,8 @@ async function searched(group: string, found: Issue[]) {
 }
 /** Chooses each work item listed and adds them. */
 async function addAll() {
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
 }
 
 it.each(Object.keys(pages))(
@@ -176,7 +158,6 @@ it.each([
 it("offers no add existing in the groups of the project's page, beside their +", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>
@@ -200,7 +181,6 @@ it.each(["list", "kanban"] as const)(
   async (layout) => {
     bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
     page = await planningPageTab(EIssuesStoreType.CYCLE);
-    bound.app = page.app;
     const alpha = moduleOf(page.project, "Alpha");
     const gamma = moduleOf(page.project, "Gamma", { archived_at: ARCHIVED });
     answeringPlanningLists({
@@ -228,7 +208,6 @@ it.each(["list", "kanban"] as const)(
 it("offers no add existing in a group's header of a cycle's page once the cycle takes no work items: the project's cycles off", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <MemoryRouter>
       <IssuesStoreContext.Provider value={EIssuesStoreType.CYCLE}>

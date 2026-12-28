@@ -19,7 +19,7 @@ import { submitIntakeIssue } from "./intake";
 import { createDraft, createIssue, issueArchived, updateIssue } from "./issues";
 import { createModule } from "./modules";
 import { notificationsSent } from "./notifications";
-import { registerOnboarded } from "./settings-pages";
+import { registerOnboarded } from "./people";
 import { stateIds } from "./states";
 import { createProjectView, createWorkspaceView } from "./views";
 import { createWebhook } from "./webhook";

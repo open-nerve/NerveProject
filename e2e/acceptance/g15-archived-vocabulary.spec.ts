@@ -1,14 +1,16 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
-import { dayFromToday } from "../fixtures/cycle-pages";
+import { expectArrival, moveWithinApp } from "../fixtures/addresses";
+import { dayFromToday } from "../fixtures/days";
 import { issueArchived } from "../fixtures/issues";
 import { displayPanel } from "../fixtures/issue-filters-page";
+import { addFilterButton, groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { turnModules } from "../fixtures/module-pages";
 import { createModule } from "../fixtures/modules";
 import { cycleListWorld, listQueries, shownItems } from "../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G15's acceptance check of a project's archive of work items by its cycles and modules (M6 P8 spec 2.4, 2.11; P7b
@@ -21,7 +23,7 @@ import { expect, test } from "../fixtures/test";
 
 /** The names of the options the archive's Add filter offers, which Escape then closes. */
 async function filtersOffered(page: Page): Promise<string[]> {
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   const options = page.getByRole("option");
   await expect(options.first()).toBeVisible();
   const names = await options.allTextContents();
@@ -32,7 +34,7 @@ async function filtersOffered(page: Page): Promise<string[]> {
 
 /** The display panel's grouping, opened: its section's options, each a button pressed or not. */
 async function groupings(page: Page): Promise<Locator> {
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(await displayPanel(page));
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   return groupBy.locator("../..").locator("button[aria-pressed]");
 }
@@ -51,7 +53,11 @@ function groupsShown(page: Page): Promise<[string, string[]][]> {
   );
 }
 
-test("G15 (acceptance): Web's archive, reached from its work items: its filter offers Cycle and Module and its display groups by Cycle and Modules; Sprint's archived work items grouped by module are what nerve is asked and the page shows, Old A in Alpha and Old C in Beta; with Web's cycles and modules turned off, the archive offers neither the module's filter nor the grouping by cycle, while Sprint's condition and the grouping by module stay", async ({
+// Web's archive, reached from its work items: its filter offers Cycle and Module and its display groups by Cycle and
+// Modules; Sprint's archived work items grouped by module are what nerve is asked and the page shows, Old A in Alpha
+// and Old C in Beta; with Web's cycles and modules turned off, the archive offers neither the module's filter nor the
+// grouping by cycle, while Sprint's condition and the grouping by module stay.
+test("G15 (acceptance): the archive filters and groups by cycle and by module, archived ones too", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -83,7 +89,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await openCommands(page);
   await selectCommand(page, /^Go to project archives/);
   const archive = `/${w.slug}/projects/${web.id}/archives/issues`;
-  await expect(page).toHaveURL(archive);
+  await expectArrival(page, archive);
   await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old B", "Old C", "Old D"]);
 
   // Its filter offers the cycle and the module, and its display groups by either.
@@ -92,7 +98,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await page.keyboard.press("Escape");
 
   // Filtered by Sprint: nerve is asked for Sprint's archived work items, Old A and Old C.
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   await page.getByRole("option", { name: "Cycle", exact: true }).click();
   await page.getByRole("option", { name: "Sprint", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -114,16 +120,15 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
 
   // The admin turns Web's cycles and modules off in its settings, and comes back to its archive.
   const turnOff = async (feature: "cycles" | "modules", title: string) => {
-    await moveWithinApp(page, `/${w.slug}/settings/projects/${web.id}/features/${feature}`);
     const toggle = page.getByRole("switch", { name: title, exact: true });
+    await moveWithinApp(page, `/${w.slug}/settings/projects/${web.id}/features/${feature}`, toggle);
     await expect(toggle).toBeChecked();
     expect((await answerTo(page, "PATCH", `/api/v0/projects/${web.id}`, () => toggle.click())).status()).toBe(200);
     await expect(toggle).not.toBeChecked();
   };
   await turnOff("cycles", "Enable cycles");
   await turnOff("modules", "Enable modules");
-  await moveWithinApp(page, archive);
-  await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old C"]);
+  await moveWithinApp(page, archive, () => expect.poll(() => shownItems(page)).toEqual(["Old A", "Old C"]));
 
   // The two not chosen are not offered: the module's filter, the grouping by cycle. The two chosen stay: Sprint's
   // condition, removable, and the grouping by module, pressed.
@@ -136,7 +141,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Cycle", exact: true })).toBeVisible();
   expect(asked().at(-1)).toEqual([sprint.id, "module_id"]);
-  await page.getByRole("button", { name: "Remove filter", exact: true }).click();
+  await removeFilterButtons(page).click();
   await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old B", "Old C", "Old D"]);
   await expect.poll(() => asked().at(-1)).toEqual([null, "module_id"]);
 });

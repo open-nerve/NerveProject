@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { cycleRow, cyclesPath, dismissToasts, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { cycleRow, cyclesPath } from "../../fixtures/cycle-pages";
 import { hiddenWithin, shownWithin } from "../../fixtures/dialogs";
 import {
   expectStar,
@@ -36,15 +37,19 @@ import {
   tourTaken,
   visitOf,
 } from "../../fixtures/home-pages";
+import { noteFocus } from "../../fixtures/intake-create";
 import { expectLanded, NARROW, tabTo } from "../../fixtures/intake-focus";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey, tabStops } from "../../fixtures/keys";
+import { retryButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { layoutButton, modulesPath, moduleRow } from "../../fixtures/module-pages";
 import { recordVisit } from "../../fixtures/recent-visits";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { noteFocus, settled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
+import { workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H20's page version for the favorites and the home (M7 design 2, H20; M7/P7 spec 2.3, 2.5, 2.9, R6, R9, R13; re-98
@@ -115,11 +120,12 @@ async function starByKeyboard(page: Page, at: Keyboard, scope: Locator, end: str
   await dismissToasts(page);
 }
 
-test("H20 (page): alice works her favorites by the keyboard: the section's toggle by Enter and Space, saying whether it is open, its new folder shown once the focus is in the section; Tab through the new folder, Work, its menu, Web and its menu; Web's and Work's menus, named by them, open by Enter and close by Escape on their buttons; Work opens and closes by Space; a folder's line cancelled by Escape sends nothing, the focus back on the new folder; Escape keeps the line of Later, out of use and focused, until nerve answers it, the focus then back on the new folder", async ({
-  api,
-  browserName,
-  signedInPage,
-}, testInfo) => {
+// Alice works her favorites by the keyboard: the section's toggle by Enter and Space, saying whether it is open, its
+// new folder shown once the focus is in the section; Tab through the new folder, Work, its menu, Web and its menu;
+// Web's and Work's menus, named by them, open by Enter and close by Escape on their buttons; Work opens and closes by
+// Space; a folder's line cancelled by Escape sends nothing, the focus back on the new folder; Escape keeps the line of
+// Later, out of use and focused, until nerve answers it, the focus then back on the new folder.
+test("H20 (page): alice works her favorites by the keyboard", async ({ api, browserName, signedInPage }, testInfo) => {
   const w = await favoritesWorld(api, testInfo);
   const { alice, slug } = w;
   const work = await favor(api, alice.token, slug, { entity_type: "folder", name: "Work" }, 50000);
@@ -192,7 +198,12 @@ test("H20 (page): alice works her favorites by the keyboard: the section's toggl
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): bob reaches by Tab the stars of Web's card, of Sprint's row on Web's cycles, of Core's row and card on its modules, of Triage's row on its views and of Roadmap's on the workspace's, each named by its row and pressed while favored; Enter favors each, nerve's answer held, the star out of use and the focus on it throughout, then removes it, the focus kept; on a screen 800 pixels wide, Triage's star, its row's menu and its favorite's menu in the sidebar are the keyboard's still, the last removing it", async ({
+// Bob reaches by Tab the stars of Web's card, of Sprint's row on Web's cycles, of Core's row and card on its modules,
+// of Triage's row on its views and of Roadmap's on the workspace's, each named by its row and pressed while favored;
+// Enter favors each, nerve's answer held, the star out of use and the focus on it throughout, then removes it, the
+// focus kept; on a screen 800 pixels wide, Triage's star, its row's menu and its favorite's menu in the sidebar are
+// the keyboard's still, the last removing it.
+test("H20 (page): bob reaches the stars of Web's pages by Tab, and Enter turns them", async ({
   api,
   browserName,
   signedInPage,
@@ -205,21 +216,21 @@ test("H20 (page): bob reaches by Tab the stars of Web's card, of Sprint's row on
   await page.goto(`/${slug}/projects`);
   const card = page.getByRole("article", { name: "Web", exact: true });
   await starByKeyboard(page, at, card, `/projects/${web.id}/issues`, ["project", web]);
-  await moveWithinApp(page, cyclesPath(slug, web.id));
+  await moveWithinApp(page, cyclesPath(slug, web.id), cycleRow(page, sprint.id, "Sprint"));
   await starByKeyboard(page, at, cycleRow(page, sprint.id, "Sprint"), `/cycles/${sprint.id}`, ["cycle", sprint]);
-  await moveWithinApp(page, modulesPath(slug, web.id));
+  await moveWithinApp(page, modulesPath(slug, web.id), moduleRow(page, core.id, "Core"));
   await starByKeyboard(page, at, moduleRow(page, core.id, "Core"), `/modules/${core.id}`, ["module", core]);
   await layoutButton(page, "Gallery layout").click();
   await expect(layoutButton(page, "Gallery layout")).toHaveAttribute("aria-pressed", "true");
   await starByKeyboard(page, at, moduleRow(page, core.id, "Core"), `/modules/${core.id}`, ["module", core]);
-  await moveWithinApp(page, viewsPath(slug, web.id));
   const main = pageMain(page);
+  await moveWithinApp(page, viewsPath(slug, web.id), linkIn(main, `/views/${triage.id}`));
   await starByKeyboard(page, at, main, `/views/${triage.id}`, ["view", triage]);
-  await moveWithinApp(page, workspaceViewsPath(slug));
+  await moveWithinApp(page, workspaceViewsPath(slug), linkIn(main, `/workspace-views/${roadmap.id}`));
   await starByKeyboard(page, at, main, `/workspace-views/${roadmap.id}`, ["view", roadmap]);
 
   // 800 pixels wide, on Web's views: Triage's star by Tab and Enter, then its row's menu by Tab, Enter and Escape.
-  await moveWithinApp(page, viewsPath(slug, web.id));
+  await moveWithinApp(page, viewsPath(slug, web.id), linkIn(main, `/views/${triage.id}`));
   await page.setViewportSize(NARROW);
   const star = starOf(main, "Triage");
   await linkIn(main, `/views/${triage.id}`).focus();
@@ -267,33 +278,36 @@ test("H20 (page): alice's favorites in Acme, read as she opened Acme from Beta's
   await page.goto(`/${betaSlug}`);
   await favoritesToggle(page).click();
   await expect.poll(() => shownFavorites(page)).toEqual(["Site"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Acme from the workspace menu, its favorites' answer held: no section meanwhile.
   const release = await holdAnswer(page, "GET", favoritesPath(slug));
   const asked = page.waitForRequest((request) => new URL(request.url()).pathname === favoritesPath(slug));
   expect((await switchWorkspace(page, w.acme.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await asked;
   await expect(favoritesToggle(page)).toHaveCount(0);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   // Back in Beta: Site. Acme's answer, late, is Acme's list alone: Beta's sidebar as it was.
   expect((await switchWorkspace(page, beta.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${betaSlug}`);
+  await expectArrival(page, `/${betaSlug}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Site"]);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await answerTo(page, "GET", favoritesPath(slug), release)).status()).toBe(200);
   expect(await shownWithin(favoriteLink(page, "Web")), "Acme's Web in Beta's sidebar").toBe(false);
   expect(await shownFavorites(page)).toEqual(["Site"]);
   // Acme again: Web.
   expect((await switchWorkspace(page, w.acme.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Web"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): bob favors Sprint by Enter on its star, nerve's answer held; another tab signs nia in, whose page this becomes: bob's answer, late, says nothing there and leaves her section, Core in it, closed, Sprint's star hers, not pressed; Enter on it favors Sprint for her, said, her section open on it", async ({
+// Bob favors Sprint by Enter on its star, nerve's answer held; another tab signs nia in, whose page this becomes:
+// bob's answer, late, says nothing there and leaves her section, Core in it, closed, Sprint's star hers, not pressed;
+// Enter on it favors Sprint for her, said, her section open on it.
+test("H20 (page): bob's favorite, answered after a move, leaves the page and the sidebar right", async ({
   api,
   context,
   db,
@@ -338,7 +352,11 @@ test("H20 (page): bob favors Sprint by Enter on its star, nerve's answer held; a
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): bob's home by the keyboard and as read aloud: Recents titled by an h3, its filter named Recents All; Tab reaches its rows, links named by their identifier, name and time; Projects chosen by the keyboard, its read refused, says why as an alert, and Retry by Enter reads it; Work items chosen, its read held, then Projects again: Work items' answer, late, shows nothing under Projects, and Work items then lists Fix", async ({
+// Bob's home by the keyboard and as read aloud: Recents titled by an h3, its filter named Recents All; Tab reaches its
+// rows, links named by their identifier, name and time; Projects chosen by the keyboard, its read refused, says why as
+// an alert, and Retry by Enter reads it; Work items chosen, its read held, then Projects again: Work items' answer,
+// late, shows nothing under Projects, and Work items then lists Fix.
+test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   api,
   browserName,
   signedInPage,
@@ -372,7 +390,7 @@ test("H20 (page): bob's home by the keyboard and as read aloud: Recents titled b
   await expectLanded(recentsFilter(page, "Projects"));
   await noteFocus(page, testInfo, "the filter's Projects chosen by the keyboard");
   await expect(recents(page).getByRole("alert")).toHaveText("Recents could not be loaded");
-  const retry = recents(page).getByRole("button", { name: "Retry", exact: true });
+  const retry = retryButton(recents(page));
   await tabTo(page, key, retry, 2);
   expect((await answerTo(page, "GET", recentsPath(slug), () => page.keyboard.press("Enter"))).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([webLink]);

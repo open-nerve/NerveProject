@@ -14,26 +14,17 @@ import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project } from "@nerve/api-client";
+import { button } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadCycle, progressOf } from "@/store/planning/fake-cycles";
 import { cycleOf, stateOf } from "@/store/project/fake-projects";
 import { ActiveCycleStats } from "./cycle-stats";
-
-const fixture = vi.hoisted(() => ({ session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return { StoreContext: createContext(undefined), rootStore: undefined };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const PRIORITY = "project_cycles.active_cycle.priority_issue";
@@ -62,8 +53,7 @@ async function openTab(project: Partial<Project> = {}) {
   one.nerve.calls.length = 0;
   return one;
 }
-beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal(
     "IntersectionObserver",
@@ -79,10 +69,9 @@ beforeEach(async () => {
     }
   );
   localStorage.clear();
-  toasts.length = 0;
   intersections.clear();
   cache = new Map();
-  fixture.session.loginId = "one";
+  signedIn("one");
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -91,8 +80,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   for (const one of opened.splice(0)) one.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const progress = () => progressOf(cycleOf(tab.project, "Now", { id: C1, status: "current" })).live;
@@ -128,7 +115,6 @@ const tabNamed = (name: string) => tabs().find((one) => one.textContent === name
 const panel = () => host.querySelector<HTMLElement>('[role="tabpanel"]');
 /** The rows of the open tab, each as it reads. */
 const rows = () => [...host.querySelectorAll('[role="tabpanel"] li')].map((row) => row.textContent);
-const button = (text: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === text);
 /** Answers the first read of the cycle's priority work items. */
 async function answerFirst(rowsOf: Issue[], next: string | null = null, one = tab) {
   await until(() => lists(one).length > 0, "the tab's read");
@@ -202,7 +188,7 @@ it("says why nerve could not read them, and reads them again on retry", async ()
   await until(() => lists().length === 1, "the tab's read");
   await act(async () => lists()[0]!.answer(problem(503, "server_busy")));
   expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 2, "the read again");
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([login]))));
   expect(panel()?.querySelector('[role="alert"]')).toBeNull();
@@ -223,7 +209,7 @@ it("reads the next page by its cursor once scrolled to its end, after the rows i
   expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(intersections.size).toBe(0);
   expect(rows()).toEqual([LOGIN]);
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "the next page again");
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { ...issuePageOf([cache2]), total: 2 })));
@@ -273,7 +259,7 @@ it("says once, in the tab, why they could not be read again after a transfer, wi
   expect(toasts).toEqual([]);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(lists()).toHaveLength(2);
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "the retry");
   await act(async () => lists()[2]!.answer(json(200, issuePageOf([login, cache2]))));
   expect(rows()).toEqual([LOGIN, CACHE]);
@@ -353,9 +339,9 @@ it("writes nothing of a late answer once the session has changed, and reads the 
   await renderOpen();
   await until(() => lists().length === 1, "the first session's read");
   const late = lists()[0]!;
-  // another session starts: its stores take over, the first's retire (store-context.tsx)
+  // another session starts: its stores take over, the first's retire (store-provider.tsx)
   const next = await openTab();
-  fixture.session.loginId = "two";
+  signedIn("two");
   tab.app.dispose();
   await render(next.app);
   await act(async () => late.answer(json(200, issuePageOf([login]))));

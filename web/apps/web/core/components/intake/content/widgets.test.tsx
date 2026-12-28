@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake, IssueLink, Project } from "@nerve/api-client";
+import { draw, takeDown, type } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { issueLinkOf } from "@/store/issue/fake-issues";
-import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
+import { acme, detailOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { IssueDetailHost } from "@/components/issues/detail-host";
@@ -22,13 +21,6 @@ import { IntakeDetail } from "./detail";
 // item detail's sub-work item and relation buttons, which nerve refuses for a work item in the intake. The stores, the
 // content view, the attachments, the links and their modal are real; the detail's other parts are stand-ins.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/components/issues/title-input", () => ({ IssueTitleInput: () => null }));
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
@@ -42,19 +34,8 @@ const ATTACHMENTS = "/api/v0/issues/i-x/attachments";
 const LINKS = "/api/v0/issues/i-x/links";
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await intakeTab();
   runInAction(() => {
     tab.app.instance.config = {
@@ -73,17 +54,10 @@ beforeEach(async () => {
     if (call.method === "GET" && call.path === ATTACHMENTS) call.answer(json(200, { data: [], next_cursor: null }));
     else if (call.method === "GET" && call.path === LINKS) call.answer(json(200, { data: [LINK] }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;
@@ -116,20 +90,17 @@ async function shown(
   );
   if (issue.link_count) await tab.app.issue.issueDetail.link.fetchLinks("acme", "p-web", "i-x");
   tab.nerve.calls.length = 0;
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
-          <IntakeDetail
-            workspaceSlug="acme"
-            projectId="p-web"
-            issueId="i-x"
-            setTitleStatus={() => {}}
-            setDescriptionStatus={() => {}}
-          />
-        </IssueDetailHost>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
+      <IntakeDetail
+        workspaceSlug="acme"
+        projectId="p-web"
+        issueId="i-x"
+        setTitleStatus={() => {}}
+        setDescriptionStatus={() => {}}
+      />
+    </IssueDetailHost>,
+    tab.app
   );
 }
 const buttons = () => [...document.querySelectorAll("button")];
@@ -246,10 +217,7 @@ describe("the intake detail's links (P5b spec 2.3, R10)", () => {
     await waitForPickerDOM(() => document.querySelector('[role="dialog"]') === null, "the modal closed");
     await act(async () => named("issue.add.link")!.click());
     const url = document.querySelector<HTMLInputElement>("#url")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url, "example.test/spec");
-      url.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(url, "example.test/spec");
     await act(async () =>
       document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

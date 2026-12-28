@@ -4,16 +4,15 @@
 // does, or why nerve did not give it, and reads it again as the row under that is chosen. The pages, their menus and the
 // stores are real.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { labelOf, projectMemberOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import {
   PowerKWorkItemAssigneesPage,
@@ -21,46 +20,23 @@ import {
   PowerKWorkItemStatePage,
 } from "../ui/pages/context-based/work-item/pages";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1" }) }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   tab = await issueStoreTab();
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, [membershipOf("Ann", {}, "ws")]);
   tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), assignee_ids: [] }, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const PAGES = [
@@ -70,18 +46,15 @@ const PAGES = [
 ] as const;
 type PageOf = (typeof PAGES)[number][1];
 const show = (Page: PageOf) =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
-          <Command>
-            <Command.List>
-              <Page context={contextOf()} handleSelect={vi.fn()} />
-            </Command.List>
-          </Command>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+      <Command>
+        <Command.List>
+          <Page context={contextOf()} handleSelect={vi.fn()} />
+        </Command.List>
+      </Command>
+    </SWRConfig>,
+    tab.app
   );
 const reads = (of: string) => tab.nerve.to(`/api/v0/projects/A/${of}`);
 const said = (role: string) => host.querySelector(`[role="${role}"]`)?.textContent;

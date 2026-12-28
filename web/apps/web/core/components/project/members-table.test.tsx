@@ -6,7 +6,7 @@
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
@@ -56,9 +56,6 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("react-router", () => ({ useNavigate: () => page.navigate }));
 vi.mock("@nerve/ui", () => ({ Table: () => null }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Each request a dialog asks for: another's removal, from bob's row; the caller's leaving, from his own. */
 const asked = [
@@ -77,14 +74,12 @@ function confirm(row: IProjectMemberDetails) {
 }
 
 beforeEach(() => {
-  signedIn();
   for (const store of [page.removeMemberFromProject, page.leaveProject]) {
     store.mockReset();
     store.mockResolvedValue(undefined);
   }
   page.navigate.mockReset();
   page.setRemoveMemberModal.mockReset();
-  toasts.length = 0;
 });
 
 describe("ProjectMembersTable", () => {

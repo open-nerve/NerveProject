@@ -1,12 +1,15 @@
 import type { Page, TestInfo } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import type { Api } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, anotherTabSignsIn, bearer, createPAT, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { tabKey } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import { tabTo } from "../../fixtures/intake-focus";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { tabKey } from "../../fixtures/keys";
+import { retryButton } from "../../fixtures/locators/controls";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K10, an account's log of its API calls (M8 design 2 K10, 3.8; M8 P4 spec §2.9): the page version of
@@ -39,15 +42,11 @@ async function written(api: Api, token: string, id: string): Promise<string> {
 
 /** The request ids of the account's logged calls, newest first, as nerve lists them, once they are count. */
 async function logged(db: Database, actor: string, count: number): Promise<string[]> {
-  const read = () =>
-    db.query<{ request_id: string }>(
-      "SELECT request_id FROM api_activity_logs WHERE actor_id = $1 ORDER BY created_at DESC, id DESC",
-      [actor]
-    );
+  const read = () => storedRows(db, "api_activity_logs", { actor_id: actor }, "created_at", "request_id");
   await expect
     .poll(async () => (await read()).length, { message: `the writer logged ${count} calls`, timeout: 15_000 })
     .toBe(count);
-  return (await read()).map((row) => row.request_id);
+  return (await read()).map((row) => row.request_id).toReversed();
 }
 
 /** The request ids the log on page lists, in its order. */
@@ -71,7 +70,10 @@ async function expectEnded(page: Page, watch: PageWatch, failures: string[] = []
 const idFor = (testInfo: TestInfo, step: string) =>
   `k10p-${step}-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
 
-test("K10 (page): the log, reached by the keyboard next to the tokens, says what it records and what not, and lists the account's writes newest first, a session's and each token's by its name, fifty at first and the older ones after; a token chosen, its writes alone, asked of nerve by its id; all of them again", async ({
+// The log, reached by the keyboard next to the tokens, says what it records and what not, and lists the account's
+// writes newest first, a session's and each token's by its name, fifty at first and the older ones after; a token
+// chosen, its writes alone, asked of nerve by its id; all of them again.
+test("K10 (page): the log says what it records and lists the account's writes newest first, by token too", async ({
   api,
   browserName,
   db,
@@ -96,7 +98,7 @@ test("K10 (page): the log, reached by the keyboard next to the tokens, says what
   await page.getByRole("button", { name: "Personal Access Tokens", exact: true }).focus();
   await tabTo(page, tabKey(browserName), page.getByRole("button", { name: "API Call Log", exact: true }), 2);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/settings\/profile\/api-calls$/);
+  await expectArrival(page, /\/settings\/profile\/api-calls$/);
   await Promise.all(
     explained.map((said, n) => expect.soft(page.getByText(said, { exact: true }), `explained, ${n + 1}`).toBeVisible())
   );
@@ -126,7 +128,9 @@ test("K10 (page): the log, reached by the keyboard next to the tokens, says what
   await expectEnded(page, watch);
 });
 
-test("K10 (page): a read nerve fails is said with a retry, which lists the calls; a token that wrote nothing has none; another tab signing bob in makes the page his: one more read of the log, and his own calls", async ({
+// A read nerve fails is said with a retry, which lists the calls; a token that wrote nothing has none; another tab
+// signing bob in makes the page his: one more read of the log, and his own calls.
+test("K10 (page): the log's failed read has a retry, a token that wrote nothing has none, another sign-in shows its own", async ({
   api,
   browserName,
   context,
@@ -159,7 +163,7 @@ test("K10 (page): a read nerve fails is said with a retry, which lists the calls
   await page.goto("/settings/profile/api-calls");
   const alert = page.getByRole("alert");
   await expect.soft(alert, "the read's failure, said").toContainText("Something went wrong");
-  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(alert).click();
   await expect.soft.poll(() => listed(page), { message: "retried: her calls" }).toEqual(hers);
 
   // A token that wrote nothing: none, said; all of hers again.

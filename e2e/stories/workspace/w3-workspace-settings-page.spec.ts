@@ -1,19 +1,21 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeRole, createWorkspace, slugFor } from "../../fixtures/api";
-import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
+import { storedRows } from "../../fixtures/assert/stored";
+import { expectWorkspaceDeleted, workspaceDetails } from "../../fixtures/assert/workspace";
 import { accountId, anotherTabSignsIn, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { furnishWorkspace } from "../../fixtures/furnish";
-import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
 
 // W3, the workspace's settings (M3 design 2): the page versions, with the session switch of 7.1. The API version is
 // in w3-workspace-settings.spec.ts.
 
-test("W3, H18 (page): the admin changes the name, size and time zone, which hold after a reload; a member sees them and can change nothing; demoted, the admin is refused and told why; the admin deletes the workspace by its name and lands on his other one", async ({
+test("W3, H18 (page): the admin changes the workspace's settings and deletes it", async ({
   api,
   baseURL,
   browser,
@@ -36,77 +38,82 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   const watch = await watchPage(page);
   await page.goto(`/${slug}/settings`);
   await expect(page.locator("#name")).toHaveValue("Acme");
-  // Sent empty, the name's rule fails: the name takes the focus, its message its description.
-  await page.locator("#name").fill("");
-  await page.getByRole("button", { name: "Update workspace" }).click();
-  await expect(page.locator("#name")).toBeFocused();
-  await expect(page.locator("#name")).toHaveAccessibleDescription("This field is required");
-  await page.locator("#name").fill("Acme, Inc.");
-  await page.getByRole("button", { name: "Select organization size" }).click();
-  await page.getByRole("option", { name: "11-50" }).click();
-  // The time zone by the keyboard alone (M3 design 7.7): the button then names the zone picked, and keeps the focus.
-  await pickTimeZone(page, "UTC", "Asia/Shanghai");
-  await expect(page.getByRole("button", { name: "Beijing" })).toBeFocused();
-  // The page sends the fields its form edits, the size as nerve's OrganizationSize names it.
-  const updated = await sentTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
-    page.getByRole("button", { name: "Update workspace" }).click()
-  );
-  expect([updated.answer.status(), updated.body]).toEqual([
-    200,
-    { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai" },
-  ]);
-  await expect(page.getByText("Workspace updated successfully")).toBeVisible();
-  expect(
-    await db.query(
-      `SELECT w.name, w.organization_size, w.timezone, w.updated_by_id = u.id AS by_the_admin
-         FROM workspaces w JOIN users u ON u.email = $2 WHERE w.slug = $1`,
-      [slug, adminEmail]
-    )
-  ).toEqual([{ name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", by_the_admin: true }]);
-  await page.reload();
-  await expect(page.locator("#name")).toHaveValue("Acme, Inc.");
-  await expect(page.getByRole("button", { name: "11-50" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Beijing" })).toBeVisible();
+  await test.step("Sent empty, the name's rule fails: the name takes the focus, its message its description", async () => {
+    await page.locator("#name").fill("");
+    await page.getByRole("button", { name: "Update workspace" }).click();
+    await expect(page.locator("#name")).toBeFocused();
+    await expect(page.locator("#name")).toHaveAccessibleDescription("This field is required");
+    await page.locator("#name").fill("Acme, Inc.");
+    await page.getByRole("button", { name: "Select organization size" }).click();
+    await page.getByRole("option", { name: "11-50" }).click();
+  });
+  await test.step("The time zone by the keyboard alone (M3 design 7.7)", async () => {
+    // The button then names the zone picked, and keeps the focus.
+    await pickTimeZone(page, "UTC", "Asia/Shanghai");
+    await expect(page.getByRole("button", { name: "Beijing" })).toBeFocused();
+  });
+  await test.step("The page sends the fields its form edits, the size as nerve's OrganizationSize names it", async () => {
+    const updated = await sentTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
+      page.getByRole("button", { name: "Update workspace" }).click()
+    );
+    expect([updated.answer.status(), updated.body]).toEqual([
+      200,
+      { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai" },
+    ]);
+    await expect(page.getByText("Workspace updated successfully")).toBeVisible();
+    expect(await workspaceDetails(db, slug, adminEmail)).toEqual([
+      { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", written_by_them: true },
+    ]);
+    await page.reload();
+    await expect(page.locator("#name")).toHaveValue("Acme, Inc.");
+    await expect(page.getByRole("button", { name: "11-50" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Beijing" })).toBeVisible();
+  });
 
-  // The member sees what nerve holds, in a form he cannot change; he has no update and no deletion.
-  const theMember = await anotherBrowser(browser, baseURL ?? "", member);
-  const memberWatch = await watchPage(theMember.page);
-  await theMember.page.goto(`/${slug}/settings`);
-  await expect(theMember.page.locator("#name")).toHaveValue("Acme, Inc.");
-  await expect(theMember.page.locator("#name")).toBeDisabled();
-  await expect(theMember.page.getByRole("button", { name: "Update workspace" })).toHaveCount(0);
-  await expect(theMember.page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
-  expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(theMember.page, memberWatch);
-  await theMember.close();
+  await test.step("The member sees what nerve holds, in a form he cannot change; he has no update and no deletion", async () => {
+    const theMember = await anotherBrowser(browser, baseURL ?? "", member);
+    const memberWatch = await watchPage(theMember.page);
+    await theMember.page.goto(`/${slug}/settings`);
+    await expect(theMember.page.locator("#name")).toHaveValue("Acme, Inc.");
+    await expect(theMember.page.locator("#name")).toBeDisabled();
+    await expect(theMember.page.getByRole("button", { name: "Update workspace" })).toHaveCount(0);
+    await expect(deleteButton(theMember.page)).toHaveCount(0);
+    expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(theMember.page, memberWatch);
+    await theMember.close();
+  });
 
-  // Made an admin, the member demotes the admin while his page is open: nerve refuses his next update, and the page
-  // says why and lets him try again. Made an admin again, he goes on.
-  const adminId = await accountId(api, admin.access_token);
-  await changeRole(api, admin.access_token, slug, memberId, 20);
-  await changeRole(api, member.access_token, slug, adminId, 15);
-  const refused = await answerTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
-    page.getByRole("button", { name: "Update workspace" }).click()
-  );
-  expect(refused.status()).toBe(403);
-  await expect(page.getByText("Your role does not allow this.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Update workspace" })).toBeEnabled();
-  await changeRole(api, member.access_token, slug, adminId, 20);
+  await test.step("Made an admin, the member demotes the admin while his page is open", async () => {
+    // Nerve refuses his next update, and the page says why and lets him try again. Made an admin again, he goes
+    // on.
+    const adminId = await accountId(api, admin.access_token);
+    await changeRole(api, admin.access_token, slug, memberId, 20);
+    await changeRole(api, member.access_token, slug, adminId, 15);
+    const refused = await answerTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
+      page.getByRole("button", { name: "Update workspace" }).click()
+    );
+    expect(refused.status()).toBe(403);
+    await expect(page.getByText("Your role does not allow this.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Update workspace" })).toBeEnabled();
+    await changeRole(api, member.access_token, slug, adminId, 20);
+  });
 
-  // The admin deletes it; the root lands him on his other workspace, and the page says so.
-  expect((await deleteFromGeneralPage(page, slug, "Acme, Inc.")).status()).toBe(204);
-  await expect(page).toHaveURL(`/${other}`);
-  await expect(page.getByText("Workspace deleted.")).toBeVisible();
-  await expectWorkspaceDeleted(db, slug, adminEmail, ["workspace_member_invites"]);
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`403 PATCH /api/v0/workspaces/${slug}`],
-    [],
-    [],
-  ]);
-  // Two loads of the settings: the first, and the reload; the deletion's landing navigates within the app. The
-  // browser's report of the refusal.
-  await expectQuietConsole(page, watch, {
-    errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+  await test.step("The admin deletes it; the root lands him on his other workspace, and the page says so", async () => {
+    expect((await deleteFromGeneralPage(page, slug, "Acme, Inc.")).status()).toBe(204);
+    await expectArrival(page, `/${other}`);
+    await expect(page.getByText("Workspace deleted.")).toBeVisible();
+    await expectWorkspaceDeleted(db, slug, adminEmail, ["workspace_member_invites"]);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`403 PATCH /api/v0/workspaces/${slug}`],
+      [],
+      [],
+    ]);
+  });
+  await test.step("Two loads of the settings: the first, and the reload", async () => {
+    // The deletion's landing navigates within the app. The browser's report of the refusal.
+    await expectQuietConsole(page, watch, {
+      errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+    });
   });
 });
 
@@ -132,17 +139,15 @@ test("W3 (page): a deletion nerve made before another tab signed another account
   const recorded = recordApi(tabA);
   await tabA.goto(`/${slug}/settings`);
   await expect(tabA.locator("#name")).toHaveValue("Doomed");
-  await settled(tabA, recorded);
+  await readsSettled(recorded);
 
   // X deletes Doomed: nerve deletes it at once, and its answer waits (holdAnswer: route.fetch, later route.fulfill).
   const release = await holdAnswer(tabA, "DELETE", `/api/v0/workspaces/${slug}`);
   await confirmDeletion(tabA, "Doomed");
   // While it is out the dialog cannot be dismissed: Cancel is disabled, and Escape leaves it open.
-  await expect(tabA.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(tabA.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(tabA)).toBe(false);
-  const deletedAt = async () =>
-    (await db.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM workspaces WHERE slug = $1`, [slug]))[0]
-      ?.deleted_at ?? null;
+  const deletedAt = async () => (await storedRows(db, "workspaces", { slug }, "deleted_at"))[0]?.deleted_at ?? null;
   await expect.poll(deletedAt).toBeInstanceOf(Date);
 
   // Tab B keeps a sign-in of Y as the token manager does; tab A follows, and Doomed is not one of Y's.

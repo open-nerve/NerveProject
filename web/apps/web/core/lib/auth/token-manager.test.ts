@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordingLock, SharedStorage } from "./fake-browser";
 import { FakeNerve, json, noContent, problem } from "./fake-nerve";
 import { settle, track, until } from "./fake-time";
@@ -51,9 +51,6 @@ const underLock = { key: AUTH_KEY, held: true };
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("start", () => {

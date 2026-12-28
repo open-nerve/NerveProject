@@ -4,10 +4,10 @@
 import { assetRows } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { sendFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 test("F3 (page): the page's own PUT, sent again after its confirmation with other bytes of the same length, is refused; the stored row and the bytes the page downloads stay the first [local]", async ({
   imageWorld: world,

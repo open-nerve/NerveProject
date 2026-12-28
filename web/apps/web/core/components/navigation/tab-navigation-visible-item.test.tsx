@@ -25,7 +25,6 @@ vi.mock("@nerve/ui", () => ({
     return items.map(({ key, title }) => <p key={key}>{title}</p>);
   },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const cycles: TNavigationItem = {
   href: "/acme/projects/p-web/cycles",

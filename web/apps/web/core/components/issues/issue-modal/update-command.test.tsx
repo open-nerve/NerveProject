@@ -7,9 +7,10 @@
 import { act } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { expect, it } from "vitest";
+import { click } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { click, formUI, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
+import { formUI, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
 import type { IssueFormValues } from "./types";
 
 const SETS = ["label_ids", "assignee_ids", "module_ids"] as const;

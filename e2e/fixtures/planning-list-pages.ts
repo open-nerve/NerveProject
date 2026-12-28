@@ -1,18 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { expect, type Browser, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 
+import { acmeWorld } from "./acme-world";
 import {
   addProjectMembers,
   changeRole,
-  createProject,
-  createWorkspace,
   inviteAndAccept,
   projectMembershipOf,
   projectMemberWrites,
-  slugFor,
   type Api,
 } from "./api";
-import { accountId, bearer, emailFor, login, type AuthTokens } from "./auth";
+import { bearer, login, type AuthTokens } from "./auth";
 import { consoleProbe, watchPage, type PageWatch } from "./browser";
 import { cyclePath, entriesOf, turnCycles } from "./cycle-pages";
 import { createCycle, cycleCalls, type CycleCreate } from "./cycles";
@@ -20,28 +18,14 @@ import { createIssue, type Issue, type IssueCreate } from "./issues";
 import { expectListPageQuiet } from "./issue-list-page";
 import { modulePath, turnModules } from "./module-pages";
 import { createModule, moduleCalls } from "./modules";
-import { registerOnboarded } from "./settings-pages";
+import { anotherBrowser, person, type Person } from "./people";
 import { stateIds } from "./states";
-import { anotherBrowser } from "./workspace-pages";
 
 // A cycle's or a module's page's work items (M6 P5b spec 2.1, 2.6, 2.10; P6b spec 2.2, 2.7, 2.10), as a person uses
 // them: the world of their stories, one of each domain over the same people and project, the work items a layout
 // shows, a row's menu, the counts the page gives, and the reads a row's dialog makes. The two domains' pages lay out
 // their work items alike, so one helper finds them on either. The stories build their world through the API and read
 // nerve's own answers.
-
-/** One of the world's people: his address, his id, and the tokens of his sign-in, which his browser takes. */
-interface Person {
-  email: string;
-  id: string;
-  tokens: AuthTokens;
-}
-
-async function person(api: Api, testInfo: TestInfo, label: string): Promise<Person> {
-  const email = emailFor(testInfo, label);
-  const tokens = await registerOnboarded(api, email);
-  return { email, id: await accountId(api, tokens.access_token), tokens };
-}
 
 /**
  * Acme's world of a list page's stories, before its domain is turned on: the admin's workspace Acme and its project
@@ -52,21 +36,17 @@ async function person(api: Api, testInfo: TestInfo, label: string): Promise<Pers
  * the promotion keeps (a workspace's admin joins a project as its admin alone).
  */
 async function listPageWorld(api: Api, testInfo: TestInfo) {
-  const [admin, mem] = [await person(api, testInfo, "admin"), await person(api, testInfo, "mem")];
-  const slug = slugFor(testInfo);
-  const token = admin.tokens.access_token;
-  await createWorkspace(api, token, { name: "Acme", slug });
-  await inviteAndAccept(api, token, slug, { email: mem.email, token: mem.tokens.access_token }, 15);
-  const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, token, web.id, [{ member_id: mem.id, role: 15 }]);
+  const world = await acmeWorld(api, testInfo, person, "admin", { mem: [15, 15] });
+  const { admin, slug, web } = world;
+  const { token } = admin;
   const states = await stateIds(api, token, web.id);
   const item = (name: string, body: Partial<IssueCreate> = {}): Promise<Issue> =>
     createIssue(api, token, web.id, { name, ...body });
   const guest = async (label: string, made: IssueCreate, workspaceAdmin: boolean) => {
     const one = await person(api, testInfo, label);
-    await inviteAndAccept(api, token, slug, { email: one.email, token: one.tokens.access_token }, 15);
+    await inviteAndAccept(api, token, slug, one, 15);
     await addProjectMembers(api, token, web.id, [{ member_id: one.id, role: 15 }]);
-    await createIssue(api, one.tokens.access_token, web.id, made);
+    await createIssue(api, one.token, web.id, made);
     const membership = await projectMembershipOf(api, token, web.id, one.id);
     expect(await projectMemberWrites(api, web.id).change(token, membership, 5), `${label}, Web's guest`).toEqual({
       status: 200,
@@ -75,10 +55,7 @@ async function listPageWorld(api: Api, testInfo: TestInfo) {
     return one;
   };
   return {
-    admin,
-    mem,
-    slug,
-    web,
+    ...world,
     token,
     states,
     item,
@@ -313,11 +290,6 @@ export function listQueries(page: Page, projectId: string): URLSearchParams[] {
   return queries;
 }
 
-/** The row of the work item of id in a list layout. */
-export function listRow(page: Page, id: string): Locator {
-  return page.locator(`[id^="issue_${id}_"]`);
-}
-
 /** The ids of the rows of the table page shows, in their order: each row's cell of its work item names it. */
 export function tableOrder(page: Page): Promise<string[]> {
   return page
@@ -342,23 +314,4 @@ export function quickAddButton(page: Page): Locator {
   return page.locator(
     "xpath=//button[normalize-space(.)='New work item'][not(ancestor::aside or ancestor::*[@role='complementary'])]"
   );
-}
-
-/**
- * The bodies, as JSON, of the requests of method to path that page sends from now on, in their order: the array grows
- * as they leave. Chromium shows a fetch's body only while the path is routed, so there it is routed through untouched;
- * WebKit and Firefox show it to the request event, and a route there would make WebKit fetch the modules the app had
- * already imported once more and report them unused (M4 P14 review, I2).
- */
-export async function bodiesSent(page: Page, browserName: string, method: string, path: string): Promise<unknown[]> {
-  if (browserName === "chromium")
-    await page.route(
-      (url) => url.pathname === path,
-      (route) => route.fallback()
-    );
-  const bodies: unknown[] = [];
-  page.on("request", (request) => {
-    if (request.method() === method && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON());
-  });
-  return bodies;
 }

@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
-import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { draw, settle } from "@/lib/fake-dom";
+import { choose, menuButton, offered, openMenu, row } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { cycleOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -25,8 +24,6 @@ const held = vi.hoisted(() => ({
   edit: undefined as { isOpen: boolean; cycleId?: string; projectId: string } | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 // the caller is "me"
 vi.mock("@/hooks/store/user", () => ({
@@ -44,33 +41,10 @@ vi.mock("./modal", () => ({
   },
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
   held.edit = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const states = {
@@ -90,7 +64,7 @@ async function shown(caller: Caller, state: keyof typeof states, created = false
   const sprint = cycleOf(web, "Sprint", { ...states[state], created_by_id: created ? "me" : "another" });
   held.cycles = standInCycles([sprint]);
   const page = state === "archived" ? "archives/cycles" : "cycles";
-  await act(async () => root.render(<CyclePages path={`/${acme.slug}/projects/${web.id}/${page}`} />));
+  await draw(<CyclePages path={`/${acme.slug}/projects/${web.id}/${page}`} />);
   await settle();
   return { sprint, link: `/${acme.slug}/projects/${web.id}/cycles/${sprint.id}` };
 }

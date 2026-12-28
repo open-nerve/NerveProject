@@ -8,9 +8,8 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { accountOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
-import { issueReactionOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueReactionOf, issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.reaction;
 const mine = issueReactionOf("mine");
@@ -25,8 +24,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 async function load(data: IssueReaction[] = [mine, theirs]) {
   const sent = await requestedIssue(tab.nerve, read, ["GET", route]);

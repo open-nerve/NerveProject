@@ -4,36 +4,25 @@
 // with what it held when it was left. The pages' actions, the list's mount, SWR (one cache for the tab), the stores and
 // HTTP are real; each page here draws the names of its rows alone.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
-import { StoreContext } from "@/hooks/store/store-context";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { useIssues } from "./store/use-issues";
 import { useIssueListMount } from "./use-issue-list-mount";
 import { useIssuesActions } from "./use-issues-actions";
 
-const fixture = vi.hoisted(() => ({ params: {} as Record<string, string>, app: undefined as RootStore | undefined }));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
 /** Every kind of page, by the route of one and of another. */
 const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] = [
@@ -48,27 +37,18 @@ const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] =
 const OPTIONS = { limit: 20 };
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
-let host: HTMLDivElement;
 let cache = new Map();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   const projects = ["A", "B"].map((id) => projectOf(id, tab.workspace.id, { id }));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, projects);
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  renderer = createRoot(host);
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const Page = observer(function Page({ type }: { type: TListPageType }) {
@@ -80,14 +60,11 @@ const Page = observer(function Page({ type }: { type: TListPageType }) {
 /** The page of the route, opened as a link would, with no time given to anything else. */
 async function open(type: TListPageType, route: Record<string, string>) {
   fixture.params = { workspaceSlug: "ws", ...route };
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => cache }}>
-          <Page type={type} />
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache }}>
+      <Page type={type} />
+    </SWRConfig>,
+    tab.app
   );
 }
 /** nerve answers the n-th read with a work item of the project. */

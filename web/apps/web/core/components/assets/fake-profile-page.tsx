@@ -3,6 +3,7 @@ import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import type { User, UserUpdate } from "@nerve/api-client";
+import { click } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -51,7 +52,7 @@ export async function profilePage() {
   const closed = () => waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "saved image dialog");
   const uploaded = async (ordinal = tab.puts.length + 1) => {
     await tab.select();
-    await tab.click("image_upload.upload_save");
+    await click("image_upload.upload_save");
     await act(async () => until(() => tab.puts.length === ordinal, "raw image PUT"));
     await act(async () => tab.puts[ordinal - 1]!.answer(new Response(null, { status: 204 })));
   };

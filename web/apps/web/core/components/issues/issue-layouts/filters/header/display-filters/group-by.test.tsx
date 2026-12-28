@@ -7,38 +7,27 @@
 // its route, the panels offer what the page's options give. Every other grouping is offered as the options say. A
 // cycle's or a module's page's own grouping, never offered there, is listed checked while it is the saved one.
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, TIssueGroupByOptions } from "@nerve/types";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { FilterGroupBy } from "./group-by";
 import { FilterSubGroupBy } from "./sub-group-by";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "panel" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => bound.params }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const { list, kanban } = ISSUE_DISPLAY_FILTERS_BY_PAGE.issues.layoutOptions;
@@ -72,7 +61,7 @@ const panels: { panel: string; render: (saved: TIssueGroupByOptions, update: Upd
 /** The panel's options as it shows them, a checked one marked. */
 async function offered(panel: ReactNode, switches: Partial<Project> = {}) {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, ...switches }]);
-  await act(async () => renderer.render(panel));
+  await draw(panel, tab.app);
   return [...host.querySelectorAll("button[aria-pressed]")].map(
     (button) => `${button.textContent}${button.getAttribute("aria-pressed") === "true" ? " (checked)" : ""}`
   );
@@ -108,7 +97,7 @@ describe.each(panels)("the $panel panel", ({ render }) => {
       await act(async () => option("common.labels")?.click());
       expect(update).toHaveBeenCalledWith("labels");
       // once changed, the grouping of the domain turned off is no longer offered
-      await act(async () => renderer.render(render("labels", update)));
+      await draw(render("labels", update), tab.app);
       expect(option(title)).toBeUndefined();
       expect(option("common.labels")?.getAttribute("aria-pressed")).toBe("true");
     }
@@ -169,7 +158,7 @@ describe.each(own)("the $panel", ({ route, saved, title, render }) => {
     expect(shown.filter((name) => name.startsWith(title))).toEqual([`${title} (checked)`]);
     await act(async () => option("common.labels")?.click());
     expect(update).toHaveBeenCalledWith("labels");
-    await act(async () => renderer.render(render("labels", update)));
+    await draw(render("labels", update), tab.app);
     expect(option(title)).toBeUndefined();
     expect(option("common.labels")?.getAttribute("aria-pressed")).toBe("true");
   });

@@ -11,13 +11,11 @@
 // kept (fake-toast). Each test ends with no console error: the form logs none, its failures said by toasts.
 
 import { act, useState, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
+import { draw, press, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -46,15 +44,6 @@ const state: CreateModal = vi.hoisted(
     }) as unknown as CreateModal
 );
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake-create" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return state.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
   useNavigate: () => state.navigate,
@@ -102,9 +91,6 @@ const project = projectOf("A", ws.id);
 export const selectedAddress = (id: string) =>
   `/${ws.slug}/projects/${project.id}/intake?currentTab=open&inboxIssueId=${id}`;
 
-let host: HTMLDivElement;
-let root: Root;
-
 /** The intake page's header: its "Add work item" button and the modal it opens; handleModalClose closes it. */
 function Header() {
   const [open, setOpen] = useState(false);
@@ -132,41 +118,26 @@ export function useCreateModalFixture() {
   beforeEach(async () => {
     errors = vi.spyOn(console, "error");
     vi.useFakeTimers();
-    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.assign(state, { editorLoaded: true, realProperties: false });
     state.navigate.mockReset();
     state.close.mockReset();
-    toasts.length = 0;
     const nerve = new FakeNerve();
     const app = new RootStore(nerve.client());
     Object.assign(state, { app, nerve });
     await loadWorkspaces(nerve, app.workspaceRoot, [ws]);
     await loadProjects(nerve, app.projectRoot.project, ws, [project]);
     nerve.calls.length = 0;
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
   });
   afterEach(async () => {
     try {
-      await act(async () => root.unmount());
+      await takeDown();
     } finally {
-      // what a failed test left in the document, a dialog's portal, is no later test's
-      document.body.replaceChildren();
       createModal.app.dispose();
       const logged = errors.mock.calls.map((call) => String(call[0]));
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-      vi.useRealTimers();
       expect(logged).toEqual([]);
     }
   });
 }
-
-/** Moves the fake time on, so that what the page does next is done: a dialog's transition among it. */
-export const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 
 /** The open dialogs, outermost first. */
 export const dialogs = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')];
@@ -174,12 +145,6 @@ export const dialogs = () => [...document.querySelectorAll<HTMLElement>('[role="
 /** A dialog's name: the text of what names it (aria-labelledby). */
 export const nameOf = (dialog: HTMLElement) =>
   document.getElementById(dialog.getAttribute("aria-labelledby") ?? "")?.textContent ?? null;
-
-/** The button within scope whose text or label is name. */
-export const button = (name: string, scope: ParentNode = document) =>
-  [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
-    (item) => item.textContent?.trim() === name || item.getAttribute("aria-label") === name
-  );
 
 /** The description's field, and an image in it whose file is still on its way. */
 export const description = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="description"]')!;
@@ -190,45 +155,13 @@ export const nameField = () => document.querySelector<HTMLInputElement>("input[n
 
 /** Opens the modal from the header's button, which has the focus. */
 export async function openModal() {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={createModal.app}>
-        <Header />
-      </StoreContext.Provider>
-    )
-  );
-  await act(async () => button("add_work_item")!.focus());
-  await click("add_work_item");
+  await draw(<Header />, createModal.app);
+  await press("add_work_item");
   expect(dialogs()).toHaveLength(1);
 }
 
 /** Takes the page down while the modal is open: Back or Forward leaves the intake page. */
-export const leavePage = () => act(async () => root.render(<></>));
-
-/** Presses the button within scope named name. */
-export async function click(name: string, scope?: ParentNode) {
-  await act(async () => button(name, scope)!.click());
-  await settled();
-}
-
-/** Types value into a field, as its whole value. */
-export async function type(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  await act(async () => {
-    const proto = field.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-/** Presses Escape where the focus is (or on target); composing, as an input method's composition ends. */
-export async function escape(target = document.activeElement as HTMLElement, composing = false) {
-  await act(async () =>
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", isComposing: composing, bubbles: true, cancelable: true })
-    )
-  );
-  await settled();
-}
+export const leavePage = () => takeDown();
 
 /** Presses the pointer on the outer dialog's backdrop: down, then up (Headless UI's click outside). */
 export async function pressBackdrop() {
@@ -237,13 +170,13 @@ export async function pressBackdrop() {
     backdrop.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
     backdrop.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, cancelable: true }));
   });
-  await settled();
+  await settle();
 }
 
 /** Submits the form as its button does (requestSubmit: the browser's own validation first). */
 export async function submit() {
   await act(async () => nameField().form!.requestSubmit());
-  await settled();
+  await settle();
 }
 
 /** The submissions nerve has been sent. */
@@ -258,5 +191,5 @@ export async function submission(): Promise<Call> {
 /** nerve answers call with response, and the form follows it. */
 export async function answer(call: Call, response: Response) {
   await act(async () => call.answer(response));
-  await settled();
+  await settle();
 }

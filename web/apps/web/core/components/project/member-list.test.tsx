@@ -36,7 +36,6 @@ vi.mock("./dropdowns/filters/member-list", () => ({ MemberListFiltersDropdown: (
 vi.mock("./members-table", () => ({ ProjectMembersTable: () => null }));
 vi.mock("./add-project-members-modal", () => ({ AddProjectMembersModal: () => null }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /**
  * Signs the caller in as nerve lists acme and web to him, his role in each (null: he sees web, no member of it), opens

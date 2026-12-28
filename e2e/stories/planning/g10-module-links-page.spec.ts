@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
 import { expectModuleLinks, moduleLinkMoments } from "../../fixtures/assert/planning";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { startLinkPage } from "../../fixtures/link-page";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { modulePagesWorld, modulePath } from "../../fixtures/module-pages";
 import {
   createModule,
@@ -13,8 +13,10 @@ import {
   moduleCalls,
   moduleLinkCrawls,
 } from "../../fixtures/modules";
-import { sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G10's page version (M6 P6a spec 2.8, R10, R11): a module's links in its sidebar, on its page, by its member in his
 // browser, by Web's guest, and once the module is archived. The page a link leads to is the story's own, on this
@@ -29,7 +31,13 @@ function linkedAddresses(page: Page): Promise<string[]> {
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
 }
 
-test("G10 (page): on Docs's page, its member's sidebar lists its Notes link; an address left empty is said under it and sent nowhere; his link of a bare address and an empty title waits for nerve, is listed first and shows its address until nerve has read its page, then that page's title and its icon kept inline, the browser asking nothing of the page itself; the same address again is refused, the dialog keeping it and saying why; its title changed shows instead, the page not read anew; Notes deleted goes once nerve has deleted it; Web's guest sees the links and copies one, and may add, change or delete none; once Docs is archived, its member may neither", async ({
+// On Docs's page, its member's sidebar lists its Notes link; an address left empty is said under it and sent nowhere;
+// his link of a bare address and an empty title waits for nerve, is listed first and shows its address until nerve has
+// read its page, then that page's title and its icon kept inline, the browser asking nothing of the page itself; the
+// same address again is refused, the dialog keeping it and saying why; its title changed shows instead, the page not
+// read anew; Notes deleted goes once nerve has deleted it; Web's guest sees the links and copies one, and may add,
+// change or delete none; once Docs is archived, its member may neither.
+test("G10 (page): mem adds, changes and deletes a module's links in its sidebar", async ({
   api,
   baseURL,
   browser,
@@ -104,7 +112,7 @@ test("G10 (page): on Docs's page, its member's sidebar lists its Notes link; an 
     expect(await announced(refusal)).toBe(true);
     expect(await closedWithin(page)).toBe(false);
     await expect(url).toHaveValue(source.url);
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cancelButton(dialog).click();
     expect(await closedWithin(page)).toBe(true);
 
     // Its title changed to Guide by its dialog, which holds its address: Guide shows instead, and nerve does not read

@@ -1,9 +1,4 @@
-import type {
-  CyclePreferences,
-  CyclePreferencesUpdate,
-  IssueListDisplayFilters,
-  ModulePreferencesUpdate,
-} from "@nerve/api-client";
+import type { CyclePreferencesUpdate, IssueListDisplayFilters, ModulePreferencesUpdate } from "@nerve/api-client";
 
 import {
   addProjectMembers,
@@ -14,11 +9,13 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { pageSettingsRows, type PageSettingsRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, cyclePreferencesChanged, cyclePreferencesRead } from "../../fixtures/cycles";
 import { validationFailed } from "../../fixtures/issue-planning";
 import { createModule, moduleCalls, modulePreferencesChanged, modulePreferencesRead } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
+import { displayDefaults } from "../../fixtures/views";
 
 // G15, each account's display settings on a cycle's and a module's page (M6 design G15, M6 P3b spec 2.3, 2.4, 2.5,
 // R6, R8, A5), through the API and in the database; the pages come with P5 and P6. Each caller reads and changes his own
@@ -53,42 +50,17 @@ interface SettingsPage {
   notFound: string;
 }
 
-/** The display settings on a page of a caller who has stored none (M6 P3b spec 2.1, 2.4). */
-const defaults = {
-  filters: {},
-  display_filters: {
-    layout: "list",
-    group_by: null,
-    sub_group_by: null,
-    order_by: "-created_at",
-    sub_issue: true,
-    show_empty_groups: true,
-    calendar: { layout: "month", show_weekends: false },
-  },
-  display_properties: {
-    assignee: true,
-    start_date: true,
-    due_date: true,
-    labels: true,
-    key: true,
-    priority: true,
-    state: true,
-    sub_issue_count: true,
-    link: true,
-    attachment_count: true,
-    created_on: true,
-    updated_on: true,
-    cycle: true,
-    modules: true,
-  },
-} satisfies CyclePreferences;
-
 /** The answer of a read or a change of the display settings on a page that are preferences. */
 function answered(preferences: unknown) {
   return { status: 200, preferences };
 }
 
-test("G15 (API): mem's display settings on Sprint's and Launch's pages are the defaults, alike to either of his tokens, a read writing no row; his first change stores the defaults and it, a second replaces only the field it gives; the page's own filter key is refused by the body's shape and words no list has at their fields, his row as it was; Web's guest has his own row beside mem's; the admin deletes Sprint and Launch, and their rows are deleted with them, at that moment, by him", async ({
+// Mem's display settings on Sprint's and Launch's pages are the defaults, alike to either of his tokens, a read
+// writing no row; his first change stores the defaults and it, a second replaces only the field it gives; the page's
+// own filter key is refused by the body's shape and words no list has at their fields, his row as it was; Web's guest
+// has his own row beside mem's; the admin deletes Sprint and Launch, and their rows are deleted with them, at that
+// moment, by him.
+test("G15 (API): a caller's display settings of a cycle's and a module's page are his own, and default until saved", async ({
   api,
   db,
 }, testInfo) => {
@@ -139,21 +111,20 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
     },
   ];
   const kept = new Map<string, PageSettingsRow[]>();
-  await pages.reduce(async (before, page) => {
-    await before;
+  for (const page of pages) {
     const rows = () => pageSettingsRows(db, page.table, page.id);
 
     // The defaults, to either of mem's tokens; reading them writes no row.
     expect(
       [await page.read(browser), await page.read(mem.token)],
       `${page.name}'s settings as mem reads them with the token of his sign-in and his personal access token`
-    ).toEqual([answered(defaults), answered(defaults)]);
+    ).toEqual([answered(displayDefaults), answered(displayDefaults)]);
     expect(await rows(), `${page.name}'s rows after mem's reads`).toEqual([]);
 
     // mem's first change, his filters: stored with the defaults, his row made and written at that moment, by him.
     // A filter of each kind, an empty one kept, and the other page's key.
     const filters = { priority: ["high"], label_id: [], assignee_id: ["me"], ...page.other };
-    const first = { ...defaults, filters };
+    const first = { ...displayDefaults, filters };
     expect(await page.change(browser, { filters }), `mem's first change on ${page.name}'s page`).toEqual(
       answered(first)
     );
@@ -164,7 +135,7 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
     ]);
 
     // His second change, his display properties: the filters stay; his row written again, at a later moment.
-    const properties = { ...defaults.display_properties, cycle: false, labels: false };
+    const properties = { ...displayDefaults.display_properties, cycle: false, labels: false };
     const second = { ...first, display_properties: properties };
     expect(
       await page.change(mem.token, { display_properties: properties }),
@@ -182,7 +153,7 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
 
     // Refused, his row as it was: the page's own key, by the body's shape, with a filter it allows; words no list has,
     // each at its field.
-    const display: IssueListDisplayFilters = { ...defaults.display_filters, group_by: "project_id" };
+    const display: IssueListDisplayFilters = { ...displayDefaults.display_filters, group_by: "project_id" };
     expect(
       [
         await page.change(browser, { filters: { ...page.own, priority: ["low"] } }),
@@ -199,18 +170,24 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
     ]);
 
     // Web's guest, who sees only his own work items there: the defaults, then his own row beside mem's.
-    const kanban: IssueListDisplayFilters = { ...defaults.display_filters, layout: "kanban", group_by: "state_id" };
-    expect(await page.read(guest.token), `${page.name}'s settings as the guest reads them`).toEqual(answered(defaults));
+    const kanban: IssueListDisplayFilters = {
+      ...displayDefaults.display_filters,
+      layout: "kanban",
+      group_by: "state_id",
+    };
+    expect(await page.read(guest.token), `${page.name}'s settings as the guest reads them`).toEqual(
+      answered(displayDefaults)
+    );
     expect(
       await page.change(guest.token, { display_filters: kanban }),
       `the guest's first change on ${page.name}'s page`
-    ).toEqual(answered({ ...defaults, display_filters: kanban }));
+    ).toEqual(answered({ ...displayDefaults, display_filters: kanban }));
     const [guests] = await rows();
     if (!guests) throw new Error(`${page.name}: the guest's change wrote no row`);
     expect(await rows(), `${page.name}'s rows after the guest's change`).toEqual([
       {
         user: guest.email,
-        ...defaults,
+        ...displayDefaults,
         display_filters: kanban,
         by: guest.email,
         created: guests.created,
@@ -223,12 +200,11 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
       answered(second)
     );
     kept.set(page.name, await rows());
-  }, Promise.resolve());
+  }
 
   // The admin deletes Sprint and Launch: each one's rows deleted with it, at its deletion's moment, by him; the page
   // of a deleted one is not found.
-  await pages.reduce(async (before, page) => {
-    await before;
+  for (const page of pages) {
     expect(await page.remove(), `the admin deletes ${page.name}`).toEqual({ status: 204 });
     const [deletion] = await db.query<{ at: string | null }>(
       `SELECT deleted_at::text AS at FROM ${page.targets} WHERE id = $1`,
@@ -254,5 +230,5 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
       { status: 404, code: page.notFound },
       { status: 404, code: page.notFound },
     ]);
-  }, Promise.resolve());
+  }
 });

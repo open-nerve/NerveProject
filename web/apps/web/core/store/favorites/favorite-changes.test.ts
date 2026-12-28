@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, problemCode } from "@/lib/api-error";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -42,9 +42,6 @@ const notFound = () => problem(404, "navigation.favorite_not_found");
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A tab whose store holds acme's favorites; nerve has been asked that alone. */

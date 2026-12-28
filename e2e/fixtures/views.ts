@@ -45,13 +45,11 @@ export async function createWorkspaceView(api: Api, token: string, slug: string,
 }
 
 /**
- * What a new view has of what its creation leaves out (ViewCreate; M7 P3b spec 2.4): no description, icon or filter;
- * the list's display defaults, the list layout without grouping, the newest first, sub-issues and empty groups shown,
- * the calendar by month without weekends; and every property shown.
+ * The display settings of a list no one has set, a project's, a cycle's, a module's or a new view's: no filter; the list
+ * layout without grouping, the newest first, sub-issues and empty groups shown, the calendar by month without weekends;
+ * and every property shown.
  */
-export const viewDefaults = {
-  description: "",
-  logo_props: {},
+export const displayDefaults = {
   filters: {},
   display_filters: {
     layout: "list",
@@ -78,7 +76,13 @@ export const viewDefaults = {
     cycle: true,
     modules: true,
   },
-} satisfies Pick<View, "description" | "logo_props" | "filters" | "display_filters" | "display_properties">;
+} satisfies Pick<View, "filters" | "display_filters" | "display_properties">;
+
+/**
+ * What a new view has of what its creation leaves out (ViewCreate; M7 P3b spec 2.4): no description nor icon, and the
+ * list's display settings.
+ */
+export const viewDefaults = { description: "", logo_props: {}, ...displayDefaults };
 
 /**
  * The calls on views whose answer a story compares, each by the caller of token: its status and the view or the views

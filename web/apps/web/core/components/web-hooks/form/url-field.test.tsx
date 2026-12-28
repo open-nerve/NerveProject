@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Controller, useForm } from "react-hook-form";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -16,26 +16,12 @@ import { WebhookUrlField, useWebhookRefusal, useWebhookUrlRule } from "./url-fie
 // refusals under it (useWebhookRefusal), the field refused taking the focus; nerve settles what it sends when the test
 // says.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const send = vi.fn();
 let sent: HeldChange<void>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  toasts.length = 0;
   sent = heldChange<void>();
   send.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 /** A form of a webhook with the URL field alone, as a dialog holds it. */
@@ -72,7 +58,6 @@ function Form() {
   );
 }
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const input = () => host.querySelector("input")!;
 const form = () => host.querySelector("form")!;
 const elsewhere = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
@@ -83,15 +68,10 @@ const invalid = () => input().getAttribute("aria-invalid") === "true";
 /** How often the page says message. */
 const said = (message: string) => (host.textContent ?? "").split(message).length - 1;
 async function opened() {
-  await act(async () => root.render(<Form />));
+  await draw(<Form />);
   await settle();
 }
-async function fill(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const fill = (value: string) => type(input(), value);
 /** Enter in the field: the form's submission, which checks the browser's constraints of its fields first. */
 async function enter() {
   await act(async () => form().requestSubmit());

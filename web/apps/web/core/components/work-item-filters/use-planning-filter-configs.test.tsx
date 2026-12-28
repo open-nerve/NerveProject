@@ -8,7 +8,6 @@
 // filters reading none of their own.
 import { act } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,6 +20,7 @@ import {
   type TWorkItemFilterExpression,
   type TWorkItemFilterProperty,
 } from "@nerve/types";
+import { click, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/base";
 import { answered, json } from "@/lib/auth/fake-nerve";
@@ -28,24 +28,12 @@ import { until } from "@/lib/auth/fake-time";
 import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { StoreContext } from "@/hooks/store/store-context";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/fake-projects";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "planning-filters" } },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "planning-filters" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 class NoObserver {
@@ -54,28 +42,16 @@ class NoObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 let changes: TWorkItemFilterExpression[];
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("ResizeObserver", NoObserver);
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  bound.app = tab.app;
   changes = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ARCHIVED = "2026-10-20T09:00:00Z";
@@ -123,37 +99,34 @@ async function render(
   expression: TWorkItemFilterExpression = {},
   { update = (value: TWorkItemFilterExpression) => void changes.push(value), beside = null as ReactNode } = {}
 ) {
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          {beside}
-          <WorkItemFiltersHOC
-            entityId="A"
-            entityType={EIssuesStoreType.PROJECT}
-            workspaceSlug="ws"
-            projectId="A"
-            memberIds={[]}
-            stateIds={[]}
-            labelIds={[]}
-            filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE[page]!.filters}
-            initialWorkItemFilters={{
-              richFilters: expression,
-              displayFilters: undefined,
-              displayProperties: undefined,
-              kanbanFilters: undefined,
-            }}
-            updateFilters={update}
-          >
-            {({ filter }) => filter && <Chips filter={filter} />}
-          </WorkItemFiltersHOC>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        {beside}
+        <WorkItemFiltersHOC
+          entityId="A"
+          entityType={EIssuesStoreType.PROJECT}
+          workspaceSlug="ws"
+          projectId="A"
+          memberIds={[]}
+          stateIds={[]}
+          labelIds={[]}
+          filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE[page]!.filters}
+          initialWorkItemFilters={{
+            richFilters: expression,
+            displayFilters: undefined,
+            displayProperties: undefined,
+            kanbanFilters: undefined,
+          }}
+          updateFilters={update}
+        >
+          {({ filter }) => filter && <Chips filter={filter} />}
+        </WorkItemFiltersHOC>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   return tab.app.workItemFilters.getFilter(EIssuesStoreType.PROJECT, "A")!;
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 /** What "add filter" lists. */
 const offered = (filter: IWorkItemFilterInstance) =>
   filter.configManager.allAvailableConfigs.map((config) => config.id).toSorted();
@@ -165,8 +138,7 @@ async function options(filter: IWorkItemFilterInstance, property: TWorkItemFilte
 /** The project's reads of a domain's list so far, by their query: {} for its list, archived=true for its archive. */
 const reads = (path: string) =>
   tab.nerve.calls.filter((call) => call.method === "GET" && call.path === path).map((call) => call.query);
-const remove = () =>
-  act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]')!.click());
+const remove = () => click(host.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]'));
 
 it("offers the project's cycles that are not archived, ended ones too, and its modules, each after None", async () => {
   const { sprint, next, ended, alpha, beta } = await directory();

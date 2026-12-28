@@ -3,19 +3,26 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// A stand-in for @nerve/propel/toast, for the tests of the pages that show a toast: a test file mocks that module with
-// this one, vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast")), and reads in `toasts` what the page
-// showed.
+// A stand-in for @nerve/propel/toast in every test (fake-environment.ts), which reads in `toasts` what the page said.
+// fake-toast.test.tsx holds it against the real one: they differ in one thing, that this one keeps what is said again
+// at once, which the real one shows once.
 
 /** A toast as a page shows it. */
 type Toast = { type: string; title: string; message?: string };
 
-/** Every toast shown so far and not dismissed by the page, in order; a test empties it before each case. */
+/** Every toast shown so far and not dismissed by the page, in order: none as a test starts. */
 export const toasts: Toast[] = [];
 const ids = new WeakMap<Toast, string>();
 let count = 0;
 
-export const TOAST_TYPE = { SUCCESS: "success", ERROR: "error", WARNING: "warning", LOADING: "loading" };
+export const TOAST_TYPE = {
+  SUCCESS: "success",
+  ERROR: "error",
+  INFO: "info",
+  WARNING: "warning",
+  LOADING: "loading",
+  LOADING_TOAST: "loading-toast",
+};
 
 export function setToast(toast: Toast): string {
   const id = `toast-${++count}`;

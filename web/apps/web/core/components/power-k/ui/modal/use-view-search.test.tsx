@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, View } from "@nerve/api-client";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProject, stateOf } from "@/store/project/fake-projects";
 import { viewOf } from "@/store/views/fake-views";
 import { PowerKModalSearchMenu } from "./search-menu";
@@ -27,38 +28,29 @@ const ui = vi.hoisted(() => ({
   close: vi.fn(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "search" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "search" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => ui.navigate }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>, config: SWRConfiguration;
 let projects: Project[];
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 const context = (): TPowerKContext => contextOf({ params: ui.params, navigate: ui.navigate, closePalette: ui.close });
 const render = (searchTerm: string, isWorkspaceLevel = false, beside?: ReactNode) =>
-  act(async () => {
-    root.render(
-      <SWRConfig value={config}>
-        {beside}
-        <Command shouldFilter={false}>
-          <Command.List>
-            <PowerKModalSearchMenu
-              isOpen={ui.open}
-              context={context()}
-              isWorkspaceLevel={isWorkspaceLevel}
-              searchTerm={searchTerm}
-              updateSearchTerm={() => {}}
-            />
-          </Command.List>
-        </Command>
-      </SWRConfig>
-    );
-  });
-const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  draw(
+    <SWRConfig value={config}>
+      {beside}
+      <Command shouldFilter={false}>
+        <Command.List>
+          <PowerKModalSearchMenu
+            isOpen={ui.open}
+            context={context()}
+            isWorkspaceLevel={isWorkspaceLevel}
+            searchTerm={searchTerm}
+            updateSearchTerm={() => {}}
+          />
+        </Command.List>
+      </Command>
+    </SWRConfig>,
+    tab.app
+  );
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
 /** nerve's reads of the project's views so far. */
 const viewReads = () => tab.nerve.calls.filter((call) => call.path === "/api/v0/projects/A/views");
@@ -74,7 +66,7 @@ const noResults = () => host.textContent!.includes("power_k.search_menu.no_resul
 const searched = async (term: string, isWorkspaceLevel = false) => {
   const asked = searches().length;
   await render(term, isWorkspaceLevel);
-  await tick(500);
+  await settle(500);
   // nerve answers the search of work items, which asks it only of a project the caller has a role in
   if (searches().length > asked) await answer();
 };
@@ -100,15 +92,6 @@ async function becomes(fields: Partial<Project>) {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling; real cmdk keyboard/scroll behavior is verified in I18 pages.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   ui.open = true;
@@ -124,19 +107,13 @@ beforeEach(async () => {
     } else if (/workspaces\/[^/]+\/projects$/.test(call.path)) call.answer(json(200, { data: projects }));
   };
   config = { provider: () => new Map(), dedupingInterval: 0 };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   // oxlint-disable-next-line no-extend-native -- restore the exact pre-test descriptor after the jsdom-only capability stub.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it("projectScopeNamesTheViewsTheStoreHolds, filtered here by name in any case, in nerve's order, reading none", async () => {
@@ -156,7 +133,7 @@ it("projectScopeNamesTheViewsTheStoreHolds, filtered here by name in any case, i
 
 it("readsTheListTheStoreLacksByTheListPagesKey: nerve is asked once beside the list's read, and not again once held", async () => {
   await render("bugs", false, <ListPageRead />);
-  await tick(500);
+  await settle(500);
   expect(viewReads()).toHaveLength(1);
   await answer();
   expect(noResults()).toBe(true);
@@ -166,10 +143,10 @@ it("readsTheListTheStoreLacksByTheListPagesKey: nerve is asked once beside the l
   // the palette closed and opened again, long after: the store holds the list, nerve is not asked again
   ui.open = false;
   await render("bugs");
-  await tick(5000);
+  await settle(5000);
   ui.open = true;
   await render("bugs");
-  await tick(500);
+  await settle(500);
   await answer();
   expect(viewReads()).toHaveLength(1);
   expect(options()).toEqual(["A Bugs"]);
@@ -215,7 +192,7 @@ it.each([
 
 it("a list not answered or refused names no view and holds up no other result", async () => {
   await render("a");
-  await tick(500);
+  await settle(500);
   await answer([{ ...issueOf("i1"), name: "Alpha notes", sequence_id: 7 }]);
   expect(viewReads()).toHaveLength(1);
   expect(options()).toEqual(["A-7Alpha notes", "A"]);

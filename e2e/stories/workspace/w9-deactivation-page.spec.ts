@@ -1,17 +1,23 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { accountStateOf } from "../../fixtures/assert/identity";
 import { expectMembership } from "../../fixtures/assert/workspace";
 import { signInPath } from "../../fixtures/auth-pages";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // W9, a deactivation ends every membership of the account (M3 design 2, 3.9; M2 handoff 6): the page version, from the
 // general page's dialog. The API version, with the command, is in w9-deactivation.spec.ts; the two call
 // expectMembership from two files (M8 P6 spec §2.6, R7).
 
-test("W9 (page): the only admin of a workspace with another member deactivates from the general page: the dialog says to make another admin first, and nothing changes; once there is another, the deactivation ends his membership and the page is back at sign-in", async ({
+// The only admin of a workspace with another member deactivates from the general page: the dialog says to make another
+// admin first, and nothing changes; once there is another, the deactivation ends his membership and the page is back
+// at sign-in.
+test("W9 (page): the only admin of a workspace cannot deactivate, and can once there is another", async ({
   api,
   db,
   signedInPage,
@@ -52,7 +58,7 @@ test("W9 (page): the only admin of a workspace with another member deactivates f
   expect(await accountStateOf(db, email)).toEqual(before);
   await expectMembership(db, slug, email, { role: 20, is_active: true });
   // Cancelled and opened again, the dialog no longer says it.
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(dialog).click();
   await page.getByRole("button", { name: "Deactivate account" }).click();
   await expect(dialog.getByRole("button", { name: "Confirm" })).toBeVisible();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
@@ -60,7 +66,7 @@ test("W9 (page): the only admin of a workspace with another member deactivates f
   // He makes the member an admin: the deactivation goes through, his membership ends, and the page is at sign-in.
   await changeRole(api, tokens.access_token, slug, await accountId(api, member.access_token), 20);
   expect((await confirmed()).status()).toBe(204);
-  await expect(page).toHaveURL(signInPath("/settings/profile/general"));
+  await expectArrival(page, signInPath("/settings/profile/general"));
   await expect(page.getByText("Your account is deactivated.")).toBeVisible();
   await expectMembership(db, slug, email, { role: 20, is_active: false });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([

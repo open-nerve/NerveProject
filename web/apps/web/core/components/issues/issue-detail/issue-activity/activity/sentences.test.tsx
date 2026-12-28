@@ -7,6 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saidIn } from "@/lib/fake-languages";
 import { IssueActivityItem } from "./activity-list";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // What a work item's activity says of each change nerve writes, a whole sentence in each of the page's languages: who
 // did it, what, and how long ago; and the pages it links to.
 
@@ -16,7 +19,6 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({
 }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({ getLabelById: () => ({ color: "#00ff00" }) }) }));
 vi.mock("@/hooks/use-actor-name", () => ({ useActorName: () => ({ name: "Alice", member: true }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12), toFake: ["Date"] });

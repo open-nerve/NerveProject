@@ -4,11 +4,12 @@ import { gzipSync } from "node:zlib";
 
 import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
+import { addressIs } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor, recordOf } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
-import { tabKey } from "../../fixtures/cycle-pages";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { tabKey } from "../../fixtures/keys";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K11, the public API document (M8 design §2 K11, §3.9; M8 P3b spec §2.10). K11 (API): nerve gives anyone, without a
@@ -61,9 +62,10 @@ const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex
 // actions, screenshots and network, without the snapshots.
 test.use({ trace: { mode: "retain-on-failure", snapshots: false } });
 
-test("K11 (API): anyone, without a token, gets the API document: the repository's openapi.json byte for byte, uncompressed, its ETag the SHA-256 of those bytes, the same each time, to be revalidated (no-cache); an If-None-Match of it answers 304 without a body", async ({
-  request,
-}) => {
+// Anyone, without a token, gets the API document: the repository's openapi.json byte for byte, uncompressed, its ETag
+// the SHA-256 of those bytes, the same each time, to be revalidated (no-cache); an If-None-Match of it answers 304
+// without a body.
+test("K11 (API): anyone, without a token, gets the API document", async ({ request }) => {
   const answer = await request.get("/api/v0/openapi.json");
   expect(answer.status()).toBe(200);
   const headers = answer.headers();
@@ -223,7 +225,11 @@ const heading = (page: Page, section: string, name: string) => page.locator(sect
 const drawn = (page: Page) => heading(page, "#get-instance", "Describe this instance");
 
 // Each property is a soft assertion, so that a run names every one that fails, not only the first.
-test("K11 (page): /api-docs shows every operation and webhooks: item, issue.updated's payload and the keyboard's way to them, under webui's CSP with no violation, nothing sent elsewhere, nor after the page is left in the engines that report it, no try it, nothing kept, its chunks within 600 KiB; signed in, the help menu opens it in a new tab whose request for the document carries no token, the sign-in unchanged", async ({
+// /api-docs shows every operation and webhooks: item, issue.updated's payload and the keyboard's way to them, under
+// webui's CSP with no violation, nothing sent elsewhere, nor after the page is left in the engines that report it, no
+// try it, nothing kept, its chunks within 600 KiB; signed in, the help menu opens it in a new tab whose request for
+// the document carries no token, the sign-in unchanged.
+test("K11 (page): /api-docs shows every operation and webhook, under the CSP and by the keyboard, and sends nothing elsewhere", async ({
   api,
   browser,
   browserName,
@@ -240,155 +246,190 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   // send elsewhere (M8 P3b spec §2.10).
   const port = new URL(webhookReceiver.url("/")).port;
 
-  // ① Signed out. The baseline: what the sign-in page keeps and loads, in a new signed-out context of this engine.
-  const baseContext = await browser.newContext({ baseURL: nerve.baseURL });
-  const baseSent = requestsOf(baseContext);
-  const signIn = await baseContext.newPage();
-  await signIn.goto("/");
-  await expect(signIn.getByLabel("Email", { exact: true })).toBeVisible();
-  await signIn.waitForLoadState("networkidle");
-  const baseStorage = await storageOf(signIn);
-  const baseAssets = assetsOf(baseSent, origin);
-  await baseContext.close();
+  const { baseStorage, baseAssets, context, sent, docs, watch } = await test.step("① Signed out", async () => {
+    // The baseline: what the sign-in page keeps and loads, in a new signed-out context of this engine.
+    const baseContext = await browser.newContext({ baseURL: nerve.baseURL });
+    const baseSent = requestsOf(baseContext);
+    const signIn = await baseContext.newPage();
+    await signIn.goto("/");
+    await expect(signIn.getByLabel("Email", { exact: true })).toBeVisible();
+    await signIn.waitForLoadState("networkidle");
+    const baseStorage = await storageOf(signIn);
+    const baseAssets = assetsOf(baseSent, origin);
+    await baseContext.close();
+    const context = await browser.newContext({ baseURL: nerve.baseURL });
+    const sent = requestsOf(context);
+    const docs = await context.newPage();
+    const watch = await watchPage(docs);
+    const csp = (await docs.goto(`/api-docs?p3b-probe=${port}`))?.headers()["content-security-policy"] ?? "";
+    expect.soft(csp, "the document's CSP, webui's").toMatch(/^default-src 'self'; script-src 'self'/);
+    expect.soft(csp, "the document's CSP, webui's, with no worker-src").not.toContain("worker-src");
+    await expect.soft(docs, "signed out, the page stays").toHaveURL(addressIs(`${origin}/api-docs?p3b-probe=${port}`));
+    await expect(drawn(docs)).toBeVisible({ timeout: 30_000 });
+    return { baseStorage, baseAssets, context, sent, docs, watch };
+  });
 
-  const context = await browser.newContext({ baseURL: nerve.baseURL });
-  const sent = requestsOf(context);
-  const docs = await context.newPage();
-  const watch = await watchPage(docs);
-  const csp = (await docs.goto(`/api-docs?p3b-probe=${port}`))?.headers()["content-security-policy"] ?? "";
-  expect.soft(csp, "the document's CSP, webui's").toMatch(/^default-src 'self'; script-src 'self'/);
-  expect.soft(csp, "the document's CSP, webui's, with no worker-src").not.toContain("worker-src");
-  await expect.soft(docs, "signed out, the page stays").toHaveURL(`${origin}/api-docs?p3b-probe=${port}`);
-  await expect(drawn(docs)).toBeVisible({ timeout: 30_000 });
+  await test.step("Every operation's path, summary and problem codes, in the page's text at once; every webhooks", async () => {
+    // Item, in the navigation by its name, each once; a few of them seen.
+    const shown = await shownText(docs);
+    const seen = {
+      paths: [...new Set(operations.map(({ route }) => route.toLowerCase()))].filter(
+        (route) => !shown.replaceAll(" ", "").includes(route)
+      ),
+      summaries: operations.map(({ summary }) => summary).filter((summary) => !shown.includes(squash(summary))),
+      codes: [...new Set(operations.flatMap(({ codes }) => codes))].filter((code) => !shown.includes(code)),
+      webhooks: await webhooksListed(docs),
+    };
+    expect
+      .soft(
+        seen,
+        `what the page leaves out of ${operations.length} operations, and the ${webhookNames.length} webhooks its navigation lists`
+      )
+      .toEqual({ paths: [], summaries: [], codes: [], webhooks: webhookNames.toSorted() });
+    await Promise.all(
+      [operations[0]?.summary ?? "", operations.at(-1)?.summary ?? "", "issue.updated"].map((text) =>
+        expect.soft(docs.getByText(text).first(), `${text} shown`).toBeVisible()
+      )
+    );
+  });
 
-  // Every operation's path, summary and problem codes, in the page's text at once; every webhooks: item, in the
-  // navigation by its name, each once; a few of them seen.
-  const shown = await shownText(docs);
-  const seen = {
-    paths: [...new Set(operations.map(({ route }) => route.toLowerCase()))].filter(
-      (route) => !shown.replaceAll(" ", "").includes(route)
-    ),
-    summaries: operations.map(({ summary }) => summary).filter((summary) => !shown.includes(squash(summary))),
-    codes: [...new Set(operations.flatMap(({ codes }) => codes))].filter((code) => !shown.includes(code)),
-    webhooks: await webhooksListed(docs),
-  };
-  expect
-    .soft(
-      seen,
-      `what the page leaves out of ${operations.length} operations, and the ${webhookNames.length} webhooks its navigation lists`
-    )
-    .toEqual({ paths: [], summaries: [], codes: [], webhooks: webhookNames.toSorted() });
-  await Promise.all(
-    [operations[0]?.summary ?? "", operations.at(-1)?.summary ?? "", "issue.updated"].map((text) =>
-      expect.soft(docs.getByText(text).first(), `${text} shown`).toBeVisible()
-    )
-  );
+  await test.step("No try it: no control that sends or authorizes, no field for a token", async () => {
+    // And RapiDoc's switches as the page set them.
+    const controls = docs.getByRole("button", { name: tryIt }).or(docs.getByRole("link", { name: tryIt }));
+    const tokenFields = docs.locator("input[type=password], input[placeholder*=token i], input[placeholder*=bearer i]");
+    expect
+      .soft(
+        { controls: await controls.allInnerTexts(), tokenFields: await tokenFields.count() },
+        "try it, token fields"
+      )
+      .toEqual({ controls: [], tokenFields: 0 });
+    const effective = await docs
+      .locator("rapi-doc")
+      .evaluate((element, names) => names.map((name) => `${name}=${element.getAttribute(name)}`), switches);
+    expect.soft(effective, "RapiDoc's switches, as its element holds them").toEqual(switches.map((s) => `${s}=false`));
+  });
 
-  // No try it: no control that sends or authorizes, no field for a token, and RapiDoc's switches as the page set them.
-  const controls = docs.getByRole("button", { name: tryIt }).or(docs.getByRole("link", { name: tryIt }));
-  const tokenFields = docs.locator("input[type=password], input[placeholder*=token i], input[placeholder*=bearer i]");
-  expect
-    .soft({ controls: await controls.allInnerTexts(), tokenFields: await tokenFields.count() }, "try it, token fields")
-    .toEqual({ controls: [], tokenFields: 0 });
-  const effective = await docs
-    .locator("rapi-doc")
-    .evaluate((element, names) => names.map((name) => `${name}=${element.getAttribute(name)}`), switches);
-  expect.soft(effective, "RapiDoc's switches, as its element holds them").toEqual(switches.map((s) => `${s}=false`));
+  const { operation, webhook } =
+    await test.step("The keyboard alone, from the page's start: to an operation in the navigation, and on to a webhooks", async () => {
+      // Item.
+      const key = tabKey(browserName);
+      const operation = await openByKeyboard(docs, key, /^GET \/api\/v0\/instance$/, drawn(docs));
+      const changed = heading(docs, "#a-work-item-changed", "A work item changed");
+      const webhook = await openByKeyboard(docs, key, /^POST WEBHOOK issue\.updated$/, changed);
+      // issue.updated's payload, one click away
+      const payload = docs.locator("#a-work-item-changed");
+      await payload.getByRole("button", { name: "SCHEMA" }).first().click();
+      await Promise.all(
+        envelope.map((name) =>
+          expect.soft(payload.locator(`.key-label[title="${name}"]`).first(), `issue.updated's ${name}`).toBeVisible()
+        )
+      );
+      return { operation, webhook };
+    });
 
-  // The keyboard alone, from the page's start: to an operation in the navigation, and on to a webhooks: item.
-  const key = tabKey(browserName);
-  const operation = await openByKeyboard(docs, key, /^GET \/api\/v0\/instance$/, drawn(docs));
-  const changed = heading(docs, "#a-work-item-changed", "A work item changed");
-  const webhook = await openByKeyboard(docs, key, /^POST WEBHOOK issue\.updated$/, changed);
-  // issue.updated's payload, one click away
-  const payload = docs.locator("#a-work-item-changed");
-  await payload.getByRole("button", { name: "SCHEMA" }).first().click();
-  await Promise.all(
-    envelope.map((name) =>
-      expect.soft(payload.locator(`.key-label[title="${name}"]`).first(), `issue.updated's ${name}`).toBeVisible()
-    )
-  );
-
-  // What the docs page loaded beyond what the sign-in page loads, as nerve serves it, gzip -9.
   const docsAssets = assetsOf(sent, origin);
-  const extra = await Promise.all(
-    docsAssets
-      .filter((asset) => !baseAssets.includes(asset))
-      .map(async (asset) => {
-        const bytes = await (await request.get(asset)).body();
-        return { asset, bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length };
-      })
-  );
-  const extraGzip = extra.reduce((sum, { gzip }) => sum + gzip, 0);
-  expect.soft(extraGzip, "the docs page's own chunks, gzip -9").toBeLessThanOrEqual(chunkLimit);
-  // The page keeps nothing: what its origin keeps is what the sign-in page leaves.
-  const storage = await storageOf(docs);
-  expect.soft(storage, "what the docs page leaves in the browser").toEqual(baseStorage);
-  expect.soft(watch.cspViolations, "the CSP violations").toEqual([]);
-  expect.soft(requestsElsewhere(docs, watch), "the page's requests to another origin").toEqual([]);
-  expect
-    .soft([watch.apiFailures, watch.oldApiRequests, watch.pageErrors], "failed and old API requests, uncaught errors")
-    .toEqual([[], [], []]);
-  await expectQuietConsole(docs, watch);
+  const { extra, extraGzip } =
+    await test.step("What the docs page loaded beyond what the sign-in page loads, as nerve serves it, gzip -9", async () => {
+      const extra = await Promise.all(
+        docsAssets
+          .filter((asset) => !baseAssets.includes(asset))
+          .map(async (asset) => {
+            const bytes = await (await request.get(asset)).body();
+            return { asset, bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length };
+          })
+      );
+      const extraGzip = extra.reduce((sum, { gzip }) => sum + gzip, 0);
+      expect.soft(extraGzip, "the docs page's own chunks, gzip -9").toBeLessThanOrEqual(chunkLimit);
+      return { extra, extraGzip };
+    });
+  const storage =
+    await test.step("The page keeps nothing: what its origin keeps is what the sign-in page leaves", async () => {
+      const storage = await storageOf(docs);
+      expect.soft(storage, "what the docs page leaves in the browser").toEqual(baseStorage);
+      expect.soft(watch.cspViolations, "the CSP violations").toEqual([]);
+      expect.soft(requestsElsewhere(docs, watch), "the page's requests to another origin").toEqual([]);
+      expect
+        .soft(
+          [watch.apiFailures, watch.oldApiRequests, watch.pageErrors],
+          "failed and old API requests, uncaught errors"
+        )
+        .toEqual([[], [], []]);
+      await expectQuietConsole(docs, watch);
+      return storage;
+    });
 
-  // Past the exit (Firefox and WebKit see what a page sends as it leaves; Chromium does not: a negative wait there).
-  const reported = watch.cspViolations.length;
-  await leave(docs);
-  expect.soft(watch.cspViolations.slice(reported), "the CSP violations reported after leaving").toEqual([]);
-  const signedOutCalls = calls(toApi(sent, origin));
-  expect
-    .soft(signedOutCalls, "the API requests, from opening the page to the window's end: the shell's and the document")
-    .toEqual(["GET /api/v0/instance", "GET /api/v0/openapi.json"]);
-  const others = elsewhere(sent, origin);
-  const counted = (await webhookReceiver.received(0)).length;
-  expect
-    .soft({ elsewhere: others.length, counted }, `the requests to other origins (${others}), the counting server's`)
-    .toEqual({ elsewhere: 0, counted: 0 });
-  await context.close();
+  const { signedOutCalls, others, counted } =
+    await test.step("Past the exit (Firefox and WebKit see what a page sends as it leaves; Chromium does not: a negative wait there)", async () => {
+      const reported = watch.cspViolations.length;
+      await leave(docs);
+      expect.soft(watch.cspViolations.slice(reported), "the CSP violations reported after leaving").toEqual([]);
+      const signedOutCalls = calls(toApi(sent, origin));
+      expect
+        .soft(
+          signedOutCalls,
+          "the API requests, from opening the page to the window's end: the shell's and the document"
+        )
+        .toEqual(["GET /api/v0/instance", "GET /api/v0/openapi.json"]);
+      const others = elsewhere(sent, origin);
+      const counted = (await webhookReceiver.received(0)).length;
+      expect
+        .soft({ elsewhere: others.length, counted }, `the requests to other origins (${others}), the counting server's`)
+        .toEqual({ elsewhere: 0, counted: 0 });
+      await context.close();
+      return { signedOutCalls, others, counted };
+    });
 
-  // ② Signed in: the sidebar's help menu opens the page in a new tab. The shell there refreshes the session once, as in
-  // any new tab of the app (the same sign-in); the page itself fetches the document without the token.
-  const tokens = await registerOnboarded(api, emailFor(testInfo));
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
-  const home = await signedInPage(tokens);
-  const signedIn = requestsOf(home.context());
-  await home.goto(`/${slug}/projects`);
-  await expect(home.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
-  const loginId = (await recordOf(home))?.login_id;
-  expect(loginId, "the sign-in's login_id").toMatch(/^[0-9a-f]{32}$/);
-  await home.getByRole("button", { name: "Help", exact: true }).click();
-  const [tab] = await Promise.all([
-    home.context().waitForEvent("page"),
-    home.getByRole("menuitem", { name: "API documentation", exact: true }).click(),
-  ]);
-  await expect.soft(tab, "the new tab's page").toHaveURL(`${origin}/api-docs`);
-  await expect(drawn(tab)).toBeVisible({ timeout: 30_000 });
-  await leave(tab);
-  // an API request comes from a frame, so from a page: the tab's, or home's
-  const ofTab = toApi(signedIn, origin).filter((sentRequest) => sentRequest.frame().page() === tab);
-  const fetched = ofTab.filter((sentRequest) => new URL(sentRequest.url()).pathname === "/api/v0/openapi.json");
-  expect
-    .soft(
-      fetched.map((r) => ("authorization" in r.headers() ? "Authorization" : "none")),
-      "the document's request"
-    )
-    .toEqual(["none"]);
-  const signedInCalls = calls(ofTab);
-  expect
-    .soft(signedInCalls, "the tab's API requests, to the window's end: the shell's refresh and instance, the document")
-    .toEqual(["GET /api/v0/instance", "GET /api/v0/openapi.json", "POST /api/v0/auth/refresh"]);
-  expect.soft(elsewhere(signedIn, origin), "the requests to other origins, to the window's end").toEqual([]);
-  await tab.close();
-  expect.soft((await recordOf(home))?.login_id, "nerve.auth's login_id once the tab is closed").toBe(loginId);
+  const { signedIn, signedInCalls } =
+    await test.step("② Signed in: the sidebar's help menu opens the page in a new tab", async () => {
+      // The shell there refreshes the session once, as in any new tab of the app (the same sign-in); the page itself
+      // fetches the document without the token.
+      const tokens = await registerOnboarded(api, emailFor(testInfo));
+      const slug = slugFor(testInfo);
+      await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
+      const home = await signedInPage(tokens);
+      const signedIn = requestsOf(home.context());
+      await home.goto(`/${slug}/projects`);
+      await expect(home.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+      const loginId = (await recordOf(home))?.login_id;
+      expect(loginId, "the sign-in's login_id").toMatch(/^[0-9a-f]{32}$/);
+      await home.getByRole("button", { name: "Help", exact: true }).click();
+      const [tab] = await Promise.all([
+        home.context().waitForEvent("page"),
+        home.getByRole("menuitem", { name: "API documentation", exact: true }).click(),
+      ]);
+      await expect.soft(tab, "the new tab's page").toHaveURL(addressIs(`${origin}/api-docs`));
+      await expect(drawn(tab)).toBeVisible({ timeout: 30_000 });
+      await leave(tab);
+      // an API request comes from a frame, so from a page: the tab's, or home's
+      const ofTab = toApi(signedIn, origin).filter((sentRequest) => sentRequest.frame().page() === tab);
+      const fetched = ofTab.filter((sentRequest) => new URL(sentRequest.url()).pathname === "/api/v0/openapi.json");
+      expect
+        .soft(
+          fetched.map((r) => ("authorization" in r.headers() ? "Authorization" : "none")),
+          "the document's request"
+        )
+        .toEqual(["none"]);
+      const signedInCalls = calls(ofTab);
+      expect
+        .soft(
+          signedInCalls,
+          "the tab's API requests, to the window's end: the shell's refresh and instance, the document"
+        )
+        .toEqual(["GET /api/v0/instance", "GET /api/v0/openapi.json", "POST /api/v0/auth/refresh"]);
+      expect.soft(elsewhere(signedIn, origin), "the requests to other origins, to the window's end").toEqual([]);
+      await tab.close();
+      expect.soft((await recordOf(home))?.login_id, "nerve.auth's login_id once the tab is closed").toBe(loginId);
+      return { signedIn, signedInCalls };
+    });
 
-  // what was measured, for the record (the docs page's chunks: M8 P3b spec §2.10)
-  const measured = {
-    engine: browserName,
-    chunks: { base: baseAssets, docs: docsAssets, extra, extraGzip, limit: chunkLimit },
-    keyboard: { operation, webhook },
-    signedOut: { apiCalls: signedOutCalls, elsewhere: others, counted, storage },
-    signedIn: { apiCalls: signedInCalls, elsewhere: elsewhere(signedIn, origin) },
-  };
-  await testInfo.attach("K11 (page)", { contentType: "application/json", body: JSON.stringify(measured, null, 2) });
+  await test.step("what was measured, for the record (the docs page's chunks: M8 P3b spec §2.10)", async () => {
+    const measured = {
+      engine: browserName,
+      chunks: { base: baseAssets, docs: docsAssets, extra, extraGzip, limit: chunkLimit },
+      keyboard: { operation, webhook },
+      signedOut: { apiCalls: signedOutCalls, elsewhere: others, counted, storage },
+      signedIn: { apiCalls: signedInCalls, elsewhere: elsewhere(signedIn, origin) },
+    };
+    await testInfo.attach("K11 (page)", { contentType: "application/json", body: JSON.stringify(measured, null, 2) });
+  });
 });

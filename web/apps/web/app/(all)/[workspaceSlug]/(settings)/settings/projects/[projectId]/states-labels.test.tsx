@@ -81,7 +81,6 @@ vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: ({ actions }: { actions?: { label: string }[] }) =>
     (actions ?? []).map((action) => `[${action.label}]`).join(""),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A route of React Router's stub, whose component gets the route's props as a route module's does. */
 type StubRoute = Parameters<typeof createRoutesStub>[0][number];

@@ -80,12 +80,12 @@ function s3Client(endpoint: string, credentials: Credentials) {
       const left = deadline - Date.now();
       if (left <= 0) throw new Error("S3 data plane did not become ready");
       try {
-        // eslint-disable-next-line no-await-in-loop -- Probe one owned bucket until its bounded readiness deadline.
+        // Probe one owned bucket until its bounded readiness deadline.
         await command(connection, "create-bucket", {}, Math.min(12_000, left));
         break;
       } catch (error) {
         if (abort.signal.aborted || Date.now() >= deadline) throw error;
-        // eslint-disable-next-line no-await-in-loop -- Back off between attempts; never overlap SDK commands.
+        // Back off between attempts; never overlap SDK commands.
         await sleep(100, undefined, { signal: abort.signal });
       }
     }

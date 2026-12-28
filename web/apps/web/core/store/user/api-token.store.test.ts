@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiToken, ApiTokenCreated } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -12,7 +12,7 @@ import { inTurn } from "@/store/fake-queue";
 import { ApiTokenStore } from "@/store/user/api-token.store";
 
 // The personal access tokens of an account (M2 design 7.5), against a fake nerve. That the store sends as the
-// session of its RootStore, and that a new session starts with a store of its own, is store-context.test.ts.
+// session of its RootStore, and that a new session starts with a store of its own, is store-provider.test.ts.
 
 const LIST = "/api/v0/me/api-tokens";
 
@@ -37,9 +37,6 @@ function created(n: number): ApiTokenCreated {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("ApiTokenStore", () => {

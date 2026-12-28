@@ -10,9 +10,10 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import type { View } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { find, press, settle } from "@/lib/fake-dom";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(detail)/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(detail)/[viewId]/page";
-import { Where, settle, where } from "@/components/common/fake-quick-actions";
+import { Where, where } from "@/components/common/fake-quick-actions";
 import { viewPageTab } from "@/components/views/fake-view-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -94,20 +95,13 @@ export async function viewSavingTab(opened: Opened = {}) {
   };
 }
 
-/** The button of the page whose text is text. */
-export const buttonOf = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
 /** The filters row's Update view, as it says itself while it is offered or out. */
 export const updateButton = () =>
-  buttonOf("common.filter_options.update_view") ?? buttonOf("common.filter_options.confirming");
+  find("button", "common.filter_options.update_view") ?? find("button", "common.filter_options.confirming");
 /** The filters row's Add filter: the add filter button outside the header. */
 export const rowAddFilter = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (node) => node.textContent?.includes("common.filter_options.add") && !node.closest("header")
   );
 /** Clicks the filters row's Update view with the focus on it, as a person does with Enter. */
-export const clickUpdate = () =>
-  act(async () => {
-    updateButton()!.focus();
-    updateButton()!.click();
-  });
+export const clickUpdate = () => press(updateButton());

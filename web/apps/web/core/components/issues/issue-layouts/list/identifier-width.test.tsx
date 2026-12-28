@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { issueOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { Group } from "@/lib/issue-list/paged-groups";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { List } from "./default";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueBlockRoot } from "./block-root";
@@ -17,22 +19,12 @@ import type { ListGroup } from "./list-group";
 import { FakeRows } from "../fake-row-capabilities";
 
 const ui = vi.hoisted(() => ({
-  login: "one",
   kind: "PROJECT" as EIssuesStoreType,
   hidden: new Set<string>(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined, userId: undefined as string | undefined },
 }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: ui.login }) }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => ui.kind }));
 vi.mock("../group-columns", async (original) => ({
   ...(await original<typeof import("../group-columns")>()),
@@ -79,12 +71,8 @@ vi.mock("./list-group", () => ({
     ),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  ui.login = "one";
   ui.kind = EIssuesStoreType.PROJECT;
   ui.hidden.clear();
   ui.params = { workspaceSlug: "ws", projectId: "A", userId: undefined };
@@ -103,15 +91,10 @@ beforeEach(async () => {
   ];
   for (const issue of held) tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const groups = (first: string[], second: string[]): Map<string, Group> =>
   new Map(
@@ -157,7 +140,7 @@ const Harness = observer(function Harness({
   );
 });
 const render = async (first: string[], second: string[] = [], showKey = true, view = "assigned") =>
-  act(async () => root.render(<Harness first={first} second={second} showKey={showKey} view={view} />));
+  draw(<Harness first={first} second={second} showKey={showKey} view={view} />, tab.app);
 const widths = (container: ParentNode = host) =>
   [...container.querySelectorAll<HTMLElement>('[style*="min-width"]')].map((node) =>
     Number.parseFloat(node.style.minWidth)
@@ -203,7 +186,7 @@ it("resetsForScopeAndPermissionChanges", async () => {
   await render(["hundred", "nine"]);
   await render(["nine"]);
   expect(widths()).toEqual([49]);
-  ui.login = "next";
+  signedIn("next");
   await render(["nine"]);
   expect(widths()).toEqual([35]);
   await render(["hundred", "nine"]);
@@ -231,29 +214,27 @@ it("doesNotReadProjectsToSizeIdentifiers", async () => {
   expect(widths()).toEqual([]);
 });
 it("independent layouts retain separate widths when the other owner unmounts", async () => {
-  await act(async () =>
-    root.render(
-      <>
-        <div data-owner="old">
-          <Harness first={["hundred"]} />
-        </div>
-        <div data-owner="new">
-          <Harness first={["nine"]} />
-        </div>
-      </>
-    )
+  await draw(
+    <>
+      <div data-owner="old">
+        <Harness first={["hundred"]} />
+      </div>
+      <div data-owner="new">
+        <Harness first={["nine"]} />
+      </div>
+    </>,
+    tab.app
   );
   expect(widths(host.querySelector('[data-owner="old"]')!)).toEqual([49]);
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
-  await act(async () =>
-    root.render(
-      <>
-        <div data-owner="old" />
-        <div data-owner="new">
-          <Harness first={["nine"]} />
-        </div>
-      </>
-    )
+  await draw(
+    <>
+      <div data-owner="old" />
+      <div data-owner="new">
+        <Harness first={["nine"]} />
+      </div>
+    </>,
+    tab.app
   );
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
 });
@@ -292,28 +273,27 @@ it.each([
   expect(widths()).toEqual([35]);
 });
 it("does not invent an identifier when its project directory is absent", async () => {
-  await act(async () =>
-    root.render(<IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />)
+  await draw(
+    <IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />,
+    tab.app
   );
   expect(host.textContent).toBe("");
   expect(tab.nerve.calls).toHaveLength(0);
 });
 it("registers rows again under StrictMode without stale cleanup affecting the active layout", async () => {
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Harness first={["nine", "hundred"]} />
-      </StrictMode>
-    )
+  await draw(
+    <StrictMode>
+      <Harness first={["nine", "hundred"]} />
+    </StrictMode>,
+    tab.app
   );
   expect(widths()).toEqual([49, 49]);
-  ui.login = "next";
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Harness first={["nine"]} />
-      </StrictMode>
-    )
+  signedIn("next");
+  await draw(
+    <StrictMode>
+      <Harness first={["nine"]} />
+    </StrictMode>,
+    tab.app
   );
   expect(widths()).toEqual([35]);
 });

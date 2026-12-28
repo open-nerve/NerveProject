@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -11,6 +10,8 @@ import { toasts } from "@/lib/fake-toast";
 import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { changeHeadState, renderHeadPart } from "./fake-header-menus";
 import { NotificationHeaderOptions } from "./header-options";
+import { signedIn } from "@/lib/auth/fake-tab";
+import { find, settle } from "@/lib/fake-dom";
 
 // The head's buttons of the notifications page (P4 spec 2.6, R7, R9): mark all read marks the unread ones the page's
 // filters select, its body made of them (markAllBody: the all tab's senders only, and only when some are chosen),
@@ -21,45 +22,20 @@ import { NotificationHeaderOptions } from "./header-options";
 // (refresh.test.tsx renders the head over the list with SWR). @nerve/i18n's text is its key, then the values it was
 // given.
 
-const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
+let tab: Awaited<ReturnType<typeof notificationTab>>;
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
-  fixture.session.loginId = "one";
-  fixture.tab = await notificationTab();
+  tab = await notificationTab();
   listResponse.current = { mutate: (answer: Promise<unknown>) => answer };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
-const nerve = () => fixture.tab.nerve;
-const render = () => renderHeadPart(root, <NotificationHeaderOptions />);
-const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
-const markAll = () => button("notification.options.mark_all_as_read");
-const refresh = () => button("notification.options.refresh");
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
+const nerve = () => tab.nerve;
+const render = () => renderHeadPart(<NotificationHeaderOptions />, undefined, tab.app);
+const markAll = () => find("button", "notification.options.mark_all_as_read");
+const refresh = () => find("button", "notification.options.refresh");
 /** The request to path nerve received after the `before` ones it received so far. */
 async function sent(path: string, before = 0): Promise<Call> {
   await act(async () => until(() => nerve().to(path).length > before, path));
@@ -82,7 +58,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     expect(post.body).toEqual({ tab: "all", type: ["assigned", "created"], archived: true, snoozed: false });
     expect(nerve().to(LIST)).toEqual([]);
     post.answer(json(200, { marked: 3 }));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.all_read 3" }]);
     expect((await sent(LIST)).query).toEqual({
       tab: "all",
@@ -104,7 +80,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     const mentions = await sent(MARK_ALL);
     expect(mentions.body).toEqual({ tab: "mentions", archived: false, snoozed: false });
     mentions.answer(json(200, { marked: 0 }));
-    await settled();
+    await settle();
     await changeHeadState((state) => {
       state.setTab("all");
       state.clearTypes();
@@ -120,8 +96,8 @@ describe("NotificationHeaderOptions: mark all read", () => {
     expect(markAll()?.disabled).toBe(true);
     await act(async () => markAll()?.click());
     post.answer(json(200, { marked: 1 }));
-    await settled();
-    await settled();
+    await settle();
+    await settle();
     expect(nerve().to(MARK_ALL)).toHaveLength(1);
     expect(markAll()?.disabled).toBe(false);
   });
@@ -130,7 +106,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     await render();
     await act(async () => markAll()?.click());
     (await sent(MARK_ALL)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     await sent(LIST);
     await sent(COUNT);
@@ -144,9 +120,9 @@ describe("NotificationHeaderOptions: mark all read", () => {
     await render();
     await act(async () => markAll()?.click());
     const post = await sent(MARK_ALL);
-    fixture.session.loginId = "two";
+    signedIn("two");
     post.answer(response());
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });
@@ -163,7 +139,7 @@ describe("NotificationHeaderOptions: refresh", () => {
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).toContain("animate-spin");
     list.answer(json(200, pageOf([])));
     count.answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(refresh()?.disabled).toBe(false);
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).not.toContain("animate-spin");
     expect(toasts).toEqual([]);
@@ -174,14 +150,14 @@ describe("NotificationHeaderOptions: refresh", () => {
     await act(async () => refresh()?.click());
     (await sent(LIST)).answer(problem(503, "server_busy"));
     (await sent(COUNT)).answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     toasts.length = 0;
     await act(async () => refresh()?.click());
     const list = await sent(LIST, 1);
-    fixture.session.loginId = "two";
+    signedIn("two");
     list.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 import { act, StrictMode } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { click } from "@/lib/fake-dom";
 import type { ContentHost } from "@/store/asset/content-view";
 import { StoreContext } from "@/hooks/store/store-context";
 import { until } from "@/lib/auth/fake-time";
@@ -11,11 +11,6 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM } from "@/components/assets/fake-image-picker";
 import { AttachmentPicker } from "@/components/assets/attachments/picker";
 import { useContentUpload, useContentView } from "./use-content-assets";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 const fixture = async () => pickerDOM(await contentAssetTab());
 const saved = vi.fn(async () => {});
@@ -39,28 +34,24 @@ const render = (host: ContentHost | undefined) =>
     )
   );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await fixture();
   saved.mockReset();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("StrictMode and host changes retire the old transfer and only the new host can publish", async () => {
   await render(tab.hosts.draft);
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "draft PUT"));
   await render(tab.hosts.new_comment);
   expect(tab.puts[0]!.signal?.aborted).toBe(true);
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   expect(saved).not.toHaveBeenCalled();
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 2, "comment PUT"));
   await act(async () => tab.puts[1]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => saved.mock.calls.length === 1, "current result"));
@@ -75,7 +66,7 @@ it("a missing canonical owner produces no upload and unmount ends every active c
   expect(tab.nerve.calls).toHaveLength(0);
   await render(tab.hosts.draft);
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "PUT"));
   await render(undefined);
   expect(tab.puts[0]!.signal?.aborted).toBe(true);

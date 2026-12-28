@@ -13,7 +13,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { stateOf } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import {
-  deletedIssue,
   descriptionVersionOf,
   draftOf,
   issueActivityOf,
@@ -23,14 +22,10 @@ import {
   issueOf,
   issuePageOf,
   issueReactionOf,
-  issueStoreTab,
   requestedIssue,
-  wholeView,
 } from "./fake-issues";
+import { deletedIssue, issueStoreTab, wholeView } from "./fake-issue-tab";
 import { IssueListBinding } from "./helpers/issue-list-binding";
-
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const root = () => tab.app.issue;
@@ -82,7 +77,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Everything the detail of x shows, by the accessors its components read. */

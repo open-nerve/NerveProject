@@ -3,8 +3,9 @@ import type { TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { createIssue, issueDeleted, updateIssue } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import {
   createWebhook,
@@ -83,7 +84,9 @@ async function logged(api: Api, token: string, webhookId: string, count: number)
   return rows;
 }
 
-test("K4, K7 (API): the contract's test vector verifies, a changed body, t or a t five minutes off does not; a ping reaches the receiver signed with the secret its creation answered, and its owner's log has its row", async ({
+// The contract's test vector verifies, a changed body, t or a t five minutes off does not; a ping reaches the receiver
+// signed with the secret its creation answered, and its owner's log has its row.
+test("K4, K7 (API): the contract's test vector verifies, and a changed body or time does not", async ({
   api,
   db,
   webhookReceiver,

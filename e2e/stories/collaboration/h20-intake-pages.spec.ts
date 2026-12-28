@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, tabKey } from "../../fixtures/cycle-pages";
+import { addressIs, expectArrival } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { browserDay, zonedDay, zonedMoment } from "../../fixtures/days";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -24,7 +25,6 @@ import {
   type MenuPath,
 } from "../../fixtures/intake-focus";
 import {
-  browserDay,
   descriptionReady,
   expectHeaderOf,
   filterOption,
@@ -42,8 +42,9 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
-import { zonedDay, zonedMoment } from "../../fixtures/notification-pages";
-import { sentHeld } from "../../fixtures/settings-pages";
+import { tabKey } from "../../fixtures/keys";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H20's page version for the intake page's focus as a triage ends (M7 design 2, H20; P5a spec 2.8's R35, 2.12; re-94
@@ -69,7 +70,7 @@ const dialogNamed = (page: Page, name: string) => page.getByRole("dialog", { nam
 /** Presses the Cancel of the modal named name, by the pointer, and resolves with whether it closed (closedWithin). */
 async function closedByCancel(page: Page, name: string): Promise<boolean> {
   const closed = closedWithin(page);
-  await dialogNamed(page, name).getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialogNamed(page, name)).click();
   return closed;
 }
 
@@ -108,10 +109,7 @@ async function sentLocked(
 async function expectLocked(page: Page, name: string, cancel: boolean) {
   expect(await closedByEscape(page)).toBe(false);
   expect(await closedByBackdropClick(page)).toBe(false);
-  if (cancel)
-    expect(await enabledWithin(dialogNamed(page, name).getByRole("button", { name: "Cancel", exact: true }))).toBe(
-      false
-    );
+  if (cancel) expect(await enabledWithin(cancelButton(dialogNamed(page, name)))).toBe(false);
   expect(await focusInDialog(page)).toBe(true);
 }
 
@@ -126,7 +124,11 @@ async function landsOn(page: Page, name: string, target: ReturnType<typeof intak
   await expect(modalDialog(page)).toHaveCount(0);
 }
 
-test("H20 (page): alice marks three work items duplicates of Fix the login, by the picker opened from the header's menu by the keyboard, by the pointer, and from the narrow header's menu: each time it is named, holds the focus and makes the page behind it inert, cancelled the focus back on the menu's button; chosen, nerve's answer held, nothing closes it; once nerve answers, the header says Duplicate and the focus is on the detail, the selection kept", async ({
+// Alice marks three work items duplicates of Fix the login, by the picker opened from the header's menu by the
+// keyboard, by the pointer, and from the narrow header's menu: each time it is named, holds the focus and makes the
+// page behind it inert, cancelled the focus back on the menu's button; chosen, nerve's answer held, nothing closes it;
+// once nerve answers, the header says Duplicate and the focus is on the detail, the selection kept.
+test("H20 (page): alice marks work items duplicates by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   browserName,
   signedInPage,
@@ -139,7 +141,7 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([fails, cannot, broken].map(rowName));
-  await expect(page).toHaveURL(selecting(fails));
+  await expectArrival(page, selecting(fails));
   const key = tabKey(browserName);
   const picker = dialogNamed(page, "Mark as duplicate");
   const candidate = `${identifierOf(fix)}Fix the login`;
@@ -165,7 +167,7 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
     expect(body).toEqual({ status: "duplicate", duplicate_to_id: fix.id });
     await landsOn(page, "region Intake work item", intakeDetail(page));
     await expect(shownStatus(page, "Duplicate")).toBeVisible();
-    await expect(page).toHaveURL(selecting(issue));
+    await expectArrival(page, selecting(issue));
   };
 
   // By the keyboard, Fails, selected first; by the pointer, Cannot log in, pressed; on a narrow screen, Login broken.
@@ -181,7 +183,11 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice snoozes three work items from the header's menu, by the keyboard, by the pointer, and from the narrow header's menu: the modal named, holding the focus, the page behind it inert, cancelled back on the menu's button; sent, nerve's answer held, nothing closes it and its Cancel is out of use; once nerve answers, the selection moves to the next row and the focus with it, or, the list hidden on a narrow screen, to the detail", async ({
+// Alice snoozes three work items from the header's menu, by the keyboard, by the pointer, and from the narrow header's
+// menu: the modal named, holding the focus, the page behind it inert, cancelled back on the menu's button; sent,
+// nerve's answer held, nothing closes it and its Cancel is out of use; once nerve answers, the selection moves to the
+// next row and the focus with it, or, the list hidden on a narrow screen, to the detail.
+test("H20 (page): alice snoozes work items from the header's menu by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   browserName,
   signedInPage,
@@ -193,7 +199,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark, rest].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   const key = tabKey(browserName);
   const snoozing = dialogNamed(page, "Snooze work item");
   const cancel = () => closedByCancel(page, "Snooze work item");
@@ -214,7 +220,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
   );
   expect(byKeyboard).toEqual({ status: "snoozed", snoozed_till: tomorrow });
   await landsOn(page, `link ${rowName(slow)}`, intakeRow(page, slow));
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
 
   // By the pointer: Slow snoozed; Dark selected and focused.
   await expectHeaderOf(page, slow);
@@ -228,7 +234,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
     false
   );
   await landsOn(page, `link ${rowName(dark)}`, intakeRow(page, dark));
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
 
   // On a narrow screen, Dark pressed, the list hidden: snoozed from the narrow header's menu, Rest selected, the
   // focus on its detail, which the screen shows, not on its row, which it does not.
@@ -243,14 +249,18 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
     false
   );
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(rest));
+  await expectArrival(page, selecting(rest));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "false");
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoozed filter, from the header's menu by the keyboard, by the pointer, and from the narrow header's menu: cancelled, back on the menu's button; sent till the day each holds, nerve's answer held, nothing closes the modal; once nerve answers, the next row has the selection and the focus, or, the list hidden on a narrow screen, the detail", async ({
+// Alice snoozes anew three snoozed work items, shown by the snoozed filter, from the header's menu by the keyboard, by
+// the pointer, and from the narrow header's menu: cancelled, back on the menu's button; sent till the day each holds,
+// nerve's answer held, nothing closes the modal; once nerve answers, the next row has the selection and the focus, or,
+// the list hidden on a narrow screen, the detail.
+test("H20 (page): alice snoozes anew snoozed work items, by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -285,7 +295,7 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
     snoozed_till: held,
   });
   await landsOn(page, `link ${rowName(two)}`, intakeRow(page, two));
-  await expect(page).toHaveURL(selecting(two));
+  await expectArrival(page, selecting(two));
 
   // Two, by the pointer: One selected and focused.
   await expectHeaderOf(page, two);
@@ -293,7 +303,7 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
   await fromMenu(page, "pointer", "Change snooze date");
   await sentLocked(page, two, "Snooze work item", snoozeAgain, false);
   await landsOn(page, `link ${rowName(one)}`, intakeRow(page, one));
-  await expect(page).toHaveURL(selecting(one));
+  await expectArrival(page, selecting(one));
 
   // One, on a narrow screen, the list hidden by its press: Rest selected, the focus on its detail.
   await narrowOn(page, one);
@@ -301,13 +311,16 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
   await fromMenu(page, "narrow", "Change snooze date");
   await sentLocked(page, one, "Snooze work item", snoozeAgain, false);
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(rest));
+  await expectArrival(page, selecting(rest));
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): on a narrow screen, the list over the detail until a row's press hides it and its toggle shows it again, alice declines, accepts and deletes from the narrow header's menu: the focus lands on the detail the page then selects, which the screen shows, never on a row or a list it hides; the last one deleted, on the list's toggle", async ({
+// On a narrow screen, the list over the detail until a row's press hides it and its toggle shows it again, alice
+// declines, accepts and deletes from the narrow header's menu: the focus lands on the detail the page then selects,
+// which the screen shows, never on a row or a list it hides; the last one deleted, on the list's toggle.
+test("H20 (page): on a narrow screen, alice declines, accepts and deletes from the header's menu", async ({
   api,
   browserName,
   signedInPage,
@@ -320,7 +333,7 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await page.setViewportSize(NARROW);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([d4, d3, d2, d1].map(rowName));
-  await expect(page).toHaveURL(selecting(d4));
+  await expectArrival(page, selecting(d4));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "true");
 
   // D4 declined: D3 selected, the focus on its detail.
@@ -328,7 +341,7 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await fromMenu(page, "narrow", "Decline");
   await dialogNamed(page, "Decline work item").getByRole("button", { name: "Decline", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d3));
+  await expectArrival(page, selecting(d3));
 
   // D3 accepted through the modal: D2 selected, the focus on its detail.
   await narrowOn(page, d3);
@@ -337,21 +350,21 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await descriptionReady(accepting);
   await accepting.getByRole("button", { name: "Add to project", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d2));
+  await expectArrival(page, selecting(d2));
 
   // D2 deleted: the selection cleared, then D1, the page's first row, selected, the focus on its detail.
   await narrowOn(page, d2);
   await fromMenu(page, "narrow", "Delete");
-  await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(dialogNamed(page, "Delete work item")).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d1));
+  await expectArrival(page, selecting(d1));
 
   // D1, the last, deleted: nothing selected nor to be, the focus on the list's toggle, which says the list is hidden.
   await narrowOn(page, d1);
   await fromMenu(page, "narrow", "Delete");
-  await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(dialogNamed(page, "Delete work item")).click();
   await landsOn(page, "button Intake list", listToggle(page));
-  await expect(page).not.toHaveURL(/inboxIssueId/);
+  await expect(page).not.toHaveURL(addressIs(/inboxIssueId/));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "false");
 
   // Each deletion's read again, in its turn, finds its work item gone (nerve's 404), as the deletion means.

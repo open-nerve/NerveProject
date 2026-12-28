@@ -2,10 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
 import { runInAction } from "mobx";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { settle } from "@/components/common/fake-quick-actions";
+import { button, draw, find, host, press, settle, type } from "@/lib/fake-dom";
 import { listViews } from "@/components/views/fake-view-pages";
 import type { ProjectStore } from "@/store/project/project.store";
 import { its } from "@/store/user/fake-permissions";
@@ -27,8 +26,6 @@ const held = vi.hoisted(() => ({
   members: undefined as unknown as ReturnType<typeof import("./fake-list-page").standInMembers>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 // the projects as the caller's workspace lists them, its projects fetched
 vi.mock("@/hooks/store/use-project", () => ({
@@ -51,60 +48,23 @@ vi.mock("@/components/core/app-header", () => ({
   ),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   held.members = standInMembers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The names of the views the list shows, in its order. */
 const rows = () => [...host.querySelectorAll("a[href*='/views/v-']")].map((link) => link.textContent);
 const header = () => host.querySelector("header") ?? undefined;
-const named = (name: string, within: Element | undefined = host) =>
-  [...(within?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-    (one) => (one.getAttribute("aria-label") ?? one.textContent) === name
-  );
-const click = async (button: HTMLElement | undefined | null) => {
-  await act(async () => button?.click());
-  await settle();
-};
-/** Types text into input, as a person does. */
-async function type(input: HTMLInputElement | null, text: string) {
-  await act(async () => {
-    if (!input) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 /** The options of the open filters' panel, by their titles. */
 const options = () => [...(header()?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]") ?? [])];
 const option = (title: string) => options().find((one) => one.textContent === title);
 /** Opens the header's menu of the list's order and chooses the item of title. */
 async function order(title: string) {
-  const button = [...(header()?.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? [])][0];
-  await click(button);
-  const menu = document.getElementById(button?.getAttribute("aria-controls") ?? "");
-  await click(
+  const trigger = [...(header()?.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? [])][0];
+  await press(trigger);
+  const menu = document.getElementById(trigger?.getAttribute("aria-controls") ?? "");
+  await press(
     [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].find((one) => one.textContent === title)
   );
 }
@@ -113,7 +73,7 @@ async function order(title: string) {
 async function listed(views: (web: Parameters<typeof viewOf>[0]) => View[]) {
   const tab = await viewsTab(its.member);
   Object.assign(held, { views: tab.views, permissions: tab.permissions, projects: tab.projects });
-  await act(async () => root.render(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />));
+  await draw(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />);
   await settle();
   await listViews(tab.nerve, tab.web, views(tab.web));
   return tab;
@@ -126,7 +86,7 @@ const three = (web: Parameters<typeof viewOf>[0]) => [
 
 it("searches the views' names as typed, whatever its case", async () => {
   await listed(three);
-  await click(named("common.search.label", header()));
+  await press("common.search.label", header());
   await type(header()?.querySelector("input") ?? null, "bUG");
   expect(rows()).toEqual(["Bugs"]);
   await type(header()?.querySelector("input") ?? null, "");
@@ -137,9 +97,9 @@ it("orders the views as chosen, the last changed first as the page opens", async
   await listed(three);
   expect(rows()).toEqual(["Mine", "Triage", "Bugs"]);
   // the menu's button says what it does, not the order alone
-  expect(named("common.order_by.label: project_view.sort_by.updated_at", header())).toBeDefined();
+  expect(find("button", "common.order_by.label: project_view.sort_by.updated_at", header())).toBeDefined();
   await order("project_view.sort_by.name");
-  expect(named("common.order_by.label: project_view.sort_by.name", header())).toBeDefined();
+  expect(find("button", "common.order_by.label: project_view.sort_by.name", header())).toBeDefined();
   expect(rows()).toEqual(["Triage", "Mine", "Bugs"]);
   await order("common.order_by.asc");
   expect(rows()).toEqual(["Bugs", "Mine", "Triage"]);
@@ -148,16 +108,16 @@ it("orders the views as chosen, the last changed first as the page opens", async
 /** The names of the filters applied above the list, as it shows them. */
 const appliedNames = () =>
   [
-    ...(named("common.clear_all")?.closest(".flex-wrap")?.querySelectorAll(":scope > div > span:first-child") ?? []),
+    ...(button("common.clear_all").closest(".flex-wrap")?.querySelectorAll(":scope > div > span:first-child") ?? []),
   ].map((name) => name.textContent);
 
 it("filters the views by their owners, the project's guests among them, applied above the list where they clear", async () => {
   await listed(three);
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   expect(held.members.asked).toContainEqual(["p-web", true]);
   expect(held.members.asked).not.toContainEqual(["p-web", false]);
   // six members: five shown, then all
-  await click(named("common.view_all", header()));
+  await press("common.view_all", header());
   expect(options().map((one) => one.textContent)).toEqual([
     "date_filter.one_week_ago",
     "date_filter.two_weeks_ago",
@@ -170,31 +130,31 @@ it("filters the views by their owners, the project's guests among them, applied 
     "Dee",
     "Gus",
   ]);
-  await click(option("Gus"));
+  await press(option("Gus"));
   expect(rows()).toEqual(["Triage"]);
   // the list's filters applied, above it, by the name the panel gives them: the owners', Gus
   expect(appliedNames()).toEqual(["common.created_by"]);
-  expect(named("common.clear_all")?.closest(".flex-wrap")?.textContent).toContain("Gus");
-  await click(named("common.clear_all"));
+  expect(button("common.clear_all").closest(".flex-wrap")?.textContent).toContain("Gus");
+  await press("common.clear_all");
   expect(rows()).toEqual(["Mine", "Triage", "Bugs"]);
-  expect(named("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
 });
 
 it("filters the views by the dates of their creation", async () => {
   await listed(three);
-  await click(named("common.filters", header()));
-  await click(option("date_filter.one_week_ago"));
+  await press("common.filters", header());
+  await press(option("date_filter.one_week_ago"));
   expect(rows()).toEqual(["Mine", "Bugs"]);
   expect(appliedNames()).toEqual(["intake_issue.filters.created_at"]);
 });
 
 it("speaks the page's language in the filters' panel", async () => {
   await listed(three);
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   const panel = header()?.querySelector<HTMLInputElement>("input[type='text']");
   expect(panel?.getAttribute("placeholder")).toBe("common.search.label");
-  expect(named("intake_issue.filters.created_at", header())).toBeDefined();
-  expect(named("common.created_by", header())).toBeDefined();
+  expect(find("button", "intake_issue.filters.created_at", header())).toBeDefined();
+  expect(find("button", "common.created_by", header())).toBeDefined();
   await type(panel ?? null, "zzz");
   expect(header()?.textContent?.match(/common\.search\.no_matches_found/g)).toHaveLength(2);
 });
@@ -202,7 +162,7 @@ it("speaks the page's language in the filters' panel", async () => {
 it("lists the project's members in the panel once they arrive", async () => {
   await listed(three);
   runInAction(() => held.members.arrived.set(false));
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   expect(option("Ann")).toBeUndefined();
   await act(async () => runInAction(() => held.members.arrived.set(true)));
   await settle();
@@ -217,19 +177,19 @@ const iconButtonNames = (region: Element | null | undefined) =>
 
 it("names each button of its search, its filters' panel and its applied filters that shows an icon alone, and each search field (review O5)", async () => {
   await listed(three);
-  await click(named("common.search.label", header()));
+  await press("common.search.label", header());
   const search = header()?.querySelector<HTMLInputElement>("input") ?? null;
   await type(search, "bug");
   expect(iconButtonNames(search?.parentElement)).toEqual(["common.search.clear"]);
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   const panel = header()?.querySelector<HTMLInputElement>("input[type='text']") ?? null;
   await type(panel, "1");
   expect(iconButtonNames(panel?.parentElement)).toEqual(["common.search.clear"]);
   await type(panel, "");
-  await click(option("Ann"));
-  await click(option("date_filter.one_week_ago"));
+  await press(option("Ann"));
+  await press(option("date_filter.one_week_ago"));
   // the filters applied above the list: each value's removal, then its filter's, the owners' and the dates'
-  expect(iconButtonNames(named("common.clear_all")?.closest(".flex-wrap"))).toEqual([
+  expect(iconButtonNames(button("common.clear_all").closest(".flex-wrap"))).toEqual([
     "common.remove_item Ann",
     "common.remove_item common.created_by",
     "common.remove_item date_filter.one_week_ago",

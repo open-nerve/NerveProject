@@ -10,30 +10,15 @@
 import { act, Profiler, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { dialog, dialogButton, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, settle } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, shownNow, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { json, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import Layout from "../layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => <i data-peek="" /> }));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: ReactNode }) => <header>{props.header}</header>,
@@ -43,7 +28,6 @@ let page: Awaited<ReturnType<typeof workspaceViewPageTab>>;
 let first: View;
 const consoleErrors = () => vi.mocked(console.error).mock.calls;
 beforeEach(() => {
-  toasts.length = 0;
   vi.spyOn(console, "error");
 });
 afterEach(async () => page.close());
@@ -57,7 +41,6 @@ function drawing() {
 /** A tab of ws with the caller its admin, at the page of its view First; SWR's cache is the tab's. */
 async function opened() {
   page = await workspaceViewPageTab(20);
-  bound.app = page.app;
   drawn.length = 0;
   first = page.view("First", { filters: { priority: ["high"] } });
   await page.render(
@@ -129,7 +112,7 @@ it("goes to the workspace's views once nerve deletes the view from its header, d
   await page.answerRead(first);
   await page.answerList();
   await choose("common.actions.delete");
-  await act(async () => dialogButton("delete")?.click());
+  await act(async () => button("delete", dialog()).click());
   await until(() => page.writes().length === 1, "the deletion");
   expect(page.writes()[0]).toMatchObject({ method: "DELETE", path: `/api/v0/views/${first.id}` });
   drawn.length = 0;

@@ -13,7 +13,10 @@ const refusal = async (response: Response) => [
   ((await response.json().catch(() => ({}))) as { code?: string }).code,
 ];
 
-test("F2 (API): an attachment over the server's size limit is refused at its preparation; a PUT of another length is refused by the storage, and so is a PUT whose signature's tag was changed; neither stores anything, so confirming either finds no object", async ({
+// An attachment over the server's size limit is refused at its preparation; a PUT of another length is refused by the
+// storage, and so is a PUT whose signature's tag was changed; neither stores anything, so confirming either finds no
+// object.
+test("F2 (API): an attachment over the server's size limit is refused at its preparation", async ({
   api,
   db,
 }, info) => {

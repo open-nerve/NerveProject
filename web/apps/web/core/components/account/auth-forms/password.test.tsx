@@ -5,8 +5,8 @@
  */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, type } from "@/lib/fake-dom";
 import { EAuthModes } from "@/helpers/authentication.helper";
 import { AuthPasswordForm } from "./password";
 
@@ -17,41 +17,23 @@ import { AuthPasswordForm } from "./password";
 
 const account = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => account }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const strong = "Str0ng-Passw0rd!";
-let host: HTMLDivElement;
-let root: Root;
 
 beforeEach(async () => {
   account.signUp.mockReset();
   account.signUp.mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () => root.render(<AuthPasswordForm mode={EAuthModes.SIGN_UP} />));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await draw(<AuthPasswordForm mode={EAuthModes.SIGN_UP} />);
 });
 
-/** Types value into the field of that id, as a person would. */
-async function type(id: string, value: string) {
-  const input = host.querySelector<HTMLInputElement>(`#${id}`);
-  if (!input) throw new Error(`the form shows no #${id}`);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+/** The field of that id. */
+const field = (id: string) => host.querySelector<HTMLInputElement>(`#${id}`);
 
 /** Types the address and the password twice, and gives the form's submit button. */
 async function fill(email: string) {
-  await type("email", email);
-  await type("password", strong);
-  await type("confirm-password", strong);
+  await type(field("email"), email);
+  await type(field("password"), strong);
+  await type(field("confirm-password"), strong);
   const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!submit) throw new Error("the form shows no submit button");
   return submit;
