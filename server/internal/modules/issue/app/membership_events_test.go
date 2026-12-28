@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -126,9 +125,7 @@ func TestMembershipRemovalsStopAtAFailure(t *testing.T) {
 			if err := NewMembershipRemovals(rows).Handle(rows.ctx, deletionOf("cycle", "Sprint")); !errors.Is(err, failure) {
 				t.Fatalf("Handle() = %v, want its failure", err)
 			}
-			if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
-				t.Errorf("calls %q, want them to end at it", rows.calls)
-			}
+			sharedtest.WantStoppedAt(t, rows.calls, step)
 		})
 	}
 }

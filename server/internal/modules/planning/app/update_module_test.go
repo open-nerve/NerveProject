@@ -161,11 +161,7 @@ func TestUpdateModuleChangesNothing(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, w.modules[lockModule]) {
 			t.Fatalf("%+v: %+v, %v; want the module as read", p, got, err)
 		}
-		for _, call := range []string{"Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers"} {
-			if slices.Contains(w.calls, call) {
-				t.Fatalf("%+v: calls %q; want no %s", p, w.calls, call)
-			}
-		}
+		sharedtest.WantNone(t, w.calls, "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers")
 	}
 }
 
@@ -220,15 +216,15 @@ func TestUpdateModuleRefusals(t *testing.T) {
 			if len(w.updatedModules) != 0 || len(w.removals) != 0 || len(w.memberRows) != 0 {
 				t.Fatalf("written %+v %+v %+v", w.updatedModules, w.removals, w.memberRows)
 			}
-			switch tt.want {
-			case shared.CodeValidationFailed:
-				if decided := slices.Index(w.calls, "Authorize module.write"); tt.unread && len(w.calls) != 0 || !tt.unread && decided < 0 {
-					t.Fatalf("calls %q; want the refusal before any read %v, else after the decision", w.calls, tt.unread)
+			if tt.unread {
+				if len(w.calls) != 0 {
+					t.Fatalf("calls %q; want the refusal before any read", w.calls)
 				}
-			case "planning.archived":
-				if slices.Contains(w.calls, "Roles") || !slices.Contains(w.calls, "Authorize module.write") {
-					t.Fatalf("calls %q; want the refusal after the decision, before any role", w.calls)
-				}
+				return
+			}
+			sharedtest.WantOrder(t, w.calls, "Authorize module.write")
+			if tt.want == "planning.archived" {
+				sharedtest.WantNone(t, w.calls, "Roles")
 			}
 		})
 	}

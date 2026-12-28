@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -153,9 +152,7 @@ func TestTransferStopsAtAFailure(t *testing.T) {
 			if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
 				t.Fatalf("TransferCycleIssues() = %d, %v; want 0 and its failure", n, err)
 			}
-			if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
-				t.Errorf("calls %q, want them to end at it", rows.calls)
-			}
+			sharedtest.WantStoppedAt(t, rows.calls, step)
 		})
 	}
 }

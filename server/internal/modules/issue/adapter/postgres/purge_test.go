@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
@@ -42,7 +44,7 @@ func TestIssuePurgeAllTables(t *testing.T) {
 			n  int
 			at *time.Time
 		}{{30, &old}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
-			exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", purgetest.ID(row.n), workspace, by, row.at)
+			workspaceDraft(t, pool, purgetest.ID(row.n), workspace, by, row.at)
 		}
 		if count, err := purgetest.All(ctx, issue.Provide(pool, nil).Purger, cutoff, 1); err != nil || count != 2 {
 			t.Fatalf("workspace-only drafts=%d,%v; want 2", count, err)
@@ -52,6 +54,13 @@ func TestIssuePurgeAllTables(t *testing.T) {
 			t.Fatalf("workspace draft controls=%v,%v; want 20,40,50", ids, err)
 		}
 	})
+}
+
+// workspaceDraft writes a draft of no project, deleted at deleted, live when
+// it is nil.
+func workspaceDraft(t *testing.T, pool *pgxpool.Pool, id, workspace, by uuid.UUID, deleted *time.Time) {
+	t.Helper()
+	exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", id, workspace, by, deleted)
 }
 
 func testIssuePurgeGraph(t *testing.T) {
@@ -87,7 +96,7 @@ func testIssuePurgeGraph(t *testing.T) {
 		exec(t, pool, "UPDATE issue_relations SET deleted_at=$2 WHERE id=$1", id, old)
 	}
 	// Workspace-only draft is not reachable through an issue or project purge.
-	exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", purgetest.ID(160), p.workspace, by, old)
+	workspaceDraft(t, pool, purgetest.ID(160), p.workspace, by, &old)
 	// 15 owned child rows + the reaction fixture's extra comment + 3 reverse
 	// relations + 1 workspace-only draft + 1 root; recent descendants cascade,
 	// and so do the cycle and intake fixtures' work items under root
