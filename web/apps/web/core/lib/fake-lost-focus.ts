@@ -15,7 +15,8 @@ function look() {
   if (held.closest('[inert], [aria-hidden="true"]')) return;
   // a dialog keeps the focus of its fields, and gives it back (keepFocusIn)
   if (held.closest('[role="dialog"]') && !(held instanceof HTMLButtonElement)) return;
-  lost.push(held.outerHTML.slice(0, 300));
+  const name = held.getAttribute("aria-label") ?? held.textContent;
+  lost.push([name, held.outerHTML.slice(0, 300)].filter(Boolean).join(": "));
 }
 
 /** From here on the document's presses give the focus, and it is watched. */
@@ -33,5 +34,5 @@ export function watchFocus() {
   });
 }
 
-/** The controls that lost the focus since it was last asked, as their markup. */
+/** The controls that lost the focus since it was last asked: the name of each, if it has one, and its markup. */
 export const lostFocus = () => lost.splice(0);
