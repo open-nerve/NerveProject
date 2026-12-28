@@ -45,7 +45,7 @@ export const TopNavPowerK = observer(() => {
     setIsWorkspaceLevel,
     handleKeyDown: handleHostKey,
     shouldFilter,
-  } = usePaletteHost({ context, isOpen, onClose: closePanel, escapeEmptiesFirst: false });
+  } = usePaletteHost({ context, isOpen, onClose: closePanel });
   const { searchTerm, setSearchTerm } = list;
 
   useLayoutEffect(() => () => closePanel(), [workspaceSlug, projectId, workItem, closePanel]);

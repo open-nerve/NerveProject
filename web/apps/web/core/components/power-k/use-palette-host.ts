@@ -16,8 +16,6 @@ type Host = {
   context: TPowerKContext;
   isOpen: boolean;
   onClose: () => void;
-  /** Whether Escape empties a search first, and closes the host once it is empty; else it does both at once. */
-  escapeEmptiesFirst: boolean;
 };
 
 /**
@@ -25,7 +23,7 @@ type Host = {
  * command and of an item of its page, and the keys of the search. Each has its own shell. Closed, a host keeps nothing
  * of them: no timer from a previous opening may erase a new query or command, and an exiting one runs no command.
  */
-export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }: Host) {
+export function usePaletteHost({ context, isOpen, onClose }: Host) {
   const { activeCommand, setActiveCommand, setShouldShowContextBasedActions } = context;
   // states
   const [searchTerm, setSearchTerm] = useState("");
@@ -71,7 +69,8 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
 
     if (event.key === "Escape") {
       event.preventDefault();
-      if (searchTerm && escapeEmptiesFirst) setSearchTerm("");
+      // a search is emptied first, the host closed once there is none
+      if (searchTerm) setSearchTerm("");
       else onClose();
       return true;
     }

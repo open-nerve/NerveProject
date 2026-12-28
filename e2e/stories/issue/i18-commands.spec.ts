@@ -119,9 +119,12 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
     )
     .toEqual([alpha.id, beta.id].toSorted());
   await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
+  // as in the palette, Escape empties the search first, and closes the panel once it is empty
+  await input.press("Escape");
+  await expect(input).toHaveValue("");
+  await expect(page.locator("[cmdk-list]")).toHaveCount(1);
   await input.press("Escape");
   await expect(page.locator("[cmdk-list]")).toHaveCount(0);
-  await expect(input).toHaveValue("");
   expect(watch.apiRequests.filter((item) => item === `PATCH ${path}`)).toHaveLength(2);
   await input.click();
   await expect(page.getByRole("option", { name: /^Add labels/ })).toBeVisible();
