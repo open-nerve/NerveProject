@@ -72,11 +72,12 @@ export const getStateGroupFilterConfig =
 // ------------ State filter ------------
 
 /**
- * State filter specific params
+ * State filter specific params: the states it offers, each by its label (its name unless getOptionLabel says)
  */
 type TCreateStateFilterParams = TCreateFilterConfigParams &
   IFilterIconConfig<State> & {
     states: State[];
+    getOptionLabel?: (state: State) => string;
   };
 
 /**
@@ -89,7 +90,7 @@ const getStateMultiSelectConfig = (params: TCreateStateFilterParams, singleValue
     {
       items: params.states,
       getId: (state) => state.id,
-      getLabel: (state) => state.name,
+      getLabel: (state) => params.getOptionLabel?.(state) ?? state.name,
       getValue: (state) => state.id,
       getIconData: (state) => state,
     },

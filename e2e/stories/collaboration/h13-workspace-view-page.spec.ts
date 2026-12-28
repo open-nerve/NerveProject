@@ -132,7 +132,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
   const updating =
     await test.step("Bug and the order by priority: the draft's, the list read under them, nothing sent", async () => {
       // Update view offered.
-      await choose(page, w.slug, "Label", "Bug");
+      await choose(page, w.slug, "Label", "Bug · Web");
       await answerTo(page, "GET", issues, () => orderBy(page, "Priority", "Urgent None"));
       await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
       await expect(rowButton(page, "Update view")).toBeVisible();

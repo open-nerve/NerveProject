@@ -76,10 +76,10 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     Typo: "Select labels",
   });
 
-  // Label: the catalog's, Bug and Infra, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
+  // Label: the catalog's, Web's Bug and Ops' Infra, each with its project, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
   await addCondition(page, "Label");
-  expect((await offered(page)).toSorted()).toEqual(["Bug", "Infra", "None"]);
-  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug", exact: true }).click());
+  expect((await offered(page)).toSorted()).toEqual(["Bug · Web", "Infra · Ops", "None"]);
+  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug · Web", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await addCondition(page, "Projects");
