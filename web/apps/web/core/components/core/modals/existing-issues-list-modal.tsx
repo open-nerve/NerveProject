@@ -303,7 +303,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
           <Button variant="secondary" size="lg" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" size="lg" onClick={submit} loading={pending} disabled={pending || !selected.length}>
+          <Button variant="primary" size="lg" onClick={submit} loading={pending} disabled={!selected.length}>
             {pending ? t("common.adding") : t("issue.select.add_selected")}
           </Button>
         </div>

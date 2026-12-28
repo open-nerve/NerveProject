@@ -25,7 +25,7 @@
   "scripts": {
     "dev": "tsdown --watch --no-clean",
     "build": "tsdown",
-    "check:lint": "node ../../../tools/lint-cap.mjs 5",
+    "check:lint": "node ../../../tools/lint-cap.mjs 0",
     "check:types": "tsc --noEmit",
     "check:format": "oxfmt --check .",
     "fix:format": "oxfmt ."

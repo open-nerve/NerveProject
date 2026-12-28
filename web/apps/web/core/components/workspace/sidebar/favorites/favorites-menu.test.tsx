@@ -162,7 +162,10 @@ it("removes a folder with the favorites it holds, by its menu, in one deletion, 
   await act(async () => sent()[0]!.answer(noContent()));
   await settle();
   expect(shownNames()).toEqual(["Web"]);
-  expect(sidebar.tab.store.lists.get(acme.id)).toEqual([web]);
+  // what it held is favored no more: its star says so on its own page
+  const { store } = sidebar.tab;
+  expect(store.favoriteOf(acme.id, "cycle", "c-sprint")).toBeUndefined();
+  expect(store.favoriteOf(acme.id, "view", "v-board")).toBeUndefined();
 });
 
 it("renames a folder in its line, which holds its name, by its menu", async () => {

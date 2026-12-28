@@ -77,6 +77,6 @@ it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   await request.promise;
   expect(store.getIssueIds()).toEqual(["B0"]);
   expect(store.total).toBe(1);
-  expect(listA.reconciled.value?.total).toBe(2);
+  expect(listA.total).toBe(2);
   expect(app.issue.issues.getIssueById("A1")?.project_id).toBe("A");
 });

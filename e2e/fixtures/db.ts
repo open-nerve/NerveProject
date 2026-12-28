@@ -6,6 +6,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import { Client, Pool, escapeIdentifier, type QueryResultRow } from "pg";
 
 import { hostPortRefused, onHostPort } from "./host-port";
+import { runLabel } from "./run";
 
 /** The PostgreSQL image, the same as the development database (deploy/compose.dev.yaml). */
 const image = "postgres:18.6";
@@ -79,6 +80,7 @@ async function startPostgresOn(port: number, workers: number): Promise<StartedPo
   const container = new TrackedPostgreSqlContainer(image)
     .withDatabase("postgres")
     .withCommand(["postgres", "-c", `max_connections=${maxConnections(workers)}`])
+    .withLabels(runLabel())
     .withExposedPorts({ container: 5432, host: port });
   try {
     return await container.start();

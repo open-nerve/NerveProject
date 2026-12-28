@@ -29,10 +29,11 @@ export const PowerKOpenWorkspaceSettingsMenu = observer(function PowerKOpenWorks
     (setting) =>
       context.params.workspaceSlug && isOpenTo(setting, getWorkspaceRoleByWorkspaceSlug(context.params.workspaceSlug))
   );
-  const settingsListWithIcons = settingsList.map((setting) => ({
-    ...setting,
-    label: t(setting.i18n_label),
-    icon: WORKSPACE_SETTINGS_ICONS[setting.key],
+  const settingsListWithIcons = settingsList.map(({ key, href, i18n_label }) => ({
+    key,
+    href,
+    label: t(i18n_label),
+    icon: WORKSPACE_SETTINGS_ICONS[key],
   }));
 
   return <PowerKSettingsMenu settings={settingsListWithIcons} onSelect={(setting) => handleSelect(setting.href)} />;
