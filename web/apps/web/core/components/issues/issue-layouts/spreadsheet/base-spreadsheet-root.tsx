@@ -20,7 +20,6 @@ import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import { IssueListRetry } from "../issue-list-retry";
 import type { ListLayoutProps } from "../list/list-view-types";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
@@ -38,7 +37,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
 
   useIssueListMount(storeType, issues.rootIssueStore, selectIssues, { limit: 100 });
 
-  const staleRefresh = useIssueListRefresh(issues.currentList, [{ group: "" }]);
+  useIssueListRefresh(issues.currentList, [{ group: "" }]);
   const issueIds = issues.getIssueIds() ?? [];
   const nextCursor = issues.getPaginationData(undefined)?.nextCursor;
 
@@ -56,7 +55,6 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <RowExpansionProvider>
-        <IssueListRetry {...staleRefresh} />
         <IssueLayoutHOC layout={EIssueLayoutTypes.SPREADSHEET}>
           <SpreadsheetView
             displayFilters={filters?.displayFilters ?? {}}

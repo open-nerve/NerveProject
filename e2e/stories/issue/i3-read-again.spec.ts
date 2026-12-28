@@ -4,6 +4,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { moveWithinApp } from "../../fixtures/addresses";
+import { failedLoads } from "../../fixtures/browser";
 import { addProjectMembers, createProject, readProjectPreferences, type Api } from "../../fixtures/api";
 import { createIssueReaction } from "../../fixtures/comments";
 import {
@@ -68,10 +69,28 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger
   await expect(trigger).toBeFocused();
 }
 
-// A list read on to its second page and scrolled to its middle, a row's sub-work items open, stays the same list in
-// the same place as that row's work item is given an emoji in the peek, and is not read again.
+/** Has nerve answer the page's next read of the project's work items that it is busy; gives how a failed read is said. */
+async function busyOnce(page: Page, seed: MemberProject) {
+  const list = `/api/v0/projects/${seed.project.id}/issues`;
+  await page.route(
+    (url) => url.pathname === list,
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ type: "about:blank", title: "Service Unavailable", status: 503, code: "server_busy" }),
+      }),
+    { times: 1 }
+  );
+  return `503 GET ${list}`;
+}
+
+// A list read on to its second page, which fails at first, and scrolled to its middle, a row's sub-work items open,
+// stays the same list in the same place as that row's work item is given an emoji in the peek, and is not read again.
+// The line that says the page failed stays in sight however far what is under it is scrolled.
 test("C12 (read again): a list scrolled into its second page stays as it is when a work item is given an emoji in the peek", async ({
   api,
+  browserName,
   page,
 }, info) => {
   const seed = await memberProject(api, info);
@@ -90,7 +109,17 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   const { watch, queries } = await openIssueList(page, seed);
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, ids.slice(0, 50));
+  const failed = await busyOnce(page, seed);
+  await todo.getByRole("button", { name: "Load more" }).press("Enter");
+  const line = page.getByRole("alert");
+  await expect(line).toContainText("may be incomplete or out of date");
+  await line.evaluate((element) => {
+    for (let around = element.parentElement; around; around = around.parentElement)
+      around.scrollTop = around.scrollHeight;
+  });
+  await expect(line).toBeInViewport({ ratio: 1 });
   await readOn(page, todo, ids);
+  await expect(line).toHaveCount(0);
   const row = issueBlock(todo, middle.id);
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await row.getByRole("button", { name: "Sub-work items", exact: true }).click();
@@ -108,7 +137,7 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   await expectListOrder(todo, shown);
   expect(await changed()).toEqual([]);
   expect(queries).toHaveLength(read);
-  await expectListPageQuiet(page, watch);
+  await expectListPageQuiet(page, watch, { failures: [failed], errors: failedLoads(browserName, 503) });
 });
 
 // A board scrolled to its last column, which is read on to its second page and scrolled to its middle, stays the same

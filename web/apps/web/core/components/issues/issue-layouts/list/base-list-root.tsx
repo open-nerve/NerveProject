@@ -24,7 +24,6 @@ import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // components
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import { IssueListRetry } from "../issue-list-retry";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { RowExpansionProvider } from "../row-expansion";
 import { useListEditing } from "../use-list-editing";
@@ -59,7 +58,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProp
   );
 
   const groups = issues?.groups;
-  const staleRefresh = useIssueListRefresh(
+  useIssueListRefresh(
     issues.currentList,
     // A collapsed group is read again as it is opened; an empty one at once, as it may have no header to open it by.
     [...(groups ?? [])]
@@ -93,7 +92,6 @@ export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProp
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <RowExpansionProvider viewId={viewId}>
-        <IssueListRetry {...staleRefresh} />
         <IssueLayoutHOC layout={EIssueLayoutTypes.LIST}>
           <div className="relative size-full bg-surface-2">
             <List

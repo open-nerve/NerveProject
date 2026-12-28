@@ -30,7 +30,6 @@ import type { ListLayoutProps } from "../list/list-view-types";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
 import { getIssueBlockId } from "../utils";
-import { IssueListRetry } from "../issue-list-retry";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { handleDragDrop } from "./utils";
@@ -66,7 +65,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
   const capture = usePermissionScope(workspaceSlug ?? "", projectId, host, true);
   const highlight = useDropHighlight(host);
   const refusedChange = useRefusedChange();
-  const staleRefresh = useIssueListRefresh(
+  useIssueListRefresh(
     issues.currentList,
     [...groups.keys()]
       .filter(
@@ -153,7 +152,6 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
-      <IssueListRetry {...staleRefresh} />
       <div className="h-full w-full overflow-hidden bg-surface-1 pt-4">
         <CalendarChart
           readOnly={isCalendarReadOnly}

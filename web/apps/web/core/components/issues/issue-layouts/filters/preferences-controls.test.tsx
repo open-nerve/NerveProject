@@ -11,8 +11,7 @@ import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues"
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { listReads, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
-import { FirstRead } from "@/components/common/read-gate";
-import { IssueListRetry } from "../issue-list-retry";
+import { ReadGate } from "@/components/common/read-gate";
 import { HeaderFilters } from "../../filters";
 import { ProjectIssuesMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/mobile-header";
 
@@ -29,7 +28,7 @@ const initial = preferencesOf({
   display_filters: { ...preferencesOf().display_filters, calendar: { layout: "week", show_weekends: false } },
 });
 const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
-  const retry = useIssueListRefresh(tab.app.issue.projectIssues.currentList, []);
+  const { list } = useIssueListRefresh(tab.app.issue.projectIssues.currentList, []);
   return (
     <>
       {mobile ? (
@@ -37,8 +36,9 @@ const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
       ) : (
         <HeaderFilters storeType={EIssuesStoreType.PROJECT} entityId="A" />
       )}
-      <IssueListRetry {...retry} />
-      {retry.list?.total === undefined && <FirstRead reads={listReads(retry.list)} />}
+      <ReadGate reads={listReads(list)} held={list?.total}>
+        {() => null}
+      </ReadGate>
     </>
   );
 });

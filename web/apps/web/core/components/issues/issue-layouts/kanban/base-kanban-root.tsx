@@ -26,7 +26,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 // types
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import { IssueListRetry } from "../issue-list-retry";
 import type { ListLayoutProps } from "../list/list-view-types";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
@@ -76,7 +75,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
 
   const groups = issues?.groups;
   const collapsed = localFilters?.kanbanFilters ?? EMPTY_KANBAN_FILTERS;
-  const staleRefresh = useIssueListRefresh(
+  useIssueListRefresh(
     issues.currentList,
     // What is collapsed is read again as it is opened; what is empty at once, as it may have no header to open it by.
     [...(groups ?? [])].flatMap(([group, { total, subgroups }]) => {
@@ -142,7 +141,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
-      <IssueListRetry {...staleRefresh} />
       <DeleteIssueModal
         data={issueToDelete}
         isOpen={!!issueToDelete}

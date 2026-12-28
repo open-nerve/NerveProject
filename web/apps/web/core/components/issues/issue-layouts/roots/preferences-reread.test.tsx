@@ -3,9 +3,9 @@
 // The page's own preferences read again on the three pages of a list of work items, a cycle's, a module's and the
 // project's (P6b spec 2.8, R4; handoff item 9): once nerve has given them, a read of them again that fails (as SWR
 // makes on reconnect) leaves the list as it shows under the preferences read, with one line above it that says the read
-// failed, why, and a retry that reads them again; the header's layouts, filters and display stay. Its retry read,
-// the line is gone. A first read that fails leaves no list: why, with a retry, in its place (FirstRead). The pages'
-// headers and work items, the stores and HTTP are real.
+// failed, why, and a retry that reads them again; the header's layouts, filters and display stay. Its retry read, the
+// line is gone. The list's own read failing with it is said in the same line. A first read that fails leaves no list:
+// why, with a retry, in its place (FirstRead). The pages' headers and work items, the stores and HTTP are real.
 import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -230,6 +230,29 @@ it.each(pages)(
     expect(offered()).toEqual({ layouts: all, filters: true, display: true });
   }
 );
+
+it.each(pages)("$page says once that its list and its preferences failed, one retry reading both", async ({ make }) => {
+  const opened = await open(make);
+  await shown(opened);
+  const failed = new Set<string>();
+  const paths = () => [opened.lists()[0]!.path, opened.preferences()[0]!.path];
+  opened.respond((call) => {
+    if (!paths().includes(call.path) || failed.has(call.path)) return false;
+    failed.add(call.path);
+    call.answer(problem(503, "server_busy"));
+    return true;
+  });
+  await reconnected(opened);
+  await act(async () => until(() => failed.size === 2, "both read again"));
+  expect(alerts().map((said) => said.textContent)).toEqual(["common.reread_failederrors.server_busycommon.retry"]);
+  expect(row(), "the list held").not.toBeNull();
+  await act(async () => button("common.retry").click());
+  await act(async () => until(() => opened.lists().length === 3 && opened.preferences().length === 3, "both on retry"));
+  await act(async () => opened.preferences()[2]!.answer(json(200, opened.read)));
+  expect(alerts(), "the list not read yet").toHaveLength(1);
+  await act(async () => opened.lists()[2]!.answer(json(200, opened.list)));
+  expect([alerts(), row() === null]).toEqual([[], false]);
+});
 
 it.each(pages)(
   "$page shows its list no more once nerve refuses what it reads, saying why, with no retry",

@@ -5,8 +5,8 @@ import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
-import { IssueListRetry } from "../issue-list-retry";
+import { listReads, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
+import { ReadGate } from "@/components/common/read-gate";
 import type { Issue } from "@nerve/api-client";
 import { answered } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -59,11 +59,13 @@ afterEach(async () => {
 const Host = observer(function Host() {
   const issues = tab.app.issue.projectIssues;
   const onDrop = useGroupIssuesDragNDrop(EIssuesStoreType.PROJECT, "sort_order", groupBy, subgroupBy);
-  const refresh = useIssueListRefresh(issues.currentList, []);
+  const { list } = useIssueListRefresh(issues.currentList, []);
   const Component = subgroupBy ? KanBanSwimLanes : KanBan;
   return (
     <>
-      <IssueListRetry {...refresh} />
+      <ReadGate reads={listReads(list)} held={list?.total}>
+        {() => null}
+      </ReadGate>
       <FakeRows quickActions={quickActions}>
         <Component
           groups={issues.groups!}

@@ -12,8 +12,8 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
-import { IssueListRetry } from "./issue-layouts/issue-list-retry";
+import { listReads, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
+import { ReadGate } from "@/components/common/read-gate";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ArchiveIssueModal } from "./archive-issue-modal";
 import { IssueListCommandHost, useArchiveRequest } from "./issue-layouts/command-host";
@@ -43,11 +43,15 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 const Refresh = observer(function Refresh() {
   const list = tab.app.issue.archivedIssues.currentList;
-  const result = useIssueListRefresh(
+  useIssueListRefresh(
     list,
     [...(list?.value?.groups.keys() ?? [])].map((group) => ({ group }))
   );
-  return <IssueListRetry {...result} />;
+  return (
+    <ReadGate reads={listReads(list)} held={list?.total}>
+      {() => null}
+    </ReadGate>
+  );
 });
 async function render(id = "old", open = true, refresh = false) {
   await tab.render(

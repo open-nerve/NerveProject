@@ -8,6 +8,7 @@ import { cn } from "@nerve/utils";
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { listReads } from "@/hooks/use-issue-list-refresh";
 import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
 import type { PageRead } from "@/lib/page-read";
@@ -19,19 +20,22 @@ type Props = {
 };
 
 /**
- * What a page of work items scrolls its layout in, by the store type around it. It is shown by the page's reads
- * (ReadGate), its own (reads) and those of the shell's directories around it (useShellReads), whose members, states,
- * labels, cycles and modules its rows name and its filters offer: as one fails, the list stays as it was, or lacks what
- * the read was to give; as nerve refuses one, it goes. The list's own reads are its layout's to say. A line along its top says that the list
- * it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as busy (aria-busy),
- * which has a screen reader such as JAWS leave out all that it holds. What there is to see of a first read, or of a next
- * page, the layout draws itself (IssueLayoutHOC).
+ * What a page of work items scrolls its layout in, by the store type around it. It is shown by all that the page reads
+ * (ReadGate): its list, but while that has no rows, which the layout says in their place (IssueLayoutHOC); its own other
+ * reads (reads); and those of the shell's directories around it (useShellReads), whose members, states, labels, cycles
+ * and modules its rows name and its filters offer. As one fails, the list stays as it was, or lacks what the read was to
+ * give, under the one line that says so, which stands above what scrolls; as nerve refuses one, the list goes. A line
+ * along its top says that the list it shows is read again, however far it is scrolled, its rows staying in use: it is
+ * never marked as busy (aria-busy), which has a screen reader such as JAWS leave out all that it holds. What there is to
+ * see of a next page, the layout draws itself.
  */
 export const IssueListFrame = observer(function IssueListFrame({ reads = [], children }: Props) {
   const { issues } = useIssuesStore();
+  const list = issues.currentList;
+  const own = list?.total === undefined ? [] : listReads(list);
   const reading = issues.getIssueLoader() === "mutation";
   return (
-    <ReadGate reads={[...reads, ...Object.values(useShellReads())]} held={children}>
+    <ReadGate reads={[...own, ...reads, ...Object.values(useShellReads())]} held={children}>
       {(layout) => (
         <div className="relative h-full w-full overflow-auto bg-surface-1">
           {reading && <ReadingLine />}
