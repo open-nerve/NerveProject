@@ -110,13 +110,16 @@ secrets:
 configs:
   # migrate 与 nerve 连库的角色：库 nerve 的所有者，不是超级用户。迁移要装的扩展 pg_trgm，所有者就能装。
   # 口令由 psql 从环境里读、照 SQL 的写法转义，不由 compose 拼进语句：带引号的不会让语句出错；这一句万一因别的事出错，
-  # 或者数据库配成把执行的语句都记下（log_statement），它的原文也不进日志（docker compose logs db 常被整段贴出去求助）
+  # 或者数据库配成把执行的语句都记下（log_statement、log_min_duration_statement），它的原文也不进日志
+  # （docker compose logs db 常被整段贴出去求助）
   nerve-database:
     content: |
       \getenv password NERVE_DB_PASSWORD
       SET log_min_error_statement = panic;
       SET log_statement = 'none';
+      SET log_min_duration_statement = -1;
       CREATE ROLE nerve LOGIN PASSWORD :'password';
+      RESET log_min_duration_statement;
       RESET log_statement;
       RESET log_min_error_statement;
       CREATE DATABASE nerve OWNER nerve;
