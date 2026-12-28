@@ -51,7 +51,7 @@ const ROLES: Record<string, string> = {
 const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 
 /** An element's name as a screen reader gives it: its label, or its text. */
-export function nameOf(element: Element): string {
+function nameOf(element: Element): string {
   const own = element.getAttribute("aria-label");
   if (own) return words(own);
   const by = element.getAttribute("aria-labelledby");
@@ -84,7 +84,7 @@ export function get(role: string, name: string, within?: ParentNode): HTMLElemen
 }
 
 /** Presses an element by the keyboard: it has the focus first, as Tab gives it, then Enter clicks it. */
-export const press = (element: HTMLElement) =>
+const press = (element: HTMLElement) =>
   act(async () => {
     element.focus();
     element.click();

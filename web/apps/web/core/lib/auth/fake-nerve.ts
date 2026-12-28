@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// A test double of nerve's API behind fetch, for the auth tests and the stores' tests: every request waits until
-// the test answers it or fails it, so the tests set the order of events themselves.
+// A test double of nerve's API behind fetch, for every test that sends a request: each waits until the test answers it
+// or fails it, so the tests set the order of events themselves.
 
 import { expect } from "vitest";
 import { createClient } from "@nerve/api-client";

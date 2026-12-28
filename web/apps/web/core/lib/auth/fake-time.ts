@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Waiting under vitest's fake timers, for the auth tests: time moves only when a test moves it, and every
-// wait has a deadline in fake time, so a test that would hang fails instead.
+// Waiting under vitest's fake timers: time moves only when a test moves it, and every wait has a deadline in fake time,
+// so a test that would hang fails instead.
 
 import { vi } from "vitest";
 

@@ -12,7 +12,7 @@ import { IssueListBinding } from "./issue-list-binding";
 // A project's list of work items and nerve's (FakeIssueLists), for the tests of its pages: the list's requests are
 // answered at once, or held until the test answers each.
 
-export const LIST = "/api/v0/projects/A/issues";
+const LIST = "/api/v0/projects/A/issues";
 
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 
@@ -21,7 +21,7 @@ export let nerve: FakeIssueLists;
 /** The list's requests nerve has not answered; the rest it answers at once, once held is off. */
 export let held: Call[];
 
-export let holding: boolean;
+let holding: boolean;
 
 beforeEach(async () => {
   vi.useFakeTimers();
