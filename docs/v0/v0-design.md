@@ -479,7 +479,7 @@ modules/issue/
 给已有的东西加一个字段（以工作项的一个标量字段为例，它要改的地方最多）：
 1. 契约里它出现的每个形状：列表的一行、详情、收集箱的一行、Webhook 的一份、草稿的内容（`TestShapesAreTheShapesTheyRepeat`、`TestIssueShape`、`TestWebhookContractShapesAreTheReadShapesLessTheReadersFields`）；请求体里的字段要有处理函数读它（`TestHandlersReadEveryFieldOfABody`）。
 2. 迁移，与写它、读它的每条 SQL。读工作项的几条各列各的列：先加 `domain` 的字段，每处映射就都来要这一列。
-3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。
+3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。图标、列表的显示设置与筛选在用到它们的模块里各写一份转换（`project`、`planning`、`navigation` 的 `adapter/http`），加一栏要逐份加：`shared` 只有标准库、不认得生成的类型，`platform` 不认得 `shared`，两边都认得的只有模块的适配器；漏一份由同一条测试指出来。
 4. 修改的一条路：`IssuePatch` 到 `Changes` 到写下的行与动态（`TestUpdateIssueWritesEveryFieldAPatchGives`、`TestChangesNone`）；收集箱里也能改的，加进 `IntakeIssueUpdate`（`TestAnIntakeEditIsThePatchOfItsFields`），访客缺省改不了它（`TestContentIsTheNameAndTheDescriptionAlone`）。
 5. 事件：新建时的一条（`TestIssueCreatedEventSaysEveryFieldOfTheRow`），改动时 Webhook 怎么写、通知发不发（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`、`TestEveryFieldOfAnUpdateNotifiesOrIsLeftOutOnPurpose`）。
 6. **没有测试会提醒的**，要自己想一遍：值的校验（`CheckNewIssue`、`CheckIssuePatch`）；要不要能筛选、分组、排序、进搜索（`listvocab.go`、列表的语句、保存的视图与各页的筛选键）；列表的显示设置里要不要有它的一栏；`docs/v0/plane-diff.md` 与前端。
