@@ -143,6 +143,16 @@ func TestHelperSaysWhyItFailed(t *testing.T) {
 			t.Fatalf("said %q, want %q", got, want)
 		}
 	})
+	t.Run("a refusal whose code is other text", func(t *testing.T) {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `<Error><Code>no route to http://127.0.0.1:9000/secret-value</Code></Error>`)
+		}))
+		defer s.Close()
+		if got, want := failing(t, s.URL, 5*time.Second), "S3 fixture operation failed: status 503"; got != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
+	})
 	t.Run("nothing listens", func(t *testing.T) {
 		s := httptest.NewServer(http.NotFoundHandler())
 		s.Close()
