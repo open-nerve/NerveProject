@@ -56,7 +56,7 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
 
   return (
     <Header>
-      <Header.LeftItem>
+      <Header.LeftItem className="min-w-0">
         <Breadcrumbs>
           <Breadcrumbs.Item
             component={
@@ -64,12 +64,14 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
                 label={breadcrumbLabel}
                 disableTooltip
                 icon={<YourWorkOutline className="h-4 w-4 text-tertiary" />}
+                isLast
               />
             }
+            isLast
           />
         </Breadcrumbs>
       </Header.LeftItem>
-      <Header.RightItem>
+      <Header.RightItem className="flex-shrink-0">
         <div className="hidden md:flex md:items-center">{showProfileIssuesFilter && <ProfileIssuesFilter />}</div>
         <div className="flex gap-4 md:hidden">
           <CustomMenu

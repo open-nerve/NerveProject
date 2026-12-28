@@ -29,7 +29,9 @@ export const BreadcrumbLink = observer(function BreadcrumbLink(props: Props) {
       type={href ? "link" : "text"}
       isLast={isLast}
     >
-      {icon && <div className="flex size-4 items-center justify-center overflow-hidden !text-16">{icon}</div>}
+      {icon && (
+        <div className="flex size-4 flex-shrink-0 items-center justify-center overflow-hidden !text-16">{icon}</div>
+      )}
       {label && (
         <div className="relative line-clamp-1 block max-w-[150px] truncate overflow-hidden text-primary">{label}</div>
       )}
