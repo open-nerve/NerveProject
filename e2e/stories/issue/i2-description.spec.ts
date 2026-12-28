@@ -344,6 +344,47 @@ test("I2 (page): opening a task list another member wrote through the API change
   ]);
 });
 
+// The description has not had the focus yet. The mention is of someone who is no member: a member's is a link to their
+// page. Without the caret there, what is typed next is lost, or is at the start of the text. A double click picks letters
+// of the name, where nothing can be typed either: it selects the mention, for what is typed next to replace.
+test("I2 (page): what is typed after a press on a to-do's checkbox or on a mention, held or double too, is there", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const mention =
+    '<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>';
+  const written = {
+    description_html:
+      '<p>First</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Do</p></li></ul>' +
+      `<p>See ${mention} later</p>`,
+  };
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Pressed first", ...written });
+  await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  const checkbox = editor.getByRole("checkbox");
+  const pressThenType = async (press: () => Promise<void>, after: string[], ticks = false) => {
+    await updateIssue(api, seed.member.token, issue.id, written);
+    await page.reload();
+    await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
+    const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
+      await press();
+      // the caret comes a moment after the focus
+      await expect.poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode))).toBe(true);
+      await page.keyboard.type("X");
+    });
+    expect(saved.status()).toBe(200);
+    await expect(editor.locator("p")).toHaveText(after);
+    await expect(checkbox).toBeChecked({ checked: ticks });
+  };
+  const mentioned = editor.getByText("@suspended user");
+  for (const held of [undefined, { delay: 600 }]) {
+    await pressThenType(() => checkbox.click(held), ["First", "DoX", "See @suspended user later"], true);
+    await pressThenType(() => mentioned.click(held), ["First", "Do", "See @suspended userX later"]);
+  }
+  await pressThenType(() => mentioned.dblclick(), ["First", "Do", "See X later"]);
+});
+
 // The very first character typed into an empty description, a new work item's description or a comment, or beside an
 // emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter
 // of the spelling left beside it.

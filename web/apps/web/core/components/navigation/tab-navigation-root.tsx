@@ -158,7 +158,8 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
           </TabNavigationList>
 
           {hasOverflow && (
-            <div className="pointer-events-none absolute -z-10 opacity-0">
+            // copies of the tabs, as wide as they are, for the layout to measure: no one sees or reaches them
+            <div inert className="absolute -z-10 opacity-0">
               {visibleNavigationItems.map((item: TNavigationItem) => {
                 const itemIsActive = isActive(item);
                 return (

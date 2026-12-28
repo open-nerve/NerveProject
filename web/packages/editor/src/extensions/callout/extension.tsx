@@ -4,10 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { findParentNodeClosestToPos, ReactNodeViewRenderer } from "@tiptap/react";
-import type { Predicate } from "@tiptap/react";
+import { Selection, TextSelection } from "@tiptap/pm/state";
+import { ReactNodeViewRenderer } from "@tiptap/react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// helpers
+import { backspaceKeys, selectionBeside } from "@/helpers/delete-keys";
 // local imports
 import { CustomCalloutBlock } from "./block";
 import type { CustomCalloutNodeViewProps } from "./block";
@@ -48,26 +50,24 @@ export const CustomCalloutExtension = CustomCalloutExtensionConfig.extend<
   },
 
   addKeyboardShortcuts() {
-    return {
-      Backspace: ({ editor }) => {
-        const { $from, empty } = editor.state.selection;
-        try {
-          const isParentNodeCallout: Predicate = (node) => node.type === this.type;
-          const parentNodeDetails = findParentNodeClosestToPos($from, isParentNodeCallout);
-          // Check if selection is empty and at the beginning of the callout
-          if (empty && parentNodeDetails) {
-            const isCursorAtCalloutBeginning = $from.pos === parentNodeDetails.start + 1;
-            if (parentNodeDetails.node.content.size > 2 && isCursorAtCalloutBeginning) {
-              editor.commands.setTextSelection(parentNodeDetails.pos - 1);
-              return true;
-            }
-          }
-        } catch (error) {
-          console.error("Error in performing backspace action on callout", error);
-        }
-        return false; // Allow the default behavior if conditions are not met
-      },
-    };
+    return backspaceKeys(() => {
+      const { state, view } = this.editor;
+      const { $from, empty } = state.selection;
+      const callout = $from.node(-1);
+      if (!empty || callout?.type !== this.type || $from.index(-1) > 0 || $from.parentOffset > 0) return false;
+      const isEmpty = !$from.parent.content.size;
+      // one with nothing in it goes
+      if (isEmpty && callout.childCount === 1) return false;
+      if (this.editor.commands.undoInputRule()) return true;
+      const { tr } = state;
+      // an empty paragraph goes itself, the caret staying where it was unless there is no text to stay in
+      if (isEmpty) tr.delete($from.before(), $from.after());
+      const inside = Selection.near(tr.doc.resolve($from.before()));
+      const stays = isEmpty && inside instanceof TextSelection;
+      const above = stays ? null : selectionBeside(tr.doc, $from.before(-1), "above");
+      view.dispatch(tr.setSelection(above ?? inside).scrollIntoView());
+      return true;
+    });
   },
 
   addNodeView() {

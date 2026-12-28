@@ -27,7 +27,7 @@ export const IssueAttachments = observer(function IssueAttachments({
         </span>
       }
     >
-      {open && <IssueAttachmentsContent issueId={issueId} disabled={disabled} />}
+      <IssueAttachmentsContent issueId={issueId} disabled={disabled} />
     </Collapsible>
   );
 });

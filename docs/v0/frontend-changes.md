@@ -750,6 +750,31 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 | `power-k/config/navigation/workspace-commands.ts`、`project-commands.ts` | 同目录的 `open-commands.ts`、`go-commands.ts` |
 | `power-k/ui/modal/constants.ts`、`work-item/root.tsx` | 命令自己带的子页（`power-k/utils/page.tsx`） |
 
+### 3.15 发布前修复：编辑器的删除键与点击、附件一节（2026-12-28）
+
+编辑器的 Backspace 与 Delete
+
+ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的内容一起删掉。下面几处自己接手，凡是会丢内容的都不落到它那里：
+
+- 两个键的全部叫法（Mac 上连 Option、Command、Ctrl）在 `helpers/delete-keys.ts`。自己处理这两个键的扩展都从那里绑，漏一种就落回 ProseMirror。
+- 列表（`extensions/custom-list-keymap/list-helpers.ts`）：文字末尾按 Delete，只要两边有一处在列表里，就只拿掉中间的换行，下一条的其余段落与子条目跟着接上来；跟在列表后面的段落，开头按 Backspace 也是。里层第一条按 Backspace 先成父条目的一段，它带的都按原来的次序跟着，再按才接上去。
+- 标注块（`extensions/callout/extension.tsx`）：第一段有字时，开头按 Backspace 只把光标移到上面那段的末尾，上面没有东西就不动；第一段是空的、后面还有内容，去掉这一段。
+- 表格（`extensions/table`）：只有一格的表，格子空了才能整张选中，图片、分隔线也算内容；下面的标注块或引用以表格开头时，Delete 只选中那张表。
+- 仍归 ProseMirror 的：紧挨着光标的图片、分隔线一下就删，隔着的与表格先选中、再按才删。
+
+`extensions/block-keys.test.ts` 把每两种块相邻、每个段首段尾都按一遍：内容不少，次序不变，选中的只会是图片、分隔线、表格，而且不是光标所在的那一块。加一种块就在它的 `BLOCKS` 里加一行。`list-keymap.test.ts` 把三行以内的每种列表都按一遍。
+
+编辑器里的点击
+
+- 图片按下时编辑器就取得焦点（`custom-image/components/block.tsx`）。自己处理按下的块都要这样，否则按得久了，浏览器会把光标放到正文开头。
+- 提及的名字里打不进字，TipTap 又一律不管那里的选区。按一下，光标交给 ProseMirror 放到提及旁边；双击或在名字里拖选，松开时选中整个提及，接着打的字替换它（`extensions/mentions/extension.tsx`）。只读的正文照旧能选名字里的几个字来复制。
+- 编辑器没有焦点时勾待办，光标到这一条文字的末尾（`extensions/task-list.ts`）。
+
+附件一节与页签栏
+
+- 附件一节滑开时内容后到，面板接着滑到新的高度；收起时滑完才卸下，资源那时放。换工作项、角色变了、页面走了当场放（`issue-detail-widgets/attachments/`）。
+- 项目页签栏量宽用的副本是 `inert` 的，Tab 键与读屏都到不了。
+
 ## 四、品牌
 
 | 项 | 状态 | 完成于 |

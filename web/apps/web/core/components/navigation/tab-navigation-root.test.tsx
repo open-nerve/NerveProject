@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { all, draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
@@ -109,4 +109,11 @@ it("shows a tab in the room more took, once the one tab he hid there is turned o
   await open(widthOf(4), ["cycles"]);
   await act(async () => void app.projectRoot.project.confirmProject(web, (held) => ({ ...held, cycle_view: false })));
   expect(shown()).toEqual({ tabs: ["issues", "modules", "views", "intake"], more: false });
+});
+
+it("keeps the copies it measures the tabs by from the keyboard and from a screen reader", async () => {
+  await open(widthOf(5) - 1, []);
+  expect(all("link").map((link) => link.getAttribute("href")!.split("/").at(-1))).toEqual(shown().tabs);
+  // every tab but one is shown, and measured by a copy too
+  expect(host.querySelectorAll("a")).toHaveLength(4 + 5);
 });

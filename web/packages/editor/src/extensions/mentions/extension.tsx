@@ -32,9 +32,25 @@ export function CustomMentionExtension(options: TMentionHandler) {
     },
 
     addNodeView() {
-      return ReactNodeViewRenderer((props) => (
+      const draw = ReactNodeViewRenderer((props) => (
         <MentionNodeView {...props} node={props.node as MentionNodeViewProps["node"]} />
       ));
+      return (props) => {
+        const { editor, getPos, node } = props;
+        const view = draw(props);
+        // Nothing can be typed in the name, where a press puts the browser's caret. TipTap has ProseMirror ignore that; it
+        // is to put the caret beside the mention instead.
+        view.ignoreMutation = ({ type }) => type !== "selection" || !document.getSelection()?.isCollapsed;
+        // Letters of the name that a double click or a drag has picked are the mention's: what is typed next replaces it.
+        view.dom?.addEventListener("mouseup", () => {
+          const picked = document.getSelection();
+          const pos = getPos();
+          if (!editor.isEditable || !picked || picked.isCollapsed || pos === undefined) return;
+          if (view.dom.contains(picked.getRangeAt(0).commonAncestorContainer))
+            editor.commands.setTextSelection({ from: pos, to: pos + node.nodeSize });
+        });
+        return view;
+      };
     },
   }).configure({
     suggestion: {

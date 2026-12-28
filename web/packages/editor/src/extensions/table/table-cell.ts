@@ -12,11 +12,12 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { colorAttribute } from "@/extensions/color-attribute";
 // helpers
 import { findParentNodeOfType } from "@/helpers/common";
+import { backspaceKeys } from "@/helpers/delete-keys";
 // local imports
 import { cellBackgroundStyle } from "./cell-background";
 import { columnWidthsAttribute } from "./column-widths";
 import { TableCellSelectionOutlinePlugin } from "./plugins/selection-outline/plugin";
-import { isCellSelection } from "./table/utilities/helpers";
+import { isCellEmpty } from "./table/utilities/helpers";
 
 type TableCellOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -56,44 +57,20 @@ export const TableCell = Node.create<TableCellOptions>({
   },
 
   addKeyboardShortcuts() {
-    return {
-      Backspace: ({ editor }) => {
-        const { state } = editor.view;
-        const { selection } = state;
-
-        if (isCellSelection(selection)) return false;
-
-        // Check if we're at the start of the cell
-        if (selection.from !== selection.to || selection.$head.parentOffset !== 0) return false;
-
-        // Find table and current cell
-        const tableNode = findParentNodeOfType(selection, [CORE_EXTENSIONS.TABLE])?.node;
-        const currentCellInfo = findParentNodeOfType(selection, [
-          CORE_EXTENSIONS.TABLE_CELL,
-          CORE_EXTENSIONS.TABLE_HEADER,
-        ]);
-        const currentCellNode = currentCellInfo?.node;
-        const cellPos = currentCellInfo?.pos;
-        const cellDepth = currentCellInfo?.depth;
-
-        if (!tableNode || !currentCellNode || cellPos === null || cellDepth === null) return false;
-
-        // Check if this is the only cell in the TableMap (1 row, 1 column)
-        const tableMap = TableMap.get(tableNode);
-        const isOnlyCell = tableMap.width === 1 && tableMap.height === 1;
-        if (!isOnlyCell) return false;
-
-        // Cell has content, select the entire cell
-        // Use the position that points to the cell node itself, not its content
-        const cellNodePos = selection.$head.before(cellDepth);
-
-        editor.commands.setCellSelection({
-          anchorCell: cellNodePos,
-          headCell: cellNodePos,
-        });
-        return true;
-      },
-    };
+    // A table of one empty cell: the cell is selected, for the next press to take the table away.
+    return backspaceKeys(() => {
+      const { selection } = this.editor.state;
+      const { $from, empty } = selection;
+      const table = findParentNodeOfType(selection, [CORE_EXTENSIONS.TABLE]);
+      const cell = findParentNodeOfType(selection, [CORE_EXTENSIONS.TABLE_CELL, CORE_EXTENSIONS.TABLE_HEADER]);
+      if (!empty || !table || !cell || $from.index(cell.depth) > 0 || !isCellEmpty(cell.node)) return false;
+      const { width, height } = TableMap.get(table.node);
+      return (
+        width === 1 &&
+        height === 1 &&
+        this.editor.commands.setCellSelection({ anchorCell: cell.pos, headCell: cell.pos })
+      );
+    });
   },
 
   parseHTML() {

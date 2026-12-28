@@ -9,32 +9,12 @@ import { Extension } from "@tiptap/core";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
 import { handleBackspace, handleDelete } from "@/extensions/custom-list-keymap/list-helpers";
-
-type ListKeymapOptions = {
-  listTypes: Array<{
-    itemName: string;
-    wrapperNames: string[];
-  }>;
-};
+// helpers
+import { backspaceKeys, deleteKeys } from "@/helpers/delete-keys";
 
 export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
-  Extension.create<ListKeymapOptions>({
+  Extension.create({
     name: "listKeymap",
-
-    addOptions() {
-      return {
-        listTypes: [
-          {
-            itemName: "listItem",
-            wrapperNames: ["bulletList", "orderedList"],
-          },
-          {
-            itemName: "taskItem",
-            wrapperNames: ["taskList"],
-          },
-        ],
-      };
-    },
 
     addKeyboardShortcuts() {
       return {
@@ -65,76 +45,8 @@ export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
           }
           return true;
         },
-        Delete: ({ editor }) => {
-          try {
-            let handled = false;
-
-            this.options.listTypes.forEach(({ itemName }) => {
-              if (editor.state.schema.nodes[itemName] === undefined) {
-                return;
-              }
-
-              if (handleDelete(editor, itemName)) {
-                handled = true;
-              }
-            });
-
-            return handled;
-          } catch (e) {
-            console.error("Error in handling Delete:", e);
-            return false;
-          }
-        },
-        "Mod-Delete": ({ editor }) => {
-          let handled = false;
-
-          this.options.listTypes.forEach(({ itemName }) => {
-            if (editor.state.schema.nodes[itemName] === undefined) {
-              return;
-            }
-
-            if (handleDelete(editor, itemName)) {
-              handled = true;
-            }
-          });
-
-          return handled;
-        },
-        Backspace: ({ editor }) => {
-          try {
-            let handled = false;
-
-            this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-              if (editor.state.schema.nodes[itemName] === undefined) {
-                return;
-              }
-
-              if (handleBackspace(editor, itemName, wrapperNames)) {
-                handled = true;
-              }
-            });
-
-            return handled;
-          } catch (e) {
-            console.error("Error in handling Backspace:", e);
-            return false;
-          }
-        },
-        "Mod-Backspace": ({ editor }) => {
-          let handled = false;
-
-          this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-            if (editor.state.schema.nodes[itemName] === undefined) {
-              return;
-            }
-
-            if (handleBackspace(editor, itemName, wrapperNames)) {
-              handled = true;
-            }
-          });
-
-          return handled;
-        },
+        ...backspaceKeys(() => handleBackspace(this.editor)),
+        ...deleteKeys(() => handleDelete(this.editor)),
       };
     },
   });
