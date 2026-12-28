@@ -23,9 +23,3 @@ func (h handler) DuplicateAsset(ctx context.Context, r gen.DuplicateAssetRequest
 	}
 	return gen.DuplicateAsset201JSONResponse(assetDTO(got)), nil
 }
-func (h handler) DeleteAsset(ctx context.Context, r gen.DeleteAssetRequestObject) (gen.DeleteAssetResponseObject, error) {
-	if err := h.uc.Delete.Execute(ctx, r.AssetID); err != nil {
-		return nil, err
-	}
-	return gen.DeleteAsset204Response{}, nil
-}

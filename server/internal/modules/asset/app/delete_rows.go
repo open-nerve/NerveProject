@@ -32,7 +32,7 @@ func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uui
 		if cursor != (SweepCursor{}) {
 			return result, errors.New("uninitialized asset deletion cursor has state")
 		}
-		cursor = SweepCursor{Version: 1, Stage: "scope", Cutoff: stamp.At.UTC()}
+		cursor = SweepCursor{Version: 1, Stage: StageScope, Cutoff: stamp.At.UTC()}
 	}
 	if !cursor.ValidScope() || !cursor.Cutoff.Equal(stamp.At) {
 		return result, errors.New("invalid asset deletion cursor")

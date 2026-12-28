@@ -140,7 +140,7 @@ func s3ProcessRecovery(t *testing.T, b *s3test.Bucket) {
 	var position app.SweepResult
 	awaitS3Sweep(t, func() bool {
 		_, position = readS3Sweep(t, w.pool, in.JobID)
-		return position.Cursor.Stage == "objects" && position.Cursor.Token != "" && position.Cursor.ObjectAfter == keys[2]
+		return position.Cursor.Stage == app.StageObjects && position.Cursor.Token != "" && position.Cursor.ObjectAfter == keys[2]
 	})
 	if position.Complete || !position.Cursor.Cutoff.Equal(in.Business) || !position.Cursor.RuntimeCutoff.Equal(in.Runtime.Add(-24*time.Hour)) {
 		t.Fatalf("partial page cutoffs lost: %+v", position)

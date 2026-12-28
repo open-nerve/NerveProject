@@ -40,7 +40,7 @@ func NewCleanupWorker(uc CleanupUseCase, budget time.Duration) *CleanupWorker {
 // sweep goes on past what the storage fails at; the job fails for it at the
 // sweep's end, with everything else done.
 func (w *CleanupWorker) Work(ctx context.Context, job *river.Job[CleanupArgs]) error {
-	previous, present, err := decodeOutput(job.Metadata, "rows")
+	previous, present, err := decodeOutput(job.Metadata, ofCleanup)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (w *CleanupWorker) Work(ctx context.Context, job *river.Job[CleanupArgs]) e
 	if err == nil && result.Complete && result.Failed > 0 {
 		err = fmt.Errorf("asset cleanup passed over %d failures, the first: %s", result.Failed, result.Failure)
 	}
-	return finishSweep(ctx, result, err, "rows")
+	return finishSweep(ctx, result, err, ofCleanup)
 }
 func (w *CleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration {
 	return w.budget + 5*time.Second
@@ -69,7 +69,7 @@ func NewDeleteScopeWorker(uc DeleteScopeUseCase, budget time.Duration) *DeleteSc
 	return &DeleteScopeWorker{uc: uc, budget: budget}
 }
 func (w *DeleteScopeWorker) Work(ctx context.Context, job *river.Job[DeleteScopeArgs]) error {
-	previous, present, err := decodeOutput(job.Metadata, "scope")
+	previous, present, err := decodeOutput(job.Metadata, ofScope)
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func (w *DeleteScopeWorker) Work(ctx context.Context, job *river.Job[DeleteScope
 	}
 	a := job.Args
 	result, err := w.uc.Execute(ctx, a.Scope, a.ID, domain.DeletionStamp{At: a.At, By: a.By}, previous.Cursor)
-	return finishSweep(ctx, result, err, "scope")
+	return finishSweep(ctx, result, err, ofScope)
 }
 func (w *DeleteScopeWorker) Timeout(*river.Job[DeleteScopeArgs]) time.Duration {
 	return w.budget + 5*time.Second

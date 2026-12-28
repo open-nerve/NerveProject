@@ -76,7 +76,7 @@ func TestASweepsBudgetEndsItAmidAPage(t *testing.T) {
 		start := time.Now()
 		first, err := sweep.Execute(t.Context(), SweepCursor{})
 		if took := time.Since(start); err != nil || took != time.Second || first.Complete || first.Removed != 2 || first.Failed != 0 ||
-			first.Cursor.Stage != "objects" || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[1] || !slices.Equal(store.keys, keys[2:]) {
+			first.Cursor.Stage != StageObjects || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[1] || !slices.Equal(store.keys, keys[2:]) {
 			t.Fatalf("the first run %+v, %v after %s, leaving %d objects; want it at its budget, two objects deleted, after the second", first, err, took, len(store.keys))
 		}
 		store.slow = 0

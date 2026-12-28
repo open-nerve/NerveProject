@@ -21,7 +21,7 @@ func (u *Cleanup) cleanInventoryPage(ctx context.Context, result *SweepResult) e
 		// is neither deleted nor passed for an orphan. The orphans wait until it
 		// is gone; the temporary files need not.
 		result.passOver(err)
-		cursor.Stage, cursor.Token, cursor.ObjectAfter = "tmp", "", ""
+		cursor.Stage, cursor.Token, cursor.ObjectAfter = StageTemporary, "", ""
 		return nil
 	}
 	ids := make([]uuid.UUID, 0, len(page.Objects))
@@ -65,7 +65,7 @@ func (u *Cleanup) cleanInventoryPage(ctx context.Context, result *SweepResult) e
 	}
 	cursor.Token, cursor.ObjectAfter = page.Next, ""
 	if page.Next == "" {
-		cursor.Stage = "tmp"
+		cursor.Stage = StageTemporary
 	}
 	return nil
 }
@@ -127,7 +127,7 @@ func (u *Cleanup) cleanTemporaryPage(ctx context.Context, result *SweepResult) e
 		return StorageCause(err)
 	}
 	if next == "" {
-		cursor.Stage = "done"
+		cursor.Stage = StageDone
 		result.Complete = true
 	}
 	return nil

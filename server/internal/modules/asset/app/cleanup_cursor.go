@@ -20,13 +20,13 @@ func (c SweepCursor) ValidCleanup() bool {
 		return false
 	}
 	switch c.Stage {
-	case "rows":
+	case StageRows:
 		return c.Token == "" && c.ObjectAfter == ""
-	case "objects":
+	case StageObjects:
 		return c.After == uuid.Nil() && (c.ObjectAfter == "" || c.ObjectAfter.Kind() != 0)
-	case "tmp":
+	case StageTemporary:
 		return c.After == uuid.Nil() && c.ObjectAfter == ""
-	case "done":
+	case StageDone:
 		return c.After == uuid.Nil() && c.Token == "" && c.ObjectAfter == ""
 	default:
 		return false
@@ -34,5 +34,5 @@ func (c SweepCursor) ValidCleanup() bool {
 }
 
 func (c SweepCursor) ValidScope() bool {
-	return c.Version == 1 && c.Stage == "scope" && !c.Cutoff.IsZero() && c.RuntimeCutoff.IsZero() && c.Token == "" && c.ObjectAfter == ""
+	return c.Version == 1 && c.Stage == StageScope && !c.Cutoff.IsZero() && c.RuntimeCutoff.IsZero() && c.Token == "" && c.ObjectAfter == ""
 }
