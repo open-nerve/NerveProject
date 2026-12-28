@@ -131,6 +131,22 @@ it("Backspace right after '# ' became a heading at a callout's start first takes
 });
 
 it.each<[what: string, before: string, after: string]>([
+  ["a text", "p:a callout(p:| p:b)", "p:a callout(p:|b)"],
+  ["a text, at the top", "callout(p:| p:b) p:c", "callout(p:|b) p:c"],
+  ["a list", "p:a callout(p:| ul(li(p:b)))", "p:a callout(ul(li(p:|b)))"],
+  // which the next Backspace is not to delete
+  ["an image", "p:a callout(p:| image p:b)", "p:a| callout(image p:b)"],
+  ["an image, at the top", "callout(p:| image)", "callout(*image)"],
+])("Backspace in a callout's first paragraph takes it away while it is empty, above %s", (_what, before, after) => {
+  open(before);
+  const whole = read();
+  press(editor, "Backspace");
+  expect(read()).toBe(after);
+  editor.commands.undo();
+  expect(read()).toBe(whole);
+});
+
+it.each<[what: string, before: string, after: string]>([
   ["takes one with nothing in it away", "p:a callout(p:|)", "p:a p:|"],
   ["joins its second paragraph to the first", "p:a callout(p:b p:|c)", "p:a callout(p:b|c)"],
   ["leaves what is inside of a text to the browser", "p:a callout(p:b|c)", "p:a callout(p:b|c)"],

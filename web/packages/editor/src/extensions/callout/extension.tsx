@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -54,11 +55,17 @@ export const CustomCalloutExtension = CustomCalloutExtensionConfig.extend<
       const { $from, empty } = state.selection;
       const callout = $from.node(-1);
       if (!empty || callout?.type !== this.type || $from.index(-1) > 0 || $from.parentOffset > 0) return false;
+      const isEmpty = !$from.parent.content.size;
       // one with nothing in it goes
-      if (callout.childCount === 1 && !$from.parent.content.size) return false;
+      if (isEmpty && callout.childCount === 1) return false;
       if (this.editor.commands.undoInputRule()) return true;
-      const above = selectionBeside(state.doc, $from.before(-1), "above");
-      if (above) view.dispatch(state.tr.setSelection(above).scrollIntoView());
+      const { tr } = state;
+      // an empty paragraph goes itself, the caret staying where it was unless there is no text to stay in
+      if (isEmpty) tr.delete($from.before(), $from.after());
+      const inside = Selection.near(tr.doc.resolve($from.before()));
+      const stays = isEmpty && inside instanceof TextSelection;
+      const above = stays ? null : selectionBeside(tr.doc, $from.before(-1), "above");
+      view.dispatch(tr.setSelection(above ?? inside).scrollIntoView());
       return true;
     });
   },
