@@ -172,16 +172,23 @@ it("a description saved elsewhere on the page, as by the edit dialog, is shown i
   );
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });
-it("another's description is offered while an image of the stored one lacks its file, and shown once chosen", async () => {
-  await tab.setBody("<p>Original body</p><image-component></image-component>");
+it.each([
+  ["no id", "<image-component></image-component>"],
+  ["an id", '<image-component id="b" status="pending"></image-component>'],
+])("a stored description with an image without a file, and %s, is as any other", async (_id, image) => {
+  tab.control.rewrites = false;
+  await tab.setBody(`<p>Original body</p>${image}`);
   await tab.render();
+  await tab.typeBody("Mine ");
+  expect(text()).not.toContain("content_files.image.unfinished");
+  await tab.debounce();
+  expect([tab.patches().length, unsaved()], "saved").toEqual([1, false]);
+  expect(tab.patches()[0]!.body).toEqual({ description_html: expect.stringMatching(/Mine .*<image-component/) });
   await priorityAnsweredWith({ description_html: theirBody });
-  expect(text()).toContain("content_files.input.busy");
-  await click("content_files.input.latest");
-  expect(tab.editor()!.textContent).toBe("Don't touch");
+  expect(tab.editor()!.textContent, "another's is shown").toBe("Don't touch");
   expect(text()).not.toContain("content_files.input");
   await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
+  expect(tab.patches()).toHaveLength(2);
 });
 it.each([
   ["", ""],

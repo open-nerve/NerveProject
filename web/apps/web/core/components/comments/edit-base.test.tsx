@@ -9,7 +9,7 @@ import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
-import { contentAssetOf } from "@/store/asset/fake-assets";
+import { contentAssetOf, imageFile } from "@/store/asset/fake-assets";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
@@ -99,6 +99,33 @@ it("a comment nobody is editing takes over what was written elsewhere without dr
   expect(reads(), "the image is not read again").toBe(1);
   expect(errors.mock.calls.map(([message]) => String(message))).toEqual([]);
 });
+
+it.each(["Save", "Enter"] as const)(
+  "%s sends the edit of a comment that was stored with an image without a file, and none with one that he puts in",
+  async (how) => {
+    await writtenElsewhere("<h2>Stored</h2><image-component></image-component>");
+    await tab.render("edit-comment");
+    await waitForPickerDOM(() => !!tab.editor()?.querySelector("h2"), "the stored comment");
+    const send = () =>
+      how === "Save"
+        ? click("save")
+        : act(async () =>
+            tab.editor()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+          );
+    await tab.paste(undefined, [imageFile()]);
+    await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
+    expect(text()).toContain("content_files.image.unfinished");
+    await send();
+    expect(edits()).toEqual([]);
+    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
+    await waitForPickerDOM(() => images().length === 1, "the uploaded image");
+    expect(text()).not.toContain("content_files.image.unfinished");
+    await send();
+    await waitForPickerDOM(() => !tab.editor(), "the edit ended");
+    expect(edits()).toHaveLength(1);
+    expect(stored.match(/<image-component/g)).toHaveLength(2);
+  }
+);
 
 for (const when of ["open", "withdrawn"] as const) {
   it.each(["Save", "Enter"] as const)(

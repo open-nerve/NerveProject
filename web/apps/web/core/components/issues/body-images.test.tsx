@@ -208,6 +208,19 @@ it("a preserved comment must reauthorize its image before an explicit resend", a
   expect(tab.nerve.to(`/api/v0/assets/${id}`).length).toBeGreaterThan(1);
 });
 
+it("a comment kept without the file of its image, whose upload ended with the form, is not sent so", async () => {
+  await tab.render("new-comment");
+  await tab.paste("<p>Look at this</p>");
+  await tab.paste(undefined, [imageFile()]);
+  await waitForPickerDOM(() => tab.puts.length === 1, "comment image");
+  await redrawn();
+  expect(tab.puts[0]!.signal?.aborted).toBe(true);
+  expect(tab.editor()!.textContent).toContain("Look at this");
+  await tab.debounce();
+  expect(document.body.textContent).toContain("content_files.image.unfinished");
+  expect(button("common.comment").disabled).toBe(true);
+});
+
 it("history can resolve an image removed from the current body and exposes no write capability", async () => {
   const id = "22222222-2222-4222-8222-222222222222";
   tab.assets.set(id, { ...contentAssetOf(id, tab.hosts.issue, "description"), is_bound: true });

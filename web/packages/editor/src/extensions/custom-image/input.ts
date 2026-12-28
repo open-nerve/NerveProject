@@ -21,10 +21,16 @@ export function validateImages(files: readonly File[], maxBytes: number): ImageI
   }
   return undefined;
 }
+/**
+ * Whether no image waits for a file that the user is giving it: one that he put in and has not chosen a file for, or one
+ * whose file is on its way. An image that the document was opened with and that has none waits for nothing.
+ */
 export function imageDocumentReady(editor: Editor): boolean {
+  const { fileMap, transfers } = editor.storage.imageComponent ?? {};
   let ready = true;
-  editor.state.doc.descendants((node) => {
-    if (node.type.name === "imageComponent" && !isImageID(node.attrs.src)) ready = false;
+  editor.state.doc.descendants(({ type, attrs }) => {
+    if (type.name !== "imageComponent" || isImageID(attrs.src)) return;
+    if (fileMap?.has(attrs.id) || transfers?.state(attrs.id).phase) ready = false;
   });
   return ready;
 }

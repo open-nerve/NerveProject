@@ -3,7 +3,7 @@ import { useRef, useState, type RefObject } from "react";
 import type { EditorRefApi } from "@nerve/editor";
 import { isCommentEmpty } from "@nerve/utils";
 import type { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { verifyEditorImages } from "@/hooks/editor/verify-images";
+import { hasUnfinishedImage, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
@@ -33,6 +33,8 @@ export function useCommentSubmit({ capture, input, view, images, editorRef, clea
   const [imageFailure, setImageFailure] = useState(false);
   const refusal = useFormRefusal(["comment_html"]);
 
+  /** Whether an image of the words is still to get its file. */
+  const lacksFile = (html: string) => hasUnfinishedImage(html, input.value.baseHTML);
   /** Whether the form may send now, whatever it holds. */
   const isOpen = () => capture()() && !sending.current && !input.value.unknown;
   /**
@@ -45,7 +47,7 @@ export function useCommentSubmit({ capture, input, view, images, editorRef, clea
     request: (made: (words: string, then: () => void) => void) => Promise<unknown>
   ): Promise<void> => {
     const current = capture();
-    if (!isOpen() || isCommentEmpty(html) || !editorRef.current?.isEditorReadyToDiscard()) return;
+    if (!isOpen() || isCommentEmpty(html) || !editorRef.current || lacksFile(html)) return;
     const turn = {};
     sending.current = turn;
     setSubmitting(true);
@@ -82,5 +84,5 @@ export function useCommentSubmit({ capture, input, view, images, editorRef, clea
     );
     free();
   };
-  return { isSubmitting, imageFailure, isOpen, submit };
+  return { isSubmitting, imageFailure, isUnfinished: lacksFile(input.value.html), isOpen, submit };
 }

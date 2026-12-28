@@ -19,7 +19,6 @@ import { LiteTextEditor } from "@/components/editor/lite-text";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "../use-comment-field-error";
 import { useAwaitedFiles, useCommentInput } from "../use-comment-input";
 import { useCommentSubmit } from "../use-comment-submit";
@@ -68,7 +67,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
-  const { isSubmitting, imageFailure, isOpen, submit } = useCommentSubmit({
+  const { isSubmitting, imageFailure, isUnfinished, isOpen, submit } = useCommentSubmit({
     capture,
     input,
     view,
@@ -86,7 +85,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   }, [html, getValues, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
-  const isUnfinished = contentImageIDs(input.value.html).incomplete;
   const isDisabled =
     isSubmitting || isEmpty || isUnfinished || input.conflict || input.value.unknown || !view?.canWrite("description");
 

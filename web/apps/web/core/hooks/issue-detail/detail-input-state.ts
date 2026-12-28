@@ -28,7 +28,7 @@ export const isEdited = ({ html, baseHTML }: RetainedForm): boolean => html !== 
 /** Whether it holds something of the user's to send. An image without its file is none: no comment goes with one. */
 const isUnsent = (form: RetainedForm): boolean =>
   form.attachmentIDs.length > 0 ||
-  (isEdited(form) && (contentImageIDs(form.html).ids.length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
+  (isEdited(form) && (contentImageIDs(form.html).length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
 class LocalInput<T> {
   private value: T | undefined;
   constructor(

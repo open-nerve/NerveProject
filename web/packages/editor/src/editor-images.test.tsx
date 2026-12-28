@@ -113,6 +113,22 @@ it("native image selection publishes only the confirmed ID, with busy feedback a
   expect(tab.ref.isEditorReadyToDiscard()).toBe(true);
   expect(tab.read).toHaveBeenCalledWith(TARGET_IMAGE);
 });
+it("is ready to be discarded with an image that was stored without a file, but not while one gets its file", async () => {
+  const tab = await fixture(
+    '<image-component id="stored"></image-component><image-component src="gone"></image-component>'
+  );
+  const ready = () => tab.ref.isEditorReadyToDiscard();
+  expect(ready()).toBe(true);
+  await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
+  expect(ready()).toBe(false);
+  await act(async () => tab.pending[0]!.reject(new Error("Refused")));
+  expect(ready()).toBe(true);
+  // one that the user puts in waits for him from the start
+  await act(async () => tab.editor.commands.insertImageComponent({ event: "insert" }));
+  expect(ready()).toBe(false);
+  await act(async () => tab.editor.commands.undo());
+  expect(ready()).toBe(true);
+});
 /** The user picks a file for the last image that has none yet. */
 const pickFile = async (host: HTMLElement) => {
   const input = [...host.querySelectorAll<HTMLInputElement>('input[type="file"]')].at(-1)!;
