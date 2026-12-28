@@ -27,7 +27,6 @@ import { useProject } from "@/hooks/store/use-project";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local components
-import { isIssueNew } from "../utils";
 import { IssueColumn } from "./issue-column";
 import { useRowExpansion } from "../row-expansion";
 import { useTranslation } from "@nerve/i18n";
@@ -60,7 +59,7 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
   const [isExpanded, setExpanded] = useRowExpansion(JSON.stringify([issueId, nestingLevel]));
   // store hooks
   const {
-    issue: { getIssueById },
+    issue: { getIssueById, isMadeLast },
     subIssues: subIssuesStore,
   } = useIssueDetail();
 
@@ -86,7 +85,7 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
         classNames="bg-surface-1 transition-[background-color]"
         verticalOffset={100}
         shouldRecordHeights={false}
-        defaultValue={shouldRenderByDefault || isIssueNew(issue)}
+        defaultValue={shouldRenderByDefault || isMadeLast(issueId)}
       >
         <IssueRowDetails
           issueId={issueId}

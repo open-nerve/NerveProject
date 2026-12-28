@@ -22,6 +22,8 @@ export interface IIssueStore {
   getIssueById: (issueId: string) => Issue | IssueDetail | undefined;
   getIssueDetailById: (issueId: string) => IssueDetail | undefined;
   getIssueIdByIdentifier: (issueIdentifier: string) => string | undefined;
+  /** Whether this tab made the work item, and none since. */
+  isMadeLast: (issueId: string) => boolean;
   fetchIssueCore: (workspaceSlug: string, projectId: string, issueId: string) => Promise<IssueDetail | undefined>;
 }
 
@@ -42,6 +44,7 @@ export class IssueStore implements IIssueStore {
     const id = this.root.issues.getIssueIdByIdentifier(identifier);
     return id && this.root.issues.getIssueById(id) ? id : undefined;
   });
+  isMadeLast = (id: string) => this.root.issues.madeLast === id;
   /**
    * The ID that the work item's own read answers, the newest out of those of the key. Its deletion here does not end the
    * read: opened again, nerve says that it is gone.
