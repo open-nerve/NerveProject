@@ -13,7 +13,7 @@ import { onLanguageChange, translate } from "@nerve/i18n";
 const SHOWN = "input,br,hr,img,image-component,mention-component,ul,ol,table,pre,blockquote";
 
 /** The checkbox that an item starts with, whatever paragraph or label holds it: nothing in the item shows before it. */
-const checkboxOf = (item: Element): HTMLInputElement | undefined => {
+export const checkboxOf = (item: Element): HTMLInputElement | undefined => {
   const nodes = item.ownerDocument.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     if (node instanceof HTMLInputElement && node.type === "checkbox") return node;

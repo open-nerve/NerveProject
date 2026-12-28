@@ -2,6 +2,9 @@
 import type { JSONContent } from "@tiptap/core";
 import { DOMParser as DocumentParser } from "@tiptap/pm/model";
 import type { NodeType, Schema } from "@tiptap/pm/model";
+// extensions
+import { startsWithImage } from "@/extensions/image/extension-config";
+import { checkboxOf } from "@/extensions/task-list";
 
 // The elements ProseMirror's parser starts a new block for without a node of the schema (blockTags in
 // prosemirror-model). Any other element without one is transparent to it: only a space keeps its text apart.
@@ -34,6 +37,34 @@ const makeBlocks = (body: HTMLElement) => {
     while (element.firstChild) block.append(element.firstChild);
     element.replaceWith(block);
   }
+};
+
+/** Whether a list item begins with a block that is no paragraph. */
+const startsWithBlock = (item: Element, blocks: string, inlineNodes: string) => {
+  const nodes = item.ownerDocument.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+    if (!(node instanceof Element)) {
+      if (node.textContent?.trim()) return false;
+    } else if (node.matches("p")) return startsWithImage(node);
+    else if (node.matches(blocks)) return true;
+    else if (node.matches(inlineNodes)) return false;
+  }
+  return false;
+};
+
+/** Gives an item that begins with another block the paragraph it lacks. The parser would end the list at that block. */
+const beginItems = (body: HTMLElement, schema: Schema) => {
+  const blocks = elementsOf(schema, (type) => type.isInGroup("block"));
+  const inlineNodes = elementsOf(schema, (type) => type.isInline);
+  for (const item of body.querySelectorAll("li"))
+    if (startsWithBlock(item, blocks, inlineNodes)) item.prepend(body.ownerDocument.createElement("p"));
+};
+
+/** Makes a checkbox that is no task's a character of its text. It has no node, and would go with the next edit. */
+const writeCheckboxes = (body: HTMLElement) => {
+  const ofTasks = new Set<Element | undefined>(Array.from(body.querySelectorAll("li"), checkboxOf));
+  for (const checkbox of body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    if (!ofTasks.has(checkbox)) checkbox.replaceWith(checkbox.checked ? "\u2611" : "\u2610");
 };
 
 const isBlank = (line: Line) =>
@@ -78,7 +109,7 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
       if (!(child instanceof Element)) continue;
       if (child.matches("br,pre")) endLine();
       else if (child.matches("input")) {
-        // Within a line, the space beside a checkbox is the one between two words.
+        // Within a line, the space beside an input of another kind is the one between two words.
         if (!isBlank(line)) continue;
         endLine(); // so that a long row of checkboxes is not read again at each of them
         line.push(CHECKBOX);
@@ -99,6 +130,8 @@ export const readStoredHTML = (html: string, schema: Schema): JSONContent => {
   // the explicit body keeps the spaces a text without a block starts with
   const { body } = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   makeBlocks(body);
+  writeCheckboxes(body);
+  beginItems(body, schema);
   foldLineBreaks(body, schema);
   return DocumentParser.fromSchema(schema).parse(body, { preserveWhitespace: true }).toJSON();
 };

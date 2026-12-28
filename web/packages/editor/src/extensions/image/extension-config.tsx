@@ -11,8 +11,8 @@ import { stringAttribute } from "@/extensions/string-attribute";
 // local imports
 import { imageLink, inItsLink } from "./image-link";
 
-// The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes, in a link or not.
-const startsWithImage = (element: Element): boolean => {
+/** The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes, in a link or not. */
+export const startsWithImage = (element: Element): boolean => {
   const first = Array.from(element.childNodes).find(
     (child) => child.nodeType === Node.ELEMENT_NODE || child.textContent?.trim()
   );

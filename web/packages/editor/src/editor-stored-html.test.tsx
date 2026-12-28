@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditorContent } from "@tiptap/react";
-import { Editor } from "@tiptap/core";
+import { Editor, getHTMLFromFragment } from "@tiptap/core";
+import { Fragment } from "@tiptap/pm/model";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -216,14 +217,46 @@ const BLOCKS_WITHOUT_A_NODE = [
   },
 ];
 
-// A checkbox outside a task has no node here. Where it starts a line, the space after it only sets it off.
+// A checkbox outside a task has no node here: it is a character of its text.
 const CHECKBOXES = [
-  { html: '<p>a<input type="checkbox"> b</p>', opened: "<p>a b</p>" },
-  { html: `<p>${MENTION}<input type="checkbox"> b</p>`, opened: `<p>${MENTION} b</p>` },
-  { html: '<p><input type="checkbox"> b <input type="checkbox"> c</p>', opened: "<p>b  c</p>" },
-  { html: '<p>\n  <input type="checkbox">\n  b</p>', opened: "<p>b</p>" },
-  { html: '<p>a<br><input type="checkbox"> b</p>', opened: "<p>a<br>b</p>" },
-  { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>&nbsp;b</p>" },
+  { html: '<p>a<input type="checkbox"> b</p>', opened: "<p>a☐ b</p>" },
+  { html: `<p>${MENTION}<input type="checkbox" checked> b</p>`, opened: `<p>${MENTION}☑ b</p>` },
+  { html: '<p><input type="checkbox"> b <input type="checkbox"> c</p>', opened: "<p>☐ b ☐ c</p>" },
+  { html: '<p>\n  <input type="checkbox">\n  b</p>', opened: "<p>☐ b</p>" },
+  { html: '<p>a<br><input type="checkbox"> b</p>', opened: "<p>a<br>☐ b</p>" },
+  { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>☐&nbsp;b</p>" },
+  { html: '<pre><code><input type="checkbox"> b</code></pre>', opened: "<pre><code>☐ b</code></pre>" },
+  { html: '<p>a <input type="radio"> b</p>', opened: "<p>a  b</p>" },
+];
+
+// An item starts with a paragraph here. One that starts with another block gets an empty one, and the list goes on.
+const ITEMS_WITHOUT_TEXT = [
+  {
+    html: '<ol start="3"><li>a</li><li><pre><code>x</code></pre>t</li><li>b</li></ol>',
+    opened: '<ol start="3"><li><p>a</p></li><li><p></p><pre><code>x</code></pre><p>t</p></li><li><p>b</p></li></ol>',
+  },
+  {
+    html: "<ul><li>\n  <div><blockquote>q</blockquote></div>\n</li><li>b</li></ul>",
+    opened: "<ul><li><p></p><blockquote><p>q</p></blockquote></li><li><p>b</p></li></ul>",
+  },
+  // the paragraph that others put an image in is none
+  {
+    html: '<ul><li><p><img src="a"></p></li><li>b</li></ul>',
+    opened: '<ul><li><p></p><img src="a" width="35%" alignment="left"></li><li><p>b</p></li></ul>',
+  },
+  // these have their text, or their paragraph, already
+  {
+    html: "<ul><li>a<pre><code>x</code></pre></li></ul>",
+    opened: "<ul><li><p>a</p><pre><code>x</code></pre></li></ul>",
+  },
+  {
+    html: `<ul><li>${MENTION}<pre><code>x</code></pre></li></ul>`,
+    opened: `<ul><li><p>${MENTION}</p><pre><code>x</code></pre></li></ul>`,
+  },
+  {
+    html: "<ul><li><p></p><pre><code>x</code></pre></li><li></li></ul>",
+    opened: "<ul><li><p></p><pre><code>x</code></pre></li><li><p></p></li></ul>",
+  },
 ];
 
 type Outline = (string | Outline)[];
@@ -423,6 +456,32 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
       ]);
     });
 
+    it.each(ITEMS_WITHOUT_TEXT)("keeps the items of $html in one list", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML())).toBe(opened);
+    });
+
+    it("keeps any block that an item starts with in that item, of a plain list and of tasks", async () => {
+      await entries[entry](editable, "");
+      const { nodes } = editor!.schema;
+      const blocks = Object.values(nodes).filter((type) => type.isInGroup("block") && type !== nodes.paragraph);
+      expect(blocks.length).toBeGreaterThan(9);
+      for (const type of blocks) {
+        // neither a table without a cell nor an image without a source is read as one
+        const cells = type === nodes.table ? nodes.tableRow!.create(null, nodes.tableCell!.createAndFill()) : null;
+        const html = getHTMLFromFragment(Fragment.from(type.createAndFill({ src: "a" }, cells)), editor!.schema);
+        for (const checkbox of ["", DONE]) {
+          // oxlint-disable-next-line no-await-in-loop -- one after the other
+          await act(async () =>
+            ref.current!.setEditorValue(`<ol><li>${checkbox}${html}</li><li>${checkbox}b</li></ol>`)
+          );
+          const list = editor!.state.doc.firstChild!;
+          expect([editor!.state.doc.childCount, list.childCount], type.name).toEqual([1, 2]);
+          expect(list.firstChild!.content.content.map((node) => node.type.name)).toEqual(["paragraph", type.name]);
+        }
+      }
+    });
+
     it.each(TASKS)(
       "opens $name with its tasks told from its plain items, and what it saved unchanged",
       async (list) => {
@@ -435,9 +494,9 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     );
 
     it.each([
-      { html: `<ul><li>a ${DONE} b</li></ul>`, opened: "<ul><li><p>a  b</p></li></ul>" },
-      { html: `<ul><li>${MENTION}${DONE} b</li></ul>`, opened: `<ul><li><p>${MENTION} b</p></li></ul>` },
-      { html: `<ul><li>a<br>${DONE} b</li></ul>`, opened: "<ul><li><p>a<br>b</p></li></ul>" },
+      { html: `<ul><li>a ${DONE} b</li></ul>`, opened: "<ul><li><p>a ☑ b</p></li></ul>" },
+      { html: `<ul><li>${MENTION}${DONE} b</li></ul>`, opened: `<ul><li><p>${MENTION}☑ b</p></li></ul>` },
+      { html: `<ul><li>a<br>${DONE} b</li></ul>`, opened: "<ul><li><p>a<br>☑ b</p></li></ul>" },
     ])("makes no task of an item whose checkbox is not at its start: $html", async ({ html, opened }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(opened);
