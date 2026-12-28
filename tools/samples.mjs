@@ -10,6 +10,13 @@ export function swapped(text = "", part, by) {
   return text.replace(part, () => by);
 }
 
+/** The one element of a list that is so: as with a part of a text, a sample whose place has moved is to fail. */
+export function theOne(elements, isIt) {
+  const found = elements.filter(isIt);
+  assert.equal(found.length, 1, `${found.length} elements where ${isIt}`);
+  return found[0];
+}
+
 /**
  * A test of the world as it is, and one of each sample: [its name, the change to a copy of the world, the problems
  * judge(world) must find]. The problems are all of them, as a list, or how one of them starts, as a string.

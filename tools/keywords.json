@@ -3230,13 +3230,13 @@
     {
       "id": "workflow-no-publish",
       "phase": "M8/P7",
-      "why": "release.yml 之外的工作流不登录、不推送、不发布、不做来源证明（M8 设计 :5、§8.7；M8 P7a spec §2.15，re-120 重要 1 (a)）：docker push 与 docker image push、docker login、--push、gh release、gh api …/releases、git push（含推标签）、attest（actions/attest 与 attest-build-provenance）、imagetools create。整行都看，注释里的也算。检查运行里真要以 Docker Hub 登录才拉得到 Postgres（M8 设计 §15 B6）时，加一条带期限的例外，经主控与负责人（re-120 o4）",
+      "why": "release.yml 之外的工作流不登录、不推送、不发布、不做来源证明（M8 设计 :5、§8.7；M8 P7a spec §2.15，re-120 重要 1 (a)）：docker push 与 docker image push、docker login、--push、gh release、gh api …/releases、git push（含推标签）、attest（actions/attest 与 attest-build-provenance）、imagetools create，以及做这些的脚本 deploy/release-publish.sh。整行都看，注释里的也算。检查运行里真要以 Docker Hub 登录才拉得到 Postgres（M8 设计 §15 B6）时，加一条带期限的例外，经主控与负责人（re-120 o4）",
       "files": {
         "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
         "flags": ""
       },
       "content": {
-        "source": "docker\\s+(?:image\\s+)?push|docker\\s+login|--push\\b|\\bgh\\s+release|\\bgh\\s+api\\b[^\\n]*\\/releases|\\bgit\\s+push|\\battest|imagetools\\s+create",
+        "source": "docker\\s+(?:image\\s+)?push|docker\\s+login|--push\\b|\\bgh\\s+release|\\bgh\\s+api\\b[^\\n]*\\/releases|\\bgit\\s+push|\\battest|imagetools\\s+create|release-publish\\.sh",
         "flags": "m"
       },
       "samples": {
@@ -3249,7 +3249,8 @@
           "        run: gh api -X POST \"repos/$GITHUB_REPOSITORY/releases\" -f tag_name=v1",
           "        run: git tag v0.1.0 && git push origin v0.1.0",
           "      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2",
-          "        run: docker buildx imagetools create -t x x-amd64 x-arm64"
+          "        run: docker buildx imagetools create -t x x-amd64 x-arm64",
+          "        run: sh deploy/release-publish.sh push-images"
         ],
         "miss": [
           "        run: docker load -i dist/x.tar",

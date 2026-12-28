@@ -176,8 +176,9 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 	cd server && $(GOLANGCI_LINT) run ./...
 	cd server/tools && $(GOLANGCI_LINT) run --config ../.golangci.yml ./...
 
-# tools/ 下的脚本：先跑它们自己的测试（tools/*.test.mjs，每条规则都有判错与判对的样本；也单独测 make audit、make dist 与发布
-# 闸用的几个，它们不在这里运行），再拿它们核这个仓库。各核什么，写在脚本开头。都不属于任何工作区包，所以不经过 turbo
+# tools/ 下的脚本：先跑它们自己的测试（tools/*.test.mjs：每条规则都有判错与判对的样本；不在这里运行的几个也测，make audit、
+# make dist 与发布闸用的，还有发布作业调的 deploy/release-publish.sh），再拿守卫核这个仓库。各核什么，写在脚本开头。都不属于
+# 任何工作区包，所以不经过 turbo
 .PHONY: lint-web
 lint-web: ## tools/ 下各守卫的测试与它们对仓库的核（关键词、翻译键、故事编号、导入与分层、工作流、部署文档……），前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node --test --test-reporter=dot "tools/*.test.mjs"
@@ -189,7 +190,6 @@ lint-web: ## tools/ 下各守卫的测试与它们对仓库的核（关键词、
 	node tools/import-rules.mjs
 	node tools/web-layers.mjs
 	node tools/workflows.mjs
-	node tools/workflows.mjs --self-check
 	node tools/deploy-docs.mjs
 	node tools/propel-source.mjs
 	$(TURBO) run check:types check:lint check:format check:sync $(TURBO_QUIET) --continue
