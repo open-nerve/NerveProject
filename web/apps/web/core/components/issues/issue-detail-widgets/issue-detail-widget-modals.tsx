@@ -37,10 +37,8 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     closeSubIssueDialog,
     isIssueLinkModalOpen,
     isRelationModalOpen,
-    setIssueLinkData,
-    toggleIssueLinkModal: toggleIssueLinkModalStore,
+    toggleIssueLinkModal,
     toggleRelationModal,
-    setRelationKey,
     openWidget,
   } = useIssueDetailModals();
 
@@ -53,16 +51,6 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     await subIssueOperations.addSubIssue(workspaceSlug, projectId, parentIssueId, [...ids]);
     openWidget("sub-work-items");
     return { confirmedIds: ids, failures: [] };
-  };
-
-  const handleIssueLinkModalOnClose = () => {
-    toggleIssueLinkModalStore(false);
-    setIssueLinkData(null);
-  };
-
-  const handleRelationOnClose = () => {
-    setRelationKey(null);
-    toggleRelationModal(null, null);
   };
 
   const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<Outcomes> => {
@@ -79,7 +67,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
         projectId={projectId}
         issueId={issueId}
         isModalOpen={isIssueLinkModalOpen}
-        handleOnClose={handleIssueLinkModalOnClose}
+        handleOnClose={() => toggleIssueLinkModal(false)}
         linkOperations={handleLinkOperations}
       />
 
@@ -109,7 +97,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
         workspaceSlug={workspaceSlug}
         projectId={projectId}
         isOpen={isRelationModalOpen?.issueId === issueId && isRelationModalOpen?.relationType === relationKey}
-        handleClose={handleRelationOnClose}
+        handleClose={() => toggleRelationModal(null, null)}
         searchParams={{ for: "relation", issue_id: issueId }}
         handleOnSubmit={handleExistingIssueModalOnSubmit}
         workspaceLevelToggle

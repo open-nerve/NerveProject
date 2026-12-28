@@ -59,7 +59,7 @@ export class IssueDetailModals {
       runInAction(() => this.contentDialogs.delete(token));
     };
   };
-  setRelationKey = (value: TIssueRelationTypes | null) => {
+  setRelationKey = (value: TIssueRelationTypes) => {
     if (this.active) this.relationKey = value;
   };
   setIssueLinkData = (value: IssueLink | null) => {
