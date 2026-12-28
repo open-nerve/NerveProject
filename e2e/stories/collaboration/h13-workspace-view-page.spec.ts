@@ -272,7 +272,7 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
 });
 
 // The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page, as it
-// does a default view's.
+// does a default view's; on a phone, whose Add view says Add alone, a short name is there whole.
 test("H13 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
   api,
   signedInPage,
@@ -283,6 +283,14 @@ test("H13 (page): the header of a view's page has the view's options in sight at
   await expectInSight(page, workspaceViewPath(w.slug, "all-issues"), itemMenu(page, "All work items"));
   await expectInSight(page, workspaceViewPath(w.slug, view.id), itemMenu(page, LONG_NAME));
   expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
+
+  const hot = await w.view(w.alice, { name: "Hot" });
+  const add = pageMain(page).getByRole("button", { name: "Add", exact: true });
+  await expectInSight(page, workspaceViewPath(w.slug, hot.id), itemMenu(page, "Hot"), add, [390]);
+  const name = pageMain(page).getByText("Hot", { exact: true });
+  expect(await name.evaluate(({ scrollWidth, clientWidth }) => clientWidth > 0 && scrollWidth <= clientWidth)).toBe(
+    true
+  );
 });
 
 // A view nerve does not have and Web's project view, at a workspace view's address, do not exist, and Go to views goes

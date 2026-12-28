@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { itemMenu } from "../../fixtures/cycle-pages";
-import { LONG_NAME } from "../../fixtures/page-header";
+import { modulesPath } from "../../fixtures/module-pages";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { cycleListWorld, moduleListWorld } from "../../fixtures/planning-list-pages";
 import { holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -64,4 +65,26 @@ test("G19 (page): a module's page's sidebar toggle takes a press that began befo
   const made = await w.module(LONG_NAME);
   const page = await signedInPage(w.mem.tokens);
   await pressedAsItComes(page, w.path(made.id), [`/api/v0/modules/${made.id}`, `/api/v0/projects/${w.web.id}/modules`]);
+});
+
+// The order's button says its order where there is room for it, and is its icon alone elsewhere: the longest leaves Add
+// Module in the page as well.
+test("G19 (page): a modules list's header has Add Module in sight, whatever the list is ordered by", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await moduleListWorld(api, testInfo);
+  const page = await signedInPage(w.mem.tokens);
+  const path = modulesPath(w.slug, w.web.id);
+  const add = page.getByRole("button", { name: "Add Module", exact: true });
+  await expectInSight(page, path, add, add, [1280]);
+  await page.getByRole("button", { name: "Order by: Name", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Number of work items", exact: true }).click();
+  await expectInSight(
+    page,
+    path,
+    page.getByRole("button", { name: "Order by: Number of work items", exact: true }),
+    add,
+    [1280, 900, 768]
+  );
 });

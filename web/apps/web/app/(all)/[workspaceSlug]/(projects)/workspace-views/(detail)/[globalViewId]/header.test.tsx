@@ -104,7 +104,8 @@ it.each([
   ["its guest", 5, false],
 ] as const)("offers %s (role %i) a new view of the workspace, by the page's dialog: %s", async (_, role, offered) => {
   await opened(role);
-  const add = headerButton("workspace_views.add_view");
+  // the words of a phone's, then those of a wider window's: there are no styles here to hide either
+  const add = headerButton("addworkspace_views.add_view");
   expect(add !== undefined).toBe(offered);
   if (!add) return;
   await act(async () => add.click());

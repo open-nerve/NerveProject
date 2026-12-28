@@ -23,14 +23,14 @@ export function ProfileNavbar(props: Props) {
   const tabsList = isAuthorized ? PROFILE_TABS : [];
 
   return (
-    <Header variant={EHeaderVariant.SECONDARY} showOnMobile={false}>
-      <div className="flex items-center overflow-x-scroll">
+    <Header variant={EHeaderVariant.SECONDARY} showOnMobile={false} className="shrink-0">
+      <div className="flex flex-wrap items-end">
         {tabsList.map((tab) => (
           <NavLink key={tab.route} to={`/${workspaceSlug}/profile/${userId}/${tab.route}`}>
             {({ isActive }) => (
               <span
                 className={cn(
-                  `flex border-b-2 p-4 text-13 font-medium whitespace-nowrap text-tertiary outline-none hover:text-primary ${
+                  `flex border-b-2 px-4 py-3.5 text-13 font-medium whitespace-nowrap text-tertiary outline-none hover:text-primary @max-2xs:px-1.5 @max-2xs:py-2 ${
                     isActive
                       ? "border-accent-strong text-accent-primary hover:text-accent-primary"
                       : "border-transparent"
