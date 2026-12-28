@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
-import { button, draw, host, settle } from "@/lib/fake-dom";
+import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -121,8 +121,7 @@ it.each([
   await held.modules.answer("module", { project_id: "p-web" });
   await held.modules.answer("progress", {});
   await held.modules.answer("links", []);
-  await settle(5_000);
-  await act(async () => void window.dispatchEvent(new Event("online")));
+  await backOnline();
   await settle();
   expect([held.modules.asked().length, sidebar()]).toEqual([6, "m-auth of p-web"]);
   await held.modules.refuse("module", row.error);

@@ -35,7 +35,8 @@ type Props = {
 /**
  * A webhook's delivery log (M8 P4 spec 2.6, R7, R10; M8 design 3.7), of the route's workspace's webhook alone
  * (useRouteWebhook): its log is not asked for until nerve has answered that the webhook is the route's, so that nothing
- * of another workspace's is drawn or asked; until then RouteWebhookFallback's. The requests nerve answers, the caller's
+ * of another workspace's is drawn or asked; until then RouteWebhookFallback's. A read of either that fails is said over
+ * the rows. The requests nerve answers, the caller's
  * rows alone, the newest first, kept 30 days, and to a caller who is not its owner that the log is the owner's; why
  * nerve could not read it, with a retry; none yet; else the rows, and "Older records" while nerve gives a cursor, each
  * older page asked by the cursor the store holds as its read goes out (fetchMoreDeliveries), not pressable while one
@@ -86,7 +87,7 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
         </p>
       )}
       <ReadGate
-        reads={[read]}
+        reads={[route.read, read]}
         held={page}
         loader={
           <div className="grid place-items-center p-4">

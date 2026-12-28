@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
-import { button, draw, host, settle } from "@/lib/fake-dom";
+import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclePeekOverview } from "./cycle-peek-overview";
@@ -89,8 +89,7 @@ async function askedAgain() {
   await previewing("?peekCycle=cold");
   await held.cycles.answer("cycle", {});
   await held.cycles.answer("progress", {});
-  await settle(5_000);
-  await act(async () => void window.dispatchEvent(new Event("online")));
+  await backOnline();
   await settle();
   expect(held.cycles.asked()).toHaveLength(4);
 }

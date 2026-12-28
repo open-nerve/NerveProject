@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, WebhookDelivery } from "@nerve/api-client";
-import { button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
+import { backOnline, button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
 import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -261,6 +261,23 @@ it("reads the first page again on Refresh; the rows held stay, with why nerve co
   await answer(logReads, json(200, { data: [deliveryOf(2), deliveryOf(1)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), rows().length]).toEqual([null, 2]);
 });
+
+it.each([
+  ["though it gives the log", json(200, { data: [deliveryOf(1)], next_cursor: null })],
+  ["nor the log", problem(503, "server_busy")],
+])(
+  "keeps the rows as nerve does not give the webhook itself again, %s, and says so once, over them",
+  async (_, log) => {
+    await shown({ data: [deliveryOf(1)], next_cursor: null });
+    await backOnline();
+    await answer(logReads, log, 1);
+    await answer(reads, problem(503, "server_busy"), 1);
+    expect([rows().length, [...host.querySelectorAll('[role="alert"]')].map((line) => line.textContent)]).toEqual([
+      1,
+      ["common.reread_failederrors.server_busycommon.retry"],
+    ]);
+  }
+);
 
 it("is reached from the webhook's page by a link, and leads back to it", async () => {
   await render(`/acme/settings/webhooks/${hook.id}`);

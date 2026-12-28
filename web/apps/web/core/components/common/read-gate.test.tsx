@@ -44,9 +44,12 @@ it("says why in place of the loader once a read failed, and its retry reads agai
 it("keeps what is held, under a line that says why a read failed, with its retry, and no line while none did", async () => {
   await show(["one"], done());
   expect([rows(), all("alert")]).toEqual([["one"], []]);
+  const row = host.querySelector("li");
   const read = refused();
   await show(["one"], done(), read);
   expect(rows()).toEqual(["one"]);
+  // the same one, not another drawn in its place: a form in it would lose what is typed there
+  expect(host.querySelector("li")).toBe(row);
   expect(all("alert").map((line) => line.textContent)).toEqual(["common.reread_failederrors.server_busycommon.retry"]);
   expect(all("alert")[0]!.compareDocumentPosition(host.querySelector("li")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await click("common.retry");
