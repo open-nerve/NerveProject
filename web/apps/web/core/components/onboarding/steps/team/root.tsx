@@ -71,7 +71,7 @@ export const InviteTeamStep = observer(function InviteTeamStep(props: Props) {
         </button>
       </div>
       <div className="mx-auto flex w-full flex-col items-center justify-center gap-4 px-8 sm:px-2">
-        <Button variant="primary" type="submit" size="xl" className="w-full" disabled={formState.isSubmitting}>
+        <Button variant="primary" type="submit" size="xl" className="w-full" loading={formState.isSubmitting}>
           {formState.isSubmitting ? <Spinner height="20px" width="20px" /> : t("continue")}
         </Button>
         <Button variant="ghost" size="xl" className="w-full" onClick={end} loading={ending}>

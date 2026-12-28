@@ -74,12 +74,16 @@ describe("ProfileSetupStep", () => {
     await named();
     expect(changes()).toMatchObject([{ path: "/api/v0/me" }]);
     expect(changes()[0]!.body).toEqual({ first_name: "Ada", last_name: "Lovelace" });
-    expect([onDone.mock.calls, goesOn()]).toEqual([[], false]);
+    await press("continue");
+    expect(onDone).not.toHaveBeenCalled();
     await answer(json(200, { ...ada, first_name: "Ada" }));
-    expect([onDone.mock.calls, goesOn()]).toEqual([[[]], false]);
+    await press("continue");
+    expect(onDone).toHaveBeenCalledOnce();
     await act(async () => ending.answer(undefined));
     await settle();
-    expect(goesOn()).toBe(true);
+    expect(changes(), "sent once until then").toHaveLength(1);
+    await press("continue");
+    expect(changes()).toHaveLength(2);
   });
 
   it("stays when nerve refuses the names, its refusal of the name said under it", async () => {

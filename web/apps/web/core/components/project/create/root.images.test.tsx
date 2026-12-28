@@ -14,8 +14,13 @@ import { projectPage } from "./fake-project-page";
 let tab: Awaited<ReturnType<typeof projectPage>>;
 let next: ReturnType<typeof vi.fn<(id: string) => void>>;
 let close: ReturnType<typeof vi.fn<() => void>>;
+/** The form in its dialog (create-project-modal.tsx), which keeps the focus of its fields. */
 const render = (slug = tab.workspace.slug) =>
-  tab.render(<CreateProjectForm workspaceSlug={slug} onClose={close} handleNextStep={next} />);
+  tab.render(
+    <div role="dialog">
+      <CreateProjectForm workspaceSlug={slug} onClose={close} handleNextStep={next} />
+    </div>
+  );
 const openUpload = async () => {
   await click("image_upload.change_cover");
   await click("project_cover.upload");

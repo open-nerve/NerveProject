@@ -302,7 +302,11 @@ it.each([5, 15] as const)(
     )!;
     expect(clear).toBeDefined();
     expect(clear.disabled).toBe(false);
-    await act(async () => clear.click());
+    await act(async () => {
+      clear.click();
+      // The list is read again in the button's place, and the focus goes with it: not what is told here.
+      clear.blur();
+    });
     const writes = () => tab.nerve.calls.filter((call) => call.method !== "GET");
     await act(async () => until(() => writes().length === 1, "clear personal filters"));
     expect(writes()[0]).toMatchObject({

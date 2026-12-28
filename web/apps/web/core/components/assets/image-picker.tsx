@@ -102,6 +102,7 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
           <Button
             type="button"
             variant="error-outline"
+            loading={busy}
             disabled={disabled}
             onClick={() => {
               void perform(true);
@@ -131,6 +132,7 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
             ref={submitButton}
             type="button"
             variant="primary"
+            loading={busy}
             disabled={disabled || !upload.next}
             onClick={() => {
               void perform(false);

@@ -1,5 +1,5 @@
 // Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only
-import type { ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { vi } from "vitest";
 import { draw, pick, takeDown, type } from "@/lib/fake-dom";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -27,5 +27,9 @@ export async function issueSelectionTab() {
   };
 }
 export const clickSelection = (selector: string) => pick(document.querySelector<HTMLElement>(selector));
-export const searchSelection = (text: string) =>
-  type(document.querySelector<HTMLInputElement>('[role="combobox"]'), text);
+/** Types in the search, which takes the focus: from "select all", say, out of use as the list is read again. */
+export async function searchSelection(text: string) {
+  const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  await act(async () => search.focus());
+  await type(search, text);
+}

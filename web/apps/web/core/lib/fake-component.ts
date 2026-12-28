@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 /** What React hands each hook to, for as long as a component is drawn (its own name for it). */
 const { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: drawing } = React as unknown as Record<
   string,
-  { H: object }
+  { H: object } | undefined
 >;
 
 /**
@@ -17,6 +17,7 @@ export function drawnOnce<T>(hook: () => T): T {
   const given: T[] = [];
   renderToStaticMarkup(
     React.createElement(() => {
+      if (!drawing?.H) throw new Error("drawnOnce does not find where this React keeps its hooks");
       drawing.H = new Proxy(drawing.H, {
         get: (hooks, name) => {
           if (String(name).endsWith("Effect")) throw new Error(`drawnOnce runs no ${String(name)}: draw() a component`);

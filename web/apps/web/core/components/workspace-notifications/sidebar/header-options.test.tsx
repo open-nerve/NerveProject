@@ -93,13 +93,14 @@ describe("NotificationHeaderOptions: mark all read", () => {
     await render();
     await act(async () => markAll()?.click());
     const post = await sent(MARK_ALL);
-    expect(markAll()?.disabled).toBe(true);
     await act(async () => markAll()?.click());
     post.answer(json(200, { marked: 1 }));
     await settle();
     await settle();
     expect(nerve().to(MARK_ALL)).toHaveLength(1);
-    expect(markAll()?.disabled).toBe(false);
+    expect(document.activeElement).toBe(markAll());
+    await act(async () => markAll()?.click());
+    await sent(MARK_ALL, 1);
   });
 
   it("says why nerve refused, and reads the first page and the count again all the same", async () => {
@@ -110,7 +111,8 @@ describe("NotificationHeaderOptions: mark all read", () => {
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     await sent(LIST);
     await sent(COUNT);
-    expect(markAll()?.disabled).toBe(false);
+    await act(async () => markAll()?.click());
+    await sent(MARK_ALL, 1);
   });
 
   it.each([
@@ -135,12 +137,12 @@ describe("NotificationHeaderOptions: refresh", () => {
     const list = await sent(LIST);
     expect(list.query).toEqual({ tab: "all", read: "false", archived: "false", snoozed: "false", limit: "100" });
     const count = await sent(COUNT);
-    expect(refresh()?.disabled).toBe(true);
+    await act(async () => refresh()?.click());
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).toContain("animate-spin");
     list.answer(json(200, pageOf([])));
     count.answer(json(200, countOf(0, 0)));
     await settle();
-    expect(refresh()?.disabled).toBe(false);
+    expect(nerve().to(LIST), "read once").toHaveLength(1);
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).not.toContain("animate-spin");
     expect(toasts).toEqual([]);
   });

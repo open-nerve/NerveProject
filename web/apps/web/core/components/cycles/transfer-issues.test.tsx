@@ -145,7 +145,6 @@ it("waits for nerve, nothing closing it meanwhile; once nerve has moved them, cl
   await escape();
   expect(dialog()).not.toBeNull();
   expect(closeButton()?.disabled).toBe(true);
-  expect(targetButtons().map((button) => button.disabled)).toEqual([true, true, true]);
   await chooseTarget("Now");
   expect(held.cycles.transfer).toHaveBeenCalledOnce();
   await held.cycles.answer(4);

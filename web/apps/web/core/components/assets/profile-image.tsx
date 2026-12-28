@@ -66,7 +66,7 @@ export const ProfileImageRetry = observer(function ProfileImageRetry({ source }:
       type="button"
       variant="secondary"
       size="sm"
-      disabled={image.loading}
+      loading={image.loading}
       onClick={() => {
         void image.retry().catch(() => {
           /* The reader retains the refusal for another explicit attempt. */

@@ -10,6 +10,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 // nerve imports
 import type { ModuleLink } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { calculateTimeAgo } from "@nerve/utils";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -90,15 +91,14 @@ export const ModuleLinkItem = observer(function ModuleLinkItem(props: Props) {
             <CopyOutline className="size-3 stroke-[1.5]" />
           </button>
           {editable && (
-            <button
-              type="button"
+            <PlainButton
               aria-label={t("common.delete_item", { name })}
               className={ACTION}
-              disabled={removing}
+              loading={removing}
               onClick={onRemove}
             >
               <DeleteOutline className="size-3 stroke-[1.5]" />
-            </button>
+            </PlainButton>
           )}
         </div>
       </div>

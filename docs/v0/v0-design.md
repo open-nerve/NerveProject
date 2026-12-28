@@ -729,7 +729,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
 - **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
-- **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。应用的按钮只有 `@nerve/propel` 的 `Button` 与 `IconButton` 两份，这一条写在它们共用的 `button/press-props.ts`。
+- **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。这一条只写在 `@nerve/propel` 的 `PlainButton`（`button/plain-button.tsx`）：`Button` 与 `IconButton` 由它画出，自己有样子的按钮直接用它。等完了、没有别的可按而停用的（保存过、还没有再改的表单），它把焦点还给按它之前有焦点的那一栏；那一栏不在了，给表单里第一个接得住的，再不然给所在的弹窗；页面自己给了焦点的照页面的，触屏上不还（会弹出键盘）。`CustomMenu`、`CustomSelect` 等的时候传 `busy`，键盘也打不开。测试里谁在有焦点的时候被原生停用，那条测试就红（8.1 节的环境）。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
@@ -815,13 +815,13 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 什么用真的，什么用替身：
 
 - **用真的**：`RootStore` 与它的 store，经 `StoreContext` 的 Provider 给下去（`draw(<Page />, tab.app)`），不逐个替 `core/hooks/store` 的 hook；路由（`MemoryRouter`；有离开守卫的用数据路由）；SWR；表单库；弹窗、菜单、选择框、日历；拖放库；纯函数，日期的写法也算，时区由测试钉住（`vi.stubEnv("TZ", …)`）。
-- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；测试自己放的时钟、监视、全局变量，每条走的时候一并收回（环境变量 `vi.stubEnv` 不在内，自己收）。这些测试里不再写。所以监视与全局变量的替身放进 `beforeEach`：放在文件顶层或 `beforeAll` 里的只活到第一条用例，后面的“没有调用过”恒真。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
+- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；按下的按钮得到焦点，有焦点的控件被原生停用时这条测试失败（`core/lib/fake-lost-focus.ts`：浏览器此时把焦点扔给整页，jsdom 不扔，不这样看不见）；测试自己放的时钟、监视、全局变量，每条走的时候一并收回（环境变量 `vi.stubEnv` 不在内，自己收）。这些测试里不再写。所以监视与全局变量的替身放进 `beforeEach`：放在文件顶层或 `beforeAll` 里的只活到第一条用例，后面的“没有调用过”恒真。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
 - **替身只用在边界上**，一个边界只有一份，叫 `fake-*`，放在它替的东西旁边：
 
 | 边界 | 替身 | 说明 |
 |---|---|---|
 | nerve 的接口 | `core/lib/auth/fake-nerve.ts` 的 `FakeNerve` | 请求停住，由测试回答。会被服务端改写的字段，至少有一条用例的回答与请求不同 |
-| 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段；带着 store 的标签页另放（`fake-issue-tab.ts`），只看纯函数的不为它装一遍 store |
+| 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段；带着 store 的标签页另放（工作项的 `fake-issue-tab.ts`；项目设置、成员、标签这些页与弹窗用 `core/store/fake-page-tab.tsx` 的 `pageTab`，连路由一起），只看纯函数的不为它装一遍 store |
 | 标签页的会话 | `core/lib/auth/fake-tab.ts` | 每个测试开始时已登录；`sessionIs`、`signedIn`、`switchAccount` 换一个会话，`tabWith` 给出退出这样的操作 |
 | 时间 | vitest 的假时钟，`core/lib/auth/fake-time.ts` 的 `until` | 没写 `now` 就从 `vitest.config.ts` 定的时刻开始，不读机器的日期。`until` 先走 20 秒假时间，再按真实时钟等至多两秒（装模块、解码这样的事不归假时钟管），还不成才失败，说出等的是什么 |
 | 文案 | `core/lib/fake-i18n.ts`；要看代进去的值，用 `fake-i18n-values.ts` | 一句话就是它的键 |
@@ -843,7 +843,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
   |---|---|
   | `find(角色, 名字, 范围?)`、`get`、`button(名字, 范围?)`、`allNamed` | 没有时 `find` 给 `undefined`，`get` 与 `button` 报错并列出页上有的；同名的有几个时三者都报错，给出范围，或用 `allNamed` 取全部再说是第几个。对读屏隐藏的（`inert`、`aria-hidden`）不算在内 |
   | `press(名字或元素, 范围?)` | 人按下它：焦点过去，点下，再等页面静下来 |
-  | `click` | 只有点这一下：不动焦点，不走时间。看的就是点下之后那一刻，或者焦点本身时用 |
+  | `click` | 只有点这一下：按钮得到焦点，不走时间。看的就是点下之后那一刻时用 |
   | `pick` | 在列表里选一项（`mousedown`、`mouseup`、点下） |
   | `rest` | 指针移到它上面停住，等到提示打开 |
   | `type(栏, 文字)`、`key(键, 修饰?, 在哪?)`、`strike(控件, 键)`、`escape()` | 输入；按一个键；在控件上按键，回车与空格照浏览器的样子把它点下；按 Escape 再静下来 |

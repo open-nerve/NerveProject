@@ -139,9 +139,8 @@ it("a person's retry asks once however often it is pressed; refused, its button 
   await answer(0, preview());
   await act(async () => picture().dispatchEvent(new Event("error")));
   await count(2);
-  expect(retryButton().disabled).toBe(true);
+  await act(async () => retryButton().click());
   await act(async () => requiredCall(1).answer(problem(503, "server_busy")));
-  expect(retryButton().disabled).toBe(false);
   await act(async () => {
     retryButton().click();
     retryButton().click();

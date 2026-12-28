@@ -85,6 +85,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             variant="secondary"
             type="button"
             size="lg"
+            loading={pending === "save draft"}
             disabled={!!pending || descriptionLoadState !== "ready"}
             onClick={onSaveDraft}
           >

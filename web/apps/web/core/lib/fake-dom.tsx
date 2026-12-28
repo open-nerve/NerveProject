@@ -135,12 +135,12 @@ function targetOf(target: Target, within: Within): HTMLElement {
   return target;
 }
 
-/** A click and no more: the focus stays where it was, as in a browser that gives a button none, and no time passes. */
+/** A click and no more: no time passes. A button takes the focus by it, as any press gives it (fake-lost-focus.ts). */
 export const click = async (target: Target, within: Within = document) => {
   await act(async () => targetOf(target, within).click());
 };
 
-/** Presses it as a person does, and lets what that begins be done: it has the focus, then the click. */
+/** Presses it as a person does, and lets what that begins be done: it has the focus, a button or not, then the click. */
 export async function press(target: Target, within: Within = document) {
   await act(async () => {
     const pressed = targetOf(target, within);
