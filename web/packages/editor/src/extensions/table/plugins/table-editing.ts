@@ -2,7 +2,7 @@
 import { createChainableState } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
-import { Slice } from "@tiptap/pm/model";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
@@ -154,14 +154,20 @@ const isOverGap = (selection: Selection): selection is CellSelection => {
   });
 };
 
+/** A table as an edit of it leaves it apart from what is edited: with all of its cells, unless it needs too many repairs. */
+export const wholeTable = (table: Node): Node => {
+  if (!TableMap.get(table).problems || needTooMuch([table])) return table;
+  const { tr } = EditorState.create({ doc: table.type.schema.topNodeType.create(null, table) });
+  makeWhole(tr, 0);
+  return tr.doc.firstChild!;
+};
+
 /** Makes a table whole that is pasted on its own. Copied from a part of one, it may have cells that go on below its end. */
 const withWholeTable = (slice: Slice) => {
   const { content, openStart, openEnd } = slice;
   const table = content.childCount === 1 ? content.firstChild! : undefined;
-  if (table?.type.spec.tableRole !== "table" || !isRagged(table) || needTooMuch([table])) return slice;
-  const { tr } = EditorState.create({ doc: table.type.schema.topNodeType.create(null, table) });
-  makeWhole(tr, 0);
-  return new Slice(tr.doc.content, openStart, openEnd);
+  if (table?.type.spec.tableRole !== "table") return slice;
+  return new Slice(Fragment.from(wholeTable(table)), openStart, openEnd);
 };
 
 /**
