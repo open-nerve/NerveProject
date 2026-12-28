@@ -124,7 +124,7 @@ make          # 查看所有命令
 - **没有前端环境变量**：前端与接口同源部署，接口一律用相对路径（`/api/…`），代码不读取 `process.env` 或 `import.meta.env.VITE_*`，关键词守卫看住这一点；唯一的例外是开发服务器的 `NERVE_DEV_API_URL`（上面“开发”），不进构建产物。`import.meta.env.DEV`、`PROD` 是 Vite 按构建模式给出的常量，不是环境变量。
 - **构建**：`make build` 构建前端，复制到 `server/internal/platform/webui/dist/`，编译出内嵌前端的 `bin/nerve`。运行时要在 `server/` 目录下，`config.local.yaml` 才能生效：`cd server && NERVE_ENV=dev ../bin/nerve serve`，之后打开 http://127.0.0.1:8080 。`dist/` 中只提交了 `.gitkeep`，没有构建过前端时页面上只有一句提示。
 - **清掉旧的构建产物**：`make build` 之后，`make run` 和 `go test` 都会继续内嵌这份构建。要去掉它：`find server/internal/platform/webui/dist -mindepth 1 ! -name .gitkeep -delete`（与 Makefile 里 `make build` 自己的清理命令相同）。
-- **写法上的几条**：导入与分层、界面组件用哪一份、警告数的上限、中英两份文案、关键词，见[检查与守卫](docs/checks.md)。
+- **写法上的几条**：导入与分层、界面组件用哪一份、中英两份文案、关键词，见[检查与守卫](docs/checks.md)。
 - **修格式**：`pnpm exec turbo run fix:format` 用 oxfmt 就地格式化所有包，以及根目录 `fix:format` 列出的文件。
 - **未使用的代码**：`make knip`，有就失败。
 

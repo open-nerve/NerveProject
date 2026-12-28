@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "check:types": "tsc --noEmit",
-    "check:lint": "node ../tools/lint-cap.mjs 0",
+    "check:lint": "oxlint --deny-warnings --tsconfig=tsconfig.json .",
     "check:format": "oxfmt --check .",
     "fix:format": "oxfmt .",
     "test:browsers": "playwright test --config=playwright.browsers.config.ts",

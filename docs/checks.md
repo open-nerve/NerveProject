@@ -16,8 +16,8 @@
 - `tools/deploy-docs.mjs`：README“部署”与示例 compose、配置、发布说明对得上。
 - `tools/parity.mjs`：设计里的每条用户故事都有页面与接口两种版本的测试，缺的在 `tools/parity.json` 写明理由。
 - `tools/propel-source.mjs`：`third_party/` 里还原的 propel 源码与安装的那个包对得上。
-- 各包的类型检查、oxlint 警告数、格式、中英两份文案的键一致，由 turbo 跑。
-- `tools/` 与根目录的配置：oxlint 不允许警告（根目录 `package.json` 的 `check:lint`）；oxfmt 检查它们和根目录的工具链配置的格式，文件列表只写在根目录 `package.json` 的 `fix:format` 里，`check:format` 就是带 `--check` 运行它。
+- 各包的类型检查、oxlint、格式、中英两份文案的键一致，由 turbo 跑。
+- `tools/` 与根目录的配置：oxlint 看 `tools/`（根目录 `package.json` 的 `check:lint`）；oxfmt 检查它们和根目录的工具链配置的格式，文件列表只写在根目录 `package.json` 的 `fix:format` 里，`check:format` 就是带 `--check` 运行它。
 
 ## 工作流
 
@@ -27,9 +27,9 @@
 
 `node tools/keywords.mjs`，规则在 `tools/keywords.json`（[M1 设计](v0/M1-frontend-trim/M1-design.md) 7.4）。它检查 git 列出的文件（包括还没 `git add` 的新文件），命中规则、又没有登记例外就失败，并列出规则、文件、行号和命中的原文；规则或文件读取有问题时以 2 退出。删掉一个功能时，在同一个提交里加上它的规则：认它自己的名字（确切的符号、包名、文案的键、路径），不认普通词，每条带理由和命中、不命中的样本；它的旧地址不用另写，`/api/` 之后不是 `v0` 的都由 `plane-api-urls` 拦。确实要保留的命中登记为例外：规则、文件、命中的原文、理由，和到期的 M 或 Phase（一直留着的写 `never`），一条例外只覆盖一处；例外不再命中任何内容时守卫会提醒删掉它。
 
-## lint 警告数等于上限
+## oxlint 没有警告这一级
 
-每个包的 `check:lint` 脚本是 `node <到仓库根目录的相对路径>/tools/lint-cap.mjs <上限>`，它运行 oxlint，要求警告数正好等于上限，有任何错误都失败。警告多了，`make lint-web` 失败并列出这个包的全部警告：修掉新增的那几条，上限只能调低。警告少了（修掉了警告，或者删掉了带警告的代码），同样失败，并给出应调低到的数值：在同一个提交里把上限改成这个数。`make lint-web` 只打印失败任务的输出；要看某个包的全部警告，执行 `pnpm --filter <包名> exec oxlint --tsconfig=tsconfig.json .`。
+`.oxlintrc.json` 的三类规则（`correctness`、`suspicious`、`perf`）都是错误，违反一条，那个包的 `check:lint` 就失败，没有上限可调。各包的 `check:lint` 都是同一条命令 `oxlint --deny-warnings --tsconfig=tsconfig.json .`：前一个参数让写成 `warn` 的规则也照样拦；后一个是默认的名字也要写出来，不写它不认 `@/`，循环导入就漏过去。`tools/lint.test.mjs` 看住这几件：命令不一样、哪一类降回警告、别的目录里另放一份 oxlint 的配置（oxlint 只认最近的那一份，根目录的就不管用了），它就红。规则在某一处说得不对，在那一行上写 `oxlint-disable-next-line <规则> -- <理由>`；`make lint-web` 只打印失败任务的输出，单看一个包执行 `pnpm --filter <包名> run check:lint`。
 
 ## web 的导入
 
