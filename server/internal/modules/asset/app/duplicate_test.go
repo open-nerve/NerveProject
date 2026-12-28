@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -16,12 +18,12 @@ import (
 )
 
 func (f *files) duplicate(t *testing.T, in domain.DuplicateAsset) (domain.Asset, error) {
-	return f.duplicateBy(f.as(t), f.access(), in)
+	return NewDuplicate(f.duplicating()).Execute(f.as(t), accessID(30), in)
 }
 
-func (f *files) duplicateBy(ctx context.Context, access *Access, in domain.DuplicateAsset) (domain.Asset, error) {
-	return NewDuplicate(DuplicateDeps{Publication: f.publication(), Rows: f, Creator: f, Writer: f, Access: access, Storage: f.sealing(),
-		SizeLimit: 100, OperationTimeout: time.Minute, RuntimeNow: f.runtimeNow}).Execute(ctx, accessID(30), in)
+func (f *files) duplicating() DuplicateDeps {
+	return DuplicateDeps{Publication: f.publication(), Rows: f, Locks: f, Creator: f, Writer: f, Access: f.access(), Storage: f.sealing(),
+		SizeLimit: 100, OperationTimeout: time.Minute, RuntimeNow: f.runtimeNow, Logger: slog.New(slog.NewTextHandler(&f.warned, nil))}
 }
 
 // onTarget is a copy to the other work item, under the file's own name.
@@ -231,9 +233,9 @@ func TestACopyIsDeletedAfterItsRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(f.as(t))
 	defer cancel()
 	f.fail, f.storage.meanwhile = "Storage.Seal", cancel
-	access, entry := f.access(), &lastEntry{accessRecording: f.accessRecording}
-	access.d.Gate = entry
-	if _, err := f.duplicateBy(ctx, access, f.onTarget()); !errors.Is(err, context.Canceled) {
+	d, entry := f.duplicating(), &lastEntry{accessRecording: f.accessRecording}
+	d.Access.d.Gate = entry
+	if _, err := NewDuplicate(d).Execute(ctx, accessID(30), f.onTarget()); !errors.Is(err, context.Canceled) {
 		t.Errorf("copied: %v; want %v", err, context.Canceled)
 	}
 	if row := f.copied(t); row.DeletedAt == nil || len(row.Metadata.Candidates) != 1 {
@@ -259,19 +261,73 @@ func TestACopyPublishedWithoutAnAnswerStays(t *testing.T) {
 	}
 }
 
-// A failed copy that cannot be deleted either is left to the cleanup, and the
-// answer is what went wrong first.
+// lostAnswer is the transactions, the first of which answers err though it was
+// committed. What becomes of the commit besides is meanwhile's.
+type lostAnswer struct {
+	*accessRecording
+	err       error
+	meanwhile func()
+}
+
+func (l *lostAnswer) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	err := l.accessRecording.WithinTx(ctx, fn)
+	if err == nil && len(l.ended) == 1 {
+		l.meanwhile()
+		return l.err
+	}
+	return err
+}
+
+// The commit that makes the copy's row may have happened too though it answers
+// a failure: the row is deleted then. When it did not happen there is nothing
+// to delete, nor to say. The storage is asked for neither.
+func TestACopyMadeWithoutAnAnswerIsDeleted(t *testing.T) {
+	for _, made := range []bool{true, false} {
+		t.Run(fmt.Sprintf("made=%t", made), func(t *testing.T) {
+			f := newFiles()
+			f.published(accessID(30), "hello")
+			lost := errors.New("the answer of the commit was lost")
+			d := f.duplicating()
+			d.Access.d.Tx = &lostAnswer{f.accessRecording, lost, func() {
+				if !made {
+					delete(f.rows, f.copied(t).ID)
+				}
+			}}
+			if _, err := NewDuplicate(d).Execute(f.as(t), accessID(30), f.onTarget()); !errors.Is(err, lost) {
+				t.Errorf("copied: %v; want %v", err, lost)
+			}
+			if made {
+				if row := f.copied(t); row.DeletedAt == nil || len(row.Metadata.Candidates) != 1 {
+					t.Errorf("left %+v; want it deleted, its attempt recorded", row)
+				}
+			} else if len(f.rows) != 1 {
+				t.Errorf("left %+v; want no copy", f.rows)
+			}
+			sharedtest.WantNone(t, f.log, "Storage.Inspect")
+			if f.warned.Len() != 0 {
+				t.Errorf("the log says %q; want nothing", f.warned.String())
+			}
+		})
+	}
+}
+
+// A failed copy that cannot be deleted either is left to the cleanup. The
+// answer is what went wrong with the copying, and the log says why the copy
+// stays, whatever the answer.
 func TestACopyThatCannotBeDeletedIsLeft(t *testing.T) {
 	f := newFiles()
 	f.published(accessID(30), "hello")
 	clear(f.storage.held)
 	f.fail = "SaveAsset pending"
-	_, err := f.duplicate(t, f.onTarget())
-	if !errors.Is(err, domain.ErrAssetObjectMissing) || !strings.Contains(err.Error(), f.failure.Error()) {
-		t.Errorf("copied: %v; want %v, and why the copy stays", err, domain.ErrAssetObjectMissing)
+	if _, err := f.duplicate(t, f.onTarget()); err != error(domain.ErrAssetObjectMissing) { //nolint:errorlint // as itself: the value, not one that wraps it
+		t.Errorf("copied: %v; want %v", err, domain.ErrAssetObjectMissing)
 	}
-	if row := f.copied(t); row.DeletedAt != nil || len(row.Metadata.Candidates) != 1 {
+	row := f.copied(t)
+	if row.DeletedAt != nil || len(row.Metadata.Candidates) != 1 {
 		t.Errorf("left %+v; want it as it was made", row)
+	}
+	if said := f.warned.String(); strings.Count(said, "\n") != 1 || !strings.Contains(said, "level=WARN") || !strings.Contains(said, row.ID.String()) || !strings.Contains(said, f.failure.Error()) {
+		t.Errorf("the log says %q; want one warning, of which copy stays and why", said)
 	}
 }
 
