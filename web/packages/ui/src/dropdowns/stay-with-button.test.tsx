@@ -53,6 +53,15 @@ it("closes the panel once, as its button goes out of reach with the part of the 
   expect(close).toHaveBeenCalledOnce();
 });
 
+it("leaves the panel open under a dialog, which holds back the rest of the page: it may have opened it", async () => {
+  const page = host.querySelector("section")!;
+  page.toggleAttribute("inert", true);
+  page.setAttribute("aria-hidden", "true");
+  await render();
+  frames();
+  expect(close).not.toHaveBeenCalled();
+});
+
 it("follows no more once the panel has closed", async () => {
   at(button(), 10);
   await render();

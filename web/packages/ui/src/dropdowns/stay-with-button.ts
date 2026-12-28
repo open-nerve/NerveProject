@@ -15,10 +15,16 @@ type Props = {
 };
 
 /**
+ * A part of the page that is out of reach for itself. What a dialog holds back while it is open, Headless UI hides from
+ * screen readers too: the panel may have opened that dialog, and stays under it.
+ */
+const OUT_OF_REACH = '[inert]:not([aria-hidden="true"])';
+
+/**
  * Rendered while a panel that Popper places is open. Popper hears of scrolling and of the window's size alone, and what
  * loads above the button moves it with neither: at each frame that finds the button elsewhere, or the panel of another
  * size, the panel is placed again. Once the button is out of reach with the part of the page it is in, a sidebar that
- * closes say (inert), there is nothing left to stay with, and the panel closes.
+ * closes say, there is nothing left to stay with, and the panel closes.
  */
 export function StayWithButton({ button, panel, update, close }: Props) {
   const latest = useRef({ update, close });
@@ -35,7 +41,7 @@ export function StayWithButton({ button, panel, update, close }: Props) {
     };
     let placed = measured();
     const follow = () => {
-      if (button.closest("[inert]")) {
+      if (button.closest(OUT_OF_REACH)) {
         latest.current.close?.();
         return;
       }
