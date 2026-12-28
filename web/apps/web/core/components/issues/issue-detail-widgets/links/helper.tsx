@@ -9,7 +9,9 @@ import { usePermissionScope } from "@/hooks/use-permission-scope";
 import type { TLinkOperations } from "../../issue-detail/links";
 
 export function useLinkOperations(workspaceSlug: string, projectId: string, issueId: string): TLinkOperations {
-  const { createLink, updateLink, removeLink } = useIssueDetail();
+  const {
+    link: { createLink, updateLink, removeLink },
+  } = useIssueDetail();
   const { openWidget } = useIssueDetailModals();
   const capture = usePermissionScope(workspaceSlug, projectId, issueId);
   const refusedChange = useRefusedChange();

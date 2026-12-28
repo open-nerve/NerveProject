@@ -69,7 +69,7 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   // after its first render (the description's editor, its last edit, the work item's creator), so that nothing moves
   // the button from under its list, the list, beside the button with its search focused, offers the modules it may
   // join in nerve's order, Alpha picked, and Gamma, archived, after them, picked.
-  await page.locator(`#issue-${item.id}`).click();
+  await page.locator(`[data-issue-id="${item.id}"]`).click();
   const peek = page.locator("#full-screen-portal");
   await expect(peek.locator(`#editor-container-${item.id} [contenteditable="true"]`)).toBeVisible();
   await expect(peek.getByRole("button", { name: /^Last edited by/ })).toBeVisible();

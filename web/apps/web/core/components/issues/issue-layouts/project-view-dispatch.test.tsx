@@ -17,7 +17,7 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
 import { CalendarQuickAddIssueActions } from "./calendar/quick-add-issue-actions";
 import { IssueListCommandHost } from "./command-host";
-import { IssueLayoutEmptyState } from "./empty-states";
+import { LIST_PAGE_PARTS } from "./list-page-parts";
 import { HeaderGroupByCard } from "./list/headers/group-by-card";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue";
 
@@ -53,6 +53,7 @@ beforeEach(async () => {
 });
 afterEach(async () => tab.close());
 
+const { EmptyState } = LIST_PAGE_PARTS[EIssuesStoreType.PROJECT_VIEW];
 /** Renders children in the layouts of a page of the store type, inside the layout's command host. */
 const onPage = (type: EIssuesStoreType | undefined, children: ReactNode) =>
   tab.render(
@@ -86,7 +87,7 @@ function pageFilters(viewApplies: boolean) {
 
 it("offers the clearing of the view page's filters while any applies on a view's page with no work items", async () => {
   const { changes, view } = pageFilters(true);
-  await onPage(EIssuesStoreType.PROJECT_VIEW, <IssueLayoutEmptyState storeType={EIssuesStoreType.PROJECT_VIEW} />);
+  await onPage(EIssuesStoreType.PROJECT_VIEW, <EmptyState />);
   const clear = buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text");
   expect(clear, "the clearing of the page's filters").toBeDefined();
   expect(buttonOf("project_empty_state.work_items.cta_primary")).toBeUndefined();
@@ -98,7 +99,7 @@ it("offers the clearing of the view page's filters while any applies on a view's
 
 it("offers a new work item of the view's page on a view's page with no work items and no filter applied", async () => {
   pageFilters(false);
-  await onPage(EIssuesStoreType.PROJECT_VIEW, <IssueLayoutEmptyState storeType={EIssuesStoreType.PROJECT_VIEW} />);
+  await onPage(EIssuesStoreType.PROJECT_VIEW, <EmptyState />);
   const create = buttonOf("project_empty_state.work_items.cta_primary");
   expect(create?.disabled, "a member's new work item").toBe(false);
   await act(async () => create!.click());

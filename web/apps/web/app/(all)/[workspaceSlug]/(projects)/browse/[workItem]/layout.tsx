@@ -62,7 +62,9 @@ const IssueRouteVisit = observer(function IssueRouteVisit({
   identity: string;
 }) {
   const navigate = useNavigate();
-  const { fetchIssueWithIdentifier } = useIssueDetail();
+  const {
+    issue: { fetchIssueWithIdentifier },
+  } = useIssueDetail();
   const read = useSessionSWR(
     ["issue-by-identifier", workspaceSlug, workItem, identity],
     (slug, identifier) => fetchIssueWithIdentifier(slug, identifier),

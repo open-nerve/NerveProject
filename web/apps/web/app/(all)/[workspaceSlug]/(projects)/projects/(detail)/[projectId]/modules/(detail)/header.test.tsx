@@ -24,7 +24,8 @@ import {
   modulePreferencesOf,
   planningPageTab,
 } from "@/components/issues/issue-layouts/roots/fake-planning-page";
-import { ModuleIssuesHeader } from "./header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { MODULE_PAGE } from "./chrome";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
 vi.mock("@/hooks/store/store-context", async () => ({
@@ -66,7 +67,7 @@ afterEach(async () => page.close());
 /** The page's header, of the route's module, keyed by it as the page's layout keys it. */
 const header = (moduleId = M1) => (
   <div data-header key={moduleId}>
-    <ModuleIssuesHeader workspaceSlug="ws" projectId="A" moduleId={moduleId} />
+    <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="A" entityId={moduleId} />
   </div>
 );
 /** The count the header shows: a leaf of only digits. */
@@ -187,9 +188,10 @@ it("hides the list's controls, its count and the new work item once the project'
   await act(async () =>
     page.app.projectRoot.project.confirmProject(page.project, (project) => ({ ...project, module_view: false }))
   );
-  expect(page.app.issue.moduleIssues.pageTotal({ projectID: "A", entityID: M1 }), "its list, still the store's").toBe(
-    7
-  );
+  expect(
+    page.app.issue.moduleIssues.pageTotal("ws", { projectID: "A", entityID: M1 }),
+    "its list, still the store's"
+  ).toBe(7);
   expect(offered()).toEqual({ count: undefined, layouts: [], filters: false, display: false, create: false });
 });
 
@@ -204,7 +206,7 @@ it("offers no new work item of a module the tab holds of another project than th
   await page.render(
     <MemoryRouter>
       <div data-header>
-        <ModuleIssuesHeader workspaceSlug="ws" projectId="B" moduleId={M1} />
+        <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="B" entityId={M1} />
       </div>
     </MemoryRouter>
   );
@@ -226,7 +228,7 @@ it("shows nothing of a module of another project than the route's, after its own
   await page.render(
     <MemoryRouter>
       <div data-header>
-        <ModuleIssuesHeader workspaceSlug="ws" projectId="B" moduleId={M1} />
+        <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="B" entityId={M1} />
       </div>
     </MemoryRouter>
   );

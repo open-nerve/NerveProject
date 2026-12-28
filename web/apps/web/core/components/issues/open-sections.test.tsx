@@ -109,7 +109,7 @@ async function open(kind: "detail" | "peek" | "intake") {
     else respond!(call);
   };
   if (kind === "intake") await tab.toIntake();
-  await act(async () => void (await tab.app.issue.issueDetail.fetchIssue("ws", "A", id)));
+  await act(async () => void (await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", id)));
   tab.app.router.setQuery({ workspaceSlug: "ws" });
   await tab.render(kind, (content) => (
     <MemoryRouter initialEntries={["/ws/projects"]}>

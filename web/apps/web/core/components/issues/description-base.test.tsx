@@ -76,7 +76,7 @@ const unsaved = () => !window.dispatchEvent(new Event("beforeunload", { cancelab
 const priorityAnsweredWith = async (theirs: IssueUpdate) => {
   const accept = tab.control.patch;
   tab.control.patch = (call) => accept({ ...call, body: { ...(call.body as IssueUpdate), ...theirs } });
-  await act(async () => tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
+  await act(async () => tab.app.issue.issueDetail.issue.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
   tab.control.patch = accept;
 };
 /** The end of the work item as one to be changed: declined by the intake it waits in, else archived. */
@@ -186,7 +186,10 @@ it.each(["detail", "peek", "intake"] as const)(
 it("a description saved elsewhere on the page, as by the edit dialog, is shown in the detail's editor", async () => {
   await tab.render();
   await act(async () =>
-    tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { name: "Renamed", description_html: theirBody })
+    tab.app.issue.issueDetail.issue.updateIssue("ws", "A", tab.issue.id, {
+      name: "Renamed",
+      description_html: theirBody,
+    })
   );
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });

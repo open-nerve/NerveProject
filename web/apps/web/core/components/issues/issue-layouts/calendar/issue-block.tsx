@@ -17,28 +17,27 @@ import { ControlLink } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // local components
 import { WorkItemPreviewCard } from "../../preview-card";
-import type { TRenderQuickActions } from "../list/list-view-types";
-import type { CalendarStoreType } from "./base-calendar-root";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 type Props = {
   issue: Issue;
-  quickActions: TRenderQuickActions;
+  /** The card's DOM id (getIssueBlockId). */
+  blockId?: string;
   isDragging?: boolean;
 };
 
 export const CalendarIssueBlock = observer(
   forwardRef(function CalendarIssueBlock(props: Props, ref: React.ForwardedRef<HTMLAnchorElement>) {
-    const { issue, quickActions, isDragging = false } = props;
+    const { issue, blockId, isDragging = false } = props;
+    const { displayProperties, quickActions } = useRowCapabilities();
     const [previewOpen, setPreviewOpen] = useState(false);
     useEffect(() => {
       if (isDragging) setPreviewOpen(false);
@@ -52,8 +51,6 @@ export const CalendarIssueBlock = observer(
     const { getIsIssuePeeked } = useIssueDetail();
     const { handleRedirection } = useIssuePeekOverviewRedirection();
     const { isMobile } = usePlatformOS();
-    const storeType = useIssueStoreType() as CalendarStoreType;
-    const filters = usePageIssueFilters(storeType);
     const { getProjectIdentifierById } = useProject();
 
     const stateColor = getProjectStates(issue?.project_id)?.find((state) => state?.id == issue?.state_id)?.color || "";
@@ -97,7 +94,8 @@ export const CalendarIssueBlock = observer(
           className="w-full"
           render={
             <ControlLink
-              id={`issue-${issue.id}`}
+              id={blockId}
+              data-issue-id={issue.id}
               href={workItemLink}
               onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
               className="block w-full rounded-sm border-b border-subtle text-13 text-primary hover:border-subtle-1 md:border-[1px]"
@@ -129,7 +127,7 @@ export const CalendarIssueBlock = observer(
                         projectId={issue.project_id}
                         size="xs"
                         variant="tertiary"
-                        displayProperties={filters?.displayProperties}
+                        displayProperties={displayProperties}
                       />
                     )}
                     <div className="truncate text-13 font-medium md:text-11 md:font-regular">{issue.name}</div>

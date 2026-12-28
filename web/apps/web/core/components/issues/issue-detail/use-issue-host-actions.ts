@@ -31,9 +31,7 @@ export function useIssueHostActions({ restore }: Pick<TIssueOperations, "restore
   // store hooks
   const { getProjectIdentifierById } = useProject();
   const {
-    issue: { getIssueById },
-    removeIssue,
-    archiveIssue,
+    issue: { getIssueById, removeIssue, archiveIssue },
   } = useIssueDetail();
   // derived values
   const issue = getIssueById(issueId);

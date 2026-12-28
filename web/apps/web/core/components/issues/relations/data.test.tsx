@@ -131,7 +131,7 @@ beforeEach(async () => {
         })
       );
   };
-  await app.issue.issueDetail.fetchRelations("ws", "A", "source");
+  await app.issue.issueDetail.relation.fetchRelations("ws", "A", "source");
   nerve.calls.length = 0;
   container = document.createElement("div");
   document.body.append(container);
@@ -183,7 +183,7 @@ it("offers a working read-only retry when confirmed relations make endpoint deta
   nerve.respond = undefined;
   let saving!: Promise<void>;
   await act(async () => {
-    saving = app.issue.issueDetail.createRelation("ws", "A", "source", "blocking", ["target"]);
+    saving = app.issue.issueDetail.relation.createRelation("ws", "A", "source", "blocking", ["target"]);
   });
   await act(async () =>
     nerve.calls[0]!.answer(
@@ -238,7 +238,7 @@ it("the actual cross-project row removes its relation in the source project's sc
     if (call.path === "/api/v0/workspaces/ws/states" || /\/projects\/B\/(members|labels)$/.test(call.path))
       call.answer(json(200, { data: [] }));
   };
-  await act(async () => app.issue.issueDetail.fetchRelations("ws", "A", "source"));
+  await act(async () => app.issue.issueDetail.relation.fetchRelations("ws", "A", "source"));
   nerve.calls.length = 0;
   await act(async () =>
     renderer.render(
@@ -275,7 +275,7 @@ async function loadDetailChildren() {
   const { app, nerve } = binding.tab!;
   const path = "/api/v0/issues/source/sub-issues";
   const before = nerve.to(path).length;
-  const promise = app.issue.issueDetail.fetchIssue("ws", "A", "source");
+  const promise = app.issue.issueDetail.issue.fetchIssue("ws", "A", "source");
   const result = track(promise);
   await until(() => nerve.to(path).length > before || result.settled, "detail-owned child read");
   expect(result.settled).toBe(false);
@@ -316,7 +316,7 @@ it("the real detail host still offers resource retry while its canonical issue i
   await act(async () => renderer.render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="source" />));
   let saving!: Promise<void>;
   await act(async () => {
-    saving = app.issue.issueDetail.createRelation("ws", "A", "source", "blocking", ["target"]);
+    saving = app.issue.issueDetail.relation.createRelation("ws", "A", "source", "blocking", ["target"]);
   });
   await act(async () =>
     nerve.calls[0]!.answer(

@@ -93,13 +93,20 @@ function heldCore() {
 /** Writes of what hangs on the work item: each has the work item read again after it, in its turn of the queue. */
 const beside = {
   comment: () =>
-    tab.app.issue.issueDetail.createComment("ws", "A", tab.issue.id, { comment_html: "<p>On</p>" }) as Promise<unknown>,
+    tab.app.issue.issueDetail.comment.createComment("ws", "A", tab.issue.id, {
+      comment_html: "<p>On</p>",
+    }) as Promise<unknown>,
   reaction: () => {
     const reaction = issueReactionOf("reaction", tab.issue.id, tab.app.issue.currentUserId);
     const { respond } = tab.nerve;
     tab.nerve.respond = (call) =>
       call.method === "POST" && call.path.endsWith("/reactions") ? call.answer(json(201, reaction)) : respond!(call);
-    return tab.app.issue.issueDetail.createReaction("ws", "A", tab.issue.id, reaction.reaction) as Promise<unknown>;
+    return tab.app.issue.issueDetail.reaction.createReaction(
+      "ws",
+      "A",
+      tab.issue.id,
+      reaction.reaction
+    ) as Promise<unknown>;
   },
 };
 
@@ -344,7 +351,7 @@ it.each(["title", "description"] as const)(
     const accept = tab.control.patch;
     tab.control.patch = (call) => accept({ ...call, body: { ...(call.body as object), ...theirs } });
     // The answer to a change of another field is the whole work item, with what another writer made of it.
-    await act(async () => tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
+    await act(async () => tab.app.issue.issueDetail.issue.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
     expect(text()).toContain("content_files.input.conflict");
     await tab.debounce();
     expect(tab.patches(), "the priority's alone was sent since").toHaveLength(2);

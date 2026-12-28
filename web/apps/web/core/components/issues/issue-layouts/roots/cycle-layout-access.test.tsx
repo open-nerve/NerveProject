@@ -102,7 +102,7 @@ const each = (Object.keys(layouts) as Layout[]).flatMap((layout) => [
 it.each(each)("the $layout of a cycle $cycle is read-only for a member", async ({ layout, fields }) => {
   await opened({ cycle: fields });
   await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
-  expect(document.querySelectorAll('[id^="issue-first"]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
   expect(offered()).toEqual(none);
 });
 
@@ -118,7 +118,7 @@ it.each(Object.keys(layouts) as Layout[])(
 it("shows a guest the cycle's work items without a write", async () => {
   await opened({ role: 5 });
   await page.show(cyclePreferencesOf(layouts.list.display), layouts.list.page());
-  expect(document.querySelectorAll('[id^="issue-first"]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
   expect(offered()).toEqual(none);
 });
 

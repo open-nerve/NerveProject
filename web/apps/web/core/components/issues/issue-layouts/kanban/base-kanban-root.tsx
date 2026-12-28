@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { EIssuesStoreType, TProfileViews } from "@nerve/types";
-import type { FC } from "react";
 import type { Issue } from "@nerve/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
@@ -16,9 +14,9 @@ import { EIssueFilterType } from "@nerve/constants";
 import { EIssueLayoutTypes } from "@nerve/types";
 //hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
-import { useUserPermissions } from "@/hooks/store/user";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
@@ -28,59 +26,31 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 // types
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import type { IQuickActionProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps } from "../list/list-view-types";
+import { RowCapabilitiesProvider } from "../row-capabilities";
+import { useListEditing } from "../use-list-editing";
 //components
 import { KanBan } from "./default";
 import { KanbanDeleteDropZone } from "./kanban-delete-drop-zone";
 import { KanBanSwimLanes } from "./swimlanes";
 
-type KanbanStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.PROFILE
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW;
-
-export interface IBaseKanBanLayout {
-  QuickActions: FC<IQuickActionProps>;
-  canEditPropertiesBasedOnProject?: (projectId: string) => boolean;
-  viewId?: TProfileViews;
-  /**
-   * The whole list is read-only, whatever the caller may do in the project (an ended or archived cycle's page): no
-   * creation, inline edit or drag, and the rows' quick actions are read-only.
-   */
-  readOnly?: boolean;
-}
-
 // Stable identity so an empty kanban-filter value doesn't churn the per-column cache's sharedDeps.
 const EMPTY_KANBAN_FILTERS = { group_by: [], sub_group_by: [] };
 
-export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBanLayout) {
-  const { QuickActions, canEditPropertiesBasedOnProject, viewId, readOnly = false } = props;
+export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayoutProps) {
+  const { QuickActions, viewId, readOnly = false } = props;
   // router
-  const { workspaceSlug, projectId } = useParams();
+  const { workspaceSlug } = useParams();
   // store hooks
-  const storeType = useIssueStoreType() as KanbanStoreType;
-  const { can } = useUserPermissions();
+  const storeType = listPageOf(useIssueStoreType());
   const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const {
-    selectIssues,
-    fetchNextIssues,
-    createIssue,
-    updateIssue,
-    removeIssue,
-    removeIssueFromView,
-    archiveIssue,
-    restoreIssue,
-    updateFilters,
-  } = useIssuesActions(storeType);
+  const { selectIssues, fetchNextIssues, createIssue, removeIssue, updateFilters } = useIssuesActions(storeType);
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
-  const displayProperties = localFilters?.displayProperties;
 
   const sub_group_by = displayFilters?.sub_group_by;
   const group_by = displayFilters?.group_by;
@@ -121,8 +91,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
 
   const KanBanView = sub_group_by ? KanBanSwimLanes : KanBan;
 
-  const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
-
   const scrollableContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollableContainer, setScrollableContainer] = useState<HTMLDivElement | null>(null);
   const attachScrollableContainer = useCallback((element: HTMLDivElement | null) => {
@@ -134,7 +102,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   // The dialog owns this selected snapshot through confirmation, including canonical removal on success.
   const [issueToDelete, setIssueToDelete] = useState<Issue>();
 
-  const isEditingAllowed = !!workspaceSlug && !!projectId && can("issue.update", workspaceSlug, projectId);
+  const { canCreate, canEditProperties } = useListEditing(storeType, readOnly);
 
   const handleOnDrop = useGroupIssuesDragNDrop(storeType, orderBy, group_by, sub_group_by);
 
@@ -145,42 +113,12 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
     [getIssueById]
   );
 
-  const canEditProperties = useCallback(
-    (issueProjectId: string | undefined) => {
-      if (readOnly) return false;
-      const isEditingAllowedBasedOnProject =
-        canEditPropertiesBasedOnProject && issueProjectId
-          ? canEditPropertiesBasedOnProject(issueProjectId)
-          : isEditingAllowed;
-
-      return enableInlineEditing && isEditingAllowedBasedOnProject;
-    },
-    [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
-  );
-
   // The container is drawn once the board has been read, and another one with the first read under another order or
   // filter: a drag scrolls the one that is there.
   useEffect(() => {
     if (!scrollableContainer) return;
     return autoScrollForElements({ element: scrollableContainer });
   }, [scrollableContainer]);
-
-  const renderQuickActions: TRenderQuickActions = useCallback(
-    ({ issue, parentRef, customActionButton }) => (
-      <QuickActions
-        parentRef={parentRef}
-        customActionButton={customActionButton}
-        issue={issue}
-        handleDelete={async () => removeIssue(issue.project_id, issue.id)}
-        handleRemoveFromView={removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))}
-        handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
-        handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
-        readOnly={!canEditProperties(issue.project_id ?? undefined)}
-      />
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canEditProperties, removeIssue, removeIssueFromView, archiveIssue, restoreIssue]
-  );
 
   const handleDeleteIssue = async () => {
     if (!issueToDelete) throw new SessionChangedError();
@@ -191,18 +129,18 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   const handleCollapsedGroups = useCallback(
     (toggle: "group_by" | "sub_group_by", value: string) => {
       if (workspaceSlug) {
-        updateFilters(projectId ?? "", EIssueFilterType.KANBAN_FILTERS, {
+        updateFilters(EIssueFilterType.KANBAN_FILTERS, {
           [toggle]: xor(localFilters?.kanbanFilters?.[toggle], [value]),
         });
       }
     },
-    [workspaceSlug, localFilters?.kanbanFilters, projectId, updateFilters]
+    [workspaceSlug, localFilters?.kanbanFilters, updateFilters]
   );
 
   const collapsedGroups = localFilters?.kanbanFilters || EMPTY_KANBAN_FILTERS;
 
   return (
-    <>
+    <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <IssueListRetry {...staleRefresh} />
       <DeleteIssueModal
         data={issueToDelete}
@@ -221,19 +159,15 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
               <KanBanView
                 groups={groups ?? new Map()}
                 getGroupIssueCount={issues.getGroupIssueCount}
-                displayProperties={displayProperties}
                 sub_group_by={sub_group_by}
                 group_by={group_by}
                 orderBy={orderBy}
-                updateIssue={updateIssue}
-                quickActions={renderQuickActions}
                 handleCollapsedGroups={handleCollapsedGroups}
                 collapsedGroups={collapsedGroups}
-                enableQuickIssueCreate={enableQuickAdd}
+                enableQuickIssueCreate={issues.viewFlags.enableQuickAdd}
                 showEmptyGroup={userDisplayFilters?.show_empty_groups ?? true}
                 quickAddCallback={createIssue}
-                disableIssueCreation={readOnly || !enableIssueCreation || !isEditingAllowed}
-                canEditProperties={canEditProperties}
+                disableIssueCreation={!canCreate}
                 scrollableContainerRef={scrollableContainerRef}
                 handleOnDrop={handleOnDrop}
                 loadMoreIssues={fetchMoreIssues}
@@ -242,6 +176,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
           </div>
         </div>
       </IssueLayoutHOC>
-    </>
+    </RowCapabilitiesProvider>
   );
 });

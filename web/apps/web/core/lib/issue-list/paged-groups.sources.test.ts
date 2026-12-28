@@ -1,15 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue } from "@nerve/api-client";
 import { describe, expect, it, test } from "vitest";
-import {
-  confirmGroups,
-  decodePage,
-  groupAt,
-  mergePages,
-  type ConfirmedIssueChange,
-  type PageAnswer,
-  type PagedGroups,
-} from "./paged-groups";
+import { decodePage, mergePages, type PageAnswer, type PagedGroups } from "./paged-groups";
+import { confirmGroups, type ConfirmedIssueChange } from "./paged-groups.changes";
+import { groupAt } from "./paged-groups.counters";
 import { listContext, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
 import { counterSupersedes, heldCounterSources, type CounterEvidence } from "./paged-groups.evidence";
 import { replayGroups } from "./paged-groups.replay";
@@ -325,5 +319,64 @@ describe("a work item changed while a page is out, which does not tell whether n
     const value = taken(opened([inA], [b1]), again, change(inA, last), change(last, first));
     expect(shown(value)).toEqual([2, "x b1", true]);
     expect(shown(confirmed(value, change(first, one("x", 2, "C", 3))))).toEqual([2, "b1", true]);
+  });
+});
+
+describe("how many a list has whose groups share work items, one changed while the page of a group is out", () => {
+  const labels = listContext({ group_by: "label_id" });
+  const of = (id: string, key: number, label_ids: string[], changes: Partial<Issue> = {}) =>
+    listIssue(id, key, { label_ids, ...changes });
+  const [l1, l2, m] = [of("l1", 2, ["L"]), of("l2", 4, ["L", "M"]), of("m", 3, ["M"])];
+  const at = "2026-10-30T00:00:00Z";
+  const opened = decodePage(
+    {
+      total: 3,
+      groups: [
+        { key: "L", total: 2, data: [l1], next_cursor: "L-next" },
+        { key: "M", total: 2, data: [m, l2], next_cursor: null },
+      ],
+    },
+    pageMeta(),
+    labels
+  );
+  /** The list once the change is confirmed and the page is in after it; what it then says of itself, and what of L. */
+  function taken(made: ConfirmedIssueChange, page: PageAnswer) {
+    const confirmed = confirmGroups(opened, made, labels, heldCounterSources(opened)).value;
+    const { value } = replayGroups(mergePages(confirmed, page, labels), made, page, labels);
+    return [
+      value.total,
+      !!value.stale,
+      groupAt(value, { group: "L" })
+        ?.rows.map(({ id }) => id)
+        .join(" "),
+    ];
+  }
+  const nextOfL = (list_total: number) =>
+    decodePage(
+      { total: 2, list_total, data: [l2], next_cursor: null },
+      pageMeta({ group: "L" }, { id: "l1", key: 2 }),
+      labels
+    );
+
+  it.each([
+    ["before", 3],
+    ["after", 4],
+  ])("is nerve's, to be read again: it counted %s one had come to another group", (_, counted) => {
+    const come: ConfirmedIssueChange = { id: "new", beforeSnapshot: { kind: "absent" }, after: of("new", 9, ["M"]) };
+    expect(taken(come, nextOfL(counted))).toEqual([counted, true, "l1 l2"]);
+  });
+
+  it("is nerve's and no more, where the change has left it in the list", () => {
+    expect(taken(change(m, { ...m, label_ids: ["N"], updated_at: at }), nextOfL(3))).toEqual([3, false, "l1 l2"]);
+  });
+
+  it("is to be read again where nobody knows what has gone: all of the group does not tell of the others", () => {
+    const gone: ConfirmedIssueChange = { id: "gone", beforeSnapshot: { kind: "unknown" }, after: null };
+    const all = decodePage(
+      { total: 2, list_total: 3, data: [l1, l2], next_cursor: null },
+      pageMeta({ group: "L" }),
+      labels
+    );
+    expect(taken(gone, all)).toEqual([3, true, "l1 l2"]);
   });
 });

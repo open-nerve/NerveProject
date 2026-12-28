@@ -3,7 +3,7 @@ import type { Issue } from "@nerve/api-client";
 import { action, makeObservable, observable } from "mobx";
 import { computedFn } from "mobx-utils";
 import type { TSubIssuesStateDistribution, IssueChange } from "@nerve/types";
-import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups";
+import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueReadToken, IssueWriteScope } from "../root.store";
 import { IssueResources } from "./resources";
@@ -13,11 +13,6 @@ import { WorkItemSubIssueFiltersStore } from "./sub_issues_filter.store";
 
 type HelperKey = "issue_visibility";
 type Helpers = Record<HelperKey, string[]>;
-export type IIssueSubIssuesStore = IssueSubIssuesStore;
-export type IIssueSubIssuesStoreActions = Pick<
-  IssueSubIssuesStore,
-  "fetchSubIssues" | "createSubIssues" | "updateSubIssue" | "removeSubIssue" | "deleteSubIssue"
->;
 export class IssueSubIssuesStore {
   private readonly resources: IssueResources<string[]>;
   readonly filters: WorkItemSubIssueFiltersStore;
@@ -82,7 +77,7 @@ export class IssueSubIssuesStore {
     const states = this.root.rootStore.state;
     if (states.getProjectStates(project) === undefined) await states.fetchProjectStates(project);
   }
-  fetchSubIssues = (ws: string, project: string, parentID: string): Promise<string[]> =>
+  fetchSubIssues = async (ws: string, project: string, parentID: string): Promise<string[]> =>
     this.readChildren(ws, project, parentID, true);
   private async readChildren(ws: string, project: string, parentID: string, verifyParent: boolean): Promise<string[]> {
     const resource = this.resources.entry(ws, project, parentID);
@@ -170,10 +165,10 @@ export class IssueSubIssuesStore {
     id: string,
     change: IssueChange
   ): Promise<void> => {
-    await this.root.projectIssues.updateIssue(ws, project, id, change);
+    await this.root.writes.changeIssue(id, change, this.root.scope(ws, project));
   };
   removeSubIssue = async (ws: string, project: string, parent: string, id: string) =>
     this.updateSubIssue(ws, project, parent, id, { parent_id: null });
   deleteSubIssue = async (ws: string, project: string, _parent: string, id: string) =>
-    this.root.projectIssues.removeIssue(ws, project, id);
+    this.root.writes.deleteIssue(id, this.root.scope(ws, project));
 }

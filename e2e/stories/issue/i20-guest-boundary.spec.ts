@@ -113,8 +113,8 @@ for (const workspaceAdmin of [false, true]) {
     );
     const { watch } = await openIssueList(page, guestSeed);
     expect(await (await listRead).json()).toMatchObject({ data: [{ id: own.id }], total: 1 });
-    await expect(page.locator(`#issue-${own.id}`)).toBeVisible();
-    await expect(page.locator(`#issue-${other.id}`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${own.id}"]`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${other.id}"]`)).toHaveCount(0);
     if (!workspaceAdmin) await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
     await page.goto(`/${seed.slug}/browse/WEB-${own.sequence_id}`);
     await expect(page.getByText("Own description", { exact: true })).toBeVisible();

@@ -72,14 +72,14 @@ it("the real calendar selector filters dates, keeps none with typed search, and 
   await act(async () => writes()[1]!.answer(problem(422, "validation_failed")));
   expect(document.querySelector('[aria-label="common.remove one"]')).toBeNull();
   expect(document.querySelector('[aria-label="common.remove two"]')).not.toBeNull();
-  expect(cards(destinationDate)).toContain("issue-one");
+  expect(cards(destinationDate)).toContain("one");
   await send();
   expect(writes()).toHaveLength(3);
   expect(writes()[2]!.path).toBe("/api/v0/issues/two");
   await act(async () => writes()[2]!.answer(confirm("two")));
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  expect(cards(destinationDate)).toEqual(["issue-two", "issue-one"]);
+  expect(cards(destinationDate)).toEqual(["two", "one"]);
   expect(toasts).toEqual([expect.objectContaining({ message: "errors.validation_failed" })]);
 });
 it("what nerve refuses of a day's selector closed since is told of, and leaves the next day's selector as it is", async () => {

@@ -1,19 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import {
-  answerTiming,
-  confirmedMembership,
-  counterKey,
-  pageEvidence,
-  priorAnswerMembership,
-} from "./paged-groups.evidence";
-import {
-  applyGroupChange,
-  type ConfirmedIssueChange,
-  type GroupChangeResult,
-  type ListContext,
-  type PageAnswer,
-  type PagedGroups,
-} from "./paged-groups";
+import { answerTiming, confirmedMembership, pageEvidence, priorAnswerMembership } from "./paged-groups.evidence";
+import type { Membership } from "./filter-words";
+import type { ListContext, PageAnswer, PagedGroups } from "./paged-groups";
+import { applyGroupChange, countedBy, type ConfirmedIssueChange, type GroupChangeResult } from "./paged-groups.changes";
+import { counterKey, type CounterRef } from "./paged-groups.refs";
+
+/** A change that the answer has already: the list has the work item as it is after it. */
+const made = (next: Membership) => ({ old: next, told: true, inferred: false });
 
 /**
  * Makes a change again on a read's answer. Whether nerve had made it by then, only the untouched answer tells. Where the
@@ -29,12 +22,18 @@ export function replayGroups(
   const evidence = pageEvidence(answer);
   const timing = answerTiming(evidence, change, context);
   if (timing.phase === "newer") return { value, verifyIds: [] };
+  const told = timing.phase === "before";
+  const held = (ref: CounterRef) =>
+    confirmedMembership(value.counterEvidence?.get(counterKey(ref)), change, context, ref) ??
+    priorAnswerMembership(evidence, change, context, ref);
   const result = applyGroupChange(value, change, context, {
-    answer,
-    phase: timing.phase,
-    old: (ref) =>
-      confirmedMembership(value.counterEvidence?.get(counterKey(ref)), change, context, ref) ??
-      priorAnswerMembership(evidence, change, context, ref),
+    ...(timing.phase === "after"
+      ? { counted: (_ref, _evidence, next) => made(next), listed: (_ref, next) => made(next) }
+      : {
+          counted: countedBy(value, change, (ref) => ({ old: held(ref), told, inferred: false })),
+          listed: (ref) => ({ old: held(ref), told }),
+        }),
+    writes: answer.read.part === null ? undefined : answer.read,
   });
   if (timing.inferred && change.after) result.verifyIds = [change.id];
   return result;

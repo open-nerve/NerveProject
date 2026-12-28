@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Draft, DraftCreate, DraftUpdate, IssueDetail } from "@nerve/api-client";
 import { observable, runInAction } from "mobx";
-import type { TLoader } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -199,8 +198,4 @@ export class WorkspaceDraftIssues {
       await this.refreshTotal(issue, turn);
       return issue;
     });
-  // Drafts do not participate in ordinary issue layouts; retain only their common read-only facade.
-  getPaginationData = (_groupId?: string, _subGroupId?: string) => undefined;
-  getIssueLoader = (_groupId?: string, _subGroupId?: string): TLoader => "loaded";
-  getGroupIssueCount = (_groupId?: string, _subGroupId?: string, _isSubGroupCumulative?: boolean) => undefined;
 }

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { CounterEvidence } from "./paged-groups.evidence";
-import type { Group, PagedGroups, PagePart } from "./paged-groups";
+import type { Group, PagedGroups } from "./paged-groups";
+import type { PagePart } from "./paged-groups.refs";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 

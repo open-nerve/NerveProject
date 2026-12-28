@@ -56,7 +56,9 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
     createWorkItemAllowedProjectIds,
   } = commands;
   // derived values
-  const { fetchSubIssues: fetchSubWorkItems } = useIssueDetail();
+  const {
+    subIssues: { fetchSubIssues: fetchSubWorkItems },
+  } = useIssueDetail();
 
   const identity = usePermissionIdentity(workspaceSlug, routerProjectId, { member: true });
   const scope = JSON.stringify([workspaceSlug, routerProjectId ?? workItemIdentifier, workItemIdentifier, identity]);

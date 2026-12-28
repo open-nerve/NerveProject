@@ -40,5 +40,5 @@ export function ownTerm(
 /** The words a workspace's view's page filters by: the contract's 11, a default view's own key left out (§2.5). */
 export function workspacePageWords(globalViewId: string): TWorkItemFilterProperty[] {
   const own = defaultViewOf(globalViewId)?.own;
-  return (ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.GLOBAL]?.filters ?? []).filter((word) => word !== own);
+  return ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.GLOBAL].filters.filter((word) => word !== own);
 }

@@ -10,8 +10,4 @@ import type { WorkItemFilterStore } from "@nerve/shared-state";
 // context
 import { StoreContext } from "@/hooks/store/store-context";
 
-export const useWorkItemFilters = (): WorkItemFilterStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useWorkItemFilters must be used within StoreProvider");
-  return context.workItemFilters;
-};
+export const useWorkItemFilters = (): WorkItemFilterStore => useContext(StoreContext).workItemFilters;

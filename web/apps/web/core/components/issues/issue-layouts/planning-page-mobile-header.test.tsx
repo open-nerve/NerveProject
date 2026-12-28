@@ -37,12 +37,7 @@ vi.mock("@/components/core/render-if-visible-HOC", () => ({
   default: ({ children, as }: { children: ReactNode; as?: string }) =>
     as ? createElement(as, null, children) : children,
 }));
-vi.mock("@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header", () => ({
-  CycleIssuesHeader: () => null,
-}));
-vi.mock("@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header", () => ({
-  ModuleIssuesHeader: () => null,
-}));
+vi.mock("./planning-page-header", () => ({ PlanningPageHeader: () => null }));
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 vi.mock("@/components/modules/progress-sidebar/root", () => ({ ModuleDetailsSidebar: () => null }));
 // each layout's icon says which it is

@@ -61,9 +61,9 @@ export function useIssueOperations(
   return useMemo(
     () => ({
       fetch: async (ws, project, id) => {
-        await detail.fetchIssue(ws, project, id);
+        await detail.issue.fetchIssue(ws, project, id);
       },
-      update: (ws, project, id, body) => run(() => detail.updateIssue(ws, project, id, body)),
+      update: (ws, project, id, body) => run(() => detail.issue.updateIssue(ws, project, id, body)),
       prepareUpdate: () => {
         const current = capture();
         const inSession = sessionGuard();
@@ -85,7 +85,7 @@ export function useIssueOperations(
             throw new SessionChangedError();
           let stored: IssueDetail;
           try {
-            stored = await detail.updateIssue(ws, project, id, body);
+            stored = await detail.issue.updateIssue(ws, project, id, body);
           } catch (error) {
             // Once the user has left the text, its host says so, and of the last save alone (useLateRefusal).
             if (current() && inSession() && !(error instanceof SessionChangedError)) refuse(error);

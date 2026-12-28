@@ -29,10 +29,9 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
   const { t } = useTranslation();
   // hooks
   const {
-    fetchSubIssues,
     rootIssueStore: root,
     issue: { getIssueById },
-    subIssues: { subIssuesByIssueId },
+    subIssues: { subIssuesByIssueId, fetchSubIssues },
   } = useIssueDetail();
 
   const identity = usePermissionIdentity(workspaceSlug, projectId);

@@ -28,7 +28,7 @@ const send = vi.fn();
 const mentionHandler = {
   getMentionedEntityDetails: () => ({ display_name: ADA.display_name }),
   renderComponent: () => null,
-  searchCallback: search,
+  openSearch: () => search,
 };
 
 let host: HTMLElement;
@@ -267,7 +267,7 @@ it("does not go on showing who was found for less of a name", async () => {
 });
 
 it("has no menu where nobody can be looked for", async () => {
-  const editor = await mount("comment", "<p>|</p>", { ...mentionHandler, searchCallback: undefined });
+  const editor = await mount("comment", "<p>|</p>", { ...mentionHandler, openSearch: undefined });
   await type(editor, "@Ad");
   expect(menu()).toBeNull();
   await press(editor, "Enter");

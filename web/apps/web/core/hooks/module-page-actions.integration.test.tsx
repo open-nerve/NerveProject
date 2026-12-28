@@ -199,7 +199,7 @@ it("lists, creates and keeps preferences for the route's module, never the route
   progressReads(M2)[0]!.answer(json(200, moduleProgressOf()));
   // The change is followed as the project page's: the store's list being the module left's, not the page's, the route
   // module's list is read again with the pages it has.
-  const kept = fixture.actions!.updateFilters("A", EIssueFilterType.KANBAN_FILTERS, {
+  const kept = fixture.actions!.updateFilters(EIssueFilterType.KANBAN_FILTERS, {
     group_by: ["done"],
     sub_group_by: [],
   });

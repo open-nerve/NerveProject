@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
-import { EIssuesStoreType, type IIssueDisplayProperties } from "@nerve/types";
+import { EIssuesStoreType, type IIssueDisplayProperties, type TListPageType } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { FilterDisplayProperties } from "./display-properties";
@@ -66,9 +66,9 @@ const others = [
   "common.sort.created_on",
   "common.sort.updated_on",
 ];
-const listOf = (type: EIssuesStoreType) => ISSUE_STORE_TO_FILTERS_MAP[type]!.layoutOptions.list!.display_properties;
+const listOf = (type: TListPageType) => ISSUE_STORE_TO_FILTERS_MAP[type]!.layoutOptions.list!.display_properties;
 
-it.each<{ page: string; type: EIssuesStoreType; params: Record<string, string> }>([
+it.each<{ page: string; type: TListPageType; params: Record<string, string> }>([
   { page: "the project's", type: EIssuesStoreType.PROJECT, params: {} },
   { page: "a cycle's", type: EIssuesStoreType.CYCLE, params: { cycleId: "C1" } },
   { page: "a module's", type: EIssuesStoreType.MODULE, params: { moduleId: "M1" } },

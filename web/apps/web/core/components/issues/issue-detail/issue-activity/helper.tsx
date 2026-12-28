@@ -54,18 +54,18 @@ export const useWorkItemCommentOperations = (
     // Forms own confirmation, clearing and refusal; preserve the native command result.
     createComment: async (body, onConfirmed) => {
       const { ws, project, id } = scope();
-      return detail.createComment(ws, project, id, body, onConfirmed);
+      return detail.comment.createComment(ws, project, id, body, onConfirmed);
     },
     updateComment: async (commentId, body, onConfirmed) => {
       const { ws, project, id } = scope();
-      return detail.updateComment(ws, project, id, commentId, body, onConfirmed);
+      return detail.comment.updateComment(ws, project, id, commentId, body, onConfirmed);
     },
     removeComment: (commentId) =>
       follow(async () => {
         const { ws, project, id } = scope();
         // Said as nerve has deleted it, whatever is shown by then: the deletion takes off the comment that asked for it,
         // and the page read again after it may be left, or read once more, before that settles.
-        await detail.removeComment(ws, project, id, commentId, () =>
+        await detail.comment.removeComment(ws, project, id, commentId, () =>
           setToast({
             type: TOAST_TYPE.SUCCESS,
             title: t("common.success"),
@@ -76,12 +76,12 @@ export const useWorkItemCommentOperations = (
     addCommentReaction: (commentId, reaction) =>
       follow(async () => {
         const { ws, project, id } = scope();
-        await detail.createCommentReaction(ws, project, id, commentId, reaction);
+        await detail.commentReaction.createCommentReaction(ws, project, id, commentId, reaction);
       }),
     deleteCommentReaction: (commentId, reaction) =>
       follow(async () => {
         const { ws, project, id } = scope();
-        await detail.removeCommentReaction(ws, project, id, commentId, reaction);
+        await detail.commentReaction.removeCommentReaction(ws, project, id, commentId, reaction);
       }),
     react: async (commentId, reaction, mine) => {
       if (mine.includes(reaction)) await ops.deleteCommentReaction(commentId, reaction);

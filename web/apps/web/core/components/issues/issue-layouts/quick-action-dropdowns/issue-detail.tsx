@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
 import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
@@ -15,26 +13,23 @@ import { ARCHIVABLE_STATE_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 
 import { EIssuesStoreType } from "@nerve/types";
-import { ContextMenu, CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
-// helper
+// components
+import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
 import { copyOf } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
-import type { MenuItemFactoryProps } from "./helper";
-import { useWorkItemDetailMenuItems } from "./helper";
+import { useLinkCommands, useMenuItems } from "./menu-commands";
 
 type TWorkItemDetailQuickActionProps = IQuickActionProps & {
   toggleEditIssueModal?: (value: boolean) => void;
   toggleDeleteIssueModal?: (value: boolean) => void;
   toggleArchiveIssueModal?: (value: boolean) => void;
-  isPeekMode?: boolean;
   onArchiveConfirmed?: () => void;
 };
 
@@ -55,13 +50,11 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
     toggleEditIssueModal,
     toggleDeleteIssueModal,
     toggleArchiveIssueModal,
-    isPeekMode = false,
   } = props;
   // router
   const { workspaceSlug } = useParams();
   // states
-  const [createUpdateIssueModal, setCreateUpdateIssueModal] = useState(false);
-  const [issueToEdit, setIssueToEdit] = useState<Issue | undefined>(undefined);
+  const [copyModal, setCopyModal] = useState(false);
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   const [archiveIssueModal, setArchiveIssueModal] = useState(false);
   // store hooks
@@ -73,87 +66,38 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
   const isEditingAllowed = !readOnly && !issue.archived_at && canWriteIssue(workspaceSlug, issue);
-  const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails.group);
-  const isRestoringAllowed = !!handleRestore && !!issue.archived_at && canWriteIssue(workspaceSlug, issue);
   const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
-  const customEditAction = () => {
-    setCreateUpdateIssueModal(true);
-    if (toggleEditIssueModal) toggleEditIssueModal(true);
-  };
-
-  const customDeleteAction = async () => {
-    setDeleteIssueModal(true);
-    if (toggleDeleteIssueModal) toggleDeleteIssueModal(true);
-  };
-
-  const customArchiveAction = async () => {
-    setArchiveIssueModal(true);
-    if (toggleArchiveIssueModal) toggleArchiveIssueModal(true);
-  };
-
-  const customRestoreAction = async () => {
-    if (handleRestore) await handleRestore();
-  };
-
-  // Menu items and modals using helper
-  const menuItemProps: MenuItemFactoryProps = {
-    issue,
-    workspaceSlug,
-    projectIdentifier,
-    isEditingAllowed,
-    isArchivingAllowed,
-    isRestoringAllowed,
-    isDeletingAllowed,
-    isInArchivableGroup,
-    setIssueToEdit,
-    setCreateUpdateIssueModal: customEditAction,
-    setDeleteIssueModal: customDeleteAction,
-    setArchiveIssueModal: customArchiveAction,
-    handleRestore: customRestoreAction,
-  };
-
-  //   const MENU_ITEMS = useWorkItemDetailMenuItems(menuItemProps);
-  const baseMenuItems = useWorkItemDetailMenuItems(menuItemProps);
-
-  const MENU_ITEMS = baseMenuItems
-    // oxlint-disable-next-line oxc/no-map-spread
-    .map((item) => {
-      // Customize edit action for work item
-      if (item.key === "edit") {
-        return {
-          ...item,
-          shouldRender: isEditingAllowed && !isPeekMode,
-        };
-      }
-      // Customize delete action for work item
-      if (item.key === "delete") {
-        return {
-          ...item,
-        };
-      }
-      // Hide copy link in peek mode
-      if (item.key === "copy-link") {
-        return {
-          ...item,
-          shouldRender: !isPeekMode,
-        };
-      }
-      return item;
-    })
-    .filter(function MENU_ITEMS(item) {
-      return item.shouldRender !== false;
-    });
-
-  const CONTEXT_MENU_ITEMS = MENU_ITEMS.map(function CONTEXT_MENU_ITEMS(item) {
-    return {
-      ...item,
-
-      onClick: () => {
-        item.action();
-      },
-    };
+  const { openInNewTab } = useLinkCommands(issue, workspaceSlug, projectIdentifier);
+  const items = useMenuItems<"detail">({
+    "make-a-copy":
+      isEditingAllowed &&
+      (() => {
+        setCopyModal(true);
+        toggleEditIssueModal?.(true);
+      }),
+    "open-in-new-tab": openInNewTab,
+    archive:
+      !!handleArchive &&
+      isEditingAllowed &&
+      isInArchivableGroup &&
+      (() => {
+        setArchiveIssueModal(true);
+        toggleArchiveIssueModal?.(true);
+      }),
+    restore:
+      !!handleRestore &&
+      !!issue.archived_at &&
+      canWriteIssue(workspaceSlug, issue) &&
+      // whoever gives it has said what came of it
+      (() => void handleRestore().catch(() => undefined)),
+    delete:
+      isDeletingAllowed &&
+      (() => {
+        setDeleteIssueModal(true);
+        toggleDeleteIssueModal?.(true);
+      }),
   });
 
   return (
@@ -181,66 +125,26 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
         onSubmit={handleDelete}
       />
       <CreateUpdateIssueModal
-        isOpen={createUpdateIssueModal}
+        isOpen={copyModal}
         onClose={() => {
-          setCreateUpdateIssueModal(false);
-          setIssueToEdit(undefined);
+          setCopyModal(false);
           if (toggleEditIssueModal) toggleEditIssueModal(false);
         }}
-        data={issueToEdit ?? copyOf(issue, t)}
-        sourceIssueId={issueToEdit ? undefined : issue.id}
+        data={copyOf(issue, t)}
+        sourceIssueId={issue.id}
         storeType={EIssuesStoreType.PROJECT}
         fetchIssueDetails={false}
       />
 
-      <ContextMenu parentRef={parentRef} items={CONTEXT_MENU_ITEMS} />
-      <CustomMenu
-        ellipsis
+      <QuickActionsMenu
+        items={items}
+        label={`${t("common.options")}: ${issue.name}`}
+        parentRef={parentRef}
         placement={placements}
         customButton={<MoreHorizontalOutline className="size-4" />}
         customButtonClassName="grid size-7 place-items-center rounded-sm hover:bg-layer-1"
         portalElement={portalElement}
-        ariaLabel={`${t("common.options")}: ${issue.name}`}
-        menuItemsClassName="z-20"
-        maxHeight="lg"
-        closeOnSelect
-      >
-        {MENU_ITEMS.map((item) => {
-          if (item.shouldRender === false) return null;
-
-          // Render regular menu item
-          return (
-            <CustomMenu.MenuItem
-              key={item.key}
-              onClick={() => {
-                item.action();
-              }}
-              className={cn(
-                "flex items-center gap-2",
-                {
-                  "text-placeholder": item.disabled,
-                },
-                item.className
-              )}
-              disabled={item.disabled}
-            >
-              {item.icon && <item.icon className={cn("h-3 w-3", item.iconClassName)} />}
-              <div>
-                <h5>{item.title}</h5>
-                {item.description && (
-                  <p
-                    className={cn("whitespace-pre-line text-tertiary", {
-                      "text-placeholder": item.disabled,
-                    })}
-                  >
-                    {item.description}
-                  </p>
-                )}
-              </div>
-            </CustomMenu.MenuItem>
-          );
-        })}
-      </CustomMenu>
+      />
     </>
   );
 });

@@ -59,7 +59,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
   // parse content
   const { getEditorMetaData } = useParseEditorContent({ workspaceSlug });
   // use editor mention
-  const { fetchMentions, mentionScope } = useEditorMention({ workspaceSlug, projectId, editable, members });
+  const { openMentions, mentionScope } = useEditorMention({ workspaceSlug, projectId, editable, members });
   // editor config
   // derived values
   const isEmpty = isCommentEmpty(props.initialValue);
@@ -92,7 +92,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
               handleEditorReady?.(ready);
             }}
             mentionHandler={{
-              searchCallback: fetchMentions,
+              openSearch: openMentions,
               scope: mentionScope,
               renderError: (error, retry) => <EditorMentionsError error={error} retry={retry} />,
               renderComponent: (mention) => (

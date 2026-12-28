@@ -4,8 +4,6 @@ import type { IPagePreferencesFilter } from "../helpers/page-preferences-filter.
 import { PlanningPageIssues, type PlanningPage } from "../helpers/planning-page-issues.store";
 import type { IIssueRootStore } from "../root.store";
 
-export type ICycleIssues = CycleIssues;
-
 /**
  * The cycle page's list (P5b spec 2.1, 2.5; P6b spec 2.2): the planning page's list by the term `cycle_id`, so each
  * cycle has its own binding; what is the cycle's own is that a creation joins it.

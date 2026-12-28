@@ -18,33 +18,21 @@ import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-sc
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // types
-import type {
-  IIssueDisplayProperties,
-  TIssueGroupByOptions,
-  TIssueOrderByOptions,
-  IGroupByColumn,
-  TIssueKanbanFilters,
-  IssueChange,
-} from "@nerve/types";
+import type { TIssueGroupByOptions, TIssueOrderByOptions, IGroupByColumn, TIssueKanbanFilters } from "@nerve/types";
 // hooks
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // utils
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel } from "../utils";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { ListGroup } from "./list-group";
-import type { TRenderQuickActions } from "./list-view-types";
 
 export interface IList {
   viewId?: string;
   groups: ReadonlyMap<string, Group>;
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  displayProperties: IIssueDisplayProperties | undefined;
   enableIssueQuickAdd: boolean;
   showEmptyGroup?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   disableIssueCreation?: boolean;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
@@ -58,12 +46,8 @@ export const List = observer(function List(props: IList) {
     groups,
     group_by,
     orderBy,
-    updateIssue,
-    quickActions,
-    displayProperties,
     enableIssueQuickAdd,
     showEmptyGroup,
-    canEditProperties,
     quickAddCallback,
     disableIssueCreation,
     handleOnDrop,
@@ -73,7 +57,7 @@ export const List = observer(function List(props: IList) {
   } = props;
 
   const { t } = useTranslation();
-  const storeType = useIssueStoreType();
+  const storeType = listPageOf(useIssueStoreType());
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
   const { rootIssueStore: root } = useIssueDetail();
@@ -125,15 +109,11 @@ export const List = observer(function List(props: IList) {
                 groupIssueIds={groups?.get(group.id)?.rows.map((row) => row.id)}
                 group_by={group_by}
                 group={group}
-                updateIssue={updateIssue}
-                quickActions={quickActions}
                 orderBy={orderBy}
                 getGroupIndex={getGroupIndex}
                 handleOnDrop={handleOnDrop}
-                displayProperties={displayProperties}
                 enableIssueQuickAdd={enableIssueQuickAdd}
                 showEmptyGroup={showEmptyGroup}
-                canEditProperties={canEditProperties}
                 quickAddCallback={quickAddCallback}
                 disableIssueCreation={disableIssueCreation}
                 loadMoreIssues={loadMoreIssues}

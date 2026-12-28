@@ -21,7 +21,6 @@ import { useTranslation } from "@nerve/i18n";
 // types
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // ui
 import { ControlLink, DropIndicator } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
@@ -37,20 +36,16 @@ import { useProject } from "@/hooks/store/use-project";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local components
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { IssueProperties } from "../properties/all-properties";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 interface IssueBlockProps {
   issueId: string;
   groupId: string;
   subGroupId?: string;
-  displayProperties: IIssueDisplayProperties | undefined;
   draggableId: string;
   canDropOverIssue: boolean;
   canDragIssuesInCurrentGrouping: boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   shouldRenderByDefault?: boolean;
 }
@@ -58,17 +53,13 @@ interface IssueBlockProps {
 interface IssueDetailsBlockProps {
   cardRef: React.RefObject<HTMLElement | null>;
   issue: Issue;
-  displayProperties: IIssueDisplayProperties | undefined;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
   isReadOnly: boolean;
 }
 
 const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props: IssueDetailsBlockProps) {
-  const { cardRef, issue, updateIssue, quickActions, isReadOnly, displayProperties } = props;
-  // refs
-  // states
+  const { cardRef, issue, isReadOnly } = props;
   // hooks
+  const { displayProperties, updateIssue, quickActions } = useRowCapabilities();
   const { isMobile } = usePlatformOS();
 
   const customActionButton = <MoreHorizontalOutline className="h-3.5 w-3.5" />;
@@ -121,16 +112,13 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     issueId,
     groupId,
     subGroupId,
-    displayProperties,
     canDropOverIssue,
     canDragIssuesInCurrentGrouping,
-    updateIssue,
-    quickActions,
-    canEditProperties,
     scrollableContainerRef,
     shouldRenderByDefault,
   } = props;
 
+  const { canEditProperties } = useRowCapabilities();
   const { t } = useTranslation();
   const cardRef = useRef<HTMLAnchorElement | null>(null);
   // router
@@ -225,7 +213,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     <>
       <DropIndicator isVisible={!isCurrentBlockDragging && dropEdge === "top"} />
       <div
-        id={`issue-${issueId}`}
+        data-issue-id={issueId}
         // make Z-index higher at the beginning of drag, to have a issue drag image of issue block without any overlaps
         className={cn("group/kanban-block relative mb-2", { "z-[1]": isCurrentBlockDragging })}
         onDragStart={() => {
@@ -261,14 +249,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
             // out of sight it is a link still, which the keyboard and a screen reader come to
             placeholderChildren={<span className="sr-only">{issue.name}</span>}
           >
-            <KanbanIssueDetailsBlock
-              cardRef={cardRef}
-              issue={issue}
-              displayProperties={displayProperties}
-              updateIssue={updateIssue}
-              quickActions={quickActions}
-              isReadOnly={!canEditIssueProperties}
-            />
+            <KanbanIssueDetailsBlock cardRef={cardRef} issue={issue} isReadOnly={!canEditIssueProperties} />
           </RenderIfVisible>
         </ControlLink>
       </div>

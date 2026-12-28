@@ -129,7 +129,7 @@ it("lists its own rows when entered again while its list's first read is still o
   await act(async () => page.lists()[0]!.answer(json(200, issuePageOf([issueOf("in-a")]))));
   await settle();
   expect(page.lists(), "the first read, joined").toHaveLength(2);
-  expect(document.getElementById("issue-in-a"), "All work items' row, on its page").not.toBeNull();
+  expect(document.querySelector('[data-issue-id="in-a"]'), "All work items' row, on its page").not.toBeNull();
 });
 
 it.each([

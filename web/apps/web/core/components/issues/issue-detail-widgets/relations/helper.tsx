@@ -31,9 +31,9 @@ export function useRelationOperations(workspaceSlug: string, hostId: string): TR
       update: async (ws: string, projectId: string, id: string, body: IssueChange) => {
         const current = capture();
         if (!current()) return;
-        await followInSession(() => detail.updateIssue(ws, projectId, id, body), { failed: refusedChange(id) });
+        await followInSession(() => detail.issue.updateIssue(ws, projectId, id, body), { failed: refusedChange(id) });
       },
-      remove: (ws: string, projectId: string, id: string) => detail.removeIssue(ws, projectId, id),
+      remove: (ws: string, projectId: string, id: string) => detail.issue.removeIssue(ws, projectId, id),
     }),
     [capture, detail, refusedChange, copyLink, t]
   );

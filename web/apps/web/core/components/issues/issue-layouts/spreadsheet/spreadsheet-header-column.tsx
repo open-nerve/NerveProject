@@ -7,6 +7,7 @@
 import { useRef } from "react";
 //types
 import { observer } from "mobx-react";
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
 //components
 import { WithDisplayPropertiesHOC } from "../properties/with-display-properties-HOC";
@@ -15,7 +16,7 @@ import { HeaderColumn } from "./columns/header-column";
 
 interface Props {
   displayProperties: IIssueDisplayProperties;
-  property: keyof IIssueDisplayProperties;
+  property: SpreadsheetProperty;
   displayFilters: IIssueDisplayFilterOptions;
   handleDisplayFilterUpdate: (data: Partial<IIssueDisplayFilterOptions>) => void;
 }

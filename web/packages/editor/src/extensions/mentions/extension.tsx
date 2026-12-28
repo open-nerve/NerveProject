@@ -21,7 +21,7 @@ import { MentionNodeView } from "./mention-node-view";
 import { MentionsListDropdown } from "./mentions-list-dropdown";
 
 export function CustomMentionExtension(options: TMentionHandler) {
-  const { searchCallback, renderError, scope, renderComponent, getMentionedEntityDetails } = options;
+  const { openSearch, renderError, scope, renderComponent, getMentionedEntityDetails } = options;
   return CustomMentionExtensionConfig.extend({
     addOptions(this) {
       return {
@@ -38,11 +38,11 @@ export function CustomMentionExtension(options: TMentionHandler) {
     },
   }).configure({
     suggestion: {
-      render: searchCallback
+      render: openSearch
         ? suggestionDropdown({
             extension: CORE_EXTENSIONS.MENTION,
             List: MentionsListDropdown,
-            getProps: () => ({ searchCallback, renderError, scope }),
+            getProps: () => ({ openSearch, renderError, scope }),
           })
         : () => ({}),
       // A name can have spaces in it, but does not start with one: "meet @ 5pm" mentions nobody.

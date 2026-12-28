@@ -15,12 +15,9 @@ import { AddOutline } from "@makeplane/propel/icons";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-// hooks
-import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
 import { useAddExistingRequest } from "../command-host";
 import { QuickAddIssueRoot } from "../quick-add";
-import type { CalendarStoreType } from "./base-calendar-root";
 
 type TCalendarQuickAddIssueActions = {
   prePopulatedData?: Partial<IssueDetail>;
@@ -37,8 +34,6 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
   // states
   const [isOpen, setIsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  // the page's own list, whose actions add the work items chosen (P7b spec 2.10)
-  const storeType = useIssueStoreType() as CalendarStoreType;
   const requestAddExisting = useAddExistingRequest();
   const day = prePopulatedData?.target_date;
 
@@ -56,7 +51,6 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
     if (!requestAddExisting) throw new Error("Adding existing work items requires an IssueListCommandHost");
     if (!day) throw new Error("A day's existing work items require its day");
     requestAddExisting({
-      storeType,
       extra: { target_date: day },
       searchParams: { target_date: ["none"] },
       hide: (issue) => !!issue.target_date || !!(issue.start_date && issue.start_date > day),

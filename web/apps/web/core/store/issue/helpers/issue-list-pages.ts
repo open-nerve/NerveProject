@@ -3,16 +3,10 @@ import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import { mayShare } from "@/lib/issue-list/issue-membership";
 import type { Send } from "@/lib/reconciled";
-import {
-  groupAt,
-  mergePages,
-  pagePartKey,
-  wasToHave,
-  type Group,
-  type PageAnswer,
-  type PagePart,
-  type PagedGroups,
-} from "@/lib/issue-list/paged-groups";
+import { mergePages, wasToHave, type Group, type PageAnswer, type PagedGroups } from "@/lib/issue-list/paged-groups";
+import { groupAt } from "@/lib/issue-list/paged-groups.counters";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
+import { makeUpTheList } from "@/lib/issue-list/paged-groups.totals";
 import type { IssueListBinding } from "./issue-list-binding";
 import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 
@@ -203,10 +197,12 @@ export class IssueListPages {
       const value = await list.reconciled.fetchPart(key, read, this.merge);
       if (value === undefined) return this.starts > starts || list.deletedSince(sent) ? send() : undefined;
       const group = groupAt(value, part);
-      // Somebody else has changed the part: what it holds together with others was counted before that.
-      const recounted = mayShare(list.scope.query) && group?.total !== counted;
+      const { query } = list.scope;
+      // Somebody else has changed the cell, whose column and lane were counted before that, or a part that is not read.
+      const isBehind =
+        mayShare(query) && ((part.subgroup !== undefined && group?.total !== counted) || !makeUpTheList(value, query));
       // Read again from its start, which ends there whatever that brings (toWhereItWas).
-      if (recounted || !addsUp(group)) list.markStale(part);
+      if (isBehind || !addsUp(group)) list.markStale(part);
       return value;
     };
     try {

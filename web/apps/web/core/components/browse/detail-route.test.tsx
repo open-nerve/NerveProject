@@ -234,7 +234,7 @@ it.each(["Header", "Body"] as const)(
   async (name) => {
     await act(async () => {
       expect(
-        (await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
+        (await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
       ).toBeUndefined();
     });
     await mount();
@@ -256,7 +256,7 @@ it.each(["Header", "Body"] as const)(
 );
 it("withholds cached header commands during the current read and after its refusal", async () => {
   await act(async () => {
-    const result = await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-1"), "cached item");
+    const result = await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-1"), "cached item");
     expect(result.error).toBeUndefined();
   });
   tab.nerve.calls.length = 0;
@@ -403,7 +403,7 @@ it("ends header state on permission ABA without restoring the old menu", async (
 it("ends the real header delete dialog when a warm target replaces the route", async () => {
   await act(async () => {
     expect(
-      (await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
+      (await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
     ).toBeUndefined();
   });
   await mount();

@@ -61,7 +61,7 @@ it.each(["removeIssue", "archiveIssue"] as const)("detail %s returnsRootRejectio
   const { app, nerve } = tab;
   const request = await requestedIssue(
     nerve,
-    () => app.issue.issueDetail[method]("ws", "A", "x"),
+    () => app.issue.issueDetail.issue[method]("ws", "A", "x"),
     method === "removeIssue" ? ["DELETE", "/api/v0/issues/x"] : ["POST", "/api/v0/issues/x/archive"]
   );
   const rejected = expect(request.promise).rejects.toBeDefined();

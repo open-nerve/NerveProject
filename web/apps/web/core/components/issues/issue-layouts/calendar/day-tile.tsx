@@ -19,7 +19,6 @@ import { cn, renderFormattedPayloadDate, renderMonthName, renderMonthStart } fro
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { isToday } from "@/lib/today";
 // types
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { CalendarIssueBlocks } from "./issue-blocks";
 
 type Props = {
@@ -32,7 +31,6 @@ type Props = {
   enableQuickIssueCreate?: boolean;
   disableIssueCreation?: boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
-  quickActions: TRenderQuickActions;
   handleDragAndDrop: (
     issueId: string | undefined,
     issueProjectId: string | undefined,
@@ -42,7 +40,6 @@ type Props = {
   readOnly?: boolean;
   selectedDate: Date;
   setSelectedDate: (date: Date) => void;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
@@ -53,7 +50,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
     loadMoreIssues,
     getPaginationData,
     getGroupIssueCount,
-    quickActions,
     enableQuickIssueCreate,
     disableIssueCreation,
     quickAddCallback,
@@ -61,7 +57,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
     selectedDate,
     handleDragAndDrop,
     setSelectedDate,
-    canEditProperties,
   } = props;
 
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -169,7 +164,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
             <CalendarIssueBlocks
               date={date.date}
               issueIdList={issueIds}
-              quickActions={quickActions}
               loadMoreIssues={loadMoreIssues}
               getPaginationData={getPaginationData}
               getGroupIssueCount={getGroupIssueCount}
@@ -178,7 +172,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               enableQuickIssueCreate={enableQuickIssueCreate}
               quickAddCallback={quickAddCallback}
               readOnly={readOnly}
-              canEditProperties={canEditProperties}
             />
           </div>
         </div>

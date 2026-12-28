@@ -10,8 +10,4 @@ import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { ICommandPaletteStore } from "@/store/command-palette.store";
 
-export const useCommandPalette = (): ICommandPaletteStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useCommandPalette must be used within StoreProvider");
-  return context.commandPalette;
-};
+export const useCommandPalette = (): ICommandPaletteStore => useContext(StoreContext).commandPalette;

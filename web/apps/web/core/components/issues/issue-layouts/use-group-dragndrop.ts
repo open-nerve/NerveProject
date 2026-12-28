@@ -5,8 +5,7 @@
  */
 import { useParams } from "react-router";
 import { followInSession, sessionGuard } from "@/lib/in-session";
-import { EIssuesStoreType } from "@nerve/types";
-import type { TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
+import type { TIssueGroupByOptions, TIssueOrderByOptions, TListPageType } from "@nerve/types";
 import type { GroupDropLocation } from "./group-drop";
 import { getIssueBlockId } from "./utils";
 import { handleGroupDragDrop } from "./group-drop";
@@ -17,17 +16,8 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
-type DNDStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.PROFILE
-  | EIssuesStoreType.ARCHIVED
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW
-  | EIssuesStoreType.WORKSPACE_DRAFT;
-
 export const useGroupIssuesDragNDrop = (
-  storeType: DNDStoreType,
+  storeType: TListPageType,
   orderBy: TIssueOrderByOptions | undefined,
   groupBy: TIssueGroupByOptions | undefined,
   subGroupBy?: TIssueGroupByOptions
@@ -37,7 +27,7 @@ export const useGroupIssuesDragNDrop = (
     rootIssueStore: root,
     issue: { getIssueById },
   } = useIssueDetail();
-  const dropIssue = useIssuesActions(storeType === EIssuesStoreType.WORKSPACE_DRAFT ? undefined : storeType)?.dropIssue;
+  const dropIssue = useIssuesActions(storeType).dropIssue;
   const { issues } = useIssues(storeType);
   const scope = JSON.stringify([storeType, orderBy, groupBy, subGroupBy]);
   const capture = usePermissionScope(workspaceSlug ?? "", projectId, scope, true);
@@ -54,7 +44,7 @@ export const useGroupIssuesDragNDrop = (
     )
       return;
     const issue = getIssueById(source.id);
-    if (!issue || !("currentList" in issues)) return;
+    if (!issue) return;
     const binding = issues.currentList;
     const sameHost = capture();
     const sameSession = sessionGuard();

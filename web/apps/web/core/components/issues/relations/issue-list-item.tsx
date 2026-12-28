@@ -48,8 +48,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   // store hooks
   const {
     issue: { getIssueById },
-    removeRelation,
-    relation: { getProjectId },
+    relation: { getProjectId, removeRelation },
   } = useIssueDetail();
   const project = useProject();
   const { canDeleteIssue } = useUserPermissions();
@@ -110,7 +109,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   return (
     <div key={relationIssueId}>
       <ControlLink
-        id={`issue-${issue.id}`}
+        data-issue-id={issue.id}
         href={workItemLink}
         onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
         className="w-full cursor-pointer"

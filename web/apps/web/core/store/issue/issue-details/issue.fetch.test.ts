@@ -79,8 +79,8 @@ function resources(parentId: string | null, withRelations = false) {
   nerve.respond = native;
   const fetch = (identifier: boolean) =>
     identifier
-      ? detail.fetchIssueWithIdentifier(ws.slug, `${project.identifier}-1`)
-      : detail.fetchIssue(ws.slug, project.id, source.id);
+      ? detail.issue.fetchIssueWithIdentifier(ws.slug, `${project.identifier}-1`)
+      : detail.issue.fetchIssue(ws.slug, project.id, source.id);
   return { detail, source, parent, native, fetch, related, relations, relationFetch };
 }
 it.each([false, true].flatMap((identifier) => [null, "parent"].map((parentId) => ({ identifier, parentId }))))(
@@ -332,7 +332,7 @@ it.each(["unknown", "revoked"])("detail preflight rejects %s scope before restri
 it("identifier sends an unknown complete name to the server and preserves its refusal", async () => {
   const { call, result } = await requestedIssue(
     nerve,
-    () => app.issue.issueDetail.fetchIssueWithIdentifier(ws.slug, "UNKNOWN-1"),
+    () => app.issue.issueDetail.issue.fetchIssueWithIdentifier(ws.slug, "UNKNOWN-1"),
     ["GET", `/api/v0/workspaces/${ws.slug}/issues/UNKNOWN-1`]
   );
   call.answer(problem(404, "issue.not_found"));
@@ -348,7 +348,7 @@ it.each([false, true])("a legitimate guest may fetch detail (%s)", async (identi
 
 it("parent preflight sees a loss observed between the detail and auxiliary reads", async () => {
   const { detail, fetch } = resources("parent");
-  vi.spyOn(detail, "fetchReactions").mockImplementation(async () => {
+  vi.spyOn(detail.reaction, "fetchReactions").mockImplementation(async () => {
     app.projectRoot.project.confirmProject(project, (held) => ({ ...held, member_role: null }));
     return [];
   });

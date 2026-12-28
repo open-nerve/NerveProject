@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import type { TSubIssueOperations } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -88,7 +87,6 @@ it("shows a sub-work item in the group of each of its assignees, whatever has be
           canEdit
           openRowDialog={() => {}}
           subIssueOperations={{} as TSubIssueOperations}
-          storeType={EIssuesStoreType.PROJECT}
         />
       </StoreContext.Provider>
     )

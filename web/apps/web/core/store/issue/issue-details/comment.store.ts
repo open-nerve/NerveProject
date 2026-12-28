@@ -17,11 +17,6 @@ function merged(held: IssueComment[], answer: IssueComment[]): IssueComment[] {
   }
   return sorted([...rows.values()]);
 }
-export type IIssueCommentStore = IssueCommentStore;
-export type IIssueCommentStoreActions = Pick<
-  IssueCommentStore,
-  "fetchComments" | "createComment" | "updateComment" | "removeComment"
->;
 
 /** The comment is the sole owner of its embedded reactions; all commands share its issue's queue. */
 export class IssueCommentStore {

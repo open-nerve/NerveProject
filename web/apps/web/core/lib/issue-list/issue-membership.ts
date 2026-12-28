@@ -1,23 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueListGroupField } from "@nerve/api-client";
+import { FILTER_WORDS, filterWords, type FilterWord, type ListPageFilters, type Membership } from "./filter-words";
 import { issueSortKey } from "./issue-order";
-import type { Before, CounterRef, ListContext, PagePart } from "./paged-groups";
+import type { ListContext } from "./paged-groups";
+import type { Before } from "./paged-groups.changes";
+import { counterPlace, type CounterRef, type PagePart } from "./paged-groups.refs";
+import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 
-export type Membership = boolean | undefined;
-const alternatives = (filter: string[] | undefined, values: string[], me: string): boolean =>
-  !filter?.length || filter.some((value) => values.includes(value === "me" ? me : value));
-function dates(filter: string[] | undefined, value: string | null): boolean {
-  return (
-    !filter?.length ||
-    filter.every((condition) => {
-      if (condition === "none") return value === null;
-      if (value === null) return false;
-      if (!condition.includes("..")) return value === condition;
-      const [lower, upper] = condition.split("..");
-      return (!lower || value >= lower) && (!upper || value <= upper);
-    })
-  );
-}
 /** The fields of which a work item may have several: grouped by one of them, it is in as many groups as it has. */
 const SEVERAL = {
   label_id: (issue: Issue) => issue.label_ids,
@@ -49,24 +38,57 @@ function groupKeys(issue: Issue, field: IssueListGroupField | undefined, context
       return [issue[field] ?? "none"];
   }
 }
-/**
- * A list's own terms of a work item's state, assignees and creator, `me` the caller: a project's list's and the
- * workspace's alike (M7/P6b spec 2.3, re-97 I1).
- */
-function ownTerms(
-  issue: Issue,
-  terms: { state_id?: string[]; assignee_id?: string[]; created_by_id?: string[] },
-  me: string
-): boolean {
-  return (
-    alternatives(terms.state_id, [issue.state_id], me) &&
-    alternatives(terms.assignee_id, issue.assignee_ids.length ? issue.assignee_ids : ["none"], me) &&
-    alternatives(terms.created_by_id, issue.created_by_id ? [issue.created_by_id] : [], me)
-  );
-}
 function subgroupField(context: ListContext): IssueListGroupField | undefined {
   return "sub_group_by" in context.query ? context.query.sub_group_by : undefined;
 }
+
+type QueryWord = keyof ProjectIssueQuery | keyof MemberIssueQuery | keyof WorkspaceIssueQuery;
+/** What a word's value in a list's query, undefined where it has none, says of whether the list has the work item. */
+type Term = (issue: Issue, value: unknown, context: ListContext) => Membership;
+/**
+ * The words of the lists' queries beside the filters (FILTER_WORDS), null for one that only divides, orders or pages
+ * what the list has. The two tables have every word of the three lists: one that nerve's lists come to take does not
+ * compile until it is in one of them, where a list would else keep a work item that its query no longer asks for.
+ */
+const OTHER_WORDS: Record<Exclude<QueryWord, FilterWord>, Term | null> = {
+  // the archived ones are a list of their own
+  archived: (issue, archived) => (issue.archived_at !== null) === (archived === true),
+  sub_issue: (issue, shown) => shown !== false || issue.parent_id === null,
+  relation: (issue, relation, context) => {
+    if (context.scope !== "member") return true;
+    if (relation === "assigned") return issue.assignee_ids.includes(context.userID);
+    return relation === "created" ? issue.created_by_id === context.userID : undefined;
+  },
+  group_by: null,
+  sub_group_by: null,
+  group_key: null,
+  sub_group_key: null,
+  order_by: null,
+  limit: null,
+  cursor: null,
+};
+const terms = Object.entries(OTHER_WORDS).flatMap(([word, term]) => (term ? [{ word, term }] : []));
+
+/** Whether the list's query asks for the work item: every word of it does. */
+function meetsQuery(issue: Issue, context: ListContext): Membership {
+  const query: Readonly<Record<string, unknown>> = context.query;
+  const filters: ListPageFilters = context.query;
+  let met: Membership = true;
+  for (const { word, term } of terms) {
+    const said = term(issue, query[word], context);
+    if (said === false) return false;
+    met &&= said;
+  }
+  for (const word of filterWords) {
+    const values = filters[word];
+    if (!values?.length) continue;
+    const said = FILTER_WORDS[word].matches(issue, values, context);
+    if (said === false) return false;
+    met &&= said;
+  }
+  return met;
+}
+
 /** Unknown relationship tables stay unknown; a row never invents mention/subscriber data. */
 export function issueMembership(
   issue: Issue | null | undefined,
@@ -76,61 +98,15 @@ export function issueMembership(
   if (context.scope === "project" && context.empty) return false;
   if (issue === undefined) return undefined;
   if (issue === null) return false;
-  const q = context.query;
-  let unknown = false;
-  if (context.scope === "project") {
-    const p = context.query;
-    if (issue.project_id !== context.projectID || (issue.archived_at !== null) !== (p.archived === true)) return false;
-    if (
-      !ownTerms(issue, p, context.currentUserID) ||
-      !alternatives(p.cycle_id, [issue.cycle_id ?? "none"], context.currentUserID) ||
-      !alternatives(p.module_id, issue.module_ids.length ? issue.module_ids : ["none"], context.currentUserID)
-    )
-      return false;
-    unknown = !!(p.mention_id?.length || p.subscriber_id?.length);
-  } else {
-    if (issue.workspace_id !== context.workspaceID) return false;
-    if (
-      issue.archived_at !== null ||
-      !alternatives(context.query.project_id, [issue.project_id], context.currentUserID)
-    )
-      return false;
-    if (context.scope === "member") {
-      const p = context.query;
-      if (p.relation === "assigned" && !issue.assignee_ids.includes(context.userID)) return false;
-      if (p.relation === "created" && issue.created_by_id !== context.userID) return false;
-      unknown = p.relation === "subscribed";
-    } else {
-      // The workspace's list: its own terms as a project's list's, a default view's own `me` among them; no relation.
-      const p = context.query;
-      if (!ownTerms(issue, p, context.currentUserID)) return false;
-      unknown = !!(p.mention_id?.length || p.subscriber_id?.length);
-    }
-  }
-  if (
-    !alternatives(q.priority, [issue.priority], context.currentUserID) ||
-    !alternatives(q.label_id, issue.label_ids.length ? issue.label_ids : ["none"], context.currentUserID) ||
-    !dates(q.start_date, issue.start_date) ||
-    !dates(q.target_date, issue.target_date) ||
-    (q.sub_issue === false && issue.parent_id !== null)
-  )
+  if (context.scope === "project" ? issue.project_id !== context.projectID : issue.workspace_id !== context.workspaceID)
     return false;
-  if (q.state_group?.length) {
-    const state = context.catalog.states.get(issue.state_id);
-    if (!state) unknown = true;
-    else if (!q.state_group.includes(state.group)) return false;
-  }
-  if (ref.kind === "group" || ref.kind === "cell") {
-    const groups = groupKeys(issue, q.group_by, context);
-    if (!groups) unknown = true;
-    else if (!groups.includes(ref.group)) return false;
-  }
-  if (ref.kind === "cell" || ref.kind === "subgroup") {
-    const groups = groupKeys(issue, subgroupField(context), context);
-    if (!groups) unknown = true;
-    else if (!groups.includes(ref.subgroup)) return false;
-  }
-  return unknown ? undefined : true;
+  let has = meetsQuery(issue, context);
+  const { group, subgroup } = counterPlace(ref);
+  if (has !== false && group !== undefined)
+    has = groupKeys(issue, context.query.group_by, context)?.includes(group) && has;
+  if (has !== false && subgroup !== undefined)
+    has = groupKeys(issue, subgroupField(context), context)?.includes(subgroup) && has;
+  return has;
 }
 export function issueParts(issue: Issue | null | undefined, context: ListContext): PagePart[] {
   if (!issue || issueMembership(issue, context) === false) return [];

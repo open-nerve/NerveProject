@@ -1,14 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import {
-  confirmGroups,
-  decodePage,
-  pagePartKey,
-  rowParts,
-  type PageAnswer,
-  type PagePart,
-  type Boundary,
-} from "@/lib/issue-list/paged-groups";
+import { decodePage, type PageAnswer, type Boundary } from "@/lib/issue-list/paged-groups";
+import { confirmGroups } from "@/lib/issue-list/paged-groups.changes";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
+import { rowParts } from "@/lib/issue-list/paged-groups.counters";
 import { allows, type Role } from "@/lib/permissions";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";

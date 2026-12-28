@@ -2,7 +2,8 @@
 import type { IssueListPage } from "@nerve/api-client";
 import { expect, test } from "vitest";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
-import { decodePage, pagePartKey, type ListContext, type PageReadMeta } from "./paged-groups";
+import { decodePage, type ListContext, type PageReadMeta } from "./paged-groups";
+import { pagePartKey } from "./paged-groups.refs";
 
 const context: ListContext = {
   scope: "project",

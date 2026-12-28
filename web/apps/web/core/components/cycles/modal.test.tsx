@@ -35,7 +35,7 @@ vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({
   useCycles: () => ({ getCycleById: (id: string) => ui.cycles.get(id), create: ui.create, update: ui.update }),
 }));
-vi.mock("@/hooks/store/user/user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
+vi.mock("@/hooks/store/user/use-user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
 vi.mock("@/components/dropdowns/project/dropdown", () => ({
   ProjectDropdown: (props: Picker) => {
     ui.project = props;

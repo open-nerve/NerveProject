@@ -13,7 +13,7 @@ const update = (held: Issue): IssueUpdate => ({ priority: held.priority });
 const change = (held: Issue) => ({ modules: { remove: held.module_ids.slice(0, 1), add: ["beta"] } });
 
 /** Never called: the drops of a page's list and of its actions, given each drag function. */
-function drops(store: BaseIssuesStore, actions: Required<IssueActions>) {
+function drops(store: BaseIssuesStore<unknown>, actions: Required<IssueActions>) {
   return [
     // @ts-expect-error a drop's change cannot give the modules as a whole set
     store.dropIssue("ws", "A", "x", whole, { group: "beta" }),

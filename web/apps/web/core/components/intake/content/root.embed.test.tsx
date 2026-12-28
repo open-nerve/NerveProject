@@ -56,7 +56,7 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/store/user/user-user-profile", () => ({
+vi.mock("@/hooks/store/user/use-user-profile", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
 }));
 vi.mock("@/components/issues/issue-detail/use-issue-operations", async (original) => ({

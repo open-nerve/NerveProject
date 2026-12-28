@@ -60,8 +60,8 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
       followInSession(
         async () =>
           userReactions.has(value)
-            ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
-            : detail.createReaction(workspaceSlug, projectId, issueId, value),
+            ? detail.reaction.removeReaction(workspaceSlug, projectId, issueId, value)
+            : detail.reaction.createReaction(workspaceSlug, projectId, issueId, value),
         { failed: refusedChange(issueId, current) }
       )
     );

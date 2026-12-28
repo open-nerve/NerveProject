@@ -32,7 +32,9 @@ export const IssueParentSelectRoot = observer(function IssueParentSelectRoot(pro
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const { removeSubIssue } = useIssueDetail();
+  const {
+    subIssues: { removeSubIssue },
+  } = useIssueDetail();
   const { getProjectIdentifierById } = useProject();
 
   // derived values

@@ -13,7 +13,6 @@ import { cn, getOrderedDays, renderFormattedPayloadDate } from "@nerve/utils";
 // hooks
 import { useUserProfile } from "@/hooks/store/user";
 // types
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { CalendarDayTile } from "./day-tile";
 
 type Props = {
@@ -21,7 +20,6 @@ type Props = {
   showWeekends: boolean;
   groups: ReadonlyMap<string, Group>;
   week: ICalendarWeek | undefined;
-  quickActions: TRenderQuickActions;
   loadMoreIssues: (dateString: string) => void;
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;
@@ -37,7 +35,6 @@ type Props = {
   readOnly?: boolean;
   selectedDate: Date;
   setSelectedDate: (date: Date) => void;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarWeekDays = observer(function CalendarWeekDays(props: Props) {
@@ -50,14 +47,12 @@ export const CalendarWeekDays = observer(function CalendarWeekDays(props: Props)
     loadMoreIssues,
     getPaginationData,
     getGroupIssueCount,
-    quickActions,
     enableQuickIssueCreate,
     disableIssueCreation,
     quickAddCallback,
     readOnly = false,
     selectedDate,
     setSelectedDate,
-    canEditProperties,
   } = props;
   // hooks
   const { data } = useUserProfile();
@@ -95,13 +90,11 @@ export const CalendarWeekDays = observer(function CalendarWeekDays(props: Props)
             loadMoreIssues={loadMoreIssues}
             getPaginationData={getPaginationData}
             getGroupIssueCount={getGroupIssueCount}
-            quickActions={quickActions}
             enableQuickIssueCreate={enableQuickIssueCreate}
             disableIssueCreation={disableIssueCreation}
             quickAddCallback={quickAddCallback}
             readOnly={readOnly}
             handleDragAndDrop={handleDragAndDrop}
-            canEditProperties={canEditProperties}
           />
         );
       })}

@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueListDisplayProperties } from "@nerve/api-client";
 import { siteStorage } from "@nerve/hooks";
-import { isListOrder, type WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
+import { isListOrder } from "@/lib/issue-list/display-words";
+import type { WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
 import { WORKSPACE_VIEW_CONTENT } from "@/lib/views/view-content";
 import type { PagePreferences, PagePreferencesService } from "../helpers/page-preferences-filter.store";
 

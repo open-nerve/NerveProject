@@ -54,7 +54,7 @@ async function open(kind: (typeof KINDS)[number]) {
   if (kind === "intake") await tab.toIntake();
   // The page's route reads all it shows; the peek and the intake read that themselves.
   if (kind === "detail")
-    await act(async () => void (await tab.app.issue.issueDetail.fetchIssue("ws", "A", tab.issue.id)));
+    await act(async () => void (await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", tab.issue.id)));
   await tab.render(kind);
   await waitForPickerDOM(() => !!document.getElementById(`comment-${tab.comment.id}`), "the comments");
   await settled();

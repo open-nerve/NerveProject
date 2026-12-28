@@ -6,7 +6,6 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import { clone } from "lodash-es";
 // nerve imports
 import { SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES } from "@nerve/constants";
 // nerve types
@@ -16,14 +15,15 @@ import type {
   IIssueFilters,
   IIssueDisplayFilterOptions,
 } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 
-export const isWorkspaceLevel = (type: EIssuesStoreType) =>
-  [EIssuesStoreType.PROFILE, EIssuesStoreType.WORKSPACE_DRAFT].includes(type);
-
-/** The DOM id of a work item's row or card in one of the groups it is in: what a drop highlights. */
-export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, subGroupId?: string) =>
-  `issue_${issueId}_${groupId}_${subGroupId}`;
+/**
+ * The DOM id of a work item's row or card where it is: in one of its groups, there in a lane or under the row that it is
+ * open under (that one's id), or on its day of a calendar. A drop highlights what is in its place. A page shows a work
+ * item in several, so nothing that shows one has an id made of its own alone; what looks for any of them goes by
+ * data-issue-id.
+ */
+export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, within?: string) =>
+  `issue_${issueId}_${groupId}_${within}`;
 
 /**
  * This Method returns if the issue is new or not
@@ -36,57 +36,6 @@ export const isIssueNew = (issue: Issue) => {
   const diff = currentDate.getTime() - createdDate.getTime();
   return diff < 30000;
 };
-
-/**
- * Returns approximate height of Kanban card based on display properties
- * @param displayProperties
- * @returns
- */
-export function getApproximateCardHeight(displayProperties: IIssueDisplayProperties | undefined) {
-  if (!displayProperties) return 100;
-
-  // default card height
-  let cardHeight = 46;
-
-  const clonedProperties = clone(displayProperties);
-
-  // key adds the height for key
-  if (clonedProperties.key) {
-    cardHeight += 24;
-  }
-
-  // Ignore smaller dimension properties
-  const ignoredProperties: (keyof IIssueDisplayProperties)[] = [
-    "key",
-    "sub_issue_count",
-    "link",
-    "attachment_count",
-    "created_on",
-    "updated_on",
-  ];
-
-  ignoredProperties.forEach((key: keyof IIssueDisplayProperties) => {
-    delete clonedProperties[key];
-  });
-
-  let propertyCount = 0;
-
-  // count the remaining properties
-  (Object.keys(clonedProperties) as (keyof IIssueDisplayProperties)[]).forEach((key: keyof IIssueDisplayProperties) => {
-    if (clonedProperties[key]) {
-      propertyCount++;
-    }
-  });
-
-  // based on property count, approximate the height of each card
-  if (propertyCount > 3) {
-    cardHeight += 60;
-  } else if (propertyCount > 0) {
-    cardHeight += 32;
-  }
-
-  return cardHeight;
-}
 
 /**
  * This method returns if the filters are applied

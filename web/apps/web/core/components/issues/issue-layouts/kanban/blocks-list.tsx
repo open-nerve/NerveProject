@@ -7,37 +7,21 @@
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // local imports
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { KanbanIssueBlock } from "./block";
 
 interface IssueBlocksListProps {
   sub_group_id?: string;
   groupId: string;
   issueIds: string[];
-  displayProperties: IIssueDisplayProperties | undefined;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
   canDropOverIssue: boolean;
   canDragIssuesInCurrentGrouping: boolean;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
 }
 
 export const KanbanIssueBlocksList = observer(function KanbanIssueBlocksList(props: IssueBlocksListProps) {
-  const {
-    sub_group_id,
-    groupId,
-    issueIds,
-    displayProperties,
-    canDropOverIssue,
-    canDragIssuesInCurrentGrouping,
-    updateIssue,
-    quickActions,
-    canEditProperties,
-    scrollableContainerRef,
-  } = props;
+  const { sub_group_id, groupId, issueIds, canDropOverIssue, canDragIssuesInCurrentGrouping, scrollableContainerRef } =
+    props;
 
   return (
     <>
@@ -57,13 +41,9 @@ export const KanbanIssueBlocksList = observer(function KanbanIssueBlocksList(pro
                 groupId={groupId}
                 subGroupId={sub_group_id}
                 shouldRenderByDefault={index <= 10}
-                displayProperties={displayProperties}
-                updateIssue={updateIssue}
-                quickActions={quickActions}
                 draggableId={draggableId}
                 canDropOverIssue={canDropOverIssue}
                 canDragIssuesInCurrentGrouping={canDragIssuesInCurrentGrouping}
-                canEditProperties={canEditProperties}
                 scrollableContainerRef={scrollableContainerRef}
               />
             );

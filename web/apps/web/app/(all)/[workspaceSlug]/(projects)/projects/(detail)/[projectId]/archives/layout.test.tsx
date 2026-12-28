@@ -215,7 +215,7 @@ it.each([
 
 it("shows a work item's label in the list and on its own page", async () => {
   await open("A/archives/issues");
-  expect(document.querySelector("#issue-old-A")?.textContent).toContain("Bug");
+  expect(document.querySelector('[data-issue-id="old-A"]')?.textContent).toContain("Bug");
   await act(async () => router.navigate("/ws/projects/A/archives/issues/old"));
   await settle();
   expect(text()).toContain("issue.archive.banner_message");

@@ -238,13 +238,13 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   const draft = await createDraft(api, token, slug, { payload });
   const files = `/api/v0/drafts/${draft.id}/attachments`;
   const watch = await openDrafts(page, slug, email);
-  await expect(page.locator('[id^="issue-"]')).toHaveCount(50);
+  await expect(page.locator("[data-issue-id]")).toHaveCount(50);
   await expect(page.getByText("51", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Load more", exact: false }).click();
-  await expect(page.locator('[id^="issue-"]')).toHaveCount(51);
+  await expect(page.locator("[data-issue-id]")).toHaveCount(51);
   await c12Evidence(page, "B18", "unassigned-drafts-51-rows");
   await expect(page.getByRole("button", { name: "Load more", exact: false })).toHaveCount(0);
-  const row = page.locator(`[id="issue-${draft.id}"]`);
+  const row = page.locator(`[data-issue-id="${draft.id}"]`);
   const trigger = row.locator('button[aria-haspopup="menu"]:visible').last();
   await expect(trigger).toHaveAccessibleName("Unassigned original options");
   await trigger.focus();
@@ -337,7 +337,7 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   const listPath = `/api/v0/workspaces/${seed.slug}/drafts`;
   const files = `${path}/attachments`;
   const watch = await openDrafts(page, seed.slug, seed.member.email);
-  const row = page.locator(`[id="issue-${draft.id}"]`);
+  const row = page.locator(`[data-issue-id="${draft.id}"]`);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   // Publishing retires the modal's files and aborts the attachments read they start on opening and after a refusal.
   const move = page.getByRole("menuitem", { name: "Move to project", exact: true });
@@ -456,7 +456,7 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   const payload = unresolved("Original copy source", "<p>Preserve unfinished content</p>");
   const original = await createDraft(api, token, slug, { payload });
   const watch = await openDrafts(page, slug, email);
-  await page.locator(`[id="issue-${original.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+  await page.locator(`[data-issue-id="${original.id}"] button[aria-haspopup="menu"]:visible`).last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const modal = modalDialog(page);
   await expect(modal.locator('[contenteditable="true"]')).toContainText("Preserve unfinished content");
@@ -470,7 +470,7 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   expect(response.status()).toBe(201);
   const copy = await response.json();
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`[id="issue-${copy.id}"]`)).toContainText("Copied draft");
+  await expect(page.locator(`[data-issue-id="${copy.id}"]`)).toContainText("Copied draft");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/workspaces/${slug}/drafts`)).toHaveLength(1);
   expect(
     await db.query("SELECT id, payload, project_id FROM draft_issues WHERE workspace_id=$1 ORDER BY id", [

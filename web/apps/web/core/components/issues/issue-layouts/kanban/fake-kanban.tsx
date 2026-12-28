@@ -16,6 +16,7 @@ import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
 import { stateOf } from "@/store/project/fake-projects";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
+import { FakeRows } from "../fake-row-capabilities";
 import { KanBan } from "./default";
 import { KanBanSwimLanes } from "./swimlanes";
 
@@ -119,26 +120,24 @@ const Host = observer(function Host() {
   return (
     <>
       <IssueListRetry {...refresh} />
-      <Component
-        groups={issues.groups!}
-        getGroupIssueCount={issues.getGroupIssueCount}
-        displayProperties={{}}
-        group_by={groupBy}
-        sub_group_by={subgroupBy}
-        orderBy="sort_order"
-        updateIssue={undefined}
-        quickActions={quickActions}
-        collapsedGroups={{ group_by: [], sub_group_by: [] }}
-        handleCollapsedGroups={() => {}}
-        loadMoreIssues={(group, subgroup) => {
-          void issues.fetchNextIssues("ws", "A", group, subgroup).catch(() => {});
-        }}
-        enableQuickIssueCreate={false}
-        showEmptyGroup
-        disableIssueCreation
-        canEditProperties={() => true}
-        handleOnDrop={onDrop}
-      />
+      <FakeRows quickActions={quickActions}>
+        <Component
+          groups={issues.groups!}
+          getGroupIssueCount={issues.getGroupIssueCount}
+          group_by={groupBy}
+          sub_group_by={subgroupBy}
+          orderBy="sort_order"
+          collapsedGroups={{ group_by: [], sub_group_by: [] }}
+          handleCollapsedGroups={() => {}}
+          loadMoreIssues={(group, subgroup) => {
+            void issues.fetchNextIssues("ws", "A", group, subgroup).catch(() => {});
+          }}
+          enableQuickIssueCreate={false}
+          showEmptyGroup
+          disableIssueCreation
+          handleOnDrop={onDrop}
+        />
+      </FakeRows>
     </>
   );
 });

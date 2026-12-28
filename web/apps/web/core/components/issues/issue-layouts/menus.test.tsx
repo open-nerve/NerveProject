@@ -10,6 +10,7 @@ import { WorkItemDetailQuickActions } from "./quick-action-dropdowns/issue-detai
 import { ArchivedIssueQuickActions } from "./quick-action-dropdowns/archived-issue";
 import type { IQuickActionProps } from "./list/list-view-types";
 import { IssueBlock } from "./list/block";
+import { FakeRows } from "./fake-row-capabilities";
 
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 
@@ -27,26 +28,26 @@ it("a real list row owns one menu across responsive layouts, so a context action
   const newTab = vi.spyOn(window, "open").mockReturnValue(null);
   await act(async () =>
     renderer.render(
-      <IssueBlock
-        issueId="x"
-        groupId="todo"
-        updateIssue={undefined}
-        displayProperties={{}}
-        canEditProperties={() => true}
-        nestingLevel={0}
-        isExpanded={false}
-        setExpanded={() => {}}
-        isCurrentBlockDragging={false}
-        setIsCurrentBlockDragging={() => {}}
-        canDrag={false}
+      <FakeRows
         quickActions={({ issue: row, parentRef }) => (
           <ProjectIssueQuickActions issue={row} parentRef={parentRef} handleDelete={async () => {}} />
         )}
-      />
+      >
+        <IssueBlock
+          issueId="x"
+          groupId="todo"
+          nestingLevel={0}
+          isExpanded={false}
+          setExpanded={() => {}}
+          isCurrentBlockDragging={false}
+          setIsCurrentBlockDragging={() => {}}
+          canDrag={false}
+        />
+      </FakeRows>
     )
   );
   expect(document.querySelectorAll('[data-context-menu="true"]')).toHaveLength(1);
-  const row = host.querySelector<HTMLElement>('a[id="issue-x"] > div')!;
+  const row = host.querySelector<HTMLElement>('a[data-issue-id="x"] > div')!;
   await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
   const panel = document.querySelector('[data-context-menu="true"]')!;
   const item = [...panel.querySelectorAll("button")].find(
@@ -66,7 +67,7 @@ it("a real list row owns one menu across responsive layouts, so a context action
     elsewhere.focus();
     await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
     await press(document.activeElement!, "Escape");
-    expect(document.activeElement).toBe(host.querySelector('a[id="issue-x"]'));
+    expect(document.activeElement).toBe(host.querySelector('a[data-issue-id="x"]'));
   } finally {
     elsewhere.remove();
   }
@@ -165,5 +166,32 @@ it.each(menus)(
     expect(panel.closest("[inert]")).not.toBeNull();
     expect(panel.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(document.activeElement).toBe(host);
+  }
+);
+it.each(menus)(
+  "%s menu's links are the address of the work item's page, by its project's identifier",
+  async (_name, Menu) => {
+    const newTab = vi.spyOn(window, "open").mockReturnValue(null);
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal("navigator", { ...navigator, userAgent: navigator.userAgent, clipboard: { writeText } });
+    await render(Menu);
+    const choose = async (command: string) => {
+      await act(async () => trigger().focus());
+      await press(trigger(), "Enter");
+      const items = [...opened()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      await act(async () => {
+        items.find((item) => item.textContent?.endsWith(command))?.click();
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      if (opened()) await press(opened()!, "Escape");
+    };
+    await choose("open_in_new_tab");
+    await choose("copy_link");
+    const link = `/ws/browse/${tab.project.identifier}-${issueDetailOf("x").sequence_id}`;
+    expect(newTab.mock.calls.map(([address]) => address)).toEqual([link]);
+    // the work item's own page has the copy beside its menu
+    expect(writeText.mock.calls.flat()).toEqual(
+      Menu === WorkItemDetailQuickActions ? [] : [`${window.location.origin}${link}`]
+    );
   }
 );

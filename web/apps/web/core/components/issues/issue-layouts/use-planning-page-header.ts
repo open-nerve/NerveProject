@@ -39,7 +39,7 @@ export function usePlanningPageHeader(
   const { listed } = usePlanningReads(workspaceSlug, projectId, domain);
   const shown = listed && held;
   return {
-    count: shown ? issues.pageTotal({ projectID: projectId, entityID: entityId }) : undefined,
+    count: shown ? issues.pageTotal(workspaceSlug, { projectID: projectId, entityID: entityId }) : undefined,
     preferencesShown: shown && issuesFilter.getIssueFilters(entityId) !== undefined,
     canCreate: joinable && can("issue.create", workspaceSlug, projectId),
   };

@@ -22,6 +22,7 @@ import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
+import { FakeRows } from "./fake-row-capabilities";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));
 vi.mock("@/hooks/store/store-context", async () => ({
@@ -87,11 +88,7 @@ afterEach(async () => {
 const archivedAt = "2026-10-20T09:00:00Z";
 const common = {
   orderBy: "sort_order" as const,
-  updateIssue: undefined,
-  quickActions: () => null,
-  displayProperties: undefined,
   collapsedGroups: { group_by: [], sub_group_by: [] },
-  canEditProperties: () => true,
   handleOnDrop: async () => {},
   showEmptyGroup: true,
   disableIssueCreation: true,
@@ -108,7 +105,9 @@ const show = (node: ReactNode) =>
   act(async () =>
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>{node}</StoreContext.Provider>
+        <StoreContext.Provider value={tab.app as never}>
+          <FakeRows>{node}</FakeRows>
+        </StoreContext.Provider>
       </SWRConfig>
     )
   );

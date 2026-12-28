@@ -9,8 +9,4 @@ import { useContext } from "react";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { IThemeStore } from "@/store/theme.store";
 
-export const useAppTheme = (): IThemeStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useAppTheme must be used within StoreProvider");
-  return context.theme;
-};
+export const useAppTheme = (): IThemeStore => useContext(StoreContext).theme;

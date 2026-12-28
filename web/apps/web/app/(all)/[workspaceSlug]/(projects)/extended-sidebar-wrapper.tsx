@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { EXTENDED_SIDEBAR_WIDTH, SIDEBAR_WIDTH } from "@nerve/constants";
@@ -12,7 +12,7 @@ import { useLocalStorage } from "@nerve/hooks";
 import { cn } from "@nerve/utils";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
-import useExtendedSidebarOutsideClickDetector from "@/hooks/use-extended-sidebar-overview-outside-click";
+import { isWithin, usePressOutside } from "@/hooks/use-press-outside";
 
 type Props = {
   className?: string;
@@ -34,7 +34,11 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
   // derived values: it goes with the sidebar beside it, at once, not as the effect below closes it
   const isShown = isExtendedSidebarOpened && !sidebarCollapsed;
 
-  useExtendedSidebarOutsideClickDetector(extendedSidebarRef, handleClose, toggleId);
+  const spares = useCallback(
+    (target: HTMLElement) => !!target.closest("[data-prevent-outside-click]") || isWithin(target, toggleId),
+    [toggleId]
+  );
+  usePressOutside(extendedSidebarRef, handleClose, spares);
 
   useEffect(() => {
     if (sidebarCollapsed) {

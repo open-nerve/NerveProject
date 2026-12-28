@@ -4,8 +4,6 @@ import type { IPagePreferencesFilter } from "../helpers/page-preferences-filter.
 import { PlanningPageIssues, type PlanningPage } from "../helpers/planning-page-issues.store";
 import type { IIssueRootStore } from "../root.store";
 
-export type IModuleIssues = ModuleIssues;
-
 /**
  * The module page's list (P6b spec 2.3, 2.5): the planning page's list by the term `module_id`, so each module has its
  * own binding. What is the module's own: a work item is in a set of modules, which nerve replaces whole on a change, so

@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { listContext, listIssue, pageMeta } from "@/store/issue/fake-issues";
-import { confirmGroups, decodePage, markStale, mergePages, type PagedGroups, type PagePart } from "./paged-groups";
+import { decodePage, markStale, mergePages, type PagedGroups } from "./paged-groups";
+import { confirmGroups } from "./paged-groups.changes";
+import type { PagePart } from "./paged-groups.refs";
 
 const COLUMNS = ["A", "B", "C"];
 const LANES = ["high", "low"] as const;

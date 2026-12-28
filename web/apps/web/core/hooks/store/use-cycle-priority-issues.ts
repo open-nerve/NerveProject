@@ -7,8 +7,4 @@ import type { CyclePriorityIssues } from "@/store/issue/cycle/priority-issues.st
  * The cycles' priority work items of the session's stores (IssueRootStore.cyclePriorityIssues): the one the root made,
  * never a component's own, as each binding stays in the root once made (re-66 M4).
  */
-export const useCyclePriorityIssues = (): CyclePriorityIssues => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useCyclePriorityIssues must be used within StoreProvider");
-  return context.issue.cyclePriorityIssues;
-};
+export const useCyclePriorityIssues = (): CyclePriorityIssues => useContext(StoreContext).issue.cyclePriorityIssues;

@@ -55,7 +55,7 @@ beforeEach(async () => {
   pending = heldChange<void>();
   notificationClose.mockReset();
   for (const id of ["old", "new"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
-  vi.spyOn(tab.app.issue.issueDetail, "archiveIssue").mockImplementation(() => pending.sent);
+  vi.spyOn(tab.app.issue.issueDetail.issue, "archiveIssue").mockImplementation(() => pending.sent);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -232,9 +232,9 @@ it("parent controls use separate native buttons beside the parent link", async (
   expect(remove).toHaveBeenCalledExactlyOnceWith("ws", "A", "parent", "old");
 });
 
-it("Escape belongs to the actual trigger rather than another row with the same global ID", async () => {
+it("Escape belongs to the actual trigger rather than another row of the same work item", async () => {
   const other = document.createElement("button");
-  other.id = "issue-old";
+  other.dataset.issueId = "old";
   const trigger = document.createElement("button");
   document.body.append(other, trigger);
   try {

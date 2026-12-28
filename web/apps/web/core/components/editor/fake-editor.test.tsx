@@ -14,7 +14,7 @@ import * as realRich from "./rich-text/editor-implementation";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/components/editor/use-editor-mention", () => ({
-  useEditorMention: () => ({ fetchMentions: async () => ({ sections: [] }), mentionScope: "scope" }),
+  useEditorMention: () => ({ openMentions: () => async () => [], mentionScope: "scope" }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // one function for every render, as the hook gives: a new one builds the editor's ref again

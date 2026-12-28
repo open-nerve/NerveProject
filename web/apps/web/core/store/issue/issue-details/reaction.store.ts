@@ -6,11 +6,6 @@ import { readIssuesAgain } from "./change";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
-export type IIssueReactionStore = IssueReactionStore;
-export type IIssueReactionStoreActions = Pick<
-  IssueReactionStore,
-  "fetchReactions" | "createReaction" | "removeReaction"
->;
 export class IssueReactionStore {
   private readonly resources: IssueResources<IssueReaction[]>;
   constructor(readonly rootIssueDetailStore: IIssueDetail) {

@@ -241,7 +241,7 @@ it("an upload confirmed as another work item is deleted still reads the activity
   const core = `/api/v0/issues/${tab.issue.id}`;
   await answered(
     tab.nerve,
-    () => tab.app.issue.issueDetail.fetchActivities("ws", "A", tab.issue.id),
+    () => tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id),
     ["GET", `${core}/activities`],
     { data: [], next_cursor: null },
     "activity"

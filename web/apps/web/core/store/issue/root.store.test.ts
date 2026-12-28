@@ -16,11 +16,11 @@ it("computedScopeClearsEmptyCatalogs and the signed-out user", async () => {
   await seedAccount(nerve, app.user, { ...accountOf("user"), id: "user" });
   runInAction(() => {
     app.memberRoot.memberMap = { user: { id: "user" } as never };
-    app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "user" });
+    app.router.setQuery({ workspaceSlug: "ws", projectId: "A" });
   });
   expect(app.issue.currentUserId).toBe("user");
   expect(app.issue.memberMap?.user).toBeDefined();
-  expect(app.issue.projectId).toBe("A");
+  expect(app.issue.workspaceSlug).toBe("ws");
   // Signing out creates a new root; the retired account is never mutated into another session's state.
   app.dispose();
   app = new RootStore(nerve.client(), app);
@@ -30,7 +30,7 @@ it("computedScopeClearsEmptyCatalogs and the signed-out user", async () => {
   });
   expect(app.issue.currentUserId).toBeUndefined();
   expect(app.issue.memberMap).toEqual({});
-  expect(app.issue.projectId).toBeUndefined();
+  expect(app.issue.workspaceSlug).toBeUndefined();
   expect(app.issue.stateMap).toEqual({});
   expect(app.issue.labelMap).toEqual({});
   app.dispose();

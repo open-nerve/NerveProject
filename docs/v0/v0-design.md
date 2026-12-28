@@ -716,6 +716,23 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **表里没有的新种类**：先看 npm 的 `@makeplane/propel` 有没有，有就直接用它的，在守卫的放行名单与上面的表里各加上名字；没有，或要改它的键盘、焦点，才自己写：会打开、会选择的与版面放 `@nerve/ui`，其余的放 `@nerve/propel`；只有应用一处用的不进组件库。
 - 上面不许的，由 oxlint 的 `no-restricted-imports`（根目录的 `.oxlintrc.json`）拦。还在用的几处各自写明为什么，并登记在 `tools/import-rules.mjs`：没登记的例外、登记了却已经没有的，都不过，所以只减不增；oxlint 不看的 `import("…")` 也由它拦。
 
+### 7.10 工作项列表：加一样东西改哪几张表（长期有效）
+列表的事实分两半写在表里：不碰组件的一半在 `packages/constants`、`core/lib`、`core/hooks`，画出来的一半在 `core/components`。每张表都是写全的 `Record`，键就是那一类的类型：先在类型里加一个成员，漏了哪张表，类型检查就在哪张表报错。别处从表里推，不另写 `switch`、条件链与名单。
+
+| 加什么 | 先改的类型 | 要填的表 |
+|---|---|---|
+| 一种列表页 | `@nerve/types` 的 `EIssuesStoreType`（`TListPageType` 由它推出） | `ISSUE_STORE_TO_FILTERS_MAP`（给哪些筛选、布局与显示）；`core/hooks/list-pages.ts` 的 `LIST_PAGES`（地址的哪个参数、谁能读、偏好存在哪、行上做得了哪几种写）；`core/hooks/store/use-issues.ts` 的 `stores`；`issue-layouts/list-page-parts.tsx` 的 `LIST_PAGE_PARTS`（行的菜单、空状态、何时只读）。能不能在列表里新建、行内改，另由这一页的 store 的 `viewFlags` 说，默认都能：只读的页要自己关上，否则画得出入口而没有动作 |
+| 一种布局 | `EIssueLayoutTypes` | `ISSUE_LAYOUT_MAP`（名字、小屏给不给）；`core/lib/issue-list/display-words.ts`（怎么分组）；`issue-layouts` 的 `issue-list-layout.tsx`（根组件）、`layout-icon.tsx`、`issue-layout-HOC.tsx`（等的时候画什么）、`quick-add/form/root.tsx` |
+| 一个显示属性 | `IIssueDisplayProperties` | `DISPLAY_PROPERTY_TITLES`、`SPREADSHEET_PROPERTY_DETAILS`（列的次序、标题与排序）；`issue-layouts/properties/row-properties.tsx`（行与卡片上的控件）、`spreadsheet/spreadsheet-columns.tsx`（表格的格子） |
+| 一个筛选词 | nerve 的接口（`make gen`） | 是筛选的写进 `core/lib/issue-list/filter-words.ts`（怎么核值、怎么判一个工作项合不合）与 `components/work-item-filters/filter-configs.tsx`（筛选栏的控件）；不是筛选的写进 `issue-membership.ts` 的 `OTHER_WORDS` |
+| 一条行命令 | `quick-action-dropdowns/menu-commands.ts` 的 `MenuCommands`（哪几份菜单有它） | 同一文件的 `COMMANDS`（字与图标）；有它的每份菜单里写上什么时候给、做什么，次序就是写的次序 |
+
+- **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
+- **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
+- **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
+- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着每一页有没有重复的 `id`。
+- **迭代页与模块页**的页头、框架与正文各一份（`issue-layouts/planning-page-{header,frame,body}.tsx`），两边不同的写在各自路由的 `chrome.tsx`，不合成一张表：合了，一边的页面就带上另一边的弹窗与代码。
+
 ---
 
 ## 8. 测试策略

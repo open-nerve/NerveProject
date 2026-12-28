@@ -78,7 +78,7 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await moveWithinApp(page, notificationsPath(slug));
   const cards = cardItems(page);
   const more = page.getByRole("button", { name: "Load more", exact: true });
@@ -95,7 +95,7 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   );
   await expect(peekClose).toBeVisible();
   await page.goBack();
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   expect((await opened.release()).status()).toBe(200);
   expect(await shownWithin(page.getByLabel("Notifications", { exact: true }).getByRole("dialog"))).toBe(false);
   await expect(peekClose).toHaveCount(0);

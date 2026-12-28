@@ -10,8 +10,4 @@ import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IWorkspaceRootStore } from "@/store/workspace";
 
-export const useWorkspace = (): IWorkspaceRootStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useWorkspace must be used within StoreProvider");
-  return context.workspaceRoot;
-};
+export const useWorkspace = (): IWorkspaceRootStore => useContext(StoreContext).workspaceRoot;

@@ -8,17 +8,17 @@ import { observer } from "mobx-react";
 import { PreferencesOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EIssueLayoutTypes } from "@nerve/types";
+import type { TListPageType } from "@nerve/types";
 // local imports
 import { WorkItemFiltersToggle } from "../work-item-filters/filters-toggle";
 import { FiltersDropdown } from "@/components/common/filter-menu";
 import { DisplayFiltersSelection, LayoutSelection, MobileLayoutSelection } from "./issue-layouts/filters";
-import type { PageDisplayStoreType } from "./use-page-display";
+import { layoutsOf } from "@/lib/issue-list/page-layouts";
 import { usePageDisplay } from "./use-page-display";
 
 type Props = {
   /** The list page whose own preferences these controls show and change: the project's, a cycle's or a module's. */
-  storeType: PageDisplayStoreType;
+  storeType: TListPageType;
   /** The page's id, as the route gives it: the project's, the cycle's or the module's. */
   entityId: string;
   /**
@@ -27,13 +27,6 @@ type Props = {
    */
   disabled?: boolean;
 };
-const LAYOUTS = [
-  EIssueLayoutTypes.LIST,
-  EIssueLayoutTypes.KANBAN,
-  EIssueLayoutTypes.CALENDAR,
-  EIssueLayoutTypes.SPREADSHEET,
-];
-
 /**
  * The layouts, the toggle of the filters and the display of a list page (P5b spec 2.6), by its store type: the page's
  * own preferences, their change followed as the page's commands follow it, and the page's own display options (a
@@ -46,14 +39,15 @@ export const HeaderFilters = observer(function HeaderFilters(props: Props) {
   const { t } = useTranslation();
   // the page's preferences
   const { layout, changeLayout, display } = usePageDisplay(storeType, entityId);
+  const layouts = layoutsOf(storeType);
 
   return (
     <>
       <div className="hidden @4xl:flex">
-        <LayoutSelection layouts={LAYOUTS} onChange={changeLayout} selectedLayout={layout} disabled={disabled} />
+        <LayoutSelection layouts={layouts} onChange={changeLayout} selectedLayout={layout} disabled={disabled} />
       </div>
       <div className="flex @4xl:hidden">
-        <MobileLayoutSelection layouts={LAYOUTS} onChange={changeLayout} activeLayout={layout} disabled={disabled} />
+        <MobileLayoutSelection layouts={layouts} onChange={changeLayout} activeLayout={layout} disabled={disabled} />
       </div>
       <WorkItemFiltersToggle entityType={storeType} entityId={entityId} disabled={disabled} />
       <FiltersDropdown
