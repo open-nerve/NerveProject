@@ -547,9 +547,11 @@
           "identity"
         ],
         "summary": "End the session of a refresh token",
-        "description": "Ends the session when refresh_token is its current one. Any other token changes nothing and gets the same answer, which tells nothing about the token.\n\n**Problem codes**: those of any request.",
+        "description": "Ends the session when refresh_token is its current one. Any other token changes nothing and gets the same answer, which tells nothing about the token.\n\n**Problem codes**: 503 `server_busy`; and those of any request.",
         "security": [],
-        "x-problem-codes": [],
+        "x-problem-codes": [
+          "server_busy"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -749,14 +751,15 @@
           "identity"
         ],
         "summary": "Change the caller's preferences",
-        "description": "Changes the fields sent and leaves the others. The onboarding steps sent are merged into the stored ones: a step not sent keeps its value, also when another request changes it at the same time.\n\n**Problem codes**: 422 `validation_failed`; and those of any request.",
+        "description": "Changes the fields sent and leaves the others. The onboarding steps sent are merged into the stored ones: a step not sent keeps its value, also when another request changes it at the same time.\n\n**Problem codes**: 422 `validation_failed`; 503 `server_busy`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "validation_failed"
+          "validation_failed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -887,14 +890,15 @@
           "identity"
         ],
         "summary": "Revoke a personal access token",
-        "description": "Revokes one of the caller's tokens, which stops working at once; a token may revoke itself. A token that does not exist, is revoked already or belongs to another account is identity.api_token_not_found.\n\n**Problem codes**: 404 `identity.api_token_not_found`; and those of any request.",
+        "description": "Revokes one of the caller's tokens, which stops working at once; a token may revoke itself. A token that does not exist, is revoked already or belongs to another account is identity.api_token_not_found.\n\n**Problem codes**: 404 `identity.api_token_not_found`; 503 `server_busy`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "identity.api_token_not_found"
+          "identity.api_token_not_found",
+          "server_busy"
         ],
         "responses": {
           "204": {

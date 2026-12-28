@@ -1,11 +1,13 @@
 package bootstrap
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -143,6 +145,11 @@ func writesOutsideTheMatrix(t *testing.T, contract *apitest.Contract, w heldWorl
 	session := registerAccount(t, contract, w.base, email)
 	files := issueWorld{base: w.base, contract: contract, tokens: map[string]string{"busy": session.AccessToken}}
 	const avatar, scope, name, contentType = "USER_AVATAR", `{"kind":"user"}`, "busy.png", "image/png"
+	_, created := call(t, contract, http.MethodPost, w.base+"/api/v0/me/api-tokens", session.AccessToken, `{"label":"old"}`)
+	var token struct{ ID uuid.UUID }
+	if err := json.Unmarshal([]byte(created), &token); err != nil {
+		t.Fatalf("a token of its own: %s: %v", created, err)
+	}
 	image := assetTestPNG(t)
 	confirmed := uploadedAssetHTTP(t, files, "busy", avatar, scope, name, contentType, image)
 	waiting := prepareAssetHTTP(t, files, "busy", avatar, scope, name, contentType, len(image))
@@ -154,8 +161,11 @@ func writesOutsideTheMatrix(t *testing.T, contract *apitest.Contract, w heldWorl
 		"register":       {http.MethodPost, "/api/v0/auth/register", "", `{"email":"later@example.com","password":"` + password + `"}`},
 		"login":          {http.MethodPost, "/api/v0/auth/login", "", `{"email":"` + email + `","password":"` + password + `"}`},
 		"refreshTokens":  {http.MethodPost, "/api/v0/auth/refresh", "", `{"refresh_token":"` + session.RefreshToken + `"}`},
+		"logout":         {http.MethodPost, "/api/v0/auth/logout", "", `{"refresh_token":"` + session.RefreshToken + `"}`},
 		"updateMe":       own(http.MethodPatch, "/me", `{"first_name":"Busy"}`),
 		"changePassword": own(http.MethodPost, "/me/change-password", `{"current_password":"`+password+`","new_password":"N3w-Passw0rd!"}`),
+		"updateProfile":  own(http.MethodPatch, "/me/profile", `{"theme":"dark"}`),
+		"revokeApiToken": own(http.MethodDelete, "/api-tokens/"+token.ID.String(), ""),
 		"createApiToken": own(http.MethodPost, "/me/api-tokens", `{"label":"ci"}`),
 		"deactivateMe":   own(http.MethodPost, "/me/deactivate", ""),
 		"completeAsset":  {http.MethodPost, completeAssetPath(waiting.Asset.ID), session.AccessToken, `{}`},

@@ -14,7 +14,7 @@ import (
 // newLogout shares newRefresh's session: generation 3, secret 3.
 func newLogout() (*app.Logout, *refreshFixture) {
 	f := newRefresh(signedWith)
-	return app.NewLogout(f.sessions, clocktest.At(now), slog.New(slog.NewJSONHandler(f.logs, nil))), f
+	return app.NewLogout(f.sessions, f.tx, clocktest.At(now), slog.New(slog.NewJSONHandler(f.logs, nil))), f
 }
 
 func TestLogoutEndsTheSessionOfTheCurrentGeneration(t *testing.T) {
@@ -22,8 +22,8 @@ func TestLogoutEndsTheSessionOfTheCurrentGeneration(t *testing.T) {
 
 	err := uc.Execute(context.Background(), issued(signedWith, 3, 3).String())
 
-	if err != nil || !f.row.State.Revoked || f.row.reason != "logout" || !f.row.changedAt.Equal(now) || f.tx.Calls != 0 {
-		t.Errorf("Execute() = %v, session %+v (%s at %v), %d transactions; want revoked for logout now, by one statement",
+	if err != nil || !f.row.State.Revoked || f.row.reason != "logout" || !f.row.changedAt.Equal(now) || f.tx.Calls != 1 {
+		t.Errorf("Execute() = %v, session %+v (%s at %v), %d transactions; want revoked for logout now, in one",
 			err, f.row.State, f.row.reason, f.row.changedAt, f.tx.Calls)
 	}
 	if want := `"msg":"signed out","session_id":"` + sessionID.String() + `"`; !strings.Contains(f.logs.String(), want) {

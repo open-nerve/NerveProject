@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var tokenID = uuid.MustParse("0199a2b4-0000-7000-8000-000000000003")
@@ -40,7 +41,7 @@ func newPATAuthenticateLogging(cred app.APITokenCredential) (*app.Authenticate, 
 	tokens := &fakeAPITokens{log: &callLog{}, credential: cred, hash: samplePAT().Hash()}
 	access, sessions, logs := newFakeTokens(), &fakeStore{}, &bytes.Buffer{}
 	uc := app.NewAuthenticate(app.AuthenticateDeps{
-		AccessTokens: access, Sessions: sessions, APITokens: tokens, Touch: tokens, Clock: clocktest.At(now),
+		AccessTokens: access, Sessions: sessions, APITokens: tokens, Touch: tokens, Tx: &sharedtest.Tx{}, Clock: clocktest.At(now),
 		Logger: slog.New(slog.NewJSONHandler(logs, nil)),
 	})
 	return uc, tokens, access, sessions, logs

@@ -518,7 +518,8 @@ paths:
       summary: End the session of a refresh token
       description: Ends the session when refresh_token is its current one. Any other token changes nothing and gets the same answer, which tells nothing about the token.
       security: []
-      x-problem-codes: []
+      x-problem-codes:
+        - server_busy
       requestBody:
         required: true
         content:
@@ -650,6 +651,7 @@ paths:
         - bearer: []
       x-problem-codes:
         - validation_failed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -733,6 +735,7 @@ paths:
         - bearer: []
       x-problem-codes:
         - identity.api_token_not_found
+        - server_busy
       responses:
         '204':
           description: Revoked.

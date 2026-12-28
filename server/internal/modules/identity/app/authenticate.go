@@ -23,6 +23,7 @@ type AuthenticateDeps struct {
 	Sessions     SessionReader
 	APITokens    APITokenReader
 	Touch        APITokenToucher
+	Tx           shared.TxManager
 	Clock        Clock
 	Logger       *slog.Logger
 }
@@ -79,7 +80,8 @@ func (a *Authenticate) Execute(ctx context.Context, token string) (shared.Actor,
 // personal authenticates a personal access token, and records its use at
 // most once a minute (M2 design 3.5). Recording is best effort (M2 design
 // 3.6): a failed write is a warning with the token's id, and the token still
-// authenticates.
+// authenticates. It is in a transaction for the bound on its wait for the
+// token's row, which is the request's time (6.4).
 func (a *Authenticate) personal(ctx context.Context, token string, now time.Time) (shared.Actor, error) {
 	pat, ok := domain.ParsePAT(token)
 	if !ok {
@@ -91,7 +93,9 @@ func (a *Authenticate) personal(ctx context.Context, token string, now time.Time
 	}
 	staleBefore := now.Add(-lastUsedInterval)
 	if cred.LastUsedAt == nil || cred.LastUsedAt.Before(staleBefore) {
-		if err := a.d.Touch.TouchAPIToken(ctx, cred.ID, now, staleBefore); err != nil {
+		if err := a.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+			return a.d.Touch.TouchAPIToken(ctx, cred.ID, now, staleBefore)
+		}); err != nil {
 			a.d.Logger.WarnContext(ctx, "API token last_used_at not written",
 				slog.String("token_id", cred.ID.String()), slog.Any("error", err))
 		}

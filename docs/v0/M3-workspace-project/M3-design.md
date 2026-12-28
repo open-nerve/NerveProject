@@ -1170,7 +1170,7 @@ modules/access/
   - 判定每次都读（3.4），不缓存。
   - `Grant` 交回用例：需要比较两个人的用例（改项目成员的角色、移出）直接用它，不再查调用者的角色。
 - **列表**：`GET /workspaces/{slug}/projects` 先 `WorkspaceDirectory`（没有 → 404 `workspace.not_found`），再判定工作区级的 `project.list`（看不到 → 同一个 404），再由适配器的查询按 3.4 的可见性过滤（调用者的工作区角色从 `Grant` 取），`?archived` 决定只要未归档或只要已归档的。
-- **事务**：写操作一个事务，锁按 3.6；读操作不开事务，直接判定（M2 设计 6.4 的"单条语句的写入不开事务"同理，读取之间没有要一致的不变式）。M5/P4已接通的Get/ListWorkspace为图片能力例外：在只读快照里复核凭据、判定、读取并批量CPU签发，不取锁。UpdateWorkspace先账号N再workspace N，锁下读取当前Logo，原子绑定与响应签名在提交前完成；CreateWorkspace无Logo范围，返回真实null。其余图片出口按P4计划逐项接入，不为不返回图片的读写全局改锁。
+- **事务**：写操作一个事务，锁按 3.6；读操作不开事务，直接判定（读取之间没有要一致的不变式）。M5/P4已接通的Get/ListWorkspace为图片能力例外：在只读快照里复核凭据、判定、读取并批量CPU签发，不取锁。UpdateWorkspace先账号N再workspace N，锁下读取当前Logo，原子绑定与响应签名在提交前完成；CreateWorkspace无Logo范围，返回真实null。其余图片出口按P4计划逐项接入，不为不返回图片的读写全局改锁。
 
 ---
 
