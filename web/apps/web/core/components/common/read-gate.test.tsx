@@ -108,7 +108,8 @@ it.each([
       await click("common.retry");
       expect(read.mutate).toHaveBeenCalledTimes(times);
       expect(all("alert")[0]!.textContent).toContain("common.reading_again");
-      expect(document.activeElement).toBe(button("common.retry"));
+      // a browser takes the focus from a button disabled, which this document does not
+      expect([button("common.retry").disabled, button("common.retry").ariaDisabled]).toEqual([false, "true"]);
       await act(async () => sent[times - 1]!.answer());
       expect(all("alert")[0]!.textContent).not.toContain("common.reading_again");
       // two that fail alike are told apart

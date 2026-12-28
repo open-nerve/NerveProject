@@ -381,10 +381,11 @@ test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   await tabTo(page, key, recentLink(page, fixLink), 2);
   await expect(recentLink(page, fixLink)).toHaveAccessibleName(new RegExp(`^WEB-${fix.sequence_id} Fix .+ ago$`));
 
-  // Projects by the keyboard, its read refused: why, an alert; Retry by Tab and Enter reads it.
+  // Projects by the keyboard, its read refused: why, an alert; Retry by Tab and Enter reads it: refused as before, it
+  // says that it was tried and keeps the focus, and Enter again reads it.
   const choose = (shown: Shown, option: Shown) =>
     answerTo(page, "GET", recentsPath(slug), () => chooseByKeyboard(page, recentsFilter(page, shown), option));
-  await failRecentsReads(page, slug, 1);
+  await failRecentsReads(page, slug, 2);
   await all.focus();
   expect((await choose("All", "Projects")).status()).toBe(500);
   await expectLanded(recentsFilter(page, "Projects"));
@@ -392,7 +393,11 @@ test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   await expect(recents(page).getByRole("alert")).toContainText("Something went wrong. Please try again.");
   const retry = retryButton(recents(page));
   await tabTo(page, key, retry, 2);
-  expect((await answerTo(page, "GET", recentsPath(slug), () => page.keyboard.press("Enter"))).status()).toBe(200);
+  const byEnter = () => answerTo(page, "GET", recentsPath(slug), () => page.keyboard.press("Enter"));
+  expect((await byEnter()).status()).toBe(500);
+  await expect(recents(page).getByRole("alert")).toContainText("Tried again once.");
+  await expect(retry).toBeFocused();
+  expect((await byEnter()).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([webLink]);
   await expect(recents(page).getByRole("alert")).toHaveCount(0);
 
@@ -411,7 +416,7 @@ test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   expect((await choose("Projects", "Work items")).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([fixLink]);
   const failed = `500 GET ${recentsPath(slug)}`;
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[failed], [], []]);
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[failed, failed], [], []]);
   const failing = "Failed to load resource: the server responded with a status of 500 (Internal Server Error)";
-  await expectQuietConsole(page, watch, { errors: browserName === "firefox" ? [] : [failing] });
+  await expectQuietConsole(page, watch, { errors: browserName === "firefox" ? [] : [failing, failing] });
 });
