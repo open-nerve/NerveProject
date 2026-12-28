@@ -30,7 +30,6 @@ const held = vi.hoisted(() => ({
   select: vi.fn(),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-project", () => ({

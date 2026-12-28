@@ -12,19 +12,9 @@ import { EIssueFilterType } from "@nerve/constants";
 import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { RootStore } from "@/store/root.store";
 import { buttonOf, clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -46,7 +36,6 @@ afterEach(async () => page.close());
 /** First's page, opened as opening says, its draft's display changed (no sub-work items): Update view offered. */
 async function displayChanged(opening: Parameters<typeof workspaceSavingTab>[0] = {}, empty = false) {
   page = await workspaceSavingTab(opening);
-  bound.app = page.app;
   await page.open(page.view.id, empty);
   await act(async () =>
     page.app.issue.globalIssuesFilter.updateFilters("ws", page.view.id, EIssueFilterType.DISPLAY_FILTERS, {

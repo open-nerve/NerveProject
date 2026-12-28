@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WorkspaceMember } from "@nerve/api-client";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -23,7 +23,6 @@ const held = vi.hoisted(() => ({ webhook: undefined as unknown, members: {} as R
 const ui = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ updateWebhook: ui.update }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/store/use-member", () => ({

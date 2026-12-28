@@ -13,7 +13,6 @@ vi.mock("smooth-scroll-into-view-if-needed", () => ({
     return Promise.resolve();
   },
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;

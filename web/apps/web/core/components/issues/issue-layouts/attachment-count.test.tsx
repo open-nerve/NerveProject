@@ -18,14 +18,6 @@ import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" }),

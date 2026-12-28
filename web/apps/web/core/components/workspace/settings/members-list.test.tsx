@@ -13,24 +13,12 @@ import { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { WorkspaceMembersList } from "./members-list";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // The members page's list is the workspace's that the route names, from its first render: the router store still names
 // the one before then (acme), whose members and invitations are none of this list's. Its rows offer the caller, me, what
 // his role lets him do to each. The list, the router and the stores are real, over a fake nerve.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-const held = vi.hoisted(() => ({ session: { status: "signed-in", loginId: "" } }));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    get state() {
-      return held.session;
-    },
-  },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoader: () => <p>loading</p> }));
@@ -52,7 +40,7 @@ beforeEach(async () => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   // SWR keeps a login's answers: a login of its own for each test
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);

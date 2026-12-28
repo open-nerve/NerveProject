@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { EIssueFilterType } from "@nerve/constants";
-import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -19,25 +18,16 @@ import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
 const fixture = vi.hoisted(() => ({
   params: {} as Record<string, string>,
-  app: undefined as RootStore | undefined,
 }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "actions" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.params = {};
 });
 afterEach(() => {

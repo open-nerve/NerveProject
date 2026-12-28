@@ -8,7 +8,6 @@ import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { json } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { detailOf, intakeIssueOf, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import {
   answer,
@@ -36,12 +35,6 @@ import { useIntakeActions } from "./use-intake-actions";
 // navigation the port gives; the intake page's port gives the page's own, as before. The stores, the action model and
 // the headers are real, nerve a fake; the page's session is the fixture's (fake-intake-page.tsx).
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({

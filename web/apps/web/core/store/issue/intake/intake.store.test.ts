@@ -24,8 +24,6 @@ import {
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 // The pending work items of the caller's intakes in each of his workspaces (P5a spec 2.3, R7), and the lists of each
 // project's intake (2.3, R6), as the intake store of a session's issue root holds them, against a fake nerve that
 // answers each request when the test says. The tab's caller has acme and beta; the store keeps each workspace's counts

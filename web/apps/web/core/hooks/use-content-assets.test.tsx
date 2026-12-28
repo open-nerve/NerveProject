@@ -3,7 +3,6 @@
 import { act, StrictMode } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import type { ContentHost } from "@/store/asset/content-view";
 import { StoreContext } from "@/hooks/store/store-context";
 import { until } from "@/lib/auth/fake-time";
@@ -11,10 +10,6 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM } from "@/components/assets/fake-image-picker";
 import { AttachmentPicker } from "@/components/assets/attachments/picker";
 import { useContentUpload, useContentView } from "./use-content-assets";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 const fixture = async () => pickerDOM(await contentAssetTab());

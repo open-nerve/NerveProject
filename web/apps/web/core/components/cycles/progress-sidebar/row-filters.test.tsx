@@ -15,15 +15,6 @@ import type { ProjectIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { C1, LIST, PAGE, answerPreferences, cycleRoutesTab } from "../fake-cycle-routes";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return fixture.app;
-  },
-  StoreContext: (await import("react")).createContext(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; rows and HTTP are real.
@@ -44,7 +35,6 @@ beforeEach(async () => {
   localStorage.clear();
   toasts.length = 0;
   tab = await cycleRoutesTab();
-  fixture.app = tab.app;
 });
 afterEach(async () => tab.close());
 

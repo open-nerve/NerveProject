@@ -13,13 +13,8 @@ import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { MemberDropdown } from "./dropdown";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "picker" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 

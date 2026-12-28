@@ -10,7 +10,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import { useIssueSearch } from "./use-issue-search";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let renderer: Root;
 let result: ReturnType<typeof useIssueSearch>;

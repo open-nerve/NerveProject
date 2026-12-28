@@ -15,7 +15,6 @@ import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 
 // The record of a visit of a work item's page (M7/P7 spec 2.8, R11): the route's real layout and its own lookup, the
@@ -24,15 +23,6 @@ import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projec
 // its intake, the work item alone; not while it is out, nor when it is refused, nor for a work item the intake selects
 // instead; once a mount, a read made again recording nothing more; a new visit (another work item, or Back) its own.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "visit" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "visit" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/header", () => ({
   ProjectWorkItemDetailsHeader: () => null,
@@ -85,7 +75,6 @@ beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
   host = document.createElement("div");
   document.body.append(host);
   renderer = createRoot(host);

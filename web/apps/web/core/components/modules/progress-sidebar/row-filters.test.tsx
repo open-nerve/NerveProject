@@ -17,15 +17,6 @@ import type { ModuleIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { LIST, M1, PAGE, answerPreferences, moduleRoutesTab } from "../fake-module-routes";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return fixture.app;
-  },
-  StoreContext: (await import("react")).createContext(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; rows and HTTP are real.
@@ -45,7 +36,6 @@ let tab: Awaited<ReturnType<typeof moduleRoutesTab>> | undefined;
 /** A tab at project A's modules, M1 of the fields given (a backlog module of no days unless they say). */
 async function at(fields: Parameters<typeof moduleRoutesTab>[0] = {}) {
   tab = await moduleRoutesTab(fields);
-  fixture.app = tab.app;
   return tab;
 }
 beforeEach(() => {

@@ -3,7 +3,6 @@
 import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -12,11 +11,6 @@ import { IssueListCommandHost } from "../command-host";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),

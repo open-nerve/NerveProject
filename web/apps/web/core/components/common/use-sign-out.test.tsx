@@ -27,10 +27,9 @@ import { useSignOut } from "./use-sign-out";
 
 let user: UserStore;
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
-vi.mock("@/lib/auth/api-client", async () => {
-  const tab = await import("@/lib/auth/fake-tab");
-  return { ...tab, tokenManager: Object.assign(tab.tokenManager, { signOut: session.signOut }) };
-});
+vi.mock("@/lib/auth/api-client", async () =>
+  (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
+);
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

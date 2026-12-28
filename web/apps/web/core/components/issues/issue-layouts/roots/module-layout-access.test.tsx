@@ -12,23 +12,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { until } from "@/lib/auth/fake-time";
-import type { RootStore } from "@/store/root.store";
 import { M1, buttonOf, layouts, modulePreferencesOf, planningPageTab, type Layout } from "./fake-planning-page";
 
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -53,7 +43,6 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 /** A tab at the module's page of project A, as planningPageTab, whose stores the page uses. */
 async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
   page = await planningPageTab(EIssuesStoreType.MODULE, fields);
-  bound.app = page.app;
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };

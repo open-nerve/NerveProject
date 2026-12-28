@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { Where, settle, where } from "@/components/common/fake-quick-actions";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import type { ViewContainer } from "@/store/views/view-container";
@@ -26,7 +26,6 @@ import { CreateUpdateViewModal } from "./modal";
 const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), update: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));

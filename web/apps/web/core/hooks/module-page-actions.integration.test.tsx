@@ -21,6 +21,7 @@ import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } fr
 import { loadModule, moduleProgressOf, moduleRequests } from "@/store/planning/fake-modules";
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 /** The page's module, another one, and an archived one the work item is in too. */
 const M1 = "019a0000-0000-7000-8000-0000000000d1";
@@ -28,22 +29,10 @@ const M2 = "019a0000-0000-7000-8000-0000000000d2";
 const M3 = "019a0000-0000-7000-8000-0000000000d3";
 const LATER = "2026-10-29T00:00:00Z";
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  session: { loginId: "one" },
   params: {} as Record<string, string>,
   storeType: undefined as EIssuesStoreType.MODULE | EIssuesStoreType.CYCLE | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
@@ -84,8 +73,7 @@ function modulePreferencesOf(): ModulePreferences {
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
   fixture.storeType = EIssuesStoreType.MODULE;
   toasts.length = 0;

@@ -8,7 +8,6 @@ import { json } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

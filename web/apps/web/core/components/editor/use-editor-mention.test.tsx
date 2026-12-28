@@ -14,8 +14,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;

@@ -24,7 +24,6 @@ const held = vi.hoisted(() => ({
   filters: undefined as unknown as CycleFilterStore,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));

@@ -27,7 +27,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 // the caller is "me"
 vi.mock("@/hooks/store/user", () => ({

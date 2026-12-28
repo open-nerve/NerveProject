@@ -3,7 +3,6 @@
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
@@ -19,11 +18,6 @@ import { ParentIssuesListModal } from "./parent-issues-list-modal";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parent" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let pending: ReturnType<typeof heldChange<void>>;
 const close = vi.fn();

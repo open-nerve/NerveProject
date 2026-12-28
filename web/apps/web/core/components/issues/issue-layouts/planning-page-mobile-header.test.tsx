@@ -17,18 +17,8 @@ import ModuleLayout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detai
 import ModulePage from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/[moduleId]/page";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { RootStore } from "@/store/root.store";
 import { C1, cyclePreferencesOf, layouts, M1, modulePreferencesOf, planningPageTab } from "./roots/fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; the rows below and HTTP are real.
@@ -103,7 +93,6 @@ describe.each(pages.map((one) => [one.page, one] as const))(
     /** The page of project A for a member, as its layout puts it at its route; nerve has not given its preferences. */
     async function mount() {
       page = await planningPageTab(type, { role: 15 });
-      bound.app = page.app;
       await page.render(
         <SWRConfig value={{ provider: () => new Map() }}>
           <MemoryRouter initialEntries={[at]}>

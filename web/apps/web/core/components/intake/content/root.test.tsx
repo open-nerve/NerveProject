@@ -22,9 +22,6 @@ import type { IntakeHeader } from "./header/root";
 // work item's read (useIssueOperations' fetch) is held until a test answers it. The router is the browser's (jsdom's).
 // The page and its stand-ins are the fixture's (fake-detail-region.tsx).
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({

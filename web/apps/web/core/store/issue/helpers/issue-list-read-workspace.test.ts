@@ -15,7 +15,6 @@ import { IssueListBinding } from "./issue-list-binding";
 import { allowsRole, type IssueListScope } from "./issue-list-read";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

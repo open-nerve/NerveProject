@@ -46,13 +46,6 @@ const state: CreateModal = vi.hoisted(
     }) as unknown as CreateModal
 );
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake-create" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return state.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (importOriginal) => ({

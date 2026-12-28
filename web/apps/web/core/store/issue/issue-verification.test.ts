@@ -10,7 +10,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const X = "/api/v0/issues/x";
 const EARLIER = "2026-10-27T00:00:00Z";

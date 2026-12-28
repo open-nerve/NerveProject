@@ -9,21 +9,12 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { IssueListCommandHost } from "../command-host";
 import { C1, planningPageTab } from "../roots/fake-planning-page";
 import { PlanningPageIssueQuickActions } from "./planning-page-issue";
 import { listIssue } from "@/store/issue/fake-issues";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -41,7 +32,6 @@ afterEach(async () => page.close());
 /** Whether the row's menu offers the removal, on the page fields say, the row read-only or not. */
 async function offersRemoval(fields: Parameters<typeof planningPageTab>[1], readOnly: boolean) {
   page = await planningPageTab(EIssuesStoreType.CYCLE, fields);
-  bound.app = page.app;
   const host = document.createElement("div");
   await page.render(
     <MemoryRouter>

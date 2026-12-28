@@ -32,7 +32,6 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.app.user.permission }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => held.app.issue.intake }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const { RootStore } = await import("@/store/root.store");
 const { ProjectNavigation } = await import("./project-navigation");

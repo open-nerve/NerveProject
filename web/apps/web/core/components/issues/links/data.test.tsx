@@ -15,8 +15,6 @@ import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { toasts } from "@/lib/fake-toast";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,

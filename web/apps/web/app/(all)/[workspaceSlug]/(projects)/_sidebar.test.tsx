@@ -36,11 +36,6 @@ import WorkspaceLayout from "./layout";
 // its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
 // test's. What lies over what is the browser's to say, not this file's, but what raises the top navigation is read here.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the real one reads the browser's name once, as the app loads: here each test has its own browser

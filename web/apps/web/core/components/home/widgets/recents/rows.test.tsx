@@ -8,7 +8,6 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, RecentVisit } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { loadArchivedProjects, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { acme, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -23,11 +22,6 @@ import { RecentsWidget } from ".";
 // project's row: its icon, identifier, name and how long ago, its members when the store gives the project; its link
 // the project's work items, which a click follows.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));

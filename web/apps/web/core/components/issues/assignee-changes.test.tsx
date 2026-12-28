@@ -20,9 +20,6 @@ import { SpreadsheetAssigneeColumn } from "./issue-layouts/spreadsheet/columns/a
 import { PeekOverviewProperties } from "./peek-overview/properties";
 import { RelationIssueProperty } from "./relations/properties";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "q34" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "q34" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws" }),

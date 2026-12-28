@@ -11,7 +11,6 @@ import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { loadProject, preferencesOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { IssueDetailHost } from "./detail-host";
 import { SubIssuesListItem } from "./issue-detail-widgets/sub-issues/issues-list/list-item";
@@ -33,18 +32,9 @@ import { RelationIssueListItem } from "./relations/issue-list-item";
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const held = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return held.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -78,7 +68,6 @@ beforeEach(async () => {
     }
   );
   tab = await issueSelectionTab();
-  held.app = tab.app;
   held.drops.clear();
   held.drags.clear();
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));

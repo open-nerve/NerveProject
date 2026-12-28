@@ -15,18 +15,8 @@ import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-pag
 import { until } from "@/lib/auth/fake-time";
 import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { WorkspaceViewLayoutRoot } from "../roots/workspace-view-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", globalViewId: "all-issues" }),
@@ -45,7 +35,6 @@ afterEach(async () => page.close());
 /** All work items' page with the caller of role, none listed: as fields say, with a condition, or with no projects. */
 async function shown(role: WorkspaceRole, fields: { condition?: boolean; noProjects?: boolean } = {}) {
   page = await workspaceViewPageTab(role);
-  bound.app = page.app;
   // the caller sees A and B, a member of neither
   if (fields.noProjects)
     await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [

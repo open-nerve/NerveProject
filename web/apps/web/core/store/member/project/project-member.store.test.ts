@@ -28,9 +28,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // caller is ann, the admin of acme and of web, whose address the tab has; ops is acme's other project, and his other
 // workspace, beta, has lab.
 
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 const acme = workspaceOf("acme", { role: 20 });
 const beta = workspaceOf("beta");
 const web = projectOf("WEB", acme.id, { member_role: 20, member_ids: ["u-ann", "u-bob", "u-cat"] });

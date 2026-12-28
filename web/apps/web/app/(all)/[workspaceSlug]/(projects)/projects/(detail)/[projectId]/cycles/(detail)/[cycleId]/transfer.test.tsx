@@ -17,22 +17,12 @@ import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { cycleRequests, progressOf, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Page from "./page";
 
 // An ended cycle's page once its unfinished work items are transferred from its banner: they are no longer the
 // cycle's, so its list, beneath the banner, does not show them, in any layout. Real page, stores and dialog; nerve is
 // the fake, which answers each read as it holds the cycle then.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom lays nothing out: every row is drawn as in view, and a drag scrolls nothing.
@@ -58,7 +48,6 @@ it.each(Object.keys(layouts) as Layout[])(
   async (layout) => {
     const params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
     page = await planningPageTab(EIssuesStoreType.CYCLE, { cycle: { name: "Sprint", status: "completed" } });
-    bound.app = page.app;
     toasts.length = 0;
     const sprint = cycleOf(page.project, "Sprint", { id: C1, status: "completed" });
     const next = cycleOf(page.project, "Next", { status: "upcoming" });

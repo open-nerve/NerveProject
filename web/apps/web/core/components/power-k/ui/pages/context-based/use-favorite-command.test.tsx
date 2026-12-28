@@ -40,7 +40,6 @@ const held = vi.hoisted(() => ({
 vi.mock("react-router", () => ({ useParams: () => held.params }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({

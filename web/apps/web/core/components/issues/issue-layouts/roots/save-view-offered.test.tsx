@@ -14,7 +14,6 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   buttonOf,
   C1,
@@ -26,15 +25,7 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -64,7 +55,6 @@ afterEach(async () => {
 /** A cycle's or a module's page of A, shown with the page's conditions to caller (an admin unless given). */
 async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE, caller: Caller = ADMIN) {
   const page = await planningPageTab(type, caller);
-  bound.app = page.app;
   close = page.close;
   const cycle = type === EIssuesStoreType.CYCLE;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...(cycle ? { cycleId: C1 } : { moduleId: M1 }) };
@@ -75,7 +65,6 @@ async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODU
 /** The project A's work items page, shown with the page's conditions to caller (an admin unless given). */
 async function projectPage(caller: Caller = ADMIN) {
   const tab = await issueSelectionTab();
-  bound.app = tab.app;
   close = tab.close;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({

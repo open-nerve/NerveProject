@@ -14,7 +14,6 @@ import {
   requestedIssue,
 } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const kinds = ["core", "link", "comment", "commentReaction", "issueReaction", "relation", "subIssues"] as const;
 type Kind = (typeof kinds)[number];

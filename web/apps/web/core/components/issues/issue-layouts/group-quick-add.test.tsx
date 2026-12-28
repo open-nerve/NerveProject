@@ -25,18 +25,6 @@ import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
 import { FakeRows } from "./fake-row-capabilities";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "groups" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "groups" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
@@ -70,7 +58,6 @@ beforeEach(async () => {
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
   tab = await issueStoreTab();
-  bound.app = tab.app;
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);

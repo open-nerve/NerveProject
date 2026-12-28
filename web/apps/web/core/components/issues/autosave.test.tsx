@@ -11,7 +11,6 @@ import { DescriptionInput } from "@/components/editor/rich-text/description-inpu
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),

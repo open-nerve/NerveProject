@@ -8,7 +8,6 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CyclePreferences, IssueListDisplayFilters } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -24,19 +23,10 @@ import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -77,7 +67,6 @@ const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const writes = () => tab.nerve.calls.filter((call) => call.method !== "GET");
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   bound.drops.clear();
   bound.drags.clear();

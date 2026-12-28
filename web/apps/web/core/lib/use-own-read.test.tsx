@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { WEB_SWR_CONFIG } from "@nerve/constants";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { OWN_READ, useOwnRead } from "./use-own-read";
@@ -11,7 +11,6 @@ import { useSessionSWR } from "./use-session-swr";
 
 // A read that is each mount's own (useOwnRead), over real SWR, which holds the last answer from one mount to the next.
 
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let reads: HeldChange<string>[];

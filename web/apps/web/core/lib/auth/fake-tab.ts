@@ -29,6 +29,12 @@ export const tokenManager: Pick<TokenManager, "state" | "subscribe" | "start"> =
 /** The client of the operations that need no token: no test here sends one. */
 export const publicClient = {};
 
+/** api-client.ts whose token manager has these operations too, as their test gives them: a sign-out, a session's end. */
+export const tabWith = (operations: Partial<Record<keyof TokenManager, unknown>>) => ({
+  publicClient,
+  tokenManager: Object.assign(tokenManager, operations),
+});
+
 /** The tab's session is this from now on, and those who follow it hear so. */
 export function sessionIs(next: SessionState): void {
   state = next;

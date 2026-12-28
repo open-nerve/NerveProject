@@ -6,7 +6,6 @@ import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
 import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
@@ -19,15 +18,6 @@ import { PeekOverviewProperties } from "./peek-overview/properties";
 import { WorkItemPreviewCard } from "./preview-card";
 import { DraftIssueProperties } from "./workspace-draft/draft-issue-properties";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
@@ -37,7 +27,6 @@ const dates = { start_date: true, due_date: true };
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   vi.setSystemTime(new Date(2026, 9, 12, 23, 59));
   tab.app.issue.issues.acceptRead(due, tab.app.issue.captureRead());
 });

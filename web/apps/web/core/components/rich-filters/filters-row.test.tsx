@@ -14,14 +14,6 @@ import { FiltersRow } from "./filters-row";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return binding.app;
-  },
-  StoreContext: (await import("react")).createContext(undefined),
-}));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
@@ -39,7 +31,6 @@ beforeEach(async () => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  binding.app = tab.app;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

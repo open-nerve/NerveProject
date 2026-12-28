@@ -12,7 +12,6 @@ import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/projec
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 /** The page's module, another module, and an archived module of the project. */
 const MA = "019a0000-0000-7000-8000-0000000000d1";
 const MB = "019a0000-0000-7000-8000-0000000000d2";

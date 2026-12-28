@@ -14,9 +14,6 @@ import { UnansweredChanges } from "@/store/issue/unanswered-changes";
 import WorkspaceLayout from "./[workspaceSlug]/layout";
 import AppLayout from "./layout";
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 /** What it wraps, as it is. */
 function through({ children }: { children: ReactNode }) {

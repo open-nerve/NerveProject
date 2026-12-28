@@ -13,18 +13,9 @@ import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { C1, planningPageTab, cyclePreferencesOf, layouts } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -59,7 +50,6 @@ it.each(["list", "kanban"] as const)(
   "moves a row to another cycle in one PATCH from the %s; once nerve confirms, the row leaves and the progress is read again",
   async (layout) => {
     page = await planningPageTab(EIssuesStoreType.CYCLE);
-    bound.app = page.app;
     await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
     expect(cycleControl()?.textContent).toBe("common.cycle: Now, first");
     await act(async () => cycleControl()!.click());

@@ -3,7 +3,6 @@
 import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -17,14 +16,7 @@ import { ArchivedIssueQuickActions } from "../issue-layouts/quick-action-dropdow
 import { IssueListCommandHost } from "../issue-layouts/command-host";
 import { IssueView } from "./view";
 import { openIssuePeek } from "./selection";
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, navigate: vi.fn() }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
+const bound = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -46,7 +38,6 @@ const archived = (id = "old") => ({ ...issueDetailOf(id), archived_at: "2026-10-
 const writes = () => tab.nerve.calls.filter((call) => call.method === "POST");
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   toasts.length = 0;
   bound.navigate.mockReset();
   for (const id of ["old", "next"]) tab.app.issue.issues.acceptRead(archived(id), tab.app.issue.captureRead());

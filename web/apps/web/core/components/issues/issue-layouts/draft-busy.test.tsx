@@ -10,7 +10,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
-import type { RootStore } from "@/store/root.store";
 import { CalendarOptionsDropdown } from "./calendar/dropdowns/options-dropdown";
 import { DraftBusyContext } from "./draft-busy";
 import { ProjectListEmptyState } from "./empty-states/project-issues";
@@ -19,11 +18,6 @@ import { SpreadsheetHeaderColumn } from "./spreadsheet/spreadsheet-header-column
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,

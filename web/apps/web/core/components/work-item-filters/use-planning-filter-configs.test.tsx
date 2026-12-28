@@ -33,18 +33,6 @@ import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/fake-projects";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "planning-filters" } },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "planning-filters" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
@@ -63,7 +51,6 @@ beforeEach(async () => {
   vi.stubGlobal("ResizeObserver", NoObserver);
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  bound.app = tab.app;
   changes = [];
   host = document.createElement("div");
   document.body.append(host);

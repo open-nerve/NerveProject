@@ -6,21 +6,9 @@ import { projectPage } from "@/components/project/create/fake-project-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { CreateProjectModal } from "./create-project-modal";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "create-modal" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The second step's feature toggles have their own tests; keep its received project/workspace visible here.

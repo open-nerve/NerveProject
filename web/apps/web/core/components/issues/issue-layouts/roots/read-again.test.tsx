@@ -9,7 +9,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, ProjectPreferences } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -19,15 +18,6 @@ import { withheld } from "@/lib/fake-screen-reader";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -77,7 +67,6 @@ beforeEach(async () => {
       disconnect() {}
     }
   );
-  bound.app = tab.app;
   lists = new FakeIssueLists(issues, 3);
   held = [];
   hold = false;

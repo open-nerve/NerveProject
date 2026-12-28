@@ -29,8 +29,6 @@ vi.mock("./use-list-read", () => ({
     f.calls.push([key, select]);
   },
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 beforeEach(() => {
   vi.useFakeTimers();
   f.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };

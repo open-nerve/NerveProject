@@ -6,6 +6,7 @@ import { observable, runInAction } from "mobx";
 import { SWRConfig, useSWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { answerLeave, GuardedPage, heldInput, leaveQuestion, View } from "@/components/common/fake-held-input";
@@ -40,10 +41,6 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({ getProjectRoleByWorkspaceSlugAndProjectId: () => 15 }),
@@ -114,7 +111,7 @@ const heldRead = (id: string, resolve: () => void, fail: (error: unknown) => voi
   },
   fail,
 });
-const sessionOf = () => observable({ loginId: "one", identity: "permissions-1" });
+const sessionOf = () => observable({ identity: "permissions-1" });
 
 function storeOf() {
   const peek = observable.box<TPeekIssue | undefined>(undefined, { deep: false });
@@ -351,7 +348,7 @@ describe("once judged, the preview's read leaves the key (R27; re-95 I4)", () =>
 describe("the judgement's generation (R27; re-95 m10)", () => {
   it.each<[string, () => void]>([
     ["permissions' identity", () => (fixture.session.identity = "permissions-2")],
-    ["login", () => (fixture.session.loginId = "two")],
+    ["login", () => signedIn("two")],
   ])("is judged anew by a new read once the caller's %s changes", async (_, change) => {
     await open("n-pending");
     await answered("i-x", intakeOf("pending"));

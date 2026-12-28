@@ -7,7 +7,6 @@ import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { descriptionVersionOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.versions;
 const route = "/api/v0/issues/x/description-versions";

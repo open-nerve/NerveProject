@@ -8,7 +8,6 @@ import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { issueOf } from "@/store/issue/fake-issues";
 import { acme, detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { stateOf } from "@/store/project/fake-projects";
@@ -44,12 +43,6 @@ import {
 // is left as it is. While a triage is out, the header's controls wait and its modal does not close. Never a console
 // error. The page's session is the fixture's (fake-intake-page.tsx).
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({

@@ -66,7 +66,6 @@ vi.mock("@/components/sidebar/sidebar-wrapper", () => import("./fake-favorites-s
 vi.mock("@/components/workspace/sidebar/sidebar-menu-items", () => import("./fake-favorites-sidebar"));
 vi.mock("@/components/workspace/sidebar/projects-list", () => import("./fake-favorites-sidebar"));
 vi.mock("@/components/workspace/sidebar/quick-actions", () => import("./fake-favorites-sidebar"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

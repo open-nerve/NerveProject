@@ -15,11 +15,6 @@ import { ProjectWorkItemDetailsHeader } from "./header";
 // own read proved, whether or not the store holds the work item (nerve may withdraw it while it is shown). The
 // component, the router and the stores are real, over a fake nerve; the work item's own line is a stand-in.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("./work-item-header", () => ({ WorkItemDetailsHeader: () => "WEB-1" }));

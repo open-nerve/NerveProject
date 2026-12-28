@@ -24,7 +24,6 @@ import { FavoriteFolderForm } from "./favorite-folder-form";
 
 const tab = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof favoritesTab> }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => tab.current.store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

@@ -34,7 +34,6 @@ const held = vi.hoisted(() => ({
   mobileHeader: undefined as unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-command-palette", () => ({

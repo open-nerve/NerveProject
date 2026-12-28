@@ -23,19 +23,8 @@ import { KanBanSwimLanes } from "./swimlanes";
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "A" }, subscribe: () => () => {} },
-  publicClient: {},
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
@@ -85,7 +74,6 @@ beforeEach(async () => {
   groupBy = "state";
   subgroupBy = undefined;
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.drops.clear();
   fixture.drags.clear();
   await answered(

@@ -36,7 +36,6 @@ vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => nul
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 // a tooltip shows its label beside what it is the tooltip of
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 
@@ -128,8 +127,8 @@ describe("a project's card", () => {
   );
 
   it("names what its menu offers in the page's language, in one order: its settings or joining it, a new tab, its link; archived, restoring and deleting it", async () => {
-    const names = async (caller: Caller, archived = false) =>
-      (await offeredTo(caller.workspaceRole, caller.projectRole, archived)).names;
+    const names = async (who: Caller, archived = false) =>
+      (await offeredTo(who.workspaceRole, who.projectRole, archived)).names;
     const anyone = ["common.actions.open_in_new_tab", "common.actions.copy_link"];
     expect(await names(its.admin)).toEqual(["settings", ...anyone]);
     expect(await names(its.outsider)).toEqual(["common.join", ...anyone]);

@@ -15,18 +15,8 @@ import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { buttonOf, clickUpdate, rowAddFilter, updateButton, viewSavingTab } from "./fake-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -55,7 +45,6 @@ async function changed(opening: Parameters<typeof viewSavingTab>[0] = {}, empty 
 /** First's page, opened as opening says, its draft's display changed (no empty groups). */
 async function displayChanged(opening: Parameters<typeof viewSavingTab>[0] = {}, empty = false) {
   page = await viewSavingTab(opening);
-  bound.app = page.app;
   await page.open(empty);
   await act(async () =>
     page.app.issue.projectViewIssuesFilter.updateFilters("ws", page.view.id, EIssueFilterType.DISPLAY_FILTERS, {

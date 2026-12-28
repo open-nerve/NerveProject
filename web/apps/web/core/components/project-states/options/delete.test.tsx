@@ -23,7 +23,6 @@ const store = vi.hoisted(() => ({ deleteState: vi.fn() }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

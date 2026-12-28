@@ -10,9 +10,6 @@ import { toasts } from "@/lib/fake-toast";
 import { IssueDetailHost } from "./detail-host";
 import { IssueParentSelectRoot } from "./parent-select-root";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parent" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "parent" }) }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({

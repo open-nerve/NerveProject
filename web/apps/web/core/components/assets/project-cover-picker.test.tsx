@@ -8,7 +8,6 @@ import { imageFile } from "@/store/asset/fake-assets";
 import { ProjectCoverPicker } from "./project-cover-picker";
 import { pickerTab } from "./fake-image-picker";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof pickerTab>>;
 let changed: ReturnType<typeof vi.fn<(value: ProjectCoverSelection) => void>>;

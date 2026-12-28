@@ -13,7 +13,6 @@ import { issueDetailOf, issuePageOf, listIssue, requestedIssue } from "../fake-i
 import { projectPageTab } from "./fake-project-page";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");

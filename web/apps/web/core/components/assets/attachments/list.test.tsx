@@ -2,7 +2,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -14,10 +13,6 @@ import { toasts } from "@/lib/fake-toast";
 import { attachmentOf, contentAssetOf, contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { Attachments } from "./root";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof fixture>>;

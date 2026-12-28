@@ -11,7 +11,6 @@ import { FakeIssueLists } from "../fake-issue-lists";
 import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;

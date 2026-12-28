@@ -22,16 +22,8 @@ import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycle, progressOf } from "@/store/planning/fake-cycles";
 import { cycleOf, stateOf } from "@/store/project/fake-projects";
 import { ActiveCycleStats } from "./cycle-stats";
+import { signedIn } from "@/lib/auth/fake-tab";
 
-const fixture = vi.hoisted(() => ({ session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return { StoreContext: createContext(undefined), rootStore: undefined };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
@@ -82,7 +74,7 @@ beforeEach(async () => {
   toasts.length = 0;
   intersections.clear();
   cache = new Map();
-  fixture.session.loginId = "one";
+  signedIn("one");
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -355,7 +347,7 @@ it("writes nothing of a late answer once the session has changed, and reads the 
   const late = lists()[0]!;
   // another session starts: its stores take over, the first's retire (store-context.tsx)
   const next = await openTab();
-  fixture.session.loginId = "two";
+  signedIn("two");
   tab.app.dispose();
   await render(next.app);
   await act(async () => late.answer(json(200, issuePageOf([login]))));

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, Workspace, WorkspaceMember } from "@nerve/api-client";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -20,14 +20,11 @@ import Page from "./page";
 // dialog that creates one is create-webhook-modal.test.tsx.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   store: undefined as unknown,
   workspace: null as Workspace | null,
   members: {} as Record<string, WorkspaceMember>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.workspace }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -102,8 +99,8 @@ function signIn(workspace: Workspace) {
       return request;
     },
   });
+  signedIn(loginId);
   Object.assign(held, {
-    session: { status: "signed-in", loginId },
     workspace,
     store: new WebhooksStore({ workspaces: [workspace], getWorkspaceBySlug: () => workspace }, api),
   });

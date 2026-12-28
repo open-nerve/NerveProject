@@ -12,7 +12,6 @@ import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/iss
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "./filters-hoc/base";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "filters" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({ useWorkItemFilters: () => filters }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -23,7 +22,6 @@ vi.mock("@/hooks/store/use-member", () => ({ useMember: () => tab.app.memberRoot
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "filters" }) }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let filters: WorkItemFilterStore;

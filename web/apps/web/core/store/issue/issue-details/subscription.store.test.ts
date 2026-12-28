@@ -18,7 +18,6 @@ import { issueDetailOf, issueStoreTab } from "../fake-issues";
 // is pending. The stores and HTTP are real.
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.subscription;
 const detail = (subscribed: boolean, changes: Partial<IssueDetail> = {}): IssueDetail => ({

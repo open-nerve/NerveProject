@@ -8,7 +8,6 @@ import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-
 import type { IssueFormValues } from "@/components/issues/issue-modal/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { issueCommentOf } from "@/store/issue/fake-issues";
 import { detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { stateOf } from "@/store/project/fake-projects";
@@ -40,12 +39,6 @@ import {
 // gone from the intake). The page is the fixture's (fake-intake-page.tsx); the form's editor and its properties but a
 // priority are stand-ins.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({

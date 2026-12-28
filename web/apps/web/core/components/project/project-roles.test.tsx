@@ -54,7 +54,6 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // the workspace members' fakes build the account's store, which imports the tab's session; a role's change is
 // followed in it
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Each role a select offers: its name; the key the selects show it by (ROLE_DETAILS's, translated); its number. */
 const roles: { label: string; key: string; role: ProjectRole }[] = [

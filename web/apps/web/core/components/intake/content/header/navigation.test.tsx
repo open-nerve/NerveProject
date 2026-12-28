@@ -16,7 +16,6 @@ import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 // intake store's own, as nerve gave it. @nerve/i18n's text is its key.
 
 const held = vi.hoisted(() => ({ where: undefined as { search: string; type: string } | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 

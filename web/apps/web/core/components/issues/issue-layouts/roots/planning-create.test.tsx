@@ -24,7 +24,6 @@ import { listIssue } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -48,15 +47,7 @@ import {
   send,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -112,7 +103,6 @@ const pages: Record<
 async function opened(type: PlanningPageStoreType, fields: Parameters<typeof planningPageTab>[1] = {}) {
   bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[type].params };
   page = await planningPageTab(type, { role: 15, ...fields });
-  bound.app = page.app;
 }
 /** The page's header and the app's modals, before its work items, as the app puts them. */
 const around = (type: PlanningPageStoreType) => (

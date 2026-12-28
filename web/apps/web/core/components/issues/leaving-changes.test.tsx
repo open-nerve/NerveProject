@@ -11,7 +11,6 @@ import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { labelOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   ACCOUNT,
   asked,
@@ -29,12 +28,10 @@ import {
   stay,
   type LeavingTab,
 } from "./fake-leaving";
-const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
+vi.mock("@/lib/auth/api-client", async () =>
+  (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
+);
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({

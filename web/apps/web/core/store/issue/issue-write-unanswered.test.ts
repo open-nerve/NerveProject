@@ -10,7 +10,6 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueStoreTab } from "./fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 const BEFORE: Partial<IssueDetail> = {

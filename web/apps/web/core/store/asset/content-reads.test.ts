@@ -5,7 +5,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { contentAssetOf, contentAssetTab } from "./fake-assets";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

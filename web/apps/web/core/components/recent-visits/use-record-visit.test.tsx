@@ -21,10 +21,6 @@ import { useRecordVisit } from "./use-record-visit";
 // target or in a new session, by that session's stores; and silent whatever stops it, nerve's refusal or a change of
 // session: no toast, nothing in the console, no rejection left unhandled.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

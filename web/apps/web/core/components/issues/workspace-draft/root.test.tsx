@@ -10,20 +10,15 @@ import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
 
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-}));
 vi.mock("@nerve/i18n", async (original) => ({
   ...(await original()),
   useTranslation: () => ({ t: (s: string) => s }),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-page" } }, publicClient: {} }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ workspaceProjectIds: [] }) }));
 vi.mock("@/hooks/store/use-command-palette", () => ({
   useCommandPalette: () => ({ toggleCreateProjectModal: vi.fn() }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-page" }) }));
 vi.mock("./empty-state", () => ({ WorkspaceDraftEmptyState: () => <div>empty</div> }));
 vi.mock("./draft-issue-block", () => ({
   DraftIssueBlock: ({ issueId }: { issueId: string }) => <div>draft:{issueId}</div>,

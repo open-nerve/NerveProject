@@ -14,7 +14,6 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { clickSelection, issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
-import type { RootStore } from "@/store/root.store";
 import { CalendarQuickAddIssueActions } from "./calendar/quick-add-issue-actions";
 import { IssueListCommandHost } from "./command-host";
 import { LIST_PAGE_PARTS } from "./list-page-parts";
@@ -24,11 +23,6 @@ import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string>, opened: [] as unknown[] }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,

@@ -6,7 +6,6 @@ import { issueDetailOf, issueStoreTab, requestedIssue, wholeView } from "../fake
 import { IssueListBinding } from "../helpers/issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = { ...issueDetailOf("parent"), sub_issues_count: 8 };
 const child = { ...issueDetailOf("child"), parent_id: "parent" };

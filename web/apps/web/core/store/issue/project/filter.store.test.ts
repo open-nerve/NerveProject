@@ -11,7 +11,6 @@ import { preferencesOf } from "@/store/project/fake-projects";
 import { accountOf } from "@/store/member/fake-users";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

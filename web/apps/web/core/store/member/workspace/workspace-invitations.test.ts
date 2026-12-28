@@ -17,9 +17,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // request when the test says. Who may fetch them is use-members-settings-fetch.test.ts; that a workspace's invitations
 // are kept by its id is root.store.test.ts.
 
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 const INVITATIONS = "/api/v0/workspaces/acme/invitations";
 
 const dan = invitationOf("dan");

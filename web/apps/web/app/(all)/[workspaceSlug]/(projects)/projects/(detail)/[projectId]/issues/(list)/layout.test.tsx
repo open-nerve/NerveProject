@@ -14,19 +14,9 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Layout from "./layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; the rows below and HTTP are real.
@@ -51,7 +41,6 @@ function RouteOf({ Component }: { Component: unknown }) {
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
 });

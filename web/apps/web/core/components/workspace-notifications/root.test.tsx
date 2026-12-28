@@ -47,7 +47,6 @@ const fixture = vi.hoisted(() => {
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({
@@ -244,7 +243,7 @@ describe("NotificationsRoot, the preview", () => {
     await settled();
     expect(fixture.labelReads).toEqual(["p-old"]);
     // the key the project's pages read them by (use-project-fetch.ts), the session's login in it
-    expect(cache.has(unstable_serialize(["PROJECT_LABELS", "one", "p-old"]))).toBe(true);
+    expect(cache.has(unstable_serialize(["PROJECT_LABELS", "x", "p-old"]))).toBe(true);
   });
 
   it("clears the selection and says why once nerve gives the project but no role in it (one the caller has left)", async () => {

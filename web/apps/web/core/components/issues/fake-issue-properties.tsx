@@ -13,8 +13,6 @@ import { IssueLabelSelect } from "./select/dropdown";
 import { IssueLabel } from "./issue-detail/label/root";
 import { LabelDropdown } from "./issue-layouts/properties/label-dropdown";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({

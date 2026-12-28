@@ -8,7 +8,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { EIssuesStoreType } from "@nerve/types";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive" } }, publicClient: {} }));
 const tabs: Awaited<ReturnType<typeof issueStoreTab>>[] = [];
 async function archiveTab(account = "alice") {
   const tab = await issueStoreTab();

@@ -19,20 +19,6 @@ import { issueOf } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects, stateOf } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "issue-modal-session" } },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: "issue-modal-session" }),
-}));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return binding.app;
-  },
-  StoreContext: (await import("react")).createContext<unknown>(undefined),
-}));
 const { RootStore } = await import("@/store/root.store");
 const { StoreContext } = await import("@/hooks/store/store-context");
 let app: InstanceType<typeof RootStore>;
@@ -46,7 +32,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
-  binding.app = app;
   runInAction(() => {
     app.router.setQuery({ workspaceSlug: ws.slug, projectId: project.id });
   });

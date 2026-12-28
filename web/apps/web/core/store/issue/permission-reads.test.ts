@@ -6,7 +6,6 @@ import { loadProject, loadProjects, projectOf } from "@/store/project/fake-proje
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { issueStoreTab } from "./fake-issues";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const dispose: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

@@ -19,7 +19,6 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { IssuesHeader } from "../../header";
 import {
   buttonOf,
@@ -33,15 +32,7 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -79,7 +70,6 @@ const header = (node: ReactNode) => <div data-header>{node}</div>;
 /** A planning page of project A for a member, as planningPageTab: the cycle's C1 or the module's M1. */
 async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE): Promise<Opened> {
   const page = await planningPageTab(type, { role: 15 });
-  bound.app = page.app;
   const cycle = type === EIssuesStoreType.CYCLE;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...(cycle ? { cycleId: C1 } : { moduleId: M1 }) };
   const before = page.nerve.respond;
@@ -110,7 +100,6 @@ async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODU
 /** The project A's work items page for one of its members, as the page puts its header and its work items. */
 async function projectPage(): Promise<Opened> {
   const tab = await issueSelectionTab();
-  bound.app = tab.app;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;

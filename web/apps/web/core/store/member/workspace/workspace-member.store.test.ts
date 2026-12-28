@@ -19,9 +19,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // That a workspace's members are kept by its id, so that a slug deleted and made again shows none of the old one's,
 // is root.store.test.ts.
 
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 const MEMBERS = "/api/v0/workspaces/acme/members";
 
 /** The membership as nerve lists it once its member has changed his display name. */

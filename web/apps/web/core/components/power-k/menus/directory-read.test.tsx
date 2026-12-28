@@ -13,7 +13,6 @@ import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { labelOf, projectMemberOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import {
   PowerKWorkItemAssigneesPage,
@@ -21,11 +20,6 @@ import {
   PowerKWorkItemStatePage,
 } from "../ui/pages/context-based/work-item/pages";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1" }) }));

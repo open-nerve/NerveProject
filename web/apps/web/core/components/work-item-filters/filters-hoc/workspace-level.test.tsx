@@ -10,18 +10,8 @@ import type { State } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";
 import { answered } from "@/lib/auth/fake-nerve";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -66,7 +56,6 @@ async function stateOptions() {
 
 it("offers the states of the caller's projects of the workspace as the state filter's options", async () => {
   page = await workspaceSavingTab();
-  bound.app = page.app;
   const b = page.app.projectRoot.project.getProjectById("B")!;
   const other = projectOf("Z", page.workspace.id, { id: "Z" });
   await readStates([
@@ -81,7 +70,6 @@ it("offers the states of the caller's projects of the workspace as the state fil
 
 it("registers a filter again only once what it offers has changed", async () => {
   page = await workspaceSavingTab();
-  bound.app = page.app;
   const states = (name: string) => [stateOf(page.project, name, "unstarted", 1, { id: "s-a" })];
   await readStates(states("Todo"));
   await page.open("all-issues");

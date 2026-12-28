@@ -2,7 +2,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
@@ -15,11 +14,6 @@ import { IssueDetailWidgetActionButtons } from "./action-buttons";
 import { IssueDetailWidgetModals } from "./issue-detail-widget-modals";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 // The whole work item's form, whose tests are its own: which work item the new one goes under, and its closing.
 vi.mock("../issue-modal/modal", () => ({
   CreateUpdateIssueModal: ({ data, onClose }: { data: { parent_id: string }; onClose: () => void }) => (

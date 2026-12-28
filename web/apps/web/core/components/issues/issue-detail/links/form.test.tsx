@@ -3,7 +3,6 @@
 import { act } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import type { Problem } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { heldChange } from "@/lib/auth/fake-tab";
@@ -17,11 +16,6 @@ import type { TLinkOperations } from "./types";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "links" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let sent: ReturnType<typeof heldChange<void>>;
 const close = vi.fn();

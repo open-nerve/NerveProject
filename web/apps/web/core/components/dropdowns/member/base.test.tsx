@@ -16,10 +16,6 @@ import { MemberDropdownBase } from "./base";
 // The button of the member dropdown as a form's field: the one control Tab reaches, and the one its message is about.
 // Whom its list offers is dropdown.test.tsx, where the focus goes as it opens ../phone.test.tsx.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let app: RootStore, host: HTMLDivElement, root: Root;

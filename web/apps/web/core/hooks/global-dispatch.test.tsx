@@ -18,7 +18,6 @@ import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
-import type { RootStore } from "@/store/root.store";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { usePageIssueFilters } from "./store/use-page-issue-filters";
@@ -26,18 +25,10 @@ import { useIssues } from "./store/use-issues";
 import { useIssueStoreType } from "./use-issue-layout-store";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
-const fixture = vi.hoisted(() => ({ params: {} as Record<string, string>, app: undefined as RootStore | undefined }));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
@@ -47,7 +38,6 @@ beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.params = { workspaceSlug: "ws", globalViewId: "assigned" };
   host = document.createElement("div");
   renderer = createRoot(host);

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { dialog } from "@/components/common/fake-quick-actions";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WEB, field, fill, iconButton, open, openIconPicker, submit } from "./fake-view-dialog";
@@ -19,7 +19,6 @@ import { WEB, field, fill, iconButton, open, openIconPicker, submit } from "./fa
 const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), update: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));

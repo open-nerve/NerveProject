@@ -13,7 +13,6 @@ import { usePermissionIdentity } from "./use-permission-identity";
 // one, and in the workspace itself for a member's alone. The stores and what nerve answers them are real.
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 let root: Root;
 let names: string[];

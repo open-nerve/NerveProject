@@ -9,6 +9,7 @@ import { toasts } from "@/lib/fake-toast";
 import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { answer, cards, changeState, listRead, noteOf, renderList, settled } from "../fake-notification-list";
 import { NotificationHeaderOptions } from "./header-options";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The head's Refresh and mark all read over the list they read again (P4 spec 2.4, 2.6, R7, R9): the head and the list
 // read the list by one key, one read as the page opens; each reads the first page again through the store and gives
@@ -17,14 +18,9 @@ import { NotificationHeaderOptions } from "./header-options";
 // marked or refused, saying which. The store and HTTP are real; SWR is, with the test's cache.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -41,7 +37,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");

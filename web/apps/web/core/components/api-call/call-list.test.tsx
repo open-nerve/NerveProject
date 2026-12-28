@@ -7,10 +7,10 @@ import type { ApiCall, ApiClient, ApiToken } from "@nerve/api-client";
 import { ApiCallsProfileSettings } from "@/components/settings/profile/content/pages/api-calls";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { toasts } from "@/lib/fake-toast";
 import { ApiCallStore } from "@/store/user/api-call.store";
 import { ApiTokenStore } from "@/store/user/api-token.store";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // The account's API call log in the profile settings (M8 P4 spec 2.8, R6, R7; M8 design 3.8, 15 H): what it records,
 // the web app's own writes among them, what it does not, and for how long; each write under its column's name, its
@@ -20,15 +20,12 @@ import { ApiTokenStore } from "@/store/user/api-token.store";
 // retry. The real stores and SWR, against a fake nerve.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   calls: undefined as unknown,
   tokens: undefined as unknown,
 }));
 const copied = vi.hoisted(() => [] as string[]);
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/user", () => ({ useApiCalls: () => held.calls, useApiTokens: () => held.tokens }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
 vi.mock("@nerve/utils", async (original) => ({
@@ -77,7 +74,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.calls = new ApiCallStore(api);
   held.tokens = new ApiTokenStore(api);
   toasts.length = 0;

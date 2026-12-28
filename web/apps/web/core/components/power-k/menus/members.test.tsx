@@ -14,17 +14,11 @@ import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadModule } from "@/store/planning/fake-modules";
 import { loadProjectMembers, moduleOf, projectMemberOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import { PowerKModuleMembersPage } from "../ui/pages/context-based/module/pages";
 import { PowerKWorkItemAssigneesPage } from "../ui/pages/context-based/work-item/pages";
 
 const M = "019a0000-0000-7000-8000-0000000000d1";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "people" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "people" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1", moduleId: M }) }));

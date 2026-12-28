@@ -14,15 +14,6 @@ import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fak
 import { loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { SubIssuesListRoot } from "./root";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "subs" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "subs" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // a row's own controls are not the grouping's
 vi.mock("./list-item", () => ({ SubIssuesListItem: ({ issueId }: { issueId: string }) => <li>{issueId}</li> }));
@@ -34,7 +25,6 @@ let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);

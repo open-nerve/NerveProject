@@ -11,7 +11,6 @@ import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/i
 import { toasts } from "@/lib/fake-toast";
 import { EIssuesStoreType } from "@nerve/types";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import type { IssuesModalProps } from "./modal";
@@ -24,12 +23,6 @@ const ui = vi.hoisted(() => ({
   projects: [] as string[],
 }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-login" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-login" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));

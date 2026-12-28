@@ -8,10 +8,10 @@ import type { ApiClient, Webhook } from "@nerve/api-client";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // A webhook's page (M8 P4 spec 2.5, R10) as its route gives it: its content keyed by the webhook's id; the webhook the
 // route's workspace has alone (use-route-webhook.ts), so that one nerve finds not, will not show the caller, or shows
@@ -22,14 +22,11 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // after each test.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   store: undefined as unknown,
   navigate: undefined as unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -78,7 +75,7 @@ beforeEach(() => {
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
   host = document.createElement("div");
   document.body.append(host);

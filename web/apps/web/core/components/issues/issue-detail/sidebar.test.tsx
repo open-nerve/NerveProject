@@ -19,9 +19,6 @@ import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { IssueDetailsSidebar } from "./sidebar";
 import { useIssueOperations } from "./use-issue-operations";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "sidebar" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "sidebar" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));

@@ -8,7 +8,6 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, ProjectPreferences } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf } from "@/store/project/fake-projects";
@@ -18,15 +17,6 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { IssuesHeader } from "../../header";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -90,7 +80,6 @@ const issues = [
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   // midnight is a minute away
   vi.setSystemTime(new Date(2026, 9, 12, 23, 59));
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date("2026-10-15T12:00:00") });

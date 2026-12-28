@@ -20,7 +20,6 @@ import {
 import { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const LIST = "/api/v0/projects/A/issues";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

@@ -13,7 +13,6 @@ import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { preferencesOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 
 // Where a work item's own page, archived or not, has its properties, by the window's width: beside the work item on a
@@ -21,15 +20,6 @@ import { seedAccount } from "@/store/user/fake-account";
 // ones, always there to be read and changed: nothing opens or closes them. Real pages, headers, body, properties and
 // stores; the work item's text, widgets, reactions and history are absent, and its activity its title alone.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "width" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "width" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
@@ -56,7 +46,6 @@ let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
   localStorage.clear();
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
 });
 afterEach(async () => {

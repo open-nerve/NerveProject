@@ -7,7 +7,6 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { deletedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "./fake-assets";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

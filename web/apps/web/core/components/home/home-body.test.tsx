@@ -7,7 +7,6 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answered } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { acme, beta, NOW, projectVisitOf, recentsPage } from "./widgets/recents/fake-recents-page";
 import { HomeBody } from "./home-body";
@@ -19,11 +18,6 @@ import { HomeBody } from "./home-body";
 // again once the new workspace's projects are read, reading the new workspace's visits twice. The session's stores
 // are real over a fake nerve, SWR real (fake-recents-page.tsx).
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));

@@ -35,7 +35,6 @@ const held = vi.hoisted(() => ({
   favorites: undefined as unknown as ReturnType<typeof import("@/store/favorites/fake-favorites").favoritesTab>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-command-palette", () => ({

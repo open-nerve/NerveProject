@@ -30,7 +30,6 @@ import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The writes of a work item of an intake that read it again in their turn (P5a spec 2.4, R4, R34; re-94 I1). A triage:
 // nerve's answer goes to the intake lists, then the work item is read again from after the triage, so that a read sent

@@ -11,7 +11,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { detectContextFromURL } from "@/lib/power-k/context-detector";
@@ -24,14 +23,6 @@ import { RegisteredCommands } from "./registered-commands";
 
 const route = vi.hoisted(() => ({ params: {} as Params }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => route.params }));
 

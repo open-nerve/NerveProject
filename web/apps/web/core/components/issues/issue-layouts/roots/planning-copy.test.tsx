@@ -25,7 +25,6 @@ import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycle, rowOf } from "@/store/planning/fake-cycles";
 import { loadModule, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -45,15 +44,7 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -130,7 +121,6 @@ async function holdNames() {
 /** Shows the module's page, its one work item "first" (held) in the list, the names held. */
 async function shown() {
   page = await planningPageTab(EIssuesStoreType.MODULE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   const list = layouts.list.page(true, held);
   await page.show(modulePreferencesOf(layouts.list.display), list);
@@ -140,7 +130,6 @@ async function shown() {
 async function projectShown() {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -249,7 +238,6 @@ it.each([
 ])("copies the work item from its own $where with its cycle and modules, as from its row", async ({ header }) => {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   await holdNames();
   const { issue } = page.app;
   issue.issues.acceptRead({ ...issueDetailOf("first"), ...own }, issue.captureRead());
@@ -302,7 +290,6 @@ it("starts the copy with what it may join as its defaults, not as an edit: disca
 it("keeps a form's own cycle once its project changed before the lists of the project it opened with answer", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.show(
@@ -333,7 +320,6 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
 it("keeps no cycle in a form whose project changed and changed back before the lists of that project answer", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.show(

@@ -14,10 +14,6 @@ import { StoreContext } from "@/hooks/store/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssueModalMode } from "./mode";
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 const boundary = vi.hoisted(() => ({ fetch: vi.fn(), create: vi.fn(), update: vi.fn() }));

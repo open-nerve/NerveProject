@@ -14,21 +14,11 @@ import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-pag
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
-import type { RootStore } from "@/store/root.store";
 import { WorkspaceViewLayoutRoot } from "./workspace-view-layout-root";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", globalViewId: "all-issues" }),
@@ -55,7 +45,6 @@ let page: Awaited<ReturnType<typeof workspaceViewPageTab>>;
 beforeEach(async () => {
   window.localStorage.clear();
   page = await workspaceViewPageTab(15);
-  bound.app = page.app;
   bound.peek = undefined;
 });
 afterEach(async () => page.close());

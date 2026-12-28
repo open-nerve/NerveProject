@@ -23,10 +23,6 @@ import { WorkItemStateDropdownBase } from "./state/base";
 
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w");

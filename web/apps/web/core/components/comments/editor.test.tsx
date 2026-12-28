@@ -8,7 +8,6 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueComment, IssueCommentCreate, IssueCommentUpdate, IssueDetail } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -21,11 +20,6 @@ import type { IntakeSelectionPort } from "../intake/content/selection-port";
 import { IssueDetailRoot } from "../issues/issue-detail/root";
 import { IssuePeekOverview } from "../issues/peek-overview/root";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "host" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));

@@ -25,7 +25,6 @@ import {
   projectOf,
   stateOf,
 } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 
 // A project's archives, each at its address and under the layouts the app's route table gives it: its work items, one
@@ -35,15 +34,6 @@ import { seedAccount } from "@/store/user/fake-account";
 // project's archive leaves behind what the first had open, a dialog, or out, a restore. Real stores and pages; the page
 // around them is not mounted (the sidebar, the workspace's wrapper).
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archives" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "archives" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
@@ -131,7 +121,6 @@ beforeEach(async () => {
   localStorage.clear();
   toasts.length = 0;
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   const { project, workspace } = tab;
   projects = {
     A: { ...project, member_role: 20 },

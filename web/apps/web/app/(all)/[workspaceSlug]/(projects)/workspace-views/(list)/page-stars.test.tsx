@@ -8,18 +8,8 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
 import { answered } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { answerViews, DEFAULTS, listTab, rowOf } from "./fake-list-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/core/app-header", () => ({
@@ -40,7 +30,6 @@ it.each([
   "gives %s (role %i) a star in each row of the workspace's own views, none in the default views' rows",
   async (_, role: WorkspaceRole) => {
     tab = await listTab(role);
-    bound.app = tab.app;
     const { favorites } = tab.app;
     const read = () => favorites.fetchFavorites({ id: tab.workspace.id, slug: tab.workspace.slug });
     await answered(tab.nerve, read, ["GET", "/api/v0/workspaces/ws/favorites"], { data: [] }, "the favorites");

@@ -15,7 +15,6 @@ import Page from "./page";
 // no intake (so no read of its list); else the intake, the page titled by the project's name. The project store and the
 // permissions are the session's own, as nerve lists acme and its projects to u-me; the intake is a stand-in. @nerve/i18n's text is its key, then the values it was given.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));

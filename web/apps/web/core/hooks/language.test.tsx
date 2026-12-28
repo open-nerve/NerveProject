@@ -9,7 +9,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage, useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { issueCommentOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { problem } from "@/lib/auth/fake-nerve";
 import { refusal } from "@/lib/fake-refusal";
@@ -25,15 +24,6 @@ import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useCopyLink } from "./use-copy-link";
 import { useJoinRefusalWarning, useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 beforeAll(async () => {
@@ -45,7 +35,6 @@ let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   await setLanguage("en");
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
   toasts.length = 0;

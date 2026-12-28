@@ -7,7 +7,6 @@
 import { act } from "react";
 import { unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { acme, beta, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -22,11 +21,6 @@ import { RecentsWidget } from ".";
 // show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
 // title and the filter it shows.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
@@ -96,10 +90,10 @@ describe("RecentsWidget's read", () => {
       page = await recentsPage(<RecentsWidget />, [workspaceOf("acme", { role: value }), beta]);
       await page.open();
       const read = await page.read(1);
-      expect([
-        read.query,
-        page.cache.has(unstable_serialize(["RECENT_VISITS", "one", acme.id, "acme", "all"])),
-      ]).toEqual([{}, true]);
+      expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "x", acme.id, "acme", "all"]))]).toEqual([
+        {},
+        true,
+      ]);
       await page.answer(read, [visitedWeb]);
       expect(rows()).toEqual([`/acme/projects/${web.id}/issues`]);
     }
@@ -123,9 +117,10 @@ describe("RecentsWidget's read", () => {
     await page.answer(await page.read(1), [visitedItem, visitedWeb]);
     await choose(option);
     const read = await page.read(2);
-    expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "one", acme.id, "acme", filter]))]).toEqual(
-      [query, true]
-    );
+    expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "x", acme.id, "acme", filter]))]).toEqual([
+      query,
+      true,
+    ]);
     expect(filterButton()?.getAttribute("aria-label")).toBe(`home.recents.title ${option}`);
   });
 });

@@ -8,7 +8,6 @@ import { MemoryRouter, Route, Routes, useMatch, useNavigate, type NavigateFuncti
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectPreferences } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { changedElsewhere, issueOf } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf, projectOf, stateOf } from "@/store/project/fake-projects";
@@ -17,15 +16,6 @@ import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The test environment has no viewport: every row is drawn, and only the button asks for the next page.
@@ -62,7 +52,6 @@ let hold: boolean;
 let navigate: NavigateFunction;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(`${DAY}T12:00:00`) });
   vi.stubGlobal(
     "IntersectionObserver",

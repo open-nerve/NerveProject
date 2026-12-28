@@ -16,23 +16,13 @@ import { viewPageTab } from "@/components/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { accountOf } from "@/store/member/fake-users";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { ProjectViewLayoutRoot } from "./project-view-layout-root";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -59,7 +49,6 @@ let page: Awaited<ReturnType<typeof viewPageTab>>;
 let view: View;
 beforeEach(async () => {
   page = await viewPageTab();
-  bound.app = page.app;
   // the caller, u-me, the view's owner
   await seedAccount(page.nerve, page.app.user, accountOf("me"));
   // the view's conditions: a priority, and a label nerve no longer has

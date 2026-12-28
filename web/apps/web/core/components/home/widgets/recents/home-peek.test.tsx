@@ -7,7 +7,6 @@
 import { act } from "react";
 import { unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { NOW, recentsPage } from "./fake-recents-page";
 import { HomePeek } from "./home-peek";
 
@@ -16,11 +15,6 @@ import { HomePeek } from "./home-peek";
 // are read, by the key the project's pages read them by, as no project's pages around the home read them (as the
 // notifications page's preview, P5b T9). The session's stores are real over a fake nerve, SWR real.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@/components/issues/peek-overview", () => ({
   IssuePeekOverview: ({ hostScope }: { hostScope: string }) => <aside aria-label={hostScope} />,
 }));
@@ -56,7 +50,7 @@ describe("HomePeek", () => {
     await peekAt("acme", "p-web");
     expect([
       labelReads().map(({ path }) => path),
-      page.cache.has(unstable_serialize(["PROJECT_LABELS", "one", "p-web"])),
+      page.cache.has(unstable_serialize(["PROJECT_LABELS", "x", "p-web"])),
     ]).toEqual([["/api/v0/projects/p-web/labels"], true]);
   });
 

@@ -7,8 +7,6 @@ import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 it("computedScopeClearsEmptyCatalogs and the signed-out user", async () => {
   vi.useFakeTimers();
   const nerve = new FakeNerve();

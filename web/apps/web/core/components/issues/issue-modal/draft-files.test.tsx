@@ -5,18 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { problem } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { imageFile, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { toasts } from "@/lib/fake-toast";
 import { editor, paste } from "../fake-body-images";
 import { draftFilesTab } from "./fake-draft-files";
 
 const m = vi.hoisted(() => ({ projects: [] as string[] }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "drafts" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "drafts" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));

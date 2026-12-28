@@ -18,9 +18,6 @@ import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 // session's stores real over a fake nerve; its view a stand-in that shows what the read gave. Once the peek shows the
 // work item, nerve has been asked to read it and nothing else: no POST /api/v0/me/recent-visits.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "peek" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "peek" }) }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),

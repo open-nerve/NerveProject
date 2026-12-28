@@ -10,7 +10,6 @@ import { issueOf, issueLinkOf, issueReactionOf, requestedIssue } from "@/store/i
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProject, loadProjects, stateOf } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;

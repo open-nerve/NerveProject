@@ -21,8 +21,6 @@ import type { IntakeIssueContentProperties } from "./issue-properties";
 // (admins and members, IssueDescriptionVersions' own rule). Its controls are stand-ins that say whether they are
 // disabled; the stores, the caller's role (the permission store's) and the versions' component are real.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));

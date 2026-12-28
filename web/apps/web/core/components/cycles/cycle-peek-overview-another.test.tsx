@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, CycleUpdate } from "@nerve/api-client";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { progressOf, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
@@ -27,8 +27,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true }),

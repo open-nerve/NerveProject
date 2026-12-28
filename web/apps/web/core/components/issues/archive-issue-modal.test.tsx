@@ -6,7 +6,6 @@ import { stateOf } from "@/store/project/fake-projects";
 import { MemoryRouter } from "react-router";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { issueDetailOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -17,14 +16,7 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ArchiveIssueModal } from "./archive-issue-modal";
 import { IssueListCommandHost, useArchiveRequest } from "./issue-layouts/command-host";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, navigate: vi.fn() }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive" } }, publicClient: {} }));
+const bound = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => bound.navigate,
@@ -46,7 +38,6 @@ const archived = (id: string) => ({
 });
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   close.mockReset();
   bound.navigate.mockReset();
   toasts.length = 0;

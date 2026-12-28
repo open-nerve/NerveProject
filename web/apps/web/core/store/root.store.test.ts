@@ -25,8 +25,6 @@ vi.stubGlobal("localStorage", {
   setItem: (key: string, value: string) => void page.set(key, value),
   removeItem: (key: string) => void page.delete(key),
 });
-// The stores get their session's client from RootStore; what else they import from api-client is not used here.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // At the top level, after the mocks: the first import of the stores compiles a few hundred modules, which must
 // happen as the file loads, not inside a test's 5 s (store-context.test.ts's beforeAll).

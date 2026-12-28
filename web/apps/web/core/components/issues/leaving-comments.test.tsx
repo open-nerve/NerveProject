@@ -9,7 +9,6 @@ import type { IssueCommentCreate } from "@nerve/api-client";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem, type Call } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
-import type { RootStore } from "@/store/root.store";
 import {
   asked,
   at,
@@ -44,11 +43,6 @@ import {
   ways,
   type LeavingTab,
 } from "./fake-leaving";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({

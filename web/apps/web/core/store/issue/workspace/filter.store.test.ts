@@ -14,7 +14,6 @@ import { workspaceViewOf } from "@/store/views/fake-views";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

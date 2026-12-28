@@ -10,7 +10,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueCommentOf, issueDetailOf, issueLinkOf, issueReactionOf, issueStoreTab } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const detail = () => tab.app.issue.issueDetail;
 const commands = {

@@ -25,18 +25,9 @@ import { RootStore } from "@/store/root.store";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import Layout from "../layout";
 import Page from "./page";
+import { signedIn } from "@/lib/auth/fake-tab";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: bound.session.loginId }),
-}));
+const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -64,7 +55,7 @@ let page: Awaited<ReturnType<typeof viewPageTab>>;
 let first: View, second: View;
 const consoleErrors = () => vi.mocked(console.error).mock.calls;
 beforeEach(() => {
-  bound.session.loginId = "one";
+  signedIn("one");
   toasts.length = 0;
   vi.spyOn(console, "error");
 });
@@ -135,7 +126,7 @@ async function anotherSession() {
   await next.state.fetchProjectStates("A");
   later.calls.length = 0;
   FakeNerve.replaceSession(page.api);
-  bound.session.loginId = "two";
+  signedIn("two");
   bound.app = next;
   drawn.length = 0;
   await page.render(tab());

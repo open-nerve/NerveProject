@@ -5,7 +5,6 @@ import { answered, json } from "@/lib/auth/fake-nerve";
 import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { issueDetailOf, issuePageOf, issueStoreTab, listIssue, requestedIssue } from "./fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const M1 = "019a0000-0000-7000-8000-0000000000d1";

@@ -8,7 +8,6 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { draftOf, issueDetailOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.workspaceDraftIssues;
 const path = "/api/v0/workspaces/ws/drafts";

@@ -10,7 +10,6 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;

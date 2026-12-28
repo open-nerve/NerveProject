@@ -15,20 +15,10 @@ import { WorkspaceViewRoutes, shownNow, workspaceViewPageTab } from "@/component
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
-import type { RootStore } from "@/store/root.store";
 import { workspacePageId } from "@/lib/views/page-id";
 import Layout from "../layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -51,7 +41,6 @@ afterEach(async () => page.close());
 /** A tab of ws with the caller of role, at the page of the default view key; SWR's cache is the tab's. */
 async function opened(key: string, role: WorkspaceRole = 15) {
   page = await workspaceViewPageTab(role);
-  bound.app = page.app;
   await page.render(
     <WorkspaceViewRoutes path={`/ws/workspace-views/${key}`} Layout={Layout} Page={Page} cache={new Map()} />
   );

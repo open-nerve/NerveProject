@@ -9,7 +9,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage, Label } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, EIssuesStoreType, FILTER_FIELD_TYPE } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { seedAccount } from "@/store/user/fake-account";
 import { accountOf } from "@/store/member/fake-users";
@@ -23,15 +22,6 @@ import { ProfileIssuesPage } from "./profile-issues";
 // and members (M7/P6b spec 2.12, R18): the label groups' names and the label filter's options come from it, a label
 // nerve deleted after the read being the only "—".
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "profile-catalog" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "profile-catalog" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/core/render-if-visible-HOC", () => ({
@@ -61,7 +51,6 @@ beforeEach(async () => {
     }
   );
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   tab.app.router.setQuery({ workspaceSlug: "ws", userId: "u-bob", profileViewId: "assigned" });
 });

@@ -13,17 +13,7 @@ import { toasts } from "@/lib/fake-toast";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf, updatedBy } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
@@ -39,7 +29,6 @@ beforeEach(async () => {
   toasts.length = 0;
   editorDOM();
   tab = await bodyImagesTab();
-  bound.app = tab.app;
 });
 afterEach(async () => {
   await tab?.dispose();

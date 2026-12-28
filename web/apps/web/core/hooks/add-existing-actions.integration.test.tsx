@@ -30,21 +30,10 @@ const DELTA = "019a0000-0000-7000-8000-0000000000d4";
 const LATER = "2026-10-29T00:00:00Z";
 const LATEST = "2026-10-30T00:00:00Z";
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
   params: {} as Record<string, string>,
   storeType: undefined as EIssuesStoreType | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
@@ -82,7 +71,6 @@ async function opened(storeType: EIssuesStoreType, params: Record<string, string
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
 });
 afterEach(async () => {
   await act(async () => view.unmount());

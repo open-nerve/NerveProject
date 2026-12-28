@@ -35,7 +35,6 @@ vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails:
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 
 beforeEach(() => {

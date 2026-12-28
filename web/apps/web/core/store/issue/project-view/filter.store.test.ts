@@ -13,7 +13,6 @@ import { issueStoreTab, requestedIssue } from "../fake-issues";
 import { ProjectViewIssuesFilter } from "./filter.store";
 import { ViewDraftService } from "../helpers/view-draft.service";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

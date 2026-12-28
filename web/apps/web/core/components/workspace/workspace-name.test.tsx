@@ -12,22 +12,10 @@ import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
-import type { RootStore } from "@/store/root.store";
 import { WorkspaceCreateStep } from "@/components/onboarding/steps/workspace/create";
 import { CreateWorkspaceForm } from "./create-workspace-form";
 import { WorkspaceDetails } from "./settings/workspace-details";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "workspace-name" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

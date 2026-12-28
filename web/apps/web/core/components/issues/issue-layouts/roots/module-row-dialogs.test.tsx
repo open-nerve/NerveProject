@@ -9,23 +9,13 @@
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import type { IssuesModalProps } from "../../issue-modal/modal";
 import { M1, layouts, modulePreferencesOf, outlivesTheRow, planningPageTab, type Layout } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   opened: new Set<string | undefined>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -60,7 +50,6 @@ afterEach(async () => page.close());
 /** The module's page in layout, its one work item answered; nerve's list of it. */
 async function modulePage(layout: Layout) {
   page = await planningPageTab(EIssuesStoreType.MODULE);
-  bound.app = page.app;
   const list = page.listOf(layout);
   await page.show(modulePreferencesOf(layouts[layout].display), list);
   return list;

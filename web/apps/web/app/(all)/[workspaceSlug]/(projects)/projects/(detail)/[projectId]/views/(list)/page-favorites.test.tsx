@@ -34,7 +34,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => held.favorites }));
 vi.mock("@/hooks/store/use-workspace", () => ({

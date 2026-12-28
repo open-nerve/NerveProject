@@ -19,20 +19,10 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { toFilterExpression } from "@/lib/issue-list/issue-filters";
-import type { RootStore } from "@/store/root.store";
 import { refreshWorkspacesWhileMounted, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -61,7 +51,6 @@ afterEach(async () => page.close());
 /** First's page, opened as opening says, its filters changed: its priority's condition taken away. */
 async function changed(opening: Parameters<typeof workspaceSavingTab>[0] = {}) {
   page = await workspaceSavingTab(opening);
-  bound.app = page.app;
   await page.open();
   await page.dropPriority();
   expect(updateButton()?.textContent, "Update view").toBe("common.filter_options.update_view");
@@ -80,7 +69,6 @@ it.each([
   ["an admin, another's", 20, "u-other", false],
 ] as const)("offers %s Update view once the page's filters change: %s", async (_, role, owner, offered) => {
   page = await workspaceSavingTab({ role, view: { owned_by_id: owner } });
-  bound.app = page.app;
   await page.open();
   expect(updateButton(), "the view as it is").toBeUndefined();
   await page.dropPriority();
@@ -91,7 +79,6 @@ it.each([
 
 it("offers its owner no Update view once he is made the workspace's guest", async () => {
   page = await workspaceSavingTab();
-  bound.app = page.app;
   // the page's work items alone, its draft read: no page that sends the guest away
   const drafts = page.app.issue.globalIssuesFilter;
   const seeded = drafts.fetchFilters("ws", page.view.id);
@@ -195,7 +182,6 @@ it("says nothing of nerve's answer once the page is left, nor reads the view aga
 
 it("saves a view held as a list back as a list, the page drawing it as the spreadsheet (R8)", async () => {
   page = await workspaceSavingTab();
-  bound.app = page.app;
   expect(page.view.display_filters.layout, "First, as nerve holds it").toBe("list");
   await page.open();
   expect(document.querySelector("table thead"), "drawn as the spreadsheet").not.toBeNull();

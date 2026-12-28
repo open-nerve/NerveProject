@@ -3,7 +3,6 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import {
@@ -18,11 +17,6 @@ import { SelectDuplicateIntakeIssueModal } from "./select-duplicate";
 let route = { workspaceSlug: "ws", projectId: "A", issueId: "intake-source" };
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "duplicate" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const submit = vi.fn<(id: string) => void>();
 const close = vi.fn();

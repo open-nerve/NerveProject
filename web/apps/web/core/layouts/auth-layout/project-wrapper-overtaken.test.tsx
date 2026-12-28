@@ -25,8 +25,6 @@ import { ProjectAuthWrapper } from "./project-wrapper";
 type Tab = Awaited<ReturnType<typeof projectTab>>;
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Tab }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }), useNavigate: () => vi.fn() }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.tab.projectRoot.project }));

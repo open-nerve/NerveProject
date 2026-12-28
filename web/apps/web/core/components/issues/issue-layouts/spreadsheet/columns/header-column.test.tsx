@@ -7,8 +7,6 @@ import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, TIssueOrderByOptions } from "@nerve/types";
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;

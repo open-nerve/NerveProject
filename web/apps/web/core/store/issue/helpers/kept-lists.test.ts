@@ -12,7 +12,6 @@ import { issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake
 import type { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let root: IssueRootStore;

@@ -3,7 +3,6 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueLink } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
@@ -13,11 +12,6 @@ import { IssueLinksCollapsibleContent } from "./content";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "links" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const pendingLink = issueLinkOf("preview");

@@ -10,7 +10,6 @@ import { inTurn } from "@/store/fake-queue";
 import { issueDetailOf, issueStoreTab } from "./fake-issues";
 import { acme, detailOf, holdDetail, writesTab } from "./intake/fake-intake";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const SETS = [
   ["labels", "label"],

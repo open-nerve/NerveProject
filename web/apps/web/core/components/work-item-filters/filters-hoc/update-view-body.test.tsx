@@ -25,15 +25,6 @@ import { clickUpdate, updateButton, viewSavingTab } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 import { useViewUpdate } from "./use-view-update";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -93,7 +84,6 @@ async function updatedAfterAChangeOfDraft(
 
 it("sends a project's view's draft as Update view's turn comes, not the expression it was clicked with (O1)", async () => {
   const page = await viewSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -115,7 +105,6 @@ it("sends a project's view's draft as Update view's turn comes, not the expressi
 
 it("sends a workspace's own view's draft as Update view's turn comes, not the expression it was clicked with (O1)", async () => {
   const page = await workspaceSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -139,7 +128,6 @@ it("sends a workspace's own view's draft as Update view's turn comes, not the ex
 
 it("sends the draft as it was before the page left when Update view's turn comes after, and says nothing (re-97 m3)", async () => {
   const page = await workspaceSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -187,7 +175,6 @@ it.each([
   "sends nothing on %s page that holds no draft of it, and says it failed (re-97 m3)",
   async (_, storeType) => {
     const page = await viewSavingTab();
-    bound.app = page.app;
     close = page.close;
     options = undefined;
     await page.render(<NoDraft storeType={storeType} viewId={page.view.id} />);

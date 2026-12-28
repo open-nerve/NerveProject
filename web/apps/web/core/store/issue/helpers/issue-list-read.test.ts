@@ -6,7 +6,6 @@ import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects"
 import { issuePageOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

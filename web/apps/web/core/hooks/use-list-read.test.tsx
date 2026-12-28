@@ -17,23 +17,14 @@ import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { useIssues } from "./store/use-issues";
 import { useIssueListMount } from "./use-issue-list-mount";
 import { useIssuesActions } from "./use-issues-actions";
 
-const fixture = vi.hoisted(() => ({ params: {} as Record<string, string>, app: undefined as RootStore | undefined }));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
 /** Every kind of page, by the route of one and of another. */
 const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] = [
@@ -56,7 +47,6 @@ beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   const projects = ["A", "B"].map((id) => projectOf(id, tab.workspace.id, { id }));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, projects);
   tab.nerve.calls.length = 0;

@@ -22,7 +22,6 @@ import { ModuleActionsHost } from "@/components/modules/actions-host";
 import { ArchivedModuleLayoutRoot } from "@/components/modules/archived-modules/root";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "p-proj" }),

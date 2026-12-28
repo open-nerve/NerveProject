@@ -8,7 +8,6 @@ import { issueOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-i
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const external = projectOf("B", "id-ws", { id: "B" });
 const row: IssueRelation = {

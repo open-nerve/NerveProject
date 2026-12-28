@@ -13,19 +13,9 @@ import { dialog, settle, where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { RootStore } from "@/store/root.store";
 import Layout from "../layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -53,7 +43,6 @@ afterEach(async () => page.close());
 /** A tab of ws with the caller of role, at the page of key (a default view's key, or a view's id), its list answered. */
 async function opened(role: WorkspaceRole, key = "all-issues") {
   page = await workspaceViewPageTab(role);
-  bound.app = page.app;
   first = page.view("First");
   second = page.view("Second", { owned_by_id: "u-ann" });
   await page.render(

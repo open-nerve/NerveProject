@@ -3,25 +3,15 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
-import type { RootStore } from "@/store/root.store";
 import { CalendarMonthsDropdown, CalendarOptionsDropdown } from ".";
 
 // The names of the calendar's month picker and options, for one who does not see their icons, and the weekends' switch.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(2026, 11, 1) });
 });
 afterEach(async () => tab.close());

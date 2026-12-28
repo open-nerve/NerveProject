@@ -12,7 +12,6 @@ import { track } from "@/lib/auth/fake-time";
 import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
 import { detailInputs, Kept } from "../issues/fake-detail-inputs";
 import { useCommentInput } from "./use-comment-input";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const [NOTHING, MINE] = ["<p></p>", "<p>Mine</p>"];
 let input: ReturnType<typeof useCommentInput>;

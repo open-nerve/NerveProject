@@ -27,7 +27,6 @@ import {
 import type { IntakeFilters } from "@/lib/intake/filters";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The submission of a work item to a project's intake (P5a spec 2.3, R8, R30). It is no creation of a project's work
 // item, and there is no work item yet to queue its write behind: it is sent at once, and nerve's answer goes to the

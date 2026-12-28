@@ -10,6 +10,7 @@ import { notificationRequests, notificationTab, pageOf } from "@/store/notificat
 import type { Notification } from "@nerve/api-client";
 import { answer, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // A card's snooze menu (P4 spec 2.6, R15, R16): a menu (CustomMenu) the keyboard opens from its button, moves in by
 // the arrows and chooses in by Enter, Escape closing it and giving the focus back to its button. Its presets snooze
@@ -19,14 +20,9 @@ import { press } from "../sidebar/fake-header-menus";
 // test's cache.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -52,7 +48,7 @@ beforeEach(async () => {
     }
   );
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");

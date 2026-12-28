@@ -10,7 +10,6 @@ import { imageFile } from "@/store/asset/fake-assets";
 import { ImagePicker } from "./image-picker";
 import { dropOf, pickerTab } from "./fake-image-picker";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof pickerTab>>;
 let submit: ReturnType<typeof vi.fn<(asset: Asset | null) => Promise<void>>>;

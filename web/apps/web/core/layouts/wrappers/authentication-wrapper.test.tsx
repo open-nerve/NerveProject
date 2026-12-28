@@ -1,12 +1,14 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Profile, User } from "@nerve/api-client";
+import { sessionIs } from "@/lib/auth/fake-tab";
+import { draw, host } from "@/lib/fake-dom";
 import { emptyShown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { accountOf } from "@/store/member/fake-users";
@@ -14,14 +16,12 @@ import { profileOf } from "@/store/user/fake-account";
 import { AuthenticationWrapper } from "./authentication-wrapper";
 
 // What a page that needs an account shows for each answer of the account's read, over what the session holds already:
-// the wrapper renders on the server, with stand-ins for the session, the stores and the reads.
+// the wrapper is drawn with stand-ins for the stores and the reads, in the tab's session (fake-tab.ts).
 
 const tab = vi.hoisted(() => {
-  const held: { status: string; account?: User; profile?: Profile; error?: unknown } = { status: "signed-in" };
+  const held: { account?: User; profile?: Profile; error?: unknown } = {};
   return held;
 });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: tab.status, loginId: "one" }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: tab.account }),
   useUserProfile: () => ({ data: tab.profile }),
@@ -35,45 +35,62 @@ vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const PAGE = "<p>the page</p>";
-const render = () =>
-  renderToStaticMarkup(
-    <MemoryRouter>
-      <AuthenticationWrapper>
-        <p>the page</p>
-      </AuthenticationWrapper>
+/** Opens the page, whose address is /acme, and gives what is shown there; an address it sends the user to, in its place. */
+async function shown() {
+  await draw(null);
+  await draw(
+    <MemoryRouter initialEntries={["/acme"]}>
+      <Routes>
+        <Route
+          path="/acme"
+          element={
+            <AuthenticationWrapper>
+              <p>the page</p>
+            </AuthenticationWrapper>
+          }
+        />
+        <Route path="*" element={<Elsewhere />} />
+      </Routes>
     </MemoryRouter>
   );
+  return host.innerHTML;
+}
+function Elsewhere() {
+  const { pathname, search } = useLocation();
+  return pathname + search;
+}
 const noNetwork = new TypeError("Failed to fetch");
 const busy = refusal(503, "server_busy");
 
 beforeEach(() => {
   emptyShown();
-  Object.assign(tab, { status: "signed-in", account: accountOf("ann"), profile: profileOf(), error: undefined });
+  Object.assign(tab, { account: accountOf("ann"), profile: profileOf(), error: undefined });
 });
 
-it("shows the page once the account and its profile are there", () => {
-  expect(render()).toBe(PAGE);
+it("shows the page once the account and its profile are there", async () => {
+  expect(await shown()).toBe(PAGE);
 });
 
 it.each([
   { when: "there is no network", error: noNetwork },
   { when: "nerve is busy", error: busy },
-])("keeps the page when a later read of the account fails because $when", ({ error }) => {
+])("keeps the page when a later read of the account fails because $when", async ({ error }) => {
   tab.error = error;
-  expect(render()).toBe(PAGE);
+  expect(await shown()).toBe(PAGE);
 });
 
 it.each([
   { missing: "account", held: { account: undefined } },
   { missing: "profile", held: { profile: undefined } },
-])("says nerve cannot be reached when the first read fails, the $missing not there", ({ held }) => {
+])("says nerve cannot be reached when the first read fails, the $missing not there", async ({ held }) => {
   Object.assign(tab, held, { error: busy });
-  expect(render()).toContain("auth.session_unavailable.title");
+  expect(await shown()).toContain("auth.session_unavailable.title");
 });
 
-it("takes the page away when nerve denies the account's read, and when the session ends", () => {
+it("takes the page away when nerve denies the account's read, and sends the user to sign in when the session ends", async () => {
   tab.error = refusal(403, "forbidden");
-  expect(render()).toContain("auth.session_unavailable.title");
-  Object.assign(tab, { status: "signed-out", error: undefined });
-  expect(render()).toBe("");
+  expect(await shown()).toContain("auth.session_unavailable.title");
+  tab.error = undefined;
+  sessionIs({ status: "signed-out" });
+  expect(await shown()).toBe("/?next_path=%2Facme");
 });

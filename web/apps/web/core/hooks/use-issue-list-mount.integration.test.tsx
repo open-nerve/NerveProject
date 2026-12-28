@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -12,24 +13,19 @@ import { useIssueListMount } from "./use-issue-list-mount";
 import type { IssueActions } from "./use-issues-actions";
 
 const f = vi.hoisted(() => ({
-  login: "x",
   role: undefined as number | undefined,
   params: { workspaceSlug: "ws", projectId: "A", userId: "actor" },
 }));
 vi.mock("react-router", () => ({ useParams: () => f.params }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: f.login }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({
     getProjectRoleByWorkspaceSlugAndProjectId: () => f.role,
     getWorkspaceRoleByWorkspaceSlug: () => f.role,
   }),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  f.login = "x";
   f.role = 15;
 });
 afterEach(() => vi.useRealTimers());
@@ -61,7 +57,7 @@ it("mounts the list under each login and discards the prior session's late HTTP 
   await until(() => x.nerve.calls.length === 1, "X list");
   expect(x.nerve.calls[0]?.path).toBe("/api/v0/projects/A/issues");
   x.app.dispose();
-  f.login = "y";
+  signedIn("y");
   await act(async () => render(y));
   await until(() => y.nerve.calls.length === 1, "Y list");
   await act(async () => {

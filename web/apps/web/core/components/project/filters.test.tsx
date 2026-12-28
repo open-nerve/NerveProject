@@ -10,20 +10,8 @@ import { profilePage } from "@/components/assets/fake-profile-page";
 import { ProjectsListMobileHeader } from "@/components/project/mobile-header";
 import { json } from "@/lib/auth/fake-nerve";
 import { membershipOf } from "@/store/member/workspace/fake-members";
-import type { RootStore } from "@/store/root.store";
 import HeaderFilters from "./filters";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "project-filters" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let tab: Awaited<ReturnType<typeof profilePage>>;

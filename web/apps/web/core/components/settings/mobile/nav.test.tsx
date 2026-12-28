@@ -12,19 +12,7 @@ import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/(wo
 import ProjectLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/layout";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "settings-menu" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A route module's component, given its route's params as the router gives them. */

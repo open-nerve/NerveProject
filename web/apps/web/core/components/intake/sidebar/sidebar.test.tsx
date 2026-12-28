@@ -35,8 +35,6 @@ const held = vi.hoisted(() => ({
   readAgain: undefined as undefined | (() => Promise<unknown>),
   observers: [] as { callback: IntersectionObserverCallback; element?: Element }[],
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({

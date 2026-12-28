@@ -10,7 +10,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "./fake-issues";
 import { detailOf, holdDetail, intakeIssueOf, loadList, open, pageOf, writesTab } from "./intake/fake-intake";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const updated_at = "2026-10-31T00:00:00Z";
 beforeEach(() => vi.useFakeTimers());

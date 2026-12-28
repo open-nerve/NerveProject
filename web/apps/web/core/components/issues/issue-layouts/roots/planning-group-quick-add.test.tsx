@@ -12,7 +12,6 @@ import { listIssue } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -27,15 +26,7 @@ import {
   send,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -81,7 +72,6 @@ it.each(Object.keys(pages) as (keyof typeof pages)[])(
     const { type, param, preferences, group, sends } = pages[name];
     bound.params = { ...bound.params, ...param };
     page = await planningPageTab(type, { role: 15 });
-    bound.app = page.app;
     const value = group();
     answeringPlanningLists({
       cycles: type === EIssuesStoreType.MODULE ? [rowOf(cycleOf(page.project, "Sprint", { status: "current" }))] : [],

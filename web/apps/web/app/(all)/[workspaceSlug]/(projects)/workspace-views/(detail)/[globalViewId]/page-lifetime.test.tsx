@@ -15,19 +15,9 @@ import { WorkspaceViewRoutes, shownNow, workspaceViewPageTab } from "@/component
 import { json, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import Layout from "../layout";
 import Page from "./page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -57,7 +47,6 @@ function drawing() {
 /** A tab of ws with the caller its admin, at the page of its view First; SWR's cache is the tab's. */
 async function opened() {
   page = await workspaceViewPageTab(20);
-  bound.app = page.app;
   drawn.length = 0;
   first = page.view("First", { filters: { priority: ["high"] } });
   await page.render(

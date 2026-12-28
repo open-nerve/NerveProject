@@ -17,7 +17,6 @@ import { CyclePeekOverview } from "./cycle-peek-overview";
 
 const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<typeof listedCycles> }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("./progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (

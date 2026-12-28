@@ -11,17 +11,7 @@ import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
-import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
@@ -36,7 +26,6 @@ beforeEach(async () => {
   localStorage.clear();
   editorDOM();
   tab = await bodyImagesTab();
-  bound.app = tab.app;
 });
 afterEach(async () => {
   await tab?.dispose();

@@ -6,8 +6,6 @@ import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DescriptionVersionsRoot } from "./root";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } } }));
 vi.mock("./dropdown", () => ({
   DescriptionVersionsDropdown: ({
     onVersionClick,

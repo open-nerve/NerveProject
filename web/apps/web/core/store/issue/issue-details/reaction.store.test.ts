@@ -10,7 +10,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
 import { issueReactionOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.reaction;
 const mine = issueReactionOf("mine");

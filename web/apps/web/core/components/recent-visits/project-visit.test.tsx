@@ -22,11 +22,6 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[pr
 // once; a move among its pages nothing more; another project, by a link or by Back, its own; no entry the wrapper does
 // not show; a new session, the entry anew, by its own stores.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-navigation-preferences", () => ({

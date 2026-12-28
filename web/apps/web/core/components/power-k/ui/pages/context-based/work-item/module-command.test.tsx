@@ -31,17 +31,9 @@ import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
 import type { useWorkItemWrites } from "./writes";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-const auth = vi.hoisted(() => ({ state: { loginId: "module-login" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: auth.state.loginId }),
-}));
-vi.mock("@/hooks/store/store-context", async () => {
-  const react = await import("react");
-  return { StoreContext: react.createContext(undefined), rootStore: undefined };
-});
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
@@ -155,7 +147,7 @@ beforeEach(async () => {
   );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  auth.state.loginId = "module-login";
+  signedIn("module-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   cache = new Map();

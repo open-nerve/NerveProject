@@ -51,7 +51,6 @@ vi.mock(
   "@/components/workspace/sidebar/quick-actions",
   () => import("@/components/workspace/sidebar/favorites/fake-favorites-sidebar")
 );
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

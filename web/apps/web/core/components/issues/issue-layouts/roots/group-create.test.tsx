@@ -34,15 +34,7 @@ import {
 } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -92,7 +84,6 @@ async function shown(name: string) {
   const { params, layout, cycle } = pages[name]!;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...params };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   const list = layouts[layout].page();
   if (cycle) return page.show(cyclePreferencesOf(layouts[layout].display), list);
   await page.render(
@@ -155,7 +146,6 @@ it.each(Object.keys(pages))(
 async function personsGroup(payload: Partial<IssueDetail>) {
   bound.params = { workspaceSlug: "ws", userId: "u-actor" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
   await page.render(

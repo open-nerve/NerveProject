@@ -14,17 +14,7 @@ import { IssueListRetry, useIssueListRefresh } from "@/hooks/use-issue-list-refr
 import { HeaderFilters } from "../../filters";
 import { ProjectIssuesMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/mobile-header";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown, toast: vi.fn() }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "preferences" } }, publicClient: {} }));
+const fixture = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -69,7 +59,6 @@ beforeEach(async () => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.toast.mockClear();
   const pref = await requestedIssue(tab.nerve, () => tab.app.issue.projectIssuesFilter.fetchFilters("ws", "A"), [
     "GET",

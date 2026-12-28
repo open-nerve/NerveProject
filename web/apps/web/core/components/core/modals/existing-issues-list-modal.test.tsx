@@ -2,7 +2,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
@@ -13,11 +12,6 @@ import type { Outcomes } from "@/lib/settle-each";
 import { issueSelectionTab, selectionButton, clickSelection, searchSelection } from "./fake-issue-selection";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 // a desktop's, unless a test says a phone
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));

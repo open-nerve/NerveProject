@@ -11,7 +11,6 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftUpdate, IssueDraftPayload, Project } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -24,15 +23,6 @@ import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-rows" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-rows" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
@@ -55,7 +45,6 @@ let drafts: Draft[];
 let holding: (call: Call) => boolean;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   projectB = projectOf("B", tab.workspace.id, { id: "B" });
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, projectB]);
   drafts = [];
@@ -170,12 +159,13 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");
 });
 
+/** The items a menu shows. */
+const itemsOf = (menu: ParentNode | null) => [
+  ...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
+];
 it("offers of a draft, by its button and by a right click: changing it, copying it, moving it to the work items, deleting it", async () => {
   await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
   const row = document.querySelector<HTMLElement>('[data-issue-id="bare"]')!;
-  const itemsOf = (menu: ParentNode | null) => [
-    ...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
-  ];
   const items = ["common.actions.edit", "common.actions.make_a_copy", "move_to_project", "common.actions.delete"];
   const button = row.querySelector<HTMLButtonElement>('button[aria-label="common.item_options Bare"]')!;
   await act(async () => button.click());

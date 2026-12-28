@@ -21,20 +21,10 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issuePageOf } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
-import type { RootStore } from "@/store/root.store";
 import { ME, workspaceViewOf } from "@/store/views/fake-views";
 import { buttonOf, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -77,7 +67,6 @@ it.each<[string, string, ViewFilters]>([
   "saves %s's page as a view of the workspace's own: its conditions and its own term, as the spreadsheet",
   async (_, key, own) => {
     page = await workspaceSavingTab();
-    bound.app = page.app;
     await page.open(key);
     expect(buttonOf("common.filter_options.save_view"), "no condition yet").toBeUndefined();
     await page.addUrgent(key);
@@ -108,7 +97,6 @@ it.each<[string, string, ViewFilters]>([
 
 it("saves a view's page as a new view of its draft, as the spreadsheet though the view is held as a list", async () => {
   page = await workspaceSavingTab();
-  bound.app = page.app;
   expect(page.view.display_filters.layout, "First, as nerve holds it").toBe("list");
   await page.open();
   const creation = await saveAs();
@@ -124,7 +112,6 @@ it("saves a view's page as a new view of its draft, as the spreadsheet though th
 
 it("offers the workspace's guest no Save view, whatever the page's conditions", async () => {
   page = await workspaceSavingTab({ role: 5 });
-  bound.app = page.app;
   await page.open("all-issues");
   await page.addUrgent("all-issues");
   expect(page.filter("all-issues").hasActiveFilters, "a condition").toBe(true);
@@ -135,7 +122,6 @@ it("offers the workspace's guest no Save view, whatever the page's conditions", 
 
 it("offers neither Save view nor Update view on the profile's work items, its admin's under a condition", async () => {
   page = await workspaceSavingTab({ role: 20 });
-  bound.app = page.app;
   page.app.router.setQuery({ workspaceSlug: "ws", userId: "u-me", profileViewId: "assigned" });
   const router = createMemoryRouter(
     [{ path: "/:workspaceSlug/profile/:userId/:profileViewId", element: <ProfileIssuesPage type="assigned" /> }],

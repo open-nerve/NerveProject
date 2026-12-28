@@ -9,7 +9,6 @@
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import {
   answerViews,
   DEFAULTS,
@@ -21,15 +20,6 @@ import {
   rowOf,
 } from "./fake-list-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/core/app-header", () => ({
@@ -42,7 +32,6 @@ afterEach(async () => tab.close());
 /** A tab of ws whose caller has role there, at ws's views list, its own views answered when answered says so. */
 async function opened(role: WorkspaceRole, answered: boolean) {
   tab = await listTab(role);
-  bound.app = tab.app;
   await tab.open();
   if (answered) await answerViews(tab);
 }

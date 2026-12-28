@@ -22,19 +22,10 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { C1, M1, cyclePreferencesOf, layouts, modulePreferencesOf, planningPageTab } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -89,7 +80,6 @@ async function calendarOf(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE
     ...(type === EIssuesStoreType.CYCLE ? { cycleId: C1 } : { moduleId: M1 }),
   };
   page = await planningPageTab(type);
-  bound.app = page.app;
   const preferences = type === EIssuesStoreType.CYCLE ? cyclePreferencesOf : modulePreferencesOf;
   await page.show(preferences(layouts.calendar.display), page.listOf("calendar"));
   await until(() => cardsOf("2026-12-31").length === 1, "the page's work item on its day");
@@ -98,7 +88,6 @@ async function calendarOf(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE
 async function projectCalendar() {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>

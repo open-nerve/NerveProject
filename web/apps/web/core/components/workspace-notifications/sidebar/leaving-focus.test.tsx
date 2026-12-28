@@ -11,6 +11,7 @@ import { toasts } from "@/lib/fake-toast";
 import { acme, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { answer, cardOf, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
 import { press } from "./fake-header-menus";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // Where the focus goes as a card that holds it leaves the list (P4 spec 2.6, R16, R25): the card's own archive or
 // snooze, which the view no longer lists, or nerve's notification.not_found, gives it to the next card's main button,
@@ -21,14 +22,9 @@ import { press } from "./fake-header-menus";
 // text is its key, then the values it was given.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -54,7 +50,7 @@ beforeEach(async () => {
     }
   );
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");

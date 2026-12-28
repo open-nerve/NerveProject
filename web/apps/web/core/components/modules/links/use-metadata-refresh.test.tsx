@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
-import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { moduleLinkOf } from "@/store/planning/fake-modules";
@@ -23,11 +23,9 @@ import { ModuleLinksList } from "./list";
 // or at once, or a while after.
 
 type StandIn = ReturnType<typeof standIn>;
-const held = vi.hoisted(() => ({ modules: undefined as unknown as StandIn, loginId: "x" }));
+const held = vi.hoisted(() => ({ modules: undefined as unknown as StandIn }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: held.loginId }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
@@ -81,7 +79,7 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  held.loginId = "x";
+  signedIn("x");
   held.modules = standIn();
   host = document.createElement("div");
   document.body.append(host);
@@ -212,7 +210,7 @@ it("stops as the session ends: the next session's links are its own", async () =
   await opened([docs]);
   await tick(1000);
   const before = held.modules;
-  held.loginId = "y";
+  signedIn("y");
   held.modules = standIn();
   await render();
   await act(async () => held.modules.reads[0]?.nerve.answer([DOCS_READ]));

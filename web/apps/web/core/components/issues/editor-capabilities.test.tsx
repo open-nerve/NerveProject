@@ -11,7 +11,6 @@ import { DescriptionInput } from "@/components/editor/rich-text/description-inpu
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { json } from "@/lib/auth/fake-nerve";
 import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
@@ -20,11 +19,6 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDescriptionEditor } from "./issue-modal/components/description-editor";
 import type { IssueFormValues } from "./issue-modal/types";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "capabilities" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "capabilities" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));

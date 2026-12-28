@@ -9,7 +9,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ModalCore } from "@nerve/ui";
 import { renderFormattedPayloadDate } from "@nerve/utils";
-import type { RootStore } from "@/store/root.store";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { ApiTokenListItem } from "@/components/api-token/token-list-item";
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
@@ -37,15 +36,6 @@ import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadArchivedProjects, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { viewOf } from "@/store/views/fake-views";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/views/views-page", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
@@ -64,7 +54,6 @@ vi.mock("@/components/dropdowns/date-range", () => ({
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   vi.setSystemTime(new Date(2026, 9, 12, 23, 59));
 });
 afterEach(async () => tab.close());

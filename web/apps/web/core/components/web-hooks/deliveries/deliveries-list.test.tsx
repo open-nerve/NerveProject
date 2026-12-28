@@ -9,10 +9,10 @@ import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspa
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // A webhook's delivery log (M8 P4 spec 2.6, R7, R10; M8 design 3.7) as its route gives it: of the route's workspace's
 // webhook alone (use-route-webhook.ts), whose log is not asked for until nerve has answered that it is, so that one of
@@ -22,11 +22,9 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // page, and back. The real store and SWR, against a fake nerve; the router a data router in memory (the webhook's page
 // draws its deletion dialog, which reads the router's state, M8 P5 spec §2.11), disposed of after each test.
 
-const held = vi.hoisted(() => ({ session: { status: "signed-out" } as SessionState, store: undefined as unknown }));
+const held = vi.hoisted(() => ({ store: undefined as unknown }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -97,7 +95,7 @@ beforeEach(() => {
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
   host = document.createElement("div");
   document.body.append(host);

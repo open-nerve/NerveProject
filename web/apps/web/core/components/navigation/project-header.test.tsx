@@ -18,11 +18,6 @@ import { ProjectHeader } from "./project-header";
 // tab he chose for it, as its row in his sidebar does (openingUrlOf), whatever the project he leaves opens on or has
 // turned on. The select, the sidebar, the router and the stores are real, over a fake nerve.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the sidebar's list has no size here to scroll within

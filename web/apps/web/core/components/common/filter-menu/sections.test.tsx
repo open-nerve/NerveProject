@@ -24,7 +24,6 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 // shows them; each option pressed is told; the search narrows them by name; five of a long list until the person asks
 // for all; and of the days, one of his own, which a dialog picks and a press takes off.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));

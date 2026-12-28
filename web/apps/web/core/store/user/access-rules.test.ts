@@ -21,8 +21,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { callerInWeb } from "@/store/user/fake-permissions";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 // What the page offers by the caller's role it asks of nerve's rules by the action's name: the web has a table of its
 // own of those it asks of (lib/permissions.ts), and components and hooks name no roles themselves (the keyword rule
 // role-by-name). api/testdata/access-rules.json is nerve's rule table as it decides, written from it: a rule changed

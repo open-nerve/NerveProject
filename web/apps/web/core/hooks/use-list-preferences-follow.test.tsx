@@ -6,11 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
 
 const state = vi.hoisted(() => ({
-  session: { loginId: "login" },
   route: { workspaceSlug: "ws", projectId: "A" },
   root: { active: true },
   priority: "high",
@@ -21,7 +20,6 @@ const state = vi.hoisted(() => ({
   readError: undefined as unknown,
 }));
 vi.mock("react-router", () => ({ useParams: () => state.route }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: state.session }, publicClient: {} }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => state.failures.push(e) }));
 vi.mock("@/hooks/store/use-issues", () => {
@@ -44,7 +42,7 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  state.session.loginId = "login";
+  signedIn("login");
   state.route = { workspaceSlug: "ws", projectId: "A" };
   state.root.active = true;
   state.priority = "high";
@@ -124,9 +122,9 @@ for (const ending of ["permission ABA", "route ABA", "session ABA", "unmount"] a
       state.route = { workspaceSlug: "ws", projectId: "A" };
       await host.render();
     } else if (ending === "session ABA") {
-      state.session.loginId = "other-login";
+      signedIn("other-login");
       tab.app.dispose();
-      state.session.loginId = "login";
+      signedIn("login");
     } else await host.close();
     state.priority = "low";
     if (outcome === "success") held.answer(undefined);

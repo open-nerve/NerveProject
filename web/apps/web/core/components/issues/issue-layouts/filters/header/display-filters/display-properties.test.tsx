@@ -15,7 +15,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { FilterDisplayProperties } from "./display-properties";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "panel" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => bound.params }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));

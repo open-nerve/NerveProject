@@ -15,17 +15,12 @@ import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab, updatedBy } from "@/store/issue/fake-issues";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { IssueDetailHost } from "../../detail-host";
 import { useSubIssueOperations } from "./helper";
 import { SubIssuesListItem } from "./issues-list/list-item";
 
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "row" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));

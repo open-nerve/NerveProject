@@ -12,7 +12,6 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { usePowerKCreationCommands } from "./creation-commands";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "creation" } }, publicClient: {} }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));

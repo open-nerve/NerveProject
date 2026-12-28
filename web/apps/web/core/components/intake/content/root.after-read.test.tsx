@@ -7,7 +7,6 @@ import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-
 import { useCommentInput } from "@/components/comments/use-comment-input";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { detailOf, intakeIssueOf, listPath, pageOf } from "@/store/issue/intake/fake-intake";
 import {
   answer,
@@ -33,12 +32,6 @@ import {
 // delete modal gone with it. The page is the fixture's (fake-intake-page.tsx); the detail's body is a comment's box,
 // its text kept by the host.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({

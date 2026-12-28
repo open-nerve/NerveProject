@@ -15,11 +15,6 @@ import ProjectSettingsLayout from "./layout";
 // workspace, not of the one the router store still names, which follows the route one commit late. The layout, the
 // router and the stores are real, over a fake nerve.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-
 const [acme, beta] = [workspaceOf("acme"), workspaceOf("beta")];
 
 let app: RootStore, host: HTMLDivElement, root: Root, address: string;

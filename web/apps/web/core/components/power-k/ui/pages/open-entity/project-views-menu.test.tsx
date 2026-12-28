@@ -23,7 +23,6 @@ import { PowerKOpenProjectViewsMenu } from "./project-views-menu";
 type Tab = Awaited<ReturnType<typeof viewsTab>>;
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Tab, select: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.tab.views }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.tab.permissions }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.tab.projects }));
