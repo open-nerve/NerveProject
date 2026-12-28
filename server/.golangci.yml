@@ -38,7 +38,12 @@ linters:
     - makezero
     # 在循环或闭包里把 context 一层套一层：越跑越慢，占的内存不还
     - fatcontext
+    # 一行太长：读的人要横着找，差异也看不出改了哪里
+    - lll
   settings:
+    lll:
+      line-length: 200
+      tab-width: 1
     gosec:
       excludes:
         - G115 # 整数换窄：生产代码里报 46 处，是每页的条数、角色与次数，都在领域里核过范围
@@ -72,9 +77,9 @@ linters:
   exclusions:
     rules:
       # 测试里：响应由测试服务器随测试一起关；httptest 的请求不带 context；断言与错误的比较写错了，测试自己就红；
-      # 把回调收到的 context 存下来，是为了比它是不是同一个
+      # 把回调收到的 context 存下来，是为了比它是不是同一个；一张表的一格写在一行里，长了也比折开好读
       - path: _test\.go$|internal/platform/httpserver/apitest/
-        linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext, gosec]
+        linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext, gosec, lll]
 
 formatters:
   enable:
