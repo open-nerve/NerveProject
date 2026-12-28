@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
@@ -7,10 +7,12 @@ import { useTranslation } from "@nerve/i18n";
 import { Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
+import { PageWithPanel } from "@/components/common/page-with-panel";
 import { ReadFailure } from "@/components/common/read-failure";
 import { PageHead } from "@/components/core/page-title";
 import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
+import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
 // lib
 import { problemCode } from "@/lib/api-error";
@@ -46,6 +48,9 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   const navigate = useNavigate();
   const { getProjectById } = useProject();
   const { isOpen, toggle } = usePlanningSidebar(chrome);
+  const { toggleNarrowPanel } = useAppTheme();
+  // what lies over this page on a narrow window goes with it
+  useEffect(() => () => toggleNarrowPanel(false), [toggleNarrowPanel]);
 
   const failed = reads.filter((read) => read.error !== undefined);
   // nerve has no such one: it said so, it deleted it since, or it gave one of another project
@@ -80,19 +85,17 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   return (
     <>
       <PageHead title={project ? `${project.name} - ${entity.name}` : undefined} />
-      <div className="flex h-full w-full">
-        {children}
-        {isOpen && (
-          <div
-            className={cn(
-              "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
-              shape.className
-            )}
-          >
-            {sidebar(toggle)}
-          </div>
+      <PageWithPanel
+        panel={isOpen && sidebar(toggle)}
+        label={entity.name}
+        close={toggle}
+        className={cn(
+          "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
+          shape.className
         )}
-      </div>
+      >
+        {children}
+      </PageWithPanel>
     </>
   );
 });

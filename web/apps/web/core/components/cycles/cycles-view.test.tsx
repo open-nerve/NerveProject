@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { draw, host, settle } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -118,12 +119,14 @@ beforeEach(async () => {
     rowOf(cycleOf(ops, "O1", { status: "upcoming", ...week("2026-11-16", "2026-11-22") })),
   ]);
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
-        <CyclesView workspaceSlug="acme" projectId={web.id} />
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
+          <CyclesView workspaceSlug="acme" projectId={web.id} />
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 });
 

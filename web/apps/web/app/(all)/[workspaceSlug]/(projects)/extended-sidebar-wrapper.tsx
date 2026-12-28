@@ -50,6 +50,8 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
     <div
       id={id}
       ref={extendedSidebarRef}
+      // hidden, it keeps nothing of the focus: the sidebar's toggle takes that (focusSidebarToggle)
+      inert={!isShown}
       className={cn(
         "shadow-sm absolute flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",
         // on a narrow window above the scrim, as the sidebar beside it is (_sidebar.tsx)

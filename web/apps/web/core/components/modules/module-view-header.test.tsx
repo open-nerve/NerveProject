@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -35,7 +35,10 @@ vi.mock("./module-list-item", () => ({
 vi.mock("./module-card-item", () => ({
   ModuleCardItem: (props: { moduleId: string }) => <p data-shown="card">{props.moduleId}</p>,
 }));
-vi.mock("./module-peek-overview", () => ({ ModulePeekOverview: () => null, usePeekModule: () => [null, () => null] }));
+vi.mock("./module-peek-overview", () => ({
+  ModulePeekOverview: ({ children }: { children: ReactNode }) => children,
+  usePeekModule: () => [null, () => null],
+}));
 
 const web = projectOf("WEB", "id-acme");
 // web's modules in nerve's order: by neither their names, their progress nor their manual order

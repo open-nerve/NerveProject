@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
@@ -66,7 +67,7 @@ vi.mock("@/components/modules/module-list-item", () => ({
   ModuleListItem: (props: { moduleId: string }) => <p data-shown="row">{props.moduleId}</p>,
 }));
 vi.mock("@/components/modules/module-peek-overview", () => ({
-  ModulePeekOverview: () => null,
+  ModulePeekOverview: ({ children }: { children: ReactNode }) => children,
   usePeekModule: () => [null, () => null],
 }));
 vi.mock("@/components/modules/modal", () => ({ CreateUpdateModuleModal: () => null }));
@@ -101,15 +102,17 @@ async function opened() {
   const [auth, cache] = [moduleOf(web, "Auth"), moduleOf(web, "Cache")];
   await loadFavorites(held.favorites.nerve, held.favorites.store, [favoriteOfTarget("module", cache.id, web.id)]);
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
-        <Routes>
-          <Route path=":workspaceSlug/projects/:projectId/modules" element={<RouteOf Component={routeOf(Layout)} />}>
-            <Route index element={<RouteOf Component={routeOf(Page)} />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
+          <Routes>
+            <Route path=":workspaceSlug/projects/:projectId/modules" element={<RouteOf Component={routeOf(Layout)} />}>
+              <Route index element={<RouteOf Component={routeOf(Page)} />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
   await settle();
   await held.modules.answer("modules", [moduleRowOf(auth), moduleRowOf(cache)]);

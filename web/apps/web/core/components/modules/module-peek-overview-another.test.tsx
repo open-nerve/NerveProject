@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { draw, host } from "@/lib/fake-dom";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { toasts } from "@/lib/fake-toast";
@@ -63,12 +64,14 @@ beforeEach(() => {
 /** The list of web's modules, previewing module. */
 async function previewing(module: Module) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules?peekModule=${module.id}`]}>
-        <ModulePeekOverview workspaceSlug="acme" projectId={web.id} />
-        <Peeker />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules?peekModule=${module.id}`]}>
+          <ModulePeekOverview workspaceSlug="acme" projectId={web.id} />
+          <Peeker />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 /** The list previews another module, in the same panel. */

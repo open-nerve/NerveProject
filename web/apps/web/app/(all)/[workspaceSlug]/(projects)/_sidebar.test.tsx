@@ -189,6 +189,7 @@ const onThePage = () =>
 const peek = () => host.querySelector("[data-peek]");
 /** The toggle that shows while the sidebar is closed. */
 const headersToggle = () => host.querySelector<HTMLElement>("main [data-sidebar-toggle]");
+const isInert = (element: Element) => element.closest("[inert]") !== null;
 const namingFolder = () => host.querySelector("#main-sidebar form input");
 const extendedSearch = () => host.querySelector<HTMLInputElement>('input[placeholder="search"]')!;
 /** Opens the top navigation's search, as a press on its field does. */
@@ -451,11 +452,9 @@ it.each([
   {
     from: "the sidebar",
     focused: () => button("aria_labels.projects_sidebar.project_navigation"),
-    to: headersToggle,
   },
-  { from: "the extended one's search", focused: extendedSearch, to: headersToggle },
-  { from: "the page under them", focused: onThePage, to: onThePage },
-])("closes on a narrow window at Escape in $from, the focus not lost with it", async ({ focused, to }) => {
+  { from: "the extended one's search", focused: extendedSearch },
+])("closes on a narrow window at Escape in $from, the focus not lost with it", async ({ focused }) => {
   await open(NARROW);
   await toggle();
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
@@ -466,9 +465,34 @@ it.each([
   await escape();
   await settle(1_000);
   expect(shown()).toEqual({ sidebar: false, extended: false });
-  expect(to()).not.toBeNull();
-  expect(document.activeElement).toBe(to());
+  expect(headersToggle()).not.toBeNull();
+  expect(document.activeElement).toBe(headersToggle());
 });
+
+it.each([
+  { over: "a narrow window", width: NARROW, covers: true },
+  { over: "a wide window", width: WIDE, covers: false },
+])(
+  "opened by its shortcut from the page, on $over, puts that out of reach and takes the focus from it: $covers",
+  async ({ width, covers }) => {
+    await open(width, { kept: "true" });
+    const outOfReach = () => [onThePage(), document.querySelector("#full-screen-portal")!].map(isInert);
+    await act(async () => onThePage().focus());
+    await toggle();
+    await settle(1_000);
+    expect(shown()).toMatchObject({ sidebar: true });
+    expect(outOfReach()).toEqual([covers, covers]);
+    // whose search and menus open over the sidebar
+    expect(isInert(topNavigation())).toBe(false);
+    expect(document.activeElement).toBe(
+      covers ? host.querySelector("#main-sidebar [data-sidebar-toggle]") : onThePage()
+    );
+    await toggle();
+    await settle(1_000);
+    expect(outOfReach()).toEqual([false, false]);
+    expect(document.activeElement).toBe(covers ? headersToggle() : onThePage());
+  }
+);
 
 it.each([
   { by: "a press on the scrim", close: pressScrim },
