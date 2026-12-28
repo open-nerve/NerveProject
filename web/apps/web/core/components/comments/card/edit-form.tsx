@@ -143,7 +143,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           id={comment.id}
           label={t("common.comment")}
           initialValue={commentHTML ?? ""}
-          onChange={(_json, comment_html) => {
+          onChange={(comment_html) => {
             input.change(comment_html);
             clearErrors("comment_html");
             setValue("comment_html", comment_html);

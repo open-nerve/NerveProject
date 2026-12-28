@@ -56,7 +56,7 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   const show = (next: Content, tells = true) => {
     content.current = next;
     redraw((count) => count + 1);
-    if (tells) latest.current.onChange?.({}, next.html);
+    if (tells) latest.current.onChange?.(next.html);
   };
   const enter = (html: string) => {
     const { html: before, past } = content.current;

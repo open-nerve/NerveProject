@@ -21,7 +21,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
 const noExtensionsDisabled: never[] = [];
-const onChange = vi.fn<(json: object, html: string) => void>();
+const onChange = vi.fn<(html: string) => void>();
 
 let root: Root | undefined;
 let editor: Editor | null = null;
@@ -573,7 +573,7 @@ const typeText = (text: string) =>
   });
 
 /** The HTML the host was last told. */
-const told = () => onChange.mock.lastCall?.[1];
+const told = () => onChange.mock.lastCall?.[0];
 
 // The editor writes the same document in other words: with its classes, a task as an item of a task list, what an image or
 // a callout leaves out, and a link that looks and opens as its own do.
@@ -701,7 +701,7 @@ it("tells the host about replaced content only when asked to, and clears to an e
   expect(editor!.getText()).toBe("quiet");
   expect(onChange).not.toHaveBeenCalled();
   await act(async () => ref.current!.setEditorValue("<p>told</p>", true));
-  expect(onChange.mock.calls.map(([, html]) => html)).toEqual(["<p>told</p>"]);
+  expect(onChange.mock.calls.map(([html]) => html)).toEqual(["<p>told</p>"]);
   await act(async () => ref.current!.clearEditor());
   expect(bare(editor!.getHTML())).toBe("<p></p>");
   expect(onChange).toHaveBeenCalledTimes(1);

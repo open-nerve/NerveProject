@@ -427,7 +427,7 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 
 编辑器（`@nerve/editor`）
 - 给编辑器的字符串就是存下的 HTML，由 `extensions/stored-html.ts` 一处读成文档：不再经 markdown-it 解释，`<pre>` 里的空白一字不动，其余地方含换行的空白按 HTML 折叠，编辑器自己存的连续空格保留；`caption`、`center`、`details`、`dt`、`nav`、`summary` 当块；段落里的图片由 schema 认；图片、链接、提及的字符串属性原样读。`tiptap-markdown` 只留给粘贴纯文本，由 `extensions/markdown-paste.ts` 自己读，不解释其中的 HTML 标签，尖括号按文字留下；首尾的空行去掉（贴进行内代码也一样），中间的换行照旧，嵌套列表里有子项的一行末尾不多出换行，贴进代码块的一字不动。
-- 不再给块补编号（`data-id`，2026-12-25 起）：`extensions/unique-id/`、`onChange` 的第三个参数、按网址 `#编号` 滚动都删除；存着的编号照样读，用户第一次改动之后就没了。打开、点进点出从不报改动。文档与打开时（或最近一次 `setEditorValue`、`clearEditor`）相同时，`onChange` 给那时的原文，所以打了又删、撤销都不算修改（`extensions/stored-html.ts` 的 `getDocumentHTML`）。
+- 不再给块补编号（`data-id`，2026-12-25 起）：`extensions/unique-id/`、`onChange` 的第三个参数、按网址 `#编号` 滚动都删除；2026-12-29 起第一个参数（整份文档的 JSON）也删了，`onChange` 只给 HTML；存着的编号照样读，用户第一次改动之后就没了。打开、点进点出从不报改动。文档与打开时（或最近一次 `setEditorValue`、`clearEditor`）相同时，`onChange` 给那时的原文，所以打了又删、撤销都不算修改（`extensions/stored-html.ts` 的 `getDocumentHTML`）。
 - 输入法组字期间，任何插件都不附加对内容的改动（`extensions/composition.ts`），行内代码两端的光标也不画；选中的内容先删掉再组字，在链接里组的字从一开始就在链接里。给表格补格子之类，等那张表里的下一次改动。
 - 表情字符就是文字，原样存、原样画，在链接、加粗、代码里也留在原处；只有打 `:rocket:` 与从菜单里选的是表情节点，与粘贴来的 `:rocket:` 同一段代码：都画成彩色的，留在所在的链接、加粗里，代码里的不动。`emoji-regex` 删除。
 - 还没有文件的图片，每张在文档里有自己的 id：读进来时没有就给一个，复制出来的另给一个。换上另一份文档时，传完的文件不带过去，它只有自己存着的那些。
