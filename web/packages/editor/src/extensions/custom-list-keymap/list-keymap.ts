@@ -4,20 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import { Extension, isiOS, isMacOS } from "@tiptap/core";
+import { Extension } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
 import { handleBackspace, handleDelete } from "@/extensions/custom-list-keymap/list-helpers";
+// helpers
+import { backspaceKeys, deleteKeys } from "@/helpers/delete-keys";
 
 export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
   Extension.create({
     name: "listKeymap",
 
     addKeyboardShortcuts() {
-      const onBackspace = () => handleBackspace(this.editor);
-      const onDelete = () => handleDelete(this.editor);
-      // every key that tiptap's own keymap has for the two, whose fallback deletes what it could not join
       return {
         Tab: () => {
           if (this.editor.isActive(CORE_EXTENSIONS.LIST_ITEM) || this.editor.isActive(CORE_EXTENSIONS.TASK_ITEM)) {
@@ -46,19 +45,8 @@ export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
           }
           return true;
         },
-        Backspace: onBackspace,
-        "Mod-Backspace": onBackspace,
-        "Shift-Backspace": onBackspace,
-        Delete: onDelete,
-        "Mod-Delete": onDelete,
-        ...((isMacOS() || isiOS()) && {
-          "Ctrl-h": onBackspace,
-          "Alt-Backspace": onBackspace,
-          "Ctrl-d": onDelete,
-          "Ctrl-Alt-Backspace": onDelete,
-          "Alt-Delete": onDelete,
-          "Alt-d": onDelete,
-        }),
+        ...backspaceKeys(() => handleBackspace(this.editor)),
+        ...deleteKeys(() => handleDelete(this.editor)),
       };
     },
   });

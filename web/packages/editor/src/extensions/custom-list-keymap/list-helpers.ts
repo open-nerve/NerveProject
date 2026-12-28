@@ -7,10 +7,12 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment } from "@tiptap/pm/model";
 import type { Node } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// helpers
+import { selectionAbove } from "@/helpers/delete-keys";
 
 const LISTS = new Set<string>([CORE_EXTENSIONS.BULLET_LIST, CORE_EXTENSIONS.ORDERED_LIST, CORE_EXTENSIONS.TASK_LIST]);
 const ITEMS = new Set<string>([CORE_EXTENSIONS.LIST_ITEM, CORE_EXTENSIONS.TASK_ITEM]);
@@ -46,18 +48,14 @@ const joinNextText = (tr: Transaction, end: number) => {
   return true;
 };
 
-/** Joins the text at the caret to the last one of the block that ends at `end`, or selects what is no text there. */
-const joinToTextAbove = ({ state, view }: Editor, end: number) => {
+/** Joins the text at the caret to the last one above `pos`, or selects what is no text there. */
+const joinToTextAbove = ({ state, view }: Editor, pos: number) => {
   const { tr } = state;
-  let above = tr.doc.resolve(end).nodeBefore;
-  while (above?.lastChild && !above.isTextblock && !above.type.spec.isolating) {
-    above = above.lastChild;
-    end--;
-  }
+  const above = selectionAbove(tr.doc, pos);
   if (!above) return false;
-  if (!above.isTextblock) tr.setSelection(NodeSelection.create(tr.doc, end - above.nodeSize));
-  else if (joinNextText(tr, end - 1)) tr.setSelection(TextSelection.create(tr.doc, end - 1));
-  view.dispatch(tr.scrollIntoView());
+  const { from } = above;
+  const joined = above instanceof TextSelection && joinNextText(tr, from);
+  view.dispatch(tr.setSelection(joined ? TextSelection.create(tr.doc, from) : above).scrollIntoView());
   return true;
 };
 

@@ -50,6 +50,14 @@ export const typeKey = (editor: Editor, key: string) => {
   if (editor.view.dom.dispatchEvent(event)) typeText(editor, key);
 };
 
+const DELETING = { Backspace: 8, Delete: 46, d: 68, h: 72 };
+
+/** A key that takes away, held with others or alone. False once the editor has dealt with it, true where the browser may. */
+export const press = ({ view }: Editor, key: keyof typeof DELETING, held: KeyboardEventInit = {}) =>
+  view.dom.dispatchEvent(
+    new KeyboardEvent("keydown", { key, keyCode: DELETING[key], bubbles: true, cancelable: true, ...held })
+  );
+
 /** Takes the bars out of the text: the caret goes where the only one was, or a selection between the two. */
 export const selectBars = (editor: Editor) => {
   const { doc, tr } = editor.state;

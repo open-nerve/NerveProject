@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEditor, destroyEditors, selectBars } from "../../editor-test-fixture";
+import { createEditor, destroyEditors, press, selectBars } from "../../editor-test-fixture";
 
 // What Backspace and Delete do at the two ends of a list's item. A document is written as its lines: "- a" is an item,
 // indented under the one it is in; "  b" after it, a second paragraph of that item; "c", a paragraph of no list. The bar
@@ -73,12 +73,6 @@ function read({ state: { doc, selection } }: Editor) {
   walk(doc, 0, 0);
   return lines;
 }
-
-const KEYS = { Backspace: 8, Delete: 46, d: 68 };
-const press = ({ view }: Editor, key: keyof typeof KEYS, held: KeyboardEventInit = {}) =>
-  view.dom.dispatchEvent(
-    new KeyboardEvent("keydown", { key, keyCode: KEYS[key], bubbles: true, cancelable: true, ...held })
-  );
 
 type Row = [what: string, before: string[], after: string[]];
 
@@ -312,7 +306,7 @@ it("Delete at the end of a cell's list does not reach into the next cell", async
 
 // The other keys that take away on a Mac, a word or a line or one letter, are ProseMirror's too at a text's end.
 describe("on a Mac", () => {
-  it.each<[key: keyof typeof KEYS, held: KeyboardEventInit, before: string[], after: string[]]>([
+  it.each<[key: Parameters<typeof press>[1], held: KeyboardEventInit, before: string[], after: string[]]>([
     ["Backspace", { shiftKey: true }, ["x", "- |a", "  - b"], ["x", "|a", "- b"]],
     ["Backspace", { altKey: true }, ["x", "- |a", "  - b"], ["x", "|a", "- b"]],
     ["Delete", { altKey: true }, ["- a|", "  - b", "    - c"], ["- a|b", "  - c"]],
