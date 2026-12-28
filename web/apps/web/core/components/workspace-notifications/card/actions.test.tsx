@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
+import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
 import type { Notification } from "@nerve/api-client";
-import { answer, cardOf, cards, changeState, listRead, noteOf, pageState, renderList } from "../fake-notification-list";
+import {
+  answer,
+  cardOf,
+  cards,
+  changeState,
+  listRead,
+  noteOf,
+  pageState,
+  renderList,
+  tab,
+} from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { isSeen, look, takesPointer, type Seen } from "@/lib/fake-look";
+import { host } from "@/lib/fake-dom";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
@@ -24,35 +34,9 @@ import { isSeen, look, takesPointer, type Seen } from "@/lib/fake-look";
 // session it was sent in. The store and HTTP are real; SWR is, with the test's cache. @nerve/i18n's text is its key,
 // then the values it was given.
 
-const fixture = vi.hoisted(() => ({
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// the card's custom snooze dialog reads the profile (DateDropdown); it is never opened here
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  signedIn("one");
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
-
-const nerve = () => fixture.tab.nerve;
+const nerve = () => tab.nerve;
 const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const one = noteOf("One", 1);
 const read = noteOf("Two", 2, { read_at: "2026-11-19T09:00:00Z" });
@@ -77,7 +61,7 @@ const success = (key: string) => ({ type: "success", title: "toast.success", mes
 
 /** The list at acme's address shows the notifications nerve gives in the view change makes, if any. */
 async function listed(notifications: Notification[], change?: Parameters<typeof changeState>[0]) {
-  await renderList(root, cache);
+  await renderList();
   if (change === undefined) return answer(await listRead(nerve(), 0), pageOf(notifications));
   await answer(await listRead(nerve(), 0), pageOf([]));
   await changeState(change);

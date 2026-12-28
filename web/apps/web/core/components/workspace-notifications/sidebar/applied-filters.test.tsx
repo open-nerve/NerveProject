@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationAppliedFilters } from "./applied-filters";
 import { changeHeadState, headState, renderHeadPart } from "./fake-header-menus";
+import { host } from "@/lib/fake-dom";
 
 // The senders the notifications page's all tab is filtered by (P4 spec 2.6, R10): a pill for each, in the order of the
 // type filter, a button named as removing it; and "clear all". Nothing while none is chosen, nor in the mentions tab,
@@ -13,20 +13,12 @@ import { changeHeadState, headState, renderHeadPart } from "./fake-header-menus"
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
-let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
 beforeEach(() => {
   submitted.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const render = () => renderHeadPart(root, <NotificationAppliedFilters />, submitted);
+const render = () => renderHeadPart(<NotificationAppliedFilters />, submitted);
 /** The buttons shown, each by its name (its aria-label, else its text). */
 const buttons = () =>
   [...host.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);

@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeHeadState,
   headState,
@@ -13,6 +11,7 @@ import {
   renderHeadPart,
 } from "./fake-header-menus";
 import { NotificationViewMenu } from "./view-menu";
+import { host } from "@/lib/fake-dom";
 
 // The view menu of the notifications page (P4 spec 2.5, 2.6, R16, R25, re-93 I3): a menu (PopoverMenu) whose button is
 // an icon and its name for a screen reader, with no button inside it; its items show the unread alone, the archived
@@ -21,21 +20,13 @@ import { NotificationViewMenu } from "./view-menu";
 // archived takes in the snoozed and it refuses both at once (M8 P5 spec §2.7), so the page never asks for both. Escape
 // closes it and gives the focus back to its button. In both tabs. @nerve/i18n's text is its key.
 
-let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   submitted.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const render = () => renderHeadPart(root, <NotificationViewMenu />, submitted);
+const render = () => renderHeadPart(<NotificationViewMenu />, submitted);
 const button = () => menuButton(host, "common.display");
 const UNREAD = "notification.options.show_unread";
 const ARCHIVED = "notification.options.show_archived";

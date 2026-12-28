@@ -7,6 +7,7 @@ import {
   WorkItemFilterStore,
   buildWorkItemFilterExpressionFromConditions,
 } from "@nerve/shared-state";
+import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TWorkItemFilterProperty, TWorkItemFilterExpression } from "@nerve/types";
 const A = "019a0000-0000-7000-8000-000000000001";
@@ -18,8 +19,12 @@ import {
   issueFieldForGroup,
   memberListQuery,
   projectListQuery,
+  toCycleFilters,
   toFilterExpression,
+  toMemberFilters,
+  toModuleFilters,
   toProjectFilters,
+  toWorkspaceFilters,
 } from "./issue-filters";
 it("translatesOneLevelAndWithoutCollapsingRepeatedDateConditions", () => {
   expect(
@@ -438,7 +443,6 @@ it("fix1 I3 converted project and member UUID filters match canonical issue rows
 });
 
 it("extracts member project conditions without admitting them to project filters", async () => {
-  const { toMemberFilters } = await import("./issue-filters");
   const expression = { and: [{ project_id__in: A.toUpperCase() }, { priority__in: "high" }] };
   expect(toMemberFilters(expression)).toEqual({ project_id: [A], priority: ["high"] });
   expect(toProjectFilters(expression)).toEqual({ priority: ["high"] });
@@ -451,7 +455,6 @@ it("extracts member project conditions without admitting them to project filters
 });
 
 it("member expression cleaning excludes project-only filters while keeping supported conditions", async () => {
-  const { toMemberFilters } = await import("./issue-filters");
   expect(
     toMemberFilters({
       and: [
@@ -500,5 +503,40 @@ it.each([
     priority: ["high"],
     order_by: "-created_at",
     sub_issue: true,
+  });
+});
+
+/** What each page sends of the filters it offers. The sub-work items' are applied on the page itself. */
+const SENT = {
+  issues: toProjectFilters,
+  cycle_issues: toCycleFilters,
+  module_issues: toModuleFilters,
+  archived_issues: toProjectFilters,
+  workspace_issues: toWorkspaceFilters,
+  profile_issues: toMemberFilters,
+} satisfies Record<string, (expression: TWorkItemFilterExpression) => ProjectIssueFilters>;
+it("says of every page that offers filters what it sends", () => {
+  expect([...Object.keys(SENT), "sub_work_items"].toSorted()).toEqual(
+    Object.keys(ISSUE_DISPLAY_FILTERS_BY_PAGE).toSorted()
+  );
+});
+/** A value the words take, with the operators their controls write. */
+const CHOSEN: Partial<Record<TWorkItemFilterProperty, string>> = {
+  priority: "high",
+  state_group: "started",
+  start_date: "2026-10-01",
+  target_date: "2026-10-01",
+};
+it.each(
+  Object.entries(SENT).flatMap(([page, sent]) =>
+    ISSUE_DISPLAY_FILTERS_BY_PAGE[page]!.filters.map((property) => ({ page, property, sent }))
+  )
+)("sends nerve the $property that $page offers a filter by", ({ property, sent }) => {
+  const value = CHOSEN[property] ?? A;
+  const other = property.endsWith("_date") ? "range" : "in";
+  const wire = other === "range" ? `${value}..2026-10-31` : value;
+  expect(sent({ and: [{ [`${property}__exact`]: value }] })).toEqual({ [property]: [value] });
+  expect(sent({ and: [{ [`${property}__${other}`]: other === "range" ? `${value},2026-10-31` : value }] })).toEqual({
+    [property]: [wire],
   });
 });

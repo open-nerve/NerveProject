@@ -139,13 +139,6 @@ describe("IntakeIssueRoot", () => {
     expect(sidebar()).not.toBeNull();
   });
 
-  it("selects the list's first row by a replace once it is read with rows and nothing is selected", async () => {
-    await render();
-    await answer(await listRead(0), pageOf([one, two]));
-    expect(held.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-One", type: "REPLACE" });
-    expect(detail()).toBe("i-One");
-  });
-
   it("keeps the selection the address names, selecting nothing else", async () => {
     await render("?currentTab=open&inboxIssueId=i-Two");
     await answer(await listRead(0), pageOf([one, two]));

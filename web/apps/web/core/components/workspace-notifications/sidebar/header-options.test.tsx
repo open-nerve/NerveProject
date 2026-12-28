@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -12,6 +11,7 @@ import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/
 import { changeHeadState, renderHeadPart } from "./fake-header-menus";
 import { NotificationHeaderOptions } from "./header-options";
 import { signedIn } from "@/lib/auth/fake-tab";
+import { host } from "@/lib/fake-dom";
 
 // The head's buttons of the notifications page (P4 spec 2.6, R7, R9): mark all read marks the unread ones the page's
 // filters select, its body made of them (markAllBody: the all tab's senders only, and only when some are chosen),
@@ -22,33 +22,18 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // (refresh.test.tsx renders the head over the list with SWR). @nerve/i18n's text is its key, then the values it was
 // given.
 
-const fixture = vi.hoisted(() => ({
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
+let tab: Awaited<ReturnType<typeof notificationTab>>;
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  signedIn("one");
-  fixture.tab = await notificationTab();
+  tab = await notificationTab();
   listResponse.current = { mutate: (answer: Promise<unknown>) => answer };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const nerve = () => fixture.tab.nerve;
-const render = () => renderHeadPart(root, <NotificationHeaderOptions />);
+const nerve = () => tab.nerve;
+const render = () => renderHeadPart(<NotificationHeaderOptions />, undefined, tab.app);
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 const markAll = () => button("notification.options.mark_all_as_read");
 const refresh = () => button("notification.options.refresh");

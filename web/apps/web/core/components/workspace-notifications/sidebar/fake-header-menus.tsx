@@ -5,14 +5,14 @@
 
 // The head of the notifications page's sidebar, its buttons, menus and applied filters, in their tests (P4 spec 2.5,
 // 2.6): rendered at acme's address under the page's state (read as it renders), inside a form, each opened and pressed
-// by the keys a browser gives a button. A test file uses fake timers (the menus' transitions) and stubs
-// Element.getAnimations, which jsdom lacks.
+// by the keys a browser gives a button. A test file uses fake timers (the menus' transitions).
 
 import { act } from "react";
 import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
+import type { RootStore } from "@/store/root.store";
 import { NotificationPageStateProvider, useNotificationPageState } from "../page-state";
 
 /** The page's state as the page last rendered it. */
@@ -24,30 +24,29 @@ function Read() {
 }
 
 /** Renders a part of the page's head at acme's notifications page, under the page's state, in a form whose submit is given. */
-export const renderHeadPart = (root: Root, part: ReactNode, submitted: () => void = () => {}) =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/notifications"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/notifications"
-            element={
-              <NotificationPageStateProvider>
-                <Read />
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    submitted();
-                  }}
-                >
-                  {part}
-                </form>
-              </NotificationPageStateProvider>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+export const renderHeadPart = (part: ReactNode, submitted: () => void = () => {}, app?: RootStore) =>
+  draw(
+    <MemoryRouter initialEntries={["/acme/notifications"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/notifications"
+          element={
+            <NotificationPageStateProvider>
+              <Read />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitted();
+                }}
+              >
+                {part}
+              </form>
+            </NotificationPageStateProvider>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 
 /** The page changes its state as does says, and renders what follows. */

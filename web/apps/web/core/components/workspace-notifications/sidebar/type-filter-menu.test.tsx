@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeHeadState,
   headState,
@@ -13,6 +11,7 @@ import {
   renderHeadPart,
 } from "./fake-header-menus";
 import { NotificationTypeFilterMenu } from "./type-filter-menu";
+import { host } from "@/lib/fake-dom";
 
 // The type filter of the notifications page's all tab (P4 spec 2.6, R10, R16, re-93 I3): a menu (PopoverMenu) whose
 // button is an icon and its name for a screen reader, with no button inside it (W7); its items each a button that says
@@ -21,21 +20,13 @@ import { NotificationTypeFilterMenu } from "./type-filter-menu";
 // it and gives the focus back to its button. Not there in the mentions tab, where nerve takes no type; the all tab's
 // choice stays. @nerve/i18n's text is its key.
 
-let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   submitted.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const render = () => renderHeadPart(root, <NotificationTypeFilterMenu />, submitted);
+const render = () => renderHeadPart(<NotificationTypeFilterMenu />, submitted);
 const button = () => menuButton(host, "notification.options.filters");
 const ASSIGNED = "notification.filter.assigned";
 const CREATED = "notification.filter.created";

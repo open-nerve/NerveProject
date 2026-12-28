@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cardOf, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
+import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
+import { answer, cardOf, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
 import { signedIn } from "@/lib/auth/fake-tab";
+import { host } from "@/lib/fake-dom";
 
 // The custom snooze dialog (P4 spec 2.7, R15), which a card's snooze menu opens and the card holds: named by its title;
 // a day, today at the earliest, and one of its half hours, today's after now alone, each said in the page's language,
@@ -23,38 +23,18 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // are real; SWR is, with the test's cache. @nerve/i18n's text is its key, then the values it was given; the page's
 // language is English.
 
-const fixture = vi.hoisted(() => ({
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
 vi.mock("@nerve/i18n", async () => {
   const { useTranslation } = await import("@/lib/fake-i18n-values");
   return { useTranslation: () => ({ ...useTranslation(), language: "en" }) };
 });
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-beforeEach(async () => {
+beforeEach(() => {
   // 20 November 2026, 15:10 in the browser's zone
-  vi.useFakeTimers({ now: new Date(2026, 10, 20, 15, 10) });
-  signedIn("one");
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  vi.setSystemTime(new Date(2026, 10, 20, 15, 10));
 });
 
-const nerve = () => fixture.tab.nerve;
+const nerve = () => tab.nerve;
 const settled = () => act(async () => vi.advanceTimersByTimeAsync(400));
 const one = noteOf("One", 1);
 /** One snoozed till 21 November, 09:00: the snoozed view lists it, and lists it still snoozed till another time. */
@@ -129,7 +109,7 @@ async function patched(): Promise<Call> {
  * the dialog.
  */
 async function opened(view: "default" | "snoozed" = "default") {
-  await renderList(root, cache);
+  await renderList();
   if (view === "default") await answer(await listRead(nerve(), 0), pageOf([one]));
   else {
     await answer(await listRead(nerve(), 0), pageOf([]));
@@ -245,7 +225,7 @@ describe("NotificationSnoozeModal", () => {
   });
 
   it("gives the focus to the next card once its snooze takes the card from the view, not back to where it was", async () => {
-    await renderList(root, cache, <button type="button">elsewhere</button>);
+    await renderList(<button type="button">elsewhere</button>);
     await answer(await listRead(nerve(), 0), pageOf([one, noteOf("Two", 2)]));
     // the focus was elsewhere before the dialog opened, where the dialog gives it back as it unmounts with its card
     await act(async () => buttonIn(host, "elsewhere")?.focus());

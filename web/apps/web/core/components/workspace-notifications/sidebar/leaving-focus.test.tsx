@@ -1,16 +1,25 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Notification, NotificationPage } from "@nerve/api-client";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cardOf, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
+import { acme, notificationRequests, pageOf } from "@/store/notification/fake-notifications";
+import {
+  answer,
+  cardOf,
+  cards,
+  changeState,
+  listRead,
+  noteOf,
+  renderList,
+  openAnother,
+  tab,
+} from "../fake-notification-list";
 import { press } from "./fake-header-menus";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { host } from "@/lib/fake-dom";
 
 // Where the focus goes as a card that holds it leaves the list (P4 spec 2.6, R16, R25): the card's own archive or
 // snooze, which the view no longer lists, or nerve's notification.not_found, gives it to the next card's main button,
@@ -20,35 +29,9 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // dialog's snooze is snooze-modal.test.tsx's. The store and HTTP are real; SWR is, with the test's cache. @nerve/i18n's
 // text is its key, then the values it was given.
 
-const fixture = vi.hoisted(() => ({
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// the card's custom snooze dialog reads the profile (DateDropdown); it is never opened here
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  signedIn("one");
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
-
-const nerve = () => fixture.tab.nerve;
+const nerve = () => tab.nerve;
 const NOW = "2026-11-20T12:00:00Z";
 const [one, two, three] = [noteOf("One", 1), noteOf("Two", 2), noteOf("Three", 3)];
 /** The card's main button, its first. */
@@ -82,7 +65,7 @@ async function changed(n: Notification, reply: Response) {
 
 /** The list at acme's address shows the page nerve gives in the view change makes, if any. */
 async function listed(page: NotificationPage, change?: Parameters<typeof changeState>[0]) {
-  await renderList(root, cache);
+  await renderList();
   if (change === undefined) return answer(await listRead(nerve(), 0), page);
   await answer(await listRead(nerve(), 0), pageOf([]));
   await changeState(change);
@@ -115,10 +98,7 @@ it("gives it to the list once no card is left: its empty state, or its Load more
   expect(region.tabIndex).toBe(-1);
   expect(region.textContent).toContain("workspace_empty_state.inbox_sidebar_all.title");
 
-  await act(async () => root.unmount());
-  root = createRoot(host);
-  cache = new Map();
-  fixture.tab = await notificationTab();
+  await openAnother();
   await listed(pageOf([two], "c-1"));
   await pressed(action("WEB-2 Two", "archive"));
   await changed(two, json(200, { ...two, archived_at: NOW }));
@@ -157,7 +137,7 @@ it("keeps it where it is as a read change leaves the card in its place (R8)", as
 });
 
 it("leaves it where it went once the card no longer held it as it left", async () => {
-  await renderList(root, cache, <button type="button">elsewhere</button>);
+  await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two, three]));
   await pressed(action("WEB-2 Two", "archive"));
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
@@ -176,7 +156,7 @@ it("knows the card holds it still when a blur's listener gives it back into the 
   archive.addEventListener("focusout", () => main("WEB-2 Two")?.focus(), { once: true });
   await act(async () => archive.blur());
   expect(document.activeElement).toBe(main("WEB-2 Two"));
-  const archiving = fixture.tab.store.update(acme, two.id, { archived: true });
+  const archiving = tab.store.update(acme, two.id, { archived: true });
   await changed(two, json(200, { ...two, archived_at: NOW }));
   await archiving;
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
@@ -258,7 +238,7 @@ it("gives it back to the snooze menu's button once nerve refuses its preset chos
 });
 
 it("leaves it where it went meanwhile, the pressed control having lost it to nothing", async () => {
-  await renderList(root, cache, <button type="button">elsewhere</button>);
+  await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two, three]));
   const archive = action("WEB-2 Two", "archive");
   await pressed(archive);
@@ -271,7 +251,7 @@ it("leaves it where it went meanwhile, the pressed control having lost it to not
 });
 
 it("leaves it where it went meanwhile as the pressed control, having lost it to nothing, is enabled again in its card", async () => {
-  await renderList(root, cache, <button type="button">elsewhere</button>);
+  await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two]));
   const mark = action("WEB-1 One", "mark_read");
   await pressed(mark);
@@ -306,14 +286,14 @@ function watchesMade() {
 }
 
 it("ends the watch of a card's control once the card leaves, the focus gone elsewhere before (re-review m1)", async () => {
-  await renderList(root, cache, <button type="button">elsewhere</button>);
+  await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two]));
   const watches = watchesMade();
   const archive = action("WEB-1 One", "archive");
   await act(async () => archive.focus());
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
   await act(async () => elsewhere.focus());
-  const archiving = fixture.tab.store.update(acme, one.id, { archived: true });
+  const archiving = tab.store.update(acme, one.id, { archived: true });
   await changed(one, json(200, { ...one, archived_at: NOW }));
   await archiving;
   expect(cards(host)).toEqual(["WEB-2 Two"]);
@@ -325,7 +305,7 @@ it("ends the watch of a card's control once the card leaves, the focus gone else
 it("keeps it where it is as another card leaves the list", async () => {
   await listed(pageOf([one, two, three]));
   await act(async () => main("WEB-1 One")?.focus());
-  const archiving = fixture.tab.store.update(acme, two.id, { archived: true });
+  const archiving = tab.store.update(acme, two.id, { archived: true });
   await changed(two, json(200, { ...two, archived_at: NOW }));
   await archiving;
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);

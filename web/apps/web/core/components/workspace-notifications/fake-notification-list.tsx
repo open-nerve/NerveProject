@@ -3,23 +3,23 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// The notifications page's list in the tests of the list and of its cards (P4 spec 2.5, 2.6): at acme's address,
-// under the page's state (read as it renders), with the test's SWR cache, its fetches made into the notification store
-// of a tab of notificationTab against a fake nerve, which the test answers. A test file mocks the store hooks with
-// that tab's, and the session with a signed-in one.
+// The notifications page's list in the tests of the list and of its cards (P4 spec 2.5, 2.6): at acme's address, under
+// the page's state (read as it renders), its fetches made into the stores of a tab of notificationTab against a fake
+// nerve, which the test answers. A test that imports this file starts at noon of 20 November 2026 with such a tab and an
+// empty SWR cache.
 
 import { act } from "react";
 import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import type { Notification, NotificationPage } from "@nerve/api-client";
 import type { Call, FakeNerve } from "@/lib/auth/fake-nerve";
 import { GuardedPage } from "@/components/common/fake-held-input";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, notificationOf, notificationRequests } from "@/store/notification/fake-notifications";
+import { draw, takeDown } from "@/lib/fake-dom";
+import { acme, notificationOf, notificationRequests, notificationTab } from "@/store/notification/fake-notifications";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationList } from "./sidebar/list";
 
@@ -40,31 +40,49 @@ const listPage = (head?: ReactNode) => (
   </NotificationPageStateProvider>
 );
 
-/** Renders listPage at acme's address, with the SWR cache given, under the guard that asks before input is lost. */
-export const renderGuardedList = (root: Root, cache: Map<string, unknown>, head: ReactNode) =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <GuardedPage at={`/${acme.slug}/notifications`} path="/:workspaceSlug/notifications">
-          {listPage(head)}
-        </GuardedPage>
-      </SWRConfig>
-    )
+vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
+
+/** The tab the list is in, and its SWR cache, which holds what was read as the list is drawn again. */
+export let tab: Awaited<ReturnType<typeof notificationTab>>;
+let cache: Map<string, unknown>;
+beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
+  tab = await notificationTab();
+  cache = new Map();
+});
+afterEach(async () => {
+  await takeDown();
+  tab.app.dispose();
+});
+
+const drawList = (page: ReactNode) =>
+  draw(<SWRConfig value={{ provider: () => cache as never }}>{page}</SWRConfig>, tab.app);
+
+/** Draws listPage at acme's address, under the guard that asks before input is lost. */
+export const renderGuardedList = (head: ReactNode) =>
+  drawList(
+    <GuardedPage at={`/${acme.slug}/notifications`} path="/:workspaceSlug/notifications">
+      {listPage(head)}
+    </GuardedPage>
   );
 
-/** Renders listPage at acme's address, with the SWR cache given. */
-export const renderList = (root: Root, cache: Map<string, unknown>, head?: ReactNode) =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/notifications`]}>
-          <Routes>
-            <Route path="/:workspaceSlug/notifications" element={listPage(head)} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+/** Draws listPage at acme's address. */
+export const renderList = (head?: ReactNode) =>
+  drawList(
+    <MemoryRouter initialEntries={[`/${acme.slug}/notifications`]}>
+      <Routes>
+        <Route path="/:workspaceSlug/notifications" element={listPage(head)} />
+      </Routes>
+    </MemoryRouter>
   );
+
+/** The user closes the page, and opens another: its stores and its cache are new. */
+export async function openAnother() {
+  await draw(null);
+  tab.app.dispose();
+  tab = await notificationTab();
+  cache = new Map();
+}
 
 /** The page changes its state as does says, and renders what follows. */
 export const changeState = (does: (state: ReturnType<typeof useNotificationPageState>) => void) =>

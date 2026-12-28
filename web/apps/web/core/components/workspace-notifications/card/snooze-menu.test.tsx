@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
+import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
 import type { Notification } from "@nerve/api-client";
-import { answer, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
+import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { host } from "@/lib/fake-dom";
 
 // A card's snooze menu (P4 spec 2.6, R15, R16): a menu (CustomMenu) the keyboard opens from its button, moves in by
 // the arrows and chooses in by Enter, Escape closing it and giving the focus back to its button. Its presets snooze
@@ -19,35 +18,9 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // opens the dialog of a time of one's own (snooze-modal.test.tsx). The store and HTTP are real; SWR is, with the
 // test's cache.
 
-const fixture = vi.hoisted(() => ({
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// the card's custom snooze dialog reads the profile (DateDropdown); it is never opened here
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  signedIn("one");
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
-
-const nerve = () => fixture.tab.nerve;
+const nerve = () => tab.nerve;
 const one = noteOf("One", 1);
 const snoozed = noteOf("Later", 3, { snoozed_till: "2026-11-21T08:30:00Z" });
 const menuButton = (issue: string) =>
@@ -73,7 +46,7 @@ async function patched(n: Notification): Promise<Call> {
 
 describe("NotificationSnoozeMenu", () => {
   it("opens by its button's keys, its items the presets, moves by the arrows, and gives the focus back on Escape", async () => {
-    await renderList(root, cache);
+    await renderList();
     await answer(await listRead(nerve(), 0), pageOf([one]));
     await press(menuButton("WEB-1 One"), "Enter");
     expect(items().map((item) => item.textContent)).toEqual([...PRESETS, "notification.snooze.custom"]);
@@ -86,7 +59,7 @@ describe("NotificationSnoozeMenu", () => {
   });
 
   it("snoozes it for the preset chosen by Enter, from the moment it is chosen, saying so; it leaves the view", async () => {
-    await renderList(root, cache);
+    await renderList();
     await answer(await listRead(nerve(), 0), pageOf([one]));
     await press(menuButton("WEB-1 One"), "Enter");
     await press(menu()!, "ArrowDown");
@@ -101,7 +74,7 @@ describe("NotificationSnoozeMenu", () => {
   });
 
   it("first ends a snoozed one's snooze, sending snoozed_till null (T1), saying so; it leaves the snoozed view", async () => {
-    await renderList(root, cache);
+    await renderList();
     await answer(await listRead(nerve(), 0), pageOf([]));
     await changeState((state) => state.toggleSnoozed());
     await answer(await listRead(nerve(), 1), pageOf([snoozed]));
