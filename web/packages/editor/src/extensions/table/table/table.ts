@@ -25,6 +25,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { backspaceKeys, caretOf, deleteKeys, selectionBeside } from "@/helpers/delete-keys";
 // local imports
 import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
+import { ClickBesidePlugin } from "../plugins/click-beside";
 import { TableDragStatePlugin } from "../plugins/drag-state";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
@@ -234,6 +235,7 @@ export const Table = Node.create<TableOptions>({
       TableEditingPlugin(this.editor, {
         allowTableNodeSelection: this.options.allowTableNodeSelection,
       }),
+      ClickBesidePlugin(),
       TableDragStatePlugin,
       TableInsertPlugin(this.editor),
       TableColumnDragHandlePlugin(this.editor),
