@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual } from "lodash-es";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
@@ -17,6 +16,7 @@ import { useViews } from "@/hooks/store/use-views";
 import { useFollowedChange } from "@/hooks/use-followed-change";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 // lib
+import { changedFields } from "@/lib/changed-fields";
 import { NEW_VIEW_CONTENT, WORKSPACE_VIEW_CONTENT, type ViewContent } from "@/lib/views/view-content";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
@@ -49,13 +49,7 @@ function creation({ name, description, logo_props }: ViewFormValues, content: Vi
  * A change as nerve takes it (ViewUpdate, each field given replacing the view's): the fields changed since the form
  * opened, nothing else, so never the view's filters nor its display, which its page changes (R28).
  */
-function changes(initial: ViewFormValues, values: ViewFormValues): ViewUpdate {
-  return {
-    ...(values.name === initial.name ? {} : { name: values.name }),
-    ...(values.description === initial.description ? {} : { description: values.description }),
-    ...(isEqual(values.logo_props, initial.logo_props) ? {} : { logo_props: values.logo_props }),
-  };
-}
+const changes = (initial: ViewFormValues, values: ViewFormValues): ViewUpdate => changedFields(initial, values);
 
 type Props = {
   isOpen: boolean;

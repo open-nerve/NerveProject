@@ -45,7 +45,7 @@ export interface IProjectDetailsForm {
 export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IProjectDetailsForm) {
   const { project, workspaceSlug } = props;
   const { t, language } = useTranslation();
-  const { form, draft, editable, submit } = useProjectDetailsForm(project, workspaceSlug);
+  const { form, draft, editable, unchanged, submit } = useProjectDetailsForm(project, workspaceSlug);
   const {
     watch,
     control,
@@ -301,7 +301,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
               size="lg"
               type="submit"
               loading={isSubmitting}
-              disabled={disabled || draft.busy || !draft.canSubmit()}
+              disabled={disabled || unchanged || draft.busy || !draft.canSubmit()}
             >
               {isSubmitting ? t("updating") : t("common.update_project")}
             </Button>

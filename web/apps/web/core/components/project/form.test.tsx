@@ -4,7 +4,7 @@ import { act } from "react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { button, click } from "@/lib/fake-dom";
+import { button, click, type } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -73,6 +73,27 @@ it("the admin selects an upload, then one existing form PATCH binds it with unsa
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_image_asset_id");
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_builtin_id");
   expect(tab.puts).toHaveLength(1);
+});
+
+it("sends the fields changed since it opened alone, so that another admin's change of another stays", async () => {
+  await render();
+  expect(button("common.update_project").disabled).toBe(true);
+  await tab.name("Mine");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
+  // saved, it starts anew from nerve's answer: the name is no change of the next
+  expect(button("common.update_project").disabled).toBe(true);
+  toasts.length = 0;
+  await type(document.querySelector<HTMLTextAreaElement>("#description"), "What it is for");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes()[1]?.body).toEqual({ description: "What it is for" });
+  // a field put back is none either
+  await tab.name("Theirs");
+  expect(button("common.update_project").disabled).toBe(false);
+  await tab.name("Mine");
+  expect(button("common.update_project").disabled).toBe(true);
 });
 
 it.each(["preset", "clear"])(
@@ -237,9 +258,10 @@ it("cancelling a replacement drops its prior unbound asset while preserving the 
   await tab.select();
   await click("cancel");
   await tab.closed();
+  await tab.name("Another name");
   await click("common.update_project");
   await saved();
-  expect(tab.writes()[0]?.body).not.toHaveProperty("cover_image_asset_id");
+  expect(tab.writes()[0]?.body).toEqual({ name: "Another name" });
   expect(card()?.querySelector('img[src="/static/old-cover.png"]')).not.toBeNull();
 });
 
