@@ -46,7 +46,7 @@ async function opened(role: WorkspaceRole, answered: boolean) {
   await tab.open();
   if (answered) await answerViews(tab);
 }
-const DEFAULT_MENU = ["open_in_new_tab", "copy_link"];
+const DEFAULT_MENU = ["common.actions.open_in_new_tab", "common.actions.copy_link"];
 
 it.each([
   ["its admin", 20],
@@ -72,9 +72,19 @@ it.each([
 );
 
 it.each([
-  ["its member, of a view of his", 15, "First", ["edit", "open_in_new_tab", "copy_link", "delete"]],
-  ["its member, of another's view", 15, "Second", ["open_in_new_tab", "copy_link"]],
-  ["its admin, of another's view", 20, "Second", ["open_in_new_tab", "copy_link", "delete"]],
+  [
+    "its member, of a view of his",
+    15,
+    "First",
+    ["common.actions.edit", "common.actions.open_in_new_tab", "common.actions.copy_link", "common.actions.delete"],
+  ],
+  ["its member, of another's view", 15, "Second", ["common.actions.open_in_new_tab", "common.actions.copy_link"]],
+  [
+    "its admin, of another's view",
+    20,
+    "Second",
+    ["common.actions.open_in_new_tab", "common.actions.copy_link", "common.actions.delete"],
+  ],
 ] as const)(
   "offers %s, by the row's menu named by the view and by a right-click, what nerve lets him do with it",
   async (_, role, name, items) => {

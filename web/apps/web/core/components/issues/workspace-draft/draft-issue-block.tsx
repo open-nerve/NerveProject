@@ -9,14 +9,13 @@ import type { Draft } from "@nerve/api-client";
 import { draftInput } from "@/lib/draft-input";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
-import { SquareStackIcon } from "lucide-react";
-import { CopyOutline, DeleteOutline, EditOutline } from "@makeplane/propel/icons";
 // nerve utils
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 
-import type { TContextMenuItem } from "@nerve/ui";
 import { ContextMenu, Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
+// components
+import { useMenuItems } from "@/components/common/menu-commands";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
@@ -51,39 +50,16 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   // derived values
   const issue = getIssueById(issueId, workspaceSlug);
   const projectIdentifier = (issue && issue.project_id && getProjectIdentifierById(issue.project_id)) || undefined;
+  const MENU_ITEMS = useMenuItems({
+    edit: issue && (() => setDialog({ kind: "edit", draft: issue, offersPublish: false })),
+    "make-a-copy": () => setDialog({ kind: "copy" }),
+    "move-to-issues": issue && (() => setDialog({ kind: "edit", draft: issue, offersPublish: true })),
+    delete: () => setDeleteIssueModal(true),
+  });
   if (!issue) return null;
 
   const copyPayload = { ...issue.payload, name: copyName(issue.payload.name ?? "", t) };
   const name = issue.payload.name || t("workspace_draft_issues.untitled");
-
-  const MENU_ITEMS: TContextMenuItem[] = [
-    {
-      key: "edit",
-      title: t("edit"),
-      icon: EditOutline,
-      action: () => setDialog({ kind: "edit", draft: issue, offersPublish: false }),
-    },
-    {
-      key: "make-a-copy",
-      title: t("make_a_copy"),
-      icon: CopyOutline,
-      action: () => setDialog({ kind: "copy" }),
-    },
-    {
-      key: "move-to-issues",
-      title: t("move_to_project"),
-      icon: SquareStackIcon,
-      action: () => setDialog({ kind: "edit", draft: issue, offersPublish: true }),
-    },
-    {
-      key: "delete",
-      title: t("delete"),
-      icon: DeleteOutline,
-      action: () => {
-        setDeleteIssueModal(true);
-      },
-    },
-  ];
 
   return (
     <>

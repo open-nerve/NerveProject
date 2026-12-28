@@ -18,13 +18,14 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
 // components
+import { useMenuItems } from "@/components/common/menu-commands";
 import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
 import { copyOf } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
-import { useLinkCommands, useMenuItems } from "./menu-commands";
+import { useLinkCommands, type MenuCommands } from "./menu-commands";
 
 type TWorkItemDetailQuickActionProps = IQuickActionProps & {
   toggleEditIssueModal?: (value: boolean) => void;
@@ -70,7 +71,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
   const { openInNewTab } = useLinkCommands(issue, workspaceSlug, projectIdentifier);
-  const items = useMenuItems<"detail">({
+  const items = useMenuItems<MenuCommands["detail"]>({
     "make-a-copy":
       isEditingAllowed &&
       (() => {

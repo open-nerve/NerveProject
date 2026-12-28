@@ -103,7 +103,7 @@ const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) 
 };
 /** The deletion's dialog of Bugs, opened by its menu and confirmed: nerve has the deletion. */
 const deleting = async (nerve: FakeNerve, bugs: View) => {
-  await choose(bugs.id, "delete");
+  await choose(bugs.id, "common.actions.delete");
   await press("delete");
   expect(nerve.to(viewRequests.at(bugs)).map(({ method }) => method)).toEqual(["DELETE"]);
 };
@@ -116,7 +116,7 @@ it.each([
   "deletes the view from $page, closing and saying so once nerve has, though its row has gone first; then $after",
   async ({ page }) => {
     const { nerve, bugs, mine, list } = await at(page);
-    await choose(bugs.id, "delete");
+    await choose(bugs.id, "common.actions.delete");
     expect(title()).toBe("project_views.delete_view.title");
     expect(dialog()?.textContent).toContain("project_views.delete_view.content");
     await press("delete");
@@ -201,7 +201,7 @@ it.each([
 
 it("opens the page's dialog that changes the view from its row's Edit, its name the view's; the row shows nerve's answer", async () => {
   const { nerve, mine } = await at("views");
-  await choose(mine.id, "edit");
+  await choose(mine.id, "common.actions.edit");
   expect([title(), dialog()?.querySelector<HTMLInputElement>('[name="name"]')?.value]).toEqual([
     "view.update.label",
     "Mine",

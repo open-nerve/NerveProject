@@ -47,7 +47,7 @@ export function ProjectMenuItems(props: Props) {
   return (
     <>
       <Item icon={LinkOutline} onClick={onCopyLink}>
-        {t("copy_link")}
+        {t("common.actions.copy_link")}
       </Item>
       {isAuthorized && (
         <Item icon={ArchiveOutline} onClick={() => goTo(`/${workspaceSlug}/projects/${projectId}/archives/issues`)}>

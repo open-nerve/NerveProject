@@ -707,6 +707,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
+- **一样东西的命令菜单**（行或卡片上的按钮，连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
@@ -725,7 +726,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 一种布局 | `EIssueLayoutTypes` | `ISSUE_LAYOUT_MAP`（名字、小屏给不给）；`core/lib/issue-list/display-words.ts`（怎么分组）；`issue-layouts` 的 `issue-list-layout.tsx`（根组件）、`layout-icon.tsx`、`issue-layout-HOC.tsx`（等的时候画什么）、`quick-add/form/root.tsx` |
 | 一个显示属性 | `IIssueDisplayProperties` | `DISPLAY_PROPERTY_TITLES`、`SPREADSHEET_PROPERTY_DETAILS`（列的次序、标题与排序）；`issue-layouts/properties/row-properties.tsx`（行与卡片上的控件）、`spreadsheet/spreadsheet-columns.tsx`（表格的格子） |
 | 一个筛选词 | nerve 的接口（`make gen`） | 是筛选的写进 `core/lib/issue-list/filter-words.ts`（怎么核值、怎么判一个工作项合不合）与 `components/work-item-filters/filter-configs.tsx`（筛选栏的控件）；不是筛选的写进 `issue-membership.ts` 的 `OTHER_WORDS` |
-| 一条行命令 | `quick-action-dropdowns/menu-commands.ts` 的 `MenuCommands`（哪几份菜单有它） | 同一文件的 `COMMANDS`（字与图标）；有它的每份菜单里写上什么时候给、做什么，次序就是写的次序 |
+| 一条行命令 | `quick-action-dropdowns/menu-commands.ts` 的 `MenuCommands`（哪几份菜单有它） | `components/common/menu-commands.ts` 的 `COMMANDS`（字与图标，迭代、模块、视图与草稿的菜单也从这里取）；有它的每份菜单里写上什么时候给、做什么，次序就是写的次序 |
 
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
 - **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。

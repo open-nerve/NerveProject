@@ -357,7 +357,7 @@ it("goes to the project's views once nerve deletes the view from the header's qu
   await act(async () => menu?.click());
   await settle();
   const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
-    (node) => node.querySelector("h5")?.textContent === "delete"
+    (node) => node.querySelector("h5")?.textContent === "common.actions.delete"
   );
   await act(async () => item?.click());
   await settle();

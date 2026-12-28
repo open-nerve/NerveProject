@@ -163,7 +163,7 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   );
   await settle();
   const copy = [...document.querySelectorAll<HTMLElement>("button")].find(
-    (item) => item.textContent === "make_a_copy" && !row.contains(item)
+    (item) => item.textContent === "common.actions.make_a_copy" && !row.contains(item)
   );
   await act(async () => copy!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");

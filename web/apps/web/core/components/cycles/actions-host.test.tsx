@@ -138,7 +138,7 @@ it.each([
   async ({ page, stays }) => {
     const { sprint, project } = await at(page, upcoming);
     const before = address();
-    await choose(sprint.id, "delete");
+    await choose(sprint.id, "common.actions.delete");
     expect(title()).toBe("project_cycles.delete.title");
     expect(dialog()?.textContent).toContain("project_cycles.delete.body Sprint");
     expect(positive()).toEqual([]);
@@ -158,7 +158,7 @@ it.each([
   { what: "archive", page: "cycles", fields: ended, item: "archive", sent: "archive" },
 ] as const)("lets nothing close the dialog while its $what is out", async ({ page, fields, item, sent }) => {
   const { sprint } = await at(page, fields);
-  await choose(sprint.id, item);
+  await choose(sprint.id, `common.actions.${item}`);
   await press(item);
   expect(held.cycles[sent]).toHaveBeenCalledOnce();
   await escape();
@@ -184,7 +184,7 @@ it.each([
   },
 ] as const)("keeps the dialog when nerve refuses its $what, saying why, never success", async (refused) => {
   const { sprint, project } = await at("cycles/<id>", refused.fields);
-  await choose(sprint.id, refused.item);
+  await choose(sprint.id, `common.actions.${refused.item}`);
   await press(refused.item);
   await held.cycles.refuse(refused.error);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: refused.why }]);
@@ -202,7 +202,7 @@ it.each(["cycles?peekCycle=c-WEB-Retro", "cycles/<id>"])(
   "archives an ended cycle from %s, closing, saying so and going to the list once nerve has",
   async (page) => {
     const { sprint, project } = await at(page, ended);
-    await choose(sprint.id, "archive");
+    await choose(sprint.id, "common.actions.archive");
     expect(title()).toBe("project_cycles.archive.title Sprint");
     expect(dialog()?.textContent).toContain("project_cycles.archive.body");
     expect(positive()).toEqual([]);
@@ -222,7 +222,7 @@ it.each(["archives/cycles?peekCycle=<id>", "cycles/<id>"])(
   "restores an archived cycle from %s, saying so once nerve has, and goes to the archive (its preview closed)",
   async (page) => {
     const { sprint, project } = await at(page, { ...ended, archived_at: ARCHIVED });
-    await choose(sprint.id, "restore");
+    await choose(sprint.id, "common.actions.restore");
     expect(held.cycles.unarchive.mock.calls).toEqual([[sprint.id]]);
     expect(toasts).toEqual([]);
     await held.cycles.answer();
@@ -235,14 +235,14 @@ it.each(["archives/cycles?peekCycle=<id>", "cycles/<id>"])(
 
 it("restores the cycle once while its restore is out, though asked again by its button's menu and its right-click menu", async () => {
   const { sprint, project } = await at("archives/cycles", { ...ended, archived_at: ARCHIVED });
-  await choose(sprint.id, "restore");
+  await choose(sprint.id, "common.actions.restore");
   // asked again while nerve has not answered: by the button's menu, then by the row's right-click menu
-  await choose(sprint.id, "restore");
+  await choose(sprint.id, "common.actions.restore");
   await act(async () => row(sprint.id)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
   await settle();
   const again = [
     ...(row(sprint.id)?.querySelectorAll<HTMLButtonElement>('[data-context-menu="true"] [role="menuitem"]') ?? []),
-  ].find((item) => item.querySelector("h5")?.textContent === "restore");
+  ].find((item) => item.querySelector("h5")?.textContent === "common.actions.restore");
   await act(async () => again?.click());
   await settle();
   expect(held.cycles.unarchive.mock.calls).toEqual([[sprint.id]]);
@@ -253,15 +253,15 @@ it("restores the cycle once while its restore is out, though asked again by its 
 
 it("restores the cycle again once nerve has refused its restore", async () => {
   const { sprint } = await at("archives/cycles", { ...ended, archived_at: ARCHIVED });
-  await choose(sprint.id, "restore");
+  await choose(sprint.id, "common.actions.restore");
   await held.cycles.refuse(refusal(409, "planning.cycles_disabled"));
-  await choose(sprint.id, "restore");
+  await choose(sprint.id, "common.actions.restore");
   expect(held.cycles.unarchive.mock.calls).toEqual([[sprint.id], [sprint.id]]);
 });
 
 it("says nerve's refusal of a restore, never success, and stays", async () => {
   const { sprint, project } = await at("cycles/<id>", { ...ended, archived_at: ARCHIVED });
-  await choose(sprint.id, "restore");
+  await choose(sprint.id, "common.actions.restore");
   await held.cycles.refuse(refusal(409, "planning.cycles_disabled"));
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycles_disabled" }]);
   expect(address()).toBe(`${project}/cycles/${sprint.id}`);
@@ -269,21 +269,29 @@ it("says nerve's refusal of a restore, never success, and stays", async () => {
 
 it("disables the cycle's restore in its button's menu and its right-click menu while it is out, and gives it back once nerve has refused it", async () => {
   const { sprint } = await at("archives/cycles", { ...ended, archived_at: ARCHIVED });
-  await choose(sprint.id, "restore");
-  expect(itemOf(await openRightClickMenu(sprint.id), "restore")?.disabled).toBe(true);
+  await choose(sprint.id, "common.actions.restore");
+  expect(itemOf(await openRightClickMenu(sprint.id), "common.actions.restore")?.disabled).toBe(true);
   await escape();
-  expect(offered(await openMenu(sprint.id))).toEqual(["open_in_new_tab", "copy_link", "restore (disabled)"]);
+  expect(offered(await openMenu(sprint.id))).toEqual([
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.restore (disabled)",
+  ]);
   await escape();
   await held.cycles.refuse(refusal(409, "planning.cycles_disabled"));
-  expect(itemOf(await openRightClickMenu(sprint.id), "restore")?.disabled).toBe(false);
+  expect(itemOf(await openRightClickMenu(sprint.id), "common.actions.restore")?.disabled).toBe(false);
   await escape();
-  expect(offered(await openMenu(sprint.id))).toEqual(["open_in_new_tab", "copy_link", "restore"]);
+  expect(offered(await openMenu(sprint.id))).toEqual([
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.restore",
+  ]);
 });
 
 it("sends the cycle's restore once though its right-click menu and its button's menu both ask in one turn, neither yet showing it out", async () => {
   const { sprint } = await at("archives/cycles", { ...ended, archived_at: ARCHIVED });
-  const byRightClick = itemOf(await openRightClickMenu(sprint.id), "restore");
-  const byButton = itemOf(await openMenu(sprint.id), "restore");
+  const byRightClick = itemOf(await openRightClickMenu(sprint.id), "common.actions.restore");
+  const byButton = itemOf(await openMenu(sprint.id), "common.actions.restore");
   expect([byRightClick?.isConnected, byRightClick?.disabled, byButton?.isConnected, byButton?.disabled]).toEqual([
     true,
     false,
@@ -325,7 +333,7 @@ it.each(lateSettlings)(
   "follows nothing of a $change $settles once a Back has left its page",
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { sprint } = await at("cycles/<id>", fields);
-    await choose(sprint.id, item);
+    await choose(sprint.id, `common.actions.${item}`);
     if (confirm) await press(item);
     expect(held.cycles[sent]).toHaveBeenCalledOnce();
     await leave();
@@ -340,7 +348,7 @@ it.each(lateSettlings)(
   "follows nothing of a $change $settles after another tab moved this one to another account",
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { sprint, project } = await at("cycles/<id>", fields);
-    await choose(sprint.id, item);
+    await choose(sprint.id, `common.actions.${item}`);
     if (confirm) await press(item);
     expect(held.cycles[sent]).toHaveBeenCalledOnce();
     switchAccount();

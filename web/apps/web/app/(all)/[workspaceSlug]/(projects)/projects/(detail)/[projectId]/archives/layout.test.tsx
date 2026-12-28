@@ -321,7 +321,7 @@ it.each([
   "a restore of a project's archived $kind, answered once the caller has gone to another project's, says nothing and leaves him there",
   async ({ kind, path, restored }) => {
     await openBoth(kind);
-    await choose("restore");
+    await choose("common.actions.restore");
     await until(() => tab.nerve.to(path).length === 1, "the restore");
     expect(await go(-1)).toBe(`/ws/projects/B/archives/${kind}`);
     await act(async () => tab.nerve.to(path)[0]!.answer(json(200, restored())));

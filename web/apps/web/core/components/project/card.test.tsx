@@ -59,8 +59,8 @@ async function offeredTo(workspaceRole: WorkspaceRole, projectRole: ProjectRole 
   // the link to its settings (an icon alone), as the card renders it, if it does
   const settingsLink = new RegExp(`<a [^>]*href="/${acme.slug}/settings/projects/${web.id}"[^>]*>`).exec(card)?.[0];
   const inCard = {
-    restore: />restore</.test(card),
-    delete: card.includes('aria-label="delete"'),
+    restore: />common\.actions\.restore</.test(card),
+    delete: card.includes('aria-label="common.actions.delete"'),
     settings: settingsLink !== undefined,
     settingsName: settingsLink && /aria-label="([^"]*)"/.exec(settingsLink)?.[1],
     joined: />project_dialogs\.joined</.test(card),

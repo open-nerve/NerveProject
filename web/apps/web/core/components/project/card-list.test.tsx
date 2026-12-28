@@ -119,7 +119,7 @@ it("opens the one dialog of the project whose card asks for it, then of the next
 it("keeps the dialog that restores a project until nerve has, then says so, the project's card gone from the archives", async () => {
   const [old, older] = archived as [Project, Project];
   await show(true);
-  await press(card(older), "restore");
+  await press(card(older), "common.actions.restore");
   expect(dialogs()[0]?.textContent).toContain(`project_dialogs.restore.title ${older.name}`);
   await press(dialogs()[0], "restore");
   const change = await sent();
@@ -134,7 +134,7 @@ it("keeps the dialog that restores a project until nerve has, then says so, the 
 it("asks for the name of the project whose card deletes it", async () => {
   const [old] = archived as [Project, Project];
   await show(true);
-  await press(card(old), "delete");
+  await press(card(old), "common.actions.delete");
   expect(dialogs().map((dialog) => dialog.textContent)).toEqual([
     expect.stringContaining(`project_dialogs.type_project_name ${old.name}`),
   ]);

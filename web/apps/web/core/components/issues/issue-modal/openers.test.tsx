@@ -356,7 +356,7 @@ const STORED = {
 
 it("a draft's row opens it for the draft, which its submit saves", async () => {
   const draft = await draftRow();
-  await press("edit");
+  await press("common.actions.edit");
   expect(await opened()).toEqual({ ...STORED, buttons: ["[update]"], main: "update" });
   await name("Again");
   const save = await sent();
@@ -384,7 +384,7 @@ it("a draft's row opens it to publish the draft too, which its button saves and 
 
 it("a draft's row opens it for a copy of the draft, with all it holds, in its project", async () => {
   const draft = await draftRow();
-  await press("make_a_copy");
+  await press("common.actions.make_a_copy");
   expect(await opened()).toEqual({ ...STORED, ...NEW_DRAFT });
   const create = await sent();
   expect([create.path, create.body]).toEqual([
