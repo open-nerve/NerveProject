@@ -176,20 +176,24 @@ export function useCreateCommand({
 
       if (!inSession()) throw new SessionChangedError();
       if (!response) throw new Error("Missing confirmed work item");
-      if (lost.length) {
-        const { places, total } = imagePlaces(input.payload.description_html ?? "", lost);
-        const named = new Intl.ListFormat(language).format(places.map(String));
-        setToast({
-          type: TOAST_TYPE.WARNING,
-          title: t("common.warning"),
-          message: t("content_files.draft.saved_without_images", { count: places.length, places: named, total }),
-        });
-        return { sent: true, response };
-      }
+      const { places, total } = imagePlaces(input.payload.description_html ?? "", lost);
+      const said = places.length
+        ? {
+            type: TOAST_TYPE.WARNING as const,
+            title: t("common.warning"),
+            message: t("content_files.copy.saved_without_images", {
+              count: places.length,
+              places: new Intl.ListFormat(language).format(places.map(String)),
+              total,
+            }),
+          }
+        : {
+            type: TOAST_TYPE.SUCCESS as const,
+            title: t("success"),
+            message: is_draft_issue ? t("draft_created") : t("issue_created_successfully"),
+          };
       setToast({
-        type: TOAST_TYPE.SUCCESS,
-        title: t("success"),
-        message: is_draft_issue ? t("draft_created") : t("issue_created_successfully"),
+        ...said,
         actionItems: !is_draft_issue && response?.project_id && (
           <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={response.id} />
         ),
