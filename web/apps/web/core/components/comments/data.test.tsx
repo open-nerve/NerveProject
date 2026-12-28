@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,18 +21,8 @@ import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
 }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => binding.tab!.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: binding.tab!.app.memberRoot.workspace, getUserDetails: () => undefined }),
-}));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => binding.tab!.app.user,
-  useUserPermissions: () => binding.tab!.app.user.permission,
 }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 const finished = vi.fn();
@@ -79,11 +68,10 @@ afterEach(async () => {
 });
 const render = (id = "x", edit = false) =>
   draw(
-    <StoreContext.Provider value={binding.tab!.app}>
-      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId={id}>
-        <Host id={id} edit={edit} />
-      </IssueDetailHost>
-    </StoreContext.Provider>
+    <IssueDetailHost workspaceSlug="ws" projectId="A" issueId={id}>
+      <Host id={id} edit={edit} />
+    </IssueDetailHost>,
+    binding.tab!.app
   );
 const fill = (value: string) =>
   act(async () => {
@@ -186,7 +174,7 @@ it("the activity view exposes a comment read refusal and retries only the collec
       />
     );
   }
-  await draw(<ActivityPanel />);
+  await draw(<ActivityPanel />, binding.tab!.app);
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/comments").length === 2, "comment read retry"));
@@ -212,13 +200,12 @@ it("renders the native comment with nullable edited time and the member-director
     );
   }
   await draw(
-    <StoreContext.Provider value={binding.tab!.app}>
-      <MemoryRouter>
-        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-          <Card />
-        </IssueDetailHost>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Card />
+      </IssueDetailHost>
+    </MemoryRouter>,
+    binding.tab!.app
   );
   expect(host.textContent).toContain("common.deactivated_user");
   expect(host.textContent).not.toContain("edited");

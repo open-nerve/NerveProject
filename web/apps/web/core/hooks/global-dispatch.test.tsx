@@ -14,7 +14,6 @@ import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { usePageDisplay } from "@/components/issues/use-page-display";
 import { FilterDisplayProperties } from "@/components/issues/issue-layouts/filters/header/display-filters/display-properties";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -42,7 +41,7 @@ afterEach(async () => {
 
 const LIST: [string, string] = ["GET", "/api/v0/workspaces/ws/issues"];
 const ASSIGNED = workspacePageId("ws", "assigned");
-const render = (children: ReactNode) => draw(<StoreContext.Provider value={tab.app}>{children}</StoreContext.Provider>);
+const render = (children: ReactNode) => draw(children, tab.app);
 /** The route's page's hooks, as a layout of the page calls them, their values the test's. */
 async function onPage<T>(use: () => T): Promise<() => T> {
   let value!: T;

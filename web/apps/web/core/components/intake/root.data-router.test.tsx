@@ -55,10 +55,6 @@ vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p data-empty-state>{props.title}</p>,
 }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("./content", () => ({
   IntakeContentRoot: (props: ComponentProps<typeof IntakeContentRoot>) => {
     held.leave = props.selection.leave;
@@ -156,7 +152,8 @@ async function render(dataStrategy: DataStrategyFunction | undefined, more = "")
   await draw(
     <SWRConfig value={{ provider: () => cache as never }}>
       <RouterProvider router={made} />
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 }
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));

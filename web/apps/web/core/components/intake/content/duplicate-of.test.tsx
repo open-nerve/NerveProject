@@ -20,11 +20,6 @@ import { IntakeDuplicateOf } from "./duplicate-of";
 // are real; nerve is a fake that answers each request as a test says.
 
 const fixture = vi.hoisted(() => ({ fetches: [] as unknown[] }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/lib/use-session-swr", async (original) => {
   const real = await original<typeof import("@/lib/use-session-swr")>();
   return {
@@ -72,7 +67,8 @@ async function shown(duplicateToId: string | null) {
           />
         </Routes>
       </MemoryRouter>
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 }
 const requests = () => tab.nerve.calls.map((call) => [call.method, call.path]);
@@ -136,7 +132,7 @@ it("takes the row away once a later read of the work item duplicated is refused,
   await settled();
   expect(link()?.textContent).toBe("WEB-12 · Original");
   // drawn again later, as another selection's: it reads the work item again
-  await draw(<></>);
+  await draw(<></>, tab.app);
   await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
   await shown("i-t");
   await settled();

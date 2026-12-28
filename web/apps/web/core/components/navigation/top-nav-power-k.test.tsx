@@ -13,6 +13,7 @@ import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { TopNavPowerK } from "./top-nav-power-k";
+import { StoreContext } from "@/hooks/store/store-context";
 
 const ui = vi.hoisted(() => ({
   params: { workspaceSlug: "ws", projectId: "A" },
@@ -20,10 +21,6 @@ const ui = vi.hoisted(() => ({
   /** What the box gives the list of the commands. */
   list: undefined as { context: TPowerKContext } | undefined,
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => tab.app.powerK }));
 // The unrelated command categories are not part of this search-host contract.
 vi.mock("@/components/power-k/ui/pages/default", () => ({
   PowerKModalDefaultPage: (props: NonNullable<typeof ui.list>) => {
@@ -87,7 +84,8 @@ beforeEach(async () => {
   await draw(
     <SWRConfig value={config}>
       <TopNavPowerK />
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 });
 afterEach(async () => {
@@ -205,12 +203,14 @@ it.each(["Escape", "a command picked with the arrow keys"])(
     const palette = (isOpen: boolean) =>
       act(async () => {
         root.render(
-          <SWRConfig value={config}>
-            <TopNavPowerK />
-            <ModalCore isOpen={isOpen} handleClose={() => {}}>
-              <input aria-label="palette" />
-            </ModalCore>
-          </SWRConfig>
+          <StoreContext.Provider value={tab.app}>
+            <SWRConfig value={config}>
+              <TopNavPowerK />
+              <ModalCore isOpen={isOpen} handleClose={() => {}}>
+                <input aria-label="palette" />
+              </ModalCore>
+            </SWRConfig>
+          </StoreContext.Provider>
         );
         await vi.advanceTimersByTimeAsync(50);
       });

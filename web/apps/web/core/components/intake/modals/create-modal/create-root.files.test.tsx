@@ -7,7 +7,6 @@ import type { IntakeIssueCreate } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -26,8 +25,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => () => undefined,
 }));
-vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => binding.app!.issue.intake }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => binding.app!.workspaceRoot }));
 const ws = workspaceOf("ws");
 const project = projectOf("A", ws.id);
 let nerve: FakeNerve;
@@ -71,14 +68,13 @@ async function pasteImage() {
 
 it("the unopened intake form keeps a pasted image out and sends no file request of any kind", async () => {
   await draw(
-    <StoreContext.Provider value={app}>
-      <IntakeIssueCreateRoot
-        workspaceSlug={ws.slug}
-        projectId={project.id}
-        handleModalClose={() => undefined}
-        onSubmittingChange={() => {}}
-      />
-    </StoreContext.Provider>
+    <IntakeIssueCreateRoot
+      workspaceSlug={ws.slug}
+      projectId={project.id}
+      handleModalClose={() => undefined}
+      onSubmittingChange={() => {}}
+    />,
+    app
   );
   await act(async () => until(() => !!editor(), "description editor"));
   const title = host.querySelector<HTMLInputElement>("input[name=name]")!;

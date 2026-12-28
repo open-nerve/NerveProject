@@ -12,18 +12,12 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
-import { StoreContext } from "@/hooks/store/store-context";
 import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
@@ -58,13 +52,12 @@ beforeEach(async () => {
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-          <Host />
-        </IssueDetailHost>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Host />
+      </IssueDetailHost>
+    </SWRConfig>,
+    tab.app
   );
 });
 afterEach(async () => {

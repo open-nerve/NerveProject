@@ -11,10 +11,7 @@ import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { usePowerKCreationCommands } from "./creation-commands";
-vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
+import { StoreContext } from "@/hooks/store/store-context";
 vi.mock("@/hooks/store/use-instance", () => ({
   useInstance: () => ({ config: { workspace_creation_enabled: true } }),
 }));
@@ -48,7 +45,11 @@ it.each([
     });
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace, other]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, other, [project]);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     expect(tab.app.router.workspaceSlug).toBe("ws");
     const context = ctx("other"),
       item = command("create_work_item");
@@ -76,7 +77,11 @@ it.each([
     const project = projectOf("OTHER", other.id, { member_role: pr, guest_view_all_features: guestViewAll });
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace, other]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, other, [project]);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     const context: TPowerKContext = { ...ctx("other"), params: { workspaceSlug: "other", projectId: project.id } };
     expect(command("create_cycle").isVisible(context)).toBe(allowed);
     expect(command("create_cycle").isEnabled(context)).toBe(allowed);
@@ -93,7 +98,11 @@ it.each([
     const project = projectOf("OTHER", other.id, { member_role: pr, cycle_view: false });
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace, other]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, other, [project]);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     const context: TPowerKContext = { ...ctx("other"), params: { workspaceSlug: "other", projectId: project.id } };
     expect(command("create_cycle").isVisible(context)).toBe(false);
     expect(command("create_cycle").isEnabled(context)).toBe(false);
@@ -113,7 +122,11 @@ it.each([
     const project = projectOf("OTHER", other.id, { member_role: pr, guest_view_all_features: guestViewAll });
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace, other]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, other, [project]);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     const context: TPowerKContext = { ...ctx("other"), params: { workspaceSlug: "other", projectId: project.id } };
     expect(command("create_module").isVisible(context)).toBe(allowed);
     expect(command("create_module").isEnabled(context)).toBe(allowed);
@@ -130,7 +143,11 @@ it.each([
     const project = projectOf("OTHER", other.id, { member_role: pr, module_view: false });
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace, other]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, other, [project]);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     const context: TPowerKContext = { ...ctx("other"), params: { workspaceSlug: "other", projectId: project.id } };
     expect(command("create_module").isVisible(context)).toBe(false);
     expect(command("create_module").isEnabled(context)).toBe(false);
@@ -145,7 +162,11 @@ it.each([null, "2026-10-31T00:00:00Z"])(
     const list = archived_at ? loadArchivedProjects : loadProjects;
     await list(tab.nerve, tab.app.projectRoot.project, tab.workspace, [project]);
     expect(tab.app.projectRoot.project.getProjectById("A")?.archived_at).toBe(archived_at);
-    renderToStaticMarkup(<Consumer />);
+    renderToStaticMarkup(
+      <StoreContext.Provider value={tab.app}>
+        <Consumer />
+      </StoreContext.Provider>
+    );
     const context: TPowerKContext = { ...ctx("ws"), params: { workspaceSlug: "ws", projectId: "A" } };
     const made = ["create_cycle", "create_module", "create_view"] as const;
     const offered = made.map((id) => [command(id).isVisible(context), command(id).isEnabled(context)]);
@@ -175,14 +196,22 @@ it.each([null, "2026-10-31T00:00:00Z"])(
   }
 );
 it("an unknown route never opens a form using the router store's previous projects", () => {
-  renderToStaticMarkup(<Consumer />);
+  renderToStaticMarkup(
+    <StoreContext.Provider value={tab.app}>
+      <Consumer />
+    </StoreContext.Provider>
+  );
   const item = command("create_work_item");
   expect(item.isVisible(ctx("missing"))).toBe(false);
   if (item.type === "action") void item.action(ctx("missing"));
   expect(tab.app.commandPalette.isCreateIssueModalOpen).toBe(false);
 });
 it("lists the creation commands in the palette's order", () => {
-  renderToStaticMarkup(<Consumer />);
+  renderToStaticMarkup(
+    <StoreContext.Provider value={tab.app}>
+      <Consumer />
+    </StoreContext.Provider>
+  );
   expect(commands.map(({ id }) => id)).toEqual([
     "create_work_item",
     "create_view",

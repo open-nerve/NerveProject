@@ -16,8 +16,6 @@ import Page from "./page";
 // permissions are the session's own, as nerve lists acme and its projects to u-me; the intake is a stand-in. @nerve/i18n's text is its key, then the values it was given.
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/components/intake", () => ({ IntakeIssueRoot: () => <p data-intake /> }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
@@ -45,7 +43,8 @@ const show = () =>
   draw(
     <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
       <Intake params={{ workspaceSlug: "acme", projectId: "p-web" }} />
-    </MemoryRouter>
+    </MemoryRouter>,
+    tab.app
   );
 const disabledPage = () => host.querySelector('img[src*="/disabled-feature/intake-"]')?.parentElement ?? null;
 const enable = () => disabledPage()?.querySelector("button");

@@ -25,8 +25,6 @@ const ui = vi.hoisted(() => ({
 }));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => ui.kind }));
 vi.mock("../group-columns", async (original) => ({
   ...(await original<typeof import("../group-columns")>()),
@@ -142,7 +140,7 @@ const Harness = observer(function Harness({
   );
 });
 const render = async (first: string[], second: string[] = [], showKey = true, view = "assigned") =>
-  draw(<Harness first={first} second={second} showKey={showKey} view={view} />);
+  draw(<Harness first={first} second={second} showKey={showKey} view={view} />, tab.app);
 const widths = (container: ParentNode = host) =>
   [...container.querySelectorAll<HTMLElement>('[style*="min-width"]')].map((node) =>
     Number.parseFloat(node.style.minWidth)
@@ -224,7 +222,8 @@ it("independent layouts retain separate widths when the other owner unmounts", a
       <div data-owner="new">
         <Harness first={["nine"]} />
       </div>
-    </>
+    </>,
+    tab.app
   );
   expect(widths(host.querySelector('[data-owner="old"]')!)).toEqual([49]);
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
@@ -234,7 +233,8 @@ it("independent layouts retain separate widths when the other owner unmounts", a
       <div data-owner="new">
         <Harness first={["nine"]} />
       </div>
-    </>
+    </>,
+    tab.app
   );
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
 });
@@ -273,7 +273,10 @@ it.each([
   expect(widths()).toEqual([35]);
 });
 it("does not invent an identifier when its project directory is absent", async () => {
-  await draw(<IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />);
+  await draw(
+    <IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />,
+    tab.app
+  );
   expect(host.textContent).toBe("");
   expect(tab.nerve.calls).toHaveLength(0);
 });
@@ -281,14 +284,16 @@ it("registers rows again under StrictMode without stale cleanup affecting the ac
   await draw(
     <StrictMode>
       <Harness first={["nine", "hundred"]} />
-    </StrictMode>
+    </StrictMode>,
+    tab.app
   );
   expect(widths()).toEqual([49, 49]);
   signedIn("next");
   await draw(
     <StrictMode>
       <Harness first={["nine"]} />
-    </StrictMode>
+    </StrictMode>,
+    tab.app
   );
   expect(widths()).toEqual([35]);
 });

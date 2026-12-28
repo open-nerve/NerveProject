@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -45,16 +44,15 @@ it.each([
     "the caller's settings"
   );
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={["/acme/browse/WEB-1"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/browse/:workItem"
-            element={<ProjectWorkItemDetailsHeader workspaceSlug={acme.slug} issueId="one" projectId={web.id} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/acme/browse/WEB-1"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/browse/:workItem"
+          element={<ProjectWorkItemDetailsHeader workspaceSlug={acme.slug} issueId="one" projectId={web.id} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
   expect(host.querySelector(`a[href="/acme/projects/${web.id}/issues"]`) !== null).toBe(tabs);
 });

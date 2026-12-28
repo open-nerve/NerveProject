@@ -12,7 +12,6 @@ import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { TIssueOperations } from "./use-issue-operations";
 import { useIssueOperations } from "./use-issue-operations";
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 
 const MA = "m-alpha";
 const MB = "m-beta";
@@ -42,7 +41,7 @@ afterEach(async () => {
 
 it("adds and removes modules in the work item's turn", async () => {
   const { nerve } = tab;
-  await draw(<Host />);
+  await draw(<Host />, tab.app);
   const first = track(operations!.update("ws", "A", "x", { modules: { add: [MB] } }));
   await act(async () => until(() => nerve.calls.length === 1, "the first change"));
   expect(nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/issues/x" });

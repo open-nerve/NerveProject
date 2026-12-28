@@ -9,7 +9,6 @@ import { draw, host } from "@/lib/fake-dom";
 import { useLeaveSession } from "@/components/common/leave-guard";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { UnansweredChanges } from "@/store/issue/unanswered-changes";
 import WorkspaceLayout from "./[workspaceSlug]/layout";
 import AppLayout from "./layout";
@@ -57,12 +56,7 @@ beforeEach(() => {
   );
 });
 const session = () => ({ issue: { unanswered: new UnansweredChanges() } });
-const renderIn = (stores: ReturnType<typeof session>) =>
-  draw(
-    <StoreContext.Provider value={stores as never}>
-      <RouterProvider router={router} />
-    </StoreContext.Provider>
-  );
+const renderIn = (stores: ReturnType<typeof session>) => draw(<RouterProvider router={router} />, stores as never);
 const shown = () => [...host.querySelectorAll("p")].map((one) => one.textContent);
 
 it("mounts the frame, the dialogs and the page of a workspace afresh as the user goes to another, not within one", async () => {

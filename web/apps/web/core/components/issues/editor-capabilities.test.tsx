@@ -10,7 +10,6 @@ import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { contentAssetTab } from "@/store/asset/fake-assets";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
@@ -19,13 +18,8 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDescriptionEditor } from "./issue-modal/components/description-editor";
 import type { IssueFormValues } from "./issue-modal/types";
 
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
@@ -99,13 +93,12 @@ afterEach(async () => {
 });
 async function render(kind: HostKind) {
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-          <Host kind={kind} />
-        </IssueDetailHost>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Host kind={kind} />
+      </IssueDetailHost>
+    </SWRConfig>,
+    tab.app
   );
   expect(host.querySelector("[data-editor]")).not.toBeNull();
   return rendered!;

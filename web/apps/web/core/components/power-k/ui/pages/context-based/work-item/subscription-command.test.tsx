@@ -28,10 +28,6 @@ import { signedIn } from "@/lib/auth/fake-tab";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
-vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let commands: TPowerKCommandConfig[];
@@ -48,7 +44,7 @@ function RouteView({ workItem }: { workItem: string }) {
     </route.Provider>
   );
 }
-const render = (workItem = "A-1") => draw(<RouteView workItem={workItem} />);
+const render = (workItem = "A-1") => draw(<RouteView workItem={workItem} />, tab.app);
 const command = () => commands.find((item) => item.id === "subscribe_work_item")!;
 const run = (item: TPowerKCommandConfig) =>
   act(async () => {

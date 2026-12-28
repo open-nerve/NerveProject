@@ -12,9 +12,6 @@ import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { SubIssuesListItemProperties } from "./issue-detail-widgets/sub-issues/issues-list/properties";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
@@ -81,7 +78,7 @@ const inputs = [
 ];
 describe.each(["row", "child"] as const)("%s", (kind) => {
   it.each(inputs)("submits $input as one atomic range instead of an invalid intermediate date", async (one) => {
-    await draw(<Host kind={kind} />);
+    await draw(<Host kind={kind} />, tab.app);
     await one.give();
     await act(async () => until(() => tab.nerve.calls.length === 1, "range PATCH"));
     expect(tab.nerve.calls[0]!.body).toEqual(one.sends);
@@ -95,7 +92,7 @@ describe.each(["row", "child"] as const)("%s", (kind) => {
   it.each(["2026-10-01", "2026-10-10", "2026-10-20"])(
     "sends nothing for one day pressed, %s, and shows the work item's days once left",
     async (day) => {
-      await draw(<Host kind={kind} />);
+      await draw(<Host kind={kind} />, tab.app);
       const days = datesButton(LABEL).textContent;
       await pickDays(datesButton(LABEL), day);
       expect(datesButton(LABEL).textContent).not.toBe(days);
@@ -107,7 +104,7 @@ describe.each(["row", "child"] as const)("%s", (kind) => {
   );
 
   it("sends nothing for the range the work item has, picked again", async () => {
-    await draw(<Host kind={kind} />);
+    await draw(<Host kind={kind} />, tab.app);
     await pickDays(datesButton(LABEL), "2026-10-01", "2026-10-10");
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(tab.nerve.calls).toEqual([]);

@@ -15,8 +15,6 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { PeekOverviewProperties } from "./peek-overview/properties";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // The properties' controls have their own tests; here each is absent, its row's label alone drawn.
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
@@ -65,7 +63,7 @@ const detailIn = (status: IntakeStatus | null): IssueDetail => ({
 /** Holds x as nerve answered it, then draws view. */
 async function show(answer: Issue | IssueDetail, view: ReactNode) {
   tab.app.issue.issues.acceptRead(answer, tab.app.issue.captureRead());
-  await draw(view);
+  await draw(view, tab.app);
 }
 /** The labels of the properties' rows, in order. */
 const labels = () => [...host.querySelectorAll("span")].map((label) => label.textContent);

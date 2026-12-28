@@ -8,7 +8,6 @@ import { dragBy, gripIn } from "@/lib/fake-drag";
 import { ExtendedProjectSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -48,29 +47,28 @@ beforeEach(async () => {
     if (call.method === "PATCH") call.answer(json(200, preferencesOf(call.body as { sort_order: number })));
   };
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={["/acme/drafts"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug"
-            element={
-              <>
-                <Address />
-                <nav aria-label="the sidebar">
-                  <SidebarProjectsList />
-                </nav>
-                <nav aria-label="the extended sidebar">
-                  <ExtendedProjectSidebar />
-                </nav>
-              </>
-            }
-          >
-            <Route path="projects/:projectId/issues" />
-            <Route path="*" />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/acme/drafts"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug"
+          element={
+            <>
+              <Address />
+              <nav aria-label="the sidebar">
+                <SidebarProjectsList />
+              </nav>
+              <nav aria-label="the extended sidebar">
+                <ExtendedProjectSidebar />
+              </nav>
+            </>
+          }
+        >
+          <Route path="projects/:projectId/issues" />
+          <Route path="*" />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 });
 afterEach(async () => {

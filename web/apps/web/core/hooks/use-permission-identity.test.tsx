@@ -13,7 +13,6 @@ import { usePermissionIdentity } from "./use-permission-identity";
 // one, and in the workspace itself for a member's alone. The stores and what nerve answers them are real.
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 let names: string[];
 const Page = observer(function Page() {
   names = [
@@ -46,7 +45,7 @@ it("names the permission anew as what it covers changes, and not as anything els
     return names.map((name, at) => name !== before[at]);
   };
   await list([own, peer]);
-  await draw(<Page />);
+  await draw(<Page />, state.tab!.app);
 
   expect(await renamed(() => list([{ ...own, name: "Renamed" }, peer]))).toEqual([false, false, false]);
   expect(await renamed(() => list([own]))).toEqual([false, true, false]);

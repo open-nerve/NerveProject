@@ -16,16 +16,13 @@ import { IssueActivityCommentRoot } from "./activity-comment-root";
 import { useWorkItemCommentOperations } from "./helper";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({ getLabelById: () => undefined }) }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
     getUserDetails: (id: string) =>
       id === "u-actor" ? userOf("Actor") : id === "named-like-system" ? userOf("Nerve") : undefined,
   }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => binding.tab!.app.user }));
 vi.mock("@/components/comments/card/root", () => ({ CommentCard: () => <div data-comment /> }));
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -44,7 +41,7 @@ async function loaded(row: IssueActivity) {
   sent.call.answer(json(200, { data: [row], next_cursor: null }));
   await sent.promise;
 }
-const render = (item: React.ReactNode) => draw(<MemoryRouter>{item}</MemoryRouter>);
+const render = (item: React.ReactNode) => draw(<MemoryRouter>{item}</MemoryRouter>, binding.tab!.app);
 for (const action of ["created", "archive", "restore"] as const) {
   it.each([
     { actor: "u-actor", name: "Actor", href: "/ws/profile/u-actor" },

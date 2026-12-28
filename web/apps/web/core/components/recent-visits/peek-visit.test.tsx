@@ -19,11 +19,6 @@ import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 // session's stores real over a fake nerve; its view a stand-in that shows what the read gave. Once the peek shows the
 // work item, nerve has been asked to read it and nothing else: no POST /api/v0/me/recent-visits.
 
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 vi.mock("@/components/issues/peek-overview/view", () => ({
@@ -50,7 +45,8 @@ it("records no visit as the peek shows a work item: nerve is asked to read it, n
   await draw(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <IssuePeekOverview hostScope="test-route" />
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
   await act(async () => until(() => host.textContent?.includes("Peeked") === true, "the peek's work item"));
   await act(async () => vi.advanceTimersByTimeAsync(1_000));

@@ -19,7 +19,6 @@ import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper"
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import StoreWrapper from "@/layouts/wrappers/store-wrapper";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -128,33 +127,32 @@ async function open(
     "the caller's settings"
   );
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/:workspaceSlug" element={<App />}>
-            <Route element={<SettingsLayout />}>
-              <Route
-                path="settings"
-                element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
-              />
-            </Route>
-            <Route element={<WorkspaceLayout />}>
-              <Route index element={null} />
-              <Route
-                path="*"
-                element={
-                  <>
-                    <HeaderWithSidebarToggle header="Drafts" />
-                    <button type="button">On the page</button>
-                    <Peek />
-                  </>
-                }
-              />
-            </Route>
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/:workspaceSlug" element={<App />}>
+          <Route element={<SettingsLayout />}>
+            <Route
+              path="settings"
+              element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
+            />
           </Route>
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+          <Route element={<WorkspaceLayout />}>
+            <Route index element={null} />
+            <Route
+              path="*"
+              element={
+                <>
+                  <HeaderWithSidebarToggle header="Drafts" />
+                  <button type="button">On the page</button>
+                  <Peek />
+                </>
+              }
+            />
+          </Route>
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
 const resize = (width: number, height?: number) => act(async () => size(width, height));

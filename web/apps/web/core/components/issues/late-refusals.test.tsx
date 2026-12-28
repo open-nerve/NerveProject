@@ -15,7 +15,6 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueCommentOf, issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
@@ -253,24 +252,23 @@ afterEach(async () => {
 });
 const render = (Drawn?: ComponentType) =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <MemoryRouter initialEntries={["/ws/A/A-1"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/:projectId/:workItem"
-            element={
-              Drawn ? (
-                <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-                  <Drawn />
-                </IssueDetailHost>
-              ) : (
-                <p>Elsewhere</p>
-              )
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/ws/A/A-1"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/:projectId/:workItem"
+          element={
+            Drawn ? (
+              <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+                <Drawn />
+              </IssueDetailHost>
+            ) : (
+              <p>Elsewhere</p>
+            )
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+    tab.app
   );
 const written = () => tab.nerve.calls.filter(({ method }) => method !== "GET");
 /** The change made in what Drawn draws, on its way to nerve. */

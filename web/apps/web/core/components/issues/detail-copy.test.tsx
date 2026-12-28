@@ -22,13 +22,7 @@ const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
   peek: vi.fn(),
 }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: binding.tab!.app.issue.archivedIssues }) }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: binding.peek }),
 }));
@@ -171,7 +165,8 @@ for (const kind of consumers) {
           <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
             {consumer(kind)}
           </IssueDetailHost>
-        </MemoryRouter>
+        </MemoryRouter>,
+        binding.tab!.app
       );
       await clickCopy(kind);
       const copied =

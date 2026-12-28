@@ -29,9 +29,6 @@ vi.mock("@/hooks/store/use-app-theme", () => ({
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ issue: { getIssueIdByIdentifier: () => undefined, getIssueById: () => undefined } }),
 }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.app.user.permission }));
-vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => held.app.issue.intake }));
 
 const { RootStore } = await import("@/store/root.store");
 const { ProjectNavigation } = await import("./project-navigation");
@@ -55,7 +52,8 @@ async function render(caller: Caller) {
       <Routes>
         <Route path="/:workspaceSlug/*" element={<ProjectNavigation workspaceSlug="acme" projectId="p-web" />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
+    held.app
   );
 }
 /** nerve gives counts as the pending work items of acme's intakes. */

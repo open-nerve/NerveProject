@@ -14,11 +14,6 @@ import { IssuePeekOverview } from "./peek-overview/root";
 import type { IssueView } from "./peek-overview/view";
 import { DetailResourceError } from "./issue-detail-widgets/resource-error";
 
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 vi.mock("./issue-detail/parent/sibling-item", () => ({
@@ -42,7 +37,7 @@ afterEach(async () => {
   tab.app.dispose();
 });
 const render = (view: ReactNode) =>
-  draw(<SWRConfig value={{ provider: () => cache, shouldRetryOnError: false }}>{view}</SWRConfig>);
+  draw(<SWRConfig value={{ provider: () => cache, shouldRetryOnError: false }}>{view}</SWRConfig>, tab.app);
 const siblings = () => (
   <IssueParentSiblings
     workspaceSlug="ws"

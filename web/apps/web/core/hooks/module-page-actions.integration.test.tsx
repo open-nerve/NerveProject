@@ -16,7 +16,6 @@ import { draw, takeDown } from "@/lib/fake-dom";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadModule, moduleProgressOf, moduleRequests } from "@/store/planning/fake-modules";
@@ -43,12 +42,7 @@ function Probe() {
   fixture.actions = useIssuesActions(fixture.storeType!);
   return null;
 }
-const render = () =>
-  draw(
-    <StoreContext.Provider value={tab.app as never}>
-      <Probe />
-    </StoreContext.Provider>
-  );
+const render = () => draw(<Probe />, tab.app as never);
 const page = (id = M1) => ({ projectID: "A", entityID: id });
 const moduleNamed = (id: string, fields: object = {}) => moduleOf(tab.project, id, { id, ...fields });
 const progressReads = (id = M1) => tab.nerve.to(moduleRequests.progress({ id }));

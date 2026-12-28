@@ -7,7 +7,6 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -30,11 +29,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
-  await draw(
-    <StoreContext.Provider value={app}>
-      <SecurityProfileSettings />
-    </StoreContext.Provider>
-  );
+  await draw(<SecurityProfileSettings />, app);
 });
 afterEach(async () => {
   await takeDown();

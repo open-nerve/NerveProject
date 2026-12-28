@@ -4,7 +4,6 @@ import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -45,9 +44,8 @@ const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCall
 };
 const mount = (props: Partial<ComponentProps<typeof QuickAddIssueRoot>> = {}) =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />
-    </StoreContext.Provider>
+    <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />,
+    tab.app
   );
 const input = () => host.querySelector("input")!;
 const submit = () =>

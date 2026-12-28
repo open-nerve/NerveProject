@@ -4,7 +4,6 @@ import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -50,10 +49,6 @@ it.each([
       children: [{ path: "/:workspaceSlug/settings/projects/:projectId?", Component: Page }],
     },
   ]);
-  await draw(
-    <StoreContext.Provider value={app}>
-      <Routes initialEntries={[path]} />
-    </StoreContext.Provider>
-  );
+  await draw(<Routes initialEntries={[path]} />, app);
   expect(address).toBe(opened);
 });

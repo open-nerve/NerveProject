@@ -11,10 +11,7 @@ import { CreateIssueToastActionItems } from "./create-issue-toast-action-items";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
 import { useMenuItems } from "@/components/common/menu-commands";
 import { useLinkCommands, type MenuCommands } from "./issue-layouts/quick-action-dropdowns/menu-commands";
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let clipboard: ReturnType<typeof heldChange<void>>;
@@ -72,7 +69,7 @@ for (const kind of ["creation", "comment", "layout"] as const) {
   ])(
     `copyWaitsForClipboardAndReportsOnlyItsSession: ${kind} $outcome, switched=$switched`,
     async ({ outcome, switched }) => {
-      await draw(<Consumer kind={kind} />);
+      await draw(<Consumer kind={kind} />, tab.app);
       await act(async () => host.querySelector("button")!.click());
       expect(write).toHaveBeenCalledExactlyOnceWith(
         `${window.location.origin}/ws/browse/A-1${kind === "comment" ? "#comment-discussion" : ""}`

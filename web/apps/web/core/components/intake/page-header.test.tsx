@@ -17,8 +17,6 @@ import { IntakePageHeader } from "./page-header";
 // the session's own, as nerve lists acme and its projects to u-me; the breadcrumbs of the project and the create modal
 // are stand-ins. @nerve/i18n's text is its key.
 
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
 vi.mock("@/components/intake/modals/create-modal", () => ({ IntakeIssueCreateModalRoot: () => null }));
 
@@ -50,7 +48,8 @@ const show = () =>
       <Routes>
         <Route path="/:workspaceSlug/projects/:projectId/intake" element={<IntakePageHeader />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
+    tab.app
   );
 const add = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "add_work_item");
 

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake, IssueLink, Project } from "@nerve/api-client";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueLinkOf } from "@/store/issue/fake-issues";
 import { acme, detailOf } from "@/store/issue/intake/fake-intake";
 import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
@@ -92,17 +91,16 @@ async function shown(
   if (issue.link_count) await tab.app.issue.issueDetail.link.fetchLinks("acme", "p-web", "i-x");
   tab.nerve.calls.length = 0;
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
-        <IntakeDetail
-          workspaceSlug="acme"
-          projectId="p-web"
-          issueId="i-x"
-          setTitleStatus={() => {}}
-          setDescriptionStatus={() => {}}
-        />
-      </IssueDetailHost>
-    </StoreContext.Provider>
+    <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
+      <IntakeDetail
+        workspaceSlug="acme"
+        projectId="p-web"
+        issueId="i-x"
+        setTitleStatus={() => {}}
+        setDescriptionStatus={() => {}}
+      />
+    </IssueDetailHost>,
+    tab.app
   );
 }
 const buttons = () => [...document.querySelectorAll("button")];

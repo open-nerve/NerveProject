@@ -14,10 +14,6 @@ import { IssueLabelSelect as DetailLabels } from "./issue-detail/label/select/la
 import { LabelDropdown } from "./issue-layouts/properties/label-dropdown";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => tab.app.memberRoot }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => tab.app.user.permission,
   useUser: () => ({ data: { id: "actor" } }),
@@ -78,7 +74,7 @@ it.each(choices)(
   "$name shows a current directory refusal, ends loading and retries only GET",
   async ({ path, view }) => {
     const endpoint = path === "workspace-members" ? "/api/v0/workspaces/ws/members" : `/api/v0/projects/A/${path}`;
-    await draw(view());
+    await draw(view(), tab.app);
     await act(async () => {
       host.querySelector<HTMLButtonElement>("button")!.click();
       await until(() => tab.nerve.calls.length === 1, "directory GET");
@@ -105,12 +101,12 @@ it.each(choices)(
 );
 
 it("state has a single native trigger button, so keyboard focus and hydration do not diverge", async () => {
-  await draw(choices[0]!.view());
+  await draw(choices[0]!.view(), tab.app);
   expect(host.querySelectorAll("button button")).toHaveLength(0);
 });
 
 it("does not display the old directory refusal after permission loss and recovery", async () => {
-  await draw(choices[0]!.view());
+  await draw(choices[0]!.view(), tab.app);
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => tab.nerve.calls.length === 1, "states");
@@ -129,7 +125,8 @@ it("the background state trigger forwards native attributes without leaking priv
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     await draw(
-      <StateDropdown projectId="A" value={null} onChange={noop} buttonVariant="background-with-text" tabIndex={0} />
+      <StateDropdown projectId="A" value={null} onChange={noop} buttonVariant="background-with-text" tabIndex={0} />,
+      tab.app
     );
     expect(host.querySelector("button")?.tabIndex).toBe(0);
     expect(errors.mock.calls).toEqual([]);
@@ -153,7 +150,8 @@ it.each(["state", "member"])(
           buttonVariant="border-with-text"
           tabIndex={0}
         />
-      )
+      ),
+      tab.app
     );
     const button = host.querySelector<HTMLButtonElement>("button")!;
     expect(button.tabIndex).toBe(0);
@@ -167,5 +165,4 @@ it.each(["state", "member"])(
   }
 );
 
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));

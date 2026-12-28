@@ -6,7 +6,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -74,13 +73,12 @@ async function mount(page: IssueListPage, groupedView = true, empty = false) {
   prefs.display_filters.order_by = "sort_order";
   prefs.display_filters.show_empty_groups = empty;
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter>
-          <ProjectLayoutRoot />
-        </MemoryRouter>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>
+        <ProjectLayoutRoot />
+      </MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
   await until(() => tab.nerve.calls.length === 1, "preferences");
   await act(async () => tab.nerve.calls[0]!.answer(json(200, prefs)));

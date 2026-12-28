@@ -12,9 +12,7 @@ import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { IssueDescriptionVersions } from "./description-versions";
-import { StoreContext } from "@/hooks/store/store-context";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/core/description-versions", () => ({
   DescriptionVersionsRoot: (props: ComponentProps<typeof DescriptionVersionsRoot>) => {
@@ -49,17 +47,16 @@ async function loadCore() {
 }
 const render = (disabled = false) =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => cache }}>
-        <IssueDescriptionVersions
-          workspaceSlug="ws"
-          projectId="A"
-          issueId="x"
-          restoreDescription={async (confirm) => editor.current.setEditorValue(await confirm(), false)}
-          isRestoreDisabled={disabled}
-        />
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => cache }}>
+      <IssueDescriptionVersions
+        workspaceSlug="ws"
+        projectId="A"
+        issueId="x"
+        restoreDescription={async (confirm) => editor.current.setEditorValue(await confirm(), false)}
+        isRestoreDisabled={disabled}
+      />
+    </SWRConfig>,
+    tab.app
   );
 async function loaded(disabled = false) {
   await render(disabled);

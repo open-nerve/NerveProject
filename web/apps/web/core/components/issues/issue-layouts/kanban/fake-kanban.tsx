@@ -7,7 +7,6 @@ import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import type { Issue } from "@nerve/api-client";
-import { StoreContext } from "@/hooks/store/store-context";
 import { answered } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { listIssue } from "@/store/issue/fake-issues";
@@ -124,11 +123,10 @@ export async function send(sourceId: string, targetId: string | undefined, below
 
 export async function renderBoard() {
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <MemoryRouter>
-        <Host />
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter>
+      <Host />
+    </MemoryRouter>,
+    tab.app
   );
 }
 export function setGrouping(group: TIssueGroupByOptions, subgroup: TIssueGroupByOptions) {

@@ -23,16 +23,7 @@ import type { IntakeIssueContentProperties } from "./issue-properties";
 // disabled; the stores, the caller's role (the permission store's) and the versions' component are real.
 
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-}));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/components/issues/title-input", () => ({
   IssueTitleInput: (props: ComponentProps<typeof IssueTitleInput>) => (
@@ -102,7 +93,8 @@ async function shown(
       issueId="i-x"
       setTitleStatus={() => {}}
       setDescriptionStatus={() => {}}
-    />
+    />,
+    tab.app
   );
 }
 /** What the caller may change: its name, its description, its properties, and restore a version (if he reads them). */

@@ -7,7 +7,6 @@ import { EIssuesStoreType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -53,12 +52,7 @@ const Mounted = observer(function Mounted(_props: { projectId: string }) {
     </>
   );
 });
-const render = () =>
-  draw(
-    <StoreContext.Provider value={tab.app}>
-      <Mounted projectId={fixture.projectId} />
-    </StoreContext.Provider>
-  );
+const render = () => draw(<Mounted projectId={fixture.projectId} />, tab.app);
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();

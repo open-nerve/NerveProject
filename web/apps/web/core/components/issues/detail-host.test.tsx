@@ -13,6 +13,7 @@ import { loadProjects } from "@/store/project/fake-projects";
 import * as detailHooks from "@/hooks/store/use-issue-detail";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
+import { StoreContext } from "@/hooks/store/store-context";
 
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => {
@@ -23,7 +24,6 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => {
     useIssueDetailModals: actual.useIssueDetailModals,
   };
 });
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 // Probe the ownership boundary through the actual route/peek roots. Leaf rendering is independent.
@@ -76,7 +76,8 @@ const render = async (view: ReactNode) =>
   draw(
     <StrictMode>
       <SWRConfig value={{ provider: () => new Map() }}>{view}</SWRConfig>
-    </StrictMode>
+    </StrictMode>,
+    tab.app
   );
 const detail = (id: string, key = "detail") => (
   <IssueDetailRoot key={key} workspaceSlug="ws" projectId="A" issueId={id} />
@@ -283,9 +284,11 @@ it("old cleanup cannot clear a new host's replacement selection", async () => {
   await act(async () => {
     tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "new" });
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <IssuePeekOverview key="two" hostScope="two" />
-      </SWRConfig>
+      <StoreContext.Provider value={tab.app}>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <IssuePeekOverview key="two" hostScope="two" />
+        </SWRConfig>
+      </StoreContext.Provider>
     );
   });
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("new");

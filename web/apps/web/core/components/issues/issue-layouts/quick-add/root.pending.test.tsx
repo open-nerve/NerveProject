@@ -62,7 +62,6 @@ vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { SUCCESS: "success", ERROR: "error" },
   setToast: observed.settledToast,
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("../../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 const projectA = projectOf("A", "workspace", { id: "A" });
 const projectB = projectOf("B", "other-workspace", { id: "B" });
@@ -138,7 +137,10 @@ async function answer(index: number, id: string, project = "A") {
 }
 
 it.each(["resolve", "reject"])("retired session ignores late quick-add %s followers", async (settling) => {
-  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />);
+  await draw(
+    <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />,
+    tab.app
+  );
   await name("First");
   await act(async () => submit());
   await requestCount(1);
@@ -161,7 +163,8 @@ it.each(Object.values(EIssueLayoutTypes))(
         layout={layout}
         quickAddCallback={create}
         prePopulatedData={{ state_id: "state", label_ids: ["label"] }}
-      />
+      />,
+      tab.app
     );
     await name("First");
     await act(async () => {
@@ -191,7 +194,7 @@ it.each(Object.values(EIssueLayoutTypes))(
 it.each(["reject", "undefined"])("%s retains input for retry", async (failure) => {
   const create = createHTTP();
   if (failure === "undefined") create.mockImplementationOnce(() => Promise.resolve(undefined));
-  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />);
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />, tab.app);
   await name("First");
   await act(async () => submit());
   if (failure === "reject") {
@@ -217,7 +220,7 @@ it.each(["reject", "undefined"])("%s retains input for retry", async (failure) =
 
 it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner", async (settling) => {
   const create = createHTTP();
-  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />);
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />, tab.app);
   await name("First");
   await act(async () => submit());
   await requestCount(1);
@@ -250,7 +253,10 @@ it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner
 });
 
 it.each(["resolve", "reject"])("unmount consumes late HTTP %s without local effects", async (settling) => {
-  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />);
+  await draw(
+    <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />,
+    tab.app
+  );
   await name("First");
   await act(async () => submit());
   await requestCount(1);
@@ -270,7 +276,8 @@ it("editablePrefillEmitsOnlyIssueCreateFieldsAndOmitsNullDatesAndParent", async 
       layout={EIssueLayoutTypes.LIST}
       prePopulatedData={{ ...issueOf("local-id", projectA.id, projectA.workspace_id) }}
       quickAddCallback={createHTTP()}
-    />
+    />,
+    tab.app
   );
   await name("First");
   await act(async () => submit());

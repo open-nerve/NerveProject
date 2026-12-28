@@ -24,8 +24,6 @@ import { ModuleDropdown } from "./dropdown";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let other: Project;
@@ -79,7 +77,8 @@ async function show(
       disabled={disabled}
       issueName={issueName}
       buttonVariant={props.buttonVariant ?? "border-with-text"}
-    />
+    />,
+    tab.app
   );
 }
 /** Opens the list, which reads the project's modules: the read, which the caller answers, or not. */

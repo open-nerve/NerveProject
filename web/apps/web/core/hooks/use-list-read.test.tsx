@@ -11,7 +11,6 @@ import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
@@ -62,11 +61,10 @@ const Page = observer(function Page({ type }: { type: TListPageType }) {
 async function open(type: TListPageType, route: Record<string, string>) {
   fixture.params = { workspaceSlug: "ws", ...route };
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => cache }}>
-        <Page type={type} />
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => cache }}>
+      <Page type={type} />
+    </SWRConfig>,
+    tab.app
   );
 }
 /** nerve answers the n-th read with a work item of the project. */

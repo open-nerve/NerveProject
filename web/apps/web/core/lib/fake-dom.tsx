@@ -7,6 +7,8 @@
 
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { StoreContext } from "@/hooks/store/store-context";
+import type { RootStore } from "@/store/root.store";
 import { afterEach, beforeEach, vi } from "vitest";
 
 /** Where the page is drawn. */
@@ -28,8 +30,9 @@ afterEach(async () => {
   }
 });
 
-/** Draws the page, or draws it again. */
-export const draw = (page: ReactNode) => act(async () => root.render(page));
+/** Draws the page, or what it is now; in a tab's stores, if given them (issueStoreTab().app). */
+export const draw = (page: ReactNode, app?: RootStore) =>
+  act(async () => root.render(app ? <StoreContext.Provider value={app}>{page}</StoreContext.Provider> : page));
 
 /** Takes the page down before the test ends, as leaving it does. */
 export const takeDown = () => act(async () => root.unmount());

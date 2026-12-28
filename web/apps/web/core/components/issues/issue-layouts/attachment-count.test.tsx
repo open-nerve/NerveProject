@@ -7,7 +7,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, IssueListPage, ProjectPreferences } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -70,11 +69,10 @@ afterEach(async () => {
 });
 async function render(children: ReactNode) {
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
 }
 async function mount(

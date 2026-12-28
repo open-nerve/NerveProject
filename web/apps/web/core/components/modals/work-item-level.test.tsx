@@ -19,7 +19,6 @@ const ui = vi.hoisted(() => ({
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
 }));
 vi.mock("react-router", () => ({ useParams: () => useContext(ParamsContext), useNavigate: () => ui.navigate }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => commands }));
 vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({ removeIssue: ui.remove }) }));
 // The host is the target. These leaves expose the real props it hands to its forms.
@@ -63,7 +62,7 @@ const view = (key = "commands", identifier: string | undefined = `${tab.project.
   <WorkItemLevelModals key={key} workItemIdentifier={identifier} />
 );
 const render = async (children: ReactNode) =>
-  draw(<ParamsContext.Provider value={ui.params}>{children}</ParamsContext.Provider>);
+  draw(<ParamsContext.Provider value={ui.params}>{children}</ParamsContext.Provider>, tab.app);
 
 it("closesOwnedModalsOnScopeChange and clears allowed projects", async () => {
   await render(view());

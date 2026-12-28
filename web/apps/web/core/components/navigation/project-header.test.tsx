@@ -8,7 +8,6 @@ import { draw, host, takeDown } from "@/lib/fake-dom";
 import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -57,13 +56,12 @@ beforeEach(async () => {
     Object.keys(chosen).map((id) => settle(app.projectRoot.preferences.fetchNavigation(id), "the tab bar"))
   );
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={[`/acme/projects/${docs.id}/cycles`]}>
-        <Routes>
-          <Route path="/:workspaceSlug/projects/:projectId/*" element={<Page />} />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={[`/acme/projects/${docs.id}/cycles`]}>
+      <Routes>
+        <Route path="/:workspaceSlug/projects/:projectId/*" element={<Page />} />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 });
 afterEach(async () => {

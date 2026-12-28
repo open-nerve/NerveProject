@@ -5,7 +5,6 @@ import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
@@ -61,11 +60,7 @@ beforeEach(async () => {
   );
   list.call.answer(json(200, issuePageOf([issueOf("saved")])));
   await list.promise;
-  await draw(
-    <StoreContext.Provider value={tab.app}>
-      <View />
-    </StoreContext.Provider>
-  );
+  await draw(<View />, tab.app);
 });
 afterEach(async () => {
   await takeDown();
@@ -188,11 +183,7 @@ it("keeps a saved display setting when its new list read fails and retries only 
 });
 
 async function mountMobile() {
-  await draw(
-    <StoreContext.Provider value={tab.app}>
-      <View mobile />
-    </StoreContext.Provider>
-  );
+  await draw(<View mobile />, tab.app);
 }
 
 it.each(["layout", "property", "display"] as const)(

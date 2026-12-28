@@ -17,11 +17,6 @@ import type { WorkItemDetailQuickActions } from "../issue-layouts/quick-action-d
 vi.mock("react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.archivedIssues }) }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
@@ -78,7 +73,8 @@ const render = async (id: string, embed = true) => {
           restore: () => pending.sent,
         }}
       />
-    </IssueDetailHost>
+    </IssueDetailHost>,
+    tab.app
   );
 };
 // The archive dialog owns confirmation before invoking the page's navigation callback.
@@ -207,7 +203,8 @@ it("parent controls use separate native buttons beside the parent link", async (
         handleParentIssue={async () => {}}
         handleRemoveSubIssue={remove}
       />
-    </IssueDetailHost>
+    </IssueDetailHost>,
+    tab.app
   );
   expect(host.querySelectorAll("button a, button button")).toHaveLength(0);
   const removeButton = host.querySelector<HTMLButtonElement>('button[aria-label="common.remove"]');

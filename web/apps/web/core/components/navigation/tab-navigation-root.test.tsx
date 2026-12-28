@@ -7,7 +7,6 @@ import type { ProjectTab } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -52,16 +51,15 @@ async function open(width: number, hidden: ProjectTab[]) {
     call.answer(json(200, preferencesOf({ navigation: { default_tab: "work_items", hide_in_more_menu: hidden } })));
   await settle(app.projectRoot.preferences.fetchNavigation(web.id), "the tab bar");
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/projects/:projectId/*"
-            element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId/*"
+          element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
 /** The tabs shown beside "more", if it is shown: not the copies the bar measures, which no one sees. */

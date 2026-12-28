@@ -13,7 +13,6 @@ import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { useRecordVisit } from "./use-record-visit";
 
@@ -53,11 +52,7 @@ afterEach(async () => {
 });
 
 const render = (app: RootStore, kind: RecentVisitKind, id: string | undefined) =>
-  draw(
-    <StoreContext.Provider value={app}>
-      <Visit kind={kind} id={id} />
-    </StoreContext.Provider>
-  );
+  draw(<Visit kind={kind} id={id} />, app);
 /** Lets a second of the fake time pass, for what the page would send or say by then. */
 const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 

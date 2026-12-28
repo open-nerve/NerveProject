@@ -3,7 +3,6 @@
 import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { StoreContext } from "@/hooks/store/store-context";
 import { heldChange, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { draw, get, key, names, pressButton, settle, takeDown } from "@/lib/fake-dom";
@@ -54,11 +53,7 @@ async function open(archive: boolean) {
     ],
     { initialEntries: ["/acme/settings/projects/web"] }
   );
-  await draw(
-    <StoreContext.Provider value={app}>
-      <RouterProvider router={router} />
-    </StoreContext.Provider>
-  );
+  await draw(<RouterProvider router={router} />, app);
   await settle();
 }
 const answer = async (response: Response) => {

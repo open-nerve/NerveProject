@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import type { ProjectAccess } from "@/layouts/auth-layout/use-project-fetch";
 import { projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -70,12 +69,7 @@ afterEach(async () => {
 });
 
 /** Renders the router, under the stores of app: a session's, the tab's first or the next. */
-const render = (app: RootStore) =>
-  draw(
-    <StoreContext.Provider value={app}>
-      <RouterProvider router={router} />
-    </StoreContext.Provider>
-  );
+const render = (app: RootStore) => draw(<RouterProvider router={router} />, app);
 /** Opens path, one of the project's pages or its settings. */
 async function open(path: string) {
   router = createMemoryRouter(

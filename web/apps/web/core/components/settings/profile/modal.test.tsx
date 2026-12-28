@@ -8,7 +8,6 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { ProfileSettingsModal } from "./modal";
 
@@ -23,11 +22,7 @@ let app: RootStore;
 beforeEach(async () => {
   vi.useFakeTimers();
   app = new RootStore(new FakeNerve().client());
-  await draw(
-    <StoreContext.Provider value={app}>
-      <ProfileSettingsModal />
-    </StoreContext.Provider>
-  );
+  await draw(<ProfileSettingsModal />, app);
 });
 afterEach(async () => {
   await takeDown();

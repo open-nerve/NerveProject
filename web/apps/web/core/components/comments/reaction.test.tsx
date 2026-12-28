@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { MemoryRouter } from "react-router";
@@ -21,18 +20,8 @@ const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof 
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({ t: (key: string, args?: { name: string }) => (args ? `${key}: ${args.name}` : key) }),
 }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => binding.tab!.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: binding.tab!.app.memberRoot.workspace, getUserDetails: () => userOf("Ann") }),
-}));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => binding.tab!.app.user,
-  useUserPermissions: () => binding.tab!.app.user.permission,
 }));
 // Keep real reaction buttons, comment operations and stores; rich text is unrelated to reactions.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
@@ -88,13 +77,12 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
 }
 const drawn = (disabled = false) =>
   draw(
-    <StoreContext.Provider value={binding.tab!.app}>
-      <MemoryRouter>
-        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-          <Card disabled={disabled} />
-        </IssueDetailHost>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Card disabled={disabled} />
+      </IssueDetailHost>
+    </MemoryRouter>,
+    binding.tab!.app
   );
 const button = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(

@@ -14,7 +14,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 let result: ReturnType<typeof useEditorMention>;
 let props = { workspaceSlug: "ws", projectId: undefined as string | undefined, editable: true };
 const Probe = observer(function Probe({ options }: { options: typeof props }) {
@@ -30,7 +29,7 @@ afterEach(async () => {
   await takeDown();
   state.tab!.app.dispose();
 });
-const render = () => draw(<Probe options={{ ...props }} />);
+const render = () => draw(<Probe options={{ ...props }} />, state.tab!.app);
 const member = (name: string, fields: Partial<WorkspaceMember> = {}) => membershipOf(name, fields, "ws");
 /** Opens a list, and asks it for what the query finds. */
 async function start(query: string, project = props.projectId) {

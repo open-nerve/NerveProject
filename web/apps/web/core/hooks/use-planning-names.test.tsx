@@ -22,11 +22,6 @@ import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { usePlanningNames } from "./use-planning-names";
 
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 
 beforeEach(async () => {
@@ -89,7 +84,7 @@ function PageRead({ domain, at }: { domain: PlanningDomain; at: 0 | 1 }) {
   return null;
 }
 
-const show = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>);
+const show = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>, tab.app);
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 /** The domain's reads so far, by their query: {} for the project's list, archived=true for its archive. */
 const reads = (domain: PlanningDomain) =>

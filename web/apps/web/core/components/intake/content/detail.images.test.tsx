@@ -5,7 +5,6 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { acme, detailOf } from "@/store/issue/intake/fake-intake";
 import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -90,15 +89,14 @@ async function shown(role: Project["member_role"], status: IssueIntake["status"]
     tab.app.issue.captureRead()
   );
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <IntakeDetail
-        workspaceSlug="acme"
-        projectId="p-web"
-        issueId="i-x"
-        setTitleStatus={() => {}}
-        setDescriptionStatus={() => {}}
-      />
-    </StoreContext.Provider>
+    <IntakeDetail
+      workspaceSlug="acme"
+      projectId="p-web"
+      issueId="i-x"
+      setTitleStatus={() => {}}
+      setDescriptionStatus={() => {}}
+    />,
+    tab.app
   );
 }
 const description = () => host.querySelector<HTMLElement>("[data-description]")!.dataset;

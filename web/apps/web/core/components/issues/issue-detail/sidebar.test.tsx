@@ -21,12 +21,6 @@ import { IssueDetailsSidebar } from "./sidebar";
 import { useIssueOperations } from "./use-issue-operations";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // The sidebar's other properties have their own tests; here they are absent.
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
@@ -84,7 +78,8 @@ const show = (isEditable = true) =>
   draw(
     <SWRConfig value={{ provider: () => new Map() }}>
       <Sidebar isEditable={isEditable} />
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 const labels = () => [...host.querySelectorAll(".text-tertiary > span")].map((label) => label.textContent);
 const cycleButton = () =>

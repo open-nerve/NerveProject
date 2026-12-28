@@ -28,16 +28,7 @@ vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
 }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-}));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 beforeEach(async () => {
@@ -104,7 +95,8 @@ const show = (view: "wide" | "narrow") =>
   draw(
     <MemoryRouter>
       <IntakePageStateProvider>{view === "wide" ? <Wide /> : <Narrow />}</IntakePageStateProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
+    tab.app
   );
 
 /** What the header offers, its buttons' and its menu's: the actions' labels, in order. */
@@ -238,7 +230,8 @@ describe("the project's intake turned off (P5b T11 m2)", () => {
     await draw(
       <MemoryRouter>
         <Model />
-      </MemoryRouter>
+      </MemoryRouter>,
+      tab.app
     );
     return held.actions?.offered;
   };

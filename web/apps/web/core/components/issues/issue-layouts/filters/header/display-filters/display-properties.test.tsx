@@ -15,7 +15,6 @@ import { FilterDisplayProperties } from "./display-properties";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => bound.params }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
@@ -35,7 +34,8 @@ const shown: IIssueDisplayProperties = Object.fromEntries(
 async function offered(keys: (keyof IIssueDisplayProperties)[], switches: Partial<Project> = {}) {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, ...switches }]);
   await draw(
-    <FilterDisplayProperties displayProperties={shown} displayPropertiesToRender={keys} handleUpdate={vi.fn()} />
+    <FilterDisplayProperties displayProperties={shown} displayPropertiesToRender={keys} handleUpdate={vi.fn()} />,
+    tab.app
   );
   return [...host.querySelectorAll("button[aria-pressed]")].map((button) => button.textContent);
 }

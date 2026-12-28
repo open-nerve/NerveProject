@@ -16,8 +16,6 @@ import { ProjectArchivedIssueDetailsHeader } from "@/app/(all)/[workspaceSlug]/(
 const ui = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate, redirect: vi.fn() }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <span>loading</span> }));
 vi.mock("@/components/empty-state/not-found-state", () => ({
   NotFoundState: ({ primaryButton }: { primaryButton: { text: string; onClick: () => void } }) => (
@@ -48,7 +46,8 @@ afterEach(async () => {
   await takeDown();
   tab.app.dispose();
 });
-const mount = async (child: React.ReactNode) => draw(<SWRConfig value={{ provider: () => cache }}>{child}</SWRConfig>);
+const mount = async (child: React.ReactNode) =>
+  draw(<SWRConfig value={{ provider: () => cache }}>{child}</SWRConfig>, tab.app);
 const page = (id = "one") => (
   <Page
     {...{

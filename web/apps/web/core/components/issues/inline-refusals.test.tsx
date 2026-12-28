@@ -14,9 +14,6 @@ import { clearButton } from "@/components/dropdowns/fake-calendar";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
@@ -66,7 +63,8 @@ async function change(kind: "row" | "table" | "range") {
         className=""
         updateIssue={update}
       />
-    )
+    ),
+    tab.app
   );
   const button = kind === "range" ? clearButton("issue.date_range") : host.querySelector<HTMLButtonElement>("button");
   await act(async () => button!.click());

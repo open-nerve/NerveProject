@@ -2,7 +2,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { draw, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -13,7 +12,7 @@ import { useLocalIssueFilterUpdate } from "./use-local-issue-filter-update";
 const bound = vi.hoisted(() => ({ failures: [] as unknown[] }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => bound.failures.push(e) }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-const render = (node: React.ReactNode) => draw(<StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>);
+const render = (node: React.ReactNode) => draw(node, tab.app);
 let update: ReturnType<typeof useLocalIssueFilterUpdate>;
 function Probe({ target = "A" }: { target?: string }) {
   update = useLocalIssueFilterUpdate("ws", "A", target);

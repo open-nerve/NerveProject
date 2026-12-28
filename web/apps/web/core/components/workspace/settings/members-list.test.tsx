@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { accountOf } from "@/store/member/fake-users";
 import { invitationOf, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { RootStore } from "@/store/root.store";
@@ -59,17 +58,16 @@ const Elsewhere = () => <p>at {useLocation().pathname}</p>;
 /** Shows the list of beta, or of another, as a link from acme's does: the router store is not told yet. */
 async function show(searchQuery = "", slug = beta.slug, isAdmin = true) {
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/settings/members"
-            element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
-          />
-          <Route path="*" element={<Elsewhere />} />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/settings/members"
+          element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
+        />
+        <Route path="*" element={<Elsewhere />} />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
 /** Whom of the four the list names. */

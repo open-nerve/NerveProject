@@ -11,7 +11,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { accountOf } from "@/store/member/fake-users";
@@ -63,23 +62,22 @@ beforeEach(async () => {
       );
   };
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={["/ws/notifications"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/notifications"
-              element={
-                <NotificationPageStateProvider>
-                  <List />
-                  <NotificationsRoot />
-                </NotificationPageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={["/ws/notifications"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/notifications"
+            element={
+              <NotificationPageStateProvider>
+                <List />
+                <NotificationsRoot />
+              </NotificationPageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
 });
 afterEach(async () => {

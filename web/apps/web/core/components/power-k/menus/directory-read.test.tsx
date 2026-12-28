@@ -9,7 +9,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -48,15 +47,14 @@ const PAGES = [
 type PageOf = (typeof PAGES)[number][1];
 const show = (Page: PageOf) =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
-        <Command>
-          <Command.List>
-            <Page context={contextOf()} handleSelect={vi.fn()} />
-          </Command.List>
-        </Command>
-      </SWRConfig>
-    </StoreContext.Provider>
+    <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+      <Command>
+        <Command.List>
+          <Page context={contextOf()} handleSelect={vi.fn()} />
+        </Command.List>
+      </Command>
+    </SWRConfig>,
+    tab.app
   );
 const reads = (of: string) => tab.nerve.to(`/api/v0/projects/A/${of}`);
 const said = (role: string) => host.querySelector(`[role="${role}"]`)?.textContent;

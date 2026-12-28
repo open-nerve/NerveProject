@@ -11,7 +11,6 @@ import { draw, host, takeDown } from "@/lib/fake-dom";
 import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, updatedBy } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
@@ -74,21 +73,20 @@ function Row() {
 /** Draws the row under its parent's detail, on the page's one route; on another page, its address. */
 const show = () =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <MemoryRouter initialEntries={["/ws"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug"
-            element={
-              <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
-                <Row />
-              </IssueDetailHost>
-            }
-          />
-          <Route path="*" element={<Elsewhere />} />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/ws"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug"
+          element={
+            <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
+              <Row />
+            </IssueDetailHost>
+          }
+        />
+        <Route path="*" element={<Elsewhere />} />
+      </Routes>
+    </MemoryRouter>,
+    tab.app
   );
 
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");

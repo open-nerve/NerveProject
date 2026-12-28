@@ -21,14 +21,11 @@ import { until } from "@/lib/auth/fake-time";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
+import { StoreContext } from "@/hooks/store/store-context";
 
 const noop = () => {};
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
-vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, root: Root;
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
@@ -58,7 +55,13 @@ function RouteView({ workItem, workspaceSlug }: { workItem: string; workspaceSlu
   );
 }
 const render = (workItem = "A-1", workspaceSlug = "ws") =>
-  act(async () => root.render(<RouteView workItem={workItem} workspaceSlug={workspaceSlug} />));
+  act(async () =>
+    root.render(
+      <StoreContext.Provider value={tab.app}>
+        <RouteView workItem={workItem} workspaceSlug={workspaceSlug} />
+      </StoreContext.Provider>
+    )
+  );
 const command = (id: string) => commands.find((item) => item.id === id)!;
 const invoke = (item: TPowerKCommandConfig, value?: unknown) =>
   item.type === "action" ? item.action(ctx) : pickOn(item, value, ctx);

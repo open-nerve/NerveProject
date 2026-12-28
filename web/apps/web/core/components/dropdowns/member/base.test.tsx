@@ -9,7 +9,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { MemberDropdownBase } from "./base";
 
@@ -28,20 +27,19 @@ afterEach(async () => {
 /** Draws the lead's dropdown, no one picked; gives its button. */
 async function lead(props: Pick<ComponentProps<typeof MemberDropdownBase>, "tabIndex" | "invalid" | "describedBy">) {
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter>
-        <MemberDropdownBase
-          getUserDetails={() => undefined}
-          memberIds={["u-me"]}
-          multiple={false}
-          value={null}
-          onChange={() => {}}
-          buttonVariant="border-with-text"
-          placeholder="Lead"
-          {...props}
-        />
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter>
+      <MemberDropdownBase
+        getUserDetails={() => undefined}
+        memberIds={["u-me"]}
+        multiple={false}
+        value={null}
+        onChange={() => {}}
+        buttonVariant="border-with-text"
+        placeholder="Lead"
+        {...props}
+      />
+    </MemoryRouter>,
+    app
   );
   return host.querySelector("button")!;
 }

@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { FakeNerve, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -53,13 +52,12 @@ const settle = () => act(async () => vi.advanceTimersByTimeAsync(400));
 async function show(archives: boolean) {
   app.projectRoot.projectFilter.updateDisplayFilters(acme.slug, { archived_projects: archives });
   await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter initialEntries={["/acme/projects"]}>
-        <Routes>
-          <Route path="/:workspaceSlug/projects" element={<ProjectCardList />} />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/acme/projects"]}>
+      <Routes>
+        <Route path="/:workspaceSlug/projects" element={<ProjectCardList />} />
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
 const card = ({ name }: Project) => host.querySelector<HTMLElement>(`article[aria-label="${name}"]`);

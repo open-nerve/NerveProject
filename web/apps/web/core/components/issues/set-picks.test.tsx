@@ -11,7 +11,6 @@ import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -119,16 +118,15 @@ describe.each([
     // a click on a row, or a card, opens its work item in the peek
     const opened = vi.fn();
     await draw(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/issues"
-              element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
+      <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/issues"
+            element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
+          />
+        </Routes>
+      </MemoryRouter>,
+      tab.app
     );
     await pass();
     await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());

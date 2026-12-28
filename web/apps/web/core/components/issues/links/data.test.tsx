@@ -15,10 +15,6 @@ import { IssueDetailHost } from "../detail-host";
 import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { toasts } from "@/lib/fake-toast";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: React.PropsWithChildren) => children,
 }));
@@ -92,7 +88,7 @@ afterEach(async () => {
   await takeDown();
   binding.tab!.app.dispose();
 });
-const render = (id = "x") => draw(<Host id={id} />);
+const render = (id = "x") => draw(<Host id={id} />, binding.tab!.app);
 const fill = (id: string, value: string) =>
   act(async () => {
     const input = host.querySelector<HTMLInputElement>(`#${id}`)!;

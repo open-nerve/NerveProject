@@ -33,9 +33,6 @@ vi.mock("@nerve/i18n", () => ({
   }),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@nerve/ui", () => ({
   AlertModalCore: ({
     handleSubmit,
@@ -85,7 +82,8 @@ const render = (id: string, open = true, creator = "actor") =>
       handleClose={binding.close}
       data={{ ...issueDetailOf(id), created_by_id: creator }}
       onSubmit={() => binding.tab!.app.issue.writes.deleteIssue(id, binding.tab!.app.issue.scope("ws", "A"))}
-    />
+    />,
+    binding.tab!.app
   );
 it("keeps the delete confirmation open and retryable on refusal", async () => {
   await render("one");

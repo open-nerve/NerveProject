@@ -32,10 +32,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/use-label", () => ({
   useLabel: () => ({
@@ -120,7 +116,8 @@ const render = (search = "?currentTab=open") =>
           />
         </Routes>
       </MemoryRouter>
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const reads = () => tab.nerve.to(listPath("p-web"));

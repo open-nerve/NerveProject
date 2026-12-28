@@ -8,6 +8,7 @@ import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
+import { StoreContext } from "@/hooks/store/store-context";
 
 const state = vi.hoisted(() => ({
   route: { workspaceSlug: "ws", projectId: "A" },
@@ -20,7 +21,6 @@ const state = vi.hoisted(() => ({
   readError: undefined as unknown,
 }));
 vi.mock("react-router", () => ({ useParams: () => state.route }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => state.failures.push(e) }));
 vi.mock("@/hooks/store/use-issues", () => {
   const issues = {
@@ -61,10 +61,23 @@ async function mounted() {
     follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
     return null;
   }
-  await act(async () => root.render(<Probe />));
+  await act(async () =>
+    root.render(
+      <StoreContext.Provider value={tab.app}>
+        <Probe />
+      </StoreContext.Provider>
+    )
+  );
   return {
     follow,
-    render: () => act(async () => root.render(<Probe />)),
+    render: () =>
+      act(async () =>
+        root.render(
+          <StoreContext.Provider value={tab.app}>
+            <Probe />
+          </StoreContext.Provider>
+        )
+      ),
     close: () => act(async () => root.unmount()),
   };
 }

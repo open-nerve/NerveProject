@@ -15,11 +15,6 @@ vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   Link: ({ children }: PropsWithChildren) => <span>{children}</span>,
 }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -47,7 +42,7 @@ beforeEach(async () => {
     else if (call.path === "/api/v0/issues/next") call.answer(json(200, issueDetailOf("next")));
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
-  await draw(<Host />);
+  await draw(<Host />, tab.app);
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="issue.add.parent"]')!.click());
   await act(async () => {
     const input = host.querySelector("input")!;

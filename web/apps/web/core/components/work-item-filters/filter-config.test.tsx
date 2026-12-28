@@ -13,14 +13,7 @@ import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "./filters-hoc/base";
 
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({ useWorkItemFilters: () => filters }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => tab.app.memberRoot }));
 // The filters by cycle and module read the planning store and the caller's role (use-planning-filter-configs.tsx).
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let filters: WorkItemFilterStore;
@@ -64,7 +57,8 @@ async function render(
       updateFilters={(value) => changes.push(value)}
     >
       {({ filter }) => filter && <Chips filter={filter} />}
-    </WorkItemFiltersHOC>
+    </WorkItemFiltersHOC>,
+    tab.app
   );
   return filters.getFilter(EIssuesStoreType.PROJECT, "scope")!;
 }
@@ -135,5 +129,4 @@ it("keeps the archived picker within its allowed native filters", async () => {
   ]);
 });
 
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));

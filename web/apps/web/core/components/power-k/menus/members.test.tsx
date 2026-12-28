@@ -9,7 +9,6 @@ import { act, type ReactNode } from "react";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -49,11 +48,10 @@ const listed = () => rows().map((row) => [name(row), chosen(row)]);
 const click = (at: number) => act(async () => rows()[at]!.click());
 const show = (page: ReactNode) =>
   draw(
-    <StoreContext.Provider value={tab.app}>
-      <Command>
-        <Command.List>{page}</Command.List>
-      </Command>
-    </StoreContext.Provider>
+    <Command>
+      <Command.List>{page}</Command.List>
+    </Command>,
+    tab.app
   );
 /** Reads the project's members: Ann, and Gil, its guest. */
 const readMembers = () =>

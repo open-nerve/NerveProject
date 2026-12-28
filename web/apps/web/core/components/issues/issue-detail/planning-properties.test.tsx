@@ -11,8 +11,6 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssuePlanningProperties } from "./planning-properties";
 
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/use-planning-names", () => ({ usePlanningNames: () => {} }));
 vi.mock("@/components/dropdowns/cycle/dropdown", () => ({ CycleDropdown: () => null }));
 // The modules' dropdown as this draws it.
@@ -43,7 +41,8 @@ beforeEach(async () => {
       issueId="x"
       issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
       disabled={false}
-    />
+    />,
+    tab.app
   );
 });
 afterEach(async () => {

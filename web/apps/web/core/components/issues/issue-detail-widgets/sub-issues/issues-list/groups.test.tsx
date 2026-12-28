@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import type { TSubIssueOperations } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -57,18 +56,17 @@ it("shows a sub-work item in the group of each of its assignees, whatever has be
   subIssues.filters.getSubIssueFilters("parent");
   subIssues.filters.updateSubWorkItemFilters(EIssueFilterType.DISPLAY_FILTERS, { group_by: "assignees" }, "parent");
   await draw(
-    <StoreContext.Provider value={tab.app as never}>
-      <SubIssuesListRoot
-        workspaceSlug="ws"
-        projectId="A"
-        parentIssueId="parent"
-        rootIssueId="parent"
-        spacingLeft={6}
-        canEdit
-        openRowDialog={() => {}}
-        subIssueOperations={{} as TSubIssueOperations}
-      />
-    </StoreContext.Provider>
+    <SubIssuesListRoot
+      workspaceSlug="ws"
+      projectId="A"
+      parentIssueId="parent"
+      rootIssueId="parent"
+      spacingLeft={6}
+      canEdit
+      openRowDialog={() => {}}
+      subIssueOperations={{} as TSubIssueOperations}
+    />,
+    tab.app as never
   );
   const groups = [...host.querySelectorAll("button[aria-expanded]")].map((header) => ({
     name: header.querySelector(".font-medium")!.textContent,

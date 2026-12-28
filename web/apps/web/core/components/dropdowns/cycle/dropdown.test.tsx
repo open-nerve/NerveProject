@@ -17,8 +17,6 @@ import type { TButtonVariants } from "@/components/dropdowns/types";
 import { CycleDropdown } from "./dropdown";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let other: Project;
@@ -69,7 +67,8 @@ async function show(
       disabled={disabled}
       issueName={issueName}
       buttonVariant={props.buttonVariant ?? "border-with-text"}
-    />
+    />,
+    tab.app
   );
 }
 /** Opens the list, which reads the project's cycles: the read, which the caller answers, or not. */

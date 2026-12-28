@@ -41,12 +41,7 @@ vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p data-empty-state>{props.title}</p>,
 }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 const Page = observer(function Page() {
@@ -120,7 +115,8 @@ const render = (search = "?currentTab=open") =>
           />
         </Routes>
       </MemoryRouter>
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 /** The read of p-web's list nerve receives after the `before` reads it received so far. */

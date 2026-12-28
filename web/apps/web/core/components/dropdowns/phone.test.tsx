@@ -5,7 +5,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { labelOf, moduleOf, cycleOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { WorkItemLabelSelectBase } from "@/components/issues/select/base";
@@ -107,11 +106,7 @@ afterEach(async () => {
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function render(content: ReactNode) {
-  await draw(
-    <StoreContext.Provider value={app}>
-      <MemoryRouter>{content}</MemoryRouter>
-    </StoreContext.Provider>
-  );
+  await draw(<MemoryRouter>{content}</MemoryRouter>, app);
   await settle();
 }
 

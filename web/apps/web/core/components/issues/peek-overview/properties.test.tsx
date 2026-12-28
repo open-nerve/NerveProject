@@ -22,12 +22,6 @@ import { useIssueOperations } from "../issue-detail/use-issue-operations";
 import { PeekOverviewProperties } from "./properties";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // The preview's other properties have their own tests; here they are absent.
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
@@ -84,7 +78,7 @@ function Sidebar() {
     <IssueDetailsSidebar workspaceSlug="ws" projectId="A" issueId="x" issueOperations={issueOperations} isEditable />
   );
 }
-const render = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>);
+const render = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>, tab.app);
 /** The work item in Now, of the project whose cycles the store has listed, in its preview. */
 async function show(disabled = false) {
   await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(now), rowOf(next)], tab.project);

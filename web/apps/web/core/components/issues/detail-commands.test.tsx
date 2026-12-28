@@ -16,14 +16,12 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import type { IssueParentSelect } from "./issue-detail/parent-select";
 import { IssuePeekOverview } from "./peek-overview/root";
 
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
   useIssueDetailModals: () => ({ toggleParentIssueModal: closed }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 vi.mock("./issue-detail/main-content", () => ({ IssueMainContent: (props: ProbeProps) => <Probe {...props} /> }));
@@ -89,7 +87,7 @@ afterEach(async () => {
   await takeDown();
   tab.app.dispose();
 });
-const render = async (view: ReactNode) => draw(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>);
+const render = async (view: ReactNode) => draw(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>, tab.app);
 async function mount(kind: "detail" | "peek") {
   if (kind === "detail") await render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="x" />);
   else {

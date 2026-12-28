@@ -9,7 +9,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
@@ -55,13 +54,12 @@ function Assignees({ on }: { on: string[] }) {
 /** Draws the picker and opens its list, which reads the project's members. */
 async function open(picker: ReactElement) {
   await draw(
-    <StoreContext.Provider value={tab.app}>
-      <MemoryRouter initialEntries={["/ws"]}>
-        <Routes>
-          <Route path="/:workspaceSlug" element={picker} />
-        </Routes>
-      </MemoryRouter>
-    </StoreContext.Provider>
+    <MemoryRouter initialEntries={["/ws"]}>
+      <Routes>
+        <Route path="/:workspaceSlug" element={picker} />
+      </Routes>
+    </MemoryRouter>,
+    tab.app
   );
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();

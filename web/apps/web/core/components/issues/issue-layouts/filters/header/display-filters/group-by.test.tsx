@@ -19,7 +19,6 @@ import { FilterSubGroupBy } from "./sub-group-by";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => bound.params }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
@@ -62,7 +61,7 @@ const panels: { panel: string; render: (saved: TIssueGroupByOptions, update: Upd
 /** The panel's options as it shows them, a checked one marked. */
 async function offered(panel: ReactNode, switches: Partial<Project> = {}) {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, ...switches }]);
-  await draw(panel);
+  await draw(panel, tab.app);
   return [...host.querySelectorAll("button[aria-pressed]")].map(
     (button) => `${button.textContent}${button.getAttribute("aria-pressed") === "true" ? " (checked)" : ""}`
   );
@@ -98,7 +97,7 @@ describe.each(panels)("the $panel panel", ({ render }) => {
       await act(async () => option("common.labels")?.click());
       expect(update).toHaveBeenCalledWith("labels");
       // once changed, the grouping of the domain turned off is no longer offered
-      await draw(render("labels", update));
+      await draw(render("labels", update), tab.app);
       expect(option(title)).toBeUndefined();
       expect(option("common.labels")?.getAttribute("aria-pressed")).toBe("true");
     }
@@ -159,7 +158,7 @@ describe.each(own)("the $panel", ({ route, saved, title, render }) => {
     expect(shown.filter((name) => name.startsWith(title))).toEqual([`${title} (checked)`]);
     await act(async () => option("common.labels")?.click());
     expect(update).toHaveBeenCalledWith("labels");
-    await draw(render("labels", update));
+    await draw(render("labels", update), tab.app);
     expect(option(title)).toBeUndefined();
     expect(option("common.labels")?.getAttribute("aria-pressed")).toBe("true");
   });

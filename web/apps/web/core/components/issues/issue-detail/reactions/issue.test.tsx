@@ -12,7 +12,6 @@ import { issueReactionOf, issueDetailOf, requestedIssue } from "@/store/issue/fa
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssueReaction } from "./issue";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ getUserDetails: (id: string) => userOf(id === "u-actor" ? "Actor" : "Other") }),
 }));
@@ -67,7 +66,8 @@ const render = (id = "x", disabled = false) =>
       issueId={id}
       currentUser={binding.tab!.app.user.data!}
       disabled={disabled}
-    />
+    />,
+    binding.tab!.app
   );
 async function loaded() {
   const tab = binding.tab!;

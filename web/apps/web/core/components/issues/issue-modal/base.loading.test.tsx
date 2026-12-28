@@ -19,7 +19,6 @@ import { issueOf } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects, stateOf } from "@/store/project/fake-projects";
 const { RootStore } = await import("@/store/root.store");
-const { StoreContext } = await import("@/hooks/store/store-context");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
 const ws = workspaceOf("ws");
@@ -54,10 +53,6 @@ vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }),
 }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => app.state }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => app.workspaceRoot }));
 vi.mock("@/hooks/store/workspace-draft", () => ({
   useWorkspaceDraftIssues: () => ({
     moveIssue: vi.fn(),
@@ -140,11 +135,7 @@ async function render(source = "source", isOpen = true, parentId: string | undef
     isOpen,
     onClose: ui.close,
   };
-  await draw(
-    <StoreContext.Provider value={app}>
-      <CreateUpdateIssueModalBase {...props} />
-    </StoreContext.Provider>
-  );
+  await draw(<CreateUpdateIssueModalBase {...props} />, app);
 }
 async function title(value: string) {
   const input = host.querySelector<HTMLInputElement>("input[name=name]")!;

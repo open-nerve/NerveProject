@@ -42,8 +42,6 @@ vi.mock("@nerve/ui", async (importOriginal) => ({
 }));
 const ui = vi.hoisted(() => ({ navigate: vi.fn(), close: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate }));
-vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => app.issue.intake }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => app.workspaceRoot }));
 vi.mock("./issue-properties", () => ({
   IntakeIssueProperties: (props: React.ComponentProps<typeof IntakeIssueProperties>) => (
     <button type="button" aria-label="due date" onClick={() => props.change({ target_date: "2026-12-01" })} />
@@ -59,7 +57,8 @@ beforeEach(async () => {
       projectId={project.id}
       handleModalClose={ui.close}
       onSubmittingChange={() => {}}
-    />
+    />,
+    app
   );
 });
 async function fill(html: string) {

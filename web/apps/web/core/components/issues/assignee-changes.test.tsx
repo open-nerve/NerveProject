@@ -26,8 +26,6 @@ vi.mock("react-router", () => ({
   Link: ({ children }: PropsWithChildren) => children,
 }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({ Tooltip: ({ children }: PropsWithChildren) => children }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // A list row's change runs as the detail's command does, its refusal its own.
@@ -179,7 +177,7 @@ const callers: { name: string; part: (handed: Mock) => ReactNode }[] = [
 describe.each(callers)("$name", ({ part }) => {
   /** Draws the caller, and checks that its dropdown shows the set held. */
   async function shown(handed: Mock) {
-    await draw(part(handed));
+    await draw(part(handed), tab.app);
     expect(drawn?.value, "the set the dropdown shows").toEqual(["A", "Z"]);
   }
 

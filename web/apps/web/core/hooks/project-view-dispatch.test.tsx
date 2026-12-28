@@ -13,7 +13,6 @@ import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constant
 import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { usePageDisplay } from "@/components/issues/use-page-display";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
@@ -57,11 +56,7 @@ async function onViewPage(view: View) {
   await read.promise;
 }
 const render = (children: ReactNode) =>
-  draw(
-    <StoreContext.Provider value={tab.app}>
-      <SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>
-    </StoreContext.Provider>
-  );
+  draw(<SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>, tab.app);
 
 /** A layout of the view page: it reads its list as the layouts do. */
 function ViewLayout() {

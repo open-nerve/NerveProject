@@ -23,9 +23,6 @@ const ui = vi.hoisted(() => ({
   close: vi.fn(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => ui.navigate }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, config: SWRConfiguration;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
@@ -51,7 +48,8 @@ const render = (
           />
         </Command.List>
       </Command>
-    </SWRConfig>
+    </SWRConfig>,
+    tab.app
   );
 const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
