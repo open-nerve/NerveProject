@@ -381,6 +381,31 @@ const TASKS: { name: string; html: string; opened: Outline }[] = [
 
 const cellStyle = / (?:colspan|rowspan|colwidth|background|style)="[^"]*"/g;
 
+// What is compared with what was opened is each block with the one in its place: one more behind them has none.
+it.each([
+  { into: "doc", content: "<p>a</p>" },
+  { into: "bulletList", content: "<ul><li><p>a</p></li></ul>" },
+  { into: "orderedList", content: "<ol><li><p>a</p></li></ol>" },
+  { into: "taskList", content: `<ul><li>${DONE}a</li></ul>` },
+  { into: "listItem", content: "<ul><li><p>a</p></li></ul>" },
+  { into: "blockquote", content: "<blockquote><p>a</p></blockquote>" },
+  { into: "calloutComponent", content: '<div data-block-type="callout-component"><p>a</p></div>' },
+  { into: "tableCell", content: "<table><tbody><tr><td><p>a</p></td></tr></tbody></table>" },
+  { into: "table", content: "<table><tbody><tr><td><p>a</p></td></tr></tbody></table>" },
+])("one more at the end of a $into is a change", async ({ into, content }) => {
+  const opened = await createEditor({ content });
+  const { doc, tr } = opened.state;
+  let parent = doc;
+  let end = doc.content.size;
+  doc.descendants((node, pos) => {
+    if (node.type.name === into) [parent, end] = [node, pos + node.nodeSize - 1];
+  });
+  expect([parent.type.name, getDocumentHTML(opened)]).toEqual([into, content]);
+  opened.view.dispatch(tr.insert(end, parent.lastChild!.copy(parent.lastChild!.content)));
+  expect(opened.state.doc.eq(doc)).toBe(false);
+  expect(getDocumentHTML(opened)).toBe(opened.getHTML());
+});
+
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
   describe.each([true, false])("editable: %s", (editable) => {
     it.each([...STORED, ...LINKED_IMAGES])("keeps $name", async ({ html }) => {

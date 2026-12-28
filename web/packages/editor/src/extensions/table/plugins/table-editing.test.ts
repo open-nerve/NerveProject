@@ -142,6 +142,18 @@ describe("a table that was opened without some of its cells, once the letter typ
       change: (editor) => editor.chain().setTextSelection(4).updateAttributes("tableCell", { background: "red" }).run(),
     },
     { what: "a letter typed below it", change: (editor) => type(editor, editor.state.doc.content.size - 1, "x") },
+    {
+      what: "a text typed over it",
+      change: (editor) => {
+        editor.commands.setNodeSelection(0);
+        typeText(editor, "x");
+      },
+    },
+    {
+      what: "what was below it in its place, and another text below that",
+      change: ({ state: { doc, tr }, view }) =>
+        view.dispatch(tr.insert(doc.content.size, doc.lastChild!).delete(0, doc.firstChild!.nodeSize)),
+    },
     { what: "nothing below it", change: (editor) => editor.commands.deleteRange({ from: 31, to: 34 }) },
   ])("has changed with $what", async ({ change }) => {
     const editor = await createEditor({ content: `${SHORT}<p>f</p>` });
