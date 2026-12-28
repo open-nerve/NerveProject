@@ -30,8 +30,8 @@ import {
   listIssueLinks,
   updateIssueLink,
 } from "../../fixtures/links";
-import { deleteItem } from "../../fixtures/locators/controls";
 import { descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { chooseByKeyboard } from "../../fixtures/menus";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -40,7 +40,8 @@ import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-de
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
 // URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without
-// external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity.
+// external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity, and each leaves
+// the focus in the page.
 test("I10 (page): URL refusals are described before focus", async ({ api, db, page, browserName }, info) => {
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Read the release guide" });
@@ -49,7 +50,9 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     const watch = await openIssueDetail(page, seed, issue);
     const path = `/api/v0/issues/${issue.id}/links`;
     const bodies = await bodiesSentTo(page, "POST", path);
-    await page.getByRole("button", { name: "Add link", exact: true }).click();
+    const add = page.getByRole("button", { name: "Add link", exact: true });
+    await add.focus();
+    await page.keyboard.press("Enter");
     const form = page.getByRole("dialog", { name: "Add link", exact: true });
     const url = form.getByRole("textbox", { name: "URL", exact: true });
     const title = form.getByRole("textbox", { name: "Display title", exact: false });
@@ -80,6 +83,8 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
       expect((await held.release()).status()).toBe(201);
     }
     await expect(form).toHaveCount(0);
+    // the button it was opened by, above the section that has come with the link
+    await expect(add.first()).toBeFocused();
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
     const linksButton = page.getByRole("button", { name: "Links 1", exact: true });
     await expect(linksButton).toHaveAttribute("aria-expanded", "true");
@@ -101,9 +106,10 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     const row = anchor.locator("../..");
     await expect(row.locator('img[src^="data:image/png;base64,"]')).toBeVisible();
     expect(watch.requestUrls.some((requestURL) => requestURL.startsWith(new URL(source.url).origin))).toBe(false);
+    const options = row.locator('button[aria-haspopup="menu"]');
     const edit = async () => {
-      await row.locator('button[aria-haspopup="menu"]').click();
-      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await options.focus();
+      await chooseByKeyboard(page, options, "Edit");
       return page.getByRole("dialog", { name: "Update link", exact: true });
     };
     let editing = await edit();
@@ -117,6 +123,7 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     ).toBe(200);
     await expect(editing).toHaveCount(0);
     await expect(anchor).toHaveText("My guide Release & notes");
+    await expect(options).toBeFocused();
     expect(await linkCrawlJobs(db, link.id)).toEqual([firstJob]);
     editing = await edit();
     const nextURL = new URL("/next", source.url).href;
@@ -149,11 +156,15 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     await expect(form.getByText("This work item already has this link.", { exact: true })).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
-    await moved.locator("../..").locator('button[aria-haspopup="menu"]').click();
-    expect(
-      (await answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () => deleteItem(page).click())).status()
-    ).toBe(204);
+    const lastOptions = moved.locator("../..").locator('button[aria-haspopup="menu"]');
+    await lastOptions.focus();
+    const deletion = answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () =>
+      chooseByKeyboard(page, lastOptions, "Delete")
+    );
+    expect((await deletion).status()).toBe(204);
     await expect(moved).toHaveCount(0);
+    await expect(linksButton).toHaveCount(0);
+    await expect(add).toBeFocused();
     expect(await listIssueLinks(api, seed.member.token, issue.id)).toEqual([]);
     expect(await linkCrawlJobs(db, link.id)).toEqual([firstJob, nextJob]);
     expect(await linkDeletion(db, link.id, seed.member.id)).toEqual([{ at_write: true, by_writer: true }]);

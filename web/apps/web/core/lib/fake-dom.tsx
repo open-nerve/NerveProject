@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { isComposing } from "@nerve/utils";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 
 /** Where the page is drawn. */
 export let host: HTMLDivElement;
@@ -149,6 +149,19 @@ export async function press(target: Target, within: Within = document) {
   });
   await settle();
 }
+
+/**
+ * A browser's blur of a control that holds the focus as it is disabled (Chromium, Firefox): to nothing, the document's
+ * body having it. jsdom blurs no disabled control, so the control is let go of for the blur.
+ */
+export const disabledBlur = async (control: HTMLButtonElement) => {
+  await act(async () => {
+    expect(control.disabled).toBe(true);
+    control.disabled = false;
+    control.blur();
+    control.disabled = true;
+  });
+};
 
 /**
  * Picks an option, by its name or as an element, with the pointer: a list that opens under a field picks as the pointer

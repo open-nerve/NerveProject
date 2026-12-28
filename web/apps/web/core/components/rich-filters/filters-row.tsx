@@ -15,6 +15,7 @@ import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 import { EHeaderVariant, Header, Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
+import { isFocusLost } from "@/lib/focus";
 // local imports
 import { AddFilterButton } from "./add-filters/button";
 import { FilterItem } from "./filter-item/root";
@@ -28,16 +29,17 @@ type TFiltersRowProps<K extends TFilterProperty, E extends TExternalFilter> = {
   filter: FilterInstance<K, E>;
 };
 
+type Answered = { update: HTMLElement; isSaved: boolean };
+
 /**
- * Gives the focus, lost as Update view's button went (P6a spec 2.7; re-96 m6), to the row's Add filter, or else, the
- * row gone, to the page's filters toggle (FiltersToggle's mark): to the first of them that takes it. Not when the focus
- * is elsewhere: where the person put it while nerve answered.
+ * Gives the focus, which Update view's button lost as it stopped or went (P6a spec 2.7; re-96 m6), back to it where nerve
+ * refused; else to the row's Add filter, or, the row gone, to the page's filters toggle (FiltersToggle's mark): to the
+ * first of them that takes it. Not when the focus is elsewhere: where the person put it while nerve answered.
  */
-function landAfterUpdate(update: HTMLElement, addFilter: HTMLElement | null) {
-  const focused = document.activeElement;
-  if (focused !== null && focused !== document.body && focused !== update) return;
+function landAfterUpdate({ update, isSaved }: Answered, addFilter: HTMLElement | null) {
+  if (!isFocusLost() && document.activeElement !== update) return;
   const toggles = document.querySelectorAll<HTMLElement>("[data-filters-toggle] button");
-  for (const target of [addFilter?.querySelector<HTMLElement>("button"), ...toggles]) {
+  for (const target of isSaved ? [addFilter?.querySelector<HTMLElement>("button"), ...toggles] : [update]) {
     target?.focus();
     if (target && document.activeElement === target) return;
   }
@@ -50,16 +52,16 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
   const { t } = useTranslation();
   // states
   const [isUpdating, setIsUpdating] = useState(false);
-  // Update view confirmed: where the focus lands, once the row is drawn again (its Add filter's place)
+  // Update view answered: where the focus lands, once the row is drawn again (its Add filter's place)
   const addFilter = useRef<HTMLSpanElement>(null);
-  const [landing, setLanding] = useState<{ from: HTMLElement }>();
-  const landed = useRef<typeof landing>(undefined);
+  const [answered, setAnswered] = useState<Answered>();
+  const landed = useRef<Answered>(undefined);
   useLayoutEffect(() => {
-    // once the row works again: its Add filter, gone while the draft was being saved, drawn again
-    if (!landing || disabled || landed.current === landing) return;
-    landed.current = landing;
-    queueMicrotask(() => landAfterUpdate(landing.from, addFilter.current));
-  }, [landing, disabled]);
+    // once the row works again: its Add filter, gone while the draft was being saved, drawn again; refused, Update view
+    if (!answered || disabled || (!answered.isSaved && isUpdating) || landed.current === answered) return;
+    landed.current = answered;
+    queueMicrotask(() => landAfterUpdate(answered, addFilter.current));
+  }, [answered, disabled, isUpdating]);
   // derived values
   const { areConfigsReady } = filter.configManager;
   const hasAnyConditions = filter.allConditions.length > 0;
@@ -71,9 +73,10 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
       setIsUpdating(true);
       try {
         await filter.updateView();
-        setLanding({ from: update });
+        setAnswered({ update, isSaved: true });
       } catch {
         // refused: the page said why; the change stays the row's, and so does its button
+        setAnswered({ update, isSaved: false });
       } finally {
         setTimeout(() => setIsUpdating(false), 240); // To avoid flickering
       }

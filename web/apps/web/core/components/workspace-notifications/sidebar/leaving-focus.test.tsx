@@ -18,7 +18,7 @@ import {
   openAnother,
   tab,
 } from "../fake-notification-list";
-import { host, press, strike } from "@/lib/fake-dom";
+import { disabledBlur, host, press, strike } from "@/lib/fake-dom";
 
 // Where the focus goes as a card that holds it leaves the list (P4 spec 2.6, R16, R25): the card's own archive or
 // snooze, which the view no longer lists, or nerve's notification.not_found, gives it to the next card's main button,
@@ -155,18 +155,6 @@ it("knows the card holds it still when a blur's listener gives it back into the 
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
   expect(document.activeElement).toBe(main("WEB-3 Three"));
 });
-
-/**
- * A browser's blur of a control that holds the focus as it is disabled (Chromium, Firefox): to nothing, the document's
- * body having it. jsdom blurs no disabled control, so the control is let go of for the blur.
- */
-const disabledBlur = (button: HTMLButtonElement) =>
-  act(async () => {
-    expect(button.disabled).toBe(true);
-    button.disabled = false;
-    button.blur();
-    button.disabled = true;
-  });
 
 it("gives it to the next card once the card leaves though its pressed archive, disabled while out, lost it to nothing", async () => {
   await listed(pageOf([one, two, three]));

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { areSameConditions } from "@nerve/utils";
-import { settle } from "@/lib/fake-dom";
+import { disabledBlur, settle } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -100,23 +100,26 @@ it("saves the page's change as the view once nerve answers: the view, the draft 
 });
 
 it.each([
-  [409, "navigation.views_disabled", "errors.navigation_views_disabled"],
-  [404, "navigation.view_not_found", "errors.navigation_view_not_found"],
+  [409, "navigation.views_disabled", "errors.navigation_views_disabled", "the button again"],
+  [404, "navigation.view_not_found", "errors.navigation_view_not_found", "where the person put it"],
 ])(
-  "keeps the change when nerve refuses it (%s %s): says why; the button, the focus, draft and baseline stay",
-  async (status, code, message) => {
+  "keeps the change when nerve refuses it (%s %s): says why, %s; button, draft and baseline stay, the focus on %s",
+  async (status, code, message, focused) => {
     await changed();
     const draft = page.draft();
     const button = updateButton()!;
     await clickUpdate();
     await until(() => page.patches().length === 1, "the change of the view");
+    await disabledBlur(button);
+    const elsewhere = document.querySelector<HTMLElement>("header [data-filters-toggle] button")!;
+    if (focused !== "the button again") elsewhere.focus();
     await act(async () => page.patches()[0]!.answer(problem(status, code)));
     // the row's button says Confirming for a moment more, against flickering
     await act(async () => vi.advanceTimersByTimeAsync(300));
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message }]);
     expect(updateButton()?.textContent, "its button stays").toBe("common.filter_options.update_view");
     expect(updateButton()?.disabled).toBe(false);
-    expect(document.activeElement, "the focus stays").toBe(button);
+    expect(document.activeElement).toBe(focused === "the button again" ? button : elsewhere);
     expect(page.draft()).toEqual(draft);
     expect(bothAre({}), "the change stays the page's").toBe(false);
     expect(page.filter().hasChanges).toBe(true);
