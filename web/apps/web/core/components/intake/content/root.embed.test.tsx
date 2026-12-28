@@ -83,7 +83,7 @@ vi.mock("@/components/issues/issue-modal/modal", () => ({
       <button
         type="button"
         onClick={async () => {
-          await props.beforeFormSubmit?.();
+          if (props.kind === "accept") await props.onAccept();
           props.onClose();
         }}
       >

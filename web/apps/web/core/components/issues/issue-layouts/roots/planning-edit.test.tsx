@@ -260,7 +260,7 @@ const Following = observer(function Following() {
   const [given, setGiven] = useState(held);
   if (held && held !== given) setGiven(held);
   return given ? (
-    <CreateUpdateIssueModal isOpen data={given} storeType={EIssuesStoreType.PROJECT} onClose={() => {}} />
+    <CreateUpdateIssueModal kind="edit" isOpen data={given} storeType={EIssuesStoreType.PROJECT} onClose={() => {}} />
   ) : null;
 });
 

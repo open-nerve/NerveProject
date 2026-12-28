@@ -13,7 +13,6 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-import { draftFormData } from "./draft-form";
 import { TransferPendingError, useDraftContent } from "./draft-files";
 import { ContentCopy, CopyNotice } from "./content-copy";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -21,7 +20,6 @@ import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useSending } from "@/hooks/use-sending";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
-import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
 import { useIssueModal } from "./use-issue-modal";
@@ -38,27 +36,17 @@ import { useUpdateCommand } from "./update-command";
 import { usePublishCommand } from "./publish-command";
 import type { IssueFormProps } from "./form";
 import type { IssuesModalProps } from "./modal";
+import { issueModalUse } from "./mode";
 
 export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueModalBase(props: IssuesModalProps) {
-  const {
-    sourceIssueId,
-    isOpen,
-    onClose,
-    beforeFormSubmit,
-    withDraftIssueWrapper = true,
-    storeType: issueStoreFromProps,
-    isDraft = false,
-    fetchIssueDetails = true,
-    moveToIssue = false,
-    modalTitle,
-    primaryButtonText,
-    isProjectSelectionDisabled = false,
-    showActionItemsOnUpdate = false,
-  } = props;
-  const data = props.isDraft && props.draft ? draftFormData(props.draft) : props.data;
-  const issueStoreType = useIssueStoreType();
-
-  const storeType = issueStoreFromProps ?? issueStoreType;
+  const { isOpen, onClose } = props;
+  const { t } = useTranslation();
+  const { use, data } = issueModalUse(props, t);
+  const { isDraft, isStored, subject } = use;
+  /** The draft the form changes; none of a new one, nor of a work item. */
+  const storedDraftId = isDraft && isStored ? subject : undefined;
+  const routeStoreType = useIssueStoreType();
+  const storeType = use.storeType ?? routeStoreType;
   // ref
   const issueTitleRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<EditorRefApi>(null);
@@ -70,24 +58,19 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const [command, setCommand] = useState<IssueFormCommand>();
   const pending = sending ? command : undefined;
   // store hooks
-  const { t } = useTranslation();
   const refuse = useRefusalToast();
   const { workspaceSlug, projectId: routerProjectId, workItem } = useParams();
   const draftIssues = useWorkspaceDraftIssues();
   const root = useContext(StoreContext);
   // Only a copy can carry another host's images; it then goes through one real target draft.
   const [copy] = useState(() =>
-    workspaceSlug && (sourceIssueId !== undefined || (props.isDraft && props.draftSeed !== undefined))
-      ? new ContentCopy(root, workspaceSlug)
-      : undefined
+    workspaceSlug && use.copiesContent ? new ContentCopy(root, workspaceSlug) : undefined
   );
   const { allowedProjectIds } = useIssueModal();
   const { getProjectByIdentifier } = useProject();
-  const content = useDraftContent(workspaceSlug ?? "", isDraft ? data?.id : undefined);
+  const content = useDraftContent(workspaceSlug ?? "", storedDraftId);
   // current store details
-  const { createIssueAsGiven, updateIssue } = useIssuesActions(
-    storeType === EIssuesStoreType.WORKSPACE_DRAFT ? EIssuesStoreType.DEFAULT : storeType
-  );
+  const { createIssueAsGiven, updateIssue } = useIssuesActions(storeType);
   // derived values
   const routerProjectIdentifier = workItem?.toString().split("-")[0];
   const projectIdFromRouter = routerProjectIdentifier ? getProjectByIdentifier(routerProjectIdentifier)?.id : undefined;
@@ -95,7 +78,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const formScope = usePermissionScope(
     workspaceSlug ?? "",
     isDraft ? undefined : (activeProjectId ?? projectId ?? undefined),
-    JSON.stringify([isOpen, isDraft, data?.id, sourceIssueId]),
+    JSON.stringify([isOpen, props.kind, subject]),
     true
   );
 
@@ -103,10 +86,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     isOpen,
     workspaceSlug,
     projectId,
-    data,
-    sourceIssueId,
-    fetchIssueDetails,
-    isDraft,
+    given: data?.description_html,
+    issueId: use.readsDescriptionOf,
   });
 
   useEffect(() => {
@@ -141,7 +122,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
   /** Whether saving the stored draft changes its project; its content lifetime must end before that request. */
   const movesProject = (payload: IssueFormData) => {
-    const held = isDraft && data?.id ? draftIssues.getIssueById(data.id, workspaceSlug) : undefined;
+    const held = storedDraftId ? draftIssues.getIssueById(storedDraftId, workspaceSlug) : undefined;
     return !!held && Object.hasOwn(payload, "project_id") && (payload.project_id || null) !== held.project_id;
   };
   /** A move or publish waits until the user finishes or explicitly cancels the transfers on the wire. */
@@ -177,10 +158,16 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     onClose();
   };
 
-  const start = useCreateStart({ workspaceSlug, storeType, isDraft, projectId: activeProjectId, data });
+  const start = useCreateStart({
+    workspaceSlug,
+    storeType,
+    isNewIssue: !isDraft && !isStored,
+    projectId: activeProjectId,
+    data,
+  });
   const handleCreateIssue = useCreateCommand({
     workspaceSlug,
-    draftSeed: props.isDraft ? props.draftSeed : undefined,
+    draftSeed: use.seed,
     copy,
     formScope,
     createIssue: createIssueAsGiven,
@@ -188,18 +175,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   });
   const handleUpdateIssue = useUpdateCommand({
     workspaceSlug,
-    isDraft,
-    data,
+    use,
     formScope,
     movesProject,
     content,
     updateIssue,
-    showActionItemsOnUpdate,
   });
   const { executePublish, publishBlocked } = usePublishCommand({
     workspaceSlug,
-    isDraft,
-    data,
+    draftId: storedDraftId,
     descriptionLoadState,
     formScope,
     assertSettled,
@@ -212,34 +196,31 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     is_draft_issue: boolean,
     options?: IssueFormSubmitOptions
   ): Promise<boolean> => {
-    if (!workspaceSlug || (!is_draft_issue && !payload.project_id) || !storeType || descriptionLoadState !== "ready")
-      return false;
+    if (!workspaceSlug || (!is_draft_issue && !payload.project_id) || descriptionLoadState !== "ready") return false;
 
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
-    if (data?.id && movesProject(payload)) assertSettled();
-    if (beforeFormSubmit) await beforeFormSubmit();
+    if (movesProject(payload)) assertSettled();
+    if (props.kind === "accept") await props.onAccept();
     if (!inSession()) throw new SessionChangedError();
-    const outcome = !data?.id
-      ? await handleCreateIssue(payload, is_draft_issue, options)
-      : await handleUpdateIssue(payload, options);
+    const outcome = isStored
+      ? await handleUpdateIssue(payload, options)
+      : await handleCreateIssue(payload, is_draft_issue, options);
     if (!inSession()) throw new SessionChangedError();
     if (!outcome.sent) return false;
     const { response } = outcome;
     // Deliver the confirmed result before our own close retires this form's lifetime.
-    if (response && props.onSubmit) {
+    if (props.kind === "create" && props.onCreated && response && "sequence_id" in response) {
       try {
-        if (props.isDraft) {
-          if (!("sequence_id" in response)) await props.onSubmit(response);
-        } else if ("sequence_id" in response) await props.onSubmit(response);
+        await props.onCreated(response);
       } catch (error) {
         // A consumer's follow-up is not a failure of the confirmed creation; never invite another POST.
         if (inSession()) refuse(error);
       }
     }
     if (!inSession()) return true;
-    if (data?.id || !createMore || options?.closeAfterSave) {
+    if (!createMore || options?.closeAfterSave) {
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
@@ -255,7 +236,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   if (
     !workspaceSlug ||
     (isDraft &&
-      (!draftIssues.canRead(workspaceSlug) || (data?.id && !draftIssues.getIssueById(data.id, workspaceSlug)))) ||
+      (!draftIssues.canRead(workspaceSlug) ||
+        (storedDraftId && !draftIssues.getIssueById(storedDraftId, workspaceSlug)))) ||
     (!isDraft && (!allowedProjectIds?.length || !activeProjectId))
   )
     return null;
@@ -263,8 +245,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const commonIssueModalProps: IssueFormProps = {
     editorRef,
     issueTitleRef: issueTitleRef,
-    sourceIssueId,
-    hasDraftSeed: props.isDraft && props.draftSeed !== undefined,
+    use,
     canSaveDraft: draftIssues.canRead(workspaceSlug),
     descriptionLoadState,
     onRetryDescription: retryDescription,
@@ -283,11 +264,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
-    isDraft: isDraft,
-    moveToIssue: moveToIssue,
-    modalTitle: modalTitle,
-    primaryButtonText: primaryButtonText,
-    isProjectSelectionDisabled: isProjectSelectionDisabled,
     content,
     publishBlocked,
     notice: copy && workspaceSlug ? <CopyNotice copy={copy} slug={workspaceSlug} /> : undefined,
@@ -295,12 +271,5 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     planningRefusals: start.planningRefusals,
   };
 
-  return (
-    <DraftIssueLayout
-      {...commonIssueModalProps}
-      isOpen={isOpen}
-      promptToSaveDraft={withDraftIssueWrapper && draftIssues.canRead(workspaceSlug)}
-      isBusy={isOut}
-    />
-  );
+  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} />;
 });

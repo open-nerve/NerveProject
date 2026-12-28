@@ -28,6 +28,7 @@ import type { IssueSetChanges } from "@nerve/types";
 import { getChangedIssuefields } from "@nerve/utils";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { setChange } from "@/lib/set-change";
+import type { IssueModalUse } from "./mode";
 
 type SetValues = Partial<Pick<IssueFormValues, (typeof SETS)[keyof typeof SETS]>>;
 /** The changes that make the sets now of those before; none of a set that is as it was. */
@@ -47,9 +48,8 @@ const TAKEN: Readonly<Record<string, (typeof FIELDS)[number]>> = { "planning.cyc
 
 type FormSubmissionInput = {
   methods: UseFormReturn<IssueFormValues>;
+  use: Pick<IssueModalUse, "isDraft" | "isStored" | "subject" | "seed" | "offersPublish">;
   data: IssueFormData | undefined;
-  hasDraftSeed: boolean;
-  isDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   editorRef: RefObject<EditorRefApi | null>;
   isCreateMoreToggleEnabled: boolean;
@@ -63,9 +63,8 @@ type FormSubmissionInput = {
 /** What the form sends when it saves or publishes, and nerve's refusal of it under the form's fields. */
 export function useFormSubmission({
   methods,
+  use: { isDraft, isStored, subject, seed, offersPublish },
   data,
-  hasDraftSeed,
-  isDraft,
   descriptionLoadState,
   editorRef,
   isCreateMoreToggleEnabled,
@@ -108,22 +107,22 @@ export function useFormSubmission({
   });
 
   const submissionData = (formData: Partial<IssueFormValues>) => {
-    if (!data?.id && !hasDraftSeed) return formData;
+    if (!isStored && !seed) return formData;
     // Seeded drafts retain wire fields that the display controls cannot resolve.
     // Only actual edits replace those fields; the command owner merges the seed.
     return {
       ...changed(formData),
       project_id: getValues("project_id"),
-      ...(data?.id ? { id: data.id } : {}),
+      ...(isStored ? { id: subject } : {}),
       // A draft is saved whole, its description as the form holds it; a work item's goes only once the user edited it,
       // as any field, so that one written elsewhere since the form opened stays.
-      ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
+      ...(isStored && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
   /** submissionData, sent now: of a stored draft, its fields are among those sent from then on. */
   const sending = (formData: Partial<IssueFormValues>) => {
     const values = submissionData(formData);
-    if (data?.id && isDraft) for (const field of ISSUE_FORM_FIELDS) if (Object.hasOwn(values, field)) sent.add(field);
+    if (isStored && isDraft) for (const field of ISSUE_FORM_FIELDS) if (Object.hasOwn(values, field)) sent.add(field);
     return values;
   };
 
@@ -140,7 +139,7 @@ export function useFormSubmission({
     }
 
     const options = {
-      sets: data?.id && !isDraft ? setChanges(startSets, formData) : undefined,
+      sets: isStored && !isDraft ? setChanges(startSets, formData) : undefined,
       onRefused: underFields,
     };
     // refused, or not sent, the form stays with what it holds
@@ -158,7 +157,7 @@ export function useFormSubmission({
   };
 
   const handleMoveToProjects = async () => {
-    if (!data?.id || !onPublish || pending || descriptionLoadState !== "ready") return;
+    if (!offersPublish || !onPublish || pending || descriptionLoadState !== "ready") return;
     if (!editorRef.current?.isEditorReadyToDiscard()) {
       setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
       return;

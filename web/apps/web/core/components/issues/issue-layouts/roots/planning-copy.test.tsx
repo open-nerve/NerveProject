@@ -216,7 +216,12 @@ it("holds a copy's cycle and modules, its fields loading, until the project's tw
   expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Edge");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", module_ids: [M1, EDGE] });
+  expect(creates()[0]!.body).toMatchObject({
+    name: "common.copy_name",
+    // the work item's as nerve reads it: a row has none
+    description_html: issueDetailOf("first").description_html,
+    module_ids: [M1, EDGE],
+  });
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 

@@ -9,7 +9,6 @@ import { Fragment, useState } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType } from "@nerve/types";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants
 import { useUserPermissions } from "@/hooks/store/user";
@@ -30,10 +29,9 @@ export const WorkspaceDraftEmptyState = observer(function WorkspaceDraftEmptySta
   return (
     <Fragment>
       <CreateUpdateIssueModal
+        kind="draft-create"
         isOpen={isDraftIssueModalOpen}
-        storeType={EIssuesStoreType.WORKSPACE_DRAFT}
         onClose={() => setIsDraftIssueModalOpen(false)}
-        isDraft
       />
       <div className="relative h-full w-full overflow-y-auto">
         <EmptyStateDetailed

@@ -25,7 +25,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   session: { loginId: "one" },
-  dialog: undefined as Pick<IssuesModalProps, "storeType" | "sourceIssueId" | "data"> | undefined,
+  dialog: undefined as IssuesModalProps | undefined,
 }));
 vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
@@ -50,8 +50,7 @@ vi.mock("@/components/core/render-if-visible-HOC", () => ({
 // The row's dialog: a stand-in that keeps what it was opened with.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) => {
-    if (props.isOpen)
-      bound.dialog = { storeType: props.storeType, sourceIssueId: props.sourceIssueId, data: props.data };
+    if (props.isOpen) bound.dialog = props;
     return null;
   },
 }));
@@ -167,15 +166,20 @@ it.each(["another cycle", "another session"])(
 it("opens the edit dialog of a row as the cycle page's, with its work item", async () => {
   await shown();
   await choose("common.actions.edit");
-  expect(bound.dialog?.storeType).toBe(EIssuesStoreType.CYCLE);
-  expect(bound.dialog?.data).toMatchObject({ id: "first", cycle_id: C1 });
-  expect(bound.dialog?.sourceIssueId).toBeUndefined();
+  expect(bound.dialog).toMatchObject({
+    kind: "edit",
+    storeType: EIssuesStoreType.CYCLE,
+    data: { id: "first", cycle_id: C1 },
+  });
 });
 
 it("opens the copy dialog of a row as the cycle page's, whose creation then joins the cycle", async () => {
   await shown();
   await choose("common.actions.make_a_copy");
-  expect(bound.dialog?.storeType).toBe(EIssuesStoreType.CYCLE);
-  expect(bound.dialog?.sourceIssueId).toBe("first");
-  expect(bound.dialog?.data).toMatchObject({ name: "common.copy_name", project_id: "A" });
+  expect(bound.dialog).toMatchObject({
+    kind: "copy",
+    storeType: EIssuesStoreType.CYCLE,
+    sourceIssueId: "first",
+    data: { name: "common.copy_name", project_id: "A" },
+  });
 });

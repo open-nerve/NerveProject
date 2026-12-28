@@ -6,7 +6,9 @@ import { json } from "@/lib/auth/fake-nerve";
 import { ApiError } from "@/lib/api-error";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueDetailOf } from "@/store/issue/fake-issues";
+import { translate } from "@/lib/fake-i18n";
+import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
+import { issueModalUse } from "./mode";
 import {
   close,
   confirmed,
@@ -148,17 +150,24 @@ it("an edit that its list has no action for is not said to be made, and the form
   expect(close).not.toHaveBeenCalled();
   expect(writes()).toEqual([]);
 });
+const NEW = { mode: { kind: "create" }, other: "save_to_drafts" } as const;
+const DRAFT = {
+  mode: { kind: "draft-edit", draft: draftOf("d"), offersPublish: true },
+  other: "add_to_project",
+} as const;
 it.each([
-  ["save", "saving"],
-  ["save draft", "save"],
-  ["publish", "save"],
+  { ...NEW, pending: "save", says: "saving" },
+  { ...NEW, pending: "save draft", says: "save" },
+  { ...DRAFT, pending: "save", says: "updating" },
+  { ...DRAFT, pending: "publish", says: "update" },
 ] as const)(
-  "while its %s is out, no button of the form can be pressed, and the save's says %s",
-  async (pending, says) => {
-    await mountForm({ projectId: "A", pending, canSaveDraft: true, moveToIssue: true });
+  "while the $pending of a form ($mode.kind) is out, none of its buttons can be pressed, and the save's says $says",
+  async ({ mode, other, pending, says }) => {
+    const { use } = issueModalUse(mode, translate);
+    await mountForm({ projectId: "A", pending, canSaveDraft: true, use });
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
     const named = (name: string) => buttons.find((one) => one.textContent?.trim() === name)!;
     expect(named(says).type).toBe("submit");
-    for (const name of ["discard", says, "save_to_drafts", "add_to_project"]) expect(named(name).disabled).toBe(true);
+    for (const name of ["discard", says, other]) expect(named(name).disabled).toBe(true);
   }
 );

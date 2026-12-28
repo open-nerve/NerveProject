@@ -125,6 +125,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
         onSubmit={handleDelete}
       />
       <CreateUpdateIssueModal
+        kind="copy"
         isOpen={copyModal}
         onClose={() => {
           setCopyModal(false);
@@ -133,7 +134,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
         data={copyOf(issue, t)}
         sourceIssueId={issue.id}
         storeType={EIssuesStoreType.PROJECT}
-        fetchIssueDetails={false}
+        readsDescription={false}
       />
 
       <QuickActionsMenu

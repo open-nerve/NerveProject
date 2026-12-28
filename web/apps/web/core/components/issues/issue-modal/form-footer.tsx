@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { IssueModalUse } from "./mode";
 import type { IssueDescriptionLoadState, IssueFormCommand } from "./types";
 // i18n
 import { useTranslation } from "@nerve/i18n";
@@ -12,9 +13,7 @@ import { Button } from "@nerve/propel/button";
 import { Switch } from "@makeplane/propel/components/switch";
 
 type IssueFormFooterProps = {
-  /** The edited work item's or draft's id; a new one has none. */
-  id: string | undefined;
-  isDraft: boolean;
+  use: Pick<IssueModalUse, "isDraft" | "isStored" | "offersPublish" | "button">;
   canSaveDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   /**
@@ -28,11 +27,6 @@ type IssueFormFooterProps = {
   onCreateMoreToggleChange: (value: boolean) => void;
   /** The command of the form that is out, which its button shows; all of them wait for it. */
   pending: IssueFormCommand | undefined;
-  moveToIssue: boolean;
-  primaryButtonText: {
-    default: string;
-    loading: string;
-  };
   onClose: () => void;
   onSaveDraft: () => Promise<void>;
   onMoveToProjects: () => Promise<void>;
@@ -42,16 +36,13 @@ type IssueFormFooterProps = {
 export function IssueFormFooter(props: IssueFormFooterProps) {
   const { t } = useTranslation();
   const {
-    id,
-    isDraft,
+    use: { isDraft, isStored, offersPublish, button },
     canSaveDraft,
     descriptionLoadState,
     listsLoading,
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
     pending,
-    moveToIssue,
-    primaryButtonText,
     onClose,
     onSaveDraft,
     onMoveToProjects,
@@ -59,7 +50,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
 
   return (
     <div className="flex items-center justify-end gap-4 border-t-[0.5px] border-subtle pt-6 pb-3">
-      {!id && (
+      {!isStored && (
         <div className="inline-flex items-center gap-1.5">
           <Switch
             size="sm"
@@ -79,17 +70,17 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
         </div>
         <div>
           <Button
-            variant={moveToIssue ? "secondary" : "primary"}
+            variant={offersPublish ? "secondary" : "primary"}
             size="lg"
             type="submit"
             loading={pending === "save"}
             disabled={!!pending || descriptionLoadState !== "ready" || listsLoading}
           >
-            {pending === "save" ? primaryButtonText.loading : primaryButtonText.default}
+            {pending === "save" ? button.loading : button.default}
           </Button>
         </div>
 
-        {!id && !isDraft && canSaveDraft && (
+        {!isStored && !isDraft && canSaveDraft && (
           <Button
             variant="secondary"
             type="button"
@@ -101,7 +92,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
           </Button>
         )}
 
-        {moveToIssue && (
+        {offersPublish && (
           <Button
             variant="primary"
             type="button"

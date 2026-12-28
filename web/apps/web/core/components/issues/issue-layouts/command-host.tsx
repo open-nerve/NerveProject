@@ -6,7 +6,7 @@ import { useLocation, useParams } from "react-router";
 import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
-import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -19,6 +19,7 @@ import { ArchiveIssueModal } from "../archive-issue-modal";
 import { DeleteIssueModal } from "../delete-issue-modal";
 import { useDetailCommand } from "../issue-detail/use-issue-operations";
 import { CreateUpdateIssueModal } from "../issue-modal/modal";
+import type { IssueModalMode } from "../issue-modal/mode";
 import { ISSUE_FORM_FIELDS } from "../issue-modal/types";
 import type { IssueFormData } from "../issue-modal/types";
 import { AddExistingDialog, type AddExistingRequest } from "./add-existing-dialog";
@@ -101,10 +102,8 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
   }>();
   const [dialog, setDialog] = useState<{
     owner: typeof owner;
-    data: IssueFormData;
-    sourceIssueId: string | undefined;
-    /** The page it writes through. */
-    storeType: TListPageType;
+    /** What it is of, and the page it writes through. */
+    mode: Extract<IssueModalMode, { kind: "create" | "edit" | "copy" }>;
     /** As a confirmation's: in its work item's project, or where a new one's may be (requestCreate). */
     permitted: () => boolean;
   }>();
@@ -134,12 +133,14 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
   const requestDialog = useCallback<RequestDialog>(
     (kind, issue) => {
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
+      // a row of a page of many projects is written as its own project's page writes it
+      const page = { storeType: isWorkspaceLevel(storeType) ? EIssuesStoreType.PROJECT : storeType };
       setDialog({
         owner,
-        data: kind === "edit" ? issue : copyOf(issue, t),
-        sourceIssueId: kind === "copy" ? issue.id : undefined,
-        // a row of a page of many projects is written as its own project's page writes it
-        storeType: isWorkspaceLevel(storeType) ? EIssuesStoreType.PROJECT : storeType,
+        mode:
+          kind === "edit"
+            ? { kind, data: issue, ...page }
+            : { kind, sourceIssueId: issue.id, data: copyOf(issue, t), readsDescription: true, ...page },
         permitted: root.permissionReads.since(workspace.id, [issue.project_id], true),
       });
     },
@@ -153,9 +154,9 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       const project = data.project_id ?? projectId;
       setDialog({
         owner,
-        data,
-        sourceIssueId: undefined,
-        storeType,
+        // a new work item of a cycle's or a module's page joins the page's cycle or module, so it stays in its
+        // project (P5b spec 2.5, P6b spec 2.6)
+        mode: { kind: "create", data, storeType, isProjectFixed: isPlanningPageStoreType(storeType) },
         permitted: root.permissionReads.since(workspace.id, project ? [project] : [], true),
       });
     },
@@ -250,16 +251,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
         />
       )}
       {dialog && holds(dialog) && (
-        <CreateUpdateIssueModal
-          isOpen
-          onClose={() => setDialog(undefined)}
-          data={dialog.data}
-          sourceIssueId={dialog.sourceIssueId}
-          storeType={dialog.storeType}
-          // a new work item of a cycle's or a module's page joins the page's cycle or module, so it stays in its
-          // project (P5b spec 2.5, P6b spec 2.6); an edit's and a copy's form keep theirs anyway
-          isProjectSelectionDisabled={isPlanningPageStoreType(dialog.storeType)}
-        />
+        <CreateUpdateIssueModal {...dialog.mode} isOpen onClose={() => setDialog(undefined)} />
       )}
       {adding && holds(adding) && addIssuesToView && (
         <AddExistingDialog

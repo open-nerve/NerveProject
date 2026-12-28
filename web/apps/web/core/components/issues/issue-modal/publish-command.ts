@@ -19,8 +19,8 @@ import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 
 type PublishCommandInput = {
   workspaceSlug: string | undefined;
-  isDraft: boolean;
-  data: IssueFormData | undefined;
+  /** The stored draft; none, and there is nothing to publish. */
+  draftId: string | undefined;
   descriptionLoadState: IssueDescriptionLoadState;
   formScope: () => () => boolean;
   /** Throws while the draft's transfers are on the wire; the user finishes or cancels them first. */
@@ -35,8 +35,7 @@ type PublishCommandInput = {
  */
 export function usePublishCommand({
   workspaceSlug,
-  isDraft,
-  data,
+  draftId,
   descriptionLoadState,
   formScope,
   assertSettled,
@@ -49,7 +48,7 @@ export function usePublishCommand({
   const draftIssues = useWorkspaceDraftIssues();
 
   const executePublish = async (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) => {
-    if (!workspaceSlug || !isDraft || !data?.id || descriptionLoadState !== "ready") return;
+    if (!workspaceSlug || !draftId || descriptionLoadState !== "ready") return;
     assertSettled();
     const current = formScope();
     const inSession = sessionGuard();
@@ -57,7 +56,7 @@ export function usePublishCommand({
     // Publishing moves every draft file on the server; this lifetime ends before the save that precedes it.
     content.retire();
     try {
-      await draftIssues.moveIssue(workspaceSlug, data.id, (held) => draftInput(payload, held.payload));
+      await draftIssues.moveIssue(workspaceSlug, draftId, (held) => draftInput(payload, held.payload));
       if (!inSession() || !current()) return;
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("success"), message: t("issue_created_successfully") });
       finishClose();

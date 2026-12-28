@@ -85,11 +85,12 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
 
       {subIssueDialog?.kind === "create" && (
         <CreateUpdateIssueModal
+          kind="create"
           isOpen
           data={{ parent_id: subIssueDialog.parentIssueId, project_id: projectId }}
           onClose={closeSubIssueDialog}
-          onSubmit={async () => openWidget("sub-work-items")}
-          isProjectSelectionDisabled
+          onCreated={async () => openWidget("sub-work-items")}
+          isProjectFixed
         />
       )}
 

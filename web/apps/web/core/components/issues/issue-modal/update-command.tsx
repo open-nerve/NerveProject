@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Draft } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 
 import type { IssueFormData, IssueFormSubmitOptions, IssuePlainField } from "./types";
@@ -23,48 +22,44 @@ import type { IssueActions } from "@/hooks/use-issues-actions";
 // local imports
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
 import type { Outcome } from "./create-command";
+import type { IssueModalUse } from "./mode";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;
-  isDraft: boolean;
-  data: IssueFormData | undefined;
+  use: Pick<IssueModalUse, "isDraft" | "subject" | "linksOnceChanged">;
   formScope: () => () => boolean;
   /** Whether saving the stored draft changes its project. */
   movesProject: (payload: IssueFormData) => boolean;
   content: DraftContent;
   updateIssue: IssueActions["updateIssue"];
-  showActionItemsOnUpdate: boolean;
 };
 
 /** The modal's update of the work item or the stored draft it edits. */
 export function useUpdateCommand({
   workspaceSlug,
-  isDraft,
-  data,
+  use: { isDraft, subject, linksOnceChanged },
   formScope,
   movesProject,
   content,
   updateIssue,
-  showActionItemsOnUpdate,
 }: UpdateCommandInput) {
   const { t } = useTranslation();
   const refusedChange = useRefusedChange();
   const draftIssues = useWorkspaceDraftIssues();
 
-  return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Outcome<Draft | undefined>> => {
-    if (!workspaceSlug || (!isDraft && !payload.project_id) || !data?.id) return { sent: false };
+  return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Outcome<undefined>> => {
+    if (!workspaceSlug || (!isDraft && !payload.project_id) || !subject) return { sent: false };
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
-    const refused = refusedChange(data.id, current, options?.onRefused);
+    const refused = refusedChange(subject, current, options?.onRefused);
     try {
-      let response: Draft | undefined;
       if (isDraft) {
         const moving = movesProject(payload);
         if (moving) content.retire();
         try {
-          response = await draftIssues.updateIssue(workspaceSlug, data.id, (held) => draftInput(payload, held.payload));
+          await draftIssues.updateIssue(workspaceSlug, subject, (held) => draftInput(payload, held.payload));
         } catch (error) {
           if (moving) content.restore();
           throw error;
@@ -80,7 +75,7 @@ export function useUpdateCommand({
         const change: IssueChange = { ...plain, ...options?.sets };
         // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
         if (Object.values(change).some((value) => value !== undefined))
-          await updateIssue(payload.project_id!, data.id, change);
+          await updateIssue(payload.project_id!, subject, change);
       }
       if (!inSession()) throw new SessionChangedError();
       setToast({
@@ -88,11 +83,11 @@ export function useUpdateCommand({
         title: t("success"),
         message: t("issue_updated_successfully"),
         actionItems:
-          showActionItemsOnUpdate && payload.project_id ? (
-            <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={data.id} />
+          linksOnceChanged && payload.project_id ? (
+            <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={subject} />
           ) : undefined,
       });
-      return { sent: true, response };
+      return { sent: true, response: undefined };
     } catch (error) {
       refused(error);
       throw error;

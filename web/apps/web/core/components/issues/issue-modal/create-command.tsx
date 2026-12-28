@@ -46,10 +46,11 @@ type CreateCommandInput = {
 type CreateStartInput = {
   workspaceSlug: string | undefined;
   storeType: EIssuesStoreType;
-  isDraft: boolean;
+  /** Whether the form is a new work item's. */
+  isNewIssue: boolean;
   /** The project the form opens with. */
   projectId: string | null;
-  /** What the form's caller gave; a work item's or a draft's own once it has an id. */
+  /** What the form starts with, as its caller gave it. */
   data: IssueFormData | undefined;
 };
 
@@ -85,13 +86,12 @@ function givenOptions(root: RootStore, projectId: string, given: PlanningValues)
  * takes as its defaults, not as an edit. A list nerve refused its field says so, with a retry (planningRefusals). A
  * work item's edit and a draft's form start as they are and read nothing here.
  */
-export function useCreateStart({ workspaceSlug, storeType, isDraft, projectId, data }: CreateStartInput) {
+export function useCreateStart({ workspaceSlug, storeType, isNewIssue, projectId, data }: CreateStartInput) {
   const root = useContext(StoreContext);
   const params = useParams();
-  const creating = !isDraft && !data?.id;
-  const reads = usePlanningListReads(workspaceSlug, creating ? (projectId ?? undefined) : undefined);
+  const reads = usePlanningListReads(workspaceSlug, isNewIssue ? (projectId ?? undefined) : undefined);
   const read = { planningLoading: reads.out, planningRefusals: reads.refusals };
-  if (!creating || !projectId) return { data, ...read };
+  if (!isNewIssue || !projectId) return { data, ...read };
   const given = pick(data ?? {}, ["cycle_id", "module_ids"]);
   const kept = reads.out ? given : givenOptions(root, projectId, given);
   const start = { data: { ...data, ...kept }, ...read };

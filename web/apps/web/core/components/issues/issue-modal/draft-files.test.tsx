@@ -116,8 +116,9 @@ it.each(["work item", "draft"] as const)(
   async (kind) => {
     await tab.render(
       kind === "draft"
-        ? { isOpen: true, isDraft: true, onClose: tab.close }
+        ? { kind: "draft-create", isOpen: true, onClose: tab.close }
         : {
+            kind: "create",
             isOpen: true,
             data: { name: "New", project_id: tab.project.id, description_html: "<p>New</p>" },
             storeType: EIssuesStoreType.PROJECT,

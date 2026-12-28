@@ -15,10 +15,10 @@ import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import type { IssuesModalProps } from "./modal";
+import type { IssueModalMode } from "./mode";
 import type { AlertModalCore } from "@nerve/ui";
 const ui = vi.hoisted(() => ({
   close: vi.fn(),
-  confirmed: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   projects: [] as string[],
@@ -125,7 +125,6 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   ui.projects = [];
   ui.close.mockClear();
-  ui.confirmed.mockClear();
   toasts.length = 0;
   row = {
     ...draftOf("d"),
@@ -160,24 +159,13 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
-const render = (draft: Draft | null = row, publish = false, wrapper = false) =>
-  act(async () =>
-    renderer.render(
-      withStore(
-        <CreateUpdateIssueModalBase
-          isOpen
-          isDraft
-          draft={draft ?? undefined}
-          onClose={ui.close}
-          onSubmit={ui.confirmed}
-          fetchIssueDetails={false}
-          moveToIssue={publish}
-          withDraftIssueWrapper={wrapper}
-          storeType={EIssuesStoreType.WORKSPACE_DRAFT}
-        />
-      )
-    )
+/** Opens the draft, or a new one for null. */
+const render = (draft: Draft | null = row, offersPublish = false) => {
+  const mode: IssueModalMode = draft ? { kind: "draft-edit", draft, offersPublish } : { kind: "draft-create" };
+  return act(async () =>
+    renderer.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={ui.close} />))
   );
+};
 async function input(selector: string, text: string) {
   const node = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
   expect(node).not.toBeNull();
@@ -202,7 +190,8 @@ it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the p
   expect(tab.nerve.calls[0]!.body).toEqual({ project_id: null, payload: { ...row.payload, name: "" } });
   await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...row, payload: { ...row.payload, name: "" } })));
   expect(ui.close).toHaveBeenCalledOnce();
-  expect(ui.confirmed).toHaveBeenCalledOnce();
+  expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")?.payload.name).toBe("");
+  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it.each(["submit", "close"])("copying a native draft preserves its unresolved payload via %s", async (action) => {
@@ -232,7 +221,6 @@ it.each([403, 422])("keepsDraftInputAndDialogAfterRefusal (%s)", async (status) 
   await act(async () => until(() => tab.nerve.calls.length === 1, "save"));
   await act(async () => tab.nerve.calls[0]!.answer(problem(status, "forbidden")));
   expect(ui.close).not.toHaveBeenCalled();
-  expect(ui.confirmed).not.toHaveBeenCalled();
   expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("unsaved name");
   expect(container.querySelector<HTMLTextAreaElement>('[aria-label="description"]')!.value).toBe("new HTML");
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
@@ -410,12 +398,11 @@ it("a late save after workspace permission loss cannot close, navigate, notify o
   await act(async () => save.answer(json(200, { ...row, payload: { name: "retired edit" } })));
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   expect(ui.close).not.toHaveBeenCalled();
-  expect(ui.confirmed).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);
 });
 
 it("saving a new unassigned draft on close holds the discard dialog and preserves input after refusal", async () => {
-  await render(null, false, true);
+  await render(null);
   await input('input[name="name"]', "keep this draft");
   await click("discard");
   await click("save_to_drafts");

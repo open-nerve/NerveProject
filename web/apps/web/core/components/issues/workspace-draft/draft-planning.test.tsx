@@ -42,7 +42,8 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 // The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
 // give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
-  CreateUpdateIssueModal: ({ isOpen, data }: IssuesModalProps) => isOpen && <div role="dialog">{data?.name}</div>,
+  CreateUpdateIssueModal: (props: IssuesModalProps) =>
+    props.isOpen && props.kind === "draft-copy" && <div role="dialog">{props.seed.name}</div>,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
