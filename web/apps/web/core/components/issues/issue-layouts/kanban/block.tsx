@@ -67,17 +67,6 @@ const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props:
 
   return (
     <>
-      <div className="order-first">
-        {issue.project_id && (
-          <IssueIdentifier
-            issueId={issue.id}
-            projectId={issue.project_id}
-            size="xs"
-            variant="tertiary"
-            displayProperties={displayProperties}
-          />
-        )}
-      </div>
       <div
         className={cn("absolute right-3 rounded-sm p-1 has-[[aria-expanded=true]]:bg-layer-1", {
           // beside the identifier, and beside the name without one
@@ -116,7 +105,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     shouldRenderByDefault,
   } = props;
 
-  const { canEditProperties } = useRowCapabilities();
+  const { canEditProperties, displayProperties } = useRowCapabilities();
   const { t } = useTranslation();
   const cardRef = useRef<HTMLDivElement | null>(null);
   // router
@@ -228,6 +217,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
         <div
           id={getIssueBlockId(issueId, groupId, subGroupId)}
           ref={cardRef}
+          data-linked-row
           className={cn(
             "relative w-full scroll-my-12 rounded-lg border border-subtle bg-layer-2 p-3 text-13 shadow-raised-100 transition-all hover:border-strong hover:shadow-raised-200",
             { "hover:cursor-pointer": isDragAllowed },
@@ -245,6 +235,19 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
           >
             {(isInSight) => (
               <>
+                {isInSight && (
+                  <div>
+                    {issue.project_id && (
+                      <IssueIdentifier
+                        issueId={issueId}
+                        projectId={issue.project_id}
+                        size="xs"
+                        variant="tertiary"
+                        displayProperties={displayProperties}
+                      />
+                    )}
+                  </div>
+                )}
                 {/* out of sight it is a link still, the same one, which the keyboard and a screen reader come to */}
                 <RowLink
                   href={workItemLink}

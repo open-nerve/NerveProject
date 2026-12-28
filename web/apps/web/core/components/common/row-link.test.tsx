@@ -14,7 +14,7 @@ beforeEach(async () => {
   await draw(
     <>
       {["one", "two"].map((name) => (
-        <div key={name}>
+        <div key={name} data-linked-row>
           <p>
             <RowLink href={`/${name}`} onClick={() => opened(name)}>
               {name}

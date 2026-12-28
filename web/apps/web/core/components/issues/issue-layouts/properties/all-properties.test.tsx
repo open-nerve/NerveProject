@@ -97,7 +97,7 @@ async function renderAttachments(attachment_count: number, shown: boolean | unde
         <Route
           path="/:workspaceSlug/*"
           element={
-            <div>
+            <div data-linked-row>
               <RowLink href="/ws/browse/WEB-42" onClick={opened}>
                 Files
               </RowLink>

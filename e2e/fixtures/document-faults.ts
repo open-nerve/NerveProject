@@ -14,6 +14,13 @@ type Watched = Window & { documentFaults?: () => string[] };
  * - A control inside a link or a button: a screen reader has one of the two alone, named by all that is in it, and which
  *   of them a press is for differs from one browser to another. A row's link holds its title, its controls lie beside it
  *   (the app's row-link.tsx). An element that only scripts give the focus (tabindex -1) is no control by that.
+ * - A row's link (row-link.tsx) whose layer is not its row's, as something between the two is positioned: the rest of
+ *   the row then does nothing. Or a control of the row under that layer: a press on it opens the work item instead.
+ *
+ * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
+ * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
+ * button (navigation-search-dropdown.tsx says why); and a control in a menu's item, an option, a tab, a summary or a
+ * label.
  */
 export async function watchForFaults(context: BrowserContext): Promise<() => Promise<string[]>> {
   const found = new Set<string>();
@@ -29,12 +36,17 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
       roles.map((role) => `[role=${role}]`)
     );
     const nested = outer.flatMap((one) => inner.map((other) => `${one} ${other}`)).join(",");
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page has this script alone
+    /* oxlint-disable unicorn/consistent-function-scoping -- the page has this script alone */
     const said = (element: Element) => {
       const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
       const role = element.getAttribute("role");
       return `${element.tagName.toLowerCase()}${role ? `[role=${role}]` : ""} "${name.trim().slice(0, 40)}"`;
     };
+    const controls = inner.join(",");
+    const positioned = (element: Element) => getComputedStyle(element).position !== "static";
+    const comesAfter = (first: Element, other: Element) =>
+      (first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    /* oxlint-enable unicorn/consistent-function-scoping */
     watched.documentFaults = () => {
       const page = `on ${window.location.pathname}`;
       const seen = new Set<string>();
@@ -46,6 +58,20 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
       document.querySelectorAll(nested).forEach((control) => {
         const around = control.parentElement?.closest(outer.join(","));
         if (around) faults.add(`${said(control)} inside ${said(around)} ${page}`);
+      });
+      document.querySelectorAll("a[data-row-link]").forEach((link) => {
+        let layer: Element | null = link;
+        while (layer && !positioned(layer)) layer = layer.parentElement;
+        if (!layer?.matches("[data-linked-row]")) {
+          faults.add(`the layer of ${said(link)} is not its row's ${page}`);
+          return;
+        }
+        layer.querySelectorAll(controls).forEach((control) => {
+          let over = control;
+          while (over !== layer && !(positioned(over) && comesAfter(link, over))) over = over.parentElement!;
+          if (over === layer && !link.contains(control))
+            faults.add(`${said(control)} lies under ${said(link)} ${page}`);
+        });
       });
       return [...faults];
     };

@@ -95,6 +95,7 @@ export const CalendarIssueBlock = observer(
             <div
               id={blockId}
               data-issue-id={issue.id}
+              data-linked-row
               className="relative block w-full rounded-sm border-b border-subtle text-13 text-primary hover:border-subtle-1 md:border-[1px]"
               ref={ref}
             >
@@ -110,14 +111,6 @@ export const CalendarIssueBlock = observer(
                 )}
               >
                 <div className="flex h-full items-center gap-1.5 truncate">
-                  <RowLink
-                    href={workItemLink}
-                    onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-                    className="order-last min-w-0 before:rounded-sm md:before:-inset-px"
-                    disabled={isMobile}
-                  >
-                    <div className="truncate text-13 font-medium md:text-11 md:font-regular">{issue.name}</div>
-                  </RowLink>
                   <span
                     className="h-full w-0.5 flex-shrink-0 rounded-sm"
                     style={{
@@ -133,6 +126,13 @@ export const CalendarIssueBlock = observer(
                       displayProperties={displayProperties}
                     />
                   )}
+                  <RowLink
+                    href={workItemLink}
+                    onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+                    className="min-w-0 before:rounded-sm md:before:-inset-px"
+                  >
+                    <div className="truncate text-13 font-medium md:text-11 md:font-regular">{issue.name}</div>
+                  </RowLink>
                 </div>
                 <div
                   className={cn("size-5 flex-shrink-0 rounded-sm has-[[aria-expanded=true]]:bg-layer-1-active", {

@@ -142,12 +142,14 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
 });
 
 test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 720 } });
+  test.use({ hasTouch: true });
 
   test("C3: a finger held opens the menu of a row and of a project's tab on no item; it stays as the finger is lifted, an arrow comes to its first item, and Escape closes it", async ({
     api,
     page,
+    browserName,
   }, info) => {
+    test.skip(browserName !== "chromium", "Playwright holds no finger down in Firefox or WebKit");
     const seed = await issueListProject(api, info);
     await changeWorkspacePreferences(api, seed.member.token, seed.slug, { navigation_control_preference: "TABBED" });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Held row" });

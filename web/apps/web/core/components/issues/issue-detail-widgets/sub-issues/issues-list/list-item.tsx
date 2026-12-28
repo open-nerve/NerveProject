@@ -145,19 +145,11 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
     <div key={issueId}>
       <div
         data-issue-id={issue.id}
+        data-linked-row
         className="group relative flex h-full min-h-11 w-full items-center py-1 pr-2 transition-all hover:bg-surface-2"
         style={{ paddingLeft: `${spacingLeft}px` }}
       >
         <div className="order-1 flex w-full items-center gap-3 truncate">
-          <RowLink
-            href={workItemLink}
-            onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-            className="order-last flex w-0 flex-1"
-          >
-            <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
-              <span className="relative w-full truncate text-13 text-primary">{issue.name}</span>
-            </Tooltip>
-          </RowLink>
           <WithDisplayPropertiesHOC displayProperties={displayProperties || {}} displayPropertyKey="key">
             <div className="flex-shrink-0">
               {projectDetail && (
@@ -171,6 +163,15 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
               )}
             </div>
           </WithDisplayPropertiesHOC>
+          <RowLink
+            href={workItemLink}
+            onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+            className="flex w-0 flex-1"
+          >
+            <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
+              <span className="relative w-full truncate text-13 text-primary">{issue.name}</span>
+            </Tooltip>
+          </RowLink>
         </div>
 
         <div className="flex size-5 flex-shrink-0 items-center justify-center">

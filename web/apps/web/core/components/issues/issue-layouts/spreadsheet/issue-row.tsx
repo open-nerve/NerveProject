@@ -199,6 +199,7 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
         className="group/list-block relative left-0 z-10 max-w-lg bg-surface-1 md:sticky"
       >
         <Row
+          data-linked-row
           className={cn(
             "group clickable relative flex h-11 w-full items-center border-r-[0.5px] border-subtle-1 bg-transparent text-13",
             {

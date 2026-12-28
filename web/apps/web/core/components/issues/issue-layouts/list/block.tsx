@@ -140,6 +140,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
       <Row
         ref={issueRef}
         data-issue-id={issue.id}
+        data-linked-row
         className={cn(
           "group/list-block relative flex min-h-11 flex-col gap-3 bg-layer-transparent py-3 text-13 transition-colors hover:bg-layer-transparent-hover",
           {
@@ -167,6 +168,20 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
           })}
         >
           <div className="flex flex-grow items-center gap-0.5 truncate">
+            <div
+              className="mr-0.5 flex-shrink-0"
+              style={{ minWidth: `${keyMinWidth}px`, marginLeft: isSubIssue ? marginLeft : undefined }}
+            >
+              {issue.project_id && (
+                <IssueIdentifier
+                  issueId={issueId}
+                  projectId={issue.project_id}
+                  size="xs"
+                  variant="tertiary"
+                  displayProperties={displayProperties}
+                />
+              )}
+            </div>
             <RowLink
               href={workItemLink}
               onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
@@ -176,37 +191,23 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
                 <p className="relative truncate text-body-xs-medium text-primary">{issue.name}</p>
               </Tooltip>
             </RowLink>
-            <div className="flex items-center gap-1" style={isSubIssue ? { marginLeft } : {}}>
-              <div className="flex-shrink-0" style={{ minWidth: `${keyMinWidth}px` }}>
-                {issue.project_id && (
-                  <IssueIdentifier
-                    issueId={issueId}
-                    projectId={issue.project_id}
-                    size="xs"
-                    variant="tertiary"
-                    displayProperties={displayProperties}
+            {/* sub-issues chevron */}
+            <div className="grid size-4 flex-shrink-0 place-items-center">
+              {subIssuesCount > 0 && (
+                <button
+                  type="button"
+                  className="relative grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
+                  aria-expanded={isExpanded}
+                  aria-label={t("common.sub_work_items")}
+                  onClick={(event) => handleToggleExpand(event.currentTarget)}
+                >
+                  <ChevronRightOutline
+                    className={cn("size-4", {
+                      "rotate-90": isExpanded,
+                    })}
                   />
-                )}
-              </div>
-
-              {/* sub-issues chevron */}
-              <div className="grid size-4 flex-shrink-0 place-items-center">
-                {subIssuesCount > 0 && (
-                  <button
-                    type="button"
-                    className="relative grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
-                    aria-expanded={isExpanded}
-                    aria-label={t("common.sub_work_items")}
-                    onClick={(event) => handleToggleExpand(event.currentTarget)}
-                  >
-                    <ChevronRightOutline
-                      className={cn("size-4", {
-                        "rotate-90": isExpanded,
-                      })}
-                    />
-                  </button>
-                )}
-              </div>
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -17,7 +17,7 @@ import {
 import { act } from "react";
 import type { Profile } from "@nerve/api-client";
 import { afterEach, expect, it, vi } from "vitest";
-import { all, click, rest, type } from "@/lib/fake-dom";
+import { all, click, get, rest, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -154,19 +154,17 @@ it("shows a card of the day chosen below the month too, where it is no place tha
   expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
 });
 it.each([
-  { does: "is a link on a computer, and shows its preview", isMobile: false, links: ["first"], previews: 1 },
-  { does: "is neither on a phone, which has its menu", isMobile: true, links: [], previews: 0 },
-])("a card $does", async ({ isMobile, links, previews }) => {
+  { does: "shows its preview on a computer, and opens in the peek", isMobile: false, previews: 1, peeked: "first" },
+  { does: "shows none on a phone, and opens on its page", isMobile: true, previews: 0, peeked: undefined },
+])("a card $does", async ({ isMobile, previews, peeked }) => {
   device.isMobile = isMobile;
   await mount();
   const day = dayOf(sourceDate);
-  expect(all("link", day).map((link) => link.textContent)).toEqual(links);
-  const name = [...day.querySelectorAll<HTMLElement>("*")].find(
-    (node) => node.childElementCount === 0 && node.textContent === "first"
-  )!;
   await rest(day.querySelector('[data-issue-id="first"]'));
-  if (isMobile) await click(name);
   expect(all("dialog")).toHaveLength(previews);
+  await click(get("link", "first", day));
+  expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(peeked);
+  if (isMobile) expect(all("dialog")).toHaveLength(0);
 });
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {
   await mount();

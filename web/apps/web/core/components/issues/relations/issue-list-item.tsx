@@ -90,6 +90,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
     <div key={relationIssueId}>
       <div
         data-issue-id={issue.id}
+        data-linked-row
         className="group relative flex h-full min-h-11 w-full items-center px-1.5 py-1 transition-all hover:bg-surface-2"
       >
         <span className="size-5 flex-shrink-0" />

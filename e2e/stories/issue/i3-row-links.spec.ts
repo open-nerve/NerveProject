@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import { devices, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { expectArrival } from "../../fixtures/addresses";
 import { type Api, readProjectPreferences } from "../../fixtures/api";
@@ -13,6 +13,7 @@ import {
 import { createIssue, createIssueRelations } from "../../fixtures/issues";
 import { createIssueLink } from "../../fixtures/links";
 import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { tabKey } from "../../fixtures/keys";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expect, test } from "../../fixtures/test";
@@ -54,12 +55,36 @@ async function pressOver(
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button });
   if (key) await page.keyboard.up(key);
 }
-/** The page of the work item at path, which act opens in another tab; closed again once it shows, signed in as this one. */
-async function expectAnotherTab(page: Page, path: string, act: () => Promise<void>) {
-  const [other] = await Promise.all([page.context().waitForEvent("page"), act()]);
-  await expectArrival(other, path);
-  await expect(issueTitle(other)).toBeVisible();
-  await other.close();
+/**
+ * The path that act asks the browser to open in another tab: by a click on a link that the page leaves to it, or by
+ * window.open. None is opened, alike in every engine (clickPrevented says why).
+ */
+async function tabAsked(page: Page, act: () => Promise<void>) {
+  const asked = await page.evaluateHandle(() => {
+    const seen: { paths: string[]; ended: () => void } = { paths: [], ended: () => {} };
+    const note = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link && !event.defaultPrevented) seen.paths.push(link.pathname);
+      event.preventDefault();
+    };
+    const { open } = window;
+    window.open = (address) => {
+      seen.paths.push(new URL(String(address)).pathname);
+      return null;
+    };
+    const presses = ["click", "auxclick"] as const;
+    for (const press of presses) window.addEventListener(press, note);
+    seen.ended = () => {
+      window.open = open;
+      for (const press of presses) window.removeEventListener(press, note);
+    };
+    return seen;
+  });
+  await act();
+  await expect.poll(() => asked.evaluate(({ paths }) => paths.length)).toBeGreaterThan(0);
+  const { paths } = await asked.evaluate((seen) => (seen.ended(), { paths: seen.paths }));
+  expect(paths).toHaveLength(1);
+  return paths[0];
 }
 
 /** The peek shows the work item: while it reads it, it has another Close, which goes as the read is answered. */
@@ -89,23 +114,13 @@ for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
       await expect(peekView(page)).toBeEmpty();
       await expect(link).toBeFocused();
       for (const how of [{ key: "ControlOrMeta" }, { button: "middle" }] as const)
-        await expectAnotherTab(page, seed.address(seed.first), () => pressOver(page, shown, how));
+        expect(await tabAsked(page, () => pressOver(page, shown, how))).toBe(seed.address(seed.first));
       await pressOver(page, shown, { button: "right" });
       await expect(page.getByRole("menu")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
     }
     await expect(peekView(page)).toBeEmpty();
-
-    // of the four, a table's names alone may be selected, from outside a row: the rows of the others are dragged
-    const name = (await row.getByText("First row", { exact: true }).boundingBox())!;
-    await page.mouse.move(name.x, name.y - 40);
-    await page.mouse.down();
-    await page.mouse.move(name.x + 40, name.y + name.height / 2, { steps: 5 });
-    const selected = await page.evaluate(() => window.getSelection()!.toString());
-    expect(selected.includes("First")).toBe(layout === "spreadsheet");
-    await page.mouse.up();
-    await page.evaluate(() => window.getSelection()!.removeAllRanges());
 
     // by the keyboard, whose ring is around the row
     await page.keyboard.press("Tab");
@@ -120,6 +135,7 @@ for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
 test("C3: Tab goes from a row's link to its controls, in their order, and to the next row; a press on a control, or in what it opens, does not open the work item", async ({
   api,
   page,
+  browserName,
 }, info) => {
   const seed = await rowsProject(api, page, info);
   /** The names of what Tab comes to from the first row's link on, as far as the second's. */
@@ -130,7 +146,7 @@ test("C3: Tab goes from a row's link to its controls, in their order, and to the
       names.push(
         await page.evaluate(() => (document.activeElement?.ariaLabel ?? document.activeElement?.textContent)!)
       );
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tabKey(browserName));
     }
     return names;
   };
@@ -166,8 +182,8 @@ test("C3: Tab goes from a row's link to its controls, in their order, and to the
     const links = row.getByText("Links", { exact: true }).locator("..");
     await links.hover();
     await expect(page.getByText("Links: 1", { exact: true })).toBeVisible();
-    await expectAnotherTab(page, seed.address(seed.first), () => pressOver(page, links, { key: "ControlOrMeta" }));
-    await expectAnotherTab(page, seed.address(seed.first), () => pressOver(page, links, { button: "middle" }));
+    for (const how of [{ key: "ControlOrMeta" }, { button: "middle" }] as const)
+      expect(await tabAsked(page, () => pressOver(page, links, how))).toBe(seed.address(seed.first));
     await expect(peekView(page)).toBeEmpty();
     await links.click();
     await expectPeek(page);
@@ -214,16 +230,62 @@ test("C3: a work item's sub-work item and its related one are rows of the same k
     const link = issueLink(page, other.id);
     await expect(link).toHaveAccessibleName(other.name);
     await row.scrollIntoViewIfNeeded();
-    await expectAnotherTab(page, seed.address(other), () =>
-      pressOver(page, row.getByText(`WEB-${other.sequence_id}`, { exact: true }), { key: "ControlOrMeta" })
-    );
+    const blank = row.getByText(`WEB-${other.sequence_id}`, { exact: true });
+    expect(await tabAsked(page, () => pressOver(page, blank, { key: "ControlOrMeta" }))).toBe(seed.address(other));
     await row.getByRole("button", { name: `${other.name} options`, exact: true }).click();
     await expect(page.getByRole("menuitem").first()).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(peekView(page)).toBeEmpty();
-    await pressOver(page, row.getByText(`WEB-${other.sequence_id}`, { exact: true }));
+    await pressOver(page, blank);
     await expectPeek(page);
     await closePeekButton(page).click();
     await expect(peekView(page)).toBeEmpty();
   }
+});
+
+test("C3: a row is read, and copied, as it is shown: its number before its name", async ({ api, page }, info) => {
+  const seed = await rowsProject(api, page, info);
+  for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
+    await seed.show(layout);
+    if (layout === "list") await openIssueList(page, seed);
+    else await page.goto(seed.path);
+    const row = issueRow(page, seed.first.id).filter({ visible: true });
+    await expect(row, layout).toHaveText(/^\s*WEB-1\s*First row/);
+  }
+  await page.goto(seed.address(seed.first));
+  await expect(issueRow(page, seed.child.id)).toHaveText(/^\s*WEB-3\s*Child row/);
+});
+
+test("C3: a table's name may be selected by a drag from outside its row", async ({ api, page, browserName }, info) => {
+  test.skip(browserName !== "chromium", "what a drag across a table's cells selects is each engine's own");
+  const seed = await rowsProject(api, page, info);
+  await seed.show("spreadsheet");
+  await openIssueList(page, seed);
+  const name = (await issueRow(page, seed.first.id).getByText("First row", { exact: true }).boundingBox())!;
+  await page.mouse.move(name.x, name.y - 40);
+  await page.mouse.down();
+  await page.mouse.move(name.x + 40, name.y + name.height / 2, { steps: 5 });
+  expect(await page.evaluate(() => window.getSelection()!.toString())).toContain("First");
+  await page.mouse.up();
+});
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, userAgent: devices["Pixel 7"].userAgent, viewport: { width: 412, height: 839 } });
+
+  test("C3: a tap on a work item under the calendar opens its page, and one on its menu the menu", async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await rowsProject(api, page, info);
+    await seed.show("calendar");
+    await openIssueList(page, seed);
+    const row = issueRow(page, seed.first.id).filter({ visible: true });
+    await row.getByRole("button", { name: "Options: First row", exact: true }).tap();
+    await expect(page.getByRole("menuitem").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await issueLink(page, seed.first.id).filter({ visible: true }).tap();
+    await expectArrival(page, seed.address(seed.first));
+    await expect(issueTitle(page)).toHaveValue("First row");
+  });
 });
