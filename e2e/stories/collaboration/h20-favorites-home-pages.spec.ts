@@ -389,7 +389,7 @@ test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   expect((await choose("All", "Projects")).status()).toBe(500);
   await expectLanded(recentsFilter(page, "Projects"));
   await noteFocus(page, testInfo, "the filter's Projects chosen by the keyboard");
-  await expect(recents(page).getByRole("alert")).toHaveText("Recents could not be loaded");
+  await expect(recents(page).getByRole("alert")).toContainText("Something went wrong. Please try again.");
   const retry = retryButton(recents(page));
   await tabTo(page, key, retry, 2);
   expect((await answerTo(page, "GET", recentsPath(slug), () => page.keyboard.press("Enter"))).status()).toBe(200);

@@ -17,7 +17,8 @@ import { RecentsWidget } from ".";
 // SWR real (fake-recents-page.tsx); the peek a stand-in (home-peek.test.tsx has its own). Every role of the workspace
 // reads the caller's visits there as the widget mounts, every mount its own read, by the workspace's id, its slug and
 // the filter: All with no query, a kind with its entity_type. Nothing held: a skeleton while the read is out, why it
-// failed with a retry once refused. A list held is drawn, while a read again is out and after it failed; empty, the
+// failed with a retry. A list held is drawn, while a read again is out and, under a line that says so, after it failed
+// (ReadGate); empty, the
 // filter's own words. An answer writes its own list: one that comes after the filter or the workspace changed does not
 // show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
 // title and the filter it shows.
@@ -122,7 +123,7 @@ describe("RecentsWidget's list", () => {
     await page.refuse(await page.read(1));
     expect([skeleton(), failure(), find("button", "common.retry") !== undefined]).toEqual([
       null,
-      "home.recents.failed",
+      "errors.server_busycommon.retry",
       true,
     ]);
     await act(async () => button("common.retry").click());
@@ -134,7 +135,7 @@ describe("RecentsWidget's list", () => {
     ]);
   });
 
-  it("draws the list it holds while a read again is out, and after that read failed: no failure, no retry", async () => {
+  it("draws the list it holds while a read again is out, and after that read failed, saying so, with a retry", async () => {
     await page.open();
     await page.answer(await page.read(1), [visitedItem, visitedWeb]);
     await choose("home.recents.filters.issues");
@@ -144,12 +145,14 @@ describe("RecentsWidget's list", () => {
     const again = await page.read(3);
     expect([again.query, rows()]).toEqual([{}, ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`]]);
     await page.refuse(again);
-    expect([rows(), failure(), find("button", "common.retry"), skeleton()]).toEqual([
+    expect([rows(), failure(), skeleton()]).toEqual([
       ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`],
-      undefined,
-      undefined,
+      "common.reread_failederrors.server_busycommon.retry",
       null,
     ]);
+    await act(async () => button("common.retry").click());
+    await page.answer(await page.read(4), [visitedWeb]);
+    expect([rows(), failure()]).toEqual([[`/acme/projects/${web.id}/issues`], undefined]);
   });
 
   it.each([

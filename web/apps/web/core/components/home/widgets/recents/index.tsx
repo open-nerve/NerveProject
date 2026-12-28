@@ -12,6 +12,8 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import type { CompactAssetType } from "@nerve/propel/empty-state";
 import { Loader } from "@nerve/ui";
+// components
+import { ReadGate } from "@/components/common/read-gate";
 // services
 import type { RecentVisitsFilter } from "@/services/recent-visits/recent-visits.service";
 // local imports
@@ -34,9 +36,9 @@ const EMPTY: Record<RecentVisitsFilter, { asset: CompactAssetType; i18n_key: str
  * The home's Recents (M7/P7 spec 2.9, R13): the caller's latest visits in the route's workspace, every role's, of the
  * filter chosen in this visit (All, Work items, Projects), read at every mount (useRecentsRead). Its title is an h3 (the
  * greeting is the page's one h2) that names its region. A list held is drawn, a work item's visit and a project's each
- * its row, in nerve's order, while a read again is out and after it failed too (re-98 m3); an empty one says the
- * filter's own words. Nothing held: a skeleton while the read is out; why it failed, with a retry, once refused. It hosts
- * the home's peek, which a work item's row opens (spec 2.10) and whose closing has the list read again, and the reads of the states of the archived projects of
+ * its row, in nerve's order, while a read again is out too; an empty one says the filter's own words; a read that failed
+ * is said as any page's is (ReadGate). It hosts the home's peek, which a work item's row opens (spec 2.10) and whose
+ * closing has the list read again, and the reads of the states of the archived projects of
  * its rows the caller is a member of (useArchivedMemberProjects, ArchivedProjectStates; M8 P5 spec §2.9).
  */
 export const RecentsWidget = observer(function RecentsWidget() {
@@ -49,7 +51,7 @@ export const RecentsWidget = observer(function RecentsWidget() {
   const titleId = useId();
 
   if (!read) return null;
-  const { workspace, visits, error, retry } = read;
+  const { workspace, visits, reread } = read;
   const title = t("home.recents.title");
 
   return (
@@ -60,35 +62,28 @@ export const RecentsWidget = observer(function RecentsWidget() {
         </h3>
         <RecentsFilters title={title} filter={filter} onChange={setFilter} />
       </div>
-      {visits ? (
-        visits.length > 0 ? (
-          <ul className="flex flex-col">
-            {visits.map((visit) => (
-              <li key={visit.id}>
-                <RecentRow workspaceSlug={workspace.slug} visit={visit} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="flex w-full items-center justify-center rounded-lg bg-layer-1 py-10">
-            <EmptyStateCompact
-              assetKey={EMPTY[filter].asset}
-              assetClassName="size-20"
-              title={t(EMPTY[filter].i18n_key)}
-            />
-          </div>
-        )
-      ) : error !== undefined ? (
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-layer-1 px-4 py-3 text-13 text-placeholder">
-          <span role="alert">{t("home.recents.failed")}</span>
-          <button type="button" className="font-medium text-accent-primary hover:underline" onClick={retry}>
-            {t("common.retry")}
-          </button>
-        </div>
-      ) : (
-        <RecentsLoader />
-      )}
-      <HomePeek workspaceSlug={workspace.slug} onClosed={retry} />
+      <ReadGate reads={[read]} held={visits} loader={<RecentsLoader />}>
+        {(held) =>
+          held.length > 0 ? (
+            <ul className="flex flex-col">
+              {held.map((visit) => (
+                <li key={visit.id}>
+                  <RecentRow workspaceSlug={workspace.slug} visit={visit} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex w-full items-center justify-center rounded-lg bg-layer-1 py-10">
+              <EmptyStateCompact
+                assetKey={EMPTY[filter].asset}
+                assetClassName="size-20"
+                title={t(EMPTY[filter].i18n_key)}
+              />
+            </div>
+          )
+        }
+      </ReadGate>
+      <HomePeek workspaceSlug={workspace.slug} onClosed={reread} />
       {archived.map((projectId) => (
         <ArchivedProjectStates key={projectId} projectId={projectId} />
       ))}

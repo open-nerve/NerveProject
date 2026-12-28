@@ -9,20 +9,19 @@ import type { RecentVisit, Workspace } from "@nerve/api-client";
 import { useRecentVisits } from "@/hooks/store/use-recent-visits";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
+import type { PageRead } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // services
 import type { RecentVisitsFilter } from "@/services/recent-visits/recent-visits.service";
 
 /** The caller's recent visits in the route's workspace, of one filter, as the home's Recents reads them. */
-export type RecentsRead = {
+export type RecentsRead = PageRead & {
   /** The route's workspace: its id holds the lists, its slug names it to nerve. */
   workspace: Workspace;
   /** The filter's list the store holds (getRecentVisits); undefined until nerve answers a read of it. */
   visits: RecentVisit[] | undefined;
-  /** Why the latest read of the filter's list failed, while it did (SWR's error); a list held stays the store's. */
-  error: unknown;
-  /** Reads the filter's list again; one function from render to render. */
-  retry: () => void;
+  /** Reads the filter's list again, as the read's mutate; one function from render to render. */
+  reread: () => void;
 };
 
 /**
@@ -44,7 +43,7 @@ export function useRecentsRead(filter: RecentVisitsFilter): RecentsRead | undefi
     (id, slug, named) => fetchRecentVisits({ id, slug }, named as RecentVisitsFilter),
     { dedupingInterval: 0 }
   );
-  const retry = useCallback(() => void mutate(), [mutate]);
+  const reread = useCallback(() => void mutate(), [mutate]);
   if (!workspace) return undefined;
-  return { workspace, visits: getRecentVisits(workspace.id, filter), error, retry };
+  return { workspace, visits: getRecentVisits(workspace.id, filter), error, mutate, reread };
 }
