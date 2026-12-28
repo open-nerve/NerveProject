@@ -2534,19 +2534,21 @@
       "why": "observer(function X …) 里面写的 <X> 是没有包 observer 的那个函数自己，不是外面的常量：从第二层起，它读的 store 变了也不重画，展开的子工作项的子工作项就这样什么都不出来，没有错也没有提示。组件要画自己，里面的函数另起一个名字，<X> 才是外面的那个",
       "files": "source",
       "content": {
-        "source": "\\bobserver\\(\\s*(?:forwardRef(?:<[^(]*>)?\\(\\s*)?function (\\w+)\\b(?=(?:(?!\\n\\}?\\);).)*<\\1\\b)",
-        "flags": "s"
+        "source": "^([ \\t]*)(?=\\S)[^\\n]*\\bobserver\\(\\s*(?:forwardRef(?:<[^(]*>)?\\(\\s*)?function (\\w+)\\b(?=(?:(?!\\n\\1\\}?\\);).)*<\\2\\b)",
+        "flags": "ms"
       },
       "samples": {
         "hit": [
           "export const Row = observer(function Row(props: Props) {\n  return <Row id={props.below} />;\n});",
           "export const Row = observer(function Row({\n  below,\n}: {\n  below: string[];\n}) {\n  return below.map((id) => (\n    <Row\n      key={id}\n    />\n  ));\n});",
-          "export const Row = observer(\n  forwardRef<HTMLDivElement, Props>(function Row(props, ref) {\n    return <Row id={props.below} />;\n  })\n);"
+          "export const Row = observer(\n  forwardRef<HTMLDivElement, Props>(function Row(props, ref) {\n    return <Row id={props.below} />;\n  })\n);",
+          "function list() {\n  const Row = observer(function Row(props: Props) {\n    return <Row id={props.below} />;\n  });\n  return <Row id=\"first\" />;\n}"
         ],
         "miss": [
           "export const Row = observer(function RowWithBelow(props: Props) {\n  return <Row id={props.below} />;\n});",
           "export const Row = observer(function Row(props: Props) {\n  return <RowCells id={props.id} />;\n});",
-          "const Row = observer(function Row(props: Props) {\n  return <Cells id={props.id} />;\n});\nexport const Rows = observer(function Rows(props: Props) {\n  return <Row id={props.first} />;\n});"
+          "const Row = observer(function Row(props: Props) {\n  return <Cells id={props.id} />;\n});\nexport const Rows = observer(function Rows(props: Props) {\n  return <Row id={props.first} />;\n});",
+          "function list() {\n  const Row = observer(function Row(props: Props) {\n    return <Cells id={props.id} />;\n  });\n  return <Row id=\"first\" />;\n}"
         ]
       }
     },
