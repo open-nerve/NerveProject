@@ -73,7 +73,7 @@ export function expectNothingElsewhere(page: Page, watch: PageWatch, where: stri
 }
 
 /** The page's own region: its header with its crumbs and its content, not the app's sidebar. */
-const main = (page: Page) => page.getByRole("main");
+const main = (page: Page) => page.locator("main");
 /** A text of the page's own region, exactly. */
 const text = (said: string) => (page: Page) => main(page).getByText(said, { exact: true }).first();
 /** A button, by its name, exactly. */

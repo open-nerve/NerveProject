@@ -101,7 +101,7 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   const list = await scrollerOf(row);
   const before = await atRest(list);
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
-  const changed = await follow(page.getByRole("main"), { list, row: (await row.elementHandle())! });
+  const changed = await follow(page.locator("main"), { list, row: (await row.elementHandle())! });
   const read = queries.length;
   await reactInPeek(page, recorded, middle, issueRow(page, middle.id));
   expect(await atRest(list)).toEqual(before);
@@ -139,7 +139,7 @@ test("C12 (read again): a board scrolled to its last column stays as it is when 
   const before = [await atRest(column), await atRest(board)];
   expect(before[0]!.top, "how far the column is scrolled down").toBeGreaterThan(0);
   expect(before[1]!.left, "how far the board is scrolled to its end").toBeGreaterThan(0);
-  const changed = await follow(page.getByRole("main"), { board, column, card: (await card.elementHandle())! });
+  const changed = await follow(page.locator("main"), { board, column, card: (await card.elementHandle())! });
   const read = queries.length;
   await reactInPeek(page, recorded, middle, card);
   expect([await atRest(column), await atRest(board)]).toEqual(before);
@@ -187,7 +187,7 @@ test("C12 (read again): a list scrolled into its second page keeps its rows in p
   const list = await scrollerOf(above);
   const before = await atRest(list);
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
-  const changed = await follow(page.getByRole("main"), { list, row: (await above.elementHandle())! });
+  const changed = await follow(page.locator("main"), { list, row: (await above.elementHandle())! });
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads, 2);
   await issueRow(page, moved.id).click();
