@@ -703,10 +703,11 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 
 **写与读**
 
-- 挂在工作项上的修改（评论、链接、表情、关联、子项）与草稿经同一个 `sendInTurn`（`core/store/issue/issue-details/change.ts`）；按钮与弹窗一次只发一个经 `core/hooks/use-sending.ts`；发出去、等 nerve 回答、还在本会话且页面还在才跟进，经 `core/hooks/use-followed-change.ts`。
+- 挂在工作项上的修改（评论、链接、表情、关联、子项）与草稿经同一个 `sendInTurn`（`core/store/issue/issue-details/change.ts`）；按钮与弹窗一次只发一个经 `core/hooks/use-sending.ts`，一列里每行各发各的用同一文件的 `useSendings`；发出去、等 nerve 回答、还在本会话且页面还在才跟进，经建在它上面的 `core/hooks/use-followed-change.ts`。
 - 只显示一次的密钥经 `use-secret-once.ts` 与 `components/common/secret-modal.tsx`；评论的新建与修改经 `use-comment-submit.ts`。
-- 工作项弹窗的字段只在 `issue-modal/types.ts` 列一次，漏写一处编译不过；保存命令说得出发没发，没发不清空表单。
+- 工作项弹窗的字段只在 `issue-modal/types.ts` 列一次，漏写一处编译不过；保存命令说得出发没发，没发不清空表单。七种用法各有名字（`issue-modal/mode.ts` 的 `IssueModalMode`），每种只收它用得到的，按用法做什么只由 `issueModalUse` 说；`EIssuesStoreType` 去掉 `WORKSPACE_DRAFT`。
 - 界面经 `core/hooks/use-permission-identity.ts` 取当前权限的名字；一次挂载自己的读取经 `core/lib/use-own-read.ts`；会话读取的名字是 `SessionFetchName` 这个联合类型，加一种读取先在那里加名字。
+- 迭代与模块的 store 共用 `core/store/planning/planned-copies.ts`；“取最后回答的一份”是 `core/lib/newest-copy.ts`，视图、投递、项目也用。
 - 项目的哪份回答算数在 `core/store/project/project-facts.ts`，`project.store.ts` 只发请求与给页面投影。工作项的核验不再看路由上的项目。工作项详情的 store 不再转发子 store 的方法，直接用 `issueDetail.comment`、`issueDetail.link` 等。
 
 **权限**
@@ -725,12 +726,13 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 - 迭代与模块的归档、恢复、删除、快捷菜单与归档目录只写一份（`components/planning/planned-*.tsx`），各域给一张表（`planned-cycles.ts`、`planned-modules.ts`）；详情页的页头、框架、正文各一份，不同之处写在各自路由的 `chrome.tsx`。
 - 侧栏项目行的拖放按节点登记（`use-project-row-drag-and-drop.tsx`），行不再在每次换项目时重挂；项目的菜单在侧栏与项目页头是同一份。项目卡片的操作是一张表（`use-project-card-actions.ts`），右键菜单与卡片底部都从它画，弹窗在列表一层。
 - 命令面板：命令自己带着子页（`pageOf`），加一个带子页的命令只写一处；弹窗与顶栏搜索框共用选择与键盘（`use-palette-host.ts`）；命令的次序就是写它们的次序。工作项搜索的取数在 store 的 `IssueSearch`。
+- 行上的命令菜单，画法只有 `components/common/quick-actions-menu.tsx`，字与图标只有 `components/common/menu-commands.ts`；`quick-actions-factory.tsx` 删除，译文键收成 `common.actions.*`（设计 7.9）。
 - 工作项的属性面板、标题与描述、页头的动作各只有一份（`issue-detail/{properties,issue-body}.tsx`、`use-issue-host-actions.ts`），详情、速览、收集箱共用。
 - 三套组件库的分工与同名组件用哪一份写在 v0 设计 7.9，由 oxlint 的 `no-restricted-imports` 看住；用注释关掉规则的每一处连理由登记在 `tools/import-rules.mjs`。`@nerve/propel` 的菜单、右键菜单、`pill` 与 `@nerve/ui` 的卡片已删；`cn` 只从 `@nerve/utils` 拿。
 - 工作项的六种属性下拉框都套 `PropertySelect`，两种日期都套 `DatePopover`；筛选菜单、筛选选项、已用上的筛选各有一份部件在 `components/common`。空状态只有四种：`@nerve/propel/empty-state`、`NotFoundState`、`FeatureOff`、`SimpleEmptyState`。
 - 富筛选的条件是一张单子（`TFilterCondition`），没有树与逻辑运算符；`@nerve/shared-state` 只剩筛选的实例、配置与工作项的适配。
 - 编辑器给宿主的接口去掉八个没人调用的方法（含撤销、重做）与五个没人传的选项；表格的行与列共用一份手柄与插入按钮；提及的 `searchCallback` 换成 `openSearch`，一次提及只读一遍成员表。
-- 译文键 `issue.action_unavailable` 去掉。
+- 译文键 `issue.action_unavailable` 与顶层的 `edit`、`open_in_new_tab`、`copy_link`、`make_a_copy` 去掉。
 
 **上面各节点名、现在并掉的文件**
 
