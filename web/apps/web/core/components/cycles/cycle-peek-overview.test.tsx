@@ -85,7 +85,8 @@ it.each(["cycle", "progress"])(
 it("keeps the sidebar as nerve fails to give the cycle again, and says so above it", async () => {
   vi.useFakeTimers();
   await previewing("?peekCycle=cold");
-  for (const what of ["cycle", "progress"]) await held.cycles.answer(what, {});
+  await held.cycles.answer("cycle", {});
+  await held.cycles.answer("progress", {});
   await settle(5_000);
   await act(async () => void window.dispatchEvent(new Event("online")));
   await settle();

@@ -288,7 +288,8 @@ it.each([
   const { cycle, web } = await opened(its.member, "Gamma", { status: "upcoming" }, true, row.shell);
   await held.cycles.answer("cycle", cycle);
   await settle();
-  for (const what of ["progress", "list"]) await held.cycles.answer(what, {});
+  await held.cycles.answer("progress", {});
+  await held.cycles.answer("list", {});
   await settle(5_000);
   const before = held.cycles.asked().length;
   await act(async () => void window.dispatchEvent(new Event("online")));

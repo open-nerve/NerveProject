@@ -50,7 +50,7 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   const navigate = useNavigate();
   const { getProjectById } = useProject();
   const { isOpen, toggle } = usePlanningSidebar(chrome);
-  const shell = Object.values(useShellReads()).map((read) => read.error);
+  const shell = new Set(Object.values(useShellReads()).map((read) => read.error));
 
   // nerve has no such one: it said so, it deleted it since, or it gave one of another project
   if (
@@ -81,7 +81,7 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
     );
 
   // the project's list, which its wrapper reads too, the line of the page's work items says (IssueListFrame)
-  const reread = failureOf(reads.filter((read) => !shell.includes(read.error)));
+  const reread = failureOf(reads.filter((read) => !shell.has(read.error)));
   const project = getProjectById(projectId);
   return (
     <>
