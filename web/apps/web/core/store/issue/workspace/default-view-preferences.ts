@@ -61,22 +61,19 @@ function readBack(entry: unknown): Display {
  * A default view's page's preferences (M7/P6b spec 2.4, R3; design §3.7), in nerve's words: its display and its
  * properties are the browser's, by account and page, so that entering the view again shows them; its filters are this
  * entry's alone, in memory, ended as the page leaves (discard). The browser's copy is not the handleIssuesLocalFilters
- * one, which checks the controls' words and would drop nerve's. Reads are answered at once; a browser that keeps
- * nothing or refuses fails nothing: the defaults are read, and a change is shown for the session.
+ * one, which checks the controls' words and would drop nerve's. Reads are answered at once, each from what the browser
+ * holds then, so that another tab's change shows as the view is entered again; what the browser refuses to keep
+ * siteStorage keeps for the page.
  */
 export class DefaultViewPreferences implements PagePreferencesService<WorkspacePageFilters> {
   /** This entry's filters, by page id. */
   private readonly filters = new Map<string, WorkspacePageFilters>();
-  /** The displays changed in this session, by account and page id: the browser may not have kept them. */
-  private readonly displays = new Map<string, Display>();
 
-  /** account gives the caller's account id; without one the browser is neither read nor written. */
+  /** account gives the caller's account id; without one a display is neither read from the browser nor kept. */
   constructor(private readonly account: () => string | undefined) {}
 
   private display(id: string): Display {
     const account = this.account();
-    const held = this.displays.get(JSON.stringify([account ?? null, id]));
-    if (held) return held;
     if (!account) return SHOWN;
     const entries = stored()[account];
     return readBack(isRecord(entries) ? entries[id] : undefined);
@@ -89,12 +86,9 @@ export class DefaultViewPreferences implements PagePreferencesService<WorkspaceP
   update = async (id: string, body: Partial<Preferences>): Promise<Preferences> => {
     const { filters, ...change } = body;
     if (filters) this.filters.set(id, structuredClone(filters));
-    if (change.display_filters || change.display_properties) {
-      const display = structuredClone({ ...this.display(id), ...change });
-      const account = this.account();
-      this.displays.set(JSON.stringify([account ?? null, id]), display);
-      if (account) this.keep(account, id, display);
-    }
+    const account = this.account();
+    if (account && (change.display_filters || change.display_properties))
+      this.keep(account, id, { ...this.display(id), ...change });
     return this.get(id);
   };
 
