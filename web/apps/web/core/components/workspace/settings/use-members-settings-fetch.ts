@@ -18,7 +18,7 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * nerve shows them to no one else. The caller's role is the one his workspaces list gives (Workspace.role). Gives both
  * reads, the members' first.
  */
-export function useMembersSettingsFetch(workspaceSlug: string | undefined): PageRead[] {
+export function useMembersSettingsFetch(workspaceSlug: string | undefined): [PageRead, PageRead] {
   const { getWorkspaceBySlug } = useWorkspace();
   const {
     workspace: { fetchWorkspaceMemberInvitations },

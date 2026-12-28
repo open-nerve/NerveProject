@@ -35,7 +35,7 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
     workspace: { getMemberships, getSearchedWorkspaceMemberIds, getSearchedWorkspaceInvitationIds },
   } = useMember();
   const { t } = useTranslation();
-  const reads = useMembersSettingsFetch(workspaceSlug);
+  const [members, invitations] = useMembersSettingsFetch(workspaceSlug);
   if (!workspaceSlug) return null;
 
   // the route's workspace's own, not the router store's, which follows the route one commit late
@@ -52,7 +52,7 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
   ];
 
   return (
-    <ReadGate reads={reads} held={memberships} loader={<MembersSettingsLoader />}>
+    <ReadGate reads={[members]} held={memberships} loader={<MembersSettingsLoader />}>
       {() => (
         <>
           <div className="divide-y-[0.5px] divide-subtle overflow-scroll">
@@ -63,28 +63,37 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
               <h4 className="mt-16 text-center text-body-xs-regular text-placeholder">{t("no_matching_members")}</h4>
             )}
           </div>
-          {isAdmin && searchedInvitationsIds && searchedInvitationsIds.length > 0 && (
+          {/* a gate of its own: nerve gives the invitations to an admin alone, the members to every member */}
+          {isAdmin && (
             <div className="pt-4">
-              <Collapsible
-                open={showPendingInvites}
-                onOpenChange={setShowPendingInvites}
-                trigger={
-                  <span className="inline-flex items-center gap-2 py-2">
-                    <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
-                    <CountChip count={searchedInvitationsIds.length} className="h-5" />
-                  </span>
+              <ReadGate reads={[invitations]} held={searchedInvitationsIds}>
+                {(invitationIds) =>
+                  invitationIds.length > 0 && (
+                    <Collapsible
+                      open={showPendingInvites}
+                      onOpenChange={setShowPendingInvites}
+                      trigger={
+                        <span className="inline-flex items-center gap-2 py-2">
+                          <span className="text-h5-medium">
+                            {t("workspace_settings.settings.members.pending_invites")}
+                          </span>
+                          <CountChip count={invitationIds.length} className="h-5" />
+                        </span>
+                      }
+                    >
+                      <div className="ml-auto items-center gap-1.5 rounded-md bg-surface-1 py-1.5">
+                        {invitationIds.map((invitationId) => (
+                          <WorkspaceInvitationsListItem
+                            key={invitationId}
+                            workspaceSlug={workspaceSlug}
+                            invitationId={invitationId}
+                          />
+                        ))}
+                      </div>
+                    </Collapsible>
+                  )
                 }
-              >
-                <div className="ml-auto items-center gap-1.5 rounded-md bg-surface-1 py-1.5">
-                  {searchedInvitationsIds.map((invitationId) => (
-                    <WorkspaceInvitationsListItem
-                      key={invitationId}
-                      workspaceSlug={workspaceSlug}
-                      invitationId={invitationId}
-                    />
-                  ))}
-                </div>
-              </Collapsible>
+              </ReadGate>
             </div>
           )}
         </>
