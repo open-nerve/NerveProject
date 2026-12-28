@@ -96,6 +96,14 @@ export const CustomTaskItemExtension = TaskItem.extend({
         checkbox.ariaLabel = taskName(node.textContent);
       };
       name();
+      // TipTap gives the editor the focus as the box changes, with the caret where it last was. That is the start of the
+      // text, as long as it was nowhere: it goes to what the task says.
+      checkbox.addEventListener("click", () => {
+        const { editor, getPos } = props;
+        const pos = getPos();
+        if (pos === undefined || !editor.isEditable || editor.view.hasFocus()) return;
+        editor.commands.setTextSelection(pos + node.child(0).nodeSize);
+      });
       return {
         ...view,
         update: (updated, ...decorations) => {

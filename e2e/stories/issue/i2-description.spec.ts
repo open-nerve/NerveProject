@@ -332,6 +332,46 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
+test("I2 (page): a to-do's checkbox, or the mention of someone who is no member, pressed in a description that has not had the focus yet, let go of at once or held, puts the caret there: what is typed next is not lost, nor at the start of the text", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  // a member's is a link to their page
+  const mention =
+    '<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>';
+  const written = {
+    description_html:
+      '<p>First</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Do</p></li></ul>' +
+      `<p>See ${mention} later</p>`,
+  };
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Pressed first", ...written });
+  await openIssueDetail(page, seed, issue);
+  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const checkbox = editor.getByRole("checkbox");
+  const pressed = [
+    { on: checkbox, after: ["First", "DoX", "See @suspended user later"] },
+    { on: editor.getByText("@suspended user"), after: ["First", "Do", "See @suspended userX later"] },
+  ];
+  for (const { on, after } of pressed)
+    for (const delay of [0, 600]) {
+      await updateIssue(api, seed.member.token, issue.id, written);
+      await page.reload();
+      await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
+      const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
+        await on.click({ delay });
+        // the caret comes a moment after the focus
+        await expect
+          .poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode)))
+          .toBe(true);
+        await page.keyboard.type("X");
+      });
+      expect(saved.status()).toBe(200);
+      await expect(editor.locator("p")).toHaveText(after);
+      await expect(checkbox).toBeChecked({ checked: on === checkbox });
+    }
+});
+
 test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, or beside an emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
   api,
   db,
