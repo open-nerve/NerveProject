@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
 import { ROLE } from "@nerve/constants";
+import { type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
@@ -74,8 +75,6 @@ afterEach(async () => {
   host.remove();
   tab.app.dispose();
 });
-export const namedButton = (name: string) =>
-  [...document.querySelectorAll("button")].find((item) => item.textContent === name)!;
 export const posts = () => tab.nerve.calls.filter((call) => call.method === "POST");
 export const open = async (choice: (typeof choices)[number]) => {
   await act(async () => renderer.render(choice.view()));
@@ -86,11 +85,7 @@ export const open = async (choice: (typeof choices)[number]) => {
   });
 };
 export const enter = async () => {
-  await act(async () => {
-    const input = document.querySelector<HTMLInputElement>("input")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New name");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(document.querySelector<HTMLInputElement>("input"), "New name");
   await act(async () => {
     document.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await until(() => posts().length === 1, "label POST");

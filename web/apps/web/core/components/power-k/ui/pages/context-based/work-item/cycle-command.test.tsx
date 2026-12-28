@@ -14,7 +14,7 @@ import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, key, pick, settle, takeDown } from "@/lib/fake-dom";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
@@ -74,7 +74,6 @@ function View({ page, workItem, search }: Address) {
 }
 const render = (page = true, workItem = "A-1", search = "") =>
   draw(<View page={page} workItem={workItem} search={search} />);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const lists = (archived = false) =>
   tab.nerve.to(cycleRequests.list(tab.project)).filter((call) => (call.query.archived === "true") === archived);
@@ -86,17 +85,8 @@ const rows = () =>
     current: option.lastElementChild?.querySelector("svg") != null,
     offered: option.getAttribute("aria-disabled") !== "true",
   }));
-const press = (init: KeyboardEventInit) =>
+const struck = (init: KeyboardEventInit) =>
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-/** A key pressed in the palette's search, as its list hears it. */
-const key = (name: string) =>
-  act(async () => {
-    host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-  });
-const pick = (text: string) => {
-  const option = options().find((item) => item.textContent === text)!;
-  return act(async () => option.click());
-};
 /** Project A's cycles: ended, in progress, upcoming, a draft, and an ended one archived. */
 const cyclesOfA = () => ({
   done: cycleOf(tab.project, "Done", { status: "completed" }),
@@ -175,10 +165,10 @@ it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shif
   );
   document.addEventListener("keydown", handler.handleKeyDown);
   try {
-    press({ key: "c" });
-    press({ key: "C", shiftKey: true, metaKey: true });
+    struck({ key: "c" });
+    struck({ key: "C", shiftKey: true, metaKey: true });
     expect(opened).toEqual([]);
-    press({ key: "C", shiftKey: true });
+    struck({ key: "C", shiftKey: true });
     expect(opened).toEqual(["add_work_item_to_cycle"]);
     expect(palettes).toBe(1);
   } finally {
@@ -284,8 +274,8 @@ it.each([
   await render(true, "A-1", search);
   await settle();
   expect(rows().map((row) => row.text)).toEqual([names[0], names[0]]);
-  if (down) await key("ArrowDown");
-  await key("Enter");
+  if (down) await key("ArrowDown", {}, host.querySelector("input"));
+  await key("Enter", {}, host.querySelector("input"));
   await act(async () => until(() => patches().length === 1, "the pick"));
   expect(patches()[0]!.body).toEqual({ cycle_id: id });
 });

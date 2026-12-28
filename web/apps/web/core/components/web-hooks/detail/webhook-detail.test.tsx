@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { dialog, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -101,7 +101,6 @@ async function render(webhookId: string) {
   await draw(<RouterProvider router={made} />);
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const reads = (webhookId: string) => nerve.calls.filter((call) => call.path === `/api/v0/webhooks/${webhookId}`);
 /** nerve answers the k-th read of the webhook with response. */
 async function answer(webhookId: string, response: Response, k = 0) {
@@ -116,12 +115,7 @@ async function shown(webhook: Webhook) {
 }
 const buttons = () => [...document.querySelectorAll("button")].map((button) => button.textContent);
 const actions = () => [buttons(), document.querySelectorAll('[role="switch"], form, [role="dialog"]').length];
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const url = () => host.querySelector<HTMLInputElement>("input[inputmode='url']");
-const press = async (name: string) => {
-  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
-  await settle();
-};
 /** What the page says of a webhook it cannot show: the same for every reason, which it does not tell. */
 const NOT_FOUND = { text: `${W}.detail.not_found${W}.detail.back`, back: "/acme/settings/webhooks" };
 const notFound = () => ({ text: host.textContent, back: host.querySelector("a")?.getAttribute("href") });

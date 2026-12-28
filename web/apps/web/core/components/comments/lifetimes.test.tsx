@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -48,7 +49,7 @@ async function issueUpload() {
   await waitForPickerDOM(() => document.querySelectorAll('input[type="file"]').length === 2, "issue picker");
   const picker = document.querySelectorAll('input[type="file"]')[1]!.parentElement!.parentElement!;
   await tab.select([new File(["body"], "issue.txt", { type: "text/plain" })], picker);
-  await tab.click("content_files.upload", picker);
+  await click("content_files.upload", picker);
   await act(async () => until(() => tab.puts.length === 1, "issue upload"));
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
 }
@@ -66,7 +67,7 @@ it("a failed comment edit and an independent new comment survive another attachm
   await issueUpload();
   await waitForPickerDOM(() => !tab.text(), "body withdrawn");
   tab.control.core = (call) => call.answer(json(200, tab.issue));
-  await tab.click("read owner");
+  await click("read owner");
   await waitForPickerDOM(() => !!tab.text(), "restored body");
   const fresh = document.getElementById(`comment-${tab.comment.id}`)!.querySelector<HTMLTextAreaElement>("textarea")!;
   expect(fresh.value).toBe("<p>keep failed edit</p>");
@@ -95,7 +96,7 @@ it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
       );
       expect(editing()?.value).toBe(ended === "saved" ? undefined : "<p>my first edit</p>");
     }
-    if (ended !== "saved") await tab.click("common.cancel", commentCard());
+    if (ended !== "saved") await click("common.cancel", commentCard());
     await waitForPickerDOM(() => !!commentCard() && !editing(), "the edit ended");
     tab.nerve.calls.length = 0;
     // Its author changes it in another tab, and this page reads the comments again.
@@ -128,7 +129,7 @@ it("choosing Edit again during an edit keeps its input, also through a re-read, 
   });
   expect(commentCard(), "withdrawn").toBeNull();
   tab.control.core = core;
-  await tab.click("read owner");
+  await click("read owner");
   await waitForPickerDOM(() => !!editing(), "remounted form");
   expect(editing()!.value).toBe("<p>under way</p>");
 });

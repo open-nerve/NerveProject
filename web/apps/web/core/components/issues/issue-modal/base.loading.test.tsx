@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, type } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
@@ -140,10 +140,7 @@ async function render(source = "source", isOpen = true, parentId: string | undef
 }
 async function title(value: string) {
   const input = host.querySelector<HTMLInputElement>("input[name=name]")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, value);
 }
 async function submit() {
   await act(async () => {

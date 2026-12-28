@@ -3,7 +3,7 @@
 import { act } from "react";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, root, takeDown } from "@/lib/fake-dom";
+import { draw, host, key, root, settle, takeDown, type } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
@@ -50,19 +50,13 @@ const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 
 const input = () => host.querySelector<HTMLInputElement>('input[type="text"]')!;
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
 const options = () => [...host.querySelectorAll('[role="option"]')].map((element) => element.textContent);
-const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
-async function type(value: string) {
+async function ask(value: string) {
   await act(async () => {
     input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     input().focus();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await type(input(), value);
 }
-const key = (value: string, details: KeyboardEventInit = {}) =>
-  act(async () =>
-    input().dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true, ...details }))
-  );
 const answer = (id: string, project = "A", index = searches().length - 1) =>
   act(async () => searches()[index]!.answer(json(200, { data: [{ ...issueOf(id, project), sequence_id: 9 }] })));
 beforeEach(async () => {
@@ -98,17 +92,17 @@ afterEach(async () => {
 
 it("the top search sends its own native query while the modal is closed and keeps server matches", async () => {
   expect(tab.app.powerK.isPowerKModalOpen).toBe(false);
-  await type("0009");
-  await tick(500);
+  await ask("0009");
+  await settle(500);
   expect(searches()).toHaveLength(1);
   expect(searches()[0]!.query).toEqual({ q: "0009", project_id: "A" });
   await answer("Unrelated title");
   expect(options()).toEqual(["A-9Unrelated title"]);
-  await key("Enter", { isComposing: true });
+  await key("Enter", { isComposing: true }, input());
   expect(ui.navigate).not.toHaveBeenCalled();
-  await key("Enter", { keyCode: 229 });
+  await key("Enter", { keyCode: 229 }, input());
   expect(ui.navigate).not.toHaveBeenCalled();
-  await key("Enter");
+  await key("Enter", {}, input());
   expect(ui.navigate).toHaveBeenCalledExactlyOnceWith("/ws/browse/A-9");
   expect(input().value).toBe("");
   expect(options()).toEqual([]);
@@ -116,8 +110,8 @@ it("the top search sends its own native query while the modal is closed and keep
 });
 
 it("a route change closes the top host and retires its held response before reopening", async () => {
-  await type("old");
-  await tick(500);
+  await ask("old");
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await act(async () => {
     ui.params = { workspaceSlug: "ws", projectId: "B" };
@@ -127,8 +121,8 @@ it("a route change closes the top host and retires its held response before reop
   expect(host.querySelector("[cmdk-list]")).toBeNull();
   await answer("old answer", "A", 0);
   expect(options()).toEqual([]);
-  await type("old");
-  await tick(500);
+  await ask("old");
+  await settle(500);
   expect(searches()).toHaveLength(2);
   expect(searches()[1]!.query).toEqual({ q: "old", project_id: "B" });
   await answer("current answer", "B", 1);
@@ -136,8 +130,8 @@ it("a route change closes the top host and retires its held response before reop
 });
 
 it("arrow keys select later native results without moving focus out of the search input", async () => {
-  await type("match");
-  await tick(500);
+  await ask("match");
+  await settle(500);
   await act(async () =>
     searches()[0]!.answer(
       json(200, {
@@ -148,10 +142,10 @@ it("arrow keys select later native results without moving focus out of the searc
       })
     )
   );
-  await key("ArrowDown");
+  await key("ArrowDown", {}, input());
   expect(document.activeElement).toBe(input());
   expect(host.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe("A-10second");
-  await key("ArrowUp");
+  await key("ArrowUp", {}, input());
   expect(document.activeElement).toBe(input());
   expect(host.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe("A-9first");
 });
@@ -166,8 +160,8 @@ it.each(["ctrlKey", "metaKey"] as const)(
     );
     document.addEventListener("keydown", handler.handleKeyDown);
     try {
-      await type("held");
-      await key("k", { [modifier]: true });
+      await ask("held");
+      await key("k", { [modifier]: true }, input());
       expect(input().value).toBe("");
       expect(tab.app.powerK.isPowerKModalOpen).toBe(false);
     } finally {
@@ -186,7 +180,7 @@ it("the page's search command opens the panel and puts the focus in the box; a f
   expect(panel()).not.toBeNull();
   expect(document.activeElement).toBe(input());
   // the browser's own find opens nothing here
-  await key("Escape");
+  await key("Escape", {}, input());
   expect(panel()).toBeNull();
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
@@ -215,40 +209,40 @@ it.each(["Escape", "a command picked with the arrow keys"])(
         await vi.advanceTimersByTimeAsync(50);
       });
     await palette(false);
-    await type("held");
-    if (how === "Escape") await key("Escape");
+    await ask("held");
+    if (how === "Escape") await key("Escape", {}, input());
     else {
-      await tick(500);
+      await settle(500);
       await answer("a");
-      await key("ArrowDown");
-      await key("Enter");
+      await key("ArrowDown", {}, input());
+      await key("Enter", {}, input());
     }
     expect(host.querySelector("[cmdk-list]")).toBeNull();
     await palette(true);
     await act(async () => document.querySelector<HTMLInputElement>('[aria-label="palette"]')!.focus());
     await palette(false);
-    await tick(500);
+    await settle(500);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).not.toBe(input());
   }
 );
 
 it("Escape empties the search and closes the box at once", async () => {
-  await type("held");
-  await key("Escape", { isComposing: true });
+  await ask("held");
+  await key("Escape", { isComposing: true }, input());
   expect(input().value).toBe("held");
-  await key("Escape");
+  await key("Escape", {}, input());
   expect([input().value, host.querySelector("[cmdk-list]")]).toEqual(["", null]);
 });
 
 it("Backspace in the empty box takes the page's own commands away, until it opens again", async () => {
   const shown = () => ui.list?.context.shouldShowContextBasedActions;
   await act(async () => tab.app.powerK.openTopNavSearch!());
-  await key("Backspace", { isComposing: true });
+  await key("Backspace", { isComposing: true }, input());
   expect(shown()).toBe(true);
-  await key("Backspace");
+  await key("Backspace", {}, input());
   expect(shown()).toBe(false);
-  await key("Escape");
+  await key("Escape", {}, input());
   await act(async () => tab.app.powerK.openTopNavSearch!());
   expect(shown()).toBe(true);
 });
@@ -258,7 +252,7 @@ it("Backspace on a command's page goes back to the commands, the page's own amon
   const page = pageCommandOf("open_project", () => <span data-page />);
   await act(async () => ui.list!.context.setActiveCommand(page));
   expect(host.querySelector("[data-page]")).not.toBeNull();
-  await key("Backspace");
+  await key("Backspace", {}, input());
   expect(host.querySelector("[data-page]")).toBeNull();
   expect(ui.list!.context).toMatchObject({ activeCommand: null, shouldShowContextBasedActions: true });
 });

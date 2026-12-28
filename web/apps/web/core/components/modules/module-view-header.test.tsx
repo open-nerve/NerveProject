@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host, strike } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { ModulesListMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(list)/mobile-header";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -72,8 +72,6 @@ const shown = () => {
   return { as: [...new Set(items.map((item) => item.dataset.shown))], modules: items.map((item) => item.textContent) };
 };
 const ids = (...rows: { id: string }[]) => rows.map((row) => row.id);
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const orderButton = () =>
   [...host.querySelectorAll("header button")].find((one) =>
     one.getAttribute("aria-label")?.startsWith("common.order_by.label")
@@ -82,23 +80,11 @@ const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
 const items = () => [...(menu()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
 const active = () => document.getElementById(menu()?.getAttribute("aria-activedescendant") ?? "")?.textContent;
 
-/** A key pressed on target, as a keyboard does it: down, then up (a button's Enter and Space click it). */
-async function press(target: Element, key: string) {
-  await act(async () => {
-    const down = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-    target.dispatchEvent(down);
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true });
-    target.dispatchEvent(up);
-    if (!down.defaultPrevented && !up.defaultPrevented && key === "Enter" && target instanceof HTMLButtonElement)
-      target.click();
-    await vi.advanceTimersByTimeAsync(50);
-  });
-}
 /** Moves the open menu's active item down to the one of title, at most steps times. */
 async function arrowTo(title: string, steps: number): Promise<void> {
   const open = menu();
   if (!open || active() === title || steps === 0) return;
-  await press(open, "ArrowDown");
+  await strike(open, "ArrowDown");
   await arrowTo(title, steps - 1);
 }
 /** Chooses the order's item of title by the keyboard: the menu opened by Enter, the arrows to it, Enter on it. */
@@ -106,10 +92,10 @@ async function orderByKeyboard(title: string) {
   const opener = orderButton();
   if (!opener) throw new Error("No order button");
   await act(async () => opener.focus());
-  await press(opener, "Enter");
+  await strike(opener, "Enter");
   await arrowTo(title, 10);
   if (active() !== title) throw new Error(`The order offers no ${title}`);
-  await press(menu() ?? opener, "Enter");
+  await strike(menu() ?? opener, "Enter");
 }
 /** Chooses the order's item of title by the pointer. */
 async function orderBy(title: string) {
@@ -123,15 +109,15 @@ async function orderBy(title: string) {
 
 it("lays the modules out as rows, by name, until the person chooses otherwise", () => {
   expect(shown()).toEqual({ as: ["row"], modules: ids(alpha, beta, gamma) });
-  expect(button("project_modules.layout.list")?.getAttribute("aria-pressed")).toBe("true");
-  expect(button("project_modules.layout.board")?.getAttribute("aria-pressed")).toBe("false");
+  expect(button("project_modules.layout.list").getAttribute("aria-pressed")).toBe("true");
+  expect(button("project_modules.layout.board").getAttribute("aria-pressed")).toBe("false");
 });
 
 it("lays them out as cards, and back as rows, by the header's layout buttons", async () => {
-  await act(async () => button("project_modules.layout.board")?.click());
+  await act(async () => button("project_modules.layout.board").click());
   expect(shown()).toEqual({ as: ["card"], modules: ids(alpha, beta, gamma) });
-  expect(button("project_modules.layout.board")?.getAttribute("aria-pressed")).toBe("true");
-  await act(async () => button("project_modules.layout.list")?.click());
+  expect(button("project_modules.layout.board").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => button("project_modules.layout.list").click());
   expect(shown()).toEqual({ as: ["row"], modules: ids(alpha, beta, gamma) });
 });
 

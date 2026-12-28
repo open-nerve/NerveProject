@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { settle } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act, createContext, useContext, useMemo, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -70,7 +71,6 @@ const start = (id: string, value?: unknown) =>
     void invoke(command(id), value);
   });
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-const tick = () => act(async () => vi.advanceTimersByTimeAsync(0));
 async function setup(
   projectRole: ProjectRole = 15,
   workspaceRole: WorkspaceRole = 15,
@@ -198,7 +198,7 @@ it.each([
     expect(tab.nerve.calls).toHaveLength(0);
     if (!edit) {
       await start("change_work_item_state", "forbidden");
-      await tick();
+      await settle(0);
       expect(patches()).toHaveLength(0);
     }
   }
@@ -232,7 +232,7 @@ it("oldContextCannotMutateNewIssue after A to B to A, or copy its title from a r
     void invoke(oldCopy);
     void invoke(oldDelete);
   });
-  await tick();
+  await settle(0);
   expect(patches()).toHaveLength(0);
   expect(write).not.toHaveBeenCalled();
   expect(tab.app.commandPalette.isDeleteIssueModalOpen).toBe(false);
@@ -242,7 +242,7 @@ it("an old workspace cannot use a same-number mapping from another workspace bef
   await render("A-1", "missing-workspace");
   expect(command("copy_work_item_title").isVisible(ctx)).toBe(false);
   await start("change_work_item_state", "stale");
-  await tick();
+  await settle(0);
   expect(patches()).toHaveLength(0);
 });
 it.each([403, 409, 422])(
@@ -296,7 +296,7 @@ function hearShortcuts() {
     handler.destroy();
   });
 }
-const press = (keys: KeyboardEventInit, target: Element = document.body) =>
+const struck = (keys: KeyboardEventInit, target: Element = document.body) =>
   act(async () => {
     target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys }));
   });
@@ -308,7 +308,7 @@ it.each([
 ])("copies %s by the shortcut the palette shows", async (_, keys, copied) => {
   await setup();
   hearShortcuts();
-  await press({ ...keys, ctrlKey: true });
+  await struck({ ...keys, ctrlKey: true });
   expect(write).toHaveBeenCalledExactlyOnceWith(copied);
 });
 
@@ -362,14 +362,14 @@ it.each(overlays)("sends nothing for the letters pressed in %s open over the wor
   const focused = document.activeElement!;
   expect(focused.closest(`[role="${role}"]`)).not.toBeNull();
   // the assignment to the caller, and the subscription
-  await press({ key: "i" }, focused);
-  await press({ key: "S", shiftKey: true }, focused);
+  await struck({ key: "i" }, focused);
+  await struck({ key: "S", shiftKey: true }, focused);
   expect(tab.nerve.calls).toEqual([]);
   await act(async () => opened.unmount());
   over.remove();
   // pressed on the page, each sends its own, the second in its turn
-  await press({ key: "i" });
-  await press({ key: "S", shiftKey: true });
+  await struck({ key: "i" });
+  await struck({ key: "S", shiftKey: true });
   await act(async () => until(() => patches().length === 1, "the assignment"));
   await act(async () => patches()[0]!.answer(json(200, { ...issue, assignee_ids: ["u-actor"] })));
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/subscribe").length === 1, "the subscription"));
@@ -416,7 +416,7 @@ describe("a toggle that waits for its turn", () => {
     signedIn("later-session");
     tab.app.issue.retire();
     await act(async () => patches()[0]!.answer(first()));
-    await tick();
+    await settle(0);
     expect(patches()).toHaveLength(1);
     expect(toasts).toEqual([]);
   });

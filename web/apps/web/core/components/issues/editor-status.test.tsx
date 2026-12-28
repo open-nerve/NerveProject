@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError, UnansweredError } from "@/lib/api-error";
@@ -43,12 +43,7 @@ afterEach(async () => {
   await takeDown();
   detail.dispose();
 });
-const edit = async (index: number, value: string) =>
-  act(async () => {
-    const textarea = host.querySelectorAll("textarea")[index]!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, value);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const edit = (index: number, value: string) => type(host.querySelectorAll("textarea")[index], value);
 it.each([
   ["failed", "save_failed", new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })],
   ["unknown", "save_unknown", new UnansweredError(undefined)],

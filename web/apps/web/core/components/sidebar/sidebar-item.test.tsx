@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { AppSidebarItem } from "./sidebar-item";
 
 // An item of the app's bars as the trigger of a tooltip (the top navigation's inbox, T15's ruling): the real Propel
@@ -29,7 +29,6 @@ const render = () =>
   );
 const link = () => host.querySelector("a")!;
 const tooltip = () => document.querySelector('[role="tooltip"]');
-const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 
 describe("AppSidebarItem, a link, as a tooltip's trigger", () => {
   it("opens the tooltip as the link has the keyboard's focus", async () => {
@@ -39,7 +38,7 @@ describe("AppSidebarItem, a link, as a tooltip's trigger", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
       link().focus();
     });
-    await later();
+    await settle(1_000);
     expect(tooltip()?.textContent).toBe("Inbox");
     expect(link().getAttribute("href")).toBe("/acme/notifications");
     expect(link().getAttribute("aria-label")).toBe("Inbox, 5 unread");
@@ -55,7 +54,7 @@ describe("AppSidebarItem, a link, as a tooltip's trigger", () => {
       link().dispatchEvent(new MouseEvent("mouseenter"));
       link().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
     });
-    await later();
+    await settle(1_000);
     expect(tooltip()?.textContent).toBe("Inbox");
   });
 });

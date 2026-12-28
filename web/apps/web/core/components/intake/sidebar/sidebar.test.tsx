@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -118,7 +118,6 @@ const render = (search = "?currentTab=open") =>
     </SWRConfig>,
     tab.app
   );
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 /** The read of p-web's list nerve receives after the `before` reads it received so far. */
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
@@ -126,7 +125,7 @@ async function listRead(before: number): Promise<Call> {
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   call.answer(json(200, page));
-  await settled();
+  await settle();
 }
 const one = intakeIssueOf("One", { sequence_id: 1 });
 const two = intakeIssueOf("Two", { sequence_id: 2 });
@@ -139,7 +138,6 @@ const rowNames = () => rows().map((row) => row.getAttribute("aria-label"));
 const placeholder = () => host.querySelector('[role="status"]');
 const failure = () => host.querySelector('[role="alert"]');
 const emptyState = () => host.querySelector("[data-empty-state]")?.textContent;
-const button = (name: string) => [...host.querySelectorAll("button")].find((found) => found.textContent === name);
 /** The list's end comes into view, as the browser tells its observer. */
 const scrolledToEnd = () =>
   act(async () => {
@@ -188,7 +186,7 @@ describe("IntakeSidebar's list", () => {
     expect(first.query).toEqual({ status: "pending", order_by: "-created_at", limit: "50" });
     await answer(first, pageOf([one]));
     await act(async () => tabs()[1]!.click());
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web")).map((call) => call.query)).toEqual([
       { status: "pending", order_by: "-created_at", limit: "50" },
       { status: "accepted,declined,duplicate", order_by: "-created_at", limit: "50" },
@@ -208,10 +206,10 @@ describe("IntakeSidebar's list", () => {
   it("says why nerve could not read the list, waiting no more, and reads it again on retry", async () => {
     await render();
     (await listRead(0)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(placeholder()).toBeNull();
-    await act(async () => button("common.retry")!.click());
+    await act(async () => button("common.retry").click());
     await answer(await listRead(1), pageOf([one]));
     expect(failure()).toBeNull();
     expect(rowNames()).toEqual(["WEB-1 One"]);
@@ -246,12 +244,12 @@ describe("IntakeSidebar's list", () => {
     expect(next.query).toEqual({ status: "pending", order_by: "-created_at", limit: "50", cursor: "c-1" });
     // the end in view again while the next page is out reads nothing more
     await scrolledToEnd();
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web"))).toHaveLength(2);
     await answer(next, pageOf([three], null, 3));
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two", "WEB-3 Three"]);
     await scrolledToEnd();
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web"))).toHaveLength(2);
   });
 
@@ -289,12 +287,12 @@ describe("IntakeSidebar's list", () => {
     expect(placeholder()).not.toBeNull();
     await scrolledToEnd();
     (await listRead(1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect([placeholder(), toasts]).toEqual([null, []]);
     expect(rowNames()).toEqual(["WEB-1 One"]);
     // the end has been in view all along: the browser says nothing of it
-    await act(async () => button("common.retry")!.click());
+    await act(async () => button("common.retry").click());
     const again = await listRead(2);
     expect(again.query).toMatchObject({ cursor: "c-1" });
     expect(failure()).toBeNull();
@@ -308,7 +306,7 @@ describe("IntakeSidebar's list", () => {
     await answer(await listRead(0), pageOf([], "c-1", 1));
     await scrolledToEnd();
     (await listRead(1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     await scrolledToEnd();
     await answer(await listRead(2), pageOf([one], null, 1));
     expect(failure()).toBeNull();

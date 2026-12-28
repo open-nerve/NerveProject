@@ -8,8 +8,7 @@ import { toasts } from "@/lib/fake-toast";
 import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
 import type { Notification } from "@nerve/api-client";
 import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
-import { press } from "../sidebar/fake-header-menus";
-import { host } from "@/lib/fake-dom";
+import { host, strike } from "@/lib/fake-dom";
 
 // A card's snooze menu (P4 spec 2.6, R15, R16): a menu (CustomMenu) the keyboard opens from its button, moves in by
 // the arrows and chooses in by Enter, Escape closing it and giving the focus back to its button. Its presets snooze
@@ -48,12 +47,12 @@ describe("NotificationSnoozeMenu", () => {
   it("opens by its button's keys, its items the presets, moves by the arrows, and gives the focus back on Escape", async () => {
     await renderList();
     await answer(await listRead(nerve(), 0), pageOf([one]));
-    await press(menuButton("WEB-1 One"), "Enter");
+    await strike(menuButton("WEB-1 One"), "Enter");
     expect(items().map((item) => item.textContent)).toEqual([...PRESETS, "notification.snooze.custom"]);
     expect(menu()?.getAttribute("aria-activedescendant")).toBe(items()[0]?.id);
-    await press(menu()!, "ArrowDown");
+    await strike(menu()!, "ArrowDown");
     expect(menu()?.getAttribute("aria-activedescendant")).toBe(items()[1]?.id);
-    await press(menu()!, "Escape");
+    await strike(menu()!, "Escape");
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(menuButton("WEB-1 One"));
   });
@@ -61,11 +60,11 @@ describe("NotificationSnoozeMenu", () => {
   it("snoozes it for the preset chosen by Enter, from the moment it is chosen, saying so; it leaves the view", async () => {
     await renderList();
     await answer(await listRead(nerve(), 0), pageOf([one]));
-    await press(menuButton("WEB-1 One"), "Enter");
-    await press(menu()!, "ArrowDown");
+    await strike(menuButton("WEB-1 One"), "Enter");
+    await strike(menu()!, "ArrowDown");
     // the moment Enter chooses 3 days, hours after the list was read
     vi.setSystemTime(new Date("2026-11-20T15:30:00Z"));
-    await press(menu()!, "Enter");
+    await strike(menu()!, "Enter");
     const snoozing = await patched(one);
     expect(snoozing.body).toEqual({ snoozed_till: "2026-11-23T15:30:00.000Z" });
     await answer(snoozing, { ...one, snoozed_till: "2026-11-23T15:30:00.000Z" });
@@ -78,7 +77,7 @@ describe("NotificationSnoozeMenu", () => {
     await answer(await listRead(nerve(), 0), pageOf([]));
     await changeState((state) => state.toggleSnoozed());
     await answer(await listRead(nerve(), 1), pageOf([snoozed]));
-    await press(menuButton("WEB-3 Later"), "Enter");
+    await strike(menuButton("WEB-3 Later"), "Enter");
     expect(items().map((item) => item.textContent)).toEqual([
       "notification.options.mark_unsnooze",
       ...PRESETS,

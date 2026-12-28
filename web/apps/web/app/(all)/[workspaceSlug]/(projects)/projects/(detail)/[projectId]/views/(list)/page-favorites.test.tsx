@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
-import { settle } from "@/components/common/fake-quick-actions";
+import { click, draw, find, host, press, settle, type } from "@/lib/fake-dom";
 import { listViews } from "@/components/views/fake-view-pages";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
@@ -63,19 +62,11 @@ beforeEach(() => {
 /** The names of the views the list shows, in its order. */
 const rows = () => [...host.querySelectorAll("a[href*='/views/v-']")].map((link) => link.textContent);
 const header = () => host.querySelector("header") ?? undefined;
-const named = (name: string, within: Element | undefined = host) =>
-  [...(within?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-    (one) => (one.getAttribute("aria-label") ?? one.textContent) === name
-  );
-const click = async (button: HTMLElement | undefined | null) => {
-  await act(async () => button?.click());
-  await settle();
-};
 /** The options of the open filters' panel, by their titles, in their order. */
 const options = () => [...(header()?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]") ?? [])];
 const favoritesOption = () => options().find((one) => one.textContent === "favorites");
 /** Whether the filters applied show above the list. */
-const applied = () => named("common.clear_all") !== undefined;
+const applied = () => find("button", "common.clear_all") !== undefined;
 
 /**
  * The caller of a role in acme and web at web's views list, his favorites in acme held (Bugs his favorite) unless
@@ -104,8 +95,8 @@ async function listed(caller: Caller, { listHeld = true } = {}) {
 
 /** The person turns the favorites filter on in the header's filters' menu, and closes nothing. */
 async function favoritesOnly() {
-  await click(named("common.filters", header()));
-  await click(favoritesOption());
+  await press("common.filters", header());
+  await press(favoritesOption());
 }
 
 it.each<Caller & { offered: boolean }>([
@@ -115,14 +106,14 @@ it.each<Caller & { offered: boolean }>([
   { ...its.guest, offered: false },
 ])("offers $who the favorites filter first in the menu when he is the workspace's admin or member", async (caller) => {
   await listed(caller);
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   expect(options()[0]?.textContent).toBe(caller.offered ? "favorites" : "date_filter.one_week_ago");
   expect(favoritesOption() !== undefined).toBe(caller.offered);
 });
 
 it("offers no favorites filter before the caller's favorites in the workspace are held", async () => {
   await listed(its.member, { listHeld: false });
-  await click(named("common.filters", header()));
+  await press("common.filters", header());
   expect(options()[0]?.textContent).toBe("date_filter.one_week_ago");
 });
 
@@ -130,10 +121,7 @@ it("keeps the favorites filter in the menu as its search finds nothing, saying w
   await listed(its.member);
   await favoritesOnly();
   const search = header()?.querySelector<HTMLInputElement>("input[type='text']") ?? null;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "zzz");
-    search?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(search, "zzz");
   expect(options().map((one) => [one.textContent, one.getAttribute("aria-pressed")])).toEqual([["favorites", "true"]]);
 });
 
@@ -142,7 +130,9 @@ it("shows the favorites filter alone applied above the list, and brings the list
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
   await favoritesOnly();
   expect([rows(), applied()]).toEqual([["Bugs"], true]);
-  await click(named("common.remove_item favorites"));
+  // the menu stays open to be read: the click moves no focus out of it
+  await click("common.remove_item favorites");
+  await settle();
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
   expect(favoritesOption()?.getAttribute("aria-pressed")).toBe("false");
 });
@@ -150,12 +140,13 @@ it("shows the favorites filter alone applied above the list, and brings the list
 it("keeps the favorites the list's other filters keep, and clears it with them", async () => {
   await listed(its.member);
   await favoritesOnly();
-  await click(options().find((one) => one.textContent === "Ann"));
+  await press(options().find((one) => one.textContent === "Ann"));
   expect(rows()).toEqual([]);
-  await click(options().find((one) => one.textContent === "Ann"));
-  await click(options().find((one) => one.textContent === "you"));
+  await press(options().find((one) => one.textContent === "Ann"));
+  await press(options().find((one) => one.textContent === "you"));
   expect(rows()).toEqual(["Bugs"]);
-  await click(named("common.clear_all"));
+  await click("common.clear_all");
+  await settle();
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
   expect(favoritesOption()?.getAttribute("aria-pressed")).toBe("false");
 });

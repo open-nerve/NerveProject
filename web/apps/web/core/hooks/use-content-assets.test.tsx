@@ -3,6 +3,7 @@
 import { act, StrictMode } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click } from "@/lib/fake-dom";
 import type { ContentHost } from "@/store/asset/content-view";
 import { StoreContext } from "@/hooks/store/store-context";
 import { until } from "@/lib/auth/fake-time";
@@ -43,14 +44,14 @@ afterEach(async () => {
 it("StrictMode and host changes retire the old transfer and only the new host can publish", async () => {
   await render(tab.hosts.draft);
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "draft PUT"));
   await render(tab.hosts.new_comment);
   expect(tab.puts[0]!.signal?.aborted).toBe(true);
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   expect(saved).not.toHaveBeenCalled();
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 2, "comment PUT"));
   await act(async () => tab.puts[1]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => saved.mock.calls.length === 1, "current result"));
@@ -65,7 +66,7 @@ it("a missing canonical owner produces no upload and unmount ends every active c
   expect(tab.nerve.calls).toHaveLength(0);
   await render(tab.hosts.draft);
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "PUT"));
   await render(undefined);
   expect(tab.puts[0]!.signal?.aborted).toBe(true);

@@ -25,6 +25,7 @@ import {
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
+import { settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useIntakeLanding } from "../landing";
@@ -157,19 +158,16 @@ export async function readOf(id: string, n = 1) {
   await act(async () => until(() => fixture.reads.filter((read) => read.id === id).length >= n, `read ${n} of ${id}`));
   return fixture.reads.filter((read) => read.id === id)[n - 1]!;
 }
-export const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 export const region = () => host.querySelector<HTMLElement>('section[aria-label="intake_issue.a11y.detail"]');
 export const body = () => host.querySelector<HTMLElement>("[data-body]");
 export const status = () => host.querySelector('[role="status"]');
 export const alert = () => host.querySelector('[role="alert"]');
 export const modal = (name: string) => host.querySelector(`[role="dialog"][aria-label="${name}"]`);
-export const click = (text: string) =>
-  act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === text)!.click());
 export const select = (id: string) => act(async () => void held.navigate!(address(id)));
 export const selected = () => new URLSearchParams(held.where!.search).get("inboxIssueId");
 /** The work item answered and shown. */
 export async function shown(id = "i-x", n = 1) {
   (await readOf(id, n)).answer(detailOf(id.slice(2)));
-  await settled();
+  await settle();
   expect(body()?.dataset.body).toBe(id);
 }

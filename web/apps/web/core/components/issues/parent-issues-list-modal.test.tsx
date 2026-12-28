@@ -3,17 +3,13 @@
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
+import { button } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import {
-  issueSelectionTab,
-  clickSelection,
-  searchSelection,
-  selectionButton,
-} from "@/components/core/modals/fake-issue-selection";
+import { issueSelectionTab, clickSelection, searchSelection } from "@/components/core/modals/fake-issue-selection";
 import { ParentIssuesListModal } from "./parent-issues-list-modal";
 
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
@@ -150,7 +146,7 @@ it("reports a current read refusal, retries only GET, and names the modal withou
   await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(document.querySelector('[role="listbox"] button')).toBeNull();
-  await act(async () => selectionButton("common.retry").click());
+  await act(async () => button("common.retry").click());
   await answer();
   expect(tab.searches()).toHaveLength(2);
   expect(document.querySelector('[role="alert"]')).toBeNull();

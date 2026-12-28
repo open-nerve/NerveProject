@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -56,7 +57,7 @@ it("a selected but incomplete ordinary file blocks comment submission and removi
   await tab.select([new File(["body"], "comment.txt", { type: "text/plain" })]);
   await enter();
   expect(posts()).toHaveLength(0);
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "PUT"));
   await enter();
   expect(posts()).toHaveLength(0);
@@ -65,7 +66,7 @@ it("a selected but incomplete ordinary file blocks comment submission and removi
     () => !!document.querySelector('button[aria-label="content_files.remove comment.txt"]'),
     "ready selection"
   );
-  await tab.click("content_files.remove comment.txt");
+  await click("content_files.remove comment.txt");
   await enter();
   await act(async () => until(() => posts().length === 1, "comment without removed file"));
   expect(posts()[0]!.body).toEqual({ comment_html: "<p>wait for file</p>", attachment_ids: [] });
@@ -88,14 +89,14 @@ it.each(["network", "proxy"] as const)(
     );
     await enter();
     expect(posts()).toHaveLength(1);
-    await tab.click("content_files.comment.verify");
+    await click("content_files.comment.verify");
     await waitForPickerDOM(
       () => document.body.textContent?.includes("content_files.comment.allow_resend") ?? false,
       "verified list"
     );
     expect(posts()).toHaveLength(1);
     expect(text()!.value).toBe("<p>possibly sent</p>");
-    await tab.click("content_files.comment.allow_resend");
+    await click("content_files.comment.allow_resend");
     expect(posts()).toHaveLength(1);
     await enter();
     await act(async () => until(() => posts().length === 2, "explicit resend"));
@@ -116,13 +117,13 @@ it("an unknown create the server committed is verified by its comment list, and 
     () => document.body.textContent?.includes("content_files.comment.unknown") ?? false,
     "unknown result"
   );
-  await tab.click("content_files.comment.verify");
+  await click("content_files.comment.verify");
   await waitForPickerDOM(
     () => document.body.textContent?.includes("content_files.comment.allow_resend") ?? false,
     "verified by the comment list"
   );
   expect(document.body.textContent).toContain("content_files.comment.unverified");
-  await tab.click("content_files.comment.allow_resend");
+  await click("content_files.comment.allow_resend");
   await enter();
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(posts()).toHaveLength(1);
@@ -138,7 +139,7 @@ it("an unsent comment and selected IDs survive temporary owner failure, with fre
   });
   expect(text()).toBeNull();
   tab.control.core = (call) => call.answer(json(200, tab.issue));
-  await tab.click("read owner");
+  await click("read owner");
   await waitForPickerDOM(() => !!text() && text()!.value === "<p>keep this draft</p>", "retained comment");
   await waitForPickerDOM(() => tab.nerve.to("/api/v0/assets/asset-1").length === 1, "fresh asset authorization");
   expect(posts()).toHaveLength(0);
@@ -157,7 +158,7 @@ it("the author can upload an ordinary attachment on an existing comment without 
   await act(async () => trigger!.click());
   await waitForPickerDOM(() => !!card.querySelector('input[type="file"]'), "comment file picker");
   await tab.select([new File(["body"], "existing.txt", { type: "text/plain" })], card);
-  await tab.click("content_files.upload", card);
+  await click("content_files.upload", card);
   await act(async () => until(() => tab.puts.length === 1, "comment PUT"));
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
   const path = `/api/v0/issue-comments/${tab.comment.id}/attachments`;

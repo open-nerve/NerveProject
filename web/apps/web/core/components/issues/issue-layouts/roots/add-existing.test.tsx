@@ -14,26 +14,18 @@ import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, dialog, find } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
 import { IssueListCommandHost } from "../command-host";
 import { PlanningPageEmptyState } from "../empty-states/planning-page";
-import {
-  C1,
-  M1,
-  buttonOf,
-  cyclePreferencesOf,
-  layouts,
-  modulePreferencesOf,
-  planningPageTab,
-} from "./fake-planning-page";
+import { C1, M1, cyclePreferencesOf, layouts, modulePreferencesOf, planningPageTab } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
@@ -82,9 +74,8 @@ async function emptyPage(name: PageName, fields: Parameters<typeof planningPageT
   page = await planningPageTab(pages[name].type, fields);
   await page.show(pages[name].preferences(layouts.list.display, filters), page.listOf("list", false), <Navigator />);
 }
-const addExisting = (name: PageName) => buttonOf(`${pages[name].empty}.cta_secondary`);
+const addExisting = (name: PageName) => find("button", `${pages[name].empty}.cta_secondary`);
 const text = () => document.body.textContent ?? "";
-const dialog = () => document.querySelector('[role="dialog"]');
 /** The work items the dialog lists, by name. */
 const listed = () =>
   [...document.querySelectorAll('[role="option"]')].map((node) => node.lastElementChild?.textContent ?? "");
@@ -117,8 +108,8 @@ it("lists the project's work items but the cycle's, joins those chosen, and keep
   expect(dialog()?.textContent).toContain("issue.add.existing");
   expect(page.searches()[0]!.query).toEqual({ project_id: "A", limit: "100" });
   expect(listed(), "the work items listed, those already in the cycle not").toEqual(["x", "y"]);
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 2, "the writes");
   expect(writes().map((call) => [call.path, call.body])).toEqual([
     ["/api/v0/issues/x", { cycle_id: C1 }],
@@ -147,10 +138,10 @@ it("lists the project's work items but the cycle's, joins those chosen, and keep
 it("reads the cycle's progress once after a batch whose dialog was closed while its writes were out", async () => {
   await emptyPage("cycle");
   await searched("cycle", [item("x", 1), item("y", 2), item("w", 3)]);
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 2, "the first two writes");
-  await act(async () => selectionButton("common.cancel").click());
+  await act(async () => button("common.cancel").click());
   expect(dialog(), "the dialog, closed while two writes are out").toBeNull();
   const progress = () => page.nerve.to(cycleRequests.progress({ id: C1 }));
   const answer = (index: number, id: string, sequence: number) =>
@@ -188,10 +179,10 @@ it("is one change until nerve has answered its last, though none is out between 
     () => unanswered.saving,
     (now) => saving.push(now)
   );
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 2, "the first two writes");
-  await act(async () => selectionButton("common.cancel").click());
+  await act(async () => button("common.cancel").click());
   const answer = (index: number, id: string) =>
     writes()[index]!.answer(json(200, { ...issueDetailOf(id), cycle_id: C1, updated_at: LATER }));
   await act(async () => {
@@ -214,8 +205,8 @@ it("is one change until nerve has answered its last, though none is out between 
 it("says why nerve did not add one, though it is deleted by then: the dialog, still open, shows it no more", async () => {
   await emptyPage("cycle");
   await searched("cycle", [item("x", 1), item("y", 2)]);
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 2, "the two writes");
   const [x, y] = writes();
   await act(async () => x!.answer(problem(404, "issue.not_found")));
@@ -231,8 +222,8 @@ it("says why nerve did not add one, though it is deleted by then: the dialog, st
 it("says how many nerve does not add, though the dialog is open, once the user signs out: they are on their way", async () => {
   await emptyPage("cycle");
   await searched("cycle", [item("x", 1), item("y", 2)]);
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 2, "the two writes");
   const signOut = heldChange<boolean>();
   void page.app.user.signOut(() => signOut.sent);
@@ -256,10 +247,10 @@ describe("what nerve does not add once the dialog is closed", () => {
   beforeEach(async () => {
     await emptyPage("cycle");
     await searched("cycle", [item("x", 1), item("y", 2), item("w", 3)]);
-    await act(async () => selectionButton("issue.select.select_all").click());
-    await act(async () => selectionButton("issue.select.add_selected").click());
+    await act(async () => button("issue.select.select_all").click());
+    await act(async () => button("issue.select.add_selected").click());
     await until(() => writes().length === 2, "the first two writes");
-    await act(async () => selectionButton("common.cancel").click());
+    await act(async () => button("common.cancel").click());
     expect(dialog()).toBeNull();
   });
   it("is said once, when nerve has answered for all: how many, and why the first of them was not", async () => {
@@ -324,8 +315,8 @@ it("lists the project's work items but the module's, and joins one to the module
   await searched("module", [item("x", 1, { module_ids: [BETA, GAMMA] }), item("z", 2, { module_ids: [M1] })]);
   expect(page.searches()[0]!.query).toEqual({ project_id: "A", limit: "100" });
   expect(listed()).toEqual(["x"]);
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   await until(() => writes().length === 1, "the write");
   expect(writes()[0]!.body).toEqual({ add_module_ids: [M1] });
   await act(async () => {

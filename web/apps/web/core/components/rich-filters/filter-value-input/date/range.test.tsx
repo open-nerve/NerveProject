@@ -4,7 +4,7 @@ import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { FILTER_FIELD_TYPE, COMPARISON_OPERATOR } from "@nerve/types";
 import type { TDateRangeFilterFieldConfig } from "@nerve/types";
-import { draw, host } from "@/lib/fake-dom";
+import { click, draw, host } from "@/lib/fake-dom";
 import { FilterValueInput } from "../root";
 
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
@@ -28,12 +28,12 @@ const render = (value: string[] = [], id = "first", field = config) =>
       onChange={changed}
     />
   );
-const button = () => host.querySelector<HTMLButtonElement>("button")!;
+const trigger = () => host.querySelector<HTMLButtonElement>("button")!;
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;
-const clickDay = (date: string) => act(async () => day(date).click());
+const clickDay = (date: string) => click(day(date));
 function expectError(key: string) {
-  expect(button().getAttribute("aria-invalid")).toBe("true");
-  const errorId = button().getAttribute("aria-describedby");
+  expect(trigger().getAttribute("aria-invalid")).toBe("true");
+  const errorId = trigger().getAttribute("aria-describedby");
   expect(errorId).toBeTruthy();
   expect(document.getElementById(errorId!)?.textContent).toBe(key);
 }
@@ -46,30 +46,30 @@ it("keeps the first day as a draft until a second local day completes the range"
   await render();
   await clickDay("2026-10-19");
   expect(changed.mock.calls).toEqual([[["2026-10-12", "2026-10-19"]]]);
-  expect(button().getAttribute("aria-invalid")).not.toBe("true");
+  expect(trigger().getAttribute("aria-invalid")).not.toBe("true");
 });
 
 it("starts a saved range anew, keeping the saved condition until both days are picked, in either order", async () => {
   await render(["2026-10-01", "2026-10-31"]);
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await clickDay("2026-10-20");
   expectError("common.filter_dates.incomplete");
   expect(changed).not.toHaveBeenCalled();
   await clickDay("2026-10-15");
   expect(changed.mock.calls).toEqual([[["2026-10-15", "2026-10-20"]]]);
-  expect(button().getAttribute("aria-invalid")).not.toBe("true");
+  expect(trigger().getAttribute("aria-invalid")).not.toBe("true");
 });
 
 it("keeps a day picked alone, saying what is missing, once the calendar is left", async () => {
   await render(["2026-10-01", "2026-10-31"]);
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await clickDay("2026-10-20");
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(document.querySelector("[data-day]")).toBeNull();
   expectError("common.filter_dates.incomplete");
-  expect([button().textContent, changed.mock.calls]).toEqual(["Oct 20, 2026", []]);
-  await act(async () => button().click());
+  expect([trigger().textContent, changed.mock.calls]).toEqual(["Oct 20, 2026", []]);
+  await act(async () => trigger().click());
   await clickDay("2026-10-25");
   expect(changed.mock.calls).toEqual([[["2026-10-20", "2026-10-25"]]]);
 });
@@ -79,9 +79,9 @@ it.each([
   { saved: ["", "2026-10-31"], completed: ["2026-10-15", "2026-10-31"] },
 ])("shows a loaded open range $saved as it is, and closes it with the day picked", async ({ saved, completed }) => {
   await render(saved);
-  expect(button().getAttribute("aria-invalid")).not.toBe("true");
+  expect(trigger().getAttribute("aria-invalid")).not.toBe("true");
   expect(changed).not.toHaveBeenCalled();
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await clickDay("2026-10-15");
   expect(changed.mock.calls).toEqual([[completed]]);
 });
@@ -115,7 +115,7 @@ it.each(["2024-02-29", "2026-12-31", "2027-01-01"])(
   "keeps saved %s on the local calendar day in either timezone",
   async (date) => {
     await render([date, date]);
-    await act(async () => button().click());
+    await act(async () => trigger().click());
     const selected = document.querySelector(`[data-day="${date}"]`);
     expect(selected?.getAttribute("aria-selected")).toBe("true");
     await clickDay(date);
@@ -132,7 +132,7 @@ it("describes an out-of-bounds saved range and disables unavailable calendar day
     max: new Date(2026, 9, 20),
   });
   expectError("common.filter_dates.out_of_bounds");
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   expect(day("2026-10-09").disabled).toBe(true);
   expect(day("2026-10-21").disabled).toBe(true);
   expect(changed).not.toHaveBeenCalled();

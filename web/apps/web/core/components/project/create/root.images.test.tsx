@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -16,8 +17,8 @@ let close: ReturnType<typeof vi.fn<() => void>>;
 const render = (slug = tab.workspace.slug) =>
   tab.render(<CreateProjectForm workspaceSlug={slug} onClose={close} handleNextStep={next} />);
 const openUpload = async () => {
-  await tab.click("image_upload.change_cover");
-  await tab.click("project_cover.upload");
+  await click("image_upload.change_cover");
+  await click("project_cover.upload");
 };
 const upload = async () => {
   await openUpload();
@@ -41,8 +42,8 @@ it.each(["unset", "preset", "clear", "upload"])(
     await tab.name();
     if (kind === "upload") await upload();
     else if (kind !== "unset") {
-      await tab.click("image_upload.change_cover");
-      await tab.click(kind === "preset" ? "project_cover.preset 19" : "project_cover.remove");
+      await click("image_upload.change_cover");
+      await click(kind === "preset" ? "project_cover.preset 19" : "project_cover.remove");
     }
     await tab.submit();
     await waitForPickerDOM(() => next.mock.calls.length === 1, "created project");
@@ -75,15 +76,15 @@ it.each(["upload", "preset", "cancel"])(
     await render();
     if (how === "upload") await upload();
     else if (how === "preset") {
-      await tab.click("image_upload.change_cover");
-      await act(async () => tab.button("project_cover.preset 3").focus());
-      await tab.click("project_cover.preset 3");
+      await click("image_upload.change_cover");
+      await act(async () => button("project_cover.preset 3").focus());
+      await click("project_cover.preset 3");
     } else {
       await openUpload();
       await tab.select();
-      await tab.click("cancel");
+      await click("cancel");
     }
-    expect(document.activeElement).toBe(tab.button("image_upload.change_cover"));
+    expect(document.activeElement).toBe(button("image_upload.change_cover"));
   }
 );
 
@@ -99,7 +100,7 @@ it.each(["prepare", "put", "complete"])(
         ? call.answer(problem(503, "server_busy"))
         : tab.answer(call);
     await tab.select();
-    await tab.click("image_upload.upload_save");
+    await click("image_upload.upload_save");
     if (boundary !== "prepare") {
       await act(async () => until(() => tab.puts.length === 1, "PUT"));
       await act(async () =>
@@ -145,7 +146,7 @@ it.each(["cancel", "Escape"])(
     await upload();
     await openUpload();
     await tab.select();
-    if (how === "cancel") await tab.click("cancel");
+    if (how === "cancel") await click("cancel");
     else await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await tab.submit();
     await waitForPickerDOM(() => next.mock.calls.length === 1, "creation after cancelled selection");
@@ -157,10 +158,10 @@ it.each(["cancel", "Escape"])(
 it.each(["cancel", "Escape"])("%s from an unused upload panel preserves an explicit two-field removal", async (how) => {
   await render();
   await tab.name();
-  await tab.click("image_upload.change_cover");
-  await tab.click("project_cover.remove");
+  await click("image_upload.change_cover");
+  await click("project_cover.remove");
   await openUpload();
-  if (how === "cancel") await tab.click("cancel");
+  if (how === "cancel") await click("cancel");
   else await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await tab.submit();
   await waitForPickerDOM(() => next.mock.calls.length === 1, "creation after cleared cover");
@@ -172,14 +173,14 @@ it("upload busy blocks submit and Escape; selecting a preset cancels it before a
   await tab.name();
   await openUpload();
   await tab.select();
-  await tab.click("image_upload.upload_save");
+  await click("image_upload.upload_save");
   await act(async () => until(() => tab.puts.length === 1, "held PUT"));
   await tab.submit();
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(tab.creations()).toHaveLength(0);
   expect(close).not.toHaveBeenCalled();
-  await tab.click("project_cover.presets");
-  await tab.click("project_cover.preset 2");
+  await click("project_cover.presets");
+  await click("project_cover.preset 2");
   expect(tab.puts[0]?.signal?.aborted).toBe(true);
   await act(async () => tab.puts[0]?.answer(new Response(null, { status: 204 })));
   await tab.submit();
@@ -205,7 +206,7 @@ it.each(["network", "unrecognized response"])(
     });
     await act(async () => until(() => !!held, "held create"));
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    await tab.click("close");
+    await click("close");
     expect(close).not.toHaveBeenCalled();
     expect(tab.creations()).toHaveLength(1);
     await act(async () => (failure === "network" ? held?.fail() : held?.answer(new Response(null, { status: 502 }))));

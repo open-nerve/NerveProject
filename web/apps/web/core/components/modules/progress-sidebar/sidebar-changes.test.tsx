@@ -3,6 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { settle } from "@/lib/fake-dom";
 import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import type { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
@@ -89,7 +90,6 @@ async function shown(caller: Caller, fields: Partial<Module> = {}, project: Part
   return auth;
 }
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 /** nerve answers the change sent last with module. */
 const answer = async (module: Module) => {
   await act(async () => held.modules.sent.at(-1)?.change.answer(module));
@@ -122,7 +122,7 @@ async function pickStatus(label: string) {
   await settle();
 }
 /** The person presses days of November 2026, one after the other, in the calendar of the days. */
-const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** The days the module's say. */
 const shownDays = () => datesButton().textContent;
 /** The person picks in the members' picker of the lead or of the members, as its list would. */
@@ -215,7 +215,7 @@ it("adds or removes one member a click, whom the store adds to nerve's set or re
 it("changes its days once both are picked, as a pair: the days picked show while out, then nerve's", async () => {
   const auth = await shown(its.member);
   expect(shownDays()).toBe("Nov 16, 2026Nov 22, 2026");
-  await pick(16, 25);
+  await pickDates(16, 25);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
     start_date: "2026-11-16",
     target_date: "2026-11-25",
@@ -233,10 +233,10 @@ it("changes its days once both are picked, as a pair: the days picked show while
 
 it("gives a module of no days both in one change, once the other is picked (R13)", async () => {
   const auth = await shown(its.member, { start_date: null, target_date: null });
-  await pick(16);
+  await pickDates(16);
   expect(held.modules.update).not.toHaveBeenCalled();
   expect(shownDays()).toBe("Nov 16, 2026end_date");
-  await pick(20);
+  await pickDates(20);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
     start_date: "2026-11-16",
     target_date: "2026-11-20",
@@ -245,7 +245,7 @@ it("gives a module of no days both in one change, once the other is picked (R13)
 
 it.each([16, 19, 22, 25])("sends nothing for one day picked, the %i, and shows the module's once left", async (day) => {
   await shown(its.member);
-  await pick(day);
+  await pickDates(day);
   expect(shownDays()).toBe(`Nov ${day}, 2026end_date`);
   await act(async () => datesButton().click());
   await settle();
@@ -258,7 +258,7 @@ it.each([
   { has: "a target day", fields: { start_date: null }, picks: 18, days: ["2026-11-18", "2026-11-22"] },
 ])("completes the days of a module of $has alone, set in its dialog, with the day picked", async (one) => {
   const auth = await shown(its.member, one.fields);
-  await pick(one.picks);
+  await pickDates(one.picks);
   const [start_date, target_date] = one.days;
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, { start_date, target_date });
 });
@@ -279,7 +279,7 @@ it("offers one who may not change the module no button to clear its days", async
 
 it("sends nothing for the days the module has", async () => {
   await shown(its.member);
-  await pick(16, 22);
+  await pickDates(16, 22);
   expect(held.modules.update).not.toHaveBeenCalled();
   expect(shownDays()).toBe("Nov 16, 2026Nov 22, 2026");
 });
@@ -293,7 +293,7 @@ const controls = [
   },
   {
     control: "days",
-    change: () => pick(16, 25),
+    change: () => pickDates(16, 25),
     shows: shownDays,
     nerve: "Nov 16, 2026Nov 22, 2026",
   },

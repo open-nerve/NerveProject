@@ -11,7 +11,7 @@ import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/
 import { changeHeadState, renderHeadPart } from "./fake-header-menus";
 import { NotificationHeaderOptions } from "./header-options";
 import { signedIn } from "@/lib/auth/fake-tab";
-import { host } from "@/lib/fake-dom";
+import { find, settle } from "@/lib/fake-dom";
 
 // The head's buttons of the notifications page (P4 spec 2.6, R7, R9): mark all read marks the unread ones the page's
 // filters select, its body made of them (markAllBody: the all tab's senders only, and only when some are chosen),
@@ -34,10 +34,8 @@ beforeEach(async () => {
 
 const nerve = () => tab.nerve;
 const render = () => renderHeadPart(<NotificationHeaderOptions />, undefined, tab.app);
-const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
-const markAll = () => button("notification.options.mark_all_as_read");
-const refresh = () => button("notification.options.refresh");
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
+const markAll = () => find("button", "notification.options.mark_all_as_read");
+const refresh = () => find("button", "notification.options.refresh");
 /** The request to path nerve received after the `before` ones it received so far. */
 async function sent(path: string, before = 0): Promise<Call> {
   await act(async () => until(() => nerve().to(path).length > before, path));
@@ -60,7 +58,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     expect(post.body).toEqual({ tab: "all", type: ["assigned", "created"], archived: true, snoozed: false });
     expect(nerve().to(LIST)).toEqual([]);
     post.answer(json(200, { marked: 3 }));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.all_read 3" }]);
     expect((await sent(LIST)).query).toEqual({
       tab: "all",
@@ -82,7 +80,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     const mentions = await sent(MARK_ALL);
     expect(mentions.body).toEqual({ tab: "mentions", archived: false, snoozed: false });
     mentions.answer(json(200, { marked: 0 }));
-    await settled();
+    await settle();
     await changeHeadState((state) => {
       state.setTab("all");
       state.clearTypes();
@@ -98,8 +96,8 @@ describe("NotificationHeaderOptions: mark all read", () => {
     expect(markAll()?.disabled).toBe(true);
     await act(async () => markAll()?.click());
     post.answer(json(200, { marked: 1 }));
-    await settled();
-    await settled();
+    await settle();
+    await settle();
     expect(nerve().to(MARK_ALL)).toHaveLength(1);
     expect(markAll()?.disabled).toBe(false);
   });
@@ -108,7 +106,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     await render();
     await act(async () => markAll()?.click());
     (await sent(MARK_ALL)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     await sent(LIST);
     await sent(COUNT);
@@ -124,7 +122,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     const post = await sent(MARK_ALL);
     signedIn("two");
     post.answer(response());
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });
@@ -141,7 +139,7 @@ describe("NotificationHeaderOptions: refresh", () => {
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).toContain("animate-spin");
     list.answer(json(200, pageOf([])));
     count.answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(refresh()?.disabled).toBe(false);
     expect(refresh()?.querySelector("svg")?.getAttribute("class")).not.toContain("animate-spin");
     expect(toasts).toEqual([]);
@@ -152,14 +150,14 @@ describe("NotificationHeaderOptions: refresh", () => {
     await act(async () => refresh()?.click());
     (await sent(LIST)).answer(problem(503, "server_busy"));
     (await sent(COUNT)).answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     toasts.length = 0;
     await act(async () => refresh()?.click());
     const list = await sent(LIST, 1);
     signedIn("two");
     list.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

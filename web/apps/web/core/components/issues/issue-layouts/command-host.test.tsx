@@ -6,6 +6,7 @@
 import { act } from "react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { dialog } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { toasts } from "@/lib/fake-toast";
@@ -48,7 +49,7 @@ function Row() {
 }
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 /** The page, or the page drawn again. */
-const draw = () =>
+const drawRow = () =>
   tab.render(
     <MemoryRouter>
       <IssueListCommandHost>
@@ -59,16 +60,15 @@ const draw = () =>
 beforeEach(async () => {
   tab = await issueSelectionTab();
   page.language = "en";
-  await draw();
+  await drawRow();
 });
 afterEach(async () => tab.close());
 const issue = issueOf("x");
 const go = (to: string) => act(async () => row.go(to));
-const dialog = () => document.querySelector('[role="dialog"]');
 
 it("gives the same commands as it is drawn again with nothing changed", async () => {
   const { restore, removeFromView, archive } = row;
-  await draw();
+  await drawRow();
   expect([row.restore, row.removeFromView, row.archive]).toEqual([restore, removeFromView, archive]);
   expect(row.restore).toBe(restore);
   expect(row.removeFromView).toBe(removeFromView);

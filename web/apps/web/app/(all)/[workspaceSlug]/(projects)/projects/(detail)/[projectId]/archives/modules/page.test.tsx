@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } fr
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host, settle } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { membersAtAnotherRouter } from "@/components/modules/fake-module-members";
@@ -98,10 +98,7 @@ beforeEach(async () => {
   held.members = (await membersAtAnotherRouter()).useMember;
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
-const buttons = () => [...document.querySelectorAll("button")];
-const button = (name: string) => buttons().find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 /** The modules' rows' links, each with the name it shows (its title, after the ring of its progress). */
 const links = () =>
   [...host.querySelectorAll<HTMLAnchorElement>("a[href*='/modules/']")].map((link) => ({
@@ -169,7 +166,7 @@ it("says why nerve could not read them, waiting no more, and reads them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.unknown");
   expect(host.querySelector('[role="status"]')).toBeNull();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.modules.asked()).toEqual([`archive of ${web.id}`, `archive of ${web.id}`]);
   await held.modules.answer("archive", [moduleRowOf(shelved(web, "Old"))]);
@@ -199,7 +196,7 @@ it("orders them as the project's list is ordered, the one order the browser keep
   await act(async () => held.display?.setOrderBy("-progress"));
   expect(names()).toEqual(["Zeta", "alpha"]);
   // the archive's own order menu orders the list too
-  await act(async () => button("common.order_by.label: project_modules.order_by.progress")?.click());
+  await act(async () => button("common.order_by.label: project_modules.order_by.progress").click());
   await settle();
   const manual = [...document.querySelectorAll('[role="menuitem"]')].find(
     (one) => one.textContent === "project_modules.order_by.manual"
@@ -234,7 +231,7 @@ it("searches and filters them by the archive's own search and filters, the addre
     moduleRowOf(shelved(web, "Older", { member_ids: ["u-Bob"], target_date: "2026-10-30" })),
   ]);
   await settle();
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
   expect(text()).not.toContain("project_module.status");
   // the router names globex, whose member is Gil: the archive offers acme's, the address's workspace
@@ -261,7 +258,7 @@ it("searches and filters them by the archive's own search and filters, the addre
   await act(async () => held.filters.updateFilters(web.id, "archived", { target_date: ["2026-10-31;after"] }));
   expect(names()).toEqual([]);
   expect(text()).toContain("project_module.remove_filters_to_see_all_modules");
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(names()).toEqual(["Old", "Older"]);
   // the list's search does not search the archive
   await act(async () => held.filters.updateSearchQuery(web.id, "default", "zzz"));
@@ -273,7 +270,7 @@ it("restores an archived module by its quick actions, saying so once nerve has",
   const old = shelved(web, "Old");
   await held.modules.answer("archive", [moduleRowOf(old)]);
   await settle();
-  await act(async () => button("common.item_options Old")?.click());
+  await act(async () => button("common.item_options Old").click());
   await settle();
   const restore = [...document.querySelectorAll('[role="menuitem"]')].find(
     (one) => one.textContent === "common.actions.restore"

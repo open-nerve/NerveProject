@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueComment } from "@nerve/api-client";
+import { button, click, dialog, escape, settle } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, noContent, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -63,10 +64,8 @@ const refused = { type: "error", title: "toast.error", message: "errors.server_b
 const deleted = { type: "success", title: "common.success", message: "issue.comments.remove.success" };
 const card = () => document.getElementById(`comment-${tab.comment.id}`);
 const options = () => card()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const composer = () => document.querySelector('textarea[id^="add_comment_"]')?.closest("form") ?? null;
 const deletions = () => tab.nerve.to(path).filter((call) => call.method === "DELETE");
-const tick = (ms = 500) => act(async () => vi.advanceTimersByTimeAsync(ms));
 
 async function render(kind: Kind) {
   // The page's route reads the activities; the peek reads them itself.
@@ -103,7 +102,7 @@ async function chooseDelete() {
     (entry) => entry.textContent === "common.actions.delete"
   )!;
   await act(async () => item.click());
-  await tick();
+  await settle(500);
 }
 async function ask() {
   await chooseDelete();
@@ -111,7 +110,7 @@ async function ask() {
 }
 /** Double-clicks the dialog's Delete, which has the focus as for any press, and waits for its one request. */
 async function confirm(sent = 1) {
-  const submit = tab.button("delete", dialog()!);
+  const submit = button("delete", dialog()!);
   await act(async () => {
     submit.focus();
     submit.click();
@@ -120,14 +119,6 @@ async function confirm(sent = 1) {
   await act(async () => until(() => deletions().length === sent, "the deletion"));
   return deletions()[sent - 1]!;
 }
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await tick();
-};
 /** nerve confirms the deletion, its canonical re-read of the work item held until the returned function answers it. */
 async function confirmed(deletion: Call) {
   let reread: Call | undefined;
@@ -138,11 +129,11 @@ async function confirmed(deletion: Call) {
   await act(async () => deletion.answer(noContent()));
   const form = composer();
   await act(async () => until(() => !!reread, "the re-read"));
-  await tick();
+  await settle(500);
   expect([dialog(), card()], "the comment, and what asked about it").toEqual([null, null]);
   return async () => {
     await act(async () => reread!.answer(json(200, tab.issue)));
-    await tick();
+    await settle(500);
     expect(composer(), "the same composer").toBe(form);
   };
 }
@@ -154,11 +145,9 @@ for (const kind of ["page", "peek"] as const) {
     expect(dialog()!.textContent).toContain("issue.comments.remove.title");
     expect(dialog()!.textContent).toContain("issue.comments.remove.body");
     // The peek's own Escape and outside press are not for the dialog above it.
-    await act(async () =>
-      tab.button("cancel", dialog()!).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
-    );
-    await tab.click("cancel", dialog()!);
-    await tick();
+    await act(async () => button("cancel", dialog()!).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    await click("cancel", dialog()!);
+    await settle(500);
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(options());
     await ask();
@@ -174,15 +163,15 @@ for (const kind of ["page", "peek"] as const) {
     await act(async () =>
       dialog()!
         .querySelectorAll("button")
-        .forEach((button) => button.click())
+        .forEach((control) => control.click())
     );
     await escape();
-    expect([...dialog()!.querySelectorAll("button")].map((button) => button.disabled)).toEqual([true, true]);
+    expect([...dialog()!.querySelectorAll("button")].map((control) => control.disabled)).toEqual([true, true]);
     expect(deletions()).toHaveLength(1);
     await act(async () => first.answer(problem(503, "server_busy")));
-    await tick();
+    await settle(500);
     expect(toasts).toEqual([refused]);
-    expect([...dialog()!.querySelectorAll("button")].map((button) => button.disabled)).toEqual([false, false]);
+    expect([...dialog()!.querySelectorAll("button")].map((control) => control.disabled)).toEqual([false, false]);
     expect(card()).not.toBeNull();
     expect(deletions()).toHaveLength(1);
     const focus = vi.spyOn(HTMLFormElement.prototype, "focus");
@@ -203,21 +192,21 @@ for (const kind of ["page", "peek"] as const) {
       (deletion) => deletion.answer(problem(503, "server_busy")),
       [{ ...refused, title: "content_files.input.not_saved.change" }],
     ],
-  ])(`${kind}: left before nerve answers, it %s`, async (_what, settle, said) => {
+  ])(`${kind}: left before nerve answers, it %s`, async (_what, control, said) => {
     await render(kind);
     await ask();
     const deletion = await confirm();
     await act(async () => tab.renderer.render(null));
     expect(card()).toBeNull();
     comments = [];
-    await act(async () => settle(deletion));
-    await tick();
+    await act(async () => control(deletion));
+    await settle(500);
     expect(toasts).toEqual(said);
   });
   it(`${kind}: the composer takes the focus from what had it before the body, but not from a control the user chooses during the re-read`, async () => {
     const before = document.body.appendChild(document.createElement("button"));
     const chosen = document.body.appendChild(document.createElement("button"));
-    onTestFinished(() => [before, chosen].forEach((button) => button.remove()));
+    onTestFinished(() => [before, chosen].forEach((control) => control.remove()));
     before.focus();
     await render(kind);
     await ask();
@@ -244,7 +233,7 @@ it("the question goes with its comment when that is deleted elsewhere, leaving t
   await act(async () => {
     await tab.app.issue.issueDetail.comment.fetchComments("ws", "A", tab.issue.id);
   });
-  await tick();
+  await settle(500);
   expect([card(), dialog(), document.querySelector("[inert]")]).toEqual([null, null, null]);
   expect(document.documentElement.style.overflow).toBe("");
   expect(composer()).not.toBeNull();
@@ -257,7 +246,7 @@ it.each(["open", "busy"] as const)("the end of the session closes the %s questio
   const deletion = state === "busy" ? await confirm() : undefined;
   await act(async () => tab.app.dispose());
   await act(async () => deletion?.answer(noContent()));
-  await tick();
+  await settle(500);
   expect([card(), dialog(), document.querySelector("[inert]")]).toEqual([null, null, null]);
   expect(document.documentElement.style.overflow).toBe("");
   expect(toasts).toEqual([]);

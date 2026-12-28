@@ -14,7 +14,7 @@ import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module, Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, pick, settle, takeDown } from "@/lib/fake-dom";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
@@ -71,7 +71,6 @@ function View({ page, workItem }: Address) {
   );
 }
 const render = (page = true, workItem = "A-1") => draw(<View page={page} workItem={workItem} />);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const lists = (archived = false) =>
   tab.nerve.to(moduleRequests.list(tab.project)).filter((call) => (call.query.archived === "true") === archived);
@@ -84,12 +83,8 @@ const rows = () =>
   }));
 /** Whether the page's row of that text is ticked. */
 const tickedOf = (text: string) => rows().find((row) => row.text === text)?.ticked;
-const press = (init: KeyboardEventInit) =>
+const struck = (init: KeyboardEventInit) =>
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-const pick = (text: string) => {
-  const option = options().find((item) => item.textContent === text)!;
-  return act(async () => option.click());
-};
 /** nerve answers a write of the work item, its modules now these. */
 const confirm = (index: number, module_ids: string[], fields: Partial<Issue> = {}) =>
   act(async () =>
@@ -186,10 +181,10 @@ it("Shift+M opens its page through the palette's shortcuts, which M and Cmd+Shif
   );
   document.addEventListener("keydown", handler.handleKeyDown);
   try {
-    press({ key: "m" });
-    press({ key: "M", shiftKey: true, metaKey: true });
+    struck({ key: "m" });
+    struck({ key: "M", shiftKey: true, metaKey: true });
     expect(opened).toEqual([]);
-    press({ key: "M", shiftKey: true });
+    struck({ key: "M", shiftKey: true });
     expect(opened).toEqual(["add_work_item_to_modules"]);
     expect(palettes).toBe(1);
   } finally {

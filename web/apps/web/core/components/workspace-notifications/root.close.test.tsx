@@ -3,7 +3,7 @@
 import { act } from "react";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, press, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
@@ -96,18 +96,13 @@ beforeEach(async () => {
   );
 });
 
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const cardOf = (notificationId: string) =>
   host.querySelector<HTMLElement>(`[data-notification-id="${notificationId}"] button`);
 const preview = () => host.querySelector<HTMLElement>('section[aria-label="notification.a11y.preview"]');
 /** The preview's buttons named Close (fake-i18n gives the key). */
 const closes = () => [...(preview()?.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]') ?? [])];
 /** The keyboard's press of the close: it has the focus first, as Tab gives it, then Enter clicks it. */
-const pressClose = () =>
-  act(async () => {
-    closes()[0]!.focus();
-    closes()[0]!.click();
-  });
+const pressClose = () => press(closes()[0]);
 
 describe("the preview's close while it reads (T11 m1)", () => {
   it("is drawn while it reads the work item to judge how to show it: pressed, the notification is left through the page's landing", async () => {
@@ -116,12 +111,12 @@ describe("the preview's close while it reads (T11 m1)", () => {
     expect(preview()?.querySelector('[role="status"]')).toBeTruthy();
     expect(closes()).toHaveLength(1);
     await pressClose();
-    await settled();
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-web"));
     // its read answering later shows nothing: nothing is selected
     await act(async () => fixture.issueReads[0]!());
-    await settled();
+    await settle();
     expect(host.querySelector("[data-peek], [data-triage]")).toBeNull();
     expect(preview()?.querySelector("[data-empty-state]")).toBeTruthy();
   });
@@ -133,7 +128,7 @@ describe("the preview's close while it reads (T11 m1)", () => {
     expect(preview()?.querySelector('[role="status"]')).toBeTruthy();
     expect(closes()).toHaveLength(1);
     await pressClose();
-    await settled();
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-old"));
   });

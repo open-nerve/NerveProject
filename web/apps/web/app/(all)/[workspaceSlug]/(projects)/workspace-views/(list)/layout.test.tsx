@@ -7,7 +7,7 @@
 import { act, type ComponentType, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
-import { dialog, settle } from "@/components/common/fake-quick-actions";
+import { dialog, settle } from "@/lib/fake-dom";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import Layout from "./layout";
 

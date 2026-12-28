@@ -4,6 +4,7 @@ import { act, type ComponentType, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { dialog } from "@/lib/fake-dom";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -99,7 +100,6 @@ async function open(path: string) {
   );
   await act(async () => vi.advanceTimersByTimeAsync(300));
 }
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 /** Asks for the deletion in the menu named, by its entry, and confirms it; gives nerve's request of it. */
 async function deletion(menu: string, entry: string) {
   const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${menu}"]`)!;

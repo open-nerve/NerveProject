@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { button, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
@@ -163,11 +164,8 @@ afterEach(async () => {
   host.remove();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as const;
 
 /**
@@ -290,7 +288,7 @@ it("says a module nerve does not find does not exist, with the way back to the l
   await settle();
   expect(text()).toContain("project_module.not_found.title");
   expect(sidebar()).toBeUndefined();
-  await act(async () => button("project_module.not_found.action")?.click());
+  await act(async () => button("project_module.not_found.action").click());
   expect(text()).toContain("the list");
 });
 
@@ -315,7 +313,7 @@ it.each([
   expect(text()).not.toContain("project_module.not_found.title");
   expect(sidebar()).toBeUndefined();
   const before = held.modules.asked().length;
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.modules.asked().slice(before)).toEqual([`${what} of ${module.id}`]);
   await held.modules.answer(what, what === "module" ? module : {});
@@ -366,11 +364,11 @@ it("shows in its body the module's work items, by the module's store type, then 
 it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBeUndefined();
   expect(localStorage.getItem("module_sidebar_collapsed")).toBe("true");
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(sidebar()).toBeUndefined();
 });

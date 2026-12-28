@@ -8,6 +8,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage, ProjectPreferences } from "@nerve/api-client";
 import { SPREADSHEET_PROPERTY_LIST } from "@nerve/constants";
+import { button, find } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -39,7 +40,6 @@ let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const writes = () => tab.nerve.to("/api/v0/me/projects/A/preferences").filter((call) => call.method === "PATCH");
-const button = (name: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name);
 const first = listIssue("first", 10, { sub_issues_count: 2, sequence_id: 9 });
 const second = listIssue("second", 20, { sequence_id: 10 });
 const rows = () =>
@@ -89,7 +89,7 @@ async function mount(
 }
 it("real table continuation retains order and cursor, deduplicates, detaches on refusal and stops at the last page", async () => {
   await mount({ total: 2, data: [second], next_cursor: "count:more" });
-  const more = button("common.load_more");
+  const more = find("button", "common.load_more");
   expect(more).toBeDefined();
   await act(async () => {
     more!.focus();
@@ -110,14 +110,14 @@ it("real table continuation retains order and cursor, deduplicates, detaches on 
   expect(toasts).toHaveLength(1);
   expect(host.textContent).toContain("second");
   await act(async () => {
-    button("common.retry")!.click();
-    button("common.retry")!.click();
+    button("common.retry").click();
+    button("common.retry").click();
   });
   await until(() => lists().length === 3, "retry");
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [second, first], next_cursor: null })));
   expect(rows()).toEqual(["second", "first"]);
-  expect(button("common.load_more")).toBeUndefined();
+  expect(find("button", "common.load_more")).toBeUndefined();
   expect(intersections.size).toBe(0);
 });
 it("the real sorting menu keeps confirmed preference, arrow and rows on refusal; only confirmation refreshes", async () => {
@@ -171,13 +171,13 @@ it.each([{ project_id: "cold" }, { sequence_id: 0 }, { sub_issues_count: 0 }])(
 
 it("a failed initial read offers retry and an empty confirmed page has no continuation", async () => {
   await mount(problem(503, "internal_error"));
-  expect(button("common.retry")).toBeDefined();
-  await act(async () => button("common.retry")!.click());
+  expect(find("button", "common.retry")).toBeDefined();
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 2, "initial retry");
   expect(lists()[1]!.query).toEqual(lists()[0]!.query);
   await act(async () => lists()[1]!.answer(json(200, { total: 0, data: [], next_cursor: null })));
-  expect(button("common.retry")).toBeUndefined();
-  expect(button("common.load_more")).toBeUndefined();
+  expect(find("button", "common.retry")).toBeUndefined();
+  expect(find("button", "common.load_more")).toBeUndefined();
 });
 
 it("another project in the same session and its preference reload drive their own sorting arrow", async () => {
@@ -228,7 +228,7 @@ it.each([{ cycle_view: false }, { module_view: false }])(
     const columns = host.querySelectorAll("thead th").length;
     expect(columns).toBe(SPREADSHEET_PROPERTY_LIST.length);
     expect(host.querySelector<HTMLTableCellElement>("tfoot td")?.colSpan).toBe(columns);
-    await act(async () => button("common.load_more")!.click());
+    await act(async () => button("common.load_more").click());
     await until(() => lists().length === 2, "continuation");
     const loading = [...host.querySelectorAll("tfoot tr")].slice(1);
     expect(loading.map((row) => row.children.length)).toEqual([columns, columns, columns]);

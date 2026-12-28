@@ -62,7 +62,7 @@ const rows = () =>
     /^i-\d$/.test(dataset.issueId!)
   );
 const shown = () => rows().map((row) => row.dataset.issueId!);
-const button = (name: string) =>
+const startingWith = (name: string) =>
   [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name));
 /** What opens and closes the group, or the lane, of that name. */
 const header = (name: string) =>
@@ -127,7 +127,7 @@ function standing() {
 async function openedToItsEnd(layout: string, order_by: IssueListOrder) {
   await open(layout, order_by);
   await act(async () => {
-    button("common.load_more")!.click();
+    startingWith("common.load_more")!.click();
     await until(() => rows().length === issues.length, "the second page");
   });
   standing().container.scrollTop = 90;
@@ -252,11 +252,11 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(rows()).toHaveLength(3);
     expect([saysReading(), withheld()]).toEqual([true, []]);
     expect(placeholders()).toBe(before.placeholders);
-    const more = button("common.load_more")!;
+    const more = startingWith("common.load_more")!;
     expect(more.disabled).toBe(false);
     // asked for now, the next page is read once that read is in
     await act(async () => more.click());
-    expect(button("common.load_more")?.disabled ?? "in the place of the button, a row being read").toBeTruthy();
+    expect(startingWith("common.load_more")?.disabled ?? "in the place of the button, a row being read").toBeTruthy();
     hold = false;
     await act(async () => {
       lists.answer(again);
@@ -278,7 +278,7 @@ it.each(Object.keys(LAYOUTS))(
       lists.answer(first);
       await until(() => rows().length > 0, "the first page");
     });
-    await act(async () => button("common.load_more")!.click());
+    await act(async () => startingWith("common.load_more")!.click());
     const next = await request(2);
     expect([rows().length, saysReading(), withheld()]).toEqual([3, false, []]);
     await act(async () => {

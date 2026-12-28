@@ -7,7 +7,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, strike, takeDown } from "@/lib/fake-dom";
 import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -90,19 +90,19 @@ const show = () =>
   );
 
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-const button = (label: string) =>
+const starting = (label: string) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.startsWith(label))!;
-async function press(find: () => HTMLElement | undefined, event: () => Event) {
+async function dispatched(found: () => HTMLElement | undefined, event: () => Event) {
   await act(async () => {
-    find()!.dispatchEvent(event());
+    found()!.dispatchEvent(event());
     await vi.advanceTimersByTimeAsync(50);
   });
 }
-const click = () => new MouseEvent("click", { bubbles: true, cancelable: true });
+const clicked = () => new MouseEvent("click", { bubbles: true, cancelable: true });
 /** Picks an option of a property's list, as a pointer does; the assignees' list stays open for the next one. */
-async function pick([label, option]: readonly [string, string]) {
-  if (!document.querySelector('[role="listbox"]')) await press(() => button(label), click);
-  await press(
+async function pickIn([label, option]: readonly [string, string]) {
+  if (!document.querySelector('[role="listbox"]')) await dispatched(() => starting(label), clicked);
+  await dispatched(
     () =>
       [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.endsWith(option)),
     () => new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })
@@ -147,8 +147,8 @@ it.each([
     shown: { members: "membersAB" }, // the button's name, then the two avatars' initials
   },
 ] as const)("picks in a row are both sent, each in its turn, and both kept ($name)", async ({ picks, sent, shown }) => {
-  await pick(picks[0]);
-  await pick(picks[1]);
+  await pickIn(picks[0]);
+  await pickIn(picks[1]);
   expect(
     patches().map((call) => call.body),
     "the second waits for the first"
@@ -156,28 +156,28 @@ it.each([
   await made();
   expect(patches().map((call) => call.body)).toEqual(sent);
   await made();
-  expect(Object.fromEntries(Object.keys(shown).map((label) => [label, button(label).textContent]))).toEqual(shown);
+  expect(Object.fromEntries(Object.keys(shown).map((label) => [label, starting(label).textContent]))).toEqual(shown);
   expect(patches()).toHaveLength(2);
   expect(toasts).toEqual([]);
 });
 
 /** Opens the row's menu and removes the sub-work item from its parent. */
 async function removed() {
-  await press(
+  await dispatched(
     () => host.querySelector<HTMLElement>('button[aria-haspopup="menu"]')!,
     () => new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
   );
-  await press(
+  await dispatched(
     () =>
       [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
         item.textContent?.includes("issue.remove.parent.label")
       ),
-    click
+    clicked
   );
 }
 
 it("a removal from the parent waits for the change out, and is sent once until nerve answers it", async () => {
-  await pick(["common.priority", "high"]);
+  await pickIn(["common.priority", "high"]);
   await removed();
   await removed();
   await made();
@@ -192,25 +192,18 @@ it("a removal from the parent waits for the change out, and is sent once until n
   expect(patches()).toHaveLength(3);
 });
 
-/** The key pressed on a button, as a browser does it: a click, unless something on the way prevents the key's default. */
-const type = (pressed: HTMLElement, key: string) =>
-  act(async () => {
-    if (pressed.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))) pressed.click();
-    await vi.advanceTimersByTimeAsync(50);
-  });
-
 it.each(["Enter", " "])("the row's dates shown as one open, are picked and are cleared by the key %j", async (key) => {
   const dates = "issue.date_range";
   row = { ...row, start_date: "2026-10-01", target_date: "2026-10-10", updated_at: "2026-10-30T00:00:00Z" };
   await act(async () => tab.app.issue.issues.acceptRead(row, tab.app.issue.captureRead()));
 
-  await type(datesButton(dates), key);
+  await strike(datesButton(dates), key);
   expect(datesButton(dates).getAttribute("aria-expanded")).toBe("true");
-  await type(calendarDay("2026-10-20"), key);
-  await type(calendarDay("2026-10-25"), key);
+  await strike(calendarDay("2026-10-20"), key);
+  await strike(calendarDay("2026-10-25"), key);
   expect(patches().map((call) => call.body)).toEqual([{ start_date: "2026-10-20", target_date: "2026-10-25" }]);
   await made();
-  await type(clearButton(dates)!, key);
+  await strike(clearButton(dates)!, key);
   expect(patches().map((call) => call.body)).toEqual([
     { start_date: "2026-10-20", target_date: "2026-10-25" },
     { start_date: null, target_date: null },
@@ -224,7 +217,7 @@ it.each([
 ])("on $on, its name opens the work item: beside the page, $peeked; in its place, $at", async (expected) => {
   device.isMobile = expected.isMobile;
   await show();
-  await press(() => host.querySelector<HTMLAnchorElement>('a[href="/ws/browse/A-1"]')!, click);
+  await dispatched(() => host.querySelector<HTMLAnchorElement>('a[href="/ws/browse/A-1"]')!, clicked);
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(expected.peeked);
   if (expected.at) expect(host.textContent).toBe(expected.at);
   else expect(host.querySelector('a[href="/ws/browse/A-1"]')).not.toBeNull();

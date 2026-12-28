@@ -3,8 +3,8 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleStatus, Project } from "@nerve/api-client";
-import { draw } from "@/lib/fake-dom";
-import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
+import { draw, settle } from "@/lib/fake-dom";
+import { choose, menuButton, offered, openMenu, row } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";

@@ -7,6 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
+import { dialog } from "@/lib/fake-dom";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -96,7 +97,6 @@ async function requestDelete() {
   expect(await drag!.over(deleteZone().zone)).toBe(true);
   await drag!.drop();
 }
-const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
 it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, follows it to the next one, and releases it on host end", async () => {

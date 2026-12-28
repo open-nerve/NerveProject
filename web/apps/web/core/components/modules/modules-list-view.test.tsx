@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem as ModuleRow } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
@@ -120,7 +120,6 @@ async function render(content: React.ReactNode, path = `/acme/projects/${web.id}
     </EmptyStores>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 /** The links of the modules the list shows, in its order. */
 const links = () => [...host.querySelectorAll<HTMLAnchorElement>("a[href]")];

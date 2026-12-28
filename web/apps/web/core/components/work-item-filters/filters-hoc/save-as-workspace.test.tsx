@@ -13,7 +13,8 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ViewFilters } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, EIssuesStoreType } from "@nerve/types";
-import { settle, where } from "@/components/common/fake-quick-actions";
+import { find, settle } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { field, fill, submit } from "@/components/views/fake-view-dialog";
 import { json } from "@/lib/auth/fake-nerve";
@@ -22,7 +23,7 @@ import { toasts } from "@/lib/fake-toast";
 import { issuePageOf } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/lib/views/page-id";
 import { ME, workspaceViewOf } from "@/store/views/fake-views";
-import { buttonOf, updateButton } from "./fake-view-saving";
+import { updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
@@ -39,7 +40,7 @@ afterEach(async () => page.close());
 /** Saves the page as "Mine" from its filters row: the dialog starts with no name; gives what was sent. */
 async function saveAs() {
   await settle();
-  const save = buttonOf("common.filter_options.save_view");
+  const save = find("button", "common.filter_options.save_view");
   expect(save, "Save view").toBeDefined();
   await act(async () => save!.click());
   await settle();
@@ -60,7 +61,7 @@ it.each<[string, string, ViewFilters]>([
   async (_, key, own) => {
     page = await workspaceSavingTab();
     await page.open(key);
-    expect(buttonOf("common.filter_options.save_view"), "no condition yet").toBeUndefined();
+    expect(find("button", "common.filter_options.save_view"), "no condition yet").toBeUndefined();
     await page.addUrgent(key);
     const held = page.app.issue.globalIssuesFilter.confirmed(workspacePageId("ws", key))!;
     const creation = await saveAs();
@@ -107,8 +108,8 @@ it("offers the workspace's guest no Save view, whatever the page's conditions", 
   await page.open("all-issues");
   await page.addUrgent("all-issues");
   expect(page.filter("all-issues").hasActiveFilters, "a condition").toBe(true);
-  expect(buttonOf("common.clear_all"), "the filters row shown").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeUndefined();
+  expect(find("button", "common.clear_all"), "the filters row shown").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeUndefined();
   expect(page.filter("all-issues").canSaveView).toBe(false);
 });
 
@@ -144,8 +145,8 @@ it("offers neither Save view nor Update view on the profile's work items, its ad
   });
   await settle();
   expect(filter()!.hasActiveFilters, "a condition").toBe(true);
-  expect(buttonOf("common.clear_all"), "the filters row shown").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeUndefined();
+  expect(find("button", "common.clear_all"), "the filters row shown").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeUndefined();
   expect(updateButton()).toBeUndefined();
   expect([filter()!.canSaveView, filter()!.canUpdateView]).toEqual([false, false]);
   router.dispose();

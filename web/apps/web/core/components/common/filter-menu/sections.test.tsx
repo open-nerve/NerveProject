@@ -3,7 +3,7 @@
 import { act, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DATE_BEFORE_FILTER_OPTIONS, PROJECT_CREATED_AT_FILTER_OPTIONS } from "@nerve/constants";
-import { draw, host } from "@/lib/fake-dom";
+import { click, draw, host } from "@/lib/fake-dom";
 import { FilterDate } from "@/components/common/filters/date";
 import { FilterMembers } from "@/components/common/filters/members";
 import { FilterStatus as CycleStatus } from "@/components/cycles/dropdowns/filters/status";
@@ -81,8 +81,6 @@ const options = () =>
   );
 const names = () => options().map((option) => option.split(", ")[0]);
 const heading = () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-const press = (name: string) =>
-  act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === name)!.click());
 /** What was told, one value and a list of one alike. */
 const values = () => told.mock.calls.map(([value]) => [value].flat());
 const NONE = "common.search.no_matches_found";
@@ -151,8 +149,8 @@ it.each(short)("$of: its name and options, each told as it is pressed", async ({
   await show(part, [second[0]]);
   expect(heading().getAttribute("aria-label")).toBe(`${title} (1)`);
   expect(options()).toEqual(all.map(([value, name]) => `${name}, ${value === second[0] ? "on" : "off"}, box`));
-  await press(first[1]);
-  await press(second[1]);
+  await click(first[1]);
+  await click(second[1]);
   expect(values()).toEqual([[first[0]], [second[0]]]);
 
   await act(async () => heading().click());
@@ -212,11 +210,11 @@ it.each(long)("$of: five of them until all are asked for", async ({ title, part,
   await show(part, ["u-2"]);
   expect(heading().getAttribute("aria-label")).toBe(`${title} (1)`);
   expect(options()).toEqual(order.slice(0, 5).map((name) => `${name}, ${name === "Name 7" ? "on" : "off"}, box`));
-  await press("common.view_all");
+  await click("common.view_all");
   expect(names()).toEqual(order);
-  await press("Name 8");
+  await click("Name 8");
   expect(values()).toEqual([["u-1"]]);
-  await press("common.view_less");
+  await click("common.view_less");
   expect(names()).toEqual(order.slice(0, 5));
 
   // found by its name, the caller too, and with five or fewer nothing more to ask for
@@ -285,10 +283,10 @@ it.each(days)("$of: the presets, and days of one's own", async ({ title, part, p
     ...presets.slice(1).map((name) => `${name}, off, ${mark}`),
     `${custom}, off, ${mark}`,
   ]);
-  await press(presets[0]!);
+  await click(presets[0]!);
   expect(values()).toEqual([[first]]);
 
-  await press(custom);
+  await click(custom);
   const dialog = host.querySelector<HTMLButtonElement>("[data-dialog]")!;
   expect([dialog.dataset.dialog, told.mock.calls.length]).toEqual([title, 1]);
   await act(async () => dialog.click());
@@ -297,7 +295,7 @@ it.each(days)("$of: the presets, and days of one's own", async ({ title, part, p
   // on, a press takes the days off, whatever preset is on beside them, and asks for none
   await show(part, [first, ...picked]);
   expect(options().at(-1)).toBe(`${custom}, on, ${mark}`);
-  await press(custom);
+  await click(custom);
   expect([values().at(-1), host.querySelector("[data-dialog]")]).toEqual([picked, null]);
 
   // the search is of the presets; one's own days stay beside those it finds

@@ -9,7 +9,7 @@ import { createMemoryRouter, RouterProvider, useOutletContext, useParams } from 
 import { SWRConfig } from "swr";
 import type { IssueDetail } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { click, draw, settle, takeDown } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -122,25 +122,23 @@ const answer = (k: number, item: IssueDetail) =>
     lookups()[k]!.answer(answerOf(item));
     await vi.advanceTimersByTimeAsync(100);
   });
-/** Lets a second of the fake time pass, for what the page would send by then. */
-const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 const move = (to: string | number) =>
   act(async () => {
     await (typeof to === "number" ? router.navigate(to) : router.navigate(to));
     await vi.advanceTimersByTimeAsync(100);
   });
-const readAgain = () => act(async () => document.querySelector<HTMLButtonElement>("main button")!.click());
+const readAgain = () => click(document.querySelector<HTMLButtonElement>("main button"));
 
 describe("IssueRouteVisit's record of the visit", () => {
   it("records the work item once its own lookup has answered it, the work item alone; nothing while it is out", async () => {
     delete items["A-1"];
     await open("/ws/browse/A-1");
     await act(async () => until(() => lookups().length === 1, "the lookup"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["reading", []]);
     await answer(0, detail("one"));
     await act(async () => until(() => visits().length === 1, "the record"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["Item one", [visited("one")]]);
   });
 
@@ -150,7 +148,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = { ...detail("one"), name: "Item one renamed" };
     await readAgain();
     await act(async () => until(() => lookups().length === 2 && shown() === "Item one renamed", "the read again"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([visited("one")]);
   });
 
@@ -158,12 +156,12 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = 403;
     await open("/ws/browse/A-1");
     await act(async () => until(() => shown() === "refused", "the refusal"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([]);
     items["A-1"] = detail("one");
     await readAgain();
     await act(async () => until(() => visits().length === 1, "the record"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["Item one", [visited("one")]]);
   });
 
@@ -171,7 +169,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     items["A-1"] = detail("one", { status: "pending", snoozed_till: null, duplicate_to_id: null });
     await open("/ws/browse/A-1");
     await act(async () => until(() => router.state.location.pathname === "/ws/projects/A/intake", "the intake"));
-    await later();
+    await settle(1_000);
     expect(visits()).toEqual([]);
   });
 
@@ -184,7 +182,7 @@ describe("IssueRouteVisit's record of the visit", () => {
     delete items["A-1"];
     await move(-1);
     await act(async () => until(() => lookups().length === 3, "one's lookup again"));
-    await later();
+    await settle(1_000);
     expect([shown(), visits()]).toEqual(["reading", [visited("one"), visited("two")]]);
     await answer(2, detail("one"));
     await act(async () => until(() => visits().length === 3, "one's record again"));

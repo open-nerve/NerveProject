@@ -94,7 +94,7 @@ const layouts: Record<
 };
 
 /** Draws the layout on the cycle's page, or the layout shown again, read-only as the page then is. */
-function draw(layout: Layout, readOnly?: boolean) {
+function drawLayout(layout: Layout, readOnly?: boolean) {
   const { Root } = layouts[layout];
   return tab.render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -123,7 +123,7 @@ async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_b
     preferences,
     "the cycle page's preferences"
   );
-  await draw(layout, readOnly);
+  await drawLayout(layout, readOnly);
   await until(() => lists().length === 1, "the page's list");
   await act(async () => lists()[0]!.answer(json(200, page)));
   expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
@@ -173,9 +173,9 @@ it.each(Object.keys(layouts) as Layout[])(
   async (layout) => {
     await show(layout);
     const writable = await offered();
-    await draw(layout, true);
+    await drawLayout(layout, true);
     expect(await offered()).toEqual(NOTHING);
-    await draw(layout, false);
+    await drawLayout(layout, false);
     expect(await offered()).toEqual(writable);
   }
 );
@@ -185,7 +185,7 @@ it.each([true, false])(
   async (readOnly) => {
     await show("calendar");
     const drag = await dragBy(cardOf("first"));
-    await draw("calendar", readOnly);
+    await drawLayout("calendar", readOnly);
     expect(await drag!.over(dayOf("2026-12-30"))).toBe(true);
     await drag!.drop();
     await act(async () => vi.advanceTimersByTimeAsync(1000));

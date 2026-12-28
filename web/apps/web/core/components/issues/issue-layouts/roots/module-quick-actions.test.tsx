@@ -13,6 +13,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -220,12 +221,7 @@ function answerDialogReads(list: unknown) {
 /** Sends the open dialog's form once it has read its work item, its name typed as name when given. */
 async function sendDialog(name?: string) {
   await until(() => form()?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled === false, "the form");
-  if (name !== undefined)
-    await act(async () => {
-      const input = form()!.querySelector<HTMLInputElement>('input[name="name"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+  if (name !== undefined) await type(form()!.querySelector<HTMLInputElement>('input[name="name"]'), name);
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 }
 

@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, problem, refusedField } from "@/lib/auth/fake-nerve";
-import { draw, get, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
+import { draw, get, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
@@ -52,7 +52,7 @@ const changes = () => nerve.calls.filter((call) => call.method === "PATCH");
 async function named() {
   await type(field(), "Ada");
   await settle();
-  await pressButton("continue");
+  await press("continue");
 }
 const answer = async (response: Response) => {
   await act(async () => changes()[0]!.answer(response));

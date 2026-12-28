@@ -6,9 +6,9 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { acme, countOf, notificationRequests, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cards, changeState, listRead, noteOf, renderList, settled, tab } from "../fake-notification-list";
+import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { NotificationHeaderOptions } from "./header-options";
-import { host } from "@/lib/fake-dom";
+import { host, settle } from "@/lib/fake-dom";
 
 // The head's Refresh and mark all read over the list they read again (P4 spec 2.4, 2.6, R7, R9): the head and the list
 // read the list by one key, one read as the page opens; each reads the first page again through the store and gives
@@ -31,7 +31,7 @@ const MARK_ALL = notificationRequests.markAllRead(acme);
 async function refusedFirstRead() {
   await renderList(<NotificationHeaderOptions />);
   (await listRead(nerve(), 0)).answer(problem(503, "server_busy"));
-  await settled();
+  await settle();
   expect(nerve().to(LIST)).toHaveLength(1);
   expect(failure()?.textContent).toContain("errors.server_busy");
 }
@@ -48,7 +48,7 @@ describe("NotificationHeaderOptions' refresh, over the list it refreshes", () =>
     await answer(again, pageOf([noteOf("One", 1)]));
     expect(failure()).toBeNull();
     expect(cards(host)).toEqual(["WEB-1 One"]);
-    await settled();
+    await settle();
     expect(nerve().to(LIST)).toHaveLength(2);
     expect(toasts).toEqual([]);
   });
@@ -57,7 +57,7 @@ describe("NotificationHeaderOptions' refresh, over the list it refreshes", () =>
     await refusedFirstRead();
     await act(async () => refresh()?.click());
     (await listRead(nerve(), 1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
@@ -90,7 +90,7 @@ describe("NotificationHeaderOptions' mark all read, over the list it reads again
     expect(toasts).toEqual([toast]);
     expect(failure()).toBeNull();
     expect(cards(host)).toEqual(["WEB-1 One"]);
-    await settled();
+    await settle();
     expect(nerve().to(LIST)).toHaveLength(2);
   });
 });
@@ -110,7 +110,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
       .to(LIST)
       .find((call) => call.query.archived === "true");
     archived?.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
   }
 
@@ -125,7 +125,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
     nerve()
       .to(COUNT)[0]
       ?.answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.all_read 1" }]);
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
@@ -137,7 +137,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
     nerve()
       .to(COUNT)[0]
       ?.answer(json(200, countOf(1, 0)));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
   });

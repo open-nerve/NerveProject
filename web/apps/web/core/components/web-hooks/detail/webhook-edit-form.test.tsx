@@ -3,7 +3,7 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -44,7 +44,6 @@ beforeEach(() => {
   ui.update.mockReset().mockImplementation(() => sent.sent);
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const url = () => host.querySelector<HTMLInputElement>("input[inputmode='url']")!;
 const save = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "save")!;
 const kind = (name: string) =>
@@ -55,16 +54,7 @@ async function render(webhook = hook) {
   await draw(<WebhookEditForm webhook={webhook} />);
   await settle();
 }
-async function fill(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), value);
-    url().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-async function press(control: HTMLElement) {
-  await act(async () => control.click());
-  await settle();
-}
+const fill = (value: string) => type(url(), value);
 async function submit() {
   await act(async () => host.querySelector("form")!.requestSubmit());
   await settle();

@@ -8,7 +8,7 @@
 import { act, type ReactNode } from "react";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { click, draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -45,7 +45,6 @@ const name = (row: HTMLElement) => row.firstElementChild!.lastChild!.textContent
 const chosen = (row: HTMLElement) => row.lastElementChild!.querySelector("svg") !== null;
 const rows = () => [...host.querySelectorAll<HTMLElement>('[role="option"]')];
 const listed = () => rows().map((row) => [name(row), chosen(row)]);
-const click = (at: number) => act(async () => rows()[at]!.click());
 const show = (page: ReactNode) =>
   draw(
     <Command>
@@ -98,9 +97,9 @@ it.each(pages)(
     await readMembers();
     await hold(on);
     await show(page);
-    await click(1);
+    await click(rows()[1]);
     await act(() => hold(["u-Gil", "u-Gone"], "2026-11-02T00:00:00Z"));
-    await click(3);
+    await click(rows()[3]);
     await act(() => hold(["u-Gil"], "2026-11-03T00:00:00Z"));
     expect(listed()).toEqual([
       ["Ann", false],
@@ -109,8 +108,8 @@ it.each(pages)(
       ["—", false],
     ]);
     expect(rows().map((row) => row.getAttribute("aria-disabled"))).toEqual(["false", "true", "false", "true"]);
-    await click(1);
-    await click(3);
+    await click(rows()[1]);
+    await click(rows()[3]);
     expect(pressed.mock.calls).toEqual([["u-Leo"], ["u-Gone"]]);
 
     await show(null);

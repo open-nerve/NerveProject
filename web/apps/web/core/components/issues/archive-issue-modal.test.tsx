@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { IssueDetailQuickActions } from "./issue-detail/issue-detail-quick-actions";
+import { button, dialog, find } from "@/lib/fake-dom";
 import { stateOf } from "@/store/project/fake-projects";
 import { MemoryRouter } from "react-router";
 import { observer } from "mobx-react";
@@ -26,9 +27,6 @@ let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const close = vi.fn();
 let submissions: string[];
 const writes = () => tab.nerve.calls.filter((call) => call.method === "POST");
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text)!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 const archived = (id: string) => ({
   ...issueDetailOf(id),
   archived_at: "2026-10-31T00:00:00Z",
@@ -200,7 +198,7 @@ async function openRowConfirmation() {
 it("the layout keeps the confirmation owner when the confirmed archive removes its last row", async () => {
   await openRowConfirmation();
   await act(async () => writes()[0]!.answer(json(200, archived("old"))));
-  expect(button("Archive row")).toBeUndefined();
+  expect(find("button", "Archive row")).toBeUndefined();
   expect(dialog()).toBeNull();
   expect(toasts).toEqual([expect.objectContaining({ type: "success", title: "issue.archive.success.label" })]);
   expect(writes()).toHaveLength(1);
@@ -241,7 +239,7 @@ it("an archive confirmation stays successful when a crossing read requires verif
   await crossed;
   expect(close).toHaveBeenCalledTimes(1);
   expect(toasts.filter((t) => t.type === "success")).toHaveLength(1);
-  expect(button("common.retry")).toBeDefined();
+  expect(find("button", "common.retry")).toBeDefined();
   await act(async () => button("common.retry").click());
   await act(async () => until(() => verification().length === 2, "GET retry"));
   await act(async () => verification()[1]!.answer(json(200, archived("old"))));

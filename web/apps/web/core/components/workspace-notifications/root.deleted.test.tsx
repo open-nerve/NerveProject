@@ -90,7 +90,7 @@ const named = (name: string) =>
   [...document.querySelectorAll<HTMLElement>("button, [role='menuitem']")].find(
     (item) => !item.closest("[inert]") && (item.textContent === name || item.getAttribute("aria-label") === name)
   );
-const press = (name: string, event: Event = new MouseEvent("click", { bubbles: true, cancelable: true })) =>
+const send = (name: string, event: Event = new MouseEvent("click", { bubbles: true, cancelable: true })) =>
   act(async () => {
     named(name)!.dispatchEvent(event);
     await vi.advanceTimersByTimeAsync(100);
@@ -101,9 +101,9 @@ const failure = () => preview().querySelector('[role="alert"]')?.textContent ?? 
 /** Deletes the work item the preview peeks at, from the menu of its header. */
 async function deletePeeked(id: string) {
   expect(preview().textContent).toContain("the body");
-  await press(`common.options: ${id}`, new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  await press("common.actions.delete");
-  await press("delete");
+  await send(`common.options: ${id}`, new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await send("common.actions.delete");
+  await send("delete");
 }
 /** Opens the work item y in the preview, as a sub-item's row does. */
 const openY = () =>
@@ -119,7 +119,7 @@ function onDelete(hold: (call: Parameters<NonNullable<typeof tab.nerve.respond>>
 
 it("a work item deleted in the preview leaves its notification: nothing is selected, the focus on its card", async () => {
   const nothingSelected = preview().innerHTML;
-  await press("first");
+  await send("first");
   await deletePeeked("x");
   expect(tab.app.issue.issues.held("x")).toBeNull();
   expect(preview().innerHTML).toBe(nothingSelected);
@@ -128,7 +128,7 @@ it("a work item deleted in the preview leaves its notification: nothing is selec
 
 it("so does one opened from the notification's, deleted there", async () => {
   const nothingSelected = preview().innerHTML;
-  await press("first");
+  await send("first");
   await openY();
   await deletePeeked("y");
   expect(tab.app.issue.issues.held("y")).toBeNull();
@@ -141,7 +141,7 @@ it("a deletion confirmed once the preview shows another work item leaves that on
   onDelete((call) => {
     confirm = () => call.answer(noContent());
   });
-  await press("first");
+  await send("first");
   await deletePeeked("x");
   await openY();
   await act(async () => {
@@ -155,17 +155,17 @@ it("a deletion confirmed once the preview shows another work item leaves that on
 
 it("a refused deletion leaves the preview as it is, its notification selected", async () => {
   onDelete((call) => call.answer(problem(403, "forbidden")));
-  await press("first");
+  await send("first");
   await deletePeeked("x");
   expect(preview().textContent).toContain("the body");
 });
 
 it("another notification of a work item deleted in the preview says that it is gone, and can be left", async () => {
-  await press("first");
+  await send("first");
   await deletePeeked("x");
-  await press("second");
+  await send("second");
   expect(failure()).toContain("errors.issue_not_found");
-  await press("common.close_peek_view");
+  await send("common.close_peek_view");
   expect(failure()).toBe("");
   expect(document.activeElement).toBe(named("second"));
 });

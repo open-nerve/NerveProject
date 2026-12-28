@@ -8,9 +8,10 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { C1, buttonOf, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { C1, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
@@ -69,7 +70,7 @@ it("shows the conditions of the page's filters, and opens its preview in the pag
   await opened();
   await page.show(cyclePreferencesOf({}, { priority: ["high"] }), layouts.list.page());
   expect(page.lists()[0]!.query).toMatchObject({ cycle_id: C1, priority: "high" });
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
   expect(JSON.parse(bound.peek!.hostScope)).toEqual(["cycle", "ws", "A", C1]);
 });
 
@@ -80,7 +81,7 @@ it("says why nerve could not read the page's preferences, and reads them again o
   await act(async () => page.preferences()[0]!.answer(problem(503, "server_busy")));
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(page.lists()).toEqual([]);
-  await act(async () => buttonOf("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => page.preferences().length === 2, "the preferences again");
   await act(async () => page.preferences()[1]!.answer(json(200, cyclePreferencesOf())));
   await until(() => page.lists().length === 1, "the page's list");
@@ -102,7 +103,7 @@ it("clears its filters from its empty state, and once nerve confirms reads the c
   await page.show(cyclePreferencesOf(layouts.list.display, { priority: ["high"] }), layouts.list.page(false));
   expect(page.lists()[0]!.query).toMatchObject({ cycle_id: C1, priority: "high", limit: "50" });
   expect(text()).toContain("common_empty_state.search.title");
-  await act(async () => buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text")?.click());
+  await act(async () => button("project_issues.empty_state.issues_empty_filter.secondary_button.text").click());
   await until(() => page.preferences().length === 2, "the change of the page's filters");
   expect(page.preferences()[1]).toMatchObject({ method: "PATCH", body: { filters: {} } });
   expect(page.lists()).toHaveLength(1);

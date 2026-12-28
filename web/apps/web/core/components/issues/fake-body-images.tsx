@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { type } from "@/lib/fake-dom";
 import { updatedBy } from "@/store/issue/fake-issues";
 import { act, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
@@ -272,7 +273,7 @@ export const paste = async (html?: string, files: File[] = [], field = editor())
         getAsFile: () => file,
         webkitGetAsEntry: () => ({ isDirectory: false }),
       })),
-      getData: (type: string) => (type === "text/nerve-editor-html" ? (html ?? "") : ""),
+      getData: (kind: string) => (kind === "text/nerve-editor-html" ? (html ?? "") : ""),
     },
   });
   await act(async () => field!.dispatchEvent(event));
@@ -283,10 +284,7 @@ const titleField = () => document.querySelector<HTMLTextAreaElement>('textarea[a
 const typeTitle = async (value: string) => {
   const field = titleField();
   expect(field).not.toBeNull();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
-    field!.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(field, value);
 };
 // Same-editor edits a user makes on images: deleting a selected one, or dragging one above another.
 const mounted = () => (editor() as (HTMLElement & { editor?: MountedEditor }) | null)?.editor;

@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -64,12 +64,6 @@ afterEach(async () => {
   if (mounted) await takeDown();
   detail.dispose();
 });
-async function type(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(control(), value);
-    control().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 const debounce = () =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(1500);
@@ -86,7 +80,7 @@ it.each([
   ["   ", "form.title.required"],
   ["x".repeat(256), "errors.field.too_long"],
 ])("announcesRefusalBeforeFocus for a local invalid title (%s)", async (value, message) => {
-  await type(value);
+  await type(control(), value);
   await act(async () => away().focus());
   const taken = focuses();
   await debounce();
@@ -97,7 +91,7 @@ it.each([
   expect(taken).toEqual([{ invalid: "true", description: message }]);
 });
 it("announcesRefusalBeforeFocus for the server's name field, and retries the retained value", async () => {
-  await type("Retained title");
+  await type(control(), "Retained title");
   await debounce();
   await act(async () => away().focus());
   const taken = focuses();
@@ -114,12 +108,12 @@ it("announcesRefusalBeforeFocus for the server's name field, and retries the ret
   expect(host.querySelector("output")?.textContent).toBe("submitted");
 });
 it("doesNotMoveFocusWhileTyping after a refusal, and clears the obsolete field error", async () => {
-  await type("Refused");
+  await type(control(), "Refused");
   await debounce();
   await act(async () => requests[0]!.refuse(rejectedName()));
   await act(async () => away().focus());
   const taken = focuses();
-  await type("Fixed");
+  await type(control(), "Fixed");
   expect(document.activeElement).toBe(away());
   expect(taken).toEqual([]);
   expect(control().getAttribute("aria-invalid")).not.toBe("true");
@@ -128,14 +122,14 @@ it("doesNotMoveFocusWhileTyping after a refusal, and clears the obsolete field e
   await act(async () => requests[1]!.answer());
 });
 it("refuses an invalid pending title on unmount instead of flushing it through prepareUpdate", async () => {
-  await type("   ");
+  await type(control(), "   ");
   await takeDown();
   mounted = false;
   expect(persist).not.toHaveBeenCalled();
 });
 it("accepts 255 Unicode characters rather than counting their UTF-16 code units", async () => {
   const title = "😀".repeat(255);
-  await type(title);
+  await type(control(), title);
   await debounce();
   expect(persist).toHaveBeenCalledExactlyOnceWith(title);
   await act(async () => requests[0]!.answer());

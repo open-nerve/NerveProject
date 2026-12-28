@@ -6,7 +6,7 @@
 
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, type } from "@/lib/fake-dom";
 import { EAuthModes } from "@/helpers/authentication.helper";
 import { AuthPasswordForm } from "./password";
 
@@ -26,21 +26,14 @@ beforeEach(async () => {
   await draw(<AuthPasswordForm mode={EAuthModes.SIGN_UP} />);
 });
 
-/** Types value into the field of that id, as a person would. */
-async function type(id: string, value: string) {
-  const input = host.querySelector<HTMLInputElement>(`#${id}`);
-  if (!input) throw new Error(`the form shows no #${id}`);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+/** The field of that id. */
+const field = (id: string) => host.querySelector<HTMLInputElement>(`#${id}`);
 
 /** Types the address and the password twice, and gives the form's submit button. */
 async function fill(email: string) {
-  await type("email", email);
-  await type("password", strong);
-  await type("confirm-password", strong);
+  await type(field("email"), email);
+  await type(field("password"), strong);
+  await type(field("confirm-password"), strong);
   const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!submit) throw new Error("the form shows no submit button");
   return submit;

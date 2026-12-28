@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -47,7 +47,6 @@ afterEach(async () => {
   app.dispose();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(400));
 /** The workspace's projects, or its archived ones. */
 async function show(archives: boolean) {
   app.projectRoot.projectFilter.updateDisplayFilters(acme.slug, { archived_projects: archives });
@@ -62,14 +61,6 @@ async function show(archives: boolean) {
 }
 const card = ({ name }: Project) => host.querySelector<HTMLElement>(`article[aria-label="${name}"]`);
 const dialogs = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')];
-const button = (within: HTMLElement | null | undefined, text: string) =>
-  [...(within?.querySelectorAll("button") ?? [])].find(
-    (one) => one.textContent?.trim() === text || one.getAttribute("aria-label") === text
-  );
-async function press(within: HTMLElement | null | undefined, text: string) {
-  await act(async () => button(within, text)!.click());
-  await settle();
-}
 const sent = async (): Promise<Call> => {
   await act(async () => until(() => nerve.calls.length === 1, "the change"));
   return nerve.calls[0]!;
@@ -79,11 +70,11 @@ it("opens the one dialog of the project whose card asks for it, then of the next
   await show(false);
   expect(dialogs()).toEqual([]);
   for (const project of open) {
-    await press(card(project), "common.join"); // oxlint-disable-line no-await-in-loop -- one after the other
+    await press("common.join", card(project)); // oxlint-disable-line no-await-in-loop -- one after the other
     expect(dialogs().map((dialog) => dialog.textContent)).toEqual([
       expect.stringContaining(`project_dialogs.join.body ${project.name}`),
     ]);
-    await press(dialogs()[0], "cancel"); // oxlint-disable-line no-await-in-loop
+    await press("cancel", dialogs()[0]); // oxlint-disable-line no-await-in-loop
     expect(dialogs()).toEqual([]);
   }
 });
@@ -91,14 +82,14 @@ it("opens the one dialog of the project whose card asks for it, then of the next
 it("keeps the dialog that restores a project until nerve has, then says so, the project's card gone from the archives", async () => {
   const [old, older] = archived as [Project, Project];
   await show(true);
-  await press(card(older), "common.actions.restore");
+  await press("common.actions.restore", card(older));
   expect(dialogs()[0]?.textContent).toContain(`project_dialogs.restore.title ${older.name}`);
-  await press(dialogs()[0], "restore");
+  await press("restore", dialogs()[0]);
   const change = await sent();
   expect([change.method, change.path.includes(older.id)]).toEqual(["POST", true]);
-  expect(button(dialogs()[0], "cancel")?.disabled).toBe(true);
+  expect(button("cancel", dialogs()[0]).disabled).toBe(true);
   await act(async () => change.answer(json(200, { ...older, archived_at: null })));
-  await settle();
+  await settle(400);
   expect(toasts).toMatchObject([{ type: "success", message: `project_dialogs.restore.done ${older.name}` }]);
   expect([dialogs(), card(older), card(old) === null]).toEqual([[], null, false]);
 });
@@ -106,7 +97,7 @@ it("keeps the dialog that restores a project until nerve has, then says so, the 
 it("asks for the name of the project whose card deletes it", async () => {
   const [old] = archived as [Project, Project];
   await show(true);
-  await press(card(old), "common.actions.delete");
+  await press("common.actions.delete", card(old));
   expect(dialogs().map((dialog) => dialog.textContent)).toEqual([
     expect.stringContaining(`project_dialogs.type_project_name ${old.name}`),
   ]);

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiCall, ApiClient, ApiToken } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, find, host, press, settle } from "@/lib/fake-dom";
 import { ApiCallsProfileSettings } from "@/components/settings/profile/content/pages/api-calls";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -80,7 +80,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 async function render() {
   await draw(<ApiCallsProfileSettings />);
   await settle();
@@ -100,11 +99,6 @@ async function shown(page: { data: ApiCall[]; next_cursor: string | null }, toke
   await answer(logReads, json(200, page));
 }
 const text = () => host.textContent ?? "";
-const button = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name);
-const press = async (control: HTMLElement) => {
-  await act(async () => control.click());
-  await settle();
-};
 /** Each row's cells, as they read. */
 const rows = () =>
   [...host.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
@@ -161,11 +155,11 @@ it("filters by a token of the caller's: nerve is asked by api_token_id, its call
 
 it("reads the older records after the first page, by the cursor nerve answered last; once nerve gives none, none", async () => {
   await shown({ data: [callOf(3)], next_cursor: "c-1" });
-  await press(button(`${AC}.older`)!);
+  await press(`${AC}.older`);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }]);
   await answer(logReads, json(200, { data: [callOf(2), callOf(1)], next_cursor: null }), 1);
   expect(rows().map((cells) => cells[7])).toEqual(["req-3", "req-2", "req-1"]);
-  expect(button(`${AC}.older`)).toBeUndefined();
+  expect(find("button", `${AC}.older`)).toBeUndefined();
 });
 
 it.each([
@@ -177,7 +171,11 @@ it.each([
     await choose(chosen);
     await answer(logReads, json(200, { data: [], next_cursor: null }), 1);
   }
-  expect([text().includes(line), host.querySelector("table"), button(`${AC}.older`)]).toEqual([true, null, undefined]);
+  expect([text().includes(line), host.querySelector("table"), find("button", `${AC}.older`)]).toEqual([
+    true,
+    null,
+    undefined,
+  ]);
 });
 
 it("says why nerve could not read the log, with a retry that reads it again", async () => {
@@ -185,7 +183,7 @@ it("says why nerve could not read the log, with a retry that reads it again", as
   await choose(deploy.id);
   await answer(logReads, problem(503, "server_busy"), 1);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
-  await press(button("common.retry")!);
+  await press("common.retry");
   await answer(logReads, json(200, { data: [callOf(1, deploy.id)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
 });
@@ -228,7 +226,7 @@ it("lists each write under its column's name; a 499 is a client that went away; 
   ]);
   // the client cut to its column, the whole of it its tooltip
   expect(host.querySelector("tbody tr td:nth-child(7) [title]")?.getAttribute("title")).toBe(agent);
-  await press(button("req-2")!);
+  await press("req-2");
   expect([copied, toasts.map((toast) => toast.message)]).toEqual([["req-2"], [`${AC}.request_id_copied`]]);
 });
 

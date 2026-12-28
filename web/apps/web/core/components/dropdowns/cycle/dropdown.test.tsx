@@ -7,7 +7,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
 import { CYCLE_GROUP_COLORS } from "@nerve/propel/icons";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, pick, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -44,7 +44,7 @@ afterEach(async () => {
 
 /** The cycles nerve lists for the project, not archived, in its order. */
 const listed = () => [ended, now, draft, next].map((cycle) => rowOf(cycle));
-const button = () => host.querySelector<HTMLButtonElement>("button")!;
+const trigger = () => host.querySelector<HTMLButtonElement>("button")!;
 const list = () => document.querySelector('[role="listbox"]');
 const options = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 const alert = () => document.querySelector('[role="alert"]');
@@ -75,7 +75,7 @@ async function show(
 async function open(project: Project = tab.project) {
   const at = tab.nerve.calls.length;
   await act(async () => {
-    button().click();
+    trigger().click();
     await until(() => tab.nerve.calls.length === at + 1, "the cycles' read");
   });
   const read = tab.nerve.calls[at]!;
@@ -91,17 +91,6 @@ async function answer(read: { answer: (response: Response) => void }, response: 
 async function openRead(rows = listed()) {
   await answer(await open(), json(200, { data: rows }));
 }
-/** Picks the option as a pointer does: Headless UI's option selects on the left button's mousedown. */
-async function pick(text: string) {
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (item) => item.textContent === text
-  );
-  expect(option, text).toBeDefined();
-  await act(async () => {
-    option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-}
 
 it("reads the project's cycles each time it opens and lists No cycle first, then those a work item may join, in nerve's order", async () => {
   await show();
@@ -110,7 +99,7 @@ it("reads the project's cycles each time it opens and lists No cycle first, then
   expect(list()?.textContent).toContain("common.loading");
   await answer(read, json(200, { data: listed() }));
   expect(options()).toEqual(["cycle.no_cycle", "Now", "Draft", "Next"]);
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   expect(list()).toBeNull();
   await openRead([...listed(), rowOf(cycleOf(tab.project, "Later", { status: "upcoming" }))]);
   expect(options()).toEqual(["cycle.no_cycle", "Now", "Draft", "Next", "Later"]);
@@ -141,26 +130,26 @@ it("shows an ended or an archived cycle it is in on its button, by its name and 
   tab.nerve.calls.length = 0;
   await show({ value: ended.id });
   await openRead();
-  expect(button().textContent).toBe("common.cycle: Ended");
-  expect(button().querySelector(`svg[color="${CYCLE_GROUP_COLORS.completed}"]`), "the ended status").not.toBeNull();
+  expect(trigger().textContent).toBe("common.cycle: Ended");
+  expect(trigger().querySelector(`svg[color="${CYCLE_GROUP_COLORS.completed}"]`), "the ended status").not.toBeNull();
   expect(options()).toEqual(["cycle.no_cycle", "Now", "Draft", "Next"]);
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await show({ value: shelved.id });
-  expect(button().textContent).toBe("common.cycle: Shelved, common.archived");
+  expect(trigger().textContent).toBe("common.cycle: Shelved, common.archived");
   await openRead();
   expect(options()).not.toContain("Shelved");
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await show({ value: shelved.id, buttonVariant: "border-without-text" });
-  expect(button().textContent, "named the same without its text").toBe("common.cycle: Shelved, common.archived");
+  expect(trigger().textContent, "named the same without its text").toBe("common.cycle: Shelved, common.archived");
 });
 
 it("is named by its field and value, and by the row's work item when it has one", async () => {
   await show();
-  expect(button().textContent).toBe("common.cycle: cycle.no_cycle");
+  expect(trigger().textContent).toBe("common.cycle: cycle.no_cycle");
   await openRead();
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   await show({ value: next.id, issueName: "Fix the login" });
-  expect(button().textContent).toBe("common.cycle: Next, Fix the login");
+  expect(trigger().textContent).toBe("common.cycle: Next, Fix the login");
 });
 
 it("shows a refused read at the list's foot and reads again on retry", async () => {
@@ -182,10 +171,10 @@ it("shows a refused read at the list's foot and reads again on retry", async () 
 it("closes as its project changes, opens next on the new project's cycles, and the old project's late answer shows nothing there", async () => {
   await show();
   const late = await open();
-  expect(button().querySelector('[role="status"]'), "the read in flight").not.toBeNull();
+  expect(trigger().querySelector('[role="status"]'), "the read in flight").not.toBeNull();
   await show({ projectId: other.id });
   expect(list(), "the old project's list closes").toBeNull();
-  expect(button().querySelector('[role="status"]'), "the old project's read is not the new one's").toBeNull();
+  expect(trigger().querySelector('[role="status"]'), "the old project's read is not the new one's").toBeNull();
   await answer(late, problem(403, "forbidden"));
   const read = await open(other);
   expect(alert()).toBeNull();
@@ -196,9 +185,9 @@ it("closes as its project changes, opens next on the new project's cycles, and t
 
 it("does not open while disabled", async () => {
   await show({ value: now.id, disabled: true });
-  expect(button().disabled).toBe(true);
+  expect(trigger().disabled).toBe(true);
   await act(async () => {
-    button().click();
+    trigger().click();
     await vi.advanceTimersByTimeAsync(50);
   });
   expect(list()).toBeNull();
@@ -217,5 +206,5 @@ it("has one native trigger, its search takes the focus, and Escape closes it bac
     await vi.advanceTimersByTimeAsync(20);
   });
   expect(list()).toBeNull();
-  expect(document.activeElement).toBe(button());
+  expect(document.activeElement).toBe(trigger());
 });

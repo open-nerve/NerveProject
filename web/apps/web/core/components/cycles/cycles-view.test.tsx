@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
@@ -127,7 +127,6 @@ beforeEach(async () => {
   );
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const section = (label: string) => host.querySelector<HTMLElement>(`section[aria-label="${label}"]`);
 const UPCOMING = "project_cycles.upcoming_cycle.label";
 const COMPLETED = "project_cycles.completed_cycle.label";

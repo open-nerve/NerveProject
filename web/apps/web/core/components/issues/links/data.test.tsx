@@ -3,7 +3,7 @@
 import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueLink } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf, requestedIssue } from "@/store/issue/fake-issues";
@@ -89,12 +89,7 @@ afterEach(async () => {
   binding.tab!.app.dispose();
 });
 const render = (id = "x") => draw(<Host id={id} />, binding.tab!.app);
-const fill = (id: string, value: string) =>
-  act(async () => {
-    const input = host.querySelector<HTMLInputElement>(`#${id}`)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const fill = (id: string, value: string) => type(host.querySelector<HTMLInputElement>(`#${id}`), value);
 const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 it.each([undefined, "data:image/png;base64,aWNvbg=="])(

@@ -5,6 +5,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { click, allNamed, settle, type } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { clickSelection } from "@/components/core/modals/fake-issue-selection";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
@@ -26,7 +27,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await tab?.dispose();
 });
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 
 const FILES = "content_files.title";
 const SUB_ITEMS = "common.sub_work_items";
@@ -52,7 +52,6 @@ const relationTo = (id: string) => ({
   created_at: "2026-10-29T00:00:00Z",
   issue: issueDetailOf(id),
 });
-const press = (name: string) => act(async () => trigger(name)!.click());
 /** Opens the details of a work item that has one of each, with all its sections; nerve takes what the user adds. */
 async function open(kind: "detail" | "peek" | "intake") {
   const { id } = tab.issue;
@@ -101,23 +100,18 @@ async function open(kind: "detail" | "peek" | "intake") {
     </MemoryRouter>
   ));
   await waitForPickerDOM(() => !!trigger(LINKS), "the sections");
-  await settled();
+  await settle(400);
   // Its links and its sub-work items are open to begin with.
-  await press(FILES);
-  if (kind !== "intake") await press(RELATIONS);
+  await click(trigger(FILES));
+  if (kind !== "intake") await click(trigger(RELATIONS));
 }
 
-const fill = (field: string, value: string) =>
-  act(async () => {
-    const input = document.querySelector<HTMLInputElement>(field)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const fill = (field: string, value: string) => type(document.querySelector<HTMLInputElement>(field), value);
 const submit = (field: string) =>
   act(async () => document.querySelector<HTMLInputElement>(field)!.form!.requestSubmit());
 /** Presses the button of that name, and chooses item in its menu, if it has one. */
 async function begin(name: string, item?: string) {
-  await tab.click(name);
+  await click(allNamed("button", name)[0]);
   if (item) {
     const chosen = () =>
       [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(({ textContent }) => textContent === item);
@@ -125,12 +119,12 @@ async function begin(name: string, item?: string) {
     await act(async () => chosen()!.click());
   }
   await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "the dialog");
-  await settled();
+  await settle(400);
 }
 const chooseFound = async () => {
   await waitForPickerDOM(() => !!document.querySelector('[role="option"]'), "what the search found");
   await clickSelection('[role="option"]');
-  await tab.click("issue.select.add_selected");
+  await click("issue.select.add_selected");
 };
 /** What the user adds, the section it goes to, how its dialog is opened, and how the dialog is filled in and sent. */
 const ADDED: Record<string, { to: string; begin: () => Promise<void>; send: () => Promise<void> }> = {
@@ -176,7 +170,7 @@ describe.each(CASES)("in the %s, %s", (kind, what) => {
   /** The dialog, asked for with every section open but the one the user has closed: what it adds to. */
   async function asked() {
     await open(kind);
-    await press(to);
+    await click(trigger(to));
     const before = sections();
     expect(before).toEqual({ ...ALL[kind], [to]: false });
     await ask();
@@ -187,7 +181,7 @@ describe.each(CASES)("in the %s, %s", (kind, what) => {
     const added = async () => {
       await send();
       await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "the dialog, closed");
-      await settled();
+      await settle(400);
     };
     await asked();
     await added();
@@ -206,7 +200,7 @@ describe.each(CASES)("in the %s, %s", (kind, what) => {
       )
     );
     await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "the dialog, closed");
-    await settled();
+    await settle(400);
     expect(sections()).toEqual(before);
   });
 });

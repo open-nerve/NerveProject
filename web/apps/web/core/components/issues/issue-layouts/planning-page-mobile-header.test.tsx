@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import CycleLayout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/layout";
 import CyclePage from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/[cycleId]/page";
 import ModuleLayout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/layout";
@@ -64,18 +65,14 @@ const pages = [
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 afterEach(async () => page.close());
 
-const button = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (node) => (node.getAttribute("aria-label") ?? node.textContent?.trim()) === name
-  );
 const menuItem = (text: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent?.trim() === text);
 /** What of the page's preferences the small screen's row offers: the layout its trigger shows, and the display. */
 function offered() {
-  const layout = button("common.layout");
+  const layout = find("button", "common.layout");
   return {
     layout: layout && [...layout.querySelectorAll("[data-layout]")].map((icon) => icon.getAttribute("data-layout")),
-    display: !!button("common.display"),
+    display: !!find("button", "common.display"),
   };
 }
 
@@ -104,7 +101,7 @@ describe.each(pages.map((one) => [one.page, one] as const))(
       expect(offered()).toEqual({ layout: undefined, display: false });
       await act(async () => page.preferences()[0]!.answer(json(200, preferences)));
       expect(offered()).toEqual({ layout: ["list"], display: true });
-      await act(async () => button("common.layout")!.click());
+      await act(async () => button("common.layout").click());
       await act(async () => menuItem("issue.layouts.kanban")!.click());
       await until(() => page.preferences().length === 2, "the change of the page's layout");
       expect(page.preferences()[1]).toMatchObject({ method: "PATCH", body: { display_filters: { layout: "kanban" } } });
@@ -121,8 +118,8 @@ describe.each(pages.map((one) => [one.page, one] as const))(
     it("groups by the page's own options in its display, never by the page's cycle or module", async () => {
       await mount();
       await act(async () => page.preferences()[0]!.answer(json(200, preferences)));
-      await act(async () => button("common.display")!.click());
-      const grouping = button("common.group_by")!.closest(".py-2")!;
+      await act(async () => button("common.display").click());
+      const grouping = button("common.group_by").closest(".py-2")!;
       const shown = [...grouping.querySelectorAll("button[aria-pressed]")].map((node) => node.textContent);
       expect(shown).toEqual(groupings.map((key) => `common.${key}`));
       expect(shown).not.toContain(own);

@@ -9,7 +9,8 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View, WorkspaceRole } from "@nerve/api-client";
-import { dialog, settle, where } from "@/components/common/fake-quick-actions";
+import { dialog, settle } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";

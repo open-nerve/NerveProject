@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -65,11 +65,6 @@ const render = (empty = false) =>
       </SWRConfig>
     </MemoryRouter>
   );
-function button(text: string) {
-  const node = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === text);
-  expect(node, text).toBeDefined();
-  return node!;
-}
 it.each([5, 15] as const)(
   "draft header and empty actions use route membership before the router effect (%s)",
   async (role) => {

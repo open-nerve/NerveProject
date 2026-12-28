@@ -7,6 +7,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bodyImagesTab } from "./fake-body-images";
+import { click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { issueReactionOf } from "@/store/issue/fake-issues";
@@ -153,12 +154,12 @@ it("a save whose turn comes once the work item could not be read again is said t
   await core.refuse();
   await act(async () => void (await sent));
   expect([tab.titleField(), tab.patches().length], "the body is withdrawn").toEqual([null, 0]);
-  await tab.click("common.retry");
+  await click("common.retry");
   await waitForPickerDOM(() => !!tab.titleField(), "the body drawn anew");
   expect(tab.patches()).toHaveLength(0);
   expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.unknown");
   expect([tab.titleField()!.value, text().includes("content_files.input.preserved")]).toEqual(["Mine", true]);
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   await waitForPickerDOM(() => tab.patches().length === 1, "the title");
   expect(saved()).toEqual(["Mine"]);
 });

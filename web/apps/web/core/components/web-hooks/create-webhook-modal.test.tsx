@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -80,34 +80,20 @@ function Page() {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const pageButton = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name)!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim() === name)!;
 const url = () => dialog()?.querySelector<HTMLInputElement>("input[inputmode='url']") ?? null;
 const switchOf = (name: string) => dialog()!.querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)!;
 const KIND = "workspace_settings.settings.webhooks.events";
 const ACTIVE = "workspace_settings.settings.webhooks.form.active";
 async function open() {
   await act(async () => {
-    pageButton("opener").focus();
-    pageButton("opener").click();
+    button("opener").focus();
+    button("opener").click();
   });
   await settle();
   expect(dialog()).not.toBeNull();
 }
-async function fill(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), value);
-    url()!.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-async function press(control: HTMLElement) {
-  await act(async () => control.click());
-  await settle();
-}
+const fill = (value: string) => type(url(), value);
 async function submit() {
   await act(async () => dialog()!.querySelector("form")!.requestSubmit());
   await settle();
@@ -122,14 +108,6 @@ async function sentOne() {
 }
 const answer = async () => {
   await act(async () => sent.answer({ webhook: hook, secret: SECRET }));
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
   await settle();
 };
 const backdropClick = async () => {
@@ -186,7 +164,7 @@ it("shows the secret once nerve created the webhook: named, focused, copied with
   expect(title()).toBe("workspace_settings.settings.webhooks.created.title");
   expect(dialog()!.textContent).toContain(SECRET);
   expect(dialog()!.textContent).toContain("workspace_settings.settings.webhooks.created.once");
-  const shown = button(`${SECRET}workspace_settings.settings.webhooks.created.copy`);
+  const shown = button(`${SECRET}workspace_settings.settings.webhooks.created.copy`, dialog());
   expect(document.activeElement).toBe(shown);
   await press(shown);
   expect(ui.clipboard.mock.calls).toEqual([[SECRET]]);
@@ -207,17 +185,17 @@ it("closes the secret's screen by its Close alone: Escape and the backdrop leave
   await backdropClick();
   expect(close).not.toHaveBeenCalled();
   expect(dialog()!.textContent).toContain(SECRET);
-  await press(button("close"));
+  await press("close", dialog());
   expect(close).toHaveBeenCalledOnce();
   expect(dialog()).toBeNull();
-  expect(document.activeElement).toBe(pageButton("opener"));
+  expect(document.activeElement).toBe(find("button", "opener"));
   expect(anywhere()).toBe(false);
 });
 
 it("opens again with an empty form and no secret", async () => {
   await sentOne();
   await answer();
-  await press(button("close"));
+  await press("close", dialog());
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   await open();
   expect(title()).toBe("workspace_settings.settings.webhooks.modal.title");
@@ -229,7 +207,7 @@ it("opens with an empty form and no secret while what the last opening showed is
   await sentOne();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(1000));
@@ -240,7 +218,7 @@ it("takes the secret away a moment after its dialog closes, though the closing n
   await sentOne();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(anywhere()).toBe(false);
@@ -267,7 +245,8 @@ it("says why nerve refused a webhook after its page was left", async () => {
 
 it("draws no secret of a create answered after its dialog was closed and opened again", async () => {
   await sentOne();
-  await press(pageButton("away"));
+  // the page behind the dialog, which nobody reaches by hand, is left
+  await press([...host.querySelectorAll("button")].find((one) => one.textContent === "away"));
   await open();
   await answer();
   expect(title()).toBe("workspace_settings.settings.webhooks.modal.title");
@@ -323,16 +302,16 @@ it("closes the form on Escape and Cancel, giving the focus back; neither while t
   await open();
   await escape();
   expect(close).toHaveBeenCalledOnce();
-  expect(document.activeElement).toBe(pageButton("opener"));
+  expect(document.activeElement).toBe(find("button", "opener"));
   await open();
-  await press(button("common.cancel"));
+  await press("common.cancel", dialog());
   expect(close).toHaveBeenCalledTimes(2);
   close.mockReset();
   await open();
   await fill(hook.url);
   await submit();
   await escape();
-  expect(button("common.cancel").disabled).toBe(true);
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
 });

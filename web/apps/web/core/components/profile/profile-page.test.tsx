@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { click, find } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act, useEffect, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
@@ -33,15 +34,6 @@ let respondList: ((call: Call) => void) | undefined;
 const pid = "11111111-1111-4111-8111-111111111111";
 const lid = "22222222-2222-4222-8222-222222222222";
 const reads = () => tab.nerve.calls.filter((call) => /\/members\/[^/]+\/issues$/.test(call.path));
-const button = (name: string, scope: ParentNode = document) =>
-  [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
-    (b) => b.getAttribute("aria-label") === name || b.textContent?.trim() === name
-  );
-const click = (name: string, scope: ParentNode = document) =>
-  act(async () => {
-    expect(button(name, scope), name).toBeDefined();
-    button(name, scope)!.click();
-  });
 function RouteLayout() {
   const values = useParams();
   useEffect(() => tab.app.router.setQuery(values), [values]);
@@ -148,7 +140,7 @@ it.each(["assigned", "created", "subscribed"] as const)(
       group_by: "priority",
     });
     expect(tab.app.issue.profileIssues.groups?.get("high")?.total).toBe(2);
-    await click("common.load_more ↓");
+    await click("common.load_more ↓", document);
     await act(async () => until(() => reads().length === 2, "next group"));
     expect(reads()[1]?.query).toEqual({ ...reads()[0]!.query, group_key: "high", cursor: "high:/?" });
     expect(document.querySelector('[data-issue-id="second"]')).not.toBeNull();
@@ -176,7 +168,7 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
     });
     expect(tab.app.issue.profileIssues.groups?.get(key)?.total).toBe(4);
     expect(document.body.textContent).toContain(issueOf("shared").name);
-    expect(button("common.load_more ↓")).toBeDefined();
+    expect(find("button", "common.load_more ↓")).toBeDefined();
   }
 );
 it.each(["assigned", "created", "subscribed"] as const)(
@@ -211,7 +203,7 @@ it("shares display settings across views of one target but isolates another targ
   respondList = (call) => call.answer(json(200, issuePageOf([issueOf("shared")])));
   await mount();
   await click("common.display", document.querySelector("[data-desktop]")!);
-  await click("common.state");
+  await click("common.state", document);
   expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayProperties?.state).toBe(false);
   respondList = undefined;
   await act(async () => router!.navigate("/ws/profile/u-bob/created"));
@@ -241,14 +233,14 @@ it.each(["desktop", "mobile"])(
     await mount();
     respondList = (call) => call.answer(problem(503, "unavailable"));
     await click("common.display", document.querySelector(`[data-${owner}]`)!);
-    await click("common.order_by.last_updated");
+    await click("common.order_by.last_updated", document);
     expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayFilters?.order_by).toBe(
       "-updated_at"
     );
     expect(toasts.filter((toast) => toast.type === "error")).toHaveLength(1);
-    expect(button("common.retry")).toBeDefined();
+    expect(find("button", "common.retry")).toBeDefined();
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("retried")])));
-    await click("common.retry");
+    await click("common.retry", document);
     expect(document.querySelector('[data-issue-id="retried"]')).not.toBeNull();
     expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   }
@@ -314,7 +306,7 @@ it.each(["list", "kanban"] as const)(
     await mount();
     expect(document.body.textContent).toContain(issueOf("labelled").name);
     expect(tab.app.issue.profileIssues.groups?.get(lid)?.total).toBe(3);
-    expect(button("common.load_more ↓")).toBeDefined();
+    expect(find("button", "common.load_more ↓")).toBeDefined();
     const catalog = () => tab.nerve.to("/api/v0/workspaces/ws/labels");
     expect(catalog()).toHaveLength(1);
     expect(tab.nerve.calls.some((call) => /\/projects\/[^/]+\/labels$/.test(call.path))).toBe(false);

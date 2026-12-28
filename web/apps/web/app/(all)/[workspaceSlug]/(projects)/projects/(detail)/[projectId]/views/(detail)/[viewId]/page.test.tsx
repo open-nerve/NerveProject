@@ -13,7 +13,8 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { Where, dialogButton, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, press, settle } from "@/lib/fake-dom";
+import { Where, where } from "@/components/common/fake-quick-actions";
 import { viewPageTab } from "@/components/views/fake-view-page";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -101,7 +102,7 @@ function drawing() {
   if (drawn.at(-1) !== now) drawn.push(now);
 }
 /**
- * A new session of the tab, as startSession starts one (store-context.tsx): a RootStore of its own, over a nerve of its
+ * A new session of the tab, as startSession starts one (store-provider.tsx): a RootStore of its own, over a nerve of its
  * own, that knows project A with the caller a member, as the project's layout reads it; the old session's client fails
  * each request it still makes. The tab draws the page again in it, as the account "two"; what it draws is new.
  */
@@ -138,11 +139,7 @@ const crumbs = () => {
   return header().includes("the project") && link?.textContent === "views";
 };
 /** Opens the switcher of the header's crumb of the view. */
-const openSwitcher = () =>
-  act(async () => {
-    buttonIn("header", first.name)?.click();
-    await vi.advanceTimersByTimeAsync(20);
-  });
+const openSwitcher = () => press(buttonIn("header", first.name));
 
 it("reads its view once as it opens, then the project's work items under the view's filters and display", async () => {
   await opened();
@@ -345,7 +342,7 @@ it("goes to the project's views once nerve deletes the view from the header's qu
   );
   await act(async () => item?.click());
   await settle();
-  await act(async () => dialogButton("delete")?.click());
+  await act(async () => button("delete", dialog()).click());
   await until(() => page.writes().length === 1, "the deletion");
   expect(page.writes()[0]).toMatchObject({ method: "DELETE", path: `/api/v0/views/${first.id}` });
   drawn.length = 0;

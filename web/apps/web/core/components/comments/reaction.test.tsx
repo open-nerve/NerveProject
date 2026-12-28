@@ -84,12 +84,12 @@ const drawn = (disabled = false) =>
     </MemoryRouter>,
     binding.tab!.app
   );
-const button = () =>
+const chip = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => !b.querySelector("button") && b.textContent?.startsWith(emoji)
   )!;
 /** What the reaction's button says of itself: whether it is busy, and takes no press. */
-const marks = () => ["aria-busy", "aria-disabled"].map((name) => button().getAttribute(name));
+const marks = () => ["aria-busy", "aria-disabled"].map((name) => chip().getAttribute(name));
 const rows = () => binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)!.reactions;
 it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named triggers open for another", async () => {
   await loaded();
@@ -99,11 +99,11 @@ it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named 
   );
   expect(triggers).toHaveLength(2);
   await act(async () => {
-    button().click();
-    button().click();
+    chip().click();
+    chip().click();
   });
   await act(async () => until(() => binding.tab!.nerve.to(route + "/" + code).length === 1, "one reaction removal"));
-  expect(button().matches(":disabled")).toBe(false);
+  expect(chip().matches(":disabled")).toBe(false);
   expect(marks()).toEqual(["true", "true"]);
   const pressed = async (trigger: HTMLButtonElement) => {
     await act(async () => trigger.click());
@@ -121,13 +121,13 @@ it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named 
 });
 it("still knows what is on its way once its card is drawn again, as a peek closed and opened: no second goes", async () => {
   await loaded();
-  await act(async () => button().click());
+  await act(async () => chip().click());
   const sent = () => binding.tab!.nerve.to(route + "/" + code);
   await act(async () => until(() => sent().length === 1, "one reaction removal"));
   await draw(null);
   await drawn();
   expect(marks()).toEqual(["true", "true"]);
-  await act(async () => button().click());
+  await act(async () => chip().click());
   expect(sent()).toHaveLength(1);
   await act(async () => sent()[0]!.answer(noContent()));
   expect([marks(), rows()]).toEqual([["false", null], [theirs]]);
@@ -136,8 +136,8 @@ it("still knows what is on its way once its card is drawn again, as a peek close
 it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmojiIsOneReaction", async (status) => {
   await loaded([theirs]);
   await act(async () => {
-    button().click();
-    button().click();
+    chip().click();
+    chip().click();
   });
   await act(async () => until(() => binding.tab!.nerve.to(route).length === 1, "one reaction addition"));
   const sent = binding.tab!.nerve.to(route)[0]!;
@@ -148,7 +148,7 @@ it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmoji
   expect(rows()).toEqual([theirs]);
   expect(toasts).toHaveLength(1);
   expect(marks()).toEqual(["false", null]);
-  await act(async () => button().click());
+  await act(async () => chip().click());
   await act(async () => until(() => binding.tab!.nerve.to(route).length === 2, "retry reaction addition"));
   await act(async () => binding.tab!.nerve.to(route)[1]!.answer(json(201, mine)));
   expect(rows()).toEqual([theirs, mine]);
@@ -156,9 +156,9 @@ it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmoji
 });
 it("archivedKeepsReadOnlyReactions with no write or add picker", async () => {
   await loaded([mine, theirs], true);
-  expect(button()).toBeDefined();
-  expect(button().matches(":disabled")).toBe(true);
-  await act(async () => button().click());
+  expect(chip()).toBeDefined();
+  expect(chip().matches(":disabled")).toBe(true);
+  await act(async () => chip().click());
   expect(rows()).toEqual([mine, theirs]);
   expect(host.querySelector("button[aria-haspopup]")).toBeNull();
   expect(binding.tab!.nerve.calls).toHaveLength(0);

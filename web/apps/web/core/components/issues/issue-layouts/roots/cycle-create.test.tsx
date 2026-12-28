@@ -10,6 +10,7 @@ import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
@@ -18,7 +19,6 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import {
   C1,
-  buttonOf,
   creates,
   cycleField,
   form,
@@ -107,7 +107,7 @@ const entries: Record<string, { layout: Layout; send: (name: string) => Promise<
   "the quick add": {
     layout: "list",
     send: async (name) => {
-      await act(async () => buttonOf("issue.new")?.click());
+      await act(async () => button("issue.new").click());
       await send('input[name="name"]', name, quickAddForm);
     },
   },

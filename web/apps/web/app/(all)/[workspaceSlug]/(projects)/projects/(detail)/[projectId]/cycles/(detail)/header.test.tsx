@@ -11,11 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { ISSUE_GROUP_BY_OPTIONS, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
 import {
-  buttonOf,
   C1,
   inHeader,
   planningPageTab,
@@ -151,7 +151,7 @@ it("offers no layout, filter or display while nerve could not give the page's pr
   await act(async () => inHeader("issue.layouts.title.kanban")?.click());
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect(page.preferences().map(({ method }) => method)).toEqual(["GET"]);
-  await act(async () => buttonOf("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => page.preferences().length === 2, "the preferences again");
   await act(async () => page.preferences()[1]!.answer(json(200, cyclePreferencesOf(layouts.list.display))));
   expect(offered()).toMatchObject({ layouts: all, filters: true, display: true, create: true });

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -129,7 +129,6 @@ async function projectRead(id: string) {
   await act(async () => until(() => fixture.reads.some((read) => read.id === id), "the project's read"));
   return fixture.reads.find((read) => read.id === id)!;
 }
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
 
 const one: NotificationSelection = { notificationId: "n-one", issueId: "i-web-1", projectId: "p-web" };
 const two: NotificationSelection = { notificationId: "n-two", issueId: "i-web-2", projectId: "p-web" };
@@ -158,7 +157,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(peek()?.dataset.embed).toBe("true");
     expect(fixture.detail.peekIssue).toEqual(peekOf(one));
     expect(emptyState()).toBeNull();
-    await settled();
+    await settle();
     expect(fixture.reads).toEqual([]);
   });
 
@@ -179,7 +178,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(fixture.detail.peekIssue).toBeUndefined();
     fixture.roles.add("p-old");
     read.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(placeholder()).toBeNull();
     expect(peek()?.getAttribute("aria-label")).toBe(scopeOf(archived));
     expect(fixture.detail.peekIssue).toEqual(peekOf(archived));
@@ -189,7 +188,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).reject(refusal(404, "project.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.project_not_found" }]);
     expect(held.state?.selected).toBeUndefined();
     expect(emptyState()).not.toBeNull();
@@ -200,7 +199,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).reject(refusal(503, "service.unavailable"));
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(held.state?.selected).toBeUndefined();
 
@@ -211,7 +210,7 @@ describe("NotificationsRoot, the preview", () => {
     expect(placeholder()?.textContent).toContain("common.loading");
     fixture.roles.add("p-old");
     fixture.reads[1]?.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(held.state?.selected).toEqual(archived);
     expect(peek()?.getAttribute("aria-label")).toBe(scopeOf(archived));
@@ -223,11 +222,11 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     const read = await projectRead("p-old");
-    await settled();
+    await settle();
     expect(fixture.labelReads).toEqual([]);
     fixture.roles.add("p-old");
     read.resolve({ id: "p-old" });
-    await settled();
+    await settle();
     expect(fixture.labelReads).toEqual(["p-old"]);
     // the key the project's pages read them by (use-project-fetch.ts), the session's login in it
     expect(cache.has(unstable_serialize(["PROJECT_LABELS", "x", "p-old"]))).toBe(true);
@@ -237,7 +236,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(archived);
     (await projectRead("p-old")).resolve({ id: "p-old", member_role: null });
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
     expect(held.state?.selected).toBeUndefined();
     expect(emptyState()).not.toBeNull();
@@ -248,7 +247,7 @@ describe("NotificationsRoot, the preview", () => {
     const intake: NotificationSelection = { notificationId: "n-intake", issueId: "i-web-9", projectId: "p-web" };
     fixture.intakes.set("i-web-9", { status: "pending", snoozed_till: null, duplicate_to_id: null });
     await select(intake);
-    await settled();
+    await settle();
     expect(host.querySelector("[data-triage]")).not.toBeNull();
     expect(peek()).toBeNull();
   });

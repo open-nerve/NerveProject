@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ModalCore } from "@nerve/ui";
 import { renderFormattedPayloadDate } from "@nerve/utils";
+import { click } from "@/lib/fake-dom";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { ApiTokenListItem } from "@/components/api-token/token-list-item";
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
@@ -151,11 +152,7 @@ it("a token's last day is the day after the new day at the earliest", async () =
       <CreateApiTokenForm busy={false} handleClose={nothing} onSubmit={nothing} />
     </ModalCore>
   );
-  const pick = (label: string) =>
-    act(async () =>
-      [...document.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent === label)!.click()
-    );
-  await pick("account_settings.api_tokens.expiry.set");
+  await click("account_settings.api_tokens.expiry.set");
   await act(async () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].at(-1)!.click());
   expect(offered()).toEqual(["from 2026-10-13"]);
   await midnight();
@@ -174,18 +171,14 @@ it("a token's list says that it has expired once it has", async () => {
 it("a filter by days of one's own starts at the new day until a day is chosen, and keeps the one that is", async () => {
   const applied: string[][] = [];
   await show(<DateFilterModal title="Due date" isOpen handleClose={nothing} onSelect={(days) => applied.push(days)} />);
-  const press = (selector: string, label: string) =>
-    act(async () =>
-      [...document.querySelectorAll<HTMLElement>(selector)].find((one) => one.textContent === label)!.click()
-    );
-  await press("button", "date_filter.apply");
+  await click("date_filter.apply");
   await midnight();
-  await press("button", "date_filter.apply");
+  await click("date_filter.apply");
   // the last day of the second calendar, which shows the month after
-  await press('[role="grid"][aria-label="November 2026"] button', "20");
+  await click("Friday, November 20th, 2026");
   vi.setSystemTime(new Date(2026, 9, 14, 23, 59));
   await midnight();
-  await press("button", "date_filter.apply");
+  await click("date_filter.apply");
   expect(applied).toEqual([
     ["2026-10-12;after", "2026-11-12;before"],
     ["2026-10-13;after", "2026-11-13;before"],

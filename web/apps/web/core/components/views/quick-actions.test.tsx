@@ -2,8 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw } from "@/lib/fake-dom";
-import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
+import { draw, settle } from "@/lib/fake-dom";
+import { choose, menuButton, offered, openMenu, row } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";

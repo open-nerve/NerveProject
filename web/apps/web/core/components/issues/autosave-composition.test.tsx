@@ -4,9 +4,10 @@
 // saved for ten seconds after its last letter, which is long enough to find the characters, but what it ends in is, a
 // debounce after that; and whatever ends the body meanwhile saves what is seen in it, the spelling too. The page, the details, the fields and the stores are real
 // (fake-leaving.tsx); the browser's composition events are dispatched around the text that it puts in the field.
+import { click, settle } from "@/lib/fake-dom";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { at, closeTab, closings, leavingTab, open, peeked, question, reloadAsks, settled, ways } from "./fake-leaving";
+import { at, closeTab, closings, leavingTab, open, peeked, question, reloadAsks, ways } from "./fake-leaving";
 import type { LeavingTab } from "./fake-leaving";
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
@@ -69,7 +70,6 @@ async function spell(kind: Kind) {
   await fields[kind].write(" hao");
   expect(fields[kind].shown()).toContain(SPELT);
 }
-const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 /** The browser tells that the page goes out of sight, by either of its events. */
 function pageHidden(event: "visibilitychange" | "pagehide") {
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -93,17 +93,17 @@ describe.each(["the text", "the end"] as const)("a composition whose browser tel
       const { write, erase, shown } = fields[kind];
       await open(host);
       await spell(kind);
-      await pass(9900);
+      await settle(9900);
       expect(saved(), "saved while the user thinks").toEqual([]);
       expect([saving(), reloadAsks()], "it is known to be unsaved").toEqual([true, true]);
       if (first === "the end") await compose(kind, "compositionend");
       await erase(SPELT.length);
       await write("你好");
       if (first === "the text") await compose(kind, "compositionend");
-      await pass(1400);
+      await settle(1400);
       expect(saved(), "the debounce counts from the end").toEqual([]);
-      await pass(100);
-      await settled();
+      await settle(100);
+      await settle(400);
       expect(saved()).toEqual([expect.stringContaining("你好")]);
       expect(saved()[0]).not.toContain(SPELT);
       expect([shown()?.includes("你好"), saving(), reloadAsks()]).toEqual([true, false, false]);
@@ -123,25 +123,25 @@ it.each(
     await write("Mine ");
     await compose(kind, "compositionstart");
     await write("ni");
-    await pass(9900);
+    await settle(9900);
     // each letter starts the ten seconds anew
     await write(" hao");
-    await pass(9900);
+    await settle(9900);
     expect(saved(), "saved while the user thinks").toEqual([]);
-    await pass(100);
-    await settled();
+    await settle(100);
+    await settle(400);
     expect(saved()).toEqual([expect.stringContaining(`Mine ${SPELT}`)]);
     expect([saving(), reloadAsks()], "it is known to be saved").toEqual([false, false]);
-    await pass(30_000);
+    await settle(30_000);
     expect(saved(), "saved once").toHaveLength(1);
 
     await erase(SPELT.length);
     if (picked) await write(picked);
     await compose(kind, "compositionend");
-    await pass(1400);
+    await settle(1400);
     expect(saved(), "the debounce counts from the end").toHaveLength(1);
-    await pass(100);
-    await settled();
+    await settle(100);
+    await settle(400);
     expect(saved()).toHaveLength(2);
     expect(saved()[1]).toContain(`Mine${picked && ` ${picked}`}`);
     expect(saved()[1]).not.toContain(SPELT);
@@ -153,15 +153,15 @@ it.each(KINDS)("%s: given up, the spelling is never saved, but what was typed be
   const { write, erase } = fields[kind];
   await open("detail");
   await write("Mine ");
-  await pass(1000);
+  await settle(1000);
   await spell(kind);
-  await pass(9000);
+  await settle(9000);
   await erase(SPELT.length);
   await compose(kind, "compositionend");
-  await pass(1400);
+  await settle(1400);
   expect(saved()).toEqual([]);
-  await pass(100);
-  await settled();
+  await settle(100);
+  await settle(400);
   expect(saved()).toEqual([expect.stringContaining("Mine")]);
   expect(saved()[0]).not.toContain(SPELT);
 
@@ -170,18 +170,18 @@ it.each(KINDS)("%s: given up, the spelling is never saved, but what was typed be
   await erase(SPELT.length);
   await compose(kind, "compositionend");
   expect([saving(), reloadAsks()]).toEqual([false, false]);
-  await pass(3000);
+  await settle(3000);
   expect(saved()).toHaveLength(1);
 });
 
 it.each(KINDS)("%s: ended as it was spelled, as by the Enter that keeps the letters, it is saved so", async (kind) => {
   await open("detail");
   await spell(kind);
-  await pass(5000);
+  await settle(5000);
   await compose(kind, "compositionend");
-  await pass(1400);
+  await settle(1400);
   expect(saved(), "the debounce counts from the end").toEqual([]);
-  await pass(100);
+  await settle(100);
   expect(saved()).toEqual([expect.stringContaining(SPELT)]);
 });
 
@@ -191,7 +191,7 @@ describe("what is seen is saved at once, spelled halfway though it be, and nothi
     async (host, kind, _how, leave, to) => {
       await open(host);
       await spell(kind);
-      await pass(5000);
+      await settle(5000);
       await leave();
       expect([question(), at()]).toEqual([undefined, to]);
       expect(saved()).toEqual([expect.stringContaining(SPELT)]);
@@ -213,8 +213,8 @@ describe("what is seen is saved at once, spelled halfway though it be, and nothi
   it.each(KINDS)("as the peek turns to another work item, its %s spelled in", async (kind) => {
     await open("peek");
     await spell(kind);
-    await tab.click("another");
-    await settled();
+    await click("another");
+    await settle(400);
     expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("another");
     expect(saved()).toEqual([expect.stringContaining(SPELT)]);
   });
@@ -228,10 +228,10 @@ describe.each(["visibilitychange", "pagehide"] as const)("as the page goes out o
     await fields[kind].write("Mine");
     await hide();
     expect(saved()).toEqual([expect.stringContaining("Mine")]);
-    await settled();
+    await settle(400);
     expect([saving(), reloadAsks()]).toEqual([false, false]);
     await hide();
-    await pass(10_000);
+    await settle(10_000);
     expect(saved(), "saved once").toHaveLength(1);
   });
 
@@ -245,7 +245,7 @@ describe.each(["visibilitychange", "pagehide"] as const)("as the page goes out o
       await hide();
       expect(saved()).toEqual([expect.stringContaining("Mine")]);
       expect(saved()[0]).not.toContain("ni");
-      await settled();
+      await settle(400);
       expect([shown()?.includes(SPELT), saving(), reloadAsks()], "it goes on").toEqual([true, true, true]);
       await hide();
       expect(saved(), "saved once").toHaveLength(1);
@@ -254,7 +254,7 @@ describe.each(["visibilitychange", "pagehide"] as const)("as the page goes out o
       await write("你好");
       await compose(kind, "compositionend");
       await hide();
-      await settled();
+      await settle(400);
       expect(saved()).toEqual([expect.anything(), expect.stringContaining("Mine 你好")]);
       expect([saving(), reloadAsks()]).toEqual([false, false]);
     }
@@ -278,11 +278,11 @@ it.each(KINDS)("%s: spelled in as the work item was archived, it is saved once t
     );
   await archived("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z");
   expect(fields[kind].element(), "read-only").toBeNull();
-  await pass(5000);
+  await settle(5000);
   expect(saved()).toEqual([]);
   await archived(null, "2026-12-20T00:01:00Z");
   expect(saving()).toBe(true);
-  await pass(10_000);
-  await settled();
+  await settle(10_000);
+  await settle(400);
   expect(saved()).toEqual([expect.stringContaining(SPELT)]);
 });

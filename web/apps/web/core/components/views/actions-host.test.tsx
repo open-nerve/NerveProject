@@ -3,8 +3,8 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { draw } from "@/lib/fake-dom";
-import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, draw, escape, press, settle } from "@/lib/fake-dom";
+import { choose, row, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
@@ -57,18 +57,6 @@ async function at(page: string) {
 }
 const address = () => where.location?.pathname;
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const press = async (text: string) => {
-  await act(async () => dialogButton(text)?.click());
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 /** nerve answers the deletion of the view with response. */
 const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) => {
   await act(async () => nerve.to(viewRequests.at(view)).at(-1)?.answer(response));
@@ -77,7 +65,7 @@ const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) 
 /** The deletion's dialog of Bugs, opened by its menu and confirmed: nerve has the deletion. */
 const deleting = async (nerve: FakeNerve, bugs: View) => {
   await choose(bugs.id, "common.actions.delete");
-  await press("delete");
+  await press("delete", dialog());
   expect(nerve.to(viewRequests.at(bugs)).map(({ method }) => method)).toEqual(["DELETE"]);
 };
 const deleted = { type: "success", title: "toast.success", message: "project_views.action.delete.success" };
@@ -92,7 +80,7 @@ it.each([
     await choose(bugs.id, "common.actions.delete");
     expect(title()).toBe("project_views.delete_view.title");
     expect(dialog()?.textContent).toContain("project_views.delete_view.content");
-    await press("delete");
+    await press("delete", dialog());
     expect(nerve.to(viewRequests.at(bugs)).map(({ method }) => method)).toEqual(["DELETE"]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await answerDeletion(nerve, bugs, noContent());
@@ -125,7 +113,7 @@ it("lets nothing close the dialog while its deletion is out", async () => {
   const { nerve, bugs } = await at("views");
   await deleting(nerve, bugs);
   await escape();
-  expect(dialogButton("cancel")?.disabled).toBe(true);
+  expect(button("cancel", dialog()).disabled).toBe(true);
   expect(dialog()).not.toBeNull();
 });
 

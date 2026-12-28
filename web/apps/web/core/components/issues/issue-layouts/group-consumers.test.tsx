@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate } from "@nerve/api-client";
 import type { TIssueGroupByOptions, TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
@@ -299,10 +300,7 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
       expect(open).toBeDefined();
       await act(async () => open!.click());
       const input = container.querySelector("input")!;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New item");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
+      await type(input, "New item");
       const at = tab.nerve.calls.length;
       await act(async () => {
         container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

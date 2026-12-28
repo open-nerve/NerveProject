@@ -4,8 +4,8 @@ import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
-import { draw } from "@/lib/fake-dom";
-import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
+import { dialog, draw, press, settle } from "@/lib/fake-dom";
+import { choose, row, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -58,10 +58,6 @@ async function at(page: "list" | "own") {
 }
 const address = () => where.location?.pathname;
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const press = async (text: string) => {
-  await act(async () => dialogButton(text)?.click());
-  await settle();
-};
 /** nerve answers the deletion of the view with response. */
 const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) => {
   await act(async () => nerve.to(viewRequests.at(view)).at(-1)?.answer(response));
@@ -70,7 +66,7 @@ const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) 
 /** The deletion's dialog of Roadmap, opened by its menu and confirmed: nerve has the deletion. */
 const deleting = async (nerve: FakeNerve, roadmap: View) => {
   await choose(roadmap.id, "common.actions.delete");
-  await press("delete");
+  await press("delete", dialog());
   expect(nerve.to(viewRequests.at(roadmap)).map(({ method }) => method)).toEqual(["DELETE"]);
 };
 
@@ -84,7 +80,7 @@ it.each([
     await choose(roadmap.id, "common.actions.delete");
     expect(title()).toBe("workspace_views.delete_view.title");
     expect(dialog()?.textContent).toContain("workspace_views.delete_view.content");
-    await press("delete");
+    await press("delete", dialog());
     expect(nerve.to(viewRequests.at(roadmap)).map(({ method }) => method)).toEqual(["DELETE"]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await answerDeletion(nerve, roadmap, noContent());

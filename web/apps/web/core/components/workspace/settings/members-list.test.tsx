@@ -3,7 +3,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { click, dialog, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { accountOf } from "@/store/member/fake-users";
@@ -78,7 +78,6 @@ it("waits for the members of the route's workspace, showing none of another's", 
   expect(host.textContent).toBe("loading");
 });
 
-const click = (button: HTMLElement | undefined) => act(async () => button?.click());
 /** The button that opens the menu of the member or of the invitation named name, if its row has one. */
 const menuOf = (name: string) =>
   host.querySelector<HTMLButtonElement>(`button[aria-label="common.item_options ${name}"]`) ?? undefined;
@@ -157,7 +156,6 @@ it("orders the members of a workspace as he asked there, and those of another as
   expect(order(), "acme's again").toEqual(["bob", "ann"]);
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 /** The row, of a member or of an invitation, that says text. */
 const rowOf = (text: string) => {
   const row = [...host.querySelectorAll<HTMLElement>("tbody tr, .group")].find((one) =>
@@ -170,18 +168,16 @@ const rowOf = (text: string) => {
 const roleOf = (text: string) => rowOf(text).querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]');
 /** Picks the role in the row's list of them. */
 async function pickRole(text: string, role: "guest" | "member" | "admin") {
-  await click(roleOf(text)!);
+  await click(roleOf(text));
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (one) => one.textContent === `role_details.${role}.title`
   );
   await click(option);
 }
-/** The dialog open, if one is. */
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 /** What the menu of the member or the invitation offers. */
 async function offers(name: string) {
   await click(menuOf(name));
-  await settle();
+  await settle(1_000);
   return [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
 }
 /** The changes sent, each with what it says. */
@@ -231,12 +227,12 @@ describe("the rows of the members", () => {
     await pickRole("bob@example.com", "guest");
     expect(changes()).toEqual([["PATCH", "/api/v0/workspace-members/m-beta-bob", { role: 5 }]]);
     await act(async () => lastChange().answer(problem(404, "workspace.member_not_found")));
-    await settle();
+    await settle(1_000);
     expect(toasts.map((toast) => toast.type)).toEqual(["error"]);
     expect(rowOf("bob@example.com").textContent).toContain("role_details.member.title");
     await pickRole("bob@example.com", "admin");
     await act(async () => lastChange().answer(json(200, membershipOf("bob", { role: 20 }, "beta"))));
-    await settle();
+    await settle(1_000);
     expect(rowOf("bob@example.com").textContent).toContain("role_details.admin.title");
   });
 
@@ -244,18 +240,18 @@ describe("the rows of the members", () => {
     await members();
     await offers("bob");
     await click(saying("remove"));
-    await settle();
+    await settle(1_000);
     const confirm = () => click([...dialog()!.querySelectorAll("button")].at(-1));
     expect(dialog()?.textContent).toContain("workspace_settings.settings.members.remove_title bob");
     expect(changes()).toEqual([]);
     await confirm();
     expect(changes()).toEqual([["DELETE", "/api/v0/workspace-members/m-beta-bob", undefined]]);
     await act(async () => lastChange().answer(problem(409, "project.sole_admin")));
-    await settle();
+    await settle(1_000);
     expect([toasts.length, dialog() === null]).toEqual([1, false]);
     await confirm();
     await act(async () => lastChange().answer(noContent()));
-    await settle();
+    await settle(1_000);
     expect(dialog()).toBeNull();
     expect([menuOf("bob"), roleOf("bob@example.com")]).toEqual([undefined, null]);
   });
@@ -264,13 +260,13 @@ describe("the rows of the members", () => {
     await members();
     await offers("me");
     await click(saying("leave"));
-    await settle();
+    await settle(1_000);
     expect(dialog()?.textContent).toContain("workspace_settings.settings.members.leave_title");
     await click([...dialog()!.querySelectorAll("button")].at(-1));
     expect(changes().map(([method, path]) => [method, path])).toEqual([["POST", "/api/v0/workspaces/beta/leave"]]);
     expect(host.textContent).not.toContain("at /");
     await act(async () => lastChange().answer(noContent()));
-    await settle();
+    await settle(1_000);
     expect(host.textContent).toBe("at /");
   });
 });
@@ -295,7 +291,7 @@ describe("the rows of the invitations", () => {
     await pickRole("eve@example.com", "admin");
     expect(changes()).toEqual([["PATCH", "/api/v0/workspace-invitations/i-eve", { role: 20 }]]);
     await act(async () => lastChange().answer(json(200, invitationOf("eve", { role: 20 }, "beta"))));
-    await settle();
+    await settle(1_000);
     expect(row()).toContain("role_details.admin.title");
     expect(await offers("eve@example.com")).toEqual(["common.actions.copy_link", "common.remove"]);
     await click(saying("common.actions.copy_link"));

@@ -11,6 +11,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ISSUE_GROUP_BY_OPTIONS, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, click, allNamed } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -43,22 +44,18 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 
 const preferences = () => tab.nerve.to("/api/v0/me/projects/A/preferences");
-const button = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (node) => (node.getAttribute("aria-label") ?? node.textContent?.trim()) === name
-  );
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 /** The layouts the trigger shows. */
 const shownLayout = () =>
-  [...(button("common.layout")?.querySelectorAll("[data-layout]") ?? [])].map((icon) =>
+  [...(button("common.layout").querySelectorAll("[data-layout]") ?? [])].map((icon) =>
     icon.getAttribute("data-layout")
   );
 
 it("shows the page's layout on its trigger and offers the list, the board and the calendar, in the small screen's row", async () => {
   expect(shownLayout()).toEqual(["list"]);
-  const row = button("common.layout")?.closest(".md\\:hidden");
-  expect(row?.contains(button("common.display")!)).toBe(true);
-  await act(async () => button("common.layout")!.click());
+  const row = button("common.layout").closest(".md\\:hidden");
+  expect(row?.contains(button("common.display"))).toBe(true);
+  await act(async () => button("common.layout").click());
   expect(menuItems().map((item) => item.textContent?.trim())).toEqual([
     "issue.layouts.list",
     "issue.layouts.kanban",
@@ -67,7 +64,7 @@ it("shows the page's layout on its trigger and offers the list, the board and th
 });
 
 it("changes the page's layout by the page's update of its preferences, its trigger showing what nerve confirmed", async () => {
-  await act(async () => button("common.layout")!.click());
+  await act(async () => button("common.layout").click());
   await act(async () => menuItems()[1]!.click());
   await until(() => preferences().length === 1, "the change of the page's layout");
   expect(preferences()[0]).toMatchObject({ method: "PATCH", body: { display_filters: { layout: "kanban" } } });
@@ -80,13 +77,14 @@ it("changes the page's layout by the page's update of its preferences, its trigg
 });
 
 it("offers the page's own display options, whose change is the page's update of its preferences", async () => {
-  await act(async () => button("common.display")!.click());
+  await act(async () => button("common.display").click());
   const options = ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.PROJECT]!.layoutOptions.list!.display_filters;
   const shown = [...document.querySelectorAll("button[aria-pressed]")].map((node) => node.textContent);
   const groupings = ISSUE_GROUP_BY_OPTIONS.filter(({ key }) => options.group_by?.includes(key));
   expect(groupings.length).toBeGreaterThan(0);
   for (const option of groupings) expect(shown, option.titleTranslationKey).toContain(option.titleTranslationKey);
-  await act(async () => button("common.priority")!.click());
+  // the property the rows show; the list is grouped and ordered by it further down
+  await click(allNamed("button", "common.priority")[0]);
   await until(() => preferences().length === 1, "the change of the page's display");
   expect(preferences()[0]).toMatchObject({ method: "PATCH", body: { display_properties: { priority: false } } });
 });

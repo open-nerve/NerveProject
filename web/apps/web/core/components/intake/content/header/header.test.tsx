@@ -6,7 +6,7 @@ import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { acme, beta, detailOf } from "@/store/issue/intake/fake-intake";
 import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
@@ -44,7 +44,6 @@ afterEach(async () => {
 const ADMIN = 20 as const;
 const MEMBER = 15 as const;
 const GUEST = 5 as const;
-const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(100)));
 const intakeOf = (status: IssueIntake["status"], snoozedTill: string | null = null): IssueIntake => ({
   status,
   snoozed_till: snoozedTill,

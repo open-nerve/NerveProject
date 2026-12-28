@@ -13,6 +13,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, ProjectPreferences } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -84,7 +85,6 @@ const readsOf = (project: string, domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/${project}/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 
 type Layout = "list" | "kanban";

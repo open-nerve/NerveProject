@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclePeekOverview } from "./cycle-peek-overview";
@@ -47,8 +47,6 @@ async function previewing(search: string) {
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 it("reads the cycle it previews and its progress by the session's store, and shows the cycle's sidebar", async () => {
   await previewing("?peekCycle=cold");
@@ -64,7 +62,7 @@ it("reads and shows nothing without a cycle to preview", async () => {
 
 it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekCycle=cold");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
 });
@@ -76,7 +74,7 @@ it.each(["cycle", "progress"])(
     await held.cycles.refuse(what, refusal(503, "server_busy"));
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
     expect(sidebar()).toBeUndefined();
-    await act(async () => button("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     expect(held.cycles.asked()).toEqual(["cycle of gone", "progress of gone", `${what} of gone`]);
     await held.cycles.answer(what, {});
     expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -88,7 +86,7 @@ it("closes while it says nerve does not find the cycle", async () => {
   await previewing("?peekCycle=gone");
   await held.cycles.refuse("cycle", refusal(404, "planning.cycle_not_found"));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_cycle_not_found");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("");
   expect(host.innerHTML).toBe("");
 });
@@ -98,6 +96,6 @@ it("says there is no such cycle of the project's, for one of another project, an
   await previewing("?peekCycle=cold");
   expect(sidebar()).toBeUndefined();
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_cycles.not_found.title");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("");
 });

@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type PropsWithChildren } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown, type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -44,12 +44,8 @@ beforeEach(async () => {
   };
   await draw(<Host />, tab.app);
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="issue.add.parent"]')!.click());
-  await act(async () => {
-    const input = host.querySelector("input")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Next");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(500);
-  });
+  await type(host.querySelector("input"), "Next");
+  await settle(500);
 });
 afterEach(async () => {
   await takeDown();

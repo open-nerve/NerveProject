@@ -6,7 +6,7 @@
 
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown, type } from "@/lib/fake-dom";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -40,24 +40,13 @@ type Name = "old_password" | "new_password" | "confirm_password";
 const field = (name: Name) => host.querySelector<HTMLInputElement>(`#${name}`)!;
 const passwords = () =>
   (["old_password", "new_password", "confirm_password"] as const).map((name) => field(name).value);
-const button = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
-
-/** Types the password into the field, which has the focus while it is typed in and until another takes it. */
-async function type(name: Name, password: string) {
-  const input = field(name);
-  await act(async () => input.focus());
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, password);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const submit = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
 /** Fills the form, and leaves its last field. */
 async function filled(old: string, next: string, confirmed: string) {
-  await type("old_password", old);
-  await type("new_password", next);
-  await type("confirm_password", confirmed);
+  await type(field("old_password"), old);
+  await type(field("new_password"), next);
+  await type(field("confirm_password"), confirmed);
   await act(async () => field("confirm_password").blur());
 }
 
@@ -72,7 +61,7 @@ function refused(name: Name) {
 /** Sends the change of the password: its one request. */
 async function sent() {
   await filled(OLD, NEW, NEW);
-  await act(async () => button().click());
+  await act(async () => submit().click());
   await settle();
   expect(nerve.calls.map(({ method, path }) => [method, path])).toEqual([["POST", "/api/v0/me/change-password"]]);
   return nerve.calls[0]!;
@@ -92,23 +81,23 @@ describe("the button that changes the password", () => {
     "takes no press while $when, and says so under the field where it can",
     async ({ typed, under = {} }) => {
       await filled(...typed);
-      expect(button().disabled).toBe(true);
+      expect(submit().disabled).toBe(true);
       expect({ new_password: refused("new_password"), confirm_password: refused("confirm_password") }).toEqual({
         new_password: undefined,
         confirm_password: undefined,
         ...under,
       });
-      await act(async () => button().click());
+      await act(async () => submit().click());
       expect(nerve.calls).toEqual([]);
     }
   );
 
   it("takes one press, once the new password is strong, another than the current one, and typed twice", async () => {
     await filled(OLD, NEW, NEW);
-    expect(button().disabled).toBe(false);
-    await act(async () => button().click());
+    expect(submit().disabled).toBe(false);
+    await act(async () => submit().click());
     // the change is out: a second press sends nothing
-    await act(async () => button().click());
+    await act(async () => submit().click());
     await settle();
     expect(nerve.calls).toHaveLength(1);
   });

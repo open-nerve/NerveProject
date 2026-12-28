@@ -11,6 +11,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftUpdate, IssueDraftPayload, Project } from "@nerve/api-client";
+import { settle } from "@/lib/fake-dom";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -114,7 +115,6 @@ const readsOf = (project: string, domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/${project}/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const saves = (draft: string) =>
   tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path === `/api/v0/drafts/${draft}`);
 /** Opens the row's control of the field; its list shows once the project's list is read again. */

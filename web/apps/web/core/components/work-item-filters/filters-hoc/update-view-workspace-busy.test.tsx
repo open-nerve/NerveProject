@@ -9,10 +9,10 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { settle } from "@/components/common/fake-quick-actions";
+import { button, find, settle } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { buttonOf, clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
+import { clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
@@ -49,8 +49,8 @@ const named = (region: string, name: string) =>
 const sorts = () => [...document.querySelectorAll<HTMLButtonElement>("th button")];
 /** The header's toggle's Add filter, while it offers one. */
 const headerAddFilter = () =>
-  [...document.querySelectorAll("header [data-filters-toggle] button")].find((button) =>
-    button.textContent?.includes("common.filter_options.add")
+  [...document.querySelectorAll("header [data-filters-toggle] button")].find((control) =>
+    control.textContent?.includes("common.filter_options.add")
   );
 /** Whether each way that changes the draft is disabled (or gone), as busy says. */
 function stopped(busy: boolean) {
@@ -59,8 +59,8 @@ function stopped(busy: boolean) {
     "a condition's controls"
   ).toBe(busy);
   expect(rowAddFilter() === undefined, "the row's Add filter").toBe(busy);
-  expect(buttonOf("common.clear_all")?.disabled, "Clear all").toBe(busy);
-  expect(buttonOf("common.filter_options.save_view")?.disabled, "Save view").toBe(busy);
+  expect(button("common.clear_all").disabled, "Clear all").toBe(busy);
+  expect(button("common.filter_options.save_view").disabled, "Save view").toBe(busy);
   expect(named("header", "common.display")?.disabled, "the header's display").toBe(busy);
 }
 
@@ -97,7 +97,7 @@ it("stops a spreadsheet column's sort while Update view is out", async () => {
 it("stops the empty list's clearing of the filters while Update view is out", async () => {
   await displayChanged({}, true);
   await until(() => updateButton() !== undefined, "Update view");
-  const clear = () => buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text");
+  const clear = () => find("button", "project_issues.empty_state.issues_empty_filter.secondary_button.text");
   expect(clear()?.disabled).toBe(false);
   await updating();
   expect(clear()?.disabled).toBe(true);

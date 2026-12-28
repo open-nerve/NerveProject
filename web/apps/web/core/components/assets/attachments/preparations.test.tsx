@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, click } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { withheld } from "@/lib/fake-screen-reader";
@@ -28,7 +29,7 @@ afterEach(async () => {
   await tab?.dispose();
 });
 async function open(next_cursor: string | null = null) {
-  await tab.click("content_files.preparations.open");
+  await click("content_files.preparations.open");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "preparation read"));
   tab.nerve.to(tab.path)[0]!.answer(
     json(200, {
@@ -56,12 +57,12 @@ it("only opens on demand and distinguishes native status, purpose, size and crea
 });
 it("discards only the chosen ID after an explicit warning, and keeps bound-image refusal open", async () => {
   await open();
-  await tab.click("content_files.discard pending-id.png");
+  await click("content_files.discard pending-id.png");
   await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "discard dialog");
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "content_files.preparations.confirm_warning"
   );
-  await tab.click("content_files.confirm_discard");
+  await click("content_files.confirm_discard");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/pending-id").length === 1, "discard"));
   tab.nerve.to("/api/v0/assets/pending-id")[0]!.answer(problem(409, "asset.bound"));
   await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "bound refusal");
@@ -72,16 +73,16 @@ it("discards only the chosen ID after an explicit warning, and keeps bound-image
 });
 it("a confirmed discard closes even if its list refresh fails and offers only rereading", async () => {
   await open();
-  await tab.click("content_files.discard pending-id.png");
+  await click("content_files.discard pending-id.png");
   await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
-  await tab.click("content_files.confirm_discard");
+  await click("content_files.confirm_discard");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/pending-id").length === 1, "discard"));
   tab.nerve.to("/api/v0/assets/pending-id")[0]!.answer(noContent());
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "refresh"));
   tab.nerve.to(tab.path)[1]!.answer(problem(503, "server_busy"));
   await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed closed");
   expect(tab.resource.rows.map((row) => row.id)).toEqual(["uploaded-id"]);
-  await tab.click("content_files.refresh");
+  await click("content_files.refresh");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 3, "retry"));
   expect(tab.nerve.to("/api/v0/assets/pending-id")).toHaveLength(1);
 });
@@ -94,16 +95,16 @@ it("reads them again, and the next page, by controls that stay within reach, eac
     act(async () => reads()[at]!.answer(json(200, { data: [row(id)], next_cursor })));
   const sent = (count: number) => act(async () => until(() => reads().length === count, `read ${count}`));
   const shown = () => tab.resource.rows.map(({ id }) => id);
-  await tab.click("content_files.refresh");
+  await click("content_files.refresh");
   await sent(2);
-  await tab.click("content_files.refresh");
-  expect([tab.button("content_files.refresh").disabled, withheld(), reads().length]).toEqual([false, [], 2]);
+  await click("content_files.refresh");
+  expect([button("content_files.refresh").disabled, withheld(), reads().length]).toEqual([false, [], 2]);
   await answer(1, "a", "one");
   expect(shown()).toEqual(["a"]);
   await act(async () => void tab.resource.load());
   await sent(3);
-  expect(tab.button("content_files.more").disabled).toBe(false);
-  await tab.click("content_files.more");
+  expect(button("content_files.more").disabled).toBe(false);
+  await click("content_files.more");
   await answer(2, "b", "two");
   await sent(4);
   expect(reads()[3]!.query.cursor).toBe("two");

@@ -9,7 +9,8 @@ import { SWRConfig } from "swr";
 import { vi } from "vitest";
 import type { View, Workspace, WorkspaceRole } from "@nerve/api-client";
 import { DEFAULT_GLOBAL_VIEWS_LIST } from "@nerve/constants";
-import { offered, settle, Where } from "@/components/common/fake-quick-actions";
+import { settle, type } from "@/lib/fake-dom";
+import { offered, Where } from "@/components/common/fake-quick-actions";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -86,11 +87,7 @@ export const searchBox = () => document.querySelector<HTMLInputElement>('input[a
 /** Types query into the page's search, as a person does. */
 export async function search(query: string) {
   const input = searchBox();
-  await act(async () => {
-    if (!input) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, query);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, query);
 }
 
 /** The row of the view named name: the nearest box around its link that holds a menu's button; none without one. */

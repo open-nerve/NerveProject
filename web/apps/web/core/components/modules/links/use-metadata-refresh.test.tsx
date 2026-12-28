@@ -5,7 +5,7 @@ import { observable, runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -78,7 +78,6 @@ beforeEach(() => {
   held.modules = standIn();
 });
 
-const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const render = (listed = true) =>
   draw(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -102,22 +101,22 @@ async function opened(links: ModuleLink[]) {
 it("reads the links again once a second while one has no metadata, one read at a time, until each has", async () => {
   await opened([docs, blog]);
   expect(anchors()).toEqual(["https://docs.example.com", "Blog"]);
-  await tick(999);
+  await settle(999);
   expect(reads()).toHaveLength(0);
-  await tick(1);
+  await settle(1);
   expect(reads()).toHaveLength(1);
   // nerve is slow: no second read while the first is out
-  await tick(5000);
+  await settle(5000);
   expect(reads()).toHaveLength(1);
   await answer(0, [docs, blog]);
-  await tick(999);
+  await settle(999);
   expect(reads()).toHaveLength(1);
-  await tick(1);
+  await settle(1);
   expect(reads()).toHaveLength(2);
   await answer(1, [DOCS_READ, blog]);
   expect(anchors()).toEqual(["Docs", "Blog"]);
   expect(host.querySelector("img")?.getAttribute("src")).toBe(DOCS_READ.metadata.favicon);
-  await tick(31000);
+  await settle(31000);
   expect(reads()).toHaveLength(2);
 });
 
@@ -128,14 +127,14 @@ it.each([
   ["a link whose page nerve would not read", [{ ...docs, metadata: { error: "blocked" as const } }]],
 ])("reads nothing again while the module has %s", async (_, links) => {
   await opened(links);
-  await tick(31000);
+  await settle(31000);
   expect(reads()).toHaveLength(0);
 });
 
 it("reads at most thirty times, none thirty seconds after it began, though nerve keeps giving no metadata", async () => {
   held.modules.answering([docs]);
   const began = await opened([docs]);
-  await tick(60000);
+  await settle(60000);
   expect(reads().length).toBeGreaterThan(0);
   expect(reads().length).toBeLessThanOrEqual(30);
   expect(reads().every(({ at }) => at - began < 30000)).toBe(true);
@@ -147,7 +146,7 @@ it("reads at most thirty times, none thirty seconds after it began, though nerve
 it("begins no read thirty seconds after it began, though nerve is slow to answer", async () => {
   held.modules.answering([docs], 2500);
   const began = await opened([docs]);
-  await tick(120000);
+  await settle(120000);
   expect(reads().length).toBeGreaterThan(5);
   expect(reads().every(({ at }) => at - began < 30000)).toBe(true);
 });
@@ -155,18 +154,18 @@ it("begins no read thirty seconds after it began, though nerve is slow to answer
 it("begins again for a link added after it stopped, never while a read is out", async () => {
   held.modules.answering([docs]);
   await opened([docs]);
-  await tick(31000);
+  await settle(31000);
   const count = reads().length;
-  await tick(10000);
+  await settle(10000);
   expect(reads()).toHaveLength(count);
   const notes = moduleLinkOf(auth, "https://notes.example.com");
   held.modules.answering([notes, docs], 3000);
   held.modules.hold([notes, docs]);
-  await tick(1000);
+  await settle(1000);
   expect(reads()).toHaveLength(count + 1);
   // the address of the new link changes while that read is out: the next read waits for it
   held.modules.hold([{ ...notes, url: "https://notes.example.org" }, docs]);
-  await tick(1500);
+  await settle(1500);
   expect(reads()).toHaveLength(count + 1);
 });
 
@@ -175,32 +174,32 @@ it.each([
   ["while a read is out", 1000],
 ])("stops as the list goes %s, and follows nothing of a read still out", async (_, after) => {
   await opened([docs]);
-  await tick(after);
+  await settle(after);
   const out = reads().length;
   await render(false);
   await answer(0, [docs]);
-  await tick(31000);
+  await settle(31000);
   expect(reads()).toHaveLength(out);
 });
 
 it("stops once nerve refuses a read", async () => {
   await opened([docs]);
-  await tick(1000);
+  await settle(1000);
   await refuse(0, refusal(503, "server_busy"));
-  await tick(31000);
+  await settle(31000);
   expect(reads()).toHaveLength(1);
 });
 
 it("stops as the session ends: the next session's links are its own", async () => {
   await opened([docs]);
-  await tick(1000);
+  await settle(1000);
   const before = held.modules;
   signedIn("y");
   held.modules = standIn();
   await render();
   await act(async () => held.modules.reads[0]?.nerve.answer([DOCS_READ]));
   await act(async () => before.reads[1]?.nerve.answer([docs]));
-  await tick(31000);
+  await settle(31000);
   expect(before.reads).toHaveLength(2);
   expect(held.modules.reads).toHaveLength(1);
 });

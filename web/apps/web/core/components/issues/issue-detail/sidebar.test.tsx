@@ -88,7 +88,7 @@ const cycleButton = () =>
   );
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 /** Opens the cycle's list, answers its read of the project's cycles, and picks the option. */
-async function pick(text: string) {
+async function pickCycle(text: string) {
   const at = tab.nerve.calls.length;
   await act(async () => {
     cycleButton()!.click();
@@ -143,7 +143,7 @@ it("is read-only while the work item cannot be edited", async () => {
 
 it("sends a pick as one PATCH of the cycle alone, and shows the cycle once nerve has it", async () => {
   await show();
-  await pick("Next");
+  await pickCycle("Next");
   expect(patches().map((call) => [call.path, call.body])).toEqual([["/api/v0/issues/x", { cycle_id: next.id }]]);
   expect(cycleButton()?.textContent, "nerve's value until it answers").toBe("common.cycle: Now");
   await act(async () => {
@@ -157,7 +157,7 @@ it("sends a pick as one PATCH of the cycle alone, and shows the cycle once nerve
 
 it("says why nerve refused a pick and keeps showing nerve's cycle", async () => {
   await show();
-  await pick("Next");
+  await pickCycle("Next");
   await act(async () => {
     patches()[0]!.answer(problem(409, "planning.cycle_completed"));
     await vi.advanceTimersByTimeAsync(20);
@@ -169,8 +169,8 @@ it("says why nerve refused a pick and keeps showing nerve's cycle", async () => 
 
 it("sends two picks in a row as two PATCHes, each of the cycle picked", async () => {
   await show();
-  await pick("Next");
-  await pick("cycle.no_cycle");
+  await pickCycle("Next");
+  await pickCycle("cycle.no_cycle");
   expect(patches(), "the second waits for the first").toHaveLength(1);
   await act(async () => {
     patches()[0]!.answer(json(200, workItem(next.id, "2026-10-30T00:00:00Z")));

@@ -3,7 +3,7 @@
 import { act, type ComponentProps, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ControlLink, ModalCore, ModalTitle } from "@nerve/ui";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, strike, type } from "@/lib/fake-dom";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { DateDropdown } from "./date";
 import { DateRangeDropdown } from "./date-range";
@@ -37,23 +37,6 @@ async function render(props: Partial<ComponentProps<typeof DateDropdown>> = {}) 
     </>
   );
 }
-async function press(element: Element, key: string, composing = false) {
-  await act(async () => {
-    const down = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(down);
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(up);
-    // jsdom does not perform a native button's keyboard default action. The browser stories use real keypresses.
-    if (
-      !composing &&
-      !down.defaultPrevented &&
-      !up.defaultPrevented &&
-      (key === "Enter" || key === " ") &&
-      element instanceof HTMLButtonElement
-    )
-      element.click();
-  });
-}
 
 const day = (n: string) => document.querySelector<HTMLButtonElement>(`[data-day="${n}"] button`)!;
 it.each(["Enter", " "])(
@@ -64,17 +47,17 @@ it.each(["Enter", " "])(
     expect(popup()).toBeNull();
     expect(trigger()).not.toBeNull();
     await act(async () => trigger().focus());
-    await press(trigger(), key);
+    await strike(trigger(), key);
     expect(popup()).not.toBeNull();
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    await press(day("2026-10-30"), "Escape", true);
+    await strike(day("2026-10-30"), "Escape", { isComposing: true });
     expect(popup()).not.toBeNull();
-    await press(day("2026-10-30"), "Escape");
+    await strike(day("2026-10-30"), "Escape");
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(popup()).toBeNull();
     expect(document.activeElement).toBe(trigger());
     expect(closed).toHaveBeenCalledTimes(1);
-    await press(trigger(), key);
+    await strike(trigger(), key);
     expect(popup()).not.toBeNull();
   }
 );
@@ -170,7 +153,7 @@ it.each([false, true])(
     expect(popup()).toBeNull();
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     // A pointer click need not focus the button (Safari); Escape must still return to the calendar's own trigger.
-    await press(document.querySelector('[role="dialog"]')!, "Escape");
+    await strike(document.querySelector('[role="dialog"]')!, "Escape");
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(document.activeElement).toBe(other);
   }
@@ -216,7 +199,7 @@ it("clearing is a named keyboard button that emits once without opening the cale
   expect(document.activeElement).not.toBe(trigger());
   const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
   await act(async () => clear.focus());
-  await press(clear, " ");
+  await strike(clear, " ");
   expect(changed.mock.calls).toEqual([[null]]);
   expect(popup()).toBeNull();
   expect(closed).not.toHaveBeenCalled();
@@ -232,7 +215,7 @@ it.each(["Enter", " "])(
     await draw(<KeepsTheDay />);
     const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
     await act(async () => clear.focus());
-    await press(clear, key);
+    await strike(clear, key);
     expect(clear.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger());
   }
@@ -282,10 +265,7 @@ it("the real API token form keeps tomorrow as its minimum and submits the custom
     </ModalCore>
   );
   const input = document.querySelector<HTMLInputElement>('input[aria-label="title"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "deploy");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "deploy");
   const expiry = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
     b.textContent?.includes("account_settings.api_tokens.expiry.set")
   )!;

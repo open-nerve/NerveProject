@@ -3,8 +3,8 @@
 import { act, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
-import { dialog, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, draw, find, host, settle, type } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { listViews } from "@/components/views/fake-view-pages";
 import { problem, type FakeNerve } from "@/lib/auth/fake-nerve";
 import type { ProjectStore } from "@/store/project/project.store";
@@ -68,8 +68,6 @@ beforeEach(() => {
 const text = () => host.textContent ?? "";
 /** The buttons in the part of the page of selector (none: the whole page). */
 const buttons = (within = "") => [...host.querySelectorAll<HTMLButtonElement>(`${within} button`)];
-const button = (name: string, within = "") =>
-  buttons(within).find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const loading = () => host.querySelector('[role="status"]')?.textContent;
 /** The open dialog's title and its name field's value. */
 const dialogShown = () => [
@@ -82,13 +80,9 @@ const rows = () => [...host.querySelectorAll("a[href*='/views/v-']")].map((link)
 const asked = (nerve: FakeNerve) => nerve.calls.map(({ method, path }) => `${method} ${path}`);
 /** Opens the header's search and types query into it, as a person does. */
 async function search(query: string) {
-  await act(async () => button("common.search.label", "header")?.click());
+  await act(async () => button("common.search.label", host.querySelector("header")).click());
   const input = host.querySelector<HTMLInputElement>("header input");
-  await act(async () => {
-    if (!input) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, query);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, query);
 }
 
 /** The caller of a role in acme and in its projects, at web's views list, web being as fields say. */
@@ -138,7 +132,7 @@ it("says why nerve could not list them, waiting no more, and lists them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(loading()).toBeUndefined();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(asked(nerve)).toEqual([`GET ${viewRequests.list(web)}`, `GET ${viewRequests.list(web)}`]);
   await listViews(nerve, web, [viewOf(web, "Bugs", ME)]);
@@ -176,10 +170,10 @@ it.each([
 ])("gives $caller.who the list's search, filters and order, and a new view if he may create one", async (each) => {
   const { nerve, web } = await opened(each.caller);
   await listViews(nerve, web, [viewOf(web, "Bugs", ME)]);
-  expect(button("common.search.label", "header")).toBeDefined();
-  expect(button("common.filters", "header")).toBeDefined();
-  expect(button("common.filters", "nav")).toBeDefined();
-  const add = button("project_views.add_view", "header");
+  expect(button("common.search.label", host.querySelector("header"))).toBeDefined();
+  expect(button("common.filters", host.querySelector("header"))).toBeDefined();
+  expect(button("common.filters", host.querySelector("nav"))).toBeDefined();
+  const add = find("button", "project_views.add_view", host.querySelector("header"));
   expect(add !== undefined).toBe(each.may);
   await act(async () => add?.click());
   await settle();
@@ -204,6 +198,6 @@ it("keeps the page's search for its project alone: another project's list opens 
   await settle();
   await listViews(nerve, ops, [viewOf(ops, "Bugs", ME), viewOf(ops, "Infra", ME)]);
   expect(host.querySelector("header input")).toBeNull();
-  expect(button("common.search.label", "header")).toBeDefined();
+  expect(button("common.search.label", host.querySelector("header"))).toBeDefined();
   expect(rows()).toEqual(["Bugs", "Infra"]);
 });

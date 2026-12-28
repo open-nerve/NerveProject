@@ -13,10 +13,10 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, dialog } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
@@ -51,7 +51,6 @@ const tileOf = (day: string) => document.querySelector(`button[aria-label="${day
 /** The cards the day shows. */
 const cardsOf = (day: string) =>
   [...(tileOf(day)?.querySelectorAll<HTMLElement>("[data-issue-id]") ?? [])].map((node) => node.dataset.issueId);
-const dialog = () => document.querySelector('[role="dialog"]');
 /** The work items the dialog lists, by name. */
 const listed = () =>
   [...document.querySelectorAll('[role="option"]')].map((node) => node.lastElementChild?.textContent ?? "");
@@ -110,8 +109,8 @@ async function searched(day: string, found: Issue[]) {
 }
 /** Chooses each work item listed and adds them. */
 async function addAll() {
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
 }
 const answer = (index: number, response: Response) =>
   act(async () => {

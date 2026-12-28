@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, Workspace, WorkspaceMember } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { signedIn } from "@/lib/auth/fake-tab";
@@ -115,7 +115,6 @@ async function render() {
   );
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 const reads = () => nerve.calls.filter((call) => call.path === LIST);
 /** nerve answers the k-th read of the list with response. */

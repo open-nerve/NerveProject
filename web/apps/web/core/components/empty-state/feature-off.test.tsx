@@ -3,7 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, find, host } from "@/lib/fake-dom";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { FeatureOff } from "./feature-off";
@@ -17,7 +17,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 
 const text = () => host.textContent ?? "";
-const button = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name);
 
 /** The settings of the feature the address names. */
 const Settings = () => <p>{useParams().feature}'s settings</p>;
@@ -51,7 +50,7 @@ it.each([
     expect(text()).toContain(`disabled_project.empty_state.${key}.title`);
     expect(text()).toContain(`disabled_project.empty_state.${key}.description`);
     expect(host.querySelector("img")?.getAttribute("src")).toContain(`/disabled-feature/${feature}-`);
-    const manage = button(`disabled_project.empty_state.${key}.primary_button.text`);
+    const manage = find("button", `disabled_project.empty_state.${key}.primary_button.text`);
     expect(manage?.disabled).toBe(false);
     await act(async () => manage?.click());
     expect(text()).toBe(`${feature}'s settings`);
@@ -66,7 +65,7 @@ it.each([
   { caller: its.guestSeesAll, may: false },
 ])("offers $caller.who the way to the modules' settings: $may", async ({ caller, may }) => {
   await shown(caller, "modules");
-  const manage = button("disabled_project.empty_state.module.primary_button.text");
+  const manage = find("button", "disabled_project.empty_state.module.primary_button.text");
   expect(manage?.disabled).toBe(!may);
   await act(async () => manage?.click());
   expect(text() === "modules's settings").toBe(may);

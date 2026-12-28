@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  changeHeadState,
-  headState,
-  menuButton,
-  menuItem,
-  menuItems,
-  press,
-  renderHeadPart,
-} from "./fake-header-menus";
+import { changeHeadState, headState, menuButton, menuItem, menuItems, renderHeadPart } from "./fake-header-menus";
 import { NotificationViewMenu } from "./view-menu";
-import { host } from "@/lib/fake-dom";
+import { host, strike } from "@/lib/fake-dom";
 
 // The view menu of the notifications page (P4 spec 2.5, 2.6, R16, R25, re-93 I3): a menu (PopoverMenu) whose button is
 // an icon and its name for a screen reader, with no button inside it; its items show the unread alone, the archived
@@ -27,7 +19,7 @@ beforeEach(() => {
 });
 
 const render = () => renderHeadPart(<NotificationViewMenu />, submitted);
-const button = () => menuButton(host, "common.display");
+const trigger = () => menuButton(host, "common.display");
 const UNREAD = "notification.options.show_unread";
 const ARCHIVED = "notification.options.show_archived";
 const SNOOZED = "notification.options.show_snoozed";
@@ -40,9 +32,9 @@ const toggles = () => {
 describe("NotificationViewMenu", () => {
   it("is a button named for a screen reader, with no button in it, opening to the three views, none pressed", async () => {
     await render();
-    expect(button()?.querySelector(".sr-only")?.textContent).toBe("common.display");
-    expect(button()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    await press(button()!, "Enter");
+    expect(trigger()?.querySelector(".sr-only")?.textContent).toBe("common.display");
+    expect(trigger()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    await strike(trigger()!, "Enter");
     expect(menuItems(host).map(({ label, pressed }) => [label, pressed])).toEqual([
       [UNREAD, "false"],
       [ARCHIVED, "false"],
@@ -61,33 +53,33 @@ describe("NotificationViewMenu", () => {
     ["Space", " "],
   ])("toggles a view once by %s, the archived and the snoozed never both, submitting no form", async (_, key) => {
     await render();
-    await press(button()!, "Enter");
-    await press(menuItem(host, UNREAD)!, key);
+    await strike(trigger()!, "Enter");
+    await strike(menuItem(host, UNREAD)!, key);
     expect(toggles()).toEqual({ unread: true, archived: false, snoozed: false });
-    await press(menuItem(host, ARCHIVED)!, key);
+    await strike(menuItem(host, ARCHIVED)!, key);
     expect(toggles()).toEqual({ unread: true, archived: true, snoozed: false });
-    await press(menuItem(host, SNOOZED)!, key);
+    await strike(menuItem(host, SNOOZED)!, key);
     expect(toggles()).toEqual({ unread: true, archived: false, snoozed: true });
     expect(menuItems(host).map(({ pressed }) => pressed)).toEqual(["true", "false", "true"]);
-    await press(menuItem(host, SNOOZED)!, key);
-    await press(menuItem(host, UNREAD)!, key);
+    await strike(menuItem(host, SNOOZED)!, key);
+    await strike(menuItem(host, UNREAD)!, key);
     expect(toggles()).toEqual({ unread: false, archived: false, snoozed: false });
     expect(submitted).not.toHaveBeenCalled();
   });
 
   it("closes on Escape, giving the focus back to its button", async () => {
     await render();
-    await press(button()!, " ");
-    await press(menuItem(host, ARCHIVED)!, "Escape");
-    expect(button()?.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(button());
+    await strike(trigger()!, " ");
+    await strike(menuItem(host, ARCHIVED)!, "Escape");
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger());
   });
 
   it("is there in the mentions tab too", async () => {
     await render();
     await changeHeadState((state) => state.setTab("mentions"));
-    await press(button()!, "Enter");
-    await press(menuItem(host, ARCHIVED)!, "Enter");
+    await strike(trigger()!, "Enter");
+    await strike(menuItem(host, ARCHIVED)!, "Enter");
     expect(toggles()).toEqual({ unread: false, archived: true, snoozed: false });
   });
 });

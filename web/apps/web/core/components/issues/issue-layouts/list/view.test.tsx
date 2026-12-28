@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, find, host, takeDown } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -32,7 +32,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const c = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
-const button = (name: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name);
 const first = listIssue("first", 10, { label_ids: [a, c], sequence_id: 9 });
 const second = listIssue("second", 20, { label_ids: [a, c], sequence_id: 10000 });
 const other = listIssue("other-group", 30, { label_ids: [a] });
@@ -120,7 +119,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(toasts).toHaveLength(1);
   expect(section("Label A").textContent).toContain("other-group");
-  const retry = button("common.retry")!;
+  const retry = button("common.retry");
   expect(retry).toBeDefined();
   await act(async () => {
     retry.click();
@@ -130,7 +129,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
   expect(lists()).toHaveLength(3);
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [first, second], next_cursor: null })));
-  expect(button("common.retry")).toBeUndefined();
+  expect(find("button", "common.retry")).toBeUndefined();
   expect(section("Label C").textContent).toContain("second");
   expect([...section("Label C").querySelectorAll("p")].filter((node) => node.textContent === "first")).toHaveLength(1);
   expect(section("Label C").textContent).toContain("Label C2");
@@ -142,7 +141,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
 });
 it("ungrouped failed continuation stays quiet until explicit retry and ends at a null cursor", async () => {
   await mount({ total: 2, data: [first], next_cursor: "flat:more" }, false);
-  expect(button("common.load_more ↓")).toBeDefined();
+  expect(find("button", "common.load_more ↓")).toBeDefined();
   const [target, callback] = [...intersections][0]!;
   // This is the actual sentinel observer callback; jsdom cannot calculate intersections.
   await act(async () =>
@@ -152,11 +151,11 @@ it("ungrouped failed continuation stays quiet until explicit retry and ends at a
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(intersections.size, "a refusal detaches automatic continuation").toBe(0);
   expect(lists()).toHaveLength(2);
-  await act(async () => button("common.retry")!.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "flat retry");
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [first, second], next_cursor: null })));
   expect(intersections.size).toBe(0);
-  expect(button("common.load_more ↓")).toBeUndefined();
+  expect(find("button", "common.load_more ↓")).toBeUndefined();
   expect(host.textContent).toContain("second");
   expect(lists()).toHaveLength(3);
 });

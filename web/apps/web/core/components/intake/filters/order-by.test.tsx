@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { press } from "@/components/workspace-notifications/sidebar/fake-header-menus";
+import { strike } from "@/lib/fake-dom";
 import { listQuery } from "@/lib/intake/filters";
 import { changeFilters, filterState, renderFilterPart } from "./fake-filter-state";
 import { IntakeOrderBy } from "./order-by";
@@ -34,8 +34,8 @@ const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="men
 const item = (label: string) => items().find((found) => found.textContent === label)!;
 /** The order chosen by the item that says label, the menu opened by its button's Enter, the item by Enter. */
 async function choose(label: string) {
-  await press(menuButton(), "Enter");
-  await press(item(label), "Enter");
+  await strike(menuButton(), "Enter");
+  await strike(item(label), "Enter");
 }
 const named = (field: string, direction: "asc" | "desc") =>
   `intake_issue.a11y.order_by intake_issue.order_by.${field} common.order_by.${direction}`;
@@ -49,7 +49,7 @@ describe("IntakeOrderBy", () => {
 
   it("opens by its button's keys, the three fields then the two directions, Escape giving the focus back", async () => {
     await render();
-    await press(menuButton(), "Enter");
+    await strike(menuButton(), "Enter");
     expect(items().map((found) => found.textContent)).toEqual([
       "intake_issue.order_by.created_at",
       "intake_issue.order_by.updated_at",
@@ -57,7 +57,7 @@ describe("IntakeOrderBy", () => {
       "common.order_by.asc",
       "common.order_by.desc",
     ]);
-    await press(document.querySelector<HTMLElement>('[role="menu"]')!, "Escape");
+    await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "Escape");
     expect(items()).toEqual([]);
     expect(document.activeElement).toBe(menuButton());
   });

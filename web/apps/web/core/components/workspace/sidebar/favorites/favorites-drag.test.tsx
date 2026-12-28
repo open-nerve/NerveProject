@@ -4,24 +4,14 @@ import { act } from "react";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { Favorite } from "@nerve/api-client";
+import { click, settle } from "@/lib/fake-dom";
 import { AppSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/sidebar";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { dragBy, gripIn } from "@/lib/fake-drag";
 import { toasts } from "@/lib/fake-toast";
 import { at, favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
-import {
-  answerRead,
-  buttonNamed,
-  mount,
-  newTab,
-  press,
-  settle,
-  shownNames,
-  sidebar,
-  toggle,
-  unmount,
-} from "./fake-favorites-sidebar";
+import { answerRead, buttonNamed, mount, newTab, shownNames, sidebar, toggle, unmount } from "./fake-favorites-sidebar";
 
 // Dragging the sidebar's favorites (M7/P7 spec 2.4, R4, R5): by a grip the pointer alone takes, a favorite's row lands
 // above or below a row by its half, a folder's by its quarters, into a folder by its middle, and out of its folder on
@@ -82,8 +72,8 @@ const HEADER = "the header";
 async function opened() {
   await mount(AppSidebar);
   await answerRead(0, listed);
-  await press(toggle());
-  await press(buttonNamed("Later"));
+  await click(toggle());
+  await click(buttonNamed("Later"));
   expect(shownNames()).toEqual(shownAtFirst);
 }
 /** The requests sent since the list was read. */

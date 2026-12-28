@@ -8,7 +8,7 @@ import { act, useState } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { click, dialog, draw, takeDown } from "@/lib/fake-dom";
 import { noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -105,12 +105,6 @@ function Page() {
   const [label, setLabel] = useState<Label | null>(feature);
   return <DeleteLabelModal isOpen={!!label} onClose={() => setLabel(null)} data={label} />;
 }
-const press = (name: string) =>
-  act(async () =>
-    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
-      .find((button) => button.textContent === name)!
-      .click()
-  );
 it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is gone", async (how) => {
   await setLanguage("en");
   await loadLabels(tab.nerve, tab.store, [feature, frontend, backend]);
@@ -122,7 +116,7 @@ it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is 
     if (document.querySelector('[role="dialog"]')) said.add(body());
   });
   watch.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
-  await press(how);
+  await click(how, dialog());
   if (how === "Delete") {
     const deletions = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
     await act(async () => until(() => deletions().length === 1, "the deletion"));

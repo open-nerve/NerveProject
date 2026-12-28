@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
@@ -21,7 +22,6 @@ import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { IssuesHeader } from "../../header";
 import {
-  buttonOf,
   C1,
   cyclePreferencesOf,
   inHeader,
@@ -222,7 +222,7 @@ it.each(pages)(
     await reconnected(opened);
     await act(async () => opened.preferences()[1]!.answer(problem(503, "server_busy")));
     expect(notice(), "the line that says the read again failed").toBeDefined();
-    await act(async () => buttonOf("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 3, "the page's preferences on retry"));
     await act(async () => opened.preferences()[2]!.answer(problem(403, "forbidden")));
     expect(notice(), "the line, its retry failed").toBeDefined();
@@ -244,7 +244,7 @@ it.each(planningPages)(
     expect(notice(), "no line of a read again").toBeUndefined();
     expect(opened.lists()).toEqual([]);
     expect(offered()).toEqual({ layouts: [], filters: false, display: false });
-    await act(async () => buttonOf("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 2, "the page's preferences on retry"));
     await act(async () => opened.preferences()[1]!.answer(json(200, opened.read)));
     await act(async () => until(() => opened.lists().length === 1, "the page's list"));
@@ -258,7 +258,7 @@ it("the project's page says M4's words alone when nerve could not give its first
   await act(async () => until(() => opened.preferences().length === 1, "the page's preferences"));
   await act(async () => opened.preferences()[0]!.answer(problem(503, "server_busy")));
   expect(alerts().map((node) => node.textContent)).toEqual(["errors.server_busy"]);
-  expect(buttonOf("common.retry"), "no retry (M8)").toBeUndefined();
+  expect(find("button", "common.retry"), "no retry (M8)").toBeUndefined();
   expect(opened.lists()).toEqual([]);
   expect(offered()).toEqual({ layouts: [], filters: false, display: false });
 });

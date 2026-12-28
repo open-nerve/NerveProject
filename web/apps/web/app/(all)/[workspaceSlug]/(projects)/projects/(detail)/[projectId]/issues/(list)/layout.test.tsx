@@ -10,6 +10,7 @@ import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, find } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -52,18 +53,14 @@ const mount = () =>
       </MemoryRouter>
     </SWRConfig>
   );
-const button = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (node) => (node.getAttribute("aria-label") ?? node.textContent?.trim()) === name
-  );
 const menuItem = (text: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent?.trim() === text);
 /** What of the page's preferences the small screen's row offers: the layout its trigger shows, and the display. */
 function offered() {
-  const layout = button("common.layout");
+  const layout = find("button", "common.layout");
   return {
     layout: layout && [...layout.querySelectorAll("[data-layout]")].map((icon) => icon.getAttribute("data-layout")),
-    display: !!button("common.display"),
+    display: !!find("button", "common.display"),
   };
 }
 
@@ -73,7 +70,7 @@ it("offers the page's layouts and display once nerve gives the preferences the p
   expect(offered()).toEqual({ layout: undefined, display: false });
   await act(async () => preferences()[0]!.answer(json(200, preferencesOf())));
   expect(offered()).toEqual({ layout: ["list"], display: true });
-  await act(async () => button("common.layout")!.click());
+  await act(async () => button("common.layout").click());
   await act(async () => menuItem("issue.layouts.kanban")!.click());
   await until(() => preferences().length === 2, "the change of the page's layout");
   expect(preferences()[1]).toMatchObject({ method: "PATCH", body: { display_filters: { layout: "kanban" } } });

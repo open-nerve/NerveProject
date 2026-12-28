@@ -6,6 +6,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { listIssue } from "@/store/issue/fake-issues";
@@ -16,7 +17,6 @@ import {
   C1,
   M1,
   answeringPlanningLists,
-  buttonOf,
   creates,
   cyclePreferencesOf,
   made,
@@ -72,8 +72,8 @@ it.each(Object.keys(pages) as (keyof typeof pages)[])(
     });
     const row = listIssue("first", 1000, type === EIssuesStoreType.CYCLE ? { cycle_id: C1 } : { module_ids: [M1] });
     await page.show(preferences(), { total: 1, groups: [{ key: value.id, total: 1, data: [row], next_cursor: null }] });
-    await until(() => buttonOf("issue.new") !== undefined, "the group's quick add");
-    await act(async () => buttonOf("issue.new")!.click());
+    await until(() => find("button", "issue.new") !== undefined, "the group's quick add");
+    await act(async () => button("issue.new").click());
     await send('input[name="name"]', "Made", quickAddForm);
     expect(creates()[0]!.body).toEqual({ name: "Made", ...sends(value.id) });
     await act(async () => creates()[0]!.answer(json(201, made("Made", sends(value.id)))));

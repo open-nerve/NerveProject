@@ -3,7 +3,7 @@
 import { act } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -58,7 +58,6 @@ function Form() {
   );
 }
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const input = () => host.querySelector("input")!;
 const form = () => host.querySelector("form")!;
 const elsewhere = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
@@ -72,12 +71,7 @@ async function opened() {
   await draw(<Form />);
   await settle();
 }
-async function fill(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const fill = (value: string) => type(input(), value);
 /** Enter in the field: the form's submission, which checks the browser's constraints of its fields first. */
 async function enter() {
   await act(async () => form().requestSubmit());

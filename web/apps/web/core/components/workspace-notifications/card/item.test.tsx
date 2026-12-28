@@ -17,11 +17,10 @@ import {
   pageState,
   renderGuardedList,
   renderList,
-  settled,
   tab,
 } from "../fake-notification-list";
 import { signedIn } from "@/lib/auth/fake-tab";
-import { host } from "@/lib/fake-dom";
+import { click, host, settle } from "@/lib/fake-dom";
 
 // A card of the notifications page's list (P4 spec 2.6, R16, R23): one main button, which selects its notification and
 // opens its preview at once (the selection is the preview's, root.tsx) and, for an unread one, queues marking it read,
@@ -52,7 +51,7 @@ const patches = (n: typeof one) =>
   nerve()
     .to(notificationRequests.at(n))
     .filter((call) => call.method === "PATCH");
-const open = (issue: string) => act(async () => cardOf(host, issue)?.querySelector("button")?.click());
+const open = (issue: string) => click(cardOf(host, issue)?.querySelector("button"));
 
 /** The list at acme's address shows the notifications of nerve's first page. */
 async function listed(...notifications: (typeof one)[]) {
@@ -88,7 +87,7 @@ describe("NotificationItem", () => {
     await listed(two);
     await open("WEB-2 Two");
     expect(pageState.current.selected).toEqual(selectionOf(two));
-    await settled();
+    await settle();
     expect(patches(two)).toEqual([]);
   });
 
@@ -97,7 +96,7 @@ describe("NotificationItem", () => {
     await open("WEB-1 One");
     await act(async () => until(() => patches(one).length === 1, "the change"));
     patches(one)[0]?.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(pageState.current.selected).toEqual(selectionOf(one));
     expect(cards(host)).toEqual(["WEB-1 One"]);
@@ -109,7 +108,7 @@ describe("NotificationItem", () => {
     await act(async () => until(() => patches(one).length === 1, "the change"));
     signedIn("two");
     patches(one)[0]?.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 
@@ -118,7 +117,7 @@ describe("NotificationItem", () => {
     await open("WEB-1 One");
     await act(async () => until(() => patches(one).length === 1, "the change"));
     patches(one)[0]?.answer(problem(404, "notification.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.notification_not_found" }]);
     expect(cards(host)).toEqual(["WEB-2 Two"]);
     expect(pageState.current.selected).toBeUndefined();
@@ -130,7 +129,7 @@ describe("NotificationItem", () => {
     await act(async () => until(() => patches(one).length === 1, "the change"));
     await open("WEB-2 Two");
     patches(one)[0]?.answer(problem(404, "notification.not_found"));
-    await settled();
+    await settle();
     expect(cards(host)).toEqual(["WEB-2 Two"]);
     expect(pageState.current.selected).toEqual(selectionOf(two));
   });
@@ -140,14 +139,14 @@ describe("NotificationItem", () => {
     await answer(await listRead(nerve(), 0), pageOf([one, two]));
     await act(async () => pageState.current.select(selectionOf(two)));
     await open("WEB-2 Two");
-    await settled();
+    await settle();
     expect(leaveQuestion(), "the one shown already").toBeUndefined();
     await open("WEB-1 One");
-    await settled();
+    await settle();
     await answerLeave("common.cancel");
     expect([pageState.current.selected, patches(one)]).toEqual([selectionOf(two), []]);
     await open("WEB-1 One");
-    await settled();
+    await settle();
     await answerLeave("discard");
     expect(pageState.current.selected).toEqual(selectionOf(one));
     expect(patches(one)).toHaveLength(1);

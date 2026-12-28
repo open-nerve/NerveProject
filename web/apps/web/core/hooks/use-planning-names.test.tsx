@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { PlanningDomain } from "@/lib/planning-switch";
@@ -85,7 +85,6 @@ function PageRead({ domain, at }: { domain: PlanningDomain; at: 0 | 1 }) {
 }
 
 const show = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>, tab.app);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 /** The domain's reads so far, by their query: {} for the project's list, archived=true for its archive. */
 const reads = (domain: PlanningDomain) =>
   tab.nerve.calls

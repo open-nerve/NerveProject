@@ -9,7 +9,7 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { useNavigate, type NavigateFunction } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
@@ -38,9 +38,8 @@ function Page() {
   return <button type="button">sign out</button>;
 }
 const render = (page: ReactNode) => draw(page);
-const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 /** Presses the page's control, and tells what became of the sign-out it asked for: undefined while it goes on. */
-async function press() {
+async function asksToSignOut() {
   host.querySelector("button")?.focus();
   let result!: ReturnType<typeof track<boolean>>;
   await act(async () => {
@@ -73,42 +72,42 @@ beforeEach(() => {
 describe("useSignOut", () => {
   it("signs the caller out, and says nothing", async () => {
     await render(<Page />);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     expect([signedOut(), outs(), toasts]).toEqual([true, 1, []]);
   });
 
   it("says so when nerve's logout fails, and does not reject: the session stays, to be signed out of again", async () => {
     session.signOut.mockRejectedValueOnce(new TypeError("offline"));
     await render(<Page />);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     expect(signedOut()).toBe(false);
     expect(toasts).toEqual([failed]);
-    expect((await press())()).toBe(true);
+    expect((await asksToSignOut())()).toBe(true);
   });
 
   it.each<[string, (logout: HeldChange<void>) => void, boolean, object[]]>([
     ["it is back", (logout) => logout.answer(), true, []],
     ["it has failed, which it says instead", (logout) => logout.refuse(new TypeError("offline")), false, [failed]],
-  ])("says that it signs out once the logout has taken half a second, until %s", async (_how, settle, out, left) => {
+  ])("says that it signs out once the logout has taken half a second, until %s", async (_how, control, out, left) => {
     const logout = heldLogout();
     await render(<Page />);
-    const signedOut = await press();
-    await pass(400);
+    const signedOut = await asksToSignOut();
+    await settle(400);
     expect(toasts).toEqual([]);
-    await pass(200);
+    await settle(200);
     expect(toasts).toEqual([signingOut]);
-    await pass(5_000);
+    await settle(5_000);
     expect([signedOut(), toasts]).toEqual([undefined, [signingOut]]);
-    await act(async () => settle(logout));
-    await pass(1_000);
+    await act(async () => control(logout));
+    await settle(1_000);
     expect([signedOut(), toasts]).toEqual([out, left]);
   });
 
   it("signs out once, and says so once, however often it is asked to while the logout is on its way", async () => {
     const logout = heldLogout();
     await render(<Page />);
-    const [first, second] = [await press(), await press()];
-    await pass(600);
+    const [first, second] = [await asksToSignOut(), await asksToSignOut()];
+    await settle(600);
     expect([second(), outs(), toasts]).toEqual([false, 1, [signingOut]]);
     await act(async () => logout.answer());
     expect([first(), toasts]).toEqual([true, []]);
@@ -139,7 +138,7 @@ describe("useSignOut, on a page that keeps input", () => {
 
   it("signs out at once when nerve has it all", async () => {
     await open(keptInput());
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
   });
 
@@ -149,12 +148,12 @@ describe("useSignOut, on a page that keeps input", () => {
       const input = keptInput({ held: true });
       if (where === "the page") await open(input);
       else await open(keptInput(), input);
-      const stayed = await press();
+      const stayed = await asksToSignOut();
       expect([stayed(), outs(), leaveQuestion() === undefined]).toEqual([undefined, 0, false]);
       await answerLeave("common.cancel");
       expect([stayed(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
       expect(document.activeElement).toBe(host.querySelector("button"));
-      const signedOut = await press();
+      const signedOut = await asksToSignOut();
       await answerLeave("discard");
       expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
     }
@@ -163,8 +162,8 @@ describe("useSignOut, on a page that keeps input", () => {
   it("waits for a save on its way, and asks nothing once nerve has it", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
-    await pass(5_000);
+    const signedOut = await asksToSignOut();
+    await settle(5_000);
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([undefined, 0, undefined]);
     await set(input, { saving: false });
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
@@ -174,13 +173,13 @@ describe("useSignOut, on a page that keeps input", () => {
     const [input, logout] = [keptInput({ saving: true }), heldLogout()];
     await open(input);
     expect(user.signingOut).toBe(false);
-    await press();
+    await asksToSignOut();
     expect(user.signingOut, "as it waits for the save").toBe(true);
     await set(input, { saving: false, held: true });
     expect([user.signingOut, leaveQuestion() === undefined], "as they are asked").toEqual([true, false]);
     await answerLeave("common.cancel");
     expect(user.signingOut, "as they stay").toBe(false);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     await answerLeave("discard");
     expect([user.signingOut, outs()], "with the logout on its way").toEqual([true, 1]);
     await act(async () => logout.answer());
@@ -190,7 +189,7 @@ describe("useSignOut, on a page that keeps input", () => {
   it("asks about a save that nerve refuses", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     await set(input, { saving: false, held: true });
     expect([signedOut(), outs(), leaveQuestion() === undefined]).toEqual([undefined, 0, false]);
     await set(input, { held: false });
@@ -205,7 +204,7 @@ describe("useSignOut, on a page that keeps input", () => {
   it("asks once about what the user alone can save, after the save on its way beside it", async () => {
     const input = keptInput({ held: true, saving: true });
     await open(input);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     expect([outs(), leaveQuestion()]).toEqual([0, undefined]);
     await set(input, { saving: false });
     expect(leaveQuestion()).toBeDefined();
@@ -216,17 +215,17 @@ describe("useSignOut, on a page that keeps input", () => {
   it("asks about a save that takes too long, until the user answers", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const stayed = await press();
-    await pass(7_900);
+    const stayed = await asksToSignOut();
+    await settle(7_900);
     expect(leaveQuestion()).toBeUndefined();
-    await pass(200);
+    await settle(200);
     expect([stayed(), outs(), leaveQuestion() === undefined]).toEqual([undefined, 0, false]);
     await answerLeave("common.cancel");
     expect([stayed(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
-    const signedOut = await press();
-    await pass(8_100);
+    const signedOut = await asksToSignOut();
+    await settle(8_100);
     await set(input, { saving: false });
-    await pass(400);
+    await settle(400);
     expect([signedOut(), outs(), leaveQuestion() === undefined], "saved meanwhile").toEqual([undefined, 0, false]);
     await answerLeave("discard");
     expect([signedOut(), outs()]).toEqual([true, 1]);
@@ -235,12 +234,12 @@ describe("useSignOut, on a page that keeps input", () => {
   it("says that it saves once that has taken half a second, until nerve has it", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
-    await pass(400);
+    const signedOut = await asksToSignOut();
+    await settle(400);
     expect(toasts).toEqual([]);
-    await pass(200);
+    await settle(200);
     expect(toasts).toEqual([saving]);
-    await pass(5_000);
+    await settle(5_000);
     expect([signedOut(), toasts]).toEqual([undefined, [saving]]);
     await set(input, { saving: false });
     expect([signedOut(), toasts]).toEqual([true, []]);
@@ -249,18 +248,18 @@ describe("useSignOut, on a page that keeps input", () => {
   it("says nothing of a save that nerve has sooner", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
-    await pass(400);
+    const signedOut = await asksToSignOut();
+    await settle(400);
     await set(input, { saving: false });
-    await pass(1_000);
+    await settle(1_000);
     expect([signedOut(), toasts]).toEqual([true, []]);
   });
 
   it("says in the same toast that it signs out, once nerve has the save", async () => {
     const [input, logout] = [keptInput({ saving: true }), heldLogout()];
     await open(input);
-    const signedOut = await press();
-    await pass(600);
+    const signedOut = await asksToSignOut();
+    await settle(600);
     const [toast] = toasts;
     expect(toasts).toEqual([saving]);
     await set(input, { saving: false });
@@ -272,12 +271,12 @@ describe("useSignOut, on a page that keeps input", () => {
   it("counts the logout's half a second from the logout, not from the save before it", async () => {
     const [input, logout] = [keptInput({ saving: true }), heldLogout()];
     await open(input);
-    const signedOut = await press();
-    await pass(400);
+    const signedOut = await asksToSignOut();
+    await settle(400);
     await set(input, { saving: false });
-    await pass(400);
+    await settle(400);
     expect([outs(), toasts]).toEqual([1, []]);
-    await pass(200);
+    await settle(200);
     expect(toasts).toEqual([signingOut]);
     await act(async () => logout.answer());
     expect([signedOut(), toasts]).toEqual([true, []]);
@@ -286,12 +285,12 @@ describe("useSignOut, on a page that keeps input", () => {
   it("says that it signs out after it was asked about a save it has said it waits for", async () => {
     const [input, logout] = [keptInput({ saving: true }), heldLogout()];
     await open(input);
-    const signedOut = await press();
-    await pass(600);
+    const signedOut = await asksToSignOut();
+    await settle(600);
     await set(input, { saving: false, held: true });
     expect(toasts).toEqual([]);
     await answerLeave("discard");
-    await pass(600);
+    await settle(600);
     expect([outs(), toasts]).toEqual([1, [signingOut]]);
     await act(async () => logout.answer());
     expect([signedOut(), toasts]).toEqual([true, []]);
@@ -300,8 +299,8 @@ describe("useSignOut, on a page that keeps input", () => {
   it("goes on saying that it signs out wherever the user goes: a logout on its way is not taken back", async () => {
     const logout = heldLogout();
     await open(keptInput());
-    const signedOut = await press();
-    await pass(600);
+    const signedOut = await asksToSignOut();
+    await settle(600);
     await go("/ws/other");
     expect([signedOut(), toasts]).toEqual([undefined, [signingOut]]);
     await render(null);
@@ -312,14 +311,14 @@ describe("useSignOut, on a page that keeps input", () => {
 
   it.each<[string, (input: Kept) => Promise<unknown>, boolean]>([
     ["nerve refuses it, and the user is asked", (input) => set(input, { saving: false, held: true }), true],
-    ["it takes too long, and the user is asked", () => pass(8_100), true],
+    ["it takes too long, and the user is asked", () => settle(8_100), true],
     ["the user goes to another page", () => go("/ws/other"), false],
     ["the guard's layout is left", () => render(null), false],
   ])("says no more that it saves once %s", async (_how, end, asks) => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
-    await pass(600);
+    const signedOut = await asksToSignOut();
+    await settle(600);
     expect(toasts).toEqual([saving]);
     await end(input);
     expect([signedOut(), toasts, leaveQuestion() !== undefined]).toEqual([asks ? undefined : false, [], asks]);
@@ -333,23 +332,23 @@ describe("useSignOut, on a page that keeps input", () => {
     const input = keptInput({ saving: true });
     await open(input);
     await go("/ws/here");
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     await leave();
     expect(signedOut()).toBe(false);
     await set(input, { saving: false });
-    await pass(9_000);
+    await settle(9_000);
     expect([outs(), leaveQuestion(), toasts]).toEqual([0, undefined, []]);
-    expect((await press())()).toBe(true);
+    expect((await asksToSignOut())()).toBe(true);
   });
 
   it("asks nothing any more as the user goes Back with the question open", async () => {
     await open(keptInput({ saving: true }));
     await go("/ws/here");
-    const signedOut = await press();
-    await pass(8_100);
+    const signedOut = await asksToSignOut();
+    await settle(8_100);
     expect(leaveQuestion()).toBeDefined();
     await go(-1);
-    await pass(400);
+    await settle(400);
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
   });
 
@@ -364,7 +363,7 @@ describe("useSignOut, on a page that keeps input", () => {
       </GuardedPage>
     );
     await act(async () => runInAction(() => shown.set(false)));
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     expect([signedOut(), outs()]).toEqual([undefined, 0]);
     await set(input, { saving: false });
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
@@ -373,31 +372,31 @@ describe("useSignOut, on a page that keeps input", () => {
   it("signs out once, however often it is asked to while it waits", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const [first, second] = [await press(), await press()];
+    const [first, second] = [await asksToSignOut(), await asksToSignOut()];
     expect(second()).toBe(false);
     await set(input, { saving: false, held: true });
-    expect(await press().then((third) => third()), "the question is open").toBe(false);
+    expect(await asksToSignOut().then((third) => third()), "the question is open").toBe(false);
     await answerLeave("discard");
     expect([first(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
   });
 
   it.each<[string, (input: Kept) => Promise<unknown>]>([
     ["nerve has after that", (input) => set(input, { saving: false })],
-    ["nerve never answers", () => pass(8_100)],
-  ])("is given up when the guard's layout is left while it waits for a save that %s", async (_how, settle) => {
+    ["nerve never answers", () => settle(8_100)],
+  ])("is given up when the guard's layout is left while it waits for a save that %s", async (_how, control) => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
+    const signedOut = await asksToSignOut();
     await render(null);
     expect(signedOut()).toBe(false);
-    await settle(input);
+    await control(input);
     expect([outs(), leaveQuestion()]).toEqual([0, undefined]);
   });
 
   it("is given up when the guard's layout is left with the question open", async () => {
     await open(keptInput({ saving: true }));
-    const signedOut = await press();
-    await pass(8_100);
+    const signedOut = await asksToSignOut();
+    await settle(8_100);
     expect([signedOut(), leaveQuestion() === undefined]).toEqual([undefined, false]);
     await render(null);
     expect([signedOut(), outs()]).toEqual([false, 0]);
@@ -406,8 +405,8 @@ describe("useSignOut, on a page that keeps input", () => {
   it("leaves the session alone that another tab has changed to meanwhile, and says nothing more", async () => {
     const input = keptInput({ saving: true });
     await open(input);
-    const signedOut = await press();
-    await pass(600);
+    const signedOut = await asksToSignOut();
+    await settle(600);
     expect(toasts).toEqual([saving]);
     signedIn("another's");
     await set(input, { saving: false });

@@ -4,8 +4,6 @@
 // "Create more" switch, the natural Tab order, the texts through keys.
 import {
   answer,
-  button,
-  click,
   createModal,
   description,
   dialogs,
@@ -17,12 +15,12 @@ import {
   submission,
   submissions,
   submit,
-  type,
   unfinishedImage,
   useCreateModalFixture,
 } from "./fake-create-modal";
 import { act } from "react";
 import { expect, it } from "vitest";
+import { button, press, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { detailOf } from "@/store/issue/intake/fake-intake";
@@ -52,7 +50,7 @@ it.each(["not loaded yet", "with an image on its way"] as const)(
 it("closes on success without asking, a changed form too: to the new work item, said in a toast", async () => {
   await openModal();
   await type(nameField(), "Created");
-  await click("priority");
+  await press("priority");
   await submit();
   await answer(await submission(), json(201, created));
   expect(dialogs()).toHaveLength(0);
@@ -64,7 +62,7 @@ it("closes on success without asking, a changed form too: to the new work item, 
 it("sends each of two choices made before the form is drawn again", async () => {
   await openModal();
   await type(nameField(), "Both");
-  await act(async () => ["priority", "labels"].forEach((choice) => button(choice)!.click()));
+  await act(async () => ["priority", "labels"].forEach((choice) => button(choice).click()));
   await submit();
   expect((await submission()).body).toMatchObject({ name: "Both", priority: "high", label_ids: ["l-1"] });
 });

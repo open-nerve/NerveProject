@@ -10,19 +10,12 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { find } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import {
-  buttonOf,
-  C1,
-  cyclePreferencesOf,
-  layouts,
-  M1,
-  modulePreferencesOf,
-  planningPageTab,
-} from "./fake-planning-page";
+import { C1, cyclePreferencesOf, layouts, M1, modulePreferencesOf, planningPageTab } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
@@ -94,8 +87,8 @@ it.each([
 ])("offers Save view on %s, its conditions shown to an admin, its project's views on", async (_, open) => {
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(500));
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeDefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeDefined();
 });
 
 it.each([
@@ -108,6 +101,6 @@ it.each([
 ])("offers no Save view %s, the page's conditions shown", async (_, open) => {
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(500));
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeUndefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeUndefined();
 });

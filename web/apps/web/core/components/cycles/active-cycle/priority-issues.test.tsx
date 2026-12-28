@@ -14,6 +14,7 @@ import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project } from "@nerve/api-client";
+import { button } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -114,7 +115,6 @@ const tabNamed = (name: string) => tabs().find((one) => one.textContent === name
 const panel = () => host.querySelector<HTMLElement>('[role="tabpanel"]');
 /** The rows of the open tab, each as it reads. */
 const rows = () => [...host.querySelectorAll('[role="tabpanel"] li')].map((row) => row.textContent);
-const button = (text: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === text);
 /** Answers the first read of the cycle's priority work items. */
 async function answerFirst(rowsOf: Issue[], next: string | null = null, one = tab) {
   await until(() => lists(one).length > 0, "the tab's read");
@@ -188,7 +188,7 @@ it("says why nerve could not read them, and reads them again on retry", async ()
   await until(() => lists().length === 1, "the tab's read");
   await act(async () => lists()[0]!.answer(problem(503, "server_busy")));
   expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 2, "the read again");
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([login]))));
   expect(panel()?.querySelector('[role="alert"]')).toBeNull();
@@ -209,7 +209,7 @@ it("reads the next page by its cursor once scrolled to its end, after the rows i
   expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(intersections.size).toBe(0);
   expect(rows()).toEqual([LOGIN]);
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "the next page again");
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { ...issuePageOf([cache2]), total: 2 })));
@@ -259,7 +259,7 @@ it("says once, in the tab, why they could not be read again after a transfer, wi
   expect(toasts).toEqual([]);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(lists()).toHaveLength(2);
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "the retry");
   await act(async () => lists()[2]!.answer(json(200, issuePageOf([login, cache2]))));
   expect(rows()).toEqual([LOGIN, CACHE]);
@@ -339,7 +339,7 @@ it("writes nothing of a late answer once the session has changed, and reads the 
   await renderOpen();
   await until(() => lists().length === 1, "the first session's read");
   const late = lists()[0]!;
-  // another session starts: its stores take over, the first's retire (store-context.tsx)
+  // another session starts: its stores take over, the first's retire (store-provider.tsx)
   const next = await openTab();
   signedIn("two");
   tab.app.dispose();

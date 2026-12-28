@@ -162,7 +162,7 @@ export const EModalPosition = { CENTER: "center" };
 export const EModalWidth = { XXL: "xxl" };
 
 /** Picks the option of a select whose label is label: the select gives the page that option's value, as a click would. */
-export function pick(select: Select, label: string) {
+export function chooseIn(select: Select, label: string) {
   const options = Children.toArray(select.children).filter(isValidElement<{ value: unknown; children?: ReactNode }>);
   const option = options.find((element) => element.props.children === label);
   if (!option) throw new Error(`the select offers no ${label}`);

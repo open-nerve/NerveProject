@@ -3,7 +3,7 @@
 import React, { act } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { click, draw, host } from "@/lib/fake-dom";
 import { DescriptionVersionsRoot } from "./root";
 vi.mock("./dropdown", () => ({
   DescriptionVersionsDropdown: ({
@@ -87,11 +87,10 @@ function render(scopeKey = "one") {
     </SWRConfig>
   );
 }
-const click = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
 it("historyRefusalStaysOpenAndLateReadCannotReplaceSelection: a late old description never covers the newer choice", async () => {
   await render();
-  await click('[data-version="a"]');
-  await click("[data-next]");
+  await click(host.querySelector<HTMLButtonElement>('[data-version="a"]'));
+  await click(host.querySelector<HTMLButtonElement>("[data-next]"));
   expect(reads.map((row) => row.version)).toEqual(["a", "b"]);
   await act(async () => reads[1]!.resolve("new selection"));
   expect(host.querySelector("[data-active]")?.textContent).toBe("b");
@@ -101,10 +100,10 @@ it("historyRefusalStaysOpenAndLateReadCannotReplaceSelection: a late old descrip
 });
 it("close clears selection immediately and an old close timer cannot clear a reopened version", async () => {
   await render();
-  await click('[data-version="a"]');
-  await click("[data-close]");
+  await click(host.querySelector<HTMLButtonElement>('[data-version="a"]'));
+  await click(host.querySelector<HTMLButtonElement>("[data-close]"));
   expect(host.querySelector('[role="dialog"]')).toBeNull();
-  await click('[data-version="b"]');
+  await click(host.querySelector<HTMLButtonElement>('[data-version="b"]'));
   await act(async () => reads[1]!.resolve("reopened"));
   await act(async () => reads[0]!.resolve("closed"));
   expect(host.querySelector("[data-active]")?.textContent).toBe("b");
@@ -112,10 +111,10 @@ it("close clears selection immediately and an old close timer cannot clear a reo
 });
 it("permission identity change closes the modal and cannot reuse its late answer", async () => {
   await render();
-  await click('[data-version="a"]');
+  await click(host.querySelector<HTMLButtonElement>('[data-version="a"]'));
   await render("after-ABA");
   expect(host.querySelector('[role="dialog"]')).toBeNull();
-  await click('[data-version="a"]');
+  await click(host.querySelector<HTMLButtonElement>('[data-version="a"]'));
   expect(reads).toHaveLength(2);
   await act(async () => reads[0]!.resolve("old permission"));
   expect(host.querySelector("[data-html]")?.textContent).toBe("");
@@ -124,10 +123,10 @@ it("permission identity change closes the modal and cannot reuse its late answer
 });
 it("a refused description can be retried without restoring or closing", async () => {
   await render();
-  await click('[data-version="a"]');
+  await click(host.querySelector<HTMLButtonElement>('[data-version="a"]'));
   await act(async () => reads[0]!.reject(new Error("unavailable")));
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
-  await click("[data-retry]");
+  await click(host.querySelector<HTMLButtonElement>("[data-retry]"));
   expect(reads).toHaveLength(2);
   await act(async () => reads[1]!.resolve(""));
   expect(host.querySelector('[role="alert"]')).toBeNull();

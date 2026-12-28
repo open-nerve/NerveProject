@@ -15,7 +15,7 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, press, settle, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, noContent, type Call } from "@/lib/auth/fake-nerve";
 import { sessionIs } from "@/lib/auth/fake-tab";
@@ -135,7 +135,6 @@ const routes = (): RouteObject[] => [
   },
   { path: ":workspaceSlug/settings/members", lazy: () => held.module! },
 ];
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 async function answered(call: Call | undefined, response: Response) {
   await act(async () => call?.answer(response));
   await settle();
@@ -153,10 +152,6 @@ function onTheBrowsers(dataStrategy: DataStrategyFunction | undefined) {
   window.history.pushState(null, "", PAGE);
   return createBrowserRouter(routes(), { dataStrategy });
 }
-const press = async (name: string) => {
-  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
-  await settle();
-};
 /** The deletion confirmed in its dialog: nerve's DELETE, which it answers when the test says. */
 async function confirmed(): Promise<Call> {
   await press(`${W}.delete.action`);

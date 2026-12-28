@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, ModuleLink, Project } from "@nerve/api-client";
 import { calculateTimeAgo } from "@nerve/utils";
+import { button, click, dialog, find, settle } from "@/lib/fake-dom";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -80,13 +81,7 @@ async function shown(
 const docsOf = (auth: Module) =>
   moduleLinkOf(auth, "https://docs.example.com", { title: "Docs", created_by_id: ann.id, metadata: { title: "Docs" } });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => page.host?.textContent ?? "";
-const button = (name: string) =>
-  [...(page.host?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-    (one) => (one.getAttribute("aria-label") ?? one.textContent?.trim()) === name
-  );
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const dialogTitle = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const anchors = () =>
   [...(page.host?.querySelectorAll("a") ?? [])].map((a) => ({
@@ -97,12 +92,11 @@ const anchors = () =>
   }));
 /** What the caller may do with the link Docs: add one, copy it, change it, remove it. */
 const offered = () => ({
-  add: button("common.add_link") !== undefined,
-  copy: button("common.actions.copy_link: Docs") !== undefined,
-  edit: button("common.edit_item Docs") !== undefined,
-  remove: button("common.delete_item Docs") !== undefined,
+  add: find("button", "common.add_link") !== undefined,
+  copy: find("button", "common.actions.copy_link: Docs") !== undefined,
+  edit: find("button", "common.edit_item Docs") !== undefined,
+  remove: find("button", "common.delete_item Docs") !== undefined,
 });
-const click = (name: string) => act(async () => button(name)?.click());
 /** nerve answers the change of a link sent last with answer, or refuses it. */
 const answer = async (link?: ModuleLink) => {
   await act(async () => held.modules.linkSent.at(-1)?.change.answer(link));
@@ -142,7 +136,7 @@ it("tells a guest the module has no links yet, offering none to add", async () =
   await shown(its.guest, () => []);
   await click("common.links");
   expect(text()).toContain("common.no_links_added_yet");
-  expect(button("common.add_link")).toBeUndefined();
+  expect(find("button", "common.add_link")).toBeUndefined();
 });
 
 it("names a link by its title, else its page's, else its address; its inline icon alone, never fetched from elsewhere", async () => {
@@ -199,7 +193,7 @@ it("removes a link once nerve has: the row stays, busy, until then; then it goes
   await click("common.delete_item Docs");
   await click("common.delete_item Docs");
   expect(held.modules.removeLink.mock.calls).toEqual([[links[0]?.id]]);
-  expect(button("common.delete_item Docs")?.disabled).toBe(true);
+  expect(button("common.delete_item Docs").disabled).toBe(true);
   expect(anchors().map((a) => a.text)).toEqual(["Docs"]);
   expect(toasts).toEqual([]);
   await answer();
@@ -220,7 +214,7 @@ it.each([
   await refuse(error);
   expect(anchors().map((a) => a.text)).toEqual(["Docs"]);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: why }]);
-  expect(button("common.delete_item Docs")?.disabled).toBe(false);
+  expect(button("common.delete_item Docs").disabled).toBe(false);
 });
 
 it.each([

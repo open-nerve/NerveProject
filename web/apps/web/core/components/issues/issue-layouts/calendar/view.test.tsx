@@ -17,6 +17,7 @@ import {
 import { act } from "react";
 import type { Profile } from "@nerve/api-client";
 import { expect, it, vi } from "vitest";
+import { click, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -75,9 +76,7 @@ it("the mobile selected-day section is mounted once", async () => {
 it("the mobile section makes a new work item on the day chosen, not on the one it showed first", async () => {
   await mount();
   const pressed = (among: ParentNode, selector: string, name: string) =>
-    act(async () =>
-      [...among.querySelectorAll<HTMLElement>(selector)].find((node) => node.textContent?.trim() === name)!.click()
-    );
+    click([...among.querySelectorAll<HTMLElement>(selector)].find((node) => node.textContent?.trim() === name));
   await act(async () => document.querySelector<HTMLElement>(`button[aria-label="${destinationDate}"]`)!.click());
   const section = [...document.querySelectorAll("p")].find(
     (node) => node.textContent === "1 January, 2027"
@@ -85,10 +84,7 @@ it("the mobile section makes a new work item on the day chosen, not on the one i
   await pressed(section, "button", "issue.add.label");
   await pressed(document, '[role="menuitem"]', "issue.add.label");
   const name = section.querySelector<HTMLInputElement>('input[name="name"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "New");
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(name, "New");
   await act(async () => name.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   const created = () => tab.nerve.calls.filter((call) => call.method === "POST");
   await until(() => created().length === 1, "the new work item");
@@ -307,11 +303,8 @@ const shown = () => ({
     .map((node) => node.textContent)
     .find((text) => /^\d+ \w+, \d{4}$/.test(text ?? "")),
 });
-const press = (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click());
 const today = () =>
-  act(async () =>
-    [...document.querySelectorAll<HTMLElement>("button")].find((node) => node.textContent === "common.today")!.click()
-  );
+  click([...document.querySelectorAll<HTMLElement>("button")].find((node) => node.textContent === "common.today"));
 /** The night of that day of January goes by, nobody touching the page. */
 const midnight = async (day: number) => {
   vi.setSystemTime(new Date(2027, 0, day - 1, 23, 59));
@@ -338,7 +331,7 @@ it.each([
     await read(2, range);
     expect(shown()).toEqual({ period: after, day: `${day} January, 2027` });
 
-    await press('button[aria-label="issue.calendar.previous_period"]');
+    await click(document.querySelector<HTMLElement>('button[aria-label="issue.calendar.previous_period"]'));
     await read(3);
     vi.setSystemTime(new Date(2027, 1, 10, 9));
     await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
@@ -348,7 +341,7 @@ it.each([
 
 it("the day chosen stays past midnight, till today is gone back to", async () => {
   await mount();
-  await press(`button[aria-label="2026-12-30"]`);
+  await click(document.querySelector<HTMLElement>(`button[aria-label="2026-12-30"]`));
   await midnight(1);
   expect(shown().day).toBe("30 December, 2026");
   await today();

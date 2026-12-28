@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CyclePreferences, IssueListDisplayFilters, ProjectPreferences } from "@nerve/api-client";
+import { button } from "@/lib/fake-dom";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -37,8 +38,6 @@ const days = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].map((node) =>
     node.getAttribute("aria-label")
   );
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
 beforeEach(async () => {
   tab = await issueSelectionTab();
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
@@ -148,7 +147,7 @@ it("the calendar shows the cycle page's week, weekends and card properties", asy
     "2027-01-02",
   ]);
   expect(document.querySelector(".min-h-\\[5rem\\]")).toBeNull();
-  expect(button("Dec 2026 - Jan 2027")?.disabled).toBe(true);
+  expect(button("Dec 2026 - Jan 2027").disabled).toBe(true);
   expect(document.querySelectorAll('a[data-issue-id="first"]').length).toBeGreaterThan(0);
   expect(document.body.textContent).not.toContain("A-9");
   await act(async () =>
@@ -167,16 +166,16 @@ it.each(["cycle", "project"] as const)(
     const path = shown === "cycle" ? `/api/v0/me/cycles/${C1}/preferences` : "/api/v0/me/projects/A/preferences";
     const read = await mount(<BaseCalendarRoot QuickActions={NoActions} />);
     await act(async () => read.answer(json(200, { total: 0, groups: [] })));
-    await act(async () => button("common.options")?.click());
-    expect(button("issue.calendar.week_layout")?.querySelector("svg")).not.toBeNull();
-    expect(button("issue.calendar.month_layout")?.querySelector("svg")).toBeNull();
+    await act(async () => button("common.options").click());
+    expect(button("issue.calendar.week_layout").querySelector("svg")).not.toBeNull();
+    expect(button("issue.calendar.month_layout").querySelector("svg")).toBeNull();
     await act(async () => document.querySelector<HTMLElement>('[role="switch"]')!.click());
     await until(() => writes().length === 1, "the weekends");
     const hidden = { ...page.display_filters, calendar: { layout: "week" as const, show_weekends: false } };
     expect(writes()[0]).toMatchObject({ path, body: { display_filters: hidden } });
     await act(async () => writes()[0]!.answer(json(200, { ...preferencesOf(), ...page, display_filters: hidden })));
     expect(days()).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
-    await act(async () => button("issue.calendar.month_layout")?.click());
+    await act(async () => button("issue.calendar.month_layout").click());
     await until(() => writes().length === 2, "the month");
     const month = { ...hidden, calendar: { layout: "month" as const, show_weekends: false } };
     expect(writes()[1]).toMatchObject({ path, body: { display_filters: month } });

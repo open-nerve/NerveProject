@@ -44,7 +44,7 @@ afterEach(async () => {
   await setLanguage("en");
 });
 
-const draw = (page: ReactNode) =>
+const drawPage = (page: ReactNode) =>
   tab.render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>
@@ -102,8 +102,8 @@ it.each(Object.entries(places))("%s: the same while the language is, another in 
     return null;
   }
   tab.nerve.respond = (call) => call.answer(problem(403, "forbidden"));
-  await draw(<Place />);
-  await draw(<Place />);
+  await drawPage(<Place />);
+  await drawPage(<Place />);
   expect(given.length).toBeGreaterThan(1);
   expect(new Set(given).size).toBe(1);
   const [english] = given;
@@ -118,7 +118,7 @@ it.each(Object.entries(places))("%s: the same while the language is, another in 
 });
 
 it("an open menu made of texts follows the language", async () => {
-  await draw(
+  await drawPage(
     <CommentQuickActions
       activityOperations={{} as TCommentsOperations}
       comment={issueCommentOf("comment")}

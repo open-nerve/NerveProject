@@ -13,6 +13,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, settle } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { accountOf } from "@/store/member/fake-users";
 import { issuePageOf, listIssue } from "@/store/issue/fake-issues";
@@ -121,7 +122,6 @@ const grouped = (groups: [string, object][]) => ({
 /** The project's reads of a domain's lists so far, by their query: {} for its list, archived=true for its archive. */
 const reads = (path: string) =>
   tab.nerve.calls.filter((call) => call.method === "GET" && call.path === path).map((call) => call.query);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const filter = (): IWorkItemFilterInstance => tab.app.workItemFilters.getFilter(EIssuesStoreType.ARCHIVED, "A")!;
 /** What "add filter" lists. */
 const offered = () => filter().configManager.allAvailableConfigs.map((config) => config.id);
@@ -139,11 +139,6 @@ const grouping = (title: string) => groupingButtons().find((b) => b.textContent 
 const headers = () => [...document.querySelectorAll('[class~="group/list-header"]')];
 const groupNames = () => headers().map((h) => h.querySelector("button[aria-expanded]")?.getAttribute("aria-label"));
 const adders = () => [...document.querySelectorAll('[class~="group/list-header"] button:not([aria-expanded])')];
-const click = (element: HTMLElement | null | undefined) =>
-  act(async () => {
-    expect(element).toBeTruthy();
-    element!.click();
-  });
 const display = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => b.getAttribute("aria-label") === "common.display" || b.textContent?.trim() === "common.display"

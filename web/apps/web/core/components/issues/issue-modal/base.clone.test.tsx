@@ -5,7 +5,7 @@ import { runInAction } from "mobx";
 import { useFormContext } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { toasts } from "@/lib/fake-toast";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -181,11 +181,7 @@ it.each([
   runInAction(() => (modal.allowed = may));
   await draw(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />));
   expect(host.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
-  await act(async () => {
-    const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "new");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(host.querySelector<HTMLInputElement>('input[name="name"]'), "new");
   await act(async () =>
     host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
@@ -208,11 +204,7 @@ it.each(["create", "update"] as const)(
     const mode: IssueModalMode =
       kind === "update" ? { kind: "edit", data: { ...data, id: "existing" } } : { kind: "create", data };
     await draw(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={onClose} />));
-    await act(async () => {
-      const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "keep my text");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(host.querySelector<HTMLInputElement>('input[name="name"]'), "keep my text");
     await act(async () =>
       host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } fr
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host, settle } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -76,10 +76,7 @@ beforeEach(() => {
   held.cycles = listedCycles();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
-const buttons = () => [...document.querySelectorAll("button")];
-const button = (name: string) => buttons().find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 /** The cycles' rows' links, each with the name it shows (its title, after the ring of its progress). */
 const links = () =>
   [...host.querySelectorAll<HTMLAnchorElement>("a[href*='/cycles/']")].map((link) => ({
@@ -135,7 +132,7 @@ it("says why nerve could not read them, waiting no more, and reads them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.unknown");
   expect(host.querySelector('[role="status"]')).toBeNull();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.cycles.asked()).toEqual([`archive of ${web.id}`, `archive of ${web.id}`]);
   await held.cycles.answer("archive", [rowOf(shelved(web, "S0"))]);
@@ -175,7 +172,7 @@ it("searches them, and filters them by their days alone, no status: each has end
     rowOf(shelved(web, "S0")),
   ]);
   await settle();
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
   const panel = text();
   expect(panel).toContain("start_date");
@@ -190,6 +187,6 @@ it("searches them, and filters them by their days alone, no status: each has end
   expect(names()).toEqual([]);
   expect(text()).toContain("project_cycles.remove_search_criteria_to_see_all_cycles");
   await act(async () => held.filters.updateSearchQuery(web.id, "archived", ""));
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(names()).toEqual(["S1", "S0"]);
 });

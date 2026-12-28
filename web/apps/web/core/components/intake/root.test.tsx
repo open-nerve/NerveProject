@@ -6,7 +6,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateCompact } from "@nerve/propel/empty-state";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -110,14 +110,13 @@ async function render(search = "?currentTab=open") {
     tab.app
   );
 }
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
   return tab.nerve.to(listPath("p-web"))[before]!;
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   call.answer(json(200, page));
-  await settled();
+  await settle();
 }
 const one = intakeIssueOf("One", { sequence_id: 1 });
 const two = intakeIssueOf("Two", { sequence_id: 2 });
@@ -155,7 +154,7 @@ describe("IntakeIssueRoot", () => {
     // not awaited: a data router's Back settles once its popstate is followed, in jsdom's task the fake timers run
     await act(async () => void held.navigate(-1));
     // jsdom goes Back in a task of its own
-    await settled();
+    await settle();
     expect(held.where?.search).toBe("?currentTab=open&inboxIssueId=i-One");
     expect(detail()).toBe("i-One");
   });
@@ -237,7 +236,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
         read.answer(json(200, pageOf([one, two])));
         await vi.advanceTimersByTimeAsync(50);
       });
-      await settled();
+      await settle();
       // the user's address, in the window and drawn, no selection written over it; the control's, the page's replace
       expect([address(), held.where]).toEqual([landed, where]);
     }
@@ -251,7 +250,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
     await render();
     await act(async () => held.navigate(CYCLES));
     await act(async () => held.navigate(`${INTAKE}?currentTab=open`));
-    await settled();
+    await settle();
     const read = tab.nerve.to(listPath("p-web")).at(-1)!;
     held.loading = new Promise<void>(() => {});
     await act(async () => {
@@ -272,7 +271,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
       held.navigate(1);
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     expect([address(), held.where]).toEqual([
       `${INTAKE}?currentTab=open&inboxIssueId=i-One`,
       { search: "?currentTab=open&inboxIssueId=i-One", type: "REPLACE" },
@@ -295,7 +294,7 @@ describe("IntakeIssueRoot, its first row's selection as the user changes the add
       closed.answer(json(200, pageOf([two])));
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     // the page draws the open tab, nothing selected, and reads its list, whose first row it selects then
     expect([address(), held.where]).toEqual([`${INTAKE}?currentTab=open`, { search: "?currentTab=open", type: "POP" }]);
     await answer(await listRead(1), pageOf([one, two]));

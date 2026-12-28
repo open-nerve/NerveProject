@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { refusal } from "@/lib/fake-refusal";
@@ -96,10 +96,7 @@ beforeEach(() => {
   held.filters = new ModuleFilterStore();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const loading = () => host.querySelector('[role="status"]')?.textContent;
 
 /** The caller of a role in acme and in web, at web's modules list, web being as project says. */
@@ -144,7 +141,7 @@ it.each([
     await opened(caller, { module_view: false });
     expect(text()).toContain("disabled_project.empty_state.module.title");
     expect(held.modules.asked()).toEqual([]);
-    const manage = button("disabled_project.empty_state.module.primary_button.text");
+    const manage = find("button", "disabled_project.empty_state.module.primary_button.text");
     expect(manage?.disabled).toBe(!may);
     await act(async () => manage?.click());
     expect(text().includes("the features")).toBe(may);
@@ -170,7 +167,7 @@ it("says why nerve could not list them, waiting no more, and lists them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(loading()).toBeUndefined();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.modules.asked()).toEqual([`modules of ${web.id}`, `modules of ${web.id}`]);
   await held.modules.answer("modules", [moduleRowOf(moduleOf(web, "Auth"))]);
@@ -193,7 +190,7 @@ it.each([
     await settle();
     expect(text()).toContain("project_empty_state.modules.title");
     expect(text()).not.toContain("the modules of");
-    const first = button("project_empty_state.modules.cta_primary");
+    const first = find("button", "project_empty_state.modules.cta_primary");
     expect(first?.disabled).toBe(!may);
     await act(async () => first?.click());
     expect(held.toggle.mock.calls).toEqual(may ? [[true]] : []);
@@ -239,15 +236,15 @@ it("shows the filters applied to the list above it, the list's own, which clear 
   const { web } = await opened(its.guest);
   await held.modules.answer("modules", [moduleRowOf(moduleOf(web, "Auth"))]);
   await settle();
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
   await act(async () => held.filters.updateFilters(web.id, "default", { status: ["planned"] }));
   expect(text()).toContain("project_modules.status.planned");
   expect(text()).toContain(`the modules of ${web.id}`);
   // the archive's filters are its own: not the list's
   await act(async () => held.filters.updateFilters(web.id, "archived", { start_date: ["1_weeks;after;fromnow"] }));
   expect(text()).not.toContain("date_filter.one_week_from_now");
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(held.filters.getFilters(web.id, "default")).toEqual({});
   expect(held.filters.getFilters(web.id, "archived")).toEqual({ start_date: ["1_weeks;after;fromnow"] });
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
 });

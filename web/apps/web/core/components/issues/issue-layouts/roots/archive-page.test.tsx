@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { button, click, find } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { MemoryRouter } from "react-router";
@@ -22,16 +23,6 @@ vi.mock("react-router", async (original) => ({
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const archived = { ...issueOf("old"), created_by_id: "u-alice", archived_at: "2026-10-30T00:00:00Z" };
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
-const button = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (b) => b.getAttribute("aria-label") === name || b.textContent?.trim() === name
-  );
-const click = (name: string) =>
-  act(async () => {
-    const found = button(name);
-    expect(found, name).toBeDefined();
-    found!.click();
-  });
 beforeEach(async () => {
   localStorage.clear();
   tab = await issueSelectionTab();
@@ -62,7 +53,7 @@ it("does not mount the guest toolbar, list or filter directories", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
   tab.nerve.calls.length = 0;
   await mount();
-  expect(button("common.display")).toBeUndefined();
+  expect(find("button", "common.display")).toBeUndefined();
   expect(tab.nerve.calls).toEqual([]);
   expect(document.querySelector('[id^="issue_"]')).toBeNull();
 });
@@ -94,8 +85,8 @@ it("restores local archive filters and renders properties read-only without a pr
   await act(async () => priority.click());
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   expect(document.querySelector('[aria-label="Add work item"]')).toBeNull();
-  await click("common.display");
-  await click("common.state");
+  await click(find("button", "common.display"));
+  await click(find("button", "common.state"));
   expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
@@ -104,7 +95,7 @@ it("says of an empty archive what comes into it, and offers no new work item", a
   await act(async () => until(() => lists().length === 1, "archive list"));
   await act(async () => lists()[0]!.answer(json(200, issuePageOf([]))));
   expect(document.body.textContent).toContain("workspace_empty_state.archive_work_items.title");
-  expect(button("workspace_empty_state.archive_work_items.cta_primary")).toBeDefined();
+  expect(find("button", "workspace_empty_state.archive_work_items.cta_primary")).toBeDefined();
   expect(document.body.textContent).not.toContain("project_empty_state");
 });
 it("a row shows its properties in their order", async () => {
@@ -135,8 +126,8 @@ it("shows a first-read refusal and retries only the archive GET", async () => {
   await mount();
   await act(async () => until(() => lists().length === 1, "archive list"));
   await act(async () => lists()[0]!.answer(problem(503, "unavailable")));
-  expect(button("common.retry")).toBeDefined();
-  await click("common.retry");
+  expect(find("button", "common.retry")).toBeDefined();
+  await click(find("button", "common.retry"));
   await act(async () => until(() => lists().length === 2, "archive retry"));
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
   expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
@@ -145,7 +136,7 @@ it("shows a first-read refusal and retries only the archive GET", async () => {
 });
 
 async function startRestore(doubleClick = false) {
-  await click(`common.options: ${archived.name}`);
+  await click(find("button", `common.options: ${archived.name}`));
   const restore = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === "common.actions.restore"
   );
@@ -185,7 +176,7 @@ it.each([false, true])(
   "reports one confirmed last-row delete, including explicit retry after refusal=%s",
   async (refuseFirst) => {
     await loaded();
-    await click(`common.options: ${archived.name}`);
+    await click(find("button", `common.options: ${archived.name}`));
     const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (item) => item.textContent === "common.actions.delete"
     );
@@ -220,13 +211,13 @@ it.each([false, true])(
 );
 it("keeps a locally selected order after its read fails, reports once and retries only GET", async () => {
   await loaded();
-  await click("common.display");
-  await click("common.order_by.last_created");
+  await click(find("button", "common.display"));
+  await click(find("button", "common.order_by.last_created"));
   await act(async () => until(() => lists().length === 2, "changed archive query"));
   await act(async () => lists()[1]!.answer(problem(503, "unavailable")));
-  expect(button("common.order_by.last_created")?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("common.order_by.last_created").getAttribute("aria-pressed")).toBe("true");
   expect(toasts.filter((t) => t.type === "error")).toHaveLength(1);
-  await click("common.retry");
+  await click(find("button", "common.retry"));
   await act(async () => until(() => lists().length === 3, "archive GET retry"));
   await act(async () => lists()[2]!.answer(json(200, issuePageOf([archived]))));
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
@@ -250,11 +241,11 @@ it("retains an archive continuation and retries only its refused next page", asy
   await act(async () => until(() => lists().length === 1, "archive first page"));
   expect(lists()[0]!.query.group_by).toBeUndefined();
   await act(async () => lists()[0]!.answer(json(200, { ...issuePageOf([archived], "archive-next"), total: 2 })));
-  await click("common.load_more ↓");
+  await click(find("button", "common.load_more ↓"));
   await act(async () => until(() => lists().length === 2, "archive next page"));
   await act(async () => lists()[1]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
-  await click("common.retry");
+  await click(find("button", "common.retry"));
   await act(async () => until(() => lists().length === 3, "archive next retry"));
   await act(async () =>
     lists()[2]!.answer(json(200, { ...issuePageOf([{ ...archived, id: "next", sort_order: 2000 }]), total: 2 }))

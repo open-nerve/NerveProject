@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, WebhookDelivery } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
 import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -124,7 +124,6 @@ async function render(path = `/acme/settings/webhooks/${hook.id}/deliveries`) {
   await draw(<RouterProvider router={made} />);
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const reads = () => nerve.calls.filter((call) => call.path === `/api/v0/webhooks/${hook.id}`);
 const logReads = () => nerve.calls.filter((call) => call.path === LOG);
 /** nerve answers the k-th request of those requests gives with response. */
@@ -139,11 +138,6 @@ async function shown(page: { data: WebhookDelivery[]; next_cursor: string | null
   await answer(reads, json(200, webhook));
   await answer(logReads, json(200, page));
 }
-const button = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name);
-const press = async (control: HTMLElement) => {
-  await act(async () => control.click());
-  await settle();
-};
 const toggles = () => [...host.querySelectorAll<HTMLButtonElement>("li > button[aria-expanded]")];
 /** What each row says before it is opened: when, the event, the attempt, how it ended, how long it took. */
 const rows = () => toggles().map((toggle) => [...toggle.querySelectorAll("span")].map((span) => span.textContent));
@@ -173,11 +167,11 @@ it("lists the first page, the newest first, and the older records after it; once
     [at(2), `${D}.ping`, `${D}.attempt 2`, "200", `${D}.duration 12`],
     [at(1), "issue.updated", `${D}.attempt 1`, "200", `${D}.duration 11`],
   ]);
-  await press(button(`${D}.older`)!);
+  await press(`${D}.older`);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }]);
   await answer(logReads, json(200, { data: [deliveryOf(0)], next_cursor: null }), 1);
   expect(rows().map((row) => row[2])).toEqual([`${D}.attempt 2`, `${D}.attempt 1`, `${D}.attempt 0`]);
-  expect(button(`${D}.older`)).toBeUndefined();
+  expect(find("button", `${D}.older`)).toBeUndefined();
 });
 
 it.each([
@@ -191,7 +185,7 @@ it.each([
 
 it("never reads a page twice: pressed again while a page is out, it asks once that is in, with the cursor it brought", async () => {
   await shown({ data: [deliveryOf(3)], next_cursor: "c-1" });
-  const older = button(`${D}.older`)!;
+  const older = button(`${D}.older`);
   await act(async () => {
     older.click();
     older.click();
@@ -201,7 +195,7 @@ it("never reads a page twice: pressed again while a page is out, it asks once th
   await answer(logReads, json(200, { data: [deliveryOf(2)], next_cursor: "c-2" }), 1);
   await answer(logReads, json(200, { data: [deliveryOf(1)], next_cursor: null }), 2);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }, { cursor: "c-2" }]);
-  expect([rows().length, button(`${D}.older`)]).toEqual([3, undefined]);
+  expect([rows().length, find("button", `${D}.older`)]).toEqual([3, undefined]);
 });
 
 it.each([
@@ -232,13 +226,13 @@ it("opens a row by its button to the request and the answer: URL, five headers, 
   const [toggle] = toggles();
   const region = () => document.getElementById(toggle!.getAttribute("aria-controls")!)!;
   expect([toggle!.type, toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["button", "false", true]);
-  await press(toggle!);
+  await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["true", false]);
   const headers = deliveryOf(1).request_headers;
   for (const text of [hook.url, ...Object.entries(headers).flat(), body, `${D}.truncated`, "<i>fine</i>"])
     expect(region().textContent).toContain(text);
   expect(region().querySelector("b, i")).toBeNull();
-  await press(toggle!);
+  await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["false", true]);
 });
 
@@ -252,17 +246,17 @@ it.each([
     next_cursor: null,
   });
   expect(rows()[0]?.[3]).toBe(text);
-  await press(toggles()[0]!);
+  await press(toggles()[0]);
   expect(host.textContent).toContain(`${D}.no_response`);
 });
 
 it("reads the first page again on Refresh; why nerve could not read the log, with a retry", async () => {
   await shown({ data: [deliveryOf(1)], next_cursor: "c-1" });
-  await press(button(`${D}.refresh`)!);
+  await press(`${D}.refresh`);
   await answer(logReads, problem(503, "server_busy"), 1);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
   expect(logReads().map((call) => call.query)).toEqual([{}, {}]);
-  await press(button("common.retry")!);
+  await press("common.retry");
   await answer(logReads, json(200, { data: [deliveryOf(2), deliveryOf(1)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), rows().length]).toEqual([null, 2]);
 });

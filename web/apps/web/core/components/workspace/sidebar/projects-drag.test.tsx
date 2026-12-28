@@ -3,7 +3,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { dragBy, gripIn } from "@/lib/fake-drag";
 import { ExtendedProjectSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
@@ -107,15 +107,10 @@ it("makes the last project of them all, dropped under the sidebar's tenth, the e
 
 it("puts a project dropped under the last one the extended sidebar's search finds right after it", async () => {
   const search = host.querySelector<HTMLInputElement>('input[placeholder="search"]')!;
-  const find = (query: string) =>
-    act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, query);
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  await find("app");
+  await type(search, "app");
   expect(shownIn("the extended sidebar")).toEqual([2, 5, 8]);
   await dropUnder(rowOf("the extended sidebar", 2), rowOf("the extended sidebar", 8));
-  await find("");
+  await type(search, "");
   expect(shownIn("the extended sidebar")).toEqual([1, 3, 4, 5, 6, 7, 8, 2, 9, 10, 11, 12]);
 });
 

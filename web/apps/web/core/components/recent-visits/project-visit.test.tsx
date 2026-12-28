@@ -7,7 +7,7 @@
 import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { ProjectAccess } from "@/layouts/auth-layout/use-project-fetch";
@@ -93,14 +93,12 @@ const move = (path: string | number) =>
     await (typeof path === "number" ? router.navigate(path) : router.navigate(path));
     await vi.advanceTimersByTimeAsync(1_000);
   });
-/** Waits a second of the fake time for anything more to be sent. */
-const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 
 describe("ProjectVisit, in the project's layout", () => {
   it("records a member's entry once, the project alone; a move among the project's pages records nothing more", async () => {
     await open("/acme/projects/p-web/issues");
     await act(async () => until(() => tab.nerve.calls.length === 1, "the entry's record"));
-    await later();
+    await settle(1_000);
     expect(host.textContent).toContain("the work items");
     expect(recorded(tab.nerve)).toEqual([entered(web.id)]);
 
@@ -132,7 +130,7 @@ describe("ProjectVisit, in the project's layout", () => {
     async ({ access }) => {
       decided.access[web.id] = access;
       await open("/acme/projects/p-web/issues");
-      await later();
+      await settle(1_000);
       expect(host.textContent).not.toContain("the work items");
       expect(recorded(tab.nerve)).toEqual([]);
     }
@@ -144,7 +142,7 @@ describe("ProjectVisit, in the project's layout", () => {
     const next = session();
     await render(next.app);
     await act(async () => until(() => next.nerve.calls.length === 1, "the new session's record"));
-    await later();
+    await settle(1_000);
     expect(host.textContent).toContain("the work items");
     expect([recorded(tab.nerve), recorded(next.nerve)]).toEqual([[entered(web.id)], [entered(web.id)]]);
     next.app.dispose();

@@ -7,6 +7,7 @@
 import { act } from "react";
 import { unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { button, find } from "@/lib/fake-dom";
 import { projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { acme, beta, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -48,8 +49,6 @@ const rows = () => [...page.host.querySelectorAll("section li a")].map((link) =>
 const skeleton = () => widget()?.querySelector('[role="status"]') ?? null;
 const empty = () => widget()?.querySelector("[data-empty]")?.textContent;
 const failure = () => widget()?.querySelector('[role="alert"]')?.textContent;
-const button = (name: string) =>
-  [...page.host.querySelectorAll("button")].find((candidate) => candidate.textContent === name);
 /** The filter's button, named by the widget's title and the filter it shows. */
 const filterButton = () => page.host.querySelector<HTMLButtonElement>("section h3 ~ div button");
 /** Chooses the filter of option by the filter's menu. */
@@ -121,10 +120,14 @@ describe("RecentsWidget's list", () => {
   it("says why the read failed while nothing is held, with a retry that reads again", async () => {
     await page.open();
     await page.refuse(await page.read(1));
-    expect([skeleton(), failure(), button("common.retry") !== undefined]).toEqual([null, "home.recents.failed", true]);
-    await act(async () => button("common.retry")?.click());
+    expect([skeleton(), failure(), find("button", "common.retry") !== undefined]).toEqual([
+      null,
+      "home.recents.failed",
+      true,
+    ]);
+    await act(async () => button("common.retry").click());
     await page.answer(await page.read(2), [visitedWeb]);
-    expect([failure(), button("common.retry"), rows()]).toEqual([
+    expect([failure(), find("button", "common.retry"), rows()]).toEqual([
       undefined,
       undefined,
       [`/acme/projects/${web.id}/issues`],
@@ -141,7 +144,7 @@ describe("RecentsWidget's list", () => {
     const again = await page.read(3);
     expect([again.query, rows()]).toEqual([{}, ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`]]);
     await page.refuse(again);
-    expect([rows(), failure(), button("common.retry"), skeleton()]).toEqual([
+    expect([rows(), failure(), find("button", "common.retry"), skeleton()]).toEqual([
       ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`],
       undefined,
       undefined,

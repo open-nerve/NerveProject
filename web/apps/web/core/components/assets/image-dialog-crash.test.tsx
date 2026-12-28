@@ -3,6 +3,7 @@
 import { act, useState, type ComponentType } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click, dialog, key } from "@/lib/fake-dom";
 import { CoverDraftModal } from "@/components/project/cover-draft-modal";
 import { useCoverDraft } from "@/components/project/use-cover-draft";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -76,31 +77,26 @@ beforeEach(async () => {
 afterEach(async () => {
   await tab.dispose();
 });
-const dialog = () => document.querySelector('[role="dialog"]');
 /** What stands in for the crashed content offers. */
 const offered = () => [...(dialog()?.querySelectorAll('[role="alert"] button') ?? [])].map((b) => b.textContent);
-const escape = () =>
-  act(async () =>
-    dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
-  );
 
 it.each([
   { name: "profile image", Dialog: ProfileImage, chooseUpload: async () => {} },
-  { name: "project cover", Dialog: ProjectCover, chooseUpload: () => tab.click("project_cover.upload") },
+  { name: "project cover", Dialog: ProjectCover, chooseUpload: () => click("project_cover.upload") },
 ])(
   "a $name dialog whose content crashes while its upload is out closes once that has ended",
   async ({ Dialog, chooseUpload }) => {
     await act(async () => tab.renderer.render(<Page dialog={Dialog} />));
-    await tab.click("open");
+    await click("open");
     await chooseUpload();
     await tab.select();
-    await tab.click("image_upload.upload_save");
+    await click("image_upload.upload_save");
     await act(async () => until(() => tab.puts.length === 1, "the upload"));
 
     content.crashes = true;
     await act(async () => rerender());
     expect(offered()).toEqual(["common.retry"]);
-    await escape();
+    await key("Escape", {}, dialog());
     expect(dialog()).not.toBeNull();
 
     await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
@@ -108,9 +104,9 @@ it.each([
     expect(offered()).toEqual(["common.retry", "close"]);
     // the content back, its own ways to close work too
     content.crashes = false;
-    await tab.click("common.retry");
+    await click("common.retry");
     expect(offered()).toEqual([]);
-    await escape();
+    await key("Escape", {}, dialog());
     await waitForPickerDOM(() => !dialog(), "the dialog closed");
   }
 );

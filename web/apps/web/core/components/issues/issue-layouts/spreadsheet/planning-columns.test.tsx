@@ -13,6 +13,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, ProjectPreferences } from "@nerve/api-client";
+import { pick, settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -77,17 +78,7 @@ const readsOf = (domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/A/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-async function pick(text: string) {
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (item) => item.textContent === text
-  );
-  await act(async () => {
-    option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-}
 
 /**
  * The project's table, its rows as nerve lists them; display changes the shown properties, order_by the saved order.

@@ -3,6 +3,7 @@ import { act } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import type { Asset } from "@nerve/api-client";
+import { click, key, allNamed, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -79,19 +80,12 @@ export async function commentFilesTab() {
       )
     );
   const text = () => document.querySelector<HTMLTextAreaElement>(`textarea[id^="add_comment_${tab.issue.id}"]`);
-  const fill = (value: string, input = text()!) =>
-    act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  const enter = (input = text()!) =>
-    act(async () =>
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
-    );
+  const fill = (value: string, input = text()!) => type(input, value);
+  const enter = (input = text()!) => key("Enter", {}, input);
   const posts = () => tab.nerve.to(`/api/v0/issues/${tab.issue.id}/comments`).filter((call) => call.method === "POST");
   const upload = async () => {
     await tab.select([new File(["body"], "comment.txt", { type: "text/plain" })]);
-    await tab.click("content_files.upload");
+    await click(allNamed("button", "content_files.upload")[0]);
     await act(async () => until(() => tab.puts.length === 1, "comment raw PUT"));
     await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(

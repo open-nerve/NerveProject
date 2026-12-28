@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runInAction } from "mobx";
 import React, { act } from "react";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, type } from "@/lib/fake-dom";
 import { IntakeIssueCreateRoot } from "./create-root";
 import type { IntakeIssueProperties } from "./issue-properties";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -63,15 +63,9 @@ beforeEach(async () => {
 });
 async function fill(html: string) {
   const input = host.querySelector<HTMLInputElement>("input[name=name]")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New intake");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "New intake");
   const description = host.querySelector<HTMLTextAreaElement>("textarea")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(description, html);
-    description.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(description, html);
 }
 /** Submits the form; waits till its request is out. */
 async function submit() {

@@ -126,7 +126,7 @@ async function visit(path: string) {
   );
 }
 /** Waits for the visit's read to have been judged: the intake page reached, or the detail shown. */
-const settled = () =>
+const arrived = () =>
   act(async () =>
     until(
       () =>
@@ -154,7 +154,7 @@ it.each([
   async (cell) => {
     answer = one(cell.status, "till" in cell ? cell.till : null);
     await visit("/ws/browse/A-1");
-    await settled();
+    await arrived();
     expect(where()).toBe(intakeOf(cell.tab));
     expect(router.state.historyAction).toBe("REPLACE");
     expect(lookups()).toHaveLength(1);
@@ -168,7 +168,7 @@ it("sends it while the project's intake is off, to the page that says so", async
   await given(false);
   answer = one("pending");
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("open"));
   expect(mounts.seen).toEqual([]);
 });
@@ -179,7 +179,7 @@ it.each([
 ] as const)("shows the detail of a work item $what, where it is", async ({ status }) => {
   answer = one(status);
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe("/ws/browse/A-1");
   expect(mounts.seen.toSorted()).toEqual(["body one", "header one"]);
 });
@@ -187,7 +187,7 @@ it.each([
 it("judges by the visit's own read, not by an answer an earlier visit left", async () => {
   answer = one("pending");
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("open"));
   // accepted since: SWR still holds the earlier visit's answer, in the intake, for the route
   answer = { ...one("accepted"), updated_at: "2026-10-29T00:00:00Z" };
@@ -200,14 +200,14 @@ it("judges by the visit's own read, not by an answer an earlier visit left", asy
   expect(where()).toBe("/ws/browse/A-1");
   expect(mounts.seen).toEqual([]);
   await act(async () => lookups()[1]!.answer(json(200, answer)));
-  await settled();
+  await arrived();
   expect(where()).toBe("/ws/browse/A-1");
 });
 
 it("sends a work item reached by its id, its two entries replaced", async () => {
   answer = one("declined");
   await visit("/ws/projects/A/issues/one");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("closed"));
   expect(router.state.historyAction).toBe("REPLACE");
   expect(mounts.seen).toEqual([]);

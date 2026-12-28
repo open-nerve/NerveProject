@@ -10,7 +10,6 @@
 import { act } from "react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { vi } from "vitest";
 import { draw } from "@/lib/fake-dom";
 import type { RootStore } from "@/store/root.store";
 import { NotificationPageStateProvider, useNotificationPageState } from "../page-state";
@@ -52,32 +51,6 @@ export const renderHeadPart = (part: ReactNode, submitted: () => void = () => {}
 /** The page changes its state as does says, and renders what follows. */
 export const changeHeadState = (does: (state: ReturnType<typeof useNotificationPageState>) => void) =>
   act(async () => does(headState.current));
-
-/** Time passes for the menus' transitions to end. */
-const tick = () => act(async () => vi.advanceTimersByTimeAsync(200));
-
-/**
- * The key pressed on the element, focused, as a browser gives it: keydown and keyup, and for Enter and Space the
- * element's own activation, a click, which a native button alone has and which jsdom does not make (once, unless a
- * handler prevented the key's default).
- */
-export async function press(element: HTMLElement, key: string) {
-  await act(async () => {
-    element.focus();
-    const down = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true });
-    element.dispatchEvent(down);
-    element.dispatchEvent(up);
-    if (
-      !down.defaultPrevented &&
-      !up.defaultPrevented &&
-      ["Enter", " "].includes(key) &&
-      element instanceof HTMLButtonElement
-    )
-      element.click();
-  });
-  await tick();
-}
 
 /** The menu's button: the one that says whether its menu is open, named by name. */
 export const menuButton = (host: HTMLElement, name: string) =>

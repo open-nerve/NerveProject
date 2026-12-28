@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  changeHeadState,
-  headState,
-  menuButton,
-  menuItem,
-  menuItems,
-  press,
-  renderHeadPart,
-} from "./fake-header-menus";
+import { changeHeadState, headState, menuButton, menuItem, menuItems, renderHeadPart } from "./fake-header-menus";
 import { NotificationTypeFilterMenu } from "./type-filter-menu";
-import { host } from "@/lib/fake-dom";
+import { host, strike } from "@/lib/fake-dom";
 
 // The type filter of the notifications page's all tab (P4 spec 2.6, R10, R16, re-93 I3): a menu (PopoverMenu) whose
 // button is an icon and its name for a screen reader, with no button inside it (W7); its items each a button that says
@@ -27,7 +19,7 @@ beforeEach(() => {
 });
 
 const render = () => renderHeadPart(<NotificationTypeFilterMenu />, submitted);
-const button = () => menuButton(host, "notification.options.filters");
+const trigger = () => menuButton(host, "notification.options.filters");
 const ASSIGNED = "notification.filter.assigned";
 const CREATED = "notification.filter.created";
 const SUBSCRIBED = "notification.filter.subscribed";
@@ -35,11 +27,11 @@ const SUBSCRIBED = "notification.filter.subscribed";
 describe("NotificationTypeFilterMenu", () => {
   it("is a button named for a screen reader, with no button in it, opening to a pressed-or-not item for each sender", async () => {
     await render();
-    expect(button()?.querySelector(".sr-only")?.textContent).toBe("notification.options.filters");
-    expect(button()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(trigger()?.querySelector(".sr-only")?.textContent).toBe("notification.options.filters");
+    expect(trigger()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     expect(host.querySelector("button button")).toBeNull();
-    await press(button()!, "Enter");
-    expect(button()?.getAttribute("aria-expanded")).toBe("true");
+    await strike(trigger()!, "Enter");
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("true");
     expect(menuItems(host).map(({ label, pressed }) => [label, pressed])).toEqual([
       [ASSIGNED, "false"],
       [CREATED, "false"],
@@ -50,7 +42,7 @@ describe("NotificationTypeFilterMenu", () => {
 
   it("has items Tab reaches, each a plain button: no menu role, whose arrow keys it lacks", async () => {
     await render();
-    await press(button()!, "Enter");
+    await strike(trigger()!, "Enter");
     for (const { item } of menuItems(host)) {
       expect(item.type).toBe("button");
       expect(item.tabIndex).toBe(0);
@@ -63,13 +55,13 @@ describe("NotificationTypeFilterMenu", () => {
     ["Space", " "],
   ])("toggles a sender once by %s, submitting no form", async (_, key) => {
     await render();
-    await press(button()!, " ");
-    await press(menuItem(host, CREATED)!, key);
+    await strike(trigger()!, " ");
+    await strike(menuItem(host, CREATED)!, key);
     expect(headState.current.filters.types).toEqual(["created"]);
     expect(menuItem(host, CREATED)?.getAttribute("aria-pressed")).toBe("true");
-    await press(menuItem(host, ASSIGNED)!, key);
+    await strike(menuItem(host, ASSIGNED)!, key);
     expect(headState.current.filters.types).toEqual(["created", "assigned"]);
-    await press(menuItem(host, CREATED)!, key);
+    await strike(menuItem(host, CREATED)!, key);
     expect(headState.current.filters.types).toEqual(["assigned"]);
     expect(menuItem(host, CREATED)?.getAttribute("aria-pressed")).toBe("false");
     expect(submitted).not.toHaveBeenCalled();
@@ -77,22 +69,22 @@ describe("NotificationTypeFilterMenu", () => {
 
   it("closes on Escape, giving the focus back to its button", async () => {
     await render();
-    await press(button()!, "Enter");
-    await press(menuItem(host, SUBSCRIBED)!, "Escape");
-    expect(button()?.getAttribute("aria-expanded")).toBe("false");
+    await strike(trigger()!, "Enter");
+    await strike(menuItem(host, SUBSCRIBED)!, "Escape");
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("false");
     expect(menuItems(host)).toEqual([]);
-    expect(document.activeElement).toBe(button());
+    expect(document.activeElement).toBe(trigger());
   });
 
   it("is not there in the mentions tab, and the all tab's choice is still there back in the all tab", async () => {
     await render();
-    await press(button()!, "Enter");
-    await press(menuItem(host, ASSIGNED)!, "Enter");
+    await strike(trigger()!, "Enter");
+    await strike(menuItem(host, ASSIGNED)!, "Enter");
     await changeHeadState((state) => state.setTab("mentions"));
-    expect(button()).toBeUndefined();
+    expect(trigger()).toBeUndefined();
     expect(menuItems(host)).toEqual([]);
     await changeHeadState((state) => state.setTab("all"));
-    await press(button()!, "Enter");
+    await strike(trigger()!, "Enter");
     expect(menuItem(host, ASSIGNED)?.getAttribute("aria-pressed")).toBe("true");
   });
 });

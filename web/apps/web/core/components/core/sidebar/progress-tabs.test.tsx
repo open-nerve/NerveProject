@@ -4,6 +4,7 @@ import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Progress } from "@nerve/api-client";
+import { click } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { labelOf, projectOf } from "@/store/project/fake-projects";
 import { ProgressTabs } from "./progress-tabs";
@@ -88,7 +89,7 @@ const panel = () => {
 };
 /** The rows of the open tab, each as it reads: its name, then its share. */
 const rows = () => [...(panel()?.querySelectorAll("li") ?? [])].map((row) => row.textContent);
-const choose = async (name: string) => act(async () => tab(name)?.click());
+const choose = (name: string) => click(tab(name));
 
 const shown = (props: Partial<ComponentProps<typeof ProgressTabs>> = {}) =>
   act(async () => root.render(<ProgressTabs progress={progress} projectId={web.id} storageKey={KEY} {...props} />));

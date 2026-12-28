@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
@@ -158,11 +158,8 @@ beforeEach(() => {
   Object.assign(held, { archivedProject: false, switcher: undefined, sidebars: [], edit: undefined });
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 /**
  * The caller of a role in acme and in web, at the page of web's cycle of name: the cycles listed are web's Alpha and
@@ -237,7 +234,7 @@ it("says a cycle nerve does not find does not exist, with the way back to the li
   await settle();
   expect(text()).toContain("project_cycles.not_found.title");
   expect(sidebar()).toBeUndefined();
-  await act(async () => button("project_cycles.not_found.action")?.click());
+  await act(async () => button("project_cycles.not_found.action").click());
   expect(text()).toContain("the list");
 });
 
@@ -253,7 +250,7 @@ it.each([
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(says);
   expect(sidebar()).toBeUndefined();
   const before = held.cycles.asked().length;
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.cycles.asked().slice(before)).toEqual([`${what} of ${what === "list" ? cycle.project_id : cycle.id}`]);
   await held.cycles.answer(what, what === "cycle" ? cycle : {});
@@ -319,11 +316,11 @@ it("shows in its body the banner of the cycle's transfer, which says itself whet
 it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBeUndefined();
   expect(localStorage.getItem("cycle_sidebar_collapsed")).toBe("true");
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(sidebar()).toBeUndefined();
 });

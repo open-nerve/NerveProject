@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { heldChange, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
-import { draw, get, key, names, pressButton, settle, takeDown } from "@/lib/fake-dom";
+import { draw, get, key, names, press, settle, takeDown } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -62,19 +62,19 @@ const answer = async (response: Response) => {
 };
 
 it.each([
-  { archive: true, press: "archive", path: "archive", busy: "common.archiving", said: "project_dialogs.archive" },
+  { archive: true, choice: "archive", path: "archive", busy: "common.archiving", said: "project_dialogs.archive" },
   {
     archive: false,
-    press: "restore",
+    choice: "restore",
     path: "unarchive",
     busy: "project_dialogs.restore.restoring",
     said: "project_dialogs.restore",
   },
 ])(
   "has nerve $path the project, says so and gives way to the projects",
-  async ({ archive, press, path, busy, said }) => {
+  async ({ archive, choice, path, busy, said }) => {
     await open(archive);
-    await pressButton(press);
+    await press(choice);
     expect(nerve.calls).toMatchObject([{ method: "POST", path: `/api/v0/projects/${web.id}/${path}` }]);
     expect([onClose.mock.calls.length, address(), toasts]).toEqual([0, "/acme/settings/projects/web", []]);
     await answer(json(200, { ...web, archived_at: archive ? archived_at : null }));
@@ -90,7 +90,7 @@ it.each([
 
 it("is busy, and cannot be dismissed, until nerve has answered", async () => {
   await open(true);
-  await pressButton("archive");
+  await press("archive");
   expect(names("button")).toEqual(["cancel", "common.archiving"]);
   expect((get("button", "cancel") as HTMLButtonElement).disabled).toBe(true);
   expect((get("button", "common.archiving") as HTMLButtonElement).disabled).toBe(true);
@@ -104,7 +104,7 @@ it("is busy, and cannot be dismissed, until nerve has answered", async () => {
 
 it("shows nerve's reason when it refuses, and stays", async () => {
   await open(true);
-  await pressButton("archive");
+  await press("archive");
   await answer(problem(403, "forbidden"));
   expect([onClose.mock.calls, address()]).toEqual([[], "/acme/settings/projects/web"]);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
@@ -117,7 +117,7 @@ it.each([
   "neither moves nor speaks when the archiving $settles after another tab moved this one to another account",
   async ({ response }) => {
     await open(true);
-    await pressButton("archive");
+    await press("archive");
     await act(async () => switchAccount());
     await answer(response());
     expect([onClose.mock.calls, address(), toasts]).toEqual([[], "/acme/settings/projects/web", []]);

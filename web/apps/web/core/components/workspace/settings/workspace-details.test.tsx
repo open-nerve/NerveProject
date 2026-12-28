@@ -7,7 +7,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, pick, shown } from "@/lib/fake-controls";
+import { emptyShown, chooseIn, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -60,7 +60,7 @@ async function update(edit: (form: { name: string; size?: string; zone?: string 
   const form: { name: string; size?: string; zone?: string } = { name: acme.name };
   edit(form);
   name.onChange({ target: { value: form.name } });
-  if (form.size) pick(size, form.size);
+  if (form.size) chooseIn(size, form.size);
   if (form.zone) zone.onChange(form.zone);
   button.onClick({ preventDefault: () => {} });
   await pageSettled();

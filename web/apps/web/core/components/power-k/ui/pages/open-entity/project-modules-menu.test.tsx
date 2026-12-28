@@ -5,7 +5,7 @@ import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { refusal } from "@/lib/fake-refusal";
@@ -56,7 +56,6 @@ afterEach(async () => {
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const options = () => [...host.querySelectorAll('[role="option"]')];
 
 /** The read of the project's modules its wrapper makes on its pages (use-project-fetch.ts), by its key. */

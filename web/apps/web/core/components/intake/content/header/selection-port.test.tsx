@@ -6,20 +6,18 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { click, find, host, root, settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { detailOf, intakeIssueOf, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import {
   answer,
-  buttonSaying,
   callTo,
   chooseFromMenu,
   detailRegion,
-  dialogNamed,
   opened,
   page,
   selected,
-  settled,
   useIntakePageFixture,
 } from "../../fake-intake-page";
 import { IntakePageStateProvider } from "../../page-state";
@@ -105,10 +103,10 @@ const Detail = observer(function Detail({ port, headers }: { port: IntakeSelecti
 });
 
 /** Draws tree at the intake page's address, in the session's stores, i-x held pending; rejects if it throws. */
-async function draw(tree: ReactNode) {
+async function drawPort(tree: ReactNode) {
   await act(async () => page.tab.app.issue.issues.acceptRead(detailOf("x"), page.tab.app.issue.captureRead()));
   await act(async () =>
-    page.root.render(
+    root.render(
       <StoreContext.Provider value={page.tab.app}>
         <MemoryRouter initialEntries={["/acme/projects/p-web/intake?currentTab=open&inboxIssueId=i-x"]}>
           {tree}
@@ -135,7 +133,7 @@ async function confirm(intake: IssueIntake) {
 
 describe("the selection's port (R18)", () => {
   it("is all the action model reads of the selection: with no intake page's state around it, it offers its actions", async () => {
-    await expect(draw(<Detail port={portOf()} headers={false} />)).resolves.toBeUndefined();
+    await expect(drawPort(<Detail port={portOf()} headers={false} />)).resolves.toBeUndefined();
     expect(model?.offered).toEqual(["accept", "decline", "snooze", "duplicate", "copy", "delete"]);
   });
 
@@ -162,7 +160,7 @@ describe("the selection's port (R18)", () => {
     // the page's state and list around it: the row after i-x in the list the page shows is i-y
     await act(async () => void (await loadList(page.tab.nerve, page.tab.store, "p-web", open, pageOf([x, y]))));
     const port = portOf();
-    await draw(
+    await drawPort(
       <IntakePageStateProvider>
         <Detail port={port} headers={false} />
       </IntakePageStateProvider>
@@ -173,7 +171,7 @@ describe("the selection's port (R18)", () => {
   });
 
   it("gives the headers the navigation they draw: the wide header the wide screen's, the narrow header the narrow's", async () => {
-    await draw(
+    await drawPort(
       <IntakePageStateProvider>
         <Detail
           port={portOf((screen) => (
@@ -183,13 +181,13 @@ describe("the selection's port (R18)", () => {
         />
       </IntakePageStateProvider>
     );
-    const drawn = [...page.host.querySelectorAll<HTMLElement>("[data-navigation]")];
+    const drawn = [...host.querySelectorAll<HTMLElement>("[data-navigation]")];
     const seenAt = (width: number) =>
       drawn.filter((element) => isSeen(element, { width })).map((element) => element.dataset.navigation);
     expect([seenAt(1280), seenAt(800)]).toEqual([["wide"], ["narrow"]]);
     // none of the page's own: its list and its steps are the page's to give
-    expect(page.host.querySelector('button[aria-label="intake_issue.a11y.previous"]')).toBeNull();
-    expect(page.host.querySelector('button[aria-label="intake_issue.a11y.list_toggle"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="intake_issue.a11y.previous"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="intake_issue.a11y.list_toggle"]')).toBeNull();
   });
 
   it("is, the intake page's, the page's navigation as before: the steps in both headers, the narrow one's list toggle", async () => {
@@ -204,13 +202,13 @@ describe("the selection's port (R18)", () => {
     expect([isSeen(toggle!, { width: 1280 }), isSeen(toggle!, { width: 800 })]).toEqual([false, true]);
     // the list beside the detail, shown; the toggle hides it on a narrow screen, and says so
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
-    expect(page.host.querySelector('[class~="-translate-x-full"]')).toBeNull();
+    expect(host.querySelector('[class~="-translate-x-full"]')).toBeNull();
     await act(async () => toggle!.click());
     expect(named("intake_issue.a11y.list_toggle")[0]?.getAttribute("aria-expanded")).toBe("false");
-    expect(page.host.querySelector('[class~="-translate-x-full"]')).not.toBeNull();
+    expect(host.querySelector('[class~="-translate-x-full"]')).not.toBeNull();
     // a step selects the next row of the page's list
     await act(async () => named("intake_issue.a11y.next")[0]!.click());
-    await settled();
+    await settle();
     expect(selected()).toBe("i-y");
   });
 
@@ -220,10 +218,10 @@ describe("the selection's port (R18)", () => {
     const toggle = detailRegion()!.querySelector<HTMLButtonElement>('[aria-label="intake_issue.a11y.list_toggle"]');
     await act(async () => toggle!.click());
     await chooseFromMenu("narrow", "intake_issue.actions.decline");
-    await act(async () => buttonSaying("decline", dialogNamed("intake_issue.modals.decline.title"))!.click());
-    await settled();
+    await click("decline", find("dialog", "intake_issue.modals.decline.title"));
+    await settle();
     await confirm(intakeOf("declined"));
-    await settled();
+    await settle();
     expect(selected()).toBe("i-y");
     // the page's landing: the list hidden, the detail region the port gave it, around the work item selected
     expect(document.activeElement).toBe(detailRegion());

@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, pick, shown, submitModalForm } from "@/lib/fake-controls";
+import { emptyShown, chooseIn, shown, submitModalForm } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { SendWorkspaceInvitationModal } from "./invite-modal";
@@ -31,7 +31,7 @@ async function invite(email: string, role: string) {
   const [roles] = shown.selects;
   if (!address || !roles) throw new Error("the form showed no row");
   address.onChange({ target: { value: email } });
-  pick(roles, role);
+  chooseIn(roles, role);
   await submitModalForm();
 }
 
@@ -52,19 +52,19 @@ describe("SendWorkspaceInvitationModal", () => {
       );
     // the one row's address as it was rendered last
     const address = () => shown.inputs.at(-1) as { value?: string; onChange: (event: object) => void };
-    const type = (text: string) => act(async () => address().onChange({ target: { value: text } }));
+    const enter = (text: string) => act(async () => address().onChange({ target: { value: text } }));
     const cancel = () =>
       act(async () =>
         shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
       );
     await show(true);
-    await type("d");
+    await enter("d");
     await cancel();
     expect(page.onClose).toHaveBeenCalledTimes(1);
     await show(false);
     await act(async () => vi.advanceTimersByTimeAsync(100));
     await show(true);
-    await type("dave@example.com");
+    await enter("dave@example.com");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(address().value).toBe("dave@example.com");
     await cancel();

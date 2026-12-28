@@ -4,7 +4,7 @@ import { act } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, click, draw, allNamed, names, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
@@ -14,6 +14,8 @@ import { IssueListRetry, useIssueListRefresh } from "@/hooks/use-issue-list-refr
 import { HeaderFilters } from "../../filters";
 import { ProjectIssuesMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/mobile-header";
 
+/** The property that the rows show or not; the list is grouped and ordered by it further down. */
+const priority = () => allNamed("button", "common.priority")[0]!;
 const fixture = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
@@ -37,12 +39,7 @@ const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
     </>
   );
 });
-const button = (name: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>("button")].find(
-    (item) => item.getAttribute("aria-label") === name || item.textContent === name
-  )!;
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-const click = (name: string) => act(async () => button(name).click());
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -83,10 +80,10 @@ it("waits for confirmed property values and serializes two changes without losin
     "common.sort.created_on",
     "common.sort.updated_on",
   ])
-    expect(button(name), name).toBeDefined();
-  await click("common.priority");
+    expect(names("button")).toContain(name);
+  await click(priority());
   await act(async () => until(() => patches().length === 1, "priority patch"));
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("true");
+  expect(priority().getAttribute("aria-pressed")).toBe("true");
   await click("common.state");
   expect(patches()).toHaveLength(1);
   const confirmed = { ...initial.display_properties, priority: false, labels: false };
@@ -95,7 +92,7 @@ it("waits for confirmed property values and serializes two changes without losin
     await until(() => patches().length === 2, "queued state patch");
   });
   expect(patches()[1].body).toEqual({ display_properties: { ...confirmed, state: false } });
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("false");
+  expect(priority().getAttribute("aria-pressed")).toBe("false");
   expect(button("common.state").getAttribute("aria-pressed")).toBe("true");
   await act(async () =>
     patches()[1].answer(json(200, preferencesOf({ ...initial, display_properties: { ...confirmed, state: false } })))
@@ -112,7 +109,7 @@ it("keeps other fields, null grouping, false and nested calendar settings when i
   expect(button("issue.layouts.title.list").getAttribute("aria-pressed")).toBe("true");
   expect(button("issue.layouts.title.spreadsheet").getAttribute("aria-pressed")).toBe("false");
   await click("common.display");
-  await click("common.priority");
+  await click(priority());
   await act(async () => until(() => patches().length === 2, "independent property patch"));
   await act(async () =>
     patches()[1].answer(
@@ -152,10 +149,10 @@ it("the attachments control saves the whole property set and a reloaded preferen
 
 it("keeps the confirmed controls and shows one refusal when the save is rejected", async () => {
   await click("common.display");
-  await click("common.priority");
+  await click(priority());
   await act(async () => until(() => patches().length === 1, "rejected property patch"));
   await act(async () => patches()[0].answer(problem(403, "forbidden")));
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("true");
+  expect(priority().getAttribute("aria-pressed")).toBe("true");
   expect(fixture.toast).toHaveBeenCalledTimes(1);
   expect(tab.nerve.calls.filter((call) => call.method === "GET" && call.path.endsWith("/issues"))).toHaveLength(1);
 });
@@ -195,7 +192,7 @@ it.each(["layout", "property", "display"] as const)(
       await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')!.click());
     } else {
       await click("common.display");
-      await click(control === "property" ? "common.priority" : "issue.display.extra.show_sub_issues");
+      await click(control === "property" ? priority() : "issue.display.extra.show_sub_issues");
     }
     await act(async () => until(() => patches().length === 1, "mobile preference patch"));
     await act(async () => patches()[0].answer(problem(403, "forbidden")));

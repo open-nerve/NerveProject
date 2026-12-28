@@ -11,8 +11,9 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
-import { M1, buttonOf, layouts, modulePreferencesOf, planningPageTab, type Layout } from "./fake-planning-page";
+import { M1, layouts, modulePreferencesOf, planningPageTab, type Layout } from "./fake-planning-page";
 import { isAnyDragged } from "@/lib/fake-drag";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
@@ -103,7 +104,7 @@ it("shows a guest the module's work items without a write", async () => {
 it("offers a member a new work item of the module when it has none", async () => {
   await shown({}, "list", false);
   expect(text()).toContain("project_empty_state.module_work_items.title");
-  const create = buttonOf(CREATE);
+  const create = find("button", CREATE);
   expect(create?.disabled).toBe(false);
   await act(async () => create?.click());
   expect(page.app.commandPalette.isCreateIssueModalOpen).toBe(true);
@@ -113,7 +114,7 @@ it("offers a member a new work item of the module when it has none", async () =>
 it("offers a guest no new work item when the module has none", async () => {
   await shown({ role: 5 }, "list", false);
   expect(text()).toContain("project_empty_state.module_work_items.title");
-  expect(buttonOf(CREATE)).toBeUndefined();
+  expect(find("button", CREATE)).toBeUndefined();
 });
 
 it.each([
@@ -122,8 +123,8 @@ it.each([
 ])("offers $who the clearing of the page's filters once they leave no work item", async ({ role }) => {
   await shown({ role }, "list", false, { priority: ["high"] });
   expect(text()).toContain("common_empty_state.search.title");
-  expect(buttonOf(CREATE)).toBeUndefined();
-  await act(async () => buttonOf(CLEAR)?.click());
+  expect(find("button", CREATE)).toBeUndefined();
+  await act(async () => button(CLEAR).click());
   await until(() => page.preferences().length === 2, "the change of the page's filters");
   expect(page.preferences()[1]).toMatchObject({ method: "PATCH", body: { filters: {} } });
 });
@@ -134,7 +135,7 @@ it.each([{ filters: {} }, { filters: { priority: ["high"] } }])(
     await shown({ module: archived }, "list", false, filters);
     expect(text()).toContain(ARCHIVED_EMPTY);
     expect(text()).not.toContain("project_empty_state.module_work_items.title");
-    expect(buttonOf(CREATE)).toBeUndefined();
-    expect(buttonOf(CLEAR)).toBeUndefined();
+    expect(find("button", CREATE)).toBeUndefined();
+    expect(find("button", CLEAR)).toBeUndefined();
   }
 );

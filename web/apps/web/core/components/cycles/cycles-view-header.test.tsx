@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, find, host, key, settle, type } from "@/lib/fake-dom";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
 import { CycleAppliedFiltersList } from "./applied-filters/root";
 import { CyclesViewHeader } from "./cycles-view-header";
@@ -22,20 +22,7 @@ beforeEach(() => {
 });
 
 const render = (node: ReactNode) => draw(node);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const field = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
-/** Types text into input, as a person does. */
-async function type(input: HTMLInputElement | null, text: string) {
-  await act(async () => {
-    if (!input) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-const press = (input: HTMLInputElement | null, key: string) =>
-  act(async () => input?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
 /** The titles of the filters' menu, in its order. */
 const titles = () =>
   [...host.querySelectorAll("button[aria-expanded]")].slice(1).map((one) => one.getAttribute("aria-label"));
@@ -44,31 +31,31 @@ const option = (title: string) =>
 
 it("searches the project's list as typed; Escape clears the search, then closes it", async () => {
   await render(<CyclesViewHeader projectId="p-web" list="default" />);
-  await act(async () => button("common.search.label")?.click());
+  await act(async () => button("common.search.label").click());
   await type(field("common.search.label"), "Sprint");
   expect(held.filters.getSearchQuery("p-web", "default")).toBe("Sprint");
   expect(held.filters.getSearchQuery("p-web", "archived")).toBe("");
   expect(held.filters.getSearchQuery("p-ops", "default")).toBe("");
-  await press(field("common.search.label"), "Escape");
+  await key("Escape", {}, field("common.search.label"));
   expect(held.filters.getSearchQuery("p-web", "default")).toBe("");
   expect(field("common.search.label")).not.toBeNull();
-  await press(field("common.search.label"), "Escape");
+  await key("Escape", {}, field("common.search.label"));
   expect(field("common.search.label")).toBeNull();
-  expect(button("common.search.label")).not.toBeUndefined();
+  expect(find("button", "common.search.label")).not.toBeUndefined();
 });
 
 it("keeps the search open on the project's search kept from before", async () => {
   held.filters.updateSearchQuery("p-web", "archived", "S0");
   await render(<CyclesViewHeader projectId="p-web" list="archived" />);
   expect(field("common.search.label")?.value).toBe("S0");
-  await act(async () => button("common.search.clear")?.click());
+  await act(async () => button("common.search.clear").click());
   expect(held.filters.getSearchQuery("p-web", "archived")).toBe("");
   expect(field("common.search.label")).toBeNull();
 });
 
 it("filters the project's list by nerve's status and its days, each option on and off, under translated titles", async () => {
   await render(<CyclesViewHeader projectId="p-web" list="default" />);
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
   expect(titles()).toEqual(["project_cycles.filters.status", "start_date", "end_date"]);
   // the menu opens on its button, not on its search: Tab goes into it (FiltersDropdown)
@@ -90,7 +77,7 @@ it("filters the project's list by nerve's status and its days, each option on an
 
 it("finds the menu's options by what is typed into its search, as the page names them", async () => {
   await render(<CyclesViewHeader projectId="p-web" list="default" />);
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
   // "yet" is in the name of the status upcoming ("yet to start"), not in its value
   await type(field("common.filter_options.search"), "yet");
@@ -102,7 +89,7 @@ it("finds the menu's options by what is typed into its search, as the page names
 
 it("filters the project's archive by its days alone", async () => {
   await render(<CyclesViewHeader projectId="p-web" list="archived" />);
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
   expect(titles()).toEqual(["start_date", "end_date"]);
   await act(async () => option("date_filter.two_weeks_from_now")?.click());
@@ -122,11 +109,11 @@ it("says the filters applied, by translated names, each removable, and clears th
   expect(said).toContain("project_cycles.status.draft");
   expect(said).toContain("end_date");
   expect(said).toContain("date_filter.before_day Nov 30, 2026");
-  await act(async () => button("common.remove_item project_cycles.status.draft")?.click());
+  await act(async () => button("common.remove_item project_cycles.status.draft").click());
   expect(held.filters.getFilters("p-web", "default").status).toEqual(["current"]);
-  await act(async () => button("common.remove_item end_date")?.click());
+  await act(async () => button("common.remove_item end_date").click());
   expect(held.filters.getFilters("p-web", "default").end_date).toEqual([]);
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(held.filters.getFilters("p-web", "default")).toEqual({});
   expect(held.filters.getFilters("p-web", "archived")).toEqual({ start_date: ["1_weeks;after;fromnow"] });
   expect(host.innerHTML).toBe("");

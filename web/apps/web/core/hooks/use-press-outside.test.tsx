@@ -25,7 +25,7 @@ function Panel({ toggleId }: { toggleId: string }) {
   usePressOutside(ref, () => closed("panel"), spares);
   return <div ref={ref} />;
 }
-const press = (id: string) =>
+const pointAt = (id: string) =>
   act(async () => document.getElementById(id)!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ afterEach(async () => {
 it.each(["replaced", "unmounted"])("a press outside says nothing to a preview that is %s", async (end) => {
   await draw(<Peek id="old" />);
   await draw(end === "replaced" ? <Peek id="new" /> : null);
-  await press("outside");
+  await pointAt("outside");
   expect(closed.mock.calls).toEqual(end === "replaced" ? [["new"]] : []);
 });
 
@@ -61,7 +61,7 @@ it.each([
   ["scrim", 0],
 ])("a press on %s closes the preview %i times", async (id, times) => {
   await draw(<Peek id="old" />);
-  await press(id);
+  await pointAt(id);
   expect(closed).toHaveBeenCalledTimes(times);
 });
 
@@ -71,14 +71,14 @@ it("a press in what holds the preview too closes it, though that says it closes 
   beside.id = "beside";
   await draw(<Peek id="old" />);
   host.append(beside);
-  await press("beside");
+  await pointAt("beside");
   expect(closed).toHaveBeenCalledOnce();
 });
 
 it("a press on what opens a panel is left to it, not one beside it", async () => {
   await draw(<Panel toggleId="toggle" />);
-  await press("toggle-icon");
+  await pointAt("toggle-icon");
   expect(closed).not.toHaveBeenCalled();
-  await press("row");
+  await pointAt("row");
   expect(closed).toHaveBeenCalledOnce();
 });

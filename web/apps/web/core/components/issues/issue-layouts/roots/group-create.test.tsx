@@ -12,6 +12,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -93,13 +94,6 @@ async function shown(name: string) {
   await until(() => page.lists().length === 1, "the project's list");
   await act(async () => page.lists()[0]!.answer(json(200, list)));
 }
-/** Types name as the new work item's in the open dialog. */
-const type = (name: string) =>
-  act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 const typed = () => form()?.querySelector<HTMLInputElement>("#name")?.value;
 
 it.each(Object.keys(pages))(
@@ -110,7 +104,7 @@ it.each(Object.keys(pages))(
     await act(async () => plus()!.click());
     expect(form(), "the dialog").not.toBeNull();
     expect(projectField()?.disabled, "whether the form keeps the page's project").toBe(pages[name]!.locked);
-    await type("Kept");
+    await type(form()!.querySelector<HTMLInputElement>("#name"), "Kept");
     // someone else has archived the group's one work item, which the page learns as its preview reads it
     const archived = { ...first(), archived_at: "2026-12-31T11:00:00Z", updated_at: "2026-12-31T11:00:00Z" };
     const lists = new FakeIssueLists([archived]);

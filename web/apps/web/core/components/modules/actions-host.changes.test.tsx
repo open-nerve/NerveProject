@@ -3,17 +3,14 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { draw } from "@/lib/fake-dom";
+import { button, dialog, draw, escape, press, settle } from "@/lib/fake-dom";
 import {
   choose,
-  dialog,
-  dialogButton,
   itemOf,
   offered,
   openMenu,
   openRightClickMenu,
   row,
-  settle,
   where,
 } from "@/components/common/fake-quick-actions";
 import { switchAccount } from "@/lib/auth/fake-tab";
@@ -67,18 +64,6 @@ const address = () => `${where.location?.pathname}${where.location?.search}`;
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const positive = () =>
   [...(dialog()?.querySelectorAll<HTMLElement>("[tabindex]") ?? [])].filter((el) => el.tabIndex > 0);
-const press = async (text: string) => {
-  await act(async () => dialogButton(text)?.click());
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 /** Leaves the page as a Back would, for a page of another project's. */
 const leave = async () => {
   await act(async () => where.navigate?.("/acme/projects/elsewhere/issues"));
@@ -117,7 +102,7 @@ it.each([
     expect(title()).toBe("project_module.delete.title");
     expect(dialog()?.textContent).toContain("project_module.delete.body Auth");
     expect(positive()).toEqual([]);
-    await press("delete");
+    await press("delete", dialog());
     expect(held.modules.remove.mock.calls).toEqual([[auth.id]]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await held.modules.answer();
@@ -134,10 +119,10 @@ it.each([
 ] as const)("lets nothing close the dialog while its $what is out", async ({ fields, item, sent }) => {
   const { auth } = await at("modules", fields);
   await choose(auth.id, `common.actions.${item}`);
-  await press(item);
+  await press(item, dialog());
   expect(held.modules[sent]).toHaveBeenCalledOnce();
   await escape();
-  expect(dialogButton("cancel")?.disabled).toBe(true);
+  expect(button("cancel", dialog()).disabled).toBe(true);
   expect(dialog()).not.toBeNull();
 });
 
@@ -160,14 +145,14 @@ it.each([
 ] as const)("keeps the dialog when nerve refuses its $what, saying why, never success", async (refused) => {
   const { auth, project } = await at("modules/<id>", refused.fields);
   await choose(auth.id, `common.actions.${refused.item}`);
-  await press(refused.item);
+  await press(refused.item, dialog());
   await held.modules.refuse(refused.error);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: refused.why }]);
   expect(dialog()).not.toBeNull();
   expect(row(auth.id)).not.toBeNull();
   expect(address()).toBe(`${project}/modules/${auth.id}`);
   // sent again, made: it closes then, and only then says so
-  await press(refused.item);
+  await press(refused.item, dialog());
   await held.modules.answer();
   expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
   expect(dialog()).toBeNull();
@@ -184,7 +169,7 @@ it.each([
     expect(title()).toBe("project_module.archive.title Auth");
     expect(dialog()?.textContent).toContain("project_module.archive.body");
     expect(positive()).toEqual([]);
-    await press("archive");
+    await press("archive", dialog());
     expect(held.modules.archive.mock.calls).toEqual([[auth.id]]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await held.modules.answer();
@@ -312,7 +297,7 @@ it.each(lateSettlings)(
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { auth } = await at("modules/<id>", fields);
     await choose(auth.id, `common.actions.${item}`);
-    if (confirm) await press(item);
+    if (confirm) await press(item, dialog());
     expect(held.modules[sent]).toHaveBeenCalledOnce();
     await leave();
     const left = address();
@@ -327,7 +312,7 @@ it.each(lateSettlings)(
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { auth, project } = await at("modules/<id>", fields);
     await choose(auth.id, `common.actions.${item}`);
-    if (confirm) await press(item);
+    if (confirm) await press(item, dialog());
     expect(held.modules[sent]).toHaveBeenCalledOnce();
     switchAccount();
     await settleIt();

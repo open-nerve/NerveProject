@@ -8,6 +8,7 @@ import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, click } from "@/lib/fake-dom";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/layout";
 import ProjectLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/layout";
 import { profilePage } from "@/components/assets/fake-profile-page";
@@ -62,14 +63,14 @@ const show = (address: string) =>
       </SWRConfig>
     )
   );
-const button = () => tab.button("aria_labels.settings_menu");
+const trigger = () => button("aria_labels.settings_menu");
 /** The open menu: the sidebar beside its button; the one the page shows at a wider width is not in it. */
-const menu = () => button().parentElement!.querySelector<HTMLElement>(".absolute")?.firstElementChild ?? undefined;
+const menu = () => trigger().parentElement!.querySelector<HTMLElement>(".absolute")?.firstElementChild ?? undefined;
 const open = async () => {
-  await act(async () => button().click());
+  await act(async () => trigger().click());
   expect(menu(), "the open menu").toBeDefined();
 };
-const pick = (href: string) => act(async () => menu()!.querySelector<HTMLElement>(`a[href="${href}"]`)!.click());
+const follow = (href: string) => click(menu()!.querySelector<HTMLElement>(`a[href="${href}"]`));
 
 const SETTINGS = [
   { settings: "the workspace's settings", home: "/ws/settings", outside: "/ws" },
@@ -79,18 +80,18 @@ const SETTINGS = [
 it.each(SETTINGS)("in $settings, closes once a page is picked, the one shown too", async ({ home }) => {
   await show(home);
   await open();
-  await pick(`${home}/members`);
+  await follow(`${home}/members`);
   expect(path).toBe(`${home}/members`);
   expect(menu()).toBeUndefined();
   await open();
-  await pick(`${home}/members`);
+  await follow(`${home}/members`);
   expect(menu()).toBeUndefined();
 });
 
 it.each(SETTINGS)("in $settings, is closed as the caller comes back to them", async ({ home, outside }) => {
   await show(home);
   await open();
-  await tab.click("common.go_back", menu());
+  await click("common.go_back", menu());
   expect(path).toBe(outside);
   await act(async () => navigate(-1));
   expect(path).toBe(home);

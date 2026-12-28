@@ -3,6 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bodyImagesTab } from "./fake-body-images";
+import { button, click } from "@/lib/fake-dom";
 import { contentAssetOf, imageFile, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
@@ -80,11 +81,11 @@ it.each(["detail", "peek"] as const)(
     };
     await act(async () => {
       [...document.querySelectorAll<HTMLButtonElement>("button")]
-        .find((button) => button.textContent?.includes("content_files.title"))!
+        .find((control) => control.textContent?.includes("content_files.title"))!
         .click();
     });
     await tab.select([new File(["note"], "note.txt", { type: "text/plain" })]);
-    await tab.click("content_files.upload");
+    await click("content_files.upload");
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
     await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!pending, "owner pending");
@@ -92,13 +93,13 @@ it.each(["detail", "peek"] as const)(
     await act(async () => pending!.answer(problem(503, "server_busy")));
     expect(tab.editor(), "withdrawn").toBeNull();
     tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), attachment_count: 1 }));
-    await tab.click("common.retry");
+    await click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh body");
     expect(tab.editor()!.innerHTML).toContain(id);
     await tab.debounce();
     expect(tab.patches()).toHaveLength(1);
     tab.control.patch = accept;
-    await tab.click("content_files.input.save");
+    await click("content_files.input.save");
     await waitForPickerDOM(() => tab.patches().length === 2, "explicit save");
     expect(tab.patches()[1]!.body).toMatchObject({ description_html: expect.stringContaining(id) });
   }
@@ -118,7 +119,7 @@ it("a concurrent canonical body requires an explicit choice and does not silentl
   expect(document.body.textContent).toContain("content_files.input.conflict");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
-  await tab.click("content_files.input.latest");
+  await click("content_files.input.latest");
   expect(tab.editor()!.textContent).toBe("Another tab");
   expect(document.querySelector("img.image-component")).toBeNull();
   await tab.debounce();
@@ -165,14 +166,14 @@ it.each(["new-comment", "edit-comment"] as const)(
       tab.nerve.calls.filter(
         (call) => /\/comments|\/issue-comments\//.test(call.path) && ["POST", "PATCH"].includes(call.method)
       );
-    const button = kind === "new-comment" ? "common.comment" : "save";
-    expect(tab.button(button).disabled).toBe(true);
-    await tab.click(button);
+    const save = kind === "new-comment" ? "common.comment" : "save";
+    expect(button(save).disabled).toBe(true);
+    await click(save);
     expect(writes()).toHaveLength(0);
     await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "confirmed comment image");
-    await waitForPickerDOM(() => !tab.button(button).disabled, "ready comment action");
-    await tab.click(button);
+    await waitForPickerDOM(() => !button(save).disabled, "ready comment action");
+    await click(save);
     await waitForPickerDOM(() => writes().length === 1, "comment save");
     expect(writes()[0]!.body).toMatchObject({ comment_html: expect.stringContaining(id) });
     if (kind === "new-comment") expect(writes()[0]!.body).toMatchObject({ attachment_ids: [] });
@@ -187,10 +188,10 @@ it("a preserved comment must reauthorize its image before an explicit resend", a
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 1, "comment image");
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
-  await waitForPickerDOM(() => !tab.button("common.comment").disabled, "ready comment");
+  await waitForPickerDOM(() => !button("common.comment").disabled, "ready comment");
   const id = [...tab.assets.keys()][0]!;
   tab.control.comment = (call) => call.answer(problem(422, "validation_failed"));
-  await tab.click("common.comment");
+  await click("common.comment");
   const posts = () => tab.nerve.calls.filter((call) => call.path.endsWith("/comments") && call.method === "POST");
   expect(posts()).toHaveLength(1);
   tab.control.asset = (call) => call.answer(problem(404, "asset.not_found"));
@@ -200,8 +201,8 @@ it("a preserved comment must reauthorize its image before an explicit resend", a
     () => document.body.textContent?.includes("errors.asset_not_found") ?? false,
     "reauthorized image refusal"
   );
-  await waitForPickerDOM(() => !tab.button("common.comment").disabled, "explicit resend action");
-  await tab.click("common.comment");
+  await waitForPickerDOM(() => !button("common.comment").disabled, "explicit resend action");
+  await click("common.comment");
   await tab.debounce();
   expect(posts()).toHaveLength(1);
   expect(tab.nerve.to(`/api/v0/assets/${id}`).length).toBeGreaterThan(1);
@@ -260,7 +261,7 @@ it("editing preserved text cannot bypass the explicit image verification before 
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(document.body.textContent).toContain("content_files.input.preserved");
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(document.body.textContent).toContain("content_files.image.unavailable");
@@ -276,7 +277,7 @@ it("saving preserved input while an image uploads keeps the editor and the uploa
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 2, "second image PUT");
   const field = tab.editor()!;
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   expect(tab.editor()).toBe(field);
   expect(tab.puts[1]!.signal?.aborted).toBe(false);
   expect(document.body.textContent).toContain("content_files.image.unfinished");
@@ -284,12 +285,12 @@ it("saving preserved input while an image uploads keeps the editor and the uploa
   await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
   await waitForPickerDOM(() => document.querySelectorAll("img.image-component").length === 2, "second image");
   const second = [...tab.assets.keys()].find((id) => id !== first)!;
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   await waitForPickerDOM(() => tab.patches().length === 2, "refused save");
   expect(tab.editor()).toBe(field);
   expect(field.innerHTML).toContain(second);
   tab.control.patch = accept;
-  await tab.click("common.retry");
+  await click("common.retry");
   await waitForPickerDOM(() => tab.patches().length === 3, "retried save");
   expect(tab.patches()[2]!.body).toMatchObject({ description_html: expect.stringContaining(second) });
   expect(tab.patches()[2]!.body).toMatchObject({ description_html: expect.stringContaining(first) });
@@ -306,7 +307,7 @@ it("verifying preserved input blocks the same editor while it waits, and a refus
   };
   await redrawn();
   const field = tab.editor()!;
-  await tab.click("content_files.input.save");
+  await click("content_files.input.save");
   expect(reads.map((call) => call.path)).toContain(`/api/v0/assets/${id}`);
   expect(tab.editor()).toBe(field);
   expect(field.closest("[inert]")).not.toBeNull();
@@ -335,11 +336,11 @@ it.each(["detail", "peek"] as const)(
     };
     await act(async () => {
       [...document.querySelectorAll<HTMLButtonElement>("button")]
-        .find((button) => button.textContent?.includes("content_files.title"))!
+        .find((control) => control.textContent?.includes("content_files.title"))!
         .click();
     });
     await tab.select([new File(["note"], "note.txt", { type: "text/plain" })]);
-    await tab.click("content_files.upload");
+    await click("content_files.upload");
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
     // Typed after the attachment PUT starts, so its debounce cannot run before the body is withdrawn.
     await tab.typeTitle("Unsaved local title");
@@ -350,7 +351,7 @@ it.each(["detail", "peek"] as const)(
     expect([tab.titleField(), tab.editor()], "withdrawn").toEqual([null, null]);
     tab.control.core = (call) =>
       call.answer(json(200, { ...tab.canonical(), attachment_count: 1, description_html: "<p>Another tab</p>" }));
-    await tab.click("common.retry");
+    await click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh owner");
     expect(tab.titleField()!.value).toBe("Unsaved local title");
     expect(tab.editor()!.innerHTML).toContain(id);

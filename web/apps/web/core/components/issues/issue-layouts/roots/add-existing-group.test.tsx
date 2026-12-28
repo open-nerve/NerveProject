@@ -12,10 +12,10 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf, listIssue } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -100,8 +100,8 @@ async function searched(group: string, found: Issue[]) {
 }
 /** Chooses each work item listed and adds them. */
 async function addAll() {
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
 }
 
 it.each(Object.keys(pages))(

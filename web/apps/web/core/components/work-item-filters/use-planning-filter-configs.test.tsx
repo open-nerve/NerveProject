@@ -20,7 +20,7 @@ import {
   type TWorkItemFilterExpression,
   type TWorkItemFilterProperty,
 } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { click, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/base";
 import { answered, json } from "@/lib/auth/fake-nerve";
@@ -127,7 +127,6 @@ async function render(
   );
   return tab.app.workItemFilters.getFilter(EIssuesStoreType.PROJECT, "A")!;
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 /** What "add filter" lists. */
 const offered = (filter: IWorkItemFilterInstance) =>
   filter.configManager.allAvailableConfigs.map((config) => config.id).toSorted();
@@ -139,8 +138,7 @@ async function options(filter: IWorkItemFilterInstance, property: TWorkItemFilte
 /** The project's reads of a domain's list so far, by their query: {} for its list, archived=true for its archive. */
 const reads = (path: string) =>
   tab.nerve.calls.filter((call) => call.method === "GET" && call.path === path).map((call) => call.query);
-const remove = () =>
-  act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]')!.click());
+const remove = () => click(host.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]'));
 
 it("offers the project's cycles that are not archived, ended ones too, and its modules, each after None", async () => {
   const { sprint, next, ended, alpha, beta } = await directory();

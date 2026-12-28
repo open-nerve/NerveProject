@@ -4,6 +4,7 @@ import { act } from "react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -36,8 +37,8 @@ const render = (project = tab.project()) =>
 const card = () => document.querySelector('[data-testid="card"]');
 const saved = () => waitForPickerDOM(() => toasts.some((t) => t.type === "success"), "updated project");
 const openUpload = async () => {
-  await tab.click("image_upload.change_cover");
-  await tab.click("project_cover.upload");
+  await click("image_upload.change_cover");
+  await click("project_cover.upload");
 };
 const selectUpload = async () => {
   await openUpload();
@@ -59,7 +60,7 @@ it("the admin selects an upload, then one existing form PATCH binds it with unsa
   expect(tab.writes()).toHaveLength(0);
   expect(card()?.querySelector('img[src="/static/old-cover.png"]')).not.toBeNull();
   expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Unsaved name");
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.writes()).toHaveLength(1);
   expect(tab.writes()[0]?.body).toMatchObject({ name: "Unsaved name", cover_image_asset_id: "asset-1" });
@@ -67,7 +68,7 @@ it("the admin selects an upload, then one existing form PATCH binds it with unsa
   await waitForPickerDOM(() => !!card()?.querySelector('img[src="/static/asset-1.png"]'), "card confirmed cover");
   toasts.length = 0;
   await tab.name("Another name");
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_image_asset_id");
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_builtin_id");
@@ -78,11 +79,11 @@ it.each(["preset", "clear"])(
   "the chosen %s keeps stable fields and reaches both settings and card after save",
   async (kind) => {
     await render();
-    await tab.click("image_upload.change_cover");
-    await tab.click(kind === "preset" ? "project_cover.preset 29" : "project_cover.remove");
+    await click("image_upload.change_cover");
+    await click(kind === "preset" ? "project_cover.preset 29" : "project_cover.remove");
     await tab.closed();
     expect(tab.writes()).toHaveLength(0);
-    await tab.click("common.update_project");
+    await click("common.update_project");
     await saved();
     expect(tab.writes()[0]?.body).toMatchObject(
       kind === "preset" ? { cover_builtin_id: "cover-29" } : { cover_image_asset_id: null, cover_builtin_id: null }
@@ -103,7 +104,7 @@ it.each([
   expect([...document.querySelectorAll("button")].some((b) => b.textContent === "image_upload.change_cover")).toBe(
     false
   );
-  expect(tab.button("common.update_project").disabled).toBe(true);
+  expect(button("common.update_project").disabled).toBe(true);
   expect(tab.writes()).toHaveLength(0);
 });
 
@@ -111,12 +112,12 @@ it("a refused bind keeps the canonical old cover and local ready selection; retr
   await render();
   await selectUpload();
   tab.nerve.respond = (call) => (call.method === "PATCH" ? call.answer(problem(403, "forbidden")) : tab.answer(call));
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await waitForPickerDOM(() => toasts.some((t) => t.type === "error"), "refused binding");
   expect(card()?.querySelector('img[src="/static/old-cover.png"]')).not.toBeNull();
   expect(document.querySelector('[data-testid="settings"] img[src="blob:selection-1"]')).not.toBeNull();
   tab.nerve.respond = tab.answer;
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.puts).toHaveLength(1);
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(1);
@@ -178,7 +179,7 @@ it("discarding a ready cover on permission loss allows a fresh ordinary save aft
   expect(document.querySelector('[data-testid="settings"] img[src="blob:selection-1"]')).toBeNull();
   await tab.roles(20, 20);
   await tab.name("After recovery");
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.writes()).toHaveLength(1);
   expect(tab.writes()[0]?.body).not.toHaveProperty("cover_image_asset_id");
@@ -196,8 +197,8 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   });
   await act(async () => until(() => !!held, "cover bind"));
   expect(tab.writes()).toHaveLength(1);
-  expect(tab.button("image_upload.change_cover").disabled).toBe(true);
-  expect(tab.button("updating").disabled).toBe(true);
+  expect(button("image_upload.change_cover").disabled).toBe(true);
+  expect(button("updating").disabled).toBe(true);
   const response = held;
   if (!response) throw new Error("held bind absent");
   await act(async () => tab.answer(response));
@@ -211,7 +212,7 @@ it.each(["success", "failure"])(
     const old = tab.project();
     let held: Call | undefined;
     tab.nerve.respond = (call) => (call.method === "PATCH" ? (held = call) : tab.answer(call));
-    await tab.click("common.update_project");
+    await click("common.update_project");
     await act(async () => until(() => !!held, "cover bind"));
     await tab.roles(15, 5);
     await tab.roles(20, 20);
@@ -234,9 +235,9 @@ it("cancelling a replacement drops its prior unbound asset while preserving the 
   await selectUpload();
   await openUpload();
   await tab.select();
-  await tab.click("cancel");
+  await click("cancel");
   await tab.closed();
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.writes()[0]?.body).not.toHaveProperty("cover_image_asset_id");
   expect(card()?.querySelector('img[src="/static/old-cover.png"]')).not.toBeNull();
@@ -246,14 +247,14 @@ it("leaving the upload tab cancels its hidden transfer; late success cannot choo
   await render();
   await openUpload();
   await tab.select();
-  await tab.click("image_upload.upload_save");
+  await click("image_upload.upload_save");
   await act(async () => until(() => tab.puts.length === 1, "raw PUT"));
-  await tab.click("project_cover.presets");
+  await click("project_cover.presets");
   expect(tab.puts[0]?.signal?.aborted).toBe(true);
   await act(async () => tab.puts[0]?.answer(new Response(null, { status: 204 })));
-  await tab.click("project_cover.preset 3");
+  await click("project_cover.preset 3");
   await tab.closed();
-  await tab.click("common.update_project");
+  await click("common.update_project");
   await saved();
   expect(tab.writes()[0]?.body).toMatchObject({ cover_builtin_id: "cover-03" });
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(0);

@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -73,22 +73,10 @@ function Page() {
 }
 const SETTINGS = "workspace_settings.settings.api_tokens";
 const FORM = `${SETTINGS}.create_token`;
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const pageButton = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name)!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim() === name)!;
 const label = () => dialog()?.querySelector<HTMLInputElement>('input[aria-label="title"]') ?? null;
-async function press(control: HTMLElement) {
-  await act(async () => {
-    control.focus();
-    control.click();
-  });
-  await settle();
-}
 async function open() {
-  await press(pageButton("opener"));
+  await press("opener");
   expect(dialog()).not.toBeNull();
 }
 async function submit() {
@@ -99,24 +87,13 @@ async function submit() {
 async function sentOne() {
   await draw(<Page />);
   await open();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(label(), created.label);
-    label()!.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await press(dialog()!.querySelector<HTMLElement>('[role="switch"]')!);
+  await type(label(), created.label);
+  await press(dialog()!.querySelector<HTMLElement>('[role="switch"]'));
   await submit();
   expect(ui.create.mock.calls).toEqual([[{ label: created.label, description: "", expires_at: null }]]);
 }
 const answer = async () => {
   await act(async () => sent.answer(created));
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
   await settle();
 };
 const backdropClick = async () => {
@@ -139,9 +116,9 @@ it("shows the token once nerve created it: named, focused, downloaded, copied wi
   expect([title(), anywhere()]).toEqual([FORM, false]);
   await answer();
   expect(title()).toBe("workspace_settings.key_created");
-  expect(document.activeElement).toBe(button(SECRET));
+  expect(document.activeElement).toBe(find("button", SECRET, dialog()));
   expect(ui.download).toHaveBeenCalledOnce();
-  await press(button(SECRET));
+  await press(SECRET, dialog());
   expect(ui.clipboard.mock.calls).toEqual([[SECRET]]);
   expect(toasts).toHaveLength(1);
   expect(JSON.stringify(toasts)).not.toContain(SECRET);
@@ -153,22 +130,22 @@ it("closes by its buttons alone: Escape and the backdrop leave the form and the 
   await escape();
   await backdropClick();
   expect([close.mock.calls.length, title()]).toEqual([0, FORM]);
-  await press(button("cancel"));
+  await press("cancel", dialog());
   expect([close.mock.calls.length, dialog()]).toEqual([1, null]);
   await sentOne();
   await answer();
   await escape();
   await backdropClick();
   expect([close.mock.calls.length, anywhere()]).toEqual([1, true]);
-  await press(button("close"));
+  await press("close", dialog());
   expect([close.mock.calls.length, dialog(), anywhere()]).toEqual([2, null, false]);
-  expect(document.activeElement).toBe(pageButton("opener"));
+  expect(document.activeElement).toBe(find("button", "opener"));
 });
 
 it("opens again with an empty form and no token", async () => {
   await sentOne();
   await answer();
-  await press(button("close"));
+  await press("close", dialog());
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   await open();
   expect([title(), label()!.value, anywhere()]).toEqual([FORM, "", false]);
@@ -179,7 +156,7 @@ it("opens with an empty form and no token while what the last opening showed is 
   await sentOne();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(1000));
@@ -190,7 +167,7 @@ it("takes the token away a moment after its dialog closes, though the closing ne
   await sentOne();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(anywhere()).toBe(false);
@@ -198,7 +175,8 @@ it("takes the token away a moment after its dialog closes, though the closing ne
 
 it("draws and downloads no token of a create answered after its dialog was closed and opened again", async () => {
   await sentOne();
-  await press(pageButton("away"));
+  // the page behind the dialog, which nobody reaches by hand, is left
+  await press([...host.querySelectorAll("button")].find((one) => one.textContent === "away"));
   await open();
   await answer();
   expect([title(), label()!.value, anywhere(), ui.download.mock.calls]).toEqual([FORM, "", false, []]);
@@ -232,11 +210,15 @@ it("says nerve's refusal, the form as it was; while the create is out nothing cl
   await sentOne();
   await submit();
   await escape();
-  expect([ui.create.mock.calls.length, close.mock.calls.length, button("cancel").disabled]).toEqual([1, 0, true]);
+  expect([ui.create.mock.calls.length, close.mock.calls.length, button("cancel", dialog()).disabled]).toEqual([
+    1,
+    0,
+    true,
+  ]);
   await act(async () => sent.refuse(refusal(422, "validation_failed", [{ field: "label", code: "too_long" }])));
   await settle();
   expect([title(), label()!.value, label()!.getAttribute("aria-invalid")]).toEqual([FORM, created.label, "true"]);
-  expect([button("cancel").disabled, toasts]).toEqual([false, []]);
+  expect([button("cancel", dialog()).disabled, toasts]).toEqual([false, []]);
   sent = heldChange<ApiTokenCreated>();
   await submit();
   await answer();

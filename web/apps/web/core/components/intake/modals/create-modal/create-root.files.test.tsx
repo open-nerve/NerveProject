@@ -4,7 +4,7 @@ import { act } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IntakeIssueCreate } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { detailOf } from "@/store/issue/intake/fake-intake";
@@ -78,10 +78,7 @@ it("the unopened intake form keeps a pasted image out and sends no file request 
   );
   await act(async () => until(() => !!editor(), "description editor"));
   const title = host.querySelector<HTMLInputElement>("input[name=name]")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "New intake");
-    title.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(title, "New intake");
   await pasteImage();
   expect(editor()!.querySelector("image-component, img")).toBeNull();
   await act(async () => {

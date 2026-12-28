@@ -3,7 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueLayoutTypes } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -50,12 +50,6 @@ const mount = (props: Partial<ComponentProps<typeof QuickAddIssueRoot>> = {}) =>
 const input = () => host.querySelector("input")!;
 const submit = () =>
   host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-async function type(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 function described(control: HTMLInputElement) {
   return (control.getAttribute("aria-describedby")?.split(" ") ?? [])
     .map((id) => document.getElementById(id)?.textContent ?? "")
@@ -79,20 +73,20 @@ it.each(Object.values(EIssueLayoutTypes))(
   "%s blank name is described before focus and valid editing clears it",
   async (layout) => {
     await mount({ layout });
-    await type("   ");
+    await type(input(), "   ");
     const events = await focusEvents();
     await act(async () => submit());
     expect(tab.nerve.calls).toHaveLength(0);
     expect(events).toEqual([{ invalid: "true", description: "issue.title.required" }]);
     expect(document.activeElement).toBe(input());
-    await type("Real name");
+    await type(input(), "Real name");
     expect(input().getAttribute("aria-invalid")).not.toBe("true");
     expect(described(input())).toBe("");
   }
 );
 it("server field refusal is described before focus; success resets and focuses only after pending ends", async () => {
   await mount();
-  await type("Sent name");
+  await type(input(), "Sent name");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 1, "create");
   const events = await focusEvents();
@@ -103,7 +97,7 @@ it("server field refusal is described before focus; success resets and focuses o
   expect(input().value).toBe("Sent name");
   expect(input().matches(":disabled")).toBe(false);
   expect(toasts).toHaveLength(0);
-  await type("Short");
+  await type(input(), "Short");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 2, "retry");
   await act(async () => away.focus());
@@ -115,7 +109,7 @@ it("server field refusal is described before focus; success resets and focuses o
 });
 it("permission refusal uses the problem message without a false name error", async () => {
   await mount();
-  await type("Keep me");
+  await type(input(), "Keep me");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 1, "create");
   await answer(problem(403, "forbidden"));
@@ -127,7 +121,7 @@ it.each([{ isComposing: true }, { isComposing: false, keyCode: 229 }])(
   "IME Enter stays in composition %s",
   async (event) => {
     await mount();
-    await type("输入中");
+    await type(input(), "输入中");
     const key = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...event });
     await act(async () => input().dispatchEvent(key));
     expect(key.defaultPrevented).toBe(true);
@@ -139,7 +133,7 @@ it.each(["close", "group", "same-prefill-group", "permission"] as const)(
   "%s change invalidates old submit followers, including permission ABA",
   async (change) => {
     await mount({ scopeKey: "labels:none", prePopulatedData: { state_id: "old" } });
-    await type("Old owner");
+    await type(input(), "Old owner");
     await act(async () => submit());
     await until(() => tab.nerve.calls.length === 1, "old create");
     if (change === "permission") {

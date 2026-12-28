@@ -10,6 +10,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
@@ -18,7 +19,6 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import {
   M1,
-  buttonOf,
   creates,
   form,
   globalCreate,
@@ -93,7 +93,7 @@ const entries: Record<string, { layout: Layout; rows: boolean; send: (name: stri
   "the empty state's new work item": {
     layout: "list",
     rows: false,
-    send: (name) => fromLocked(() => buttonOf("project_empty_state.module_work_items.cta_primary"), name),
+    send: (name) => fromLocked(() => find("button", "project_empty_state.module_work_items.cta_primary"), name),
   },
   "a list group's +": { layout: "list", rows: true, send: (name) => fromLocked(groupPlus, name) },
   "a kanban column's +": { layout: "kanban", rows: true, send: (name) => fromLocked(groupPlus, name) },
@@ -101,7 +101,7 @@ const entries: Record<string, { layout: Layout; rows: boolean; send: (name: stri
     layout: "list",
     rows: true,
     send: async (name) => {
-      await act(async () => buttonOf("issue.new")?.click());
+      await act(async () => button("issue.new").click());
       await send('input[name="name"]', name, quickAddForm);
     },
   },

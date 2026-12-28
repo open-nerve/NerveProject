@@ -18,8 +18,7 @@ import {
   openAnother,
   tab,
 } from "../fake-notification-list";
-import { press } from "./fake-header-menus";
-import { host } from "@/lib/fake-dom";
+import { host, press, strike } from "@/lib/fake-dom";
 
 // Where the focus goes as a card that holds it leaves the list (P4 spec 2.6, R16, R25): the card's own archive or
 // snooze, which the view no longer lists, or nerve's notification.not_found, gives it to the next card's main button,
@@ -38,12 +37,6 @@ const [one, two, three] = [noteOf("One", 1), noteOf("Two", 2), noteOf("Three", 3
 const main = (issue: string) => cardOf(host, issue)?.querySelector("button");
 const action = (issue: string, name: string) =>
   host.querySelector<HTMLButtonElement>(`button[aria-label="notification.card.actions.${name} ${issue}"]`)!;
-/** The button, focused and pressed as a pointer presses it. */
-const pressed = (button: HTMLElement) =>
-  act(async () => {
-    button.focus();
-    button.click();
-  });
 /** The change of the notification nerve receives, answered as reply says once it is. */
 async function changed(n: Notification, reply: Response) {
   const path = notificationRequests.at(n);
@@ -74,7 +67,7 @@ async function listed(page: NotificationPage, change?: Parameters<typeof changeS
 
 it("gives the focus to the next card's main button once the card's own archive takes it from the view", async () => {
   await listed(pageOf([one, two, three]));
-  await pressed(action("WEB-2 Two", "archive"));
+  await press(action("WEB-2 Two", "archive"));
   await changed(two, json(200, { ...two, archived_at: NOW }));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
   expect(document.activeElement).toBe(main("WEB-3 Three"));
@@ -82,14 +75,14 @@ it("gives the focus to the next card's main button once the card's own archive t
 
 it("gives it to the previous card's when no card follows", async () => {
   await listed(pageOf([one, two, three]));
-  await pressed(action("WEB-3 Three", "archive"));
+  await press(action("WEB-3 Three", "archive"));
   await changed(three, json(200, { ...three, archived_at: NOW }));
   expect(document.activeElement).toBe(main("WEB-2 Two"));
 });
 
 it("gives it to the list once no card is left: its empty state, or its Load more", async () => {
   await listed(pageOf([one]));
-  await pressed(action("WEB-1 One", "archive"));
+  await press(action("WEB-1 One", "archive"));
   await changed(one, json(200, { ...one, archived_at: NOW }));
   const region = document.activeElement as HTMLElement;
   // the list's own element, never the page's body
@@ -100,7 +93,7 @@ it("gives it to the list once no card is left: its empty state, or its Load more
 
   await openAnother();
   await listed(pageOf([two], "c-1"));
-  await pressed(action("WEB-2 Two", "archive"));
+  await press(action("WEB-2 Two", "archive"));
   await changed(two, json(200, { ...two, archived_at: NOW }));
   const list = document.activeElement as HTMLElement;
   expect(list).not.toBe(document.body);
@@ -111,8 +104,8 @@ it("gives it to the list once no card is left: its empty state, or its Load more
 
 it("gives it to the next card once a preset snooze, chosen by the keyboard, takes the card from the view", async () => {
   await listed(pageOf([one, two, three]));
-  await press(action("WEB-1 One", "snooze"), "Enter");
-  await press(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
+  await strike(action("WEB-1 One", "snooze"), "Enter");
+  await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
   await changed(one, json(200, { ...one, snoozed_till: "2026-11-21T12:00:00Z" }));
   expect(cards(host)).toEqual(["WEB-2 Two", "WEB-3 Three"]);
   expect(document.activeElement).toBe(main("WEB-2 Two"));
@@ -120,7 +113,7 @@ it("gives it to the next card once a preset snooze, chosen by the keyboard, take
 
 it("gives it to the next card once nerve no longer gives the notification (notification.not_found)", async () => {
   await listed(pageOf([one, two]));
-  await pressed(main("WEB-1 One")!);
+  await press(main("WEB-1 One"));
   await changed(one, problem(404, "notification.not_found"));
   expect(cards(host)).toEqual(["WEB-2 Two"]);
   expect(document.activeElement).toBe(main("WEB-2 Two"));
@@ -129,7 +122,7 @@ it("gives it to the next card once nerve no longer gives the notification (notif
 it("keeps it where it is as a read change leaves the card in its place (R8)", async () => {
   await listed(pageOf([one, two]), (state) => state.toggleUnread());
   const mark = action("WEB-1 One", "mark_read");
-  await pressed(mark);
+  await press(mark);
   await changed(one, json(200, { ...one, read_at: NOW }));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-2 Two"]);
   expect(document.activeElement).toBe(mark);
@@ -139,7 +132,7 @@ it("keeps it where it is as a read change leaves the card in its place (R8)", as
 it("leaves it where it went once the card no longer held it as it left", async () => {
   await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two, three]));
-  await pressed(action("WEB-2 Two", "archive"));
+  await press(action("WEB-2 Two", "archive"));
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
   await act(async () => elsewhere.focus());
   await changed(two, json(200, { ...two, archived_at: NOW }));
@@ -178,7 +171,7 @@ const disabledBlur = (button: HTMLButtonElement) =>
 it("gives it to the next card once the card leaves though its pressed archive, disabled while out, lost it to nothing", async () => {
   await listed(pageOf([one, two, three]));
   const archive = action("WEB-2 Two", "archive");
-  await pressed(archive);
+  await press(archive);
   await disabledBlur(archive);
   await changed(two, json(200, { ...two, archived_at: NOW }));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
@@ -188,7 +181,7 @@ it("gives it to the next card once the card leaves though its pressed archive, d
 it("gives it back to the pressed control once it is enabled again, the card in its place, having lost it to nothing", async () => {
   await listed(pageOf([one, two]), (state) => state.toggleUnread());
   const mark = action("WEB-1 One", "mark_read");
-  await pressed(mark);
+  await press(mark);
   await disabledBlur(mark);
   expect(document.activeElement).toBe(document.body);
   await changed(one, json(200, { ...one, read_at: NOW }));
@@ -199,8 +192,8 @@ it("gives it back to the pressed control once it is enabled again, the card in i
 it("gives it back to the snooze menu's button once nerve refuses its preset, the card in its place, the menu gone (O4)", async () => {
   await listed(pageOf([one, two]));
   const snooze = action("WEB-1 One", "snooze");
-  await press(snooze, "Enter");
-  await press(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
+  await strike(snooze, "Enter");
+  await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
   // the menu went with the focus, its button disabled while the snooze is out: the focus has nowhere to go back to
   expect(snooze.disabled).toBe(true);
   expect(document.activeElement).toBe(document.body);
@@ -241,7 +234,7 @@ it("leaves it where it went meanwhile, the pressed control having lost it to not
   await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two, three]));
   const archive = action("WEB-2 Two", "archive");
-  await pressed(archive);
+  await press(archive);
   await disabledBlur(archive);
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
   await act(async () => elsewhere.focus());
@@ -254,7 +247,7 @@ it("leaves it where it went meanwhile as the pressed control, having lost it to 
   await renderList(<button type="button">elsewhere</button>);
   await answer(await listRead(nerve(), 0), pageOf([one, two]));
   const mark = action("WEB-1 One", "mark_read");
-  await pressed(mark);
+  await press(mark);
   await disabledBlur(mark);
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
   await act(async () => elsewhere.focus());

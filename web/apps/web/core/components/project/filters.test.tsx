@@ -6,6 +6,7 @@
 import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { press } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { ProjectsListMobileHeader } from "@/components/project/mobile-header";
 import { json } from "@/lib/auth/fake-nerve";
@@ -24,10 +25,6 @@ afterEach(async () => {
 
 /** How many times the page says text. */
 const said = (text: string) => document.body.textContent!.split(text).length - 1;
-const press = async (name: string) => {
-  await tab.click(name);
-  await act(async () => vi.advanceTimersByTimeAsync(20));
-};
 
 const headers = [
   { header: "a wide screen's", Header: HeaderFilters },

@@ -14,7 +14,7 @@ import type { IWorkItemFilterInstance, TUpdateViewOptions } from "@nerve/shared-
 import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 import { areSameConditions } from "@nerve/utils";
-import { settle } from "@/components/common/fake-quick-actions";
+import { settle } from "@/lib/fake-dom";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";

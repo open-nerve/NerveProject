@@ -4,7 +4,7 @@ import { act } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake, IssueLink, Project } from "@nerve/api-client";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, takeDown, type } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueLinkOf } from "@/store/issue/fake-issues";
 import { acme, detailOf } from "@/store/issue/intake/fake-intake";
@@ -217,10 +217,7 @@ describe("the intake detail's links (P5b spec 2.3, R10)", () => {
     await waitForPickerDOM(() => document.querySelector('[role="dialog"]') === null, "the modal closed");
     await act(async () => named("issue.add.link")!.click());
     const url = document.querySelector<HTMLInputElement>("#url")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url, "example.test/spec");
-      url.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(url, "example.test/spec");
     await act(async () =>
       document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

@@ -10,7 +10,8 @@
 import { act, Profiler, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { dialog, dialogButton, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, settle } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, shownNow, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { json, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -111,7 +112,7 @@ it("goes to the workspace's views once nerve deletes the view from its header, d
   await page.answerRead(first);
   await page.answerList();
   await choose("common.actions.delete");
-  await act(async () => dialogButton("delete")?.click());
+  await act(async () => button("delete", dialog()).click());
   await until(() => page.writes().length === 1, "the deletion");
   expect(page.writes()[0]).toMatchObject({ method: "DELETE", path: `/api/v0/views/${first.id}` });
   drawn.length = 0;

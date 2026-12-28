@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -79,7 +79,6 @@ async function shown(
   return auth;
 }
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const answer = async (module: Module) => {
   await act(async () => held.modules.sent.at(-1)?.answer(module));
   await settle();
@@ -108,7 +107,7 @@ async function pickStatus(label: string) {
   await settle();
 }
 /** The person presses days of November 2026, one after the other, in the calendar of the days. */
-const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 const shownDays = () => datesButton().textContent;
 const takesStatus = () => {
   const select = statusSelect();
@@ -142,7 +141,7 @@ const changes = [
     change: () => pickStatus("project_modules.status.paused"),
     shows: () => statusSelect()?.textContent,
   },
-  { control: "days", change: () => pick(17, 25), shows: shownDays },
+  { control: "days", change: () => pickDates(17, 25), shows: shownDays },
 ];
 
 describe.each(KINDS)("in its $kind", ({ Item, days }) => {
@@ -167,9 +166,9 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
 
   it("changes its days as a pair, once both are picked and nerve has", async () => {
     const auth = await shown(its.member, Item);
-    await pick(17);
+    await pickDates(17);
     expect(held.modules.update).not.toHaveBeenCalled();
-    await pick(25);
+    await pickDates(25);
     expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
       start_date: "2026-11-17",
       target_date: "2026-11-25",
@@ -186,7 +185,7 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
 
   it("gives a module of no days both in one change", async () => {
     const auth = await shown(its.member, Item, { start_date: null, target_date: null });
-    await pick(16, 20);
+    await pickDates(16, 20);
     expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
       start_date: "2026-11-16",
       target_date: "2026-11-20",
@@ -196,7 +195,7 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
   it("sends nothing for an end of its days pressed alone, and shows its days again once left; it clears none", async () => {
     await shown(its.member, Item);
     expect(shownDays()).toBe(days(16, 22));
-    await pick(22);
+    await pickDates(22);
     expect(shownDays()).not.toContain("16");
     await act(async () => datesButton().click());
     await settle();

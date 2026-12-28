@@ -7,11 +7,11 @@
 // picked. A row renamed while its list is open, its id the same, is found by its new name, no longer by its old one.
 // The builder gives a row the keywords its getKeywords says; given none, a row has none and is found by its value, as
 // before.
-import { act, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MemberUser, View } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, key, takeDown } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { cycleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -95,11 +95,6 @@ const render = (menu: ReactElement, search: string) =>
     </Command>
   );
 const found = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent);
-/** A key pressed in the palette's search, as its list hears it. */
-const key = (name: string) =>
-  act(async () => {
-    host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-  });
 beforeEach(() => {
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -124,9 +119,9 @@ it.each(menus)(
       "spr"
     );
     expect(found()).toEqual(["Sprint", "Sprint"]);
-    await key("Enter");
-    await key("ArrowDown");
-    await key("Enter");
+    await key("Enter", {}, host.querySelector("input"));
+    await key("ArrowDown", {}, host.querySelector("input"));
+    await key("Enter", {}, host.querySelector("input"));
     expect(pick.mock.calls).toEqual([["x-1"], ["x-2"]]);
   }
 );

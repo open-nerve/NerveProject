@@ -3,7 +3,7 @@
 import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { labelOf, moduleOf, cycleOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -104,7 +104,6 @@ afterEach(async () => {
   app.dispose();
 });
 
-const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function render(content: ReactNode) {
   await draw(<MemoryRouter>{content}</MemoryRouter>, app);
   await settle();

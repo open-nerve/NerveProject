@@ -15,7 +15,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateCompact } from "@nerve/propel/empty-state";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -156,25 +156,24 @@ async function render(dataStrategy: DataStrategyFunction | undefined, more = "")
     tab.app
   );
 }
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
   return tab.nerve.to(listPath("p-web"))[before]!;
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   await act(async () => call.answer(json(200, page)));
-  await settled();
+  await settle();
 }
 /** The user's link to the cycles page, whose module the router loads until the test gives it: never awaited. */
 async function linkPending() {
   const module = deferred<{ Component: ComponentType }>();
   held.module = module.promise;
   await act(async () => void held.navigate(CYCLES));
-  await settled();
+  await settle();
   expect([router!.state.navigation.state, router!.state.navigation.location?.pathname]).toEqual(["loading", CYCLES]);
   return async () => {
     await act(async () => module.resolve({ Component: Elsewhere }));
-    await settled();
+    await settle();
   };
 }
 /** The window's address, its path and its query. */
@@ -211,7 +210,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
     const entries = window.history.length;
     const release = await linkPending();
     await act(async () => leave("i-One", "i-Two"));
-    await settled();
+    await settle();
     expect
       .soft([address(), window.history.length, routerAt(), router!.state.navigation.state])
       .toEqual([`${OPEN}&inboxIssueId=i-One`, entries, `${OPEN}&inboxIssueId=i-One`, "loading"]);
@@ -241,7 +240,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
       // jsdom goes Back in a task of its own
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     expect.soft([address(), routerAt(), held.where]).toEqual([WORK_ITEMS, WORK_ITEMS, { path: OPEN, type: "POP" }]);
     const back = { drawn: held.drawn.slice(before), notified: [...notified] };
     await answer(read, pageOf([one, two]));
@@ -252,7 +251,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
       window.history.forward();
       await vi.advanceTimersByTimeAsync(50);
     });
-    await settled();
+    await settle();
     await annotate(JSON.stringify({ back, forward: { drawn: held.drawn.slice(answered), notified: [...notified] } }));
     expect([address(), held.where]).toEqual([
       `${OPEN}&inboxIssueId=i-One`,
@@ -275,7 +274,7 @@ describe.each(CONFIGS)("the intake page on a data router ($name)", ({ dataStrate
     await answer(await listRead(0), pageOf([one, two]));
     const entries = window.history.length;
     await act(async () => held.leave!("i-One", "i-Two"));
-    await settled();
+    await settle();
     expect([address(), window.history.length, held.where]).toEqual([
       `${OPEN}&inboxIssueId=i-Two`,
       entries,

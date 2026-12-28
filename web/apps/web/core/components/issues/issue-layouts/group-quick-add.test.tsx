@@ -11,7 +11,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -139,10 +139,7 @@ async function quickAdd(at: ParentNode = host) {
   expect(open, "one quick add").toHaveLength(1);
   await act(async () => open[0]!.click());
   const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "New");
   await act(async () => input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await act(async () => until(() => tab.nerve.calls.length === 1, "the creation"));
   const call = tab.nerve.calls[0]!;

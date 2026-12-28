@@ -5,6 +5,7 @@
 // The page is fake-leaving.tsx's. A comment half written: leaving-comments.test.tsx.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { button, click, allNamed, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
@@ -25,7 +26,6 @@ import {
   question,
   redrawn,
   reloadAsks,
-  settled,
   showSecond,
   stay,
   text,
@@ -87,7 +87,7 @@ describe.each(Object.entries(closings))("closing the peek by %s", (how, close) =
     expect(question()).toBeUndefined();
     expect([peeked(), tab.titleField()!.value]).toEqual([true, "Mine"]);
     expect(document.activeElement).toBe(
-      how === "the close button" ? tab.button("common.close_peek_view") : tab.titleField()
+      how === "the close button" ? button("common.close_peek_view") : tab.titleField()
     );
     await close();
     await discard();
@@ -117,28 +117,28 @@ it("Escape closes the question alone, not the peek behind it", async () => {
 it("closing by the keyboard, once the input is let go, gives the focus back to what opened the peek", async () => {
   await open("peek");
   await act(async () => tab.app.issue.issueDetail.setPeekIssue(undefined));
-  await settled();
+  await settle(400);
   const selection = { workspaceSlug: "ws", projectId: "A", issueId: tab.issue.id };
-  await act(async () => openIssuePeek(tab.app.issue.issueDetail, selection, tab.button("outside")));
+  await act(async () => openIssuePeek(tab.app.issue.issueDetail, selection, button("outside")));
   await waitForPickerDOM(() => !!tab.titleField(), "the peek again");
   await refusedTitle();
   await closings.Escape();
   await discard();
-  expect([peeked(), document.activeElement]).toEqual([false, tab.button("outside")]);
+  expect([peeked(), document.activeElement]).toEqual([false, button("outside")]);
 });
 it("peeking at another work item from the keyboard asks first too, the peek shown being replaced", async () => {
   await open("peek");
   await refusedTitle();
   await act(async () => {
-    tab.button("another").focus();
-    tab.button("another").click();
+    button("another").focus();
+    button("another").click();
   });
-  await settled();
+  await settle(400);
   expect([question() === undefined, tab.app.issue.issueDetail.peekIssue?.issueId]).toEqual([false, tab.issue.id]);
   await stay();
-  expect(document.activeElement).toBe(tab.button("another"));
-  await tab.click("another");
-  await settled();
+  expect(document.activeElement).toBe(button("another"));
+  await click("another");
+  await settle(400);
   await discard();
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("another");
 });
@@ -148,7 +148,7 @@ it("a press inside the question is none outside the peek", async () => {
   await closings.Escape();
   const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
   await act(async () => void question()!.querySelector("h3")!.dispatchEvent(down));
-  await settled();
+  await settle(400);
   expect([down.defaultPrevented, question() === undefined, peeked()]).toEqual([false, false, true]);
 });
 it("the peek's link to the work item's page is a navigation: it is asked about once, and then followed", async () => {
@@ -156,7 +156,7 @@ it("the peek's link to the work item's page is a navigation: it is asked about o
   await refusedTitle();
   const link = document.querySelector<HTMLAnchorElement>('a[aria-label="issue.open_in_full_screen"]')!;
   await act(async () => link.click());
-  await settled();
+  await settle(400);
   expect([question() === undefined, peeked(), at()]).toEqual([false, true, HERE]);
   await discard();
   expect([question(), at()]).toEqual([undefined, link.getAttribute("href")]);
@@ -165,7 +165,7 @@ it("the peek's link to the work item's page is a navigation: it is asked about o
 describe("the peek turned full screen, which draws its body anew", () => {
   const fullScreen = async () => {
     const before = tab.titleField();
-    await tab.click("common.toggle_peek_view_layout");
+    await click("common.toggle_peek_view_layout");
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
       ({ textContent }) => textContent === "common.full_screen"
     );
@@ -191,7 +191,7 @@ describe("the peek turned full screen, which draws its body anew", () => {
   it("asks once that edit is refused", async () => {
     const write = await sentAsItEnded();
     await act(async () => write.answer(problem(500, "internal")));
-    await settled();
+    await settle(400);
     await closings.Escape();
     expect([question() === undefined, peeked(), tab.titleField()!.value]).toEqual([false, true, "Mine"]);
   });
@@ -235,8 +235,8 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect([question() === undefined, at()]).toEqual([false, HERE]);
     await stay();
     expect(tab.editor()!.textContent).toBe("Mine Original body");
-    await tab.click("content_files.input.save");
-    await settled();
+    await click("content_files.input.save");
+    await settle(400);
     expect(reloadAsks()).toBe(false);
     await go(-1);
     expect([question(), at()], "saved, nothing is asked").toEqual([undefined, BEFORE]);
@@ -312,7 +312,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await tab.withdraw();
     expect(tab.titleField(), "withdrawn").toBeNull();
     await act(async () => held[0]!.answer(problem(500, "internal")));
-    await settled();
+    await settle(400);
     await go(-1);
     expect([question() === undefined, at()]).toEqual([false, HERE]);
   });
@@ -363,13 +363,13 @@ describe.each([
   it("by its close asks first", async () => {
     await openPreview(kind);
     await refusedTitle();
-    await tab.click(close);
-    await settled();
+    await click(allNamed("button", close)[0]);
+    await settle(400);
     expect([question() === undefined, previewed()]).toEqual([false, "n-first"]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
-    await tab.click(close);
-    await settled();
+    await click(allNamed("button", close)[0]);
+    await settle(400);
     await discard();
     expect([question(), previewed(), tab.titleField()]).toEqual([undefined, undefined, null]);
   });

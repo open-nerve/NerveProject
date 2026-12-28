@@ -6,7 +6,7 @@
 import { act, useLayoutEffect, type ComponentProps, type ComponentType, type RefObject } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorImages, EditorRefApi } from "@nerve/editor";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown, type } from "@/lib/fake-dom";
 import { editorDOM } from "./fake-editor-dom";
 import * as standIn from "./fake-editor";
 import * as realLite from "./lite-text/editor-implementation";
@@ -35,7 +35,6 @@ type RealField = HTMLElement & {
   };
 };
 const textOf = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
-const tick = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const real = (component: unknown): Editor => {
   const field = () => host.querySelector<RealField>(".tiptap")!;
   return {
@@ -55,12 +54,7 @@ const fake = (component: unknown): Editor => {
     Editor: component as Editor["Editor"],
     field,
     shown: () => textOf(field().value),
-    type: (words) =>
-      act(async () => {
-        const html = field().value.replace(/(<\/p>)?$/, `${words}$1`);
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), html);
-        field().dispatchEvent(new Event("input", { bubbles: true }));
-      }),
+    type: (words) => type(field(), field().value.replace(/(<\/p>)?$/, `${words}$1`)),
   };
 };
 const EDITORS = [
@@ -93,10 +87,10 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await takeDown();
-  await tick();
+  await settle();
 });
 
-describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
+describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type: write }) => {
   function Host(props: Partial<EditorProps>) {
     const render = ++renders;
     useLayoutEffect(() => {
@@ -119,14 +113,14 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
   }
   const render = async (props: Partial<EditorProps> = {}) => {
     await draw(<Host {...props} />);
-    await tick();
+    await settle();
   };
-  const press = (init: KeyboardEventInit & { keyCode?: number }) =>
+  const struck = (init: KeyboardEventInit & { keyCode?: number }) =>
     act(async () => {
       field().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
     });
-  const undo = () => press({ key: "z", keyCode: 90, ctrlKey: true });
-  const redo = () => press({ key: "z", keyCode: 90, ctrlKey: true, shiftKey: true });
+  const undo = () => struck({ key: "z", keyCode: 90, ctrlKey: true });
+  const redo = () => struck({ key: "z", keyCode: 90, ctrlKey: true, shiftKey: true });
 
   it("is built after the first commit, from the initial value, and only then has a ref", async () => {
     await render();
@@ -167,7 +161,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await render({ handleEditorReady, editable: false });
     expect(told).toEqual(["ready with a ref", "gone", "ready with a ref"]);
     await draw(null);
-    await tick();
+    await settle();
     expect(told.slice(3)).toEqual(["gone"]);
   });
   it("is not ready when it is built again at once, as a form does that gets what it is built with one by one", async () => {
@@ -177,14 +171,14 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await draw(<Host handleEditorReady={handleEditorReady} autofocus />);
     expect(field()).not.toBe(first);
     expect(told).toEqual(["gone"]);
-    await tick();
+    await settle();
     expect(told).toEqual(["gone", "ready"]);
     expect(document.activeElement).toBe(field());
   });
   it("tells what the user types to the last render's callback", async () => {
     await render();
     await render();
-    await type(" more");
+    await write(" more");
     expect(shown()).toBe("One more");
     expect(told).toEqual([`change ${renders}: One more`]);
   });
@@ -203,7 +197,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await act(async () => ref.current!.clearEditor());
     expect(shown()).toBe("");
     expect(told).toEqual([]);
-    await type("Again");
+    await write("Again");
     expect(told).toEqual([`change ${renders}: Again`]);
   });
   it("is ready to be discarded unless an image of its content lacks its file", async () => {
@@ -223,15 +217,15 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     // a paragraph as an API client writes it: the editor would give it a class
     const onChange: EditorProps["onChange"] = (_json, html) => told.push(html);
     await render({ onChange });
-    await type(" more");
+    await write(" more");
     await undo();
     expect(told.at(-1)).toBe(body("One"));
     await act(async () => ref.current!.setEditorValue(body("Set")));
-    await type(" more");
+    await write(" more");
     await undo();
     expect(told.at(-1)).toBe(body("Set"));
     await act(async () => ref.current!.clearEditor());
-    await type("more");
+    await write("more");
     await undo();
     expect(told.at(-1)).toBe(body(""));
     expect(told).toHaveLength(6);
@@ -239,12 +233,12 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
   it(`calls ${kind === "lite" ? "the last render's callback for Enter alone" : "nothing for Enter"}`, async () => {
     await render();
     await render();
-    await press({ key: "Enter", keyCode: 13, isComposing: true });
-    await press({ key: "Enter", keyCode: 229 });
-    await press({ key: "Enter", keyCode: 13, shiftKey: true });
-    await press({ key: "Enter", keyCode: 13, ctrlKey: true });
+    await struck({ key: "Enter", keyCode: 13, isComposing: true });
+    await struck({ key: "Enter", keyCode: 229 });
+    await struck({ key: "Enter", keyCode: 13, shiftKey: true });
+    await struck({ key: "Enter", keyCode: 13, ctrlKey: true });
     expect(told.filter((entry) => entry.startsWith("enter"))).toEqual([]);
-    await press({ key: "Enter", keyCode: 13 });
+    await struck({ key: "Enter", keyCode: 13 });
     expect(told.filter((entry) => entry.startsWith("enter"))).toEqual(
       kind === "lite" ? [`enter ${renders}: 0 arguments`] : []
     );
@@ -253,7 +247,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await render();
     await undo();
     expect(told).toEqual([]);
-    await type(" more");
+    await write(" more");
     await undo();
     expect(shown()).toBe("One");
     await redo();
@@ -268,7 +262,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
   });
   it("takes back nothing from before it was emptied", async () => {
     await render();
-    await type(" more");
+    await write(" more");
     await act(async () => ref.current!.clearEditor());
     await undo();
     expect(shown()).toBe("");
@@ -279,13 +273,13 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
   it("has the focus when it is given, or asked for as it is built, and not for a value that is set", async () => {
     await render();
     await act(async () => ref.current!.setEditorValue(body("Set")));
-    await tick();
+    await settle();
     expect(document.activeElement).toBe(document.body);
     await act(async () => ref.current!.focus("end"));
-    await tick();
+    await settle();
     expect(document.activeElement).toBe(field());
     await act(async () => ref.current!.setEditorValue(body("Set again")));
-    await tick();
+    await settle();
     expect(document.activeElement).toBe(field());
     await draw(null);
     await render({ autofocus: true });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { click, dialog } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
@@ -38,7 +39,6 @@ const archived = (id: string) => ({
   archived_at: "2026-10-30T00:00:00Z",
 });
 const path = (id: string) => `/ws/projects/A/archives/issues/${id}`;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 const menu = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === name && !item.closest("[inert]")
@@ -100,9 +100,7 @@ async function mount() {
     until(() => document.body.textContent?.includes("issue.archive.banner_message") ?? false, "archived page")
   );
 }
-async function openMenu() {
-  await act(async () => document.querySelector<HTMLButtonElement>("[data-main-menu] > button")!.click());
-}
+const openMenu = () => click(document.querySelector<HTMLButtonElement>("[data-main-menu] > button"));
 async function openDelete() {
   await openMenu();
   expect(menu("common.actions.delete")).toBeDefined();

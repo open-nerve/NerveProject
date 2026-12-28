@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -59,8 +59,6 @@ async function previewing(search: string) {
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 it("reads the module it previews, its progress and its links by the session's store, and shows its sidebar", async () => {
   await previewing("?peekModule=m-auth");
@@ -84,7 +82,7 @@ it("reads and shows nothing without a module to preview", async () => {
 
 it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekModule=m-auth");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
 });
@@ -96,7 +94,7 @@ it.each(["module", "progress", "links"])(
     await held.modules.refuse(what, refusal(503, "server_busy"));
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
     expect(sidebar()).toBeUndefined();
-    await act(async () => button("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     expect(held.modules.asked()).toEqual([
       "module of m-gone",
       "progress of m-gone",
@@ -113,7 +111,7 @@ it("closes while it says nerve does not find the module", async () => {
   await previewing("?peekModule=m-gone");
   await held.modules.refuse("module", refusal(404, "planning.module_not_found"));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_module_not_found");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("");
   expect(host.innerHTML).toBe("");
 });
@@ -123,6 +121,6 @@ it("says there is no such module of the project's, for one of another project, a
   await previewing("?peekModule=m-auth");
   expect(sidebar()).toBeUndefined();
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_module.not_found.title");
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(location?.search).toBe("");
 });

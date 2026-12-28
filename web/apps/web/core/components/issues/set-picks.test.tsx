@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, pick, settle, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -91,7 +91,6 @@ const Cell = observer(function Cell({ shown }: { shown: Shown }) {
   );
 });
 
-const pass = () => act(async () => void (await vi.advanceTimersByTimeAsync(100)));
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 /** The name an option is of: a person's follows the letter of their avatar. */
 const nameOf = (option: HTMLElement) => NAMES.find((name) => option.textContent?.endsWith(name));
@@ -100,12 +99,6 @@ const those = (attribute: string) =>
     .filter((option) => option.getAttribute(attribute) === "true")
     .map(nameOf)
     .toSorted();
-const press = (name: string) =>
-  act(async () => {
-    const option = options().find((one) => nameOf(one) === name)!;
-    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    option.click();
-  });
 const changes = () => tab.nerve.calls.filter(({ method }) => method === "PATCH");
 const search = () => document.querySelector<HTMLInputElement>('input[role="combobox"]');
 
@@ -128,14 +121,14 @@ describe.each([
       </MemoryRouter>,
       tab.app
     );
-    await pass();
+    await settle();
     await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
     await act(async () => until(() => options().length === 3, "the options"));
     const input = search()!;
 
-    await press("Ann");
-    await press("Bo");
-    await pass();
+    await pick(options().find((one) => nameOf(one) === "Ann"));
+    await pick(options().find((one) => nameOf(one) === "Bo"));
+    await settle();
     expect(
       changes().map(({ body }) => body),
       "the second waits for its turn"
@@ -146,12 +139,12 @@ describe.each([
     expect([those("aria-disabled"), those("aria-selected")]).toEqual([["Bo"], []]);
     expect(toasts.map(({ message }) => message)).toEqual(["errors.forbidden"]);
 
-    await press("Cy");
+    await pick(options().find((one) => nameOf(one) === "Cy"));
     const answer = async (at: number, names: string[]) => {
       const held = { [ids]: names.map((name) => `${prefix}${name}`) };
       const updated_at = `2026-11-0${at}T00:00:00Z`;
       await act(async () => changes()[at]!.answer(json(200, { ...issueDetailOf("x"), ...held, updated_at })));
-      await pass();
+      await settle();
     };
     await answer(1, ["Bo"]);
     expect([search(), those("aria-disabled"), those("aria-selected")]).toEqual([input, ["Cy"], ["Bo"]]);

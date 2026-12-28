@@ -18,7 +18,7 @@ import type { Call, FakeNerve } from "@/lib/auth/fake-nerve";
 import { GuardedPage } from "@/components/common/fake-held-input";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import { acme, notificationOf, notificationRequests, notificationTab } from "@/store/notification/fake-notifications";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationList } from "./sidebar/list";
@@ -95,13 +95,10 @@ export async function listRead(nerve: FakeNerve, before: number): Promise<Call> 
   return nerve.to(path)[before]!;
 }
 
-/** Time passes for the answers given to settle into the stores and the page. */
-export const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
-
 /** nerve answers a request with body (200), and the page shows what follows. */
 export async function answer(call: Call, body: NotificationPage | object) {
   call.answer(json(200, body));
-  await settled();
+  await settle();
 }
 
 /** The cards the list shows, each by its work item ("WEB-2 Two"). */

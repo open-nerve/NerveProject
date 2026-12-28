@@ -7,7 +7,7 @@
 import { act } from "react";
 import type { RecentVisitKind } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -53,21 +53,19 @@ afterEach(async () => {
 
 const render = (app: RootStore, kind: RecentVisitKind, id: string | undefined) =>
   draw(<Visit kind={kind} id={id} />, app);
-/** Lets a second of the fake time pass, for what the page would send or say by then. */
-const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 
 describe("useRecordVisit", () => {
   it("records nothing before the target is given; then once, and once more for another target, not for the same", async () => {
     const tab = session();
     await render(tab.app, "issue", undefined);
-    await later();
+    await settle(1_000);
     expect(bodies(tab.nerve)).toEqual([]);
     await render(tab.app, "issue", "i-crash");
     await act(async () => until(() => tab.nerve.calls.length === 1, "the record"));
     await render(tab.app, "issue", "i-crash");
-    await later();
+    await settle(1_000);
     await render(tab.app, "issue", "i-typo");
-    await later();
+    await settle(1_000);
     expect(bodies(tab.nerve)).toEqual([
       ["POST", VISITS, { entity_type: "issue", entity_id: "i-crash" }],
       ["POST", VISITS, { entity_type: "issue", entity_id: "i-typo" }],
@@ -81,7 +79,7 @@ describe("useRecordVisit", () => {
     await act(async () => until(() => first.nerve.calls.length === 1, "the first session's record"));
     await render(next.app, "project", "p-web");
     await act(async () => until(() => next.nerve.calls.length === 1, "the new session's record"));
-    await later();
+    await settle(1_000);
     expect([bodies(first.nerve), bodies(next.nerve)]).toEqual([
       [["POST", VISITS, { entity_type: "project", entity_id: "p-web" }]],
       [["POST", VISITS, { entity_type: "project", entity_id: "p-web" }]],
@@ -103,8 +101,8 @@ describe("useRecordVisit", () => {
     each.stop(tab);
     const record = vi.spyOn(tab.app.recentVisits, "record");
     await render(tab.app, "project", "p-gone");
-    await later();
-    await later();
+    await settle(1_000);
+    await settle(1_000);
     // the record was made, and stopped
     expect(record).toHaveBeenCalledWith({ entity_type: "project", entity_id: "p-gone" });
     await expect(record.mock.results[0]?.value).rejects.toBeInstanceOf(each.why);

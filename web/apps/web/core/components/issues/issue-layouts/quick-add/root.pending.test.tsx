@@ -7,7 +7,7 @@ import type { FieldValues, UseFormProps } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueApiService } from "@/services/issue/issue-api.service";
@@ -95,12 +95,7 @@ afterEach(async () => {
   tab.app.dispose();
 });
 const input = () => host.querySelector("input")!;
-async function name(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const name = (value: string) => type(input(), value);
 function submit() {
   host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 }

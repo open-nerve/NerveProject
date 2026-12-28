@@ -9,7 +9,7 @@ import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
-import { draw, takeDown } from "@/lib/fake-dom";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
@@ -51,12 +51,11 @@ const CHILD = { ...issueDetailOf("child"), sequence_id: 2, parent_id: "x" };
 const RELATED = { ...issueDetailOf("related"), sequence_id: 3 };
 const HIGH = { priority: "high" } as const;
 const noop = () => {};
-const press = (label: string) =>
+const choose = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('button,[role="menuitem"]')]
     .find(({ textContent }) => textContent === label)!
     .click();
 
-const pass = (ms = 50) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const updateRow = (project: string | null, id: string, body: IssueChange) =>
   tab.app.issue.projectIssues.updateIssue("ws", project!, id, body);
 /** Picks the project's one label for the work item, in the picker of its row. */
@@ -132,7 +131,7 @@ function Relation() {
   change = async () => {
     document.querySelector<HTMLElement>('button[aria-haspopup="menu"]')!.click();
     await vi.advanceTimersByTimeAsync(50);
-    press("common.actions.remove_relation");
+    choose("common.actions.remove_relation");
   };
   return (
     <RelationIssueListItem
@@ -161,7 +160,7 @@ function Palette() {
   return null;
 }
 function Subscription() {
-  change = () => press("common.actions.subscribe");
+  change = () => choose("common.actions.subscribe");
   return <IssueSubscriptionButton workspaceSlug="ws" projectId="A" issueId="x" />;
 }
 function PaletteSubscription() {
@@ -170,12 +169,12 @@ function PaletteSubscription() {
   return null;
 }
 function Archival() {
-  change = () => press("common.archive");
+  change = () => choose("common.archive");
   const archive = () => tab.app.issue.projectIssues.archiveIssue("ws", "A", "x");
   return <ArchiveIssueModal isOpen data={X} handleClose={noop} onSubmit={archive} />;
 }
 function Deletion() {
-  change = () => press("delete");
+  change = () => choose("delete");
   const remove = () => tab.app.issue.projectIssues.removeIssue("ws", "A", "x");
   return <DeleteIssueModal isOpen data={X} handleClose={noop} onSubmit={remove} />;
 }
@@ -275,13 +274,13 @@ const written = () => tab.nerve.calls.filter(({ method }) => method !== "GET");
 async function made(Drawn: ComponentType): Promise<Call> {
   await render(Drawn);
   await act(async () => void Promise.resolve(change()).catch(noop));
-  await pass();
+  await settle();
   await act(async () => until(() => written().length === 1, "the change"));
   return written()[0]!;
 }
 const refuse = async (call: Call, status = 403, code = "forbidden") => {
   await act(async () => call.answer(problem(status, code)));
-  await pass();
+  await settle();
 };
 /** What says so where the change was made. */
 const saidThere = { type: "error", title: "toast.error", message: "errors.forbidden" };
@@ -346,11 +345,11 @@ describe.each(kinds)("%s that brings no answer", (_what, Drawn, sequence, how) =
     // the work item read again gives none either
     tab.nerve.respond = undefined;
     await act(async () => call.answer(problem(503, "outcome_unknown")));
-    await pass();
+    await settle();
     await act(async () => {
       for (const read of tab.nerve.calls.filter(({ method }) => method === "GET")) read.fail();
     });
-    await pass();
+    await settle();
     const named = `content_files.input.not_known.change ${tab.project.identifier}-${sequence}`;
     const title = still === "shown" && how === THERE ? "toast.error" : named;
     expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
@@ -364,7 +363,7 @@ it("a label picked in a row, whose picker is closed by the time nerve refuses it
       .querySelector('[role="combobox"]')!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
   );
-  await pass();
+  await settle();
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   await refuse(call);
   expect(toasts).toEqual([saidThere]);
@@ -439,7 +438,7 @@ describe("a change refused once what it was made in is gone", () => {
     await render();
     tab.nerve.respond = (read) => read.method === "GET" && read.answer(problem(500, "internal_error"));
     await act(async () => void tab.app.issue.issues.refreshAuthoritative("x").catch(noop));
-    await pass();
+    await settle();
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
     await refuse(call, 503, "server_busy");
     expect(toasts).toEqual([late(X.sequence_id, "errors.server_busy")]);

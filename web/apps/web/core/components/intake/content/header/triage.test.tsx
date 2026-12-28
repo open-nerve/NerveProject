@@ -4,6 +4,7 @@ import { act, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { button, click, find, key, press, settle } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
@@ -13,22 +14,16 @@ import { acme, detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake"
 import { stateOf } from "@/store/project/fake-projects";
 import {
   answer,
-  buttonSaying,
   callTo,
   callsTo,
   chooseFromMenu,
   detailRegion,
-  dialogNamed,
-  escape,
   listRegion,
   menuButton,
   opened,
   page,
-  pressByKeyboard,
-  pressByPointer,
   rowOf,
   selected,
-  settled,
   shown,
   useIntakePageFixture,
 } from "../../fake-intake-page";
@@ -91,18 +86,15 @@ const snoozed = intakeOf("snoozed", { snoozed_till: new Date(2026, 10, 30).toISO
 async function confirm(id: string, intake: IssueIntake) {
   await answer(callTo("POST", TRIAGE(id)), json(200, detailOf(id.slice(2), { intake })));
   await answer(callTo("GET", ISSUE(id)), json(200, detailOf(id.slice(2), { intake })));
-  await settled();
+  await settle();
 }
-const decline = async () => {
-  await act(async () => buttonSaying("decline", dialogNamed("intake_issue.modals.decline.title"))!.click());
-  await settled();
-};
+const decline = () => press("decline", find("dialog", "intake_issue.modals.decline.title"));
 
 describe("the selection after a triage (R14)", () => {
   it("moves to the row after, by a replace, once nerve has declined it, the focus with it; Back never returns", async () => {
     await opened([x, y, z], detailOf("x"));
-    await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
-    expect(dialogNamed("intake_issue.modals.decline.title")?.textContent).toContain(
+    await press("intake_issue.actions.decline", detailRegion());
+    expect(find("dialog", "intake_issue.modals.decline.title")?.textContent).toContain(
       "intake_issue.modals.decline.content"
     );
     await decline();
@@ -113,7 +105,7 @@ describe("the selection after a triage (R14)", () => {
     expect(document.activeElement).toBe(rowOf("i-y"));
     await act(async () => void page.navigate(-1));
     // jsdom goes Back in a task of its own
-    await settled();
+    await settle();
     expect(page.where?.search).toBe("");
   });
 
@@ -121,13 +113,13 @@ describe("the selection after a triage (R14)", () => {
     await opened([x, y], detailOf("x"));
     await act(async () => rowOf("i-y")!.click());
     await shown(detailOf("y"));
-    await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
+    await press("intake_issue.actions.decline", detailRegion());
     await decline();
     await confirm("i-y", intakeOf("declined"));
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-x", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-x"));
     await shown(detailOf("x"), 2);
-    await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
+    await press("intake_issue.actions.decline", detailRegion());
     await decline();
     await confirm("i-x", intakeOf("declined"));
     expect(page.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
@@ -137,9 +129,7 @@ describe("the selection after a triage (R14)", () => {
   it("moves after a snooze from the narrow header's menu: tomorrow's first moment, the status and it alone", async () => {
     await opened([x, y, z], detailOf("x"));
     await chooseFromMenu("narrow", "intake_issue.actions.snooze");
-    await act(async () =>
-      buttonSaying("intake_issue.actions.snooze", dialogNamed("intake_issue.modals.snooze.title"))!.click()
-    );
+    await click("intake_issue.actions.snooze", find("dialog", "intake_issue.modals.snooze.title"));
     expect((await callTo("POST", TRIAGE("i-x"))).body).toEqual({
       status: "snoozed",
       snoozed_till: new Date(2026, 10, 26).toISOString(),
@@ -152,9 +142,9 @@ describe("the selection after a triage (R14)", () => {
   it("moves after an unsnooze, which sends the pending status alone; a new snooze starts at the held day", async () => {
     await opened([x, y], detailOf("x", { intake: snoozed }));
     await chooseFromMenu("wide", "intake_issue.actions.resnooze");
-    expect(dialogNamed("intake_issue.modals.snooze.title")?.textContent).toContain("Nov 30, 2026");
-    await act(async () => buttonSaying("common.cancel", dialogNamed("intake_issue.modals.snooze.title"))!.click());
-    await settled();
+    expect(find("dialog", "intake_issue.modals.snooze.title")?.textContent).toContain("Nov 30, 2026");
+    await click("common.cancel", find("dialog", "intake_issue.modals.snooze.title"));
+    await settle();
     await chooseFromMenu("wide", "intake_issue.actions.unsnooze");
     expect((await callTo("POST", TRIAGE("i-x"))).body).toEqual({ status: "pending" });
     await confirm("i-x", intakeOf("pending"));
@@ -182,23 +172,23 @@ describe("the selection after a triage (R14)", () => {
     });
     expect((await callTo("POST", TRIAGE("i-x"))).body).toEqual({ status: "duplicate", duplicate_to_id: "i-d" });
     // it cannot be closed while nerve marks it
-    await escape();
-    expect(dialogNamed("intake_issue.actions.mark_as_duplicate")).toBeDefined();
+    await key("Escape");
+    expect(find("dialog", "intake_issue.actions.mark_as_duplicate")).toBeDefined();
     await confirm("i-x", intakeOf("duplicate", { duplicate_to_id: "i-d" }));
-    expect(dialogNamed("intake_issue.actions.mark_as_duplicate")).toBeUndefined();
+    expect(find("dialog", "intake_issue.actions.mark_as_duplicate")).toBeUndefined();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-x", type: "REPLACE" });
     expect(document.activeElement).toBe(detailRegion());
   });
 
   it("stays on a refusal, which is said, the modal open with the focus in it; nothing read again", async () => {
     await opened([x, y], detailOf("x"));
-    await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
+    await press("intake_issue.actions.decline", detailRegion());
     await decline();
     await answer(callTo("POST", TRIAGE("i-x")), problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(selected()).toBe("i-x");
-    expect(dialogNamed("intake_issue.modals.decline.title")?.contains(document.activeElement)).toBe(true);
+    expect(find("dialog", "intake_issue.modals.decline.title")?.contains(document.activeElement)).toBe(true);
     expect(callsTo("GET", ISSUE("i-x"))).toEqual([]);
   });
 
@@ -206,8 +196,8 @@ describe("the selection after a triage (R14)", () => {
     await opened([x, y, z], detailOf("x", { intake: snoozed }));
     await chooseFromMenu("wide", "intake_issue.actions.unsnooze");
     await callTo("POST", TRIAGE("i-x"));
-    await pressByKeyboard(rowOf("i-z"));
-    await settled();
+    await press(rowOf("i-z"));
+    await settle();
     // nerve confirms it, read again in its turn, once the user is on another work item
     await confirm("i-x", intakeOf("pending"));
     expect(callsTo("GET", ISSUE("i-x"))).toHaveLength(1);
@@ -219,10 +209,10 @@ describe("the selection after a triage (R14)", () => {
     await opened([x, y, z], detailOf("x", { intake: snoozed }));
     await chooseFromMenu("wide", "intake_issue.actions.unsnooze");
     await callTo("POST", TRIAGE("i-x"));
-    await pressByKeyboard(rowOf("i-z"));
-    await settled();
+    await press(rowOf("i-z"));
+    await settle();
     await answer(callTo("POST", TRIAGE("i-x")), problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([
       { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
     ]);
@@ -237,13 +227,13 @@ describe("the selection after a triage (R14)", () => {
     const ready = heldChange<boolean>();
     const signedOut = page.tab.app.user.signOut(() => ready.sent);
     await answer(triage, problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([
       { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
     ]);
     await act(async () => ready.answer(false));
     expect([await signedOut, selected()]).toEqual([false, "i-x"]);
-    expect(buttonSaying("intake_issue.actions.decline", detailRegion()!)?.getAttribute("aria-disabled")).toBeNull();
+    expect(button("intake_issue.actions.decline", detailRegion()).getAttribute("aria-disabled")).toBeNull();
   });
 
   // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act
@@ -275,7 +265,7 @@ describe("the selection after a triage (R14)", () => {
       await opened([x, y, z], detailOf("x"));
       await act(async () => rowOf("i-y")!.click());
       await shown(detailOf("y"));
-      await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
+      await press("intake_issue.actions.decline", detailRegion());
       await decline();
       const triage = await callTo("POST", TRIAGE("i-y"));
       await act(async () => {
@@ -290,10 +280,10 @@ describe("the selection after a triage (R14)", () => {
         callsTo("GET", ISSUE("i-y"))[0]!.answer(json(200, declined));
         await vi.advanceTimersByTimeAsync(50);
       });
-      await settled();
+      await settle();
       // the decline's modal is gone (with y's detail, or closed as nerve's decline is followed), and the address is
       // the user's; the control's, z's by a replace, shows the decline followed to the selection's leave
-      expect(dialogNamed("intake_issue.modals.decline.title")).toBeUndefined();
+      expect(find("dialog", "intake_issue.modals.decline.title")).toBeUndefined();
       expect(page.where).toEqual(where);
     }
   );
@@ -301,13 +291,13 @@ describe("the selection after a triage (R14)", () => {
   it("is cleared once nerve has deleted it, by a replace, the focus on the list", async () => {
     await opened([x, y], detailOf("x"));
     await chooseFromMenu("wide", "intake_issue.actions.delete");
-    expect(dialogNamed("intake_issue.modals.delete.title")?.textContent).toContain(
+    expect(find("dialog", "intake_issue.modals.delete.title")?.textContent).toContain(
       "intake_issue.modals.delete.content"
     );
-    await act(async () => buttonSaying("delete", dialogNamed("intake_issue.modals.delete.title"))!.click());
+    await click("delete", find("dialog", "intake_issue.modals.delete.title"));
     await answer(callTo("DELETE", "/api/v0/intake-issues/i-x"), noContent());
     await answer(callTo("GET", ISSUE("i-x")), problem(404, "issue.not_found"));
-    await settled();
+    await settle();
     expect(page.where?.type).toBe("REPLACE");
     expect(document.activeElement).toBe(listRegion());
     expect(toasts).toEqual([{ type: "success", title: "success", message: "intake_issue.modals.delete.success" }]);
@@ -315,10 +305,10 @@ describe("the selection after a triage (R14)", () => {
 });
 
 /** What a control says of whether it waits: by the native disabled, which would take the focus from it, or without. */
-const waits = (button: HTMLButtonElement) => [
-  button.disabled,
-  button.getAttribute("aria-disabled"),
-  button.getAttribute("aria-busy"),
+const waits = (control: HTMLButtonElement) => [
+  control.disabled,
+  control.getAttribute("aria-disabled"),
+  control.getAttribute("aria-busy"),
 ];
 describe("the focus after a triage that stays, a refusal and a cancel (R35)", () => {
   it("lands on the new header's primary action once a conflict read it again: Accept, for a pending one", async () => {
@@ -326,26 +316,26 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
     await chooseFromMenu("wide", "intake_issue.actions.unsnooze");
     await answer(callTo("POST", TRIAGE("i-x")), problem(409, "issue.intake_transition_not_allowed"));
     await answer(callTo("GET", ISSUE("i-x")), json(200, detailOf("x")));
-    await settled();
+    await settle();
     expect(toasts).toHaveLength(1);
     expect(selected()).toBe("i-x");
-    expect(document.activeElement).toBe(buttonSaying("intake_issue.actions.accept", detailRegion()!));
+    expect(document.activeElement).toBe(button("intake_issue.actions.accept", detailRegion()));
   });
 
   it("goes back, as a modal is cancelled, to the button that opened it, though the pointer's press did not focus it", async () => {
     await opened([x, y], detailOf("x"));
-    const opener = buttonSaying("intake_issue.actions.decline", detailRegion()!);
-    await pressByPointer(opener);
-    await settled();
-    await act(async () => buttonSaying("common.cancel", dialogNamed("intake_issue.modals.decline.title"))!.click());
-    await settled();
+    const opener = button("intake_issue.actions.decline", detailRegion());
+    await click(opener);
+    await settle();
+    await click("common.cancel", find("dialog", "intake_issue.modals.decline.title"));
+    await settle();
     expect(document.activeElement).toBe(opener);
   });
 
   it("lands on the detail as a modal is cancelled whose opener a read again withdrew, never on the page's body", async () => {
     await opened([x, y], detailOf("x"));
-    await pressByKeyboard(buttonSaying("intake_issue.actions.decline", detailRegion()!));
-    await settled();
+    await press("intake_issue.actions.decline", detailRegion());
+    await settle();
     // someone else accepts it meanwhile, which a read again shows: its header offers no triage
     let again: Promise<unknown> = Promise.resolve();
     await act(async () => {
@@ -353,9 +343,9 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
     });
     await answer(callTo("GET", ISSUE("i-x")), json(200, detailOf("x", { intake: intakeOf("accepted") })));
     await act(async () => void (await again));
-    expect(buttonSaying("intake_issue.actions.decline", detailRegion()!)).toBeUndefined();
-    await act(async () => buttonSaying("common.cancel", dialogNamed("intake_issue.modals.decline.title"))!.click());
-    await settled();
+    expect(find("button", "intake_issue.actions.decline", detailRegion())).toBeUndefined();
+    await click("common.cancel", find("dialog", "intake_issue.modals.decline.title"));
+    await settle();
     expect(selected()).toBe("i-x");
     expect(document.activeElement).toBe(detailRegion());
   });
@@ -365,8 +355,8 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
     async (header) => {
       await opened([x, y], detailOf("x"));
       await chooseFromMenu(header, "intake_issue.actions.snooze");
-      await act(async () => buttonSaying("common.cancel", dialogNamed("intake_issue.modals.snooze.title"))!.click());
-      await settled();
+      await click("common.cancel", find("dialog", "intake_issue.modals.snooze.title"));
+      await settle();
       expect(document.activeElement).toBe(menuButton(header));
     }
   );
@@ -377,20 +367,20 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
     const triage = await callTo("POST", TRIAGE("i-x"));
     // the header's controls wait while the triage is out, and keep the focus
     const controls = () => [
-      ...["accept", "decline"].map((action) => buttonSaying(`intake_issue.actions.${action}`, detailRegion()!)!),
+      ...["accept", "decline"].map((action) => button(`intake_issue.actions.${action}`, detailRegion())),
       menuButton("wide")!,
       menuButton("narrow")!,
     ];
     expect(controls().map(waits)).toEqual(Array.from({ length: 4 }, () => [false, "true", "true"]));
     expect(document.activeElement).toBe(menuButton("wide"));
-    await act(async () => controls().forEach((button) => button.click()));
-    await settled();
+    await act(async () => controls().forEach((control) => control.click()));
+    await settle();
     expect([document.querySelector('[role="dialog"], [role="menu"]'), callsTo("POST", TRIAGE("i-x")).length]).toEqual([
       null,
       1,
     ]);
     await answer(triage, problem(403, "forbidden"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
     expect(controls().map(waits)).toEqual(Array.from({ length: 4 }, () => [false, null, null]));
     expect(document.activeElement).toBe(menuButton("wide"));

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -87,15 +87,12 @@ beforeEach(() => {
   held.favorites = favoritesTab();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 /** The modules the list shows. */
 const shown = () => [...host.querySelectorAll("[data-shown]")].map((one) => one.textContent);
 /** Whether the header's filters' button is marked as filtering the list. */
 const lit = () => host.querySelector('header button[aria-label="common.filters"] .bg-accent-primary') !== null;
 /** Whether the filters applied show above the list. */
-const applied = () => button("common.clear_all") !== undefined;
+const applied = () => find("button", "common.clear_all") !== undefined;
 
 /** A member of acme and web at web's modules list, Auth and Cache, Cache his favorite. */
 async function opened() {
@@ -122,9 +119,9 @@ async function opened() {
 
 /** The person turns the favorites filter on in the header's filters' menu. */
 async function favoritesOnly() {
-  await act(async () => button("common.filters")?.click());
+  await act(async () => button("common.filters").click());
   await settle();
-  await act(async () => button("favorites")?.click());
+  await act(async () => button("favorites").click());
   await settle();
 }
 
@@ -133,7 +130,7 @@ it("shows the favorites filter alone applied above the list, marks the header, a
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
   await favoritesOnly();
   expect([shown(), applied(), lit()]).toEqual([[cache.id], true, true]);
-  await act(async () => button("common.remove_item favorites")?.click());
+  await act(async () => button("common.remove_item favorites").click());
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
 });
 
@@ -142,7 +139,7 @@ it("clears the favorites filter with the others applied", async () => {
   await favoritesOnly();
   await act(async () => held.filters.updateFilters(web.id, "default", { status: ["backlog"] }));
   expect(shown()).toEqual([cache.id]);
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect([shown(), applied(), lit()]).toEqual([[auth.id, cache.id], false, false]);
   expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(false);
 });

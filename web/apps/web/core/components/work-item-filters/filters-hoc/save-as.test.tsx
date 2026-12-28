@@ -11,6 +11,7 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import type { IssueListDisplayFilters, ProjectPreferences } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { find, settle } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "@/components/issues/issue-layouts/roots/project-layout-root";
 import {
@@ -21,12 +22,11 @@ import {
   modulePreferencesOf,
   planningPageTab,
 } from "@/components/issues/issue-layouts/roots/fake-planning-page";
-import { settle } from "@/components/common/fake-quick-actions";
 import { field, fill, submit } from "@/components/views/fake-view-dialog";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { buttonOf, viewSavingTab } from "./fake-view-saving";
+import { viewSavingTab } from "./fake-view-saving";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
@@ -56,7 +56,7 @@ afterEach(async () => {
 /** Saves the page's view as "Mine" from its filters row: the dialog starts with no name; gives what was sent. */
 async function saveAs() {
   await settle();
-  const save = buttonOf("common.filter_options.save_view");
+  const save = find("button", "common.filter_options.save_view");
   expect(save, "Save view").toBeDefined();
   await act(async () => save!.click());
   await settle();

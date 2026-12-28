@@ -65,7 +65,7 @@ async function atCard(chosen?: string) {
   return tab.nerve.calls.length;
 }
 /** Clicks the row named name of the card, a button; the requests sent since from, once there is one. */
-async function click(name: string, from: number) {
+async function requestsOf(name: string, from: number) {
   const button = rowButton(name, card());
   expect(button, `the row ${name} is a button`).toBeDefined();
   await act(async () => button!.click());
@@ -80,7 +80,7 @@ it.each(rows)(
   async ({ tab: chosen, name, filters }) => {
     await tab.open(LIST);
     const from = await atCard(chosen);
-    const sent = await click(name, from);
+    const sent = await requestsOf(name, from);
     expect(sent[0]).toMatchObject({ method: "PATCH", path: `/api/v0/me/cycles/${C1}/preferences`, body: { filters } });
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(tab.nerve.calls.slice(from), "the one change, nothing more").toHaveLength(1);
@@ -104,7 +104,7 @@ it("replaces, never merges: a page whose filters hold other conditions gets the 
   await act(async () => tab.lists()[0]!.answer(json(200, { total: 0, groups: [] })));
   await tab.go(LIST);
   const from = await atCard();
-  await click(STARTED, from);
+  await requestsOf(STARTED, from);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(tab.nerve.calls.slice(from).map((call) => [call.method, call.body])).toEqual([
     ["PATCH", { filters: { state_group: ["started"] } }],
@@ -118,7 +118,7 @@ it("keeps the row's filters when the page's read, sent before the change, answer
   await until(() => tab.reads().length === 1, "the page's preferences");
   await tab.go(LIST);
   const from = await atCard();
-  const sent = await click(STARTED, from);
+  const sent = await requestsOf(STARTED, from);
   expect(sent.map((call) => call.method)).toEqual(["PATCH"]);
   await answerPreferences(sent[0]!, { state_group: ["started"] });
   await arrived(PAGE);
@@ -143,7 +143,7 @@ it("previews the urgent and high row's work item once the page is entered, in th
   await act(async () => tab.lists()[0]!.answer(json(200, issuePageOf([urgent]))));
   await until(() => card().querySelector('[role="tabpanel"] li') !== null, "the urgent row");
   const from = tab.nerve.calls.length;
-  const sent = await click("urgent", from);
+  const sent = await requestsOf("urgent", from);
   expect(sent.map((call) => [call.method, call.body])).toEqual([
     ["PATCH", { filters: { priority: ["urgent", "high"] } }],
   ]);
@@ -159,19 +159,19 @@ it("previews the urgent and high row's work item once the page is entered, in th
 it("says why nerve refused the row's change, stays on the list page, and lets the row be clicked again", async () => {
   await tab.open(LIST);
   const from = await atCard();
-  const sent = await click(STARTED, from);
+  const sent = await requestsOf(STARTED, from);
   await act(async () => sent[0]!.answer(problem(404, "planning.cycle_not_found")));
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(where.location?.pathname).toBe(LIST);
   expect(toasts).toEqual([expect.objectContaining({ type: "error", message: "errors.planning_cycle_not_found" })]);
-  await click(STARTED, tab.nerve.calls.length);
+  await requestsOf(STARTED, tab.nerve.calls.length);
   expect(tab.patches()).toHaveLength(2);
 });
 
 it("sends one change at a time: a second click while the first is out changes nothing, then or after", async () => {
   await tab.open(LIST);
   const from = await atCard();
-  const sent = await click(STARTED, from);
+  const sent = await requestsOf(STARTED, from);
   await act(async () => rowButton("project_settings.states.groups.completed", card())?.click());
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(tab.nerve.calls.slice(from)).toEqual(sent);
@@ -190,7 +190,7 @@ for (const ending of ["the list page left", "another session"] as const)
     async (outcome) => {
       await tab.open(LIST);
       const from = await atCard();
-      const sent = await click(STARTED, from);
+      const sent = await requestsOf(STARTED, from);
       if (ending === "another session") signedIn("two");
       else await tab.go("/ws/projects/A/issues");
       const at = where.location?.pathname;

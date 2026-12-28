@@ -8,7 +8,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, takeDown } from "@/lib/fake-dom";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { FiltersRow } from "./filters-row";
 
@@ -42,8 +42,7 @@ function filterOf(id: string) {
   filter.toggleVisibility(true);
   return { filter, release: () => release?.() };
 }
-const buttons = () => [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
-const buttonOf = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+const buttons = () => [...host.querySelectorAll("button")].map((control) => control.textContent?.trim());
 
 it("says Clear all, Save view and Update view in the page's language, and Confirming while the update is out", async () => {
   const { filter, release } = filterOf("v-some");
@@ -52,12 +51,12 @@ it("says Clear all, Save view and Update view in the page's language, and Confir
   expect(buttons()).toEqual(
     expect.arrayContaining(["common.clear_all", "common.filter_options.save_view", "common.filter_options.update_view"])
   );
-  await act(async () => buttonOf("common.filter_options.update_view")!.click());
-  expect(buttonOf("common.filter_options.confirming")?.disabled).toBe(true);
+  await act(async () => button("common.filter_options.update_view").click());
+  expect(button("common.filter_options.confirming").disabled).toBe(true);
   await act(async () => release());
   await act(async () => vi.advanceTimersByTimeAsync(500));
   // the update done, the display still the page's change (hasAdditionalChanges): Update view again
-  expect(buttonOf("common.filter_options.update_view")?.disabled).toBe(false);
+  expect(button("common.filter_options.update_view").disabled).toBe(false);
 });
 
 it.each([
@@ -76,8 +75,8 @@ it.each([
     buttons().some((text) => text?.includes("common.filter_options.add")),
     "Add filter"
   ).toBe(!busy);
-  expect(buttonOf("common.clear_all")?.disabled, "Clear all").toBe(busy);
-  expect(buttonOf("common.filter_options.save_view")?.disabled, "Save view").toBe(busy);
+  expect(button("common.clear_all").disabled, "Clear all").toBe(busy);
+  expect(button("common.filter_options.save_view").disabled, "Save view").toBe(busy);
   // Update view is the update's own: it says itself out, as ever
-  expect(buttonOf("common.filter_options.update_view")?.disabled, "Update view").toBe(false);
+  expect(button("common.filter_options.update_view").disabled, "Update view").toBe(false);
 });

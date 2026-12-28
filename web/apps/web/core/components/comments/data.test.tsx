@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -73,12 +73,7 @@ const render = (id = "x", edit = false) =>
     </IssueDetailHost>,
     binding.tab!.app
   );
-const fill = (value: string) =>
-  act(async () => {
-    const input = host.querySelector("textarea")!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const fill = (value: string) => type(host.querySelector("textarea"), value);
 const enter = () =>
   act(async () => {
     host.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

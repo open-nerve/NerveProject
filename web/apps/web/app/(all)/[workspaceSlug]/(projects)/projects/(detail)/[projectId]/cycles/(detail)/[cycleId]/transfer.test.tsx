@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { all, press, settle } from "@/lib/fake-dom";
 import { CycleActionsHost } from "@/components/cycles/actions-host";
 import {
   C1,
@@ -25,14 +26,7 @@ import Page from "./page";
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 afterEach(async () => page.close());
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(300));
 const text = () => document.body.textContent ?? "";
-const click = async (name: string) => {
-  const button = [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(name));
-  expect(button, name).toBeDefined();
-  await act(async () => button!.click());
-  await settle();
-};
 
 it.each(Object.keys(layouts) as Layout[])(
   "in the %s layout, the work items transferred from its banner leave the cycle's list",
@@ -75,11 +69,13 @@ it.each(Object.keys(layouts) as Layout[])(
         </MemoryRouter>
       </SWRConfig>
     );
-    await settle();
+    await settle(300);
     expect(text()).toContain("first");
 
-    await click("project_cycles.transfer.title");
-    await click("Next");
+    await press("project_cycles.transfer.title");
+    await settle(300);
+    await press(all("button").find((one) => one.textContent?.startsWith("Next")));
+    await settle(300);
     expect(toasts.map((toast) => toast.title)).toEqual(["project_cycles.action.transfer.success.title"]);
     expect(text()).not.toContain("project_cycles.transfer.title");
     expect(text()).not.toContain("first");

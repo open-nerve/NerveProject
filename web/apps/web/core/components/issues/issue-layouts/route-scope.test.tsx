@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
@@ -216,10 +216,7 @@ it.each(["list", "kanban"] as const)(
     await act(async () => open.click());
     const input = host.querySelector("input")!;
     expect(document.activeElement).toBe(input);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New in B");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(input, "New in B");
     await act(async () =>
       host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

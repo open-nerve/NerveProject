@@ -11,7 +11,7 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, noContent, problem, type Call } from "@/lib/auth/fake-nerve";
 import { sessionIs, switchAccount } from "@/lib/auth/fake-tab";
@@ -104,7 +104,6 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 /** The webhook's page, at the window's address (at), which shows it once nerve has answered its read. */
 async function shown(at = PAGE) {
   window.history.replaceState(null, "", at);
@@ -121,10 +120,6 @@ async function shown(at = PAGE) {
   await settle();
   await answered(nerve.to(`/api/v0/webhooks/${webhook.id}`)[0], json(200, webhook));
 }
-const press = async (name: string) => {
-  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
-  await settle();
-};
 async function answered(call: Call | undefined, response: Response) {
   await act(async () => call?.answer(response));
   await settle();

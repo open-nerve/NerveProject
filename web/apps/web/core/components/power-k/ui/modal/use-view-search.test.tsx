@@ -5,7 +5,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, View } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
@@ -51,7 +51,6 @@ const render = (searchTerm: string, isWorkspaceLevel = false, beside?: ReactNode
     </SWRConfig>,
     tab.app
   );
-const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
 /** nerve's reads of the project's views so far. */
 const viewReads = () => tab.nerve.calls.filter((call) => call.path === "/api/v0/projects/A/views");
@@ -67,7 +66,7 @@ const noResults = () => host.textContent!.includes("power_k.search_menu.no_resul
 const searched = async (term: string, isWorkspaceLevel = false) => {
   const asked = searches().length;
   await render(term, isWorkspaceLevel);
-  await tick(500);
+  await settle(500);
   // nerve answers the search of work items, which asks it only of a project the caller has a role in
   if (searches().length > asked) await answer();
 };
@@ -134,7 +133,7 @@ it("projectScopeNamesTheViewsTheStoreHolds, filtered here by name in any case, i
 
 it("readsTheListTheStoreLacksByTheListPagesKey: nerve is asked once beside the list's read, and not again once held", async () => {
   await render("bugs", false, <ListPageRead />);
-  await tick(500);
+  await settle(500);
   expect(viewReads()).toHaveLength(1);
   await answer();
   expect(noResults()).toBe(true);
@@ -144,10 +143,10 @@ it("readsTheListTheStoreLacksByTheListPagesKey: nerve is asked once beside the l
   // the palette closed and opened again, long after: the store holds the list, nerve is not asked again
   ui.open = false;
   await render("bugs");
-  await tick(5000);
+  await settle(5000);
   ui.open = true;
   await render("bugs");
-  await tick(500);
+  await settle(500);
   await answer();
   expect(viewReads()).toHaveLength(1);
   expect(options()).toEqual(["A Bugs"]);
@@ -193,7 +192,7 @@ it.each([
 
 it("a list not answered or refused names no view and holds up no other result", async () => {
   await render("a");
-  await tick(500);
+  await settle(500);
   await answer([{ ...issueOf("i1"), name: "Alpha notes", sequence_id: 7 }]);
   expect(viewReads()).toHaveLength(1);
   expect(options()).toEqual(["A-7Alpha notes", "A"]);

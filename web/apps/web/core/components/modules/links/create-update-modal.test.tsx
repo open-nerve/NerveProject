@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { button, dialog, draw, escape, host, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -55,12 +55,8 @@ function Sidebar({ link }: { link?: ModuleLink }) {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const opener = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "opener")!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const opener = () => [...host.querySelectorAll("button")].find((control) => control.textContent === "opener")!;
 const input = (id: "url" | "title") => document.querySelector<HTMLInputElement>(`#${id}`)!;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === name)!;
 const title = () => document.getElementById(dialog()!.getAttribute("aria-labelledby") ?? "")?.textContent;
 const described = (id: "url" | "title") =>
   (input(id).getAttribute("aria-describedby")?.split(/\s+/) ?? [])
@@ -76,10 +72,7 @@ async function open(link?: ModuleLink) {
   expect(dialog()).not.toBeNull();
 }
 async function fill(id: "url" | "title", value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(id), value);
-    input(id).dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input(id), value);
 }
 async function submit() {
   await act(async () =>
@@ -95,14 +88,6 @@ const answer = async (link: ModuleLink) => {
 };
 const refuse = async (error: unknown) => {
   await act(async () => sent.refuse(error));
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
   await settle();
 };
 
@@ -194,7 +179,7 @@ it.each([
   expect(ui.addLink).toHaveBeenCalledTimes(2);
   await answer(moduleLinkOf(auth, "http://docs.example.com"));
   expect(close).toHaveBeenCalledOnce();
-  expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["error", "success"]);
 });
 
 it("keeps the change of a link the store no longer holds open, saying so", async () => {
@@ -218,7 +203,7 @@ it("closes on Escape and Cancel, giving the focus back; neither while what it se
   expect(close).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(opener());
   await open();
-  await act(async () => button("common.cancel").click());
+  await act(async () => button("common.cancel", dialog()).click());
   await settle();
   expect(close).toHaveBeenCalledTimes(2);
   close.mockReset();
@@ -226,7 +211,7 @@ it("closes on Escape and Cancel, giving the focus back; neither while what it se
   await fill("url", "docs.example.com");
   await submit();
   await escape();
-  expect(button("common.cancel").disabled).toBe(true);
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
 });

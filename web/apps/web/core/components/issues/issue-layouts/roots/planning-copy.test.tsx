@@ -15,6 +15,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, type } from "@/lib/fake-dom";
 import { IssueDetailHost } from "@/components/issues/detail-host";
 import { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
 import { IssuePeekOverviewHeader } from "@/components/issues/peek-overview/header";
@@ -38,7 +39,7 @@ import {
   loading,
   moduleField,
   modulePreferencesOf,
-  pick,
+  pickFrom,
   planningPageTab,
   projectField,
 } from "./fake-planning-page";
@@ -170,8 +171,7 @@ async function retry(index: number) {
   await act(async () => button!.click());
 }
 /** The form's "discard", which closes it. */
-const discard = () =>
-  act(async () => [...form()!.querySelectorAll("button")].find((button) => button.textContent === "discard")!.click());
+const discard = () => click([...form()!.querySelectorAll("button")].find((button) => button.textContent === "discard"));
 /**
  * Opens the row's copy; resolves once its form has read the work item's description, its editor shown (its save waits
  * for the project's two lists too, which the tests answer).
@@ -293,17 +293,13 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
   await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
   expect(cycleField()?.textContent).toContain("Now");
-  await pick(projectField, "B");
+  await pickFrom(projectField, "B");
   await until(() => fieldOf("common.project")?.textContent === "common.project: B", "the project B");
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
   await answerLists();
   expect(cycleField()?.textContent, "B's form, once A's lists answered").toBe("common.cycle: cycle.label");
   const elsewhere = () => page.nerve.to("/api/v0/projects/B/issues").filter((call) => call.method === "POST");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Moved");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Moved");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => elsewhere().length === 1, "the creation in B");
   expect(elsewhere()[0]!.body).not.toHaveProperty("cycle_id");
@@ -323,18 +319,14 @@ it("keeps no cycle in a form whose project changed and changed back before the l
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
   expect(cycleField()?.textContent).toContain("Now");
   const project = () => fieldOf("common.project");
-  await pick(project, "B");
+  await pickFrom(project, "B");
   await until(() => project()?.textContent === "common.project: B", "the project B");
-  await pick(project, "A");
+  await pickFrom(project, "A");
   await until(() => project()?.textContent === "common.project: A", "the project A again");
   await answerLists();
   expect(loading(cycleField()), "the field, once the lists answered").toBe(false);
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Back");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Back");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the creation");
   expect(creates()[0]!.body).toMatchObject({ name: "Back" });

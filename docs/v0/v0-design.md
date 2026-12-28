@@ -656,7 +656,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **每个会话一个 `RootStore`**：会话（`login_id`）每次变化，`store-provider.tsx` 建一个新的 `RootStore`，交给它这个会话的客户端（`apiFor(loginId)`）。只有不属于账户的 `instance`、`router`、`theme` 从上一代沿用，其余 store 都新建。组件经 `StoreProvider` 拿到此刻的 `RootStore`，换代之后以新的一代重新渲染。
 - **service 从构造函数拿这一代的客户端**：store 在构造时建它的 service，传入这一代的客户端。没有模块级的带令牌客户端，也没有用它的模块级 service 实例；只调公开操作的 service 用 `publicClient`，可以是模块级的（例如 `core/hooks/use-timezone.tsx` 的 `TimezoneService`）。
 - **store 只经自己的 `RootStore` 找兄弟 store；组件与它们用的函数只经 `StoreContext` 拿 store**。`StoreContext` 在 `core/hooks/store/store-context.ts`，自己不建 store；`StoreProvider` 之外读到它会报错并说读的是什么。没有可以直接导入的单例：组件之外的函数要读 store，由调用它的组件传进去（例如分组的列，`getGroupByColumns` 的 `stores`）。
-- **启动的次序写在入口里**：`app/entry.client.tsx` 调用 `api-client.ts` 的 `startTabSession()`，标签页的会话在 store 存在之前就定下；根布局随后载入 `store-provider.tsx`，第一代 `RootStore` 就是这个会话的。导入 `api-client.ts` 本身不启动什么。`app/entry.client.test.tsx` 跑真的入口看着这个次序。
+- **启动的次序写在入口里**：`app/entry.client.tsx` 调用 `api-client.ts` 的 `startTabSession()`，标签页的会话在 store 存在之前就定下；`app/layout.tsx` 随后载入 `store-provider.tsx`，它一载入就建第一代 `RootStore`，正是这个会话的。根路由的文件 `app/root.tsx` 先于入口执行，所以它与入口都不能（哪怕间接地）导入 `store-provider.tsx`。导入 `api-client.ts` 本身不启动什么。`app/entry.client.test.tsx` 跑真的根路由文件与入口看着这个次序。
 - **填充 stores 的 SWR 键带上 `loginId`**：会话的每个经 SWR 的取数都经 `useSessionSWR`（`core/lib/use-session-swr.ts`），键只有 `sessionKey`（`core/lib/session-key.ts`）一种写法：`[取数的名称, loginId, ...取数的参数]`（例如 `["WORKSPACE_MEMBERS", loginId, workspaceId, slug]`）；标签页不在已登录的状态（`signed-in`）或有参数未知时是 `null`，不取。换了会话，新的一代取自己的数据。fetcher 收到键的参数，返回 store 的 Promise：取数失败是 SWR 的 `error`，不是未处理的拒绝（M3/P8a）。会话的取数只有一份 SWR 配置，在 `useSessionSWR` 里：`{ revalidateOnFocus: false, shouldRetryOnError: false }`，挂载和键变化的事不写，由应用的配置（`WEB_SWR_CONFIG`）决定：页面每次挂载时取，靠的是 `revalidateOnMount: true`；已挂载的页面换了键时取，SWR 没有这个键的回答时总是取，有时靠的是 `revalidateIfStale: true`；窗口聚焦时不取，被拒绝不重试（M3/P8a）。调用方只能传下面几个窄选项，不能覆盖其余配置（类型只收这几个，运行时只逐项拷这几个、别的键丢掉）：`dedupingInterval`，列表缩短去重窗口（例如工作项列表的 `use-issue-list-mount.ts`）；`revalidateOnMount: false` 与 `revalidateOnReconnect: false`，给自己负责重读的读者（浏览详情的路由 `browse/[workItem]/layout.tsx`、收集箱的选中 `intake/content/root.tsx`、通知页的预览两个都关，这一次挂载自己的读取由 `core/lib/use-own-read.ts` 的 `useOwnRead` 发；账户的读 `use-current-user-fetch.ts` 只关重连：图片的能力过期时自己刷新）；`revalidateIfStale: false`，换键时也不取，只给资料图片（`use-profile-image.ts`，与 `revalidateOnMount: false` 一起：读不读由手里的证明决定，要读时以 `mutate` 读）；`revalidateOnFocus: true` 只给两类计数——未读数与收集箱的待处理数（`NOTIFICATION_UNREAD_COUNT`、`INTAKE_COUNTS`；负责人 2026-12-03，[M8 设计](M8-open-release/M8-design.md#15-决定记录) §15 D1）：窗口重新聚焦时重取（SWR 自挂上或换键起 5 秒之内不理），别人的改动在回到标签页时就显示；名单 `FOCUS_READS` 在 `use-session-swr.ts`，两层守：类型（两个重载，名单外的名字以对象字面量带它编不过）与运行时（只对名单里的名字铺它，变量与强转带来的丢掉）（[M8/P5 spec](M8-open-release/specs/P5-correctness.md) §2.10）；同一个键的读者宜传同一组窄选项（`["PROJECT", id]` 的两份是已知的例外：`use-project-read.ts` 只关重连，通知页的预览另关挂载读；M8/P5）。唯一的例外是不属于会话的公开操作：经 `publicClient` 调用，回答对任何会话和没有会话都一样，键是取数的名称和它的输入，不带 `loginId`（例如查看邀请的链接，键是 `["INVITATION_PREVIEW", invitationId, token]`，`core/hooks/use-invitation-preview.ts`，M3 设计 7.1；M2 的实例信息、时区列表也是这样的公开操作，没有输入，键只有名称）。根目录 `.oxlintrc.json` 的 `no-restricted-imports` 静态地看住这一条，对全部文件生效：不能从 `swr` 或 `swr/*`（`swr/immutable`、`swr/infinite` 等）导入值，只能导入类型；测试与替身（`*.test.*`、`fake-*`、`*.fixture.ts`）与 `vitest.config.ts` 放行。与会话无关的读，在导入的那一行写 `oxlint-disable-next-line no-restricted-imports -- <理由>`：今天是 `useSessionSWR` 自己、应用的 `SWRConfig`（`app/provider.tsx`）、查看邀请、实例信息与时区列表五处。
 - **store 按工作区存的东西都按工作区的 id 存**：一个 store 为每个工作区保存的任何状态，键都是工作区的 id，不是 slug；读它的 getter 收地址中的 slug，经调用者此刻的工作区列表找到 id；取它的 SWR 键带 id，请求仍发往 slug 的地址。于是删除或离开的工作区，它的状态立即读不到；同一个 slug 重新建的工作区从空开始，直到取到它自己的；SWR 也不会把旧工作区缓存的回答给新的。M3/P8a 的成员、邀请和调用者的显示设置是最先照做的；M3/P8b 的项目列表、工作区的状态和项目列表的筛选（`project_filter.store.ts`）也照做；之后的 M 保存每个工作区的状态时都照做。
 - **一个实体有几份副本时显示 nerve 最后回答的那一份**：一个实体在 store 中有几份副本（自己的读取、所在的列表）时，显示 nerve 最后回答的那一份（`reconciled.ts` 的 `answeredAt`，由 `core/lib/newest-copy.ts` 挑出来）；store 确认的修改写进持有它的每一份；nerve 回答的是整个项目时，按回答里归档与否放进那一类的列表，并从另一类里去掉。M3/P10 的项目是最先照做的（`getProjectById`，M3/P10 spec 第 3 节第 4 条）；之后的 M 有这样的副本时照做（例如 M4 的工作项，列表中的一份和自己的读取）。周期与模块有同样的两份列表与自己的读取，怎么显示、nerve 的回答写到哪几份，是 `core/store/planning/planned-copies.ts` 的同一个类，两个 store 只写各自多出来的（周期进度里的状态与转移，模块的成员与链接）。项目另要判断“后来的列表里没有它”，哪一份算数单独在 `core/store/project/project-facts.ts`：一个动作只说 nerve 给的是整份回答、改了一部分还是不再有，写到哪几份、旧回答怎么办由它定。
@@ -787,13 +787,13 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 浏览器故事（8.2） | 每个故事接好线的主路径与数据库；只有真浏览器说得清的：布局、窄屏、滚动、层叠、谁盖住谁，拖放的手势，输入法，图片与文件 |
 
 - **应答的丢失、被拒、晚到、换账户归单测**：`FakeNerve` 让每个请求停住，次序由测试定，故事里伪造应答又慢又只碰得到一种次序。故事里至多留一条代表。
-- **jsdom 没有布局**。真的画出来谁盖住谁、放不放得下，写进故事。单测要问一样东西此时看不看得见、接不接指针、比另一样高还是低，用 `core/lib/fake-look.ts`：它拿应用自己的样式表，按窗口的宽窄、指针与焦点在哪算出来。单测不拿样式的类名当证据，也不拿它找元素：改个层次值就红，层叠真错了反而不红。
+- **jsdom 没有布局**。真的画出来谁盖住谁、放不放得下，写进故事。单测要问一样东西此时看不看得见、接不接指针、比另一样高还是低，用 `core/lib/fake-look.ts`：它拿应用自己的样式表，按窗口的宽窄、指针与焦点在哪算出来；一条规则的条件它判断不了（`prefers-reduced-motion` 之类）就报错，不当它不成立。看得见与收得到指针是两件事，分开断言。新的单测不拿样式的类名当证据，也不拿它找元素：改个层次值就红，层叠真错了反而不红。
 - 两层都以为对方管着的，最后没有人管。真实的第三方控件乘以边角（空范围上选第一天、同一页第二次打开编辑器）写成挂真实件的单测。
 
 什么用真的，什么用替身：
 
 - **用真的**：`RootStore` 与它的 store，经 `StoreContext` 的 Provider 给下去（`draw(<Page />, tab.app)`），不逐个替 `core/hooks/store` 的 hook；路由（`MemoryRouter`；有离开守卫的用数据路由）；SWR；表单库；弹窗、菜单、选择框、日历；拖放库；纯函数，日期的写法也算，时区由测试钉住（`vi.stubEnv("TZ", …)`）。
-- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；测试自己放的时钟、监视、全局变量，走的时候一并收回。这些测试里不再写。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
+- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；测试自己放的时钟、监视、全局变量，每条走的时候一并收回（环境变量 `vi.stubEnv` 不在内，自己收）。这些测试里不再写。所以监视与全局变量的替身放进 `beforeEach`：放在文件顶层或 `beforeAll` 里的只活到第一条用例，后面的“没有调用过”恒真。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
 - **替身只用在边界上**，一个边界只有一份，叫 `fake-*`，放在它替的东西旁边：
 
 | 边界 | 替身 | 说明 |
@@ -801,24 +801,36 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | nerve 的接口 | `core/lib/auth/fake-nerve.ts` 的 `FakeNerve` | 请求停住，由测试回答。会被服务端改写的字段，至少有一条用例的回答与请求不同 |
 | 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段；带着 store 的标签页另放（`fake-issue-tab.ts`），只看纯函数的不为它装一遍 store |
 | 标签页的会话 | `core/lib/auth/fake-tab.ts` | 每个测试开始时已登录；`sessionIs`、`signedIn`、`switchAccount` 换一个会话，`tabWith` 给出退出这样的操作 |
-| 时间 | vitest 的假时钟，`core/lib/auth/fake-time.ts` 的 `until` | 没写 `now` 就从 `vitest.config.ts` 定的时刻开始，不读机器的日期 |
+| 时间 | vitest 的假时钟，`core/lib/auth/fake-time.ts` 的 `until` | 没写 `now` 就从 `vitest.config.ts` 定的时刻开始，不读机器的日期。`until` 先走 20 秒假时间，再按真实时钟等至多两秒（装模块、解码这样的事不归假时钟管），还不成才失败，说出等的是什么 |
 | 文案 | `core/lib/fake-i18n.ts`；要看代进去的值，用 `fake-i18n-values.ts` | 一句话就是它的键 |
 | 消息 | `core/lib/fake-toast.ts` | 用例读 `toasts` |
 | 编辑器 | `core/components/editor/fake-editor.tsx` | 用例不看文档内容时才替；看的，挂真编辑器（`fake-editor-dom.ts`） |
-| 人的手 | `core/lib/fake-dom.tsx`；拖动用 `core/lib/fake-drag.ts`，工作项的用 `fake-issue-drag.ts` | 前者画页面、按角色与名字找、按下、输入、按键；后两者只给浏览器的事件，能不能拖、放不放得下由真的拖放库与页面说 |
+| 人的手 | `core/lib/fake-dom.tsx`；拖动用 `core/lib/fake-drag.ts`，工作项的用 `fake-issue-drag.ts` | 前者是全部测试的一套词汇，见“怎么写”；后两者只给浏览器的事件，能不能拖、放不放得下由真的拖放库与页面说 |
 
 - **有行为的替身要与真实件对照**：同一张小表对两边各跑一遍（编辑器的 `fake-editor.test.tsx` 是样子，提示、会话、进入视野才画的那层也各有一份）。真实件变了，表先红，再改替身。没有对照的替身只许记下交给它的东西，不许自己有行为；真实件在 jsdom 里挂得起来的，直接用真的（日历就是）。
-- **替身的形状由类型核**：写 `vi.mock(import("…"), 工厂)`，或让工厂直接 `import("…/fake-…")`；手写字段的工厂在接口改名之后照样是绿的。
+- **替身的形状由类型核**：让工厂直接 `import("…/fake-…")`，那份 `fake-*` 用真模块的类型写。手写字段的工厂在接口改名之后照样是绿的；非手写不可时写 `vi.mock(import("…"), 工厂)`，类型就管得到（现有的手写工厂还没有这样写的，动到哪个改哪个）。
 - 兄弟组件与这条用例无关、又要拖进一大片别的东西时，可以替成空的；替它是为了量它收到什么 props，就换成看页面上的结果。
 
 怎么写：
 
 - 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
 - 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器。
+- **词汇只有 `fake-dom.tsx` 一套**，每个测试里意思都一样，各文件自己的帮手不用这些名字：
+
+  | 词 | 意思 |
+  |---|---|
+  | `find(角色, 名字, 范围?)`、`get`、`button(名字, 范围?)`、`allNamed` | 没有时 `find` 给 `undefined`，`get` 与 `button` 报错并列出页上有的；同名的有几个时三者都报错，给出范围，或用 `allNamed` 取全部再说是第几个。对读屏隐藏的（`inert`、`aria-hidden`）不算在内 |
+  | `press(名字或元素, 范围?)` | 人按下它：焦点过去，点下，再等页面静下来 |
+  | `click` | 只有点这一下：不动焦点，不走时间。看的就是点下之后那一刻，或者焦点本身时用 |
+  | `pick` | 在列表里选一项（`mousedown`、`mouseup`、点下） |
+  | `type(栏, 文字)`、`key(键, 修饰?, 在哪?)`、`strike(控件, 键)`、`escape()` | 输入；按一个键；在控件上按键，回车与空格照浏览器的样子把它点下；按 Escape 再静下来 |
+  | `settle(毫秒?)` | 走假时间，缺省 100 毫秒：过渡、菜单打开、应答的效果都落定 |
+
+  各文件自己的帮手说的是它那一页有什么（`nameField()`、`menuButton()`），用这些词写成。**不并进来的有这几种**：等的是产品定的一段时间，用它的名字（`midnight`、`debounce`、`quiet`）；弹窗在真实时钟上跑的（`issue-modal/close-policy.test.tsx`），`press` 与 `settle` 走不动它；指针在别处按下（`pointAt`），没有点击；往富文本编辑器里写（`write`），走的是编辑器的命令；快捷键发给整个文档，不发给焦点；工作项选择框按选择器找（`clickSelection`）；`fake-time.ts` 的 `settle(承诺, 说明)` 等一个承诺有结果，用在不画页面的测试里。
 - 用例的名字是一句话，说规则是什么，不是函数名。
 - 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
-- 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。
+- 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
+- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 

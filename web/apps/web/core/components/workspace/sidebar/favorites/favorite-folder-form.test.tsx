@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, key, settle, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -37,12 +37,6 @@ const shownFor = (folder?: typeof later) =>
   draw(<FavoriteFolderForm workspace={acme} folder={folder} onClose={onClose} />);
 const field = () =>
   host.querySelector<HTMLInputElement>('input[aria-label="aria_labels.projects_sidebar.enter_folder_name"]')!;
-async function type(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), value);
-    field().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 const submit = () =>
   act(async () => {
     field().form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -54,13 +48,6 @@ const refused = () => ({
     .map((id) => document.getElementById(id)?.textContent ?? "")
     .join(" "),
 });
-/** Presses Escape; ime, as an input method gives it (isComposing, or Safari's keyCode 229 ending the composition). */
-const escape = (ime: KeyboardEventInit = {}) =>
-  act(async () => {
-    document.body.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...ime })
-    );
-  });
 /** How the field is in use: out of use (aria-disabled), read-only, natively disabled, and whether it has the focus. */
 const inUse = () => ({
   outOfUse: field().getAttribute("aria-disabled") === "true",
@@ -71,13 +58,12 @@ const inUse = () => ({
 const clickOutside = () => act(async () => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
 /** The requests sent since the list was read. */
 const sent = () => tab.current.nerve.calls.slice(1);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(10));
 
 it("refuses a blank name, spaces alone, under the field, which takes the focus; nothing is sent", async () => {
   await shownFor();
-  await type("   ");
+  await type(field(), "   ");
   await submit();
-  await settle();
+  await settle(10);
   expect(refused()).toEqual({ invalid: true, message: "folder_name_cannot_be_empty" });
   expect(document.activeElement).toBe(field());
   expect(sent()).toEqual([]);
@@ -86,12 +72,12 @@ it("refuses a blank name, spaces alone, under the field, which takes the focus; 
 
 it("refuses a name of more than 255 characters under the field, nothing sent; 255 characters beyond UTF-16 are sent", async () => {
   await shownFor();
-  await type("x".repeat(256));
+  await type(field(), "x".repeat(256));
   await submit();
-  await settle();
+  await settle(10);
   expect(refused()).toEqual({ invalid: true, message: "favorite_folder.name_too_long" });
   expect(sent()).toEqual([]);
-  await type(`  ${"😀".repeat(255)}  `);
+  await type(field(), `  ${"😀".repeat(255)}  `);
   await submit();
   await until(() => sent().length === 1, "the creation");
   expect(sent()[0]).toMatchObject({
@@ -103,7 +89,7 @@ it("refuses a name of more than 255 characters under the field, nothing sent; 25
 
 it("keeps the field, out of use, while nerve has not answered: Escape and a click outside cancel nothing; the answer closes it and says so", async () => {
   await shownFor();
-  await type(" Soon ");
+  await type(field(), " Soon ");
   await submit();
   await until(() => sent().length === 1, "the creation");
   expect(sent()[0]).toMatchObject({
@@ -112,13 +98,13 @@ it("keeps the field, out of use, while nerve has not answered: Escape and a clic
     body: { entity_type: "folder", name: "Soon" },
   });
   expect(inUse()).toEqual({ outOfUse: true, readOnly: true, disabled: false, focused: true });
-  await escape();
+  await key("Escape", {}, document.body);
   await clickOutside();
   expect(onClose).not.toHaveBeenCalled();
   expect(field()).not.toBeNull();
   const soon = favoriteFolder("Soon", { id: "f-soon", sequence: 75535 });
   await act(async () => sent()[0]!.answer(json(201, soon)));
-  await settle();
+  await settle(10);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(toasts).toEqual([{ type: "success", title: "success", message: "favorite_created_successfully" }]);
   expect(tab.current.store.lists.get(acme.id)).toEqual([later, soon]);
@@ -126,11 +112,11 @@ it("keeps the field, out of use, while nerve has not answered: Escape and a clic
 
 it("shows nerve's refusal of a name taken under the field, the field kept, in use and focused, no toast", async () => {
   await shownFor();
-  await type("later");
+  await type(field(), "later");
   await submit();
   await until(() => sent().length === 1, "the creation");
   await act(async () => sent()[0]!.answer(problem(409, "navigation.favorite_folder_name_taken")));
-  await settle();
+  await settle(10);
   expect(refused()).toEqual({ invalid: true, message: "errors.navigation_favorite_folder_name_taken" });
   expect(inUse()).toEqual({ outOfUse: false, readOnly: false, disabled: false, focused: true });
   expect(document.activeElement).toBe(field());
@@ -140,11 +126,11 @@ it("shows nerve's refusal of a name taken under the field, the field kept, in us
 
 it("says another refusal in a toast, the field kept and in use", async () => {
   await shownFor();
-  await type("Soon");
+  await type(field(), "Soon");
   await submit();
   await until(() => sent().length === 1, "the creation");
   await act(async () => sent()[0]!.answer(problem(403, "forbidden")));
-  await settle();
+  await settle(10);
   expect(toasts.map(({ type: kind }) => kind)).toEqual(["error"]);
   expect(inUse()).toEqual({ outOfUse: false, readOnly: false, disabled: false, focused: true });
   expect(refused().invalid).toBe(false);
@@ -153,7 +139,7 @@ it("says another refusal in a toast, the field kept and in use", async () => {
 
 it("is cancelled by Escape, and by a click outside, while nothing is out", async () => {
   await shownFor();
-  await escape();
+  await key("Escape", {}, document.body);
   expect(onClose).toHaveBeenCalledTimes(1);
   await clickOutside();
   expect(onClose).toHaveBeenCalledTimes(2);
@@ -162,32 +148,32 @@ it("is cancelled by Escape, and by a click outside, while nothing is out", async
 
 it("is not cancelled by an Escape an input method takes, while composing or Safari's ending it, the name kept; a plain one then cancels", async () => {
   await shownFor();
-  await type("季度");
-  await escape({ isComposing: true });
-  await escape({ keyCode: 229 });
+  await type(field(), "季度");
+  await key("Escape", { isComposing: true }, document.body);
+  await key("Escape", { keyCode: 229 }, document.body);
   expect([onClose.mock.calls, field().value]).toEqual([[], "季度"]);
-  await escape();
+  await key("Escape", {}, document.body);
   expect(onClose.mock.calls).toEqual([[true]]);
 });
 
 it("renames a folder to its name trimmed, the name alone sent; nerve's answer closes it and says so", async () => {
   await shownFor(later);
   expect(field().value).toBe("Later");
-  await type("  Someday ");
+  await type(field(), "  Someday ");
   await submit();
   await until(() => sent().length === 1, "the rename");
   expect(sent()[0]).toMatchObject({ method: "PATCH", path: at(later), body: { name: "Someday" } });
   await act(async () => sent()[0]!.answer(json(200, { ...later, name: "Someday" })));
-  await settle();
+  await settle(10);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(toasts).toEqual([{ type: "success", title: "success", message: "favorite_updated_successfully" }]);
 });
 
 it("sends nothing and says nothing for a rename to the same name, and closes", async () => {
   await shownFor(later);
-  await type(" Later ");
+  await type(field(), " Later ");
   await submit();
-  await settle();
+  await settle(10);
   expect(sent()).toEqual([]);
   expect(toasts).toEqual([]);
   expect(onClose).toHaveBeenCalledTimes(1);
@@ -195,33 +181,33 @@ it("sends nothing and says nothing for a rename to the same name, and closes", a
 
 it("shows nerve's refusal of a rename to a name taken under the field", async () => {
   await shownFor(later);
-  await type("Soon");
+  await type(field(), "Soon");
   await submit();
   await until(() => sent().length === 1, "the rename");
   await act(async () => sent()[0]!.answer(problem(409, "navigation.favorite_folder_name_taken")));
-  await settle();
+  await settle(10);
   expect(refused()).toEqual({ invalid: true, message: "errors.navigation_favorite_folder_name_taken" });
   expect(onClose).not.toHaveBeenCalled();
 });
 
 it("keeps the focus on the field while nerve has not answered, read-only; Enter then sends nothing more, then or after", async () => {
   await shownFor();
-  await type("Soon");
+  await type(field(), "Soon");
   await submit();
   await until(() => sent().length === 1, "the creation");
   await submit();
-  await settle();
+  await settle(10);
   expect(sent()).toHaveLength(1);
   expect(inUse()).toEqual({ outOfUse: true, readOnly: true, disabled: false, focused: true });
   await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon" }))));
-  await settle();
+  await settle(10);
   expect(sent()).toHaveLength(1);
   expect(onClose.mock.calls).toEqual([[true]]);
 });
 
 it("tells its caller, as it closes, that the focus goes back to what opened it after Escape, not after a click outside", async () => {
   await shownFor();
-  await escape();
+  await key("Escape", {}, document.body);
   expect(onClose.mock.calls).toEqual([[true]]);
   await clickOutside();
   expect(onClose.mock.calls).toEqual([[true], [false]]);
@@ -229,23 +215,23 @@ it("tells its caller, as it closes, that the focus goes back to what opened it a
 
 it("tells its caller that the focus goes back once nerve made the folder, renamed one, or a rename changed nothing", async () => {
   await shownFor();
-  await type("Soon");
+  await type(field(), "Soon");
   await submit();
   await until(() => sent().length === 1, "the creation");
   await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon" }))));
-  await settle();
+  await settle(10);
   expect(onClose.mock.calls).toEqual([[true]]);
   await draw(<></>);
   await shownFor(later);
-  await type("Someday");
+  await type(field(), "Someday");
   await submit();
   await until(() => sent().length === 2, "the rename");
   await act(async () => sent()[1]!.answer(json(200, { ...later, name: "Someday" })));
-  await settle();
+  await settle(10);
   expect(onClose.mock.calls).toEqual([[true], [true]]);
   await draw(<></>);
   await shownFor(later);
-  await type("Later");
+  await type(field(), "Later");
   await submit();
   expect(onClose.mock.calls).toEqual([[true], [true], [true]]);
   expect(sent()).toHaveLength(2);

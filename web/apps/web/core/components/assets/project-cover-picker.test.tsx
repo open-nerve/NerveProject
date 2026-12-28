@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click } from "@/lib/fake-dom";
 import { PROJECT_COVERS, type ProjectCoverSelection } from "@/helpers/project-covers";
 import { until } from "@/lib/auth/fake-time";
 import { imageFile } from "@/store/asset/fake-assets";
@@ -53,11 +54,11 @@ it.each([
 it("selecting a preset replaces an uploaded ID with only the stable preset ID; clear sends both null", async () => {
   await render({ cover_image_asset_id: "uploaded" });
   expect(preset("cover-04")).not.toBeNull();
-  await tab.click(label("cover-04"));
+  await click(label("cover-04"));
   expect(changed.mock.calls).toEqual([[{ cover_builtin_id: "cover-04" }]]);
   await render(changed.mock.calls[0]?.[0]);
   expect(preset("cover-04")?.getAttribute("aria-pressed")).toBe("true");
-  await tab.click("project_cover.remove");
+  await click("project_cover.remove");
   expect(changed.mock.calls[1]).toEqual([{ cover_builtin_id: null, cover_image_asset_id: null }]);
   expect(tab.nerve.calls).toHaveLength(0);
   expect(tab.puts).toHaveLength(0);
@@ -70,7 +71,7 @@ it.each([
 ])("only an explicit random click chooses $id once; rerender preserves it", async ({ random, id }) => {
   await render();
   const draw = vi.spyOn(Math, "random").mockReturnValue(random);
-  await tab.click("project_cover.random");
+  await click("project_cover.random");
   expect(changed.mock.calls).toEqual([[{ cover_builtin_id: id }]]);
   expect(draw).toHaveBeenCalledOnce();
   await render(changed.mock.calls[0]?.[0]);
@@ -92,7 +93,7 @@ it("switching to a preset cancels the old PUT and preview before publishing; lat
     expect(tab.upload.previewURL).toBeUndefined();
     expect(tab.upload.readyAsset).toBeUndefined();
   });
-  await tab.click(label("cover-29"));
+  await click(label("cover-29"));
   expect(changed).toHaveBeenCalledExactlyOnceWith({ cover_builtin_id: "cover-29" });
   expect(tab.revoke).toHaveBeenCalledExactlyOnceWith("blob:selection-1");
   await act(async () => {
@@ -106,14 +107,14 @@ it("binding or retired scope prevents preset, random and remove actions without 
   await act(async () => tab.upload.select(imageFile()));
   await render({}, true);
   expect(preset("cover-01")).not.toBeNull();
-  await tab.click(label("cover-01"));
-  await tab.click("project_cover.random");
-  await tab.click("project_cover.remove");
+  await click(label("cover-01"));
+  await click("project_cover.random");
+  await click("project_cover.remove");
   expect(changed).not.toHaveBeenCalled();
   expect(tab.upload.previewURL).toBe("blob:selection-1");
   await render();
   await act(async () => tab.app.dispose());
   expect([...document.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
-  await tab.click(label("cover-01"));
+  await click(label("cover-01"));
   expect(changed).not.toHaveBeenCalled();
 });

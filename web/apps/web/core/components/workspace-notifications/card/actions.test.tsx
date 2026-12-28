@@ -19,10 +19,9 @@ import {
   renderList,
   tab,
 } from "../fake-notification-list";
-import { press } from "../sidebar/fake-header-menus";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { isSeen, look, takesPointer, type Seen } from "@/lib/fake-look";
-import { host } from "@/lib/fake-dom";
+import { click, host, settle, strike } from "@/lib/fake-dom";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
@@ -37,7 +36,6 @@ import { host } from "@/lib/fake-dom";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 const nerve = () => tab.nerve;
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const one = noteOf("One", 1);
 const read = noteOf("Two", 2, { read_at: "2026-11-19T09:00:00Z" });
 const snoozed = noteOf("Later", 3, { snoozed_till: "2026-11-21T08:30:00Z" });
@@ -56,7 +54,6 @@ async function patched(n: Notification, before = 0): Promise<Call> {
   await act(async () => until(() => patches(n).length > before, "the change"));
   return patches(n)[before]!;
 }
-const click = (button: HTMLButtonElement | undefined) => act(async () => button?.click());
 const success = (key: string) => ({ type: "success", title: "toast.success", message: `notification.toasts.${key}` });
 
 /** The list at acme's address shows the notifications nerve gives in the view change makes, if any. */
@@ -112,7 +109,7 @@ describe("NotificationActions", () => {
       "notification.card.actions.mark_read WEB-3 Later",
       "notification.card.actions.snooze WEB-3 Later",
     ]);
-    await press(action("WEB-3 Later", "snooze")!, "Enter");
+    await strike(action("WEB-3 Later", "snooze")!, "Enter");
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
     expect(items[0]).toBe("notification.options.mark_unsnooze");
   });
@@ -163,7 +160,7 @@ describe("NotificationActions", () => {
     await listed([one]);
     await click(action("WEB-1 One", "archive"));
     (await patched(one)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(cards(host)).toEqual(["WEB-1 One"]);
   });
@@ -174,7 +171,7 @@ describe("NotificationActions", () => {
     expect(pageState.current.selected?.notificationId).toBe(read.id);
     await click(action("WEB-2 Two", "archive"));
     (await patched(read)).answer(problem(404, "notification.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.notification_not_found" }]);
     expect(cards(host)).toEqual(["WEB-1 One"]);
     expect(pageState.current.selected).toBeUndefined();
@@ -188,7 +185,7 @@ describe("NotificationActions", () => {
     await click(action("WEB-1 One", "mark_read"));
     await click(action("WEB-1 One", "archive"));
     await answer(marked, { ...one, read_at: "2026-11-20T12:00:00Z" });
-    await settled();
+    await settle();
     expect(patches(one)).toHaveLength(1);
     expect(actionsOf("WEB-1 One").map((button) => button.disabled)).toEqual([false, false, false]);
   });
@@ -202,7 +199,7 @@ describe("NotificationActions", () => {
     const marked = await patched(one);
     signedIn("two");
     marked.answer(reply());
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

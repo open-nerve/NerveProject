@@ -5,6 +5,7 @@
 import { act } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
@@ -107,7 +108,7 @@ for (const when of ["open", "withdrawn"] as const) {
       await changed(when, "<p>Elsewhere</p>");
       expect(tab.editor()!.textContent).toBe("Elsewhere");
       expect(text()).not.toContain("content_files.input");
-      if (how === "Save") await tab.click("save");
+      if (how === "Save") await click("save");
       else
         await act(async () =>
           tab.editor()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
@@ -123,7 +124,7 @@ for (const when of ["open", "withdrawn"] as const) {
     await changed(when, "<p>Elsewhere</p>");
     await tab.paste("<p>Typed</p>");
     expect(text()).not.toContain("content_files.input");
-    await tab.click("save");
+    await click("save");
     await waitForPickerDOM(() => edits().length === 1, "the save");
     const sent = (edits()[0]!.body as { comment_html: string }).comment_html;
     expect(sent).toContain("Elsewhere");
@@ -137,7 +138,7 @@ for (const when of ["open", "withdrawn"] as const) {
     expect(tab.editor()!.textContent).toContain("Typed");
     expect(tab.editor()!.textContent).not.toContain("Elsewhere");
     expect(text()).toContain("content_files.input.conflict");
-    expect(tab.button("save").disabled).toBe(true);
+    expect(button("save").disabled).toBe(true);
     expect(edits()).toEqual([]);
   });
 }
@@ -148,7 +149,7 @@ it("what the user typed and deleted again is no edit: the comment written elsewh
   await tab.eraseBody(1);
   await changed("open", "<p>Elsewhere</p>");
   expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Elsewhere", false]);
-  await tab.click("save");
+  await click("save");
   await waitForPickerDOM(() => !tab.editor(), "the edit ended");
   expect(edits()).toEqual([]);
 });
@@ -193,7 +194,7 @@ it("the comment written elsewhere that comes with the end of the archive is in t
   await waitForPickerDOM(() => !!tab.editor(), "the editor again");
   expect(tab.editor()!.textContent).toBe("Elsewhere again");
   await tab.paste("<p>Typed</p>");
-  await tab.click("save");
+  await click("save");
   await waitForPickerDOM(() => edits().length === 1, "the save");
   const sent = (edits()[0]!.body as { comment_html: string }).comment_html;
   expect(sent).toContain("Elsewhere again");

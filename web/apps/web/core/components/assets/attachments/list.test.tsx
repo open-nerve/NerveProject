@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { button, click, key } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -47,15 +48,9 @@ async function render(next_cursor: string | null = null) {
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "attachment rendered");
 }
 async function open() {
-  await tab.click("content_files.remove file-a.txt");
+  await click("content_files.remove file-a.txt");
   await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "delete dialog");
 }
-const escape = () =>
-  act(async () =>
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
 it("only reads the first page on mount, shows native metadata with neutral controls and no permanent capability links", async () => {
   await render();
   expect(document.body.textContent).toContain("10 MB");
@@ -70,7 +65,7 @@ const names = () => [...document.querySelectorAll("li")].map((row) => /file-\w/.
 const failure = () => document.querySelector('[role="alert"]')?.textContent;
 it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
   await render();
-  const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
+  const [row, refresh] = [document.querySelector("li"), button("content_files.refresh")];
   const shown = () => [document.querySelector("li") === row, document.activeElement === refresh, refresh.disabled];
   await act(async () => {
     refresh.focus();
@@ -98,12 +93,11 @@ describe("what the user asks for while the files are read again after a change o
     await sent(2);
     expect([says(), names()]).toEqual([false, ["file-a"]]);
   }
-  const press = (name: string) => act(async () => tab.button(`content_files.${name}`).click());
 
   it("reads them again after that, once, and says that it reads until then", async () => {
     await readingAgain();
-    await press("refresh");
-    await press("refresh");
+    await click("content_files.refresh");
+    await click("content_files.refresh");
     expect([says(), reads().length]).toEqual([true, 2]);
     await answer(1, files(["file-a", "file-b"], null));
     await sent(3);
@@ -114,8 +108,8 @@ describe("what the user asks for while the files are read again after a change o
 
   it("reads the next page after that, by the cursor nerve has given then", async () => {
     await readingAgain();
-    await press("more");
-    await press("more");
+    await click("content_files.more");
+    await click("content_files.more");
     expect([says(), reads().length]).toEqual([true, 2]);
     await answer(1, files(["file-a"], "two"));
     await sent(3);
@@ -126,8 +120,8 @@ describe("what the user asks for while the files are read again after a change o
 
   it("does both after that, in the order they were asked for", async () => {
     await readingAgain();
-    await press("refresh");
-    await press("more");
+    await click("content_files.refresh");
+    await click("content_files.more");
     await answer(1, files(["file-a"], "two"));
     await sent(3);
     await answer(2, files(["file-b"], "three"));
@@ -143,7 +137,7 @@ describe("what the user asks for while the files are read again after a change o
 
   it("does it though that failed, which it then says no more", async () => {
     await readingAgain();
-    await press("refresh");
+    await click("content_files.refresh");
     await answer(1, problem(503, "server_busy"));
     await sent(3);
     await answer(2, files(["file-c"], null));
@@ -155,11 +149,11 @@ describe("what the user asks for while the files are read again after a change o
     async (name) => {
       await readingAgain();
       await answer(1, files(["file-a"], "two"));
-      await press(name);
+      await click(`content_files.${name}`);
       await sent(3);
       await answer(2, problem(503, "server_busy"));
       expect([says(), names(), failure()]).toEqual([false, ["file-a"], "errors.server_busy"]);
-      await press(name);
+      await click(`content_files.${name}`);
       await sent(4);
       expect([says(), failure()]).toEqual([true, undefined]);
       await answer(3, files(["file-b"], null));
@@ -170,11 +164,15 @@ describe("what the user asks for while the files are read again after a change o
 it("says nothing of it, and stays within reach, as the files are read again after a deletion", async () => {
   await render();
   await open();
-  await tab.click("content_files.confirm_delete");
+  await click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
   tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent());
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
-  expect([says(), tab.button("content_files.refresh").disabled]).toEqual([false, false]);
+  // the section's own button, the dialog still before it
+  const refresh = [...tab.container.querySelectorAll("button")].find(
+    (one) => one.textContent === "content_files.refresh"
+  );
+  expect([says(), refresh?.disabled]).toEqual([false, false]);
   expect(withheld()).toEqual([]);
   await act(async () => tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null })));
   expect([says(), document.body.textContent!.includes("content_files.empty")]).toEqual([false, true]);
@@ -182,31 +180,31 @@ it("says nothing of it, and stays within reach, as the files are read again afte
 it("rejected deletion stays open with its row and a focused error; another explicit attempt can succeed", async () => {
   await render();
   await open();
-  await tab.click("content_files.confirm_delete");
+  await click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
   tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(problem(403, "forbidden"));
   await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "refusal");
   expect(document.activeElement).toBe(document.querySelector('[role="alert"]'));
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   expect(tab.resource.rows).toHaveLength(1);
-  await tab.click("content_files.confirm_delete");
+  await click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 2, "second explicit delete"));
   tab.nerve.to("/api/v0/assets/file-a")[1]!.answer(noContent());
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "refresh"));
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null }));
   await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "closed");
-  expect(document.activeElement).toBe(tab.button("content_files.refresh"));
+  expect(document.activeElement).toBe(button("content_files.refresh"));
   expect(tab.resource.rows).toEqual([]);
 });
 it("busy deletion rejects Escape/backdrop and double submit, then refresh failure stays a read-only action", async () => {
   await render();
   await open();
   await act(async () => {
-    tab.button("content_files.confirm_delete").click();
-    tab.button("content_files.confirm_delete").click();
+    button("content_files.confirm_delete").click();
+    button("content_files.confirm_delete").click();
   });
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "one delete"));
-  await escape();
+  await key("Escape");
   const backdrop = document.querySelector<HTMLElement>('[data-headlessui-state][class*="bg-backdrop"]')!;
   await act(async () => {
     backdrop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -218,7 +216,7 @@ it("busy deletion rejects Escape/backdrop and double submit, then refresh failur
   tab.nerve.to(tab.path)[1]!.answer(problem(503, "server_busy"));
   await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed closed");
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
-  await tab.click("content_files.refresh");
+  await click("content_files.refresh");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 3, "read retry"));
   expect(tab.nerve.to("/api/v0/assets/file-a")).toHaveLength(1);
 });
@@ -236,7 +234,7 @@ it("download starts only on click, shares double clicks and releases its object 
         })
       );
   };
-  const download = tab.button("content_files.download file-a.txt");
+  const download = button("content_files.download file-a.txt");
   const offers = () => [download.disabled, download.getAttribute("aria-disabled"), download.getAttribute("aria-busy")];
   await act(async () => {
     download.click();
@@ -254,13 +252,13 @@ it("download starts only on click, shares double clicks and releases its object 
 it("view retirement closes the dialog and old deletion cannot announce into the next page", async () => {
   await render();
   await open();
-  await tab.click("content_files.confirm_delete");
+  await click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
   await act(async () => {
     tab.view.dispose();
     tab.renderer.render(<button type="button">next</button>);
   });
-  const next = tab.button("next");
+  const next = button("next");
   await act(async () => next.focus());
   tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent());
   await act(async () => vi.advanceTimersByTimeAsync(20));
@@ -278,7 +276,7 @@ it("has the browser ask before the tab is closed while a file is on its way, and
   };
   await tab.select();
   expect(asks(), "for one that is only chosen").toBe(false);
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "the transfer"));
   expect(asks()).toBe(true);
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
@@ -302,13 +300,13 @@ describe("a file on its way as the user signs out, which waits for it", () => {
       if (call.path !== tab.path) tab.answer(call);
     };
     await tab.select([imageFile("plan.png")]);
-    await tab.click("content_files.upload");
+    await click("content_files.upload");
     await act(async () => until(() => tab.puts.length === 1, "the transfer"));
   }
   async function deleting() {
     await render();
     await open();
-    await tab.click("content_files.confirm_delete");
+    await click("content_files.confirm_delete");
     await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
     return (reply: Response) => act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(reply));
   }
@@ -339,7 +337,7 @@ describe("a file on its way as the user signs out, which waits for it", () => {
       await answered.promise;
       throw new SessionChangedError();
     });
-    await tab.click("content_files.confirm_delete");
+    await click("content_files.confirm_delete");
     await signingOut();
     await act(async () => {
       answered.open();
@@ -367,19 +365,19 @@ it("an ordinary attachment upload confirms once and a failed list refresh can on
     else tab.answer(call);
   };
   await tab.select();
-  await tab.click("content_files.upload");
+  await click("content_files.upload");
   await act(async () => until(() => tab.puts.length === 1, "original transfer"));
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   await waitForPickerDOM(
     () => tab.nerve.to(tab.path).length === 2 && !!document.querySelector('[role="alert"]'),
     "read refusal"
   );
-  expect(tab.button("content_files.upload").disabled).toBe(true);
+  expect(button("content_files.upload").disabled).toBe(true);
   expect(tab.nerve.calls.filter((call) => call.path.endsWith("/complete"))).toHaveLength(1);
   tab.nerve.respond = (call) => {
     if (call.path === tab.path) call.answer(json(200, { data: [attachmentOf("asset-1")], next_cursor: null }));
   };
-  await tab.click("content_files.refresh");
+  await click("content_files.refresh");
   await waitForPickerDOM(() => document.body.textContent?.includes("asset-1.txt") ?? false, "fresh list");
   expect(tab.puts).toHaveLength(1);
   expect(tab.nerve.calls.filter((call) => call.method === "POST")).toHaveLength(2);
@@ -387,18 +385,18 @@ it("an ordinary attachment upload confirms once and a failed list refresh can on
 it("an unknown deletion forces read-only verification before a second explicit attempt", async () => {
   await render();
   await open();
-  await tab.click("content_files.confirm_delete");
+  await click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
   tab.nerve.to("/api/v0/assets/file-a")[0]!.fail();
   await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "unknown");
-  expect(tab.button("content_files.confirm_delete").disabled).toBe(true);
+  expect(button("content_files.confirm_delete").disabled).toBe(true);
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("content_files.unknown_delete");
-  await tab.click("content_files.verify");
+  await click("content_files.verify");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "verify list"));
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null }));
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 2, "verify ID"));
   tab.nerve.to("/api/v0/assets/file-a")[1]!.answer(json(200, contentAssetOf("file-a", tab.view.host, "attachment")));
-  await waitForPickerDOM(() => !tab.button("content_files.confirm_delete").disabled, "explicit choice enabled");
+  await waitForPickerDOM(() => !button("content_files.confirm_delete").disabled, "explicit choice enabled");
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   expect(tab.nerve.to("/api/v0/assets/file-a").map((call) => call.method)).toEqual(["DELETE", "GET"]);
 });

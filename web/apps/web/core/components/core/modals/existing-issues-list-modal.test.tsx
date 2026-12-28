@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { button, click } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
@@ -10,7 +11,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { ExistingIssuesListModal } from "./existing-issues-list-modal";
 import type { Outcomes } from "@/lib/settle-each";
-import { issueSelectionTab, selectionButton, clickSelection, searchSelection } from "./fake-issue-selection";
+import { issueSelectionTab, clickSelection, searchSelection } from "./fake-issue-selection";
 // a desktop's, unless a test says a phone
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
@@ -50,7 +51,7 @@ const answer = (id = "Selected", project = "A", index = tab.searches().length - 
     tab.searches()[index]!.answer(json(200, { data: [issueOf(id, project)] }));
   });
 const select = () => clickSelection('[role="option"]');
-const send = () => act(async () => selectionButton("issue.select.add_selected").click());
+const send = () => click("issue.select.add_selected");
 it("retains the selection and handles a failed submit without closing", async () => {
   await render();
   await answer();
@@ -58,7 +59,7 @@ it("retains the selection and handles a failed submit without closing", async ()
   await send();
   await act(async () => pending.refuse(new Error("refused")));
   expect(close).not.toHaveBeenCalled();
-  expect(selectionButton("issue.select.add_selected").disabled).toBe(false);
+  expect(button("issue.select.add_selected").disabled).toBe(false);
   expect(document.querySelector('[role="option"]')?.getAttribute("aria-selected")).toBe("true");
   expect(toasts).toHaveLength(1);
 });
@@ -76,7 +77,7 @@ it("shows a search refusal and retries only the read", async () => {
   await render();
   await act(async () => tab.searches()[0]!.answer(problem(403, "forbidden")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
-  await act(async () => selectionButton("common.retry").click());
+  await act(async () => button("common.retry").click());
   await answer();
   expect(tab.searches()).toHaveLength(2);
   expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -97,7 +98,7 @@ it.each(["project", "source", "workspace", "permission", "reopen"])(
     await render();
     await answer();
     await select();
-    expect(selectionButton("issue.select.add_selected").disabled).toBe(false);
+    expect(button("issue.select.add_selected").disabled).toBe(false);
     if (change === "project") await render("B");
     if (change === "source") await render("A", "new-parent");
     if (change === "workspace") await clickSelection('[role="switch"]');
@@ -110,7 +111,7 @@ it.each(["project", "source", "workspace", "permission", "reopen"])(
       await render("A", "parent", false);
       await render();
     }
-    expect(selectionButton("issue.select.add_selected").disabled).toBe(true);
+    expect(button("issue.select.add_selected").disabled).toBe(true);
     expect(document.querySelector('[aria-label="common.remove Selected"]')).toBeNull();
   }
 );
@@ -147,8 +148,8 @@ it("names the modal and options, has no positive tabindex or nested candidate co
   expect(dialog.querySelector('[role="option"] a, [role="option"] input, [role="option"] button')).toBeNull();
   await select();
   await act(async () => {
-    selectionButton("issue.select.add_selected").click();
-    selectionButton("issue.select.add_selected").click();
+    button("issue.select.add_selected").click();
+    button("issue.select.add_selected").click();
   });
   expect(submit).toHaveBeenCalledTimes(1);
   expect(close).not.toHaveBeenCalled();
@@ -162,13 +163,13 @@ it("rejects a confirmation for IDs outside the submitted snapshot", async () => 
   await send();
   await act(async () => pending.answer({ confirmedIds: ["foreign"], failures: [] }));
   expect(close).not.toHaveBeenCalled();
-  expect(selectionButton("issue.select.add_selected").disabled).toBe(false);
+  expect(button("issue.select.add_selected").disabled).toBe(false);
   expect(toasts).toHaveLength(1);
 });
 it("retries only the unconfirmed candidates after a partial confirmation", async () => {
   await render();
   await act(async () => tab.searches()[0]!.answer(json(200, { data: [issueOf("Confirmed"), issueOf("Refused")] })));
-  await act(async () => selectionButton("issue.select.select_all").click());
+  await act(async () => button("issue.select.select_all").click());
   await send();
   expect(submit).toHaveBeenLastCalledWith(["Confirmed", "Refused"]);
   await act(async () =>

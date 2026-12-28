@@ -3,7 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -66,12 +66,7 @@ afterEach(async () => {
 });
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const field = (index: number) => host.querySelectorAll("textarea")[index];
-const edit = (index: number, value: string) =>
-  act(async () => {
-    const input = field(index)!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const edit = (index: number, value: string) => type(field(index), value);
 const leave = () => draw(null);
 const answer = (index: number, html: string) =>
   act(async () =>

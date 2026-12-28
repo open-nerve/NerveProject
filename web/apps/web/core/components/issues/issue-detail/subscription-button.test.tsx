@@ -4,6 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { click, allNamed, settle } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -74,8 +75,6 @@ const render = () =>
       <IssueSubscriptionButton workspaceSlug="ws" projectId="A" issueId="x" />
     </MemoryRouter>
   );
-const buttonSaying = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.textContent === text);
 const subscribeButtons = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
     ["common.actions.subscribe", "common.actions.unsubscribe"].includes(button.textContent ?? "")
@@ -85,8 +84,6 @@ async function sent(path: string, before = 0): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(path).length > before, path));
   return tab.nerve.to(path)[before]!;
 }
-const click = (button: HTMLButtonElement | undefined) => act(async () => button?.click());
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
 
 describe("IssueSubscriptionButton", () => {
   it.each([
@@ -107,7 +104,7 @@ describe("IssueSubscriptionButton", () => {
   it("says Subscribe or Unsubscribe as is_subscribed says, its name its text at every width", async () => {
     await held(5, 5);
     await render();
-    const [subscribe] = buttonSaying("common.actions.subscribe");
+    const [subscribe] = allNamed("button", "common.actions.subscribe");
     expect(subscribe).toBeDefined();
     const parts = [subscribe!, ...subscribe!.querySelectorAll("*")];
     for (const width of [390, 800, 1280]) {
@@ -118,13 +115,13 @@ describe("IssueSubscriptionButton", () => {
     await act(async () =>
       tab.app.issue.issues.acceptRead(detail({ is_subscribed: true }), tab.app.issue.captureRead())
     );
-    expect(buttonSaying("common.actions.unsubscribe")).toHaveLength(1);
+    expect(allNamed("button", "common.actions.unsubscribe")).toHaveLength(1);
   });
 
   it("keeps its words and the focus while nerve subscribes him, busy, then says what nerve read again", async () => {
     await held(5, 5);
     await render();
-    const [button] = buttonSaying("common.actions.subscribe");
+    const [button] = allNamed("button", "common.actions.subscribe");
     const shown = () => [
       subscribeButtons()[0] === button,
       button?.textContent,
@@ -144,18 +141,18 @@ describe("IssueSubscriptionButton", () => {
     expect(shown()).toEqual([true, "common.actions.subscribe", "true", "true", true, false, true]);
     await click(button);
     read.answer(json(200, detail({ is_subscribed: true })));
-    await settled();
+    await settle();
     expect(tab.nerve.to("/api/v0/issues/x/subscribe")).toHaveLength(1);
     expect(shown()).toEqual([true, "common.actions.unsubscribe", "false", null, false, false, true]);
-    const [unsubscribe] = buttonSaying("common.actions.unsubscribe");
+    const [unsubscribe] = allNamed("button", "common.actions.unsubscribe");
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "issue.subscription.actions.subscribed" },
     ]);
     await click(unsubscribe);
     (await sent("/api/v0/issues/x/unsubscribe")).answer(noContent());
     (await sent("/api/v0/issues/x", 1)).answer(json(200, detail({ is_subscribed: false })));
-    await settled();
-    expect(buttonSaying("common.actions.subscribe")).toHaveLength(1);
+    await settle();
+    expect(allNamed("button", "common.actions.subscribe")).toHaveLength(1);
     expect(toasts.at(-1)).toEqual({
       type: "success",
       title: "toast.success",
@@ -166,12 +163,12 @@ describe("IssueSubscriptionButton", () => {
   it("says why nerve refused, never that it made it", async () => {
     await held(15, 15);
     await render();
-    await click(buttonSaying("common.actions.subscribe")[0]);
+    await click(allNamed("button", "common.actions.subscribe")[0]);
     (await sent("/api/v0/issues/x/subscribe")).answer(problem(403, "forbidden"));
     (await sent("/api/v0/issues/x")).answer(json(200, detail()));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
-    expect(buttonSaying("common.actions.subscribe")).toHaveLength(1);
+    expect(allNamed("button", "common.actions.subscribe")).toHaveLength(1);
   });
 
   it.each([
@@ -180,12 +177,12 @@ describe("IssueSubscriptionButton", () => {
   ])("says nothing once the tab has moved to another account before nerve %s (followInSession)", async (_, reply) => {
     await held(15, 15);
     await render();
-    await click(buttonSaying("common.actions.subscribe")[0]);
+    await click(allNamed("button", "common.actions.subscribe")[0]);
     const post = await sent("/api/v0/issues/x/subscribe");
     signedIn("two");
     post.answer(reply());
     (await sent("/api/v0/issues/x")).answer(json(200, detail()));
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

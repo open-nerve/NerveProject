@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw } from "@/lib/fake-dom";
+import { button, draw } from "@/lib/fake-dom";
 import { DateFilterModal } from "./date-filter-modal";
 
 vi.hoisted(() => {
@@ -23,8 +23,6 @@ beforeEach(() => {
   closed.mockClear();
 });
 const render = () => draw(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />);
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent === text)!;
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;
 async function mode(value: "before" | "after") {
   await act(async () => {

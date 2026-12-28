@@ -76,7 +76,7 @@ const previewAnother = (module: Module) => act(async () => held.peek?.(module.id
 /** nerve answers the last read of a module's progress: of no work items. */
 const progressRead = () => held.modules.answer("progress", moduleProgressOf());
 /** The person presses days of November 2026, one after the other, in the calendar of the dates. */
-const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** The days the dates say. */
 const shownDays = () => datesButton().textContent;
 const name = () => host.querySelector("h4")?.textContent;
@@ -86,15 +86,15 @@ const tab = (title: string) =>
 
 it("previews another module afresh: a day picked alone for the module before is not the other's", async () => {
   await previewing(draft);
-  await pick(16);
+  await pickDates(16);
   expect(shownDays()).toBe("Nov 16, 2026end_date");
   await previewAnother(beta);
   expect(name()).toBe("Beta");
   expect(shownDays()).toBe("Nov 23, 2026Nov 29, 2026");
   // the first day picked for Beta starts a range of Beta's own, waiting for the other
-  await pick(30);
+  await pickDates(30);
   expect(held.modules.update).not.toHaveBeenCalled();
-  await pick(24);
+  await pickDates(24);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(beta.id, {
     start_date: "2026-11-24",
     target_date: "2026-11-30",
@@ -103,7 +103,7 @@ it("previews another module afresh: a day picked alone for the module before is 
 
 it("previews another module afresh: the module before's change of days still out is not the other's", async () => {
   await previewing(alpha);
-  await pick(17, 25);
+  await pickDates(17, 25);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(alpha.id, {
     start_date: "2026-11-17",
     target_date: "2026-11-25",

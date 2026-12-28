@@ -4,6 +4,7 @@ import { act, useEffect, useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
@@ -417,10 +418,7 @@ it("ends the real header delete dialog when a warm target replaces the route", a
 it("retires all header-local state at the common route boundary", async () => {
   await mount();
   await ready();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(headerInput(), "previous item");
-    headerInput().dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(headerInput(), "previous item");
   expect(headerInput().value).toBe("previous item");
   await act(async () => router.navigate("/ws/browse/A-2"));
   await ready("two");

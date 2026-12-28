@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, problem, refusedField } from "@/lib/auth/fake-nerve";
-import { draw, get, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
+import { draw, get, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
@@ -49,7 +49,7 @@ async function renamed() {
   await type(field("first_name"), NAMES.first_name);
   await type(field("last_name"), NAMES.last_name);
   await type(field("display_name"), NAMES.display_name);
-  await pressButton("save_changes");
+  await press("save_changes");
 }
 const answer = async (response: Response) => {
   await act(async () => changes()[0]!.answer(response));
@@ -68,7 +68,7 @@ it("sends the names, the address not among them, and says nerve made the change"
 
 it("sends nothing while a name asked for is empty, and says so under it", async () => {
   await type(field("first_name"), "");
-  await pressButton("save_changes");
+  await press("save_changes");
   expect([changes(), saidOf("first_name")]).toEqual([[], "common.errors.required"]);
   expect(document.activeElement).toBe(field("first_name"));
 });

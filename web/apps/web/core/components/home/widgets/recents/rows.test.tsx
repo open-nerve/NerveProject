@@ -80,7 +80,7 @@ const labelsIn = (href: string) =>
  * Clicks the row's link as the pointer does, with init's buttons and keys: whether the page let the browser's default
  * happen (the link followed in a new tab, for Ctrl/⌘), which the test then stops, jsdom navigating nowhere.
  */
-async function click(href: string, type: "click" | "auxclick" = "click", init: MouseEventInit = {}) {
+async function follow(href: string, type: "click" | "auxclick" = "click", init: MouseEventInit = {}) {
   let followed = false;
   const watch = (event: Event) => {
     followed = !event.defaultPrevented;
@@ -130,7 +130,7 @@ describe("a work item's row", () => {
   it("peeks at the work item of a project the caller is a member of, not archived: the link is not followed", async () => {
     const visit = issueVisitOf(web, 12);
     await shown([visit]);
-    expect(await click(browse(web, 12))).toBe(false);
+    expect(await follow(browse(web, 12))).toBe(false);
     expect([peeked(), page.location()]).toEqual([
       { workspaceSlug: "acme", projectId: web.id, issueId: visit.entity_id },
       "/acme",
@@ -143,7 +143,7 @@ describe("a work item's row", () => {
     { project: gone, held: "a project the store does not give" },
   ])("follows the link for $held: no peek", async ({ project }) => {
     await shown([issueVisitOf(project, 4)]);
-    expect(await click(browse(project, 4))).toBe(false);
+    expect(await follow(browse(project, 4))).toBe(false);
     expect([peeked(), page.location()]).toEqual([undefined, browse(project, 4)]);
   });
 
@@ -153,7 +153,7 @@ describe("a work item's row", () => {
     { by: "the middle button", type: "auxclick", init: { button: 1 } },
   ] as const)("leaves $by to the browser: the link, in a new tab; no peek, no move", async ({ type, init }) => {
     await shown([issueVisitOf(web, 12)]);
-    expect(await click(browse(web, 12), type, init)).toBe(true);
+    expect(await follow(browse(web, 12), type, init)).toBe(true);
     expect([peeked(), page.location()]).toEqual([undefined, "/acme"]);
   });
 });
@@ -163,7 +163,7 @@ describe("a project's row", () => {
     await shown([projectVisitOf(web, 2)]);
     const link = `/acme/projects/${web.id}/issues`;
     expect([rowOf(link)?.textContent, labelsIn(link)]).toEqual(["WEBWEB2 minutes ago", ["Bob", "Cy"]]);
-    expect(await click(link)).toBe(false);
+    expect(await follow(link)).toBe(false);
     expect(page.location()).toBe(link);
   });
 

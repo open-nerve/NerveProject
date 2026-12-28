@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click } from "@/lib/fake-dom";
 import { projectPage } from "@/components/project/create/fake-project-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { until } from "@/lib/auth/fake-time";
@@ -33,9 +34,9 @@ afterEach(async () => {
 it("cover content stays inside one modal; successful single POST advances to the existing feature step", async () => {
   await render();
   await tab.name();
-  await tab.click("image_upload.change_cover");
+  await click("image_upload.change_cover");
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-  await tab.click("project_cover.preset 11");
+  await click("project_cover.preset 11");
   await tab.submit();
   await waitForPickerDOM(() => !!document.querySelector('[data-testid="features"]'), "feature selection");
   expect(document.querySelector('[data-testid="features"]')?.textContent).toBe(`${tab.workspace.slug}/p-fresh`);
@@ -46,10 +47,10 @@ it("cover content stays inside one modal; successful single POST advances to the
 it("Back/close immediately releases the upload; reopen cannot inherit late bytes or an old 300ms reset", async () => {
   await render();
   await tab.name("Old draft");
-  await tab.click("image_upload.change_cover");
-  await tab.click("project_cover.upload");
+  await click("image_upload.change_cover");
+  await click("project_cover.upload");
   await tab.select();
-  await tab.click("image_upload.upload_save");
+  await click("image_upload.upload_save");
   await act(async () => until(() => tab.puts.length === 1, "old PUT"));
   await render(false);
   expect(tab.puts[0]?.signal?.aborted).toBe(true);

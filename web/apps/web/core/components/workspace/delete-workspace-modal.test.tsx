@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
-import { draw, get, key, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
+import { draw, get, key, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -65,14 +65,14 @@ describe("DeleteWorkspaceModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
     await show();
     await type(field("workspaceName"), "Ac");
-    await pressButton("cancel");
+    await press("cancel");
     expect(onClose).toHaveBeenCalledTimes(1);
     await show(false);
     await show();
     await type(field("workspaceName"), "Acme");
     await settle(1_000);
     expect(field("workspaceName").value).toBe("Acme");
-    await pressButton("cancel");
+    await press("cancel");
     await show(false);
     await settle(1_000);
     await show();

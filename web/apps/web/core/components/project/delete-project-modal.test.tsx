@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
-import { draw, get, key, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
+import { draw, get, key, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -76,14 +76,14 @@ describe("DeleteProjectModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
     await show();
     await type(field("projectName"), "We");
-    await pressButton("cancel");
+    await press("cancel");
     expect(onClose).toHaveBeenCalledTimes(1);
     await show(false);
     await show();
     await type(field("projectName"), "Web");
     await settle(1_000);
     expect(field("projectName").value).toBe("Web");
-    await pressButton("cancel");
+    await press("cancel");
     await show(false);
     await settle(1_000);
     await show();

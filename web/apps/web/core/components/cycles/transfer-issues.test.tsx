@@ -2,8 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
-import { dialog, settle } from "@/components/common/fake-quick-actions";
+import { dialog, draw, escape, host, press, settle, type } from "@/lib/fake-dom";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -57,11 +56,7 @@ const entries = () =>
   });
 const bannerButton = () =>
   [...host.querySelectorAll("button")].find((button) => button.textContent === "project_cycles.transfer.title");
-const click = async (button: HTMLElement | null | undefined) => {
-  await act(async () => button?.click());
-  await settle();
-};
-const openFromRow = (name: string) => click(host.querySelector<HTMLElement>(`[data-row="${name}"] button`));
+const openFromRow = (name: string) => press(host.querySelector<HTMLElement>(`[data-row="${name}"] button`));
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const closeButton = () => dialog()?.querySelector<HTMLButtonElement>('button[aria-label="close"]');
 const targetButtons = () => [...(dialog()?.querySelectorAll<HTMLButtonElement>("li button") ?? [])];
@@ -69,22 +64,11 @@ const targetButtons = () => [...(dialog()?.querySelectorAll<HTMLButtonElement>("
 const targets = () =>
   targetButtons().map((button) => [...button.querySelectorAll("span")].map((span) => span.textContent).join(" "));
 const chooseTarget = (name: string) =>
-  click(targetButtons().find((button) => button.querySelector("span")?.textContent === name));
+  press(targetButtons().find((button) => button.querySelector("span")?.textContent === name));
 async function search(query: string) {
   const input = dialog()?.querySelector<HTMLInputElement>('input[aria-label="project_cycles.transfer.search"]');
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, query);
-    input?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, query);
 }
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 const said = (count: number, target: string) => ({
   type: "success",
   title: "project_cycles.action.transfer.success.title",
@@ -255,7 +239,7 @@ it("transfers again what is unfinished after a transfer", async () => {
 it("transfers from the banner of a frozen cycle's page, whose banner goes once none is left", async () => {
   const ids = await at("cycles/<Frozen>");
   expect(host.textContent).toContain("project_cycles.transfer.completed");
-  await click(bannerButton());
+  await press(bannerButton());
   expect(title()).toBe("project_cycles.transfer.title");
   await chooseTarget("Idea");
   expect(held.cycles.transfer.mock.calls).toEqual([[ids.Frozen, ids.Idea]]);

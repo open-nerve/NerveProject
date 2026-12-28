@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { pageOf } from "@/store/notification/fake-notifications";
-import { answer, cards, changeState, listRead, noteOf, renderList, settled, tab } from "../fake-notification-list";
+import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { signedIn } from "@/lib/auth/fake-tab";
-import { host } from "@/lib/fake-dom";
+import { button, find, host, settle } from "@/lib/fake-dom";
 
 // The notifications page's list (P4 spec 2.4, 2.6, R7, R21): the first page of the route's workspace's notifications
 // its filters select, by the session's SWR keyed by them (useNotificationList), so that a change of filters reads the
@@ -27,8 +27,7 @@ const two = noteOf("Two", 2);
 const placeholder = () => host.querySelector('[role="status"]');
 const failure = () => host.querySelector('[role="alert"]');
 const emptyState = () => host.querySelector("[data-empty-state]")?.textContent;
-const button = (name: string) => [...host.querySelectorAll("button")].find((found) => found.textContent === name);
-const loadMore = () => button("common.load_more") ?? button("common.loading");
+const loadMore = () => find("button", "common.load_more") ?? find("button", "common.loading");
 
 describe("NotificationList", () => {
   it("reads the first page of the list its filters select, and the list they name as they change", async () => {
@@ -83,10 +82,10 @@ describe("NotificationList", () => {
     await renderList();
     const first = await listRead(nerve(), 0);
     first.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(placeholder()).toBeNull();
-    await act(async () => button("common.retry")?.click());
+    await act(async () => button("common.retry").click());
     const again = await listRead(nerve(), 1);
     await answer(again, pageOf([one]));
     expect(failure()).toBeNull();
@@ -130,7 +129,7 @@ describe("NotificationList", () => {
     await answer(await listRead(nerve(), 0), pageOf([one], "c-1"));
     await act(async () => loadMore()?.click());
     (await listRead(nerve(), 1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(loadMore()?.textContent).toBe("common.load_more");
     expect(loadMore()?.hasAttribute("disabled")).toBe(false);
@@ -144,7 +143,7 @@ describe("NotificationList", () => {
     const next = await listRead(nerve(), 1);
     signedIn("two");
     next.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

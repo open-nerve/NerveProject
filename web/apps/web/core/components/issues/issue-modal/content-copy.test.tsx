@@ -5,6 +5,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DraftCreate, DraftUpdate, DuplicateAsset, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, allNamed } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -113,7 +114,7 @@ async function copyDraft() {
       </StoreContext.Provider>
     )
   );
-  await tab.click("make-a-copy");
+  await click(allNamed("button", "make-a-copy")[0]);
   await tab.waitFor(() => !!editor(), "draft copy editor");
   return source;
 }
@@ -235,7 +236,7 @@ it.each(["retry", "close"] as const)(
     expect(document.querySelector('a[href="/ws/drafts"]')).not.toBeNull();
     expect(tab.calls("PATCH", /\/api\/v0\/drafts\//)).toEqual([]);
     if (next === "close") {
-      await tab.click("discard");
+      await click("discard");
       expect(tab.close).toHaveBeenCalledTimes(1);
       expect(toasts.map((toast) => toast.message)).toContain("content_files.copy.kept_closed");
       expect(creates()).toHaveLength(1);
@@ -268,9 +269,9 @@ it("an unconfirmed draft creation is checked against the drafts before the user 
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(creates()).toHaveLength(1);
   const reads = tab.calls("GET", "/api/v0/workspaces/ws/drafts").length;
-  await tab.click("content_files.copy.verify");
+  await click("content_files.copy.verify");
   await tab.waitFor(() => tab.calls("GET", "/api/v0/workspaces/ws/drafts").length === reads + 1, "drafts read");
-  await tab.click("content_files.copy.allow_retry");
+  await click("content_files.copy.allow_retry");
   await tab.submit();
   await tab.waitFor(() => tab.issues.length === 1, "published after the check");
   expect(creates()).toHaveLength(2);
@@ -291,7 +292,7 @@ it.each(["still a draft", "already published"] as const)(
     await copyIssue();
     await tab.submit();
     await tab.waitFor(() => text().includes("content_files.copy.unknown_publish"), "unconfirmed publish");
-    await tab.click("content_files.copy.verify");
+    await click("content_files.copy.verify");
     if (outcome === "already published") {
       await tab.waitFor(() => text().includes("content_files.copy.published"), "published elsewhere");
       expect(text()).not.toContain("content_files.copy.allow_retry");
@@ -302,7 +303,7 @@ it.each(["still a draft", "already published"] as const)(
       return;
     }
     await tab.waitFor(() => text().includes("content_files.copy.allow_retry"), "still a draft");
-    await tab.click("content_files.copy.allow_retry");
+    await click("content_files.copy.allow_retry");
     await tab.submit();
     await tab.waitFor(() => tab.issues.length === 1, "published after the check");
     expect(creates()).toHaveLength(1);
@@ -326,10 +327,10 @@ it.each(["unchecked", "already published"] as const)(
     await tab.submit();
     await tab.waitFor(() => text().includes("content_files.copy.unknown_publish"), "unconfirmed publish");
     if (state === "already published") {
-      await tab.click("content_files.copy.verify");
+      await click("content_files.copy.verify");
       await tab.waitFor(() => text().includes("content_files.copy.published"), "published elsewhere");
     }
-    await tab.click("discard");
+    await click("discard");
     expect(tab.close).toHaveBeenCalledTimes(1);
     const messages = toasts.map((toast) => toast.message);
     expect(messages).not.toContain("content_files.copy.kept_closed");
@@ -348,8 +349,7 @@ it("a copy without images keeps the direct work item creation and makes no draft
 });
 
 /** Turns Create more on, with which the form stays open for the next one. */
-const createMore = () =>
-  act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
+const createMore = () => click(document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]'));
 /** What a reader sees of a description: its text, and which images it refers to. */
 const seenIn = (html: string) => ({
   text: new DOMParser().parseFromString(html, "text/html").body.textContent,

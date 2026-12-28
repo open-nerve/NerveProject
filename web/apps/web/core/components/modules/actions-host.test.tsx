@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { dialog, draw, host, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -77,8 +77,6 @@ function render(page: "with its row" | "without its row" | "elsewhere") {
     </MemoryRouter>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 async function change(name: string) {
   await render("with its row");
@@ -87,10 +85,7 @@ async function change(name: string) {
   expect(title()).toBe("project_module.update_module");
   const input = document.querySelector<HTMLInputElement>('input[name="name"]')!;
   expect(input.value).toBe("Auth");
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, name);
   await act(async () =>
     dialog()!
       .querySelector("form")!

@@ -8,6 +8,7 @@ import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WorkspaceCreate, WorkspaceUpdate } from "@nerve/api-client";
+import { click, settle, type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -35,12 +36,10 @@ afterEach(async () => {
 });
 
 const input = (id: string) => tab.container.querySelector<HTMLInputElement>(`#${id}`)!;
-const type = (id: string, value: string) =>
-  act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(id), value);
-    input(id).dispatchEvent(new Event("input", { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
+const enter = async (id: string, value: string) => {
+  await type(input(id), value);
+  await settle(20);
+};
 /** What the field of id says of its value: whether it is refused, and the message that describes it. */
 const saidUnder = (id: string) => ({
   invalid: input(id).getAttribute("aria-invalid"),
@@ -51,7 +50,7 @@ const saidUnder = (id: string) => ({
 const SIZE = "workspace_creation.form.organization_size.sizes.11_50";
 /** Picks the size of 11 to 50 people in the select whose button says shown. */
 async function pickSize(shown: string) {
-  await tab.click(shown);
+  await click(shown);
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (item) => item.textContent === SIZE
   );
@@ -66,7 +65,7 @@ const sent = () =>
     .filter(({ method, path }) => method !== "GET" && path.startsWith("/api/v0/workspaces"))
     .map(({ body }) => (body as WorkspaceUpdate).name);
 
-const create = () => tab.click("workspace_creation.button.default");
+const create = () => click("workspace_creation.button.default");
 /** The two forms of a new workspace: how each shows and takes its size, and the ids of its name's and address' fields. */
 const CREATIONS = [
   {
@@ -81,7 +80,7 @@ const CREATIONS = [
     id: "name",
     address: "slug",
     show: () => tab.render(<WorkspaceCreateStep onCreated={async () => {}} />),
-    size: () => tab.click(SIZE),
+    size: () => click(SIZE),
   },
 ];
 /** Each form: how it shows, its size picked; the id of its name's field; how a name is typed, and how it is sent. */
@@ -94,8 +93,8 @@ const FORMS = [
       await size();
     },
     fill: async (name: string) => {
-      await type(id, name);
-      await type(address, "acme");
+      await enter(id, name);
+      await enter(address, "acme");
     },
     send: create,
   })),
@@ -108,8 +107,8 @@ const FORMS = [
           <Route path="/:workspaceSlug/settings" element={<WorkspaceDetails />} />
         </Routes>
       ),
-    fill: (name: string) => type("name", name),
-    send: () => tab.click("workspace_settings.settings.general.update_workspace"),
+    fill: (name: string) => enter("name", name),
+    send: () => click("workspace_settings.settings.general.update_workspace"),
   },
 ];
 /** A rare character: one as nerve counts a name's, two in a string's length. */
@@ -196,16 +195,16 @@ const REQUIRED = { invalid: "true", message: "common.errors.required" };
 
 it.each(CREATIONS)("$form takes its address from its name as the name changes, until one is typed", async (form) => {
   await form.show();
-  await type(form.id, "Acme, Inc.");
+  await enter(form.id, "Acme, Inc.");
   expect(input(form.address).value).toBe("acme-inc");
-  await type(form.id, "Acme Two");
+  await enter(form.id, "Acme Two");
   expect(input(form.address).value).toBe("acme-two");
-  await type(form.address, "Our Place");
+  await enter(form.address, "Our Place");
   expect(input(form.address).value).toBe("our-place");
-  await type(form.id, "Acme Three");
+  await enter(form.id, "Acme Three");
   expect(input(form.address).value).toBe("our-place");
-  await type(form.address, "");
-  await type(form.id, "Acme Four");
+  await enter(form.address, "");
+  await enter(form.id, "Acme Four");
   expect(input(form.address).value).toBe("");
 });
 
@@ -218,15 +217,15 @@ it.each(
   await show();
   await size();
   // an input method shows the letters it is given, then the characters they make
-  await type(id, "yan'fa'bu");
+  await enter(id, "yan'fa'bu");
   expect(input(address).value).toBe("yan-fa-bu");
-  await type(id, "研发部（上海）");
+  await enter(id, "研发部（上海）");
   expect(input(address).value).toBe("");
   expect(saidUnder(address)).toEqual(NOTHING_SAID);
   await ask();
   expect(saidUnder(address)).toEqual(REQUIRED);
   // a name that gives one answers it
-  await type(id, "研发部 Shanghai");
+  await enter(id, "研发部 Shanghai");
   expect(input(address).value).toBe("shanghai");
   expect(saidUnder(address)).toEqual(NOTHING_SAID);
   await create();
@@ -238,7 +237,7 @@ it.each(CREATIONS)(
   async ({ id, address, show, size }) => {
     await show();
     await size();
-    await type(id, "Acme");
+    await enter(id, "Acme");
     const respond = tab.nerve.respond;
     tab.nerve.respond = (call) =>
       call.path === "/api/v0/workspace-slugs/acme"
@@ -250,7 +249,7 @@ it.each(CREATIONS)(
     await leave(address);
     expect(saidUnder(address)).toEqual(taken);
     // a name that gives another address is not that one's
-    await type(id, "Acme Two");
+    await enter(id, "Acme Two");
     expect(saidUnder(address)).toEqual(NOTHING_SAID);
   }
 );

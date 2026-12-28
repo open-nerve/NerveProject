@@ -11,7 +11,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { IQuickActionProps } from "../list/list-view-types";
-import { C1, buttonOf, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { C1, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { find } from "@/lib/fake-dom";
 import { isAnyDragged } from "@/lib/fake-drag";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
@@ -96,7 +97,7 @@ it("offers a member of a cycle under way a new work item of the cycle when it ha
   await opened();
   await page.show(cyclePreferencesOf(layouts.list.display), layouts.list.page(false));
   expect(text()).toContain("project_empty_state.cycle_work_items.title");
-  const create = buttonOf("project_empty_state.cycle_work_items.cta_primary");
+  const create = find("button", "project_empty_state.cycle_work_items.cta_primary");
   expect(create?.disabled).toBe(false);
   await act(async () => create?.click());
   expect(page.app.commandPalette.isCreateIssueModalOpen).toBe(true);
@@ -107,7 +108,7 @@ it("offers a guest no new work item when the cycle has none", async () => {
   await opened({ role: 5 });
   await page.show(cyclePreferencesOf(layouts.list.display), layouts.list.page(false));
   expect(text()).toContain("project_empty_state.cycle_work_items.title");
-  expect(buttonOf("project_empty_state.cycle_work_items.cta_primary")).toBeUndefined();
+  expect(find("button", "project_empty_state.cycle_work_items.cta_primary")).toBeUndefined();
 });
 
 it.each([
@@ -119,6 +120,6 @@ it.each([
   await opened({ cycle: fields });
   await page.show(cyclePreferencesOf(layouts.list.display, filters), layouts.list.page(false));
   expect(text()).toContain("project_cycles.empty_state.completed_no_issues.title");
-  expect(buttonOf("project_empty_state.cycle_work_items.cta_primary")).toBeUndefined();
-  expect(buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text")).toBeUndefined();
+  expect(find("button", "project_empty_state.cycle_work_items.cta_primary")).toBeUndefined();
+  expect(find("button", "project_issues.empty_state.issues_empty_filter.secondary_button.text")).toBeUndefined();
 });

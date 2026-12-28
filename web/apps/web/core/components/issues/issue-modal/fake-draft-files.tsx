@@ -10,6 +10,7 @@ import type {
   DuplicateAsset,
   IssueDetail,
 } from "@nerve/api-client";
+import { click } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { assetService, contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -207,7 +208,7 @@ export async function draftFilesTab() {
     });
   const uploadAttachment = async (file = new File(["text"], "notes.txt", { type: "text/plain" })) => {
     await tab.select([file], files()!);
-    await tab.click("content_files.upload", files()!);
+    await click("content_files.upload", files()!);
   };
   return {
     ...tab,

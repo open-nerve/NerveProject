@@ -5,7 +5,7 @@
 import { act } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw } from "@/lib/fake-dom";
+import { draw, press, settle } from "@/lib/fake-dom";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { DescriptionVersionsRoot } from "./root";
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
@@ -51,27 +51,25 @@ beforeEach(async () => {
     </SWRConfig>
   );
 });
-const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(500)));
-const click = async (name: string) => {
-  const button = [...document.querySelectorAll("button")].find((item) => item.textContent === name)!;
-  await act(async () => button.click());
-  await settle();
-};
 const answer = async (html: string) => {
   await act(async () => reads.shift()!(html));
-  await settle();
+  await settle(500);
 };
 const shown = () => document.querySelector(".tiptap")?.textContent;
 
 it("a version opened again shows what has been saved into it since, and that is what Restore sends", async () => {
-  await click("open the version");
+  await press("open the version");
+  await settle(500);
   await answer("<p>First</p>");
   expect(shown()).toBe("First");
-  await click("common.cancel");
+  await press("common.cancel");
+  await settle(500);
   expect(shown()).toBeUndefined();
-  await click("open the version");
+  await press("open the version");
+  await settle(500);
   await answer("<p>First, and more</p>");
   expect(shown()).toBe("First, and more");
-  await click("common.actions.restore");
+  await press("common.actions.restore");
+  await settle(500);
   expect(restored.mock.calls).toEqual([["<p>First, and more</p>"]]);
 });

@@ -5,7 +5,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module, Project } from "@nerve/api-client";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { click, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -51,7 +51,6 @@ const render = (
     </SWRConfig>,
     tab.app
   );
-const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
 const directory = () => tab.nerve.calls.filter((call) => /workspaces\/[^/]+\/projects$/.test(call.path));
 const answer = (rows = [issueOf("row")], index = searches().length - 1) =>
@@ -87,53 +86,53 @@ afterEach(async () => {
 it("no query, a closed palette and property pages never request issues; the directory is shared across queries", async () => {
   ui.open = false;
   await render();
-  await tick(500);
+  await settle(500);
   expect(directory()).toHaveLength(0);
   expect(searches()).toHaveLength(0);
   ui.open = true;
   await render();
-  await tick();
+  await settle(0);
   expect(directory()).toHaveLength(1);
   expect(searches()).toHaveLength(0);
   await render("中文");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   expect(directory()).toHaveLength(1);
   await render("A-1");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(2);
   expect(directory()).toHaveLength(1);
   await render("dark", false, pageCommandOf("update_interface_theme"));
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(2);
 });
 it.each(["中文", "A-1", "1", "%_\\"])(
   "one debounce passes the exact native query %s without legacy transport",
   async (q) => {
     await render(q);
-    await tick(499);
+    await settle(499);
     expect(searches()).toHaveLength(0);
-    await tick(1);
+    await settle(1);
     expect(searches()).toHaveLength(1);
     expect(searches()[0]!.query).toEqual({ q, project_id: "A" });
   }
 );
 it("scopeSwitchOmitsProjectAndDropsOldResultsImmediately", async () => {
   await render("first");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await answer([issueOf("first")]);
   expect(host.textContent).toContain("first");
   await render("first", true);
   expect(host.textContent).not.toContain("A-1first");
   expect(options()).toEqual([]);
-  await tick(500);
+  await settle(500);
   expect(searches()[1]!.query).toEqual({ q: "first" });
   await answer([issueOf("workspace")]);
   expect(host.textContent).toContain("workspace");
   await render("new", true);
   expect(options()).toEqual([]);
-  await tick(500);
+  await settle(500);
   await render("last", true);
   await answer([issueOf("late")]);
   expect(options()).toEqual([]);
@@ -141,7 +140,7 @@ it("scopeSwitchOmitsProjectAndDropsOldResultsImmediately", async () => {
 });
 it("nativeSearchOrderSurvivesCommandFiltering and selection uses native identifiers", async () => {
   await render("relevance");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await answer([
     { ...issueOf("z"), name: "First relevance", sequence_id: 3 },
@@ -154,14 +153,14 @@ it("nativeSearchOrderSurvivesCommandFiltering and selection uses native identifi
 });
 it.each([403, 404, 500])("searchRefusalIsNotNoResults: %s is shown and retries only GET", async (status) => {
   await render("problem");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await act(async () => searches()[0]!.answer(problem(status, "forbidden")));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
   expect(host.textContent).not.toContain("power_k.search_menu.no_results");
   const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
   await act(async () => retry.click());
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(2);
   await answer();
   expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -177,7 +176,7 @@ it("localProjectsUseRouteWorkspace, exclude archived and wait for the directory 
   ui.params = { workspaceSlug: "other", projectId: undefined };
   holdDirectory = true;
   await render("beta", true);
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await answer([]);
   expect(host.textContent).not.toContain("power_k.search_menu.no_results");
@@ -185,7 +184,7 @@ it("localProjectsUseRouteWorkspace, exclude archived and wait for the directory 
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.internal_error");
   holdDirectory = false;
   await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "common.retry")!.click());
-  await tick();
+  await settle(0);
   expect(options()).toEqual(["Beta"]);
   expect(tab.app.router.workspaceSlug).toBe("ws");
   await act(async () => (host.querySelector('[role="option"]') as HTMLElement).click());
@@ -193,7 +192,7 @@ it("localProjectsUseRouteWorkspace, exclude archived and wait for the directory 
 });
 it("closing or retiring the root immediately hides loaded rows", async () => {
   await render("row");
-  await tick(500);
+  await settle(500);
   expect(searches()).toHaveLength(1);
   await answer();
   expect(options()).toHaveLength(1);
@@ -202,7 +201,7 @@ it("closing or retiring the root immediately hides loaded rows", async () => {
   expect(options()).toEqual([]);
   ui.open = true;
   await render("row");
-  await tick(500);
+  await settle(500);
   await answer();
   expect(options()).toHaveLength(1);
   await act(async () => tab.app.issue.retire());
@@ -217,8 +216,7 @@ const listReads = (domain: "cycles" | "modules") =>
   tab.nerve.calls.filter((call) => call.path === `/api/v0/projects/A/${domain}`);
 const headings = () => [...host.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent);
 const noResults = () => host.textContent!.includes("power_k.search_menu.no_results");
-const choose = (index: number) =>
-  act(async () => (host.querySelectorAll('[role="option"]')[index] as HTMLElement).click());
+const choose = (index: number) => click(host.querySelectorAll('[role="option"]')[index] as HTMLElement);
 async function hold(cycles: Cycle[], modules: Module[], archived: [Cycle[], Module[]] = [[], []]) {
   const { cycles: held, modules: heldModules } = tab.app.planning;
   await loadCycles(
@@ -248,7 +246,7 @@ async function hold(cycles: Cycle[], modules: Module[], archived: [Cycle[], Modu
 }
 const searched = async (term: string, isWorkspaceLevel = false) => {
   await render(term, isWorkspaceLevel);
-  await tick(500);
+  await settle(500);
   await answer([]);
 };
 const sprint = () => cycleOf(tab.project, "Sprint 1", { id: "c1", status: "completed" });
@@ -301,7 +299,7 @@ it.each([
 });
 it("readsTheListsTheStoreLacksByThePagesKeys: nerve is asked once beside the wrapper's reads", async () => {
   await render("sprint");
-  await tick(500);
+  await settle(500);
   expect([listReads("cycles").length, listReads("modules").length]).toEqual([1, 1]);
   await render("sprint", false, null, <WrapperReads />);
   expect([listReads("cycles").length, listReads("modules").length]).toEqual([1, 1]);
@@ -314,7 +312,7 @@ it("readsTheListsTheStoreLacksByThePagesKeys: nerve is asked once beside the wra
 });
 it("a list not answered or refused names nothing of its domain and holds up no other result", async () => {
   await render("a");
-  await tick(500);
+  await settle(500);
   await answer([{ ...issueOf("i1"), name: "Alpha notes", sequence_id: 7 }]);
   expect(options()).toEqual(["A-7Alpha notes", "A"]);
   await act(async () => listReads("cycles")[0]!.answer(problem(500, "internal_error")));

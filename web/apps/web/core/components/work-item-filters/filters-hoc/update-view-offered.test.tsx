@@ -9,7 +9,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { settle } from "@/components/common/fake-quick-actions";
+import { settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { updateButton, viewSavingTab } from "./fake-view-saving";

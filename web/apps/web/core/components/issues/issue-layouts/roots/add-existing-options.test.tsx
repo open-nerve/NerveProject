@@ -10,6 +10,7 @@ import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -20,7 +21,6 @@ import {
   C1,
   M1,
   answeringPlanningLists,
-  buttonOf,
   cyclePreferencesOf,
   layouts,
   modulePreferencesOf,
@@ -77,7 +77,7 @@ async function emptyPage(name: PageName) {
 }
 /** Opens the dialog from the empty state; nerve answers its search with the work items. */
 async function searched(name: PageName, found: Issue[]) {
-  await act(async () => buttonOf(`${pages[name].empty}.cta_secondary`)!.click());
+  await act(async () => button(`${pages[name].empty}.cta_secondary`).click());
   await until(() => page.searches().length === 1, "the dialog's search");
   await act(async () => page.searches()[0]!.answer(json(200, { data: found })));
 }

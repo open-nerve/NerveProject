@@ -3,7 +3,7 @@
 import type { Draft } from "@nerve/api-client";
 import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { click, draw, host, allNamed, takeDown, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -127,12 +127,7 @@ const render = (draft: Draft | null = row, offersPublish = false) => {
 async function input(selector: string, text: string) {
   const node = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
   expect(node).not.toBeNull();
-  await act(async () => {
-    const proto = node instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(node, text);
-    node.dispatchEvent(new Event("input", { bubbles: true }));
-    node.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await type(node, text);
 }
 const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
@@ -147,16 +142,16 @@ it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the p
   await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...row, payload: { ...row.payload, name: "" } })));
   expect(ui.close).toHaveBeenCalledOnce();
   expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")?.payload.name).toBe("");
-  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["success"]);
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it.each(["submit", "close"])("copying a native draft preserves its unresolved payload via %s", async (action) => {
   await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
-  await click("make-a-copy");
+  await click(allNamed("button", "make-a-copy")[0]);
   await input('input[name="name"]', "Copied draft");
   if (action === "submit") await submit();
   else {
-    await click("discard");
+    await click("discard", host);
     await click("save_to_drafts", [...host.querySelectorAll('[role="dialog"]')].at(-1)!);
   }
   await act(async () => until(() => tab.nerve.calls.length === 1, "copy draft"));
@@ -256,7 +251,7 @@ it("saveFailureNeverPublishes: repeated publish clicks send one PATCH and keep t
 it("publishSavesThenSendsNoBody and confirmedPublishRetriesOnlyReads: confirmed publication consumes the draft despite a failed total refresh", async () => {
   await render(row, true);
   await input('input[name="name"]', "latest publish");
-  await click("add_to_project");
+  await click("add_to_project", host);
   await act(async () => until(() => tab.nerve.calls.length === 1, "save latest form"));
   const payload = { ...row.payload, name: "latest publish" };
   expect(tab.nerve.calls[0]).toMatchObject({
@@ -308,8 +303,8 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
   );
   expect(tab.nerve.calls).toHaveLength(1);
   expect(host.querySelector('[role="dialog"]')).toBeNull();
-  await click("delete");
-  await click("confirm delete");
+  await click(allNamed("button", "delete", host)[0]);
+  await click("confirm delete", host);
   await act(async () => until(() => tab.nerve.calls.length === 2, "delete"));
   expect(tab.nerve.calls[1]).toMatchObject({ method: "DELETE", path: "/api/v0/drafts/d" });
   await act(async () => tab.nerve.calls[1]!.answer(new Response(null, { status: 204 })));
@@ -319,21 +314,16 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
 });
 it.each([403, 422])("a refused draft deletion leaves the actual dialog and record present (%s)", async (status) => {
   await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
-  await click("delete");
-  await click("confirm delete");
+  await click(allNamed("button", "delete", host)[0]);
+  await click("confirm delete", host);
   await act(async () => until(() => tab.nerve.calls.length === 1, "refused delete"));
-  await click("cancel delete");
+  await click("cancel delete", host);
   expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
   await act(async () => tab.nerve.calls[0]!.answer(problem(status, "forbidden")));
   expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
   expect(host.querySelector('[data-issue-id="d"]')).not.toBeNull();
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
 });
-async function click(text: string, within: ParentNode = host) {
-  const button = [...within.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === text);
-  expect(button, text).toBeDefined();
-  await act(async () => button!.click());
-}
 
 it("a new draft's form goes once the caller may keep no drafts", async () => {
   await render(null);
@@ -360,8 +350,8 @@ it("a late save after workspace permission loss cannot close, navigate, notify o
 it("saving a new unassigned draft on close holds the discard dialog and preserves input after refusal", async () => {
   await render(null);
   await input('input[name="name"]', "keep this draft");
-  await click("discard");
-  await click("save_to_drafts");
+  await click("discard", host);
+  await click(allNamed("button", "save_to_drafts", host)[0]);
   await act(async () => until(() => tab.nerve.calls.length === 1, "save on close"));
   expect(tab.nerve.calls[0]).toMatchObject({
     method: "POST",
