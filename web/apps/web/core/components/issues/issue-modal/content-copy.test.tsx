@@ -15,7 +15,7 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { editor } from "../fake-body-images";
-import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
+import { DraftRow } from "../workspace-draft/fake-draft-row";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
 import type { IssueModalMode } from "./mode";
@@ -110,7 +110,7 @@ async function copyDraft() {
   await act(async () =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
-        <DraftIssueBlock workspaceSlug="ws" issueId={source.id} />
+        <DraftRow draftId={source.id} />
       </StoreContext.Provider>
     )
   );
@@ -341,7 +341,7 @@ it.each(["unchecked", "already published"] as const)(
 );
 
 // Refused, the copy says where its draft is kept: the user may go on there, and then come back to the form.
-it.each(["keep_editing", "latest"] as const)(
+it.each(["draft.keep_mine", "copy.use_draft"] as const)(
   "a copy whose draft was changed among the drafts since is not saved over that until the user says so (%s)",
   async (answer) => {
     let refused = false;
@@ -360,11 +360,11 @@ it.each(["keep_editing", "latest"] as const)(
     const elsewhere = { payload: { ...kept().payload, name: "Renamed elsewhere", priority: "high" } };
     tab.control.update({ body: elsewhere, answer: () => {} } as unknown as Call, kept());
     await tab.submit();
-    await tab.waitFor(() => text().includes("content_files.input.conflict"), "the conflict");
+    await tab.waitFor(() => text().includes("content_files.copy.conflict"), "the conflict");
     expect(kept().payload).toEqual(elsewhere.payload);
     expect(publishes()).toHaveLength(1);
-    await click(`content_files.input.${answer}`);
-    if (answer === "latest") {
+    await click(`content_files.${answer}`);
+    if (answer === "copy.use_draft") {
       expect(tab.close).toHaveBeenCalledTimes(1);
       expect(toasts.map((toast) => toast.message)).toContain("content_files.copy.kept_closed");
       expect(kept().payload).toEqual(elsewhere.payload);

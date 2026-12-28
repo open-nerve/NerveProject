@@ -1,7 +1,16 @@
+// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, it } from "vitest";
 import type { Draft, IssueDraftPayload } from "@nerve/api-client";
-import { DraftBase, DraftConflict, draftInput, wholeDraft, type DraftEdits } from "./draft-input";
+import {
+  DraftBase,
+  DraftConflict,
+  draftInput,
+  rowInput,
+  wholeDraft,
+  type DraftEdits,
+  type DraftField,
+} from "./draft-input";
 const original: IssueDraftPayload = {
   name: "before",
   description_html: "<p>keep</p>",
@@ -122,14 +131,36 @@ it.each<{ what: string; edits: DraftEdits; held: Draft }>([
 ])("edits are saved over a draft in which $what was changed elsewhere", ({ edits, held }) => {
   expect(new DraftBase(opened).input(edits)(held)).toStrictEqual(draftInput(edits, held.payload));
 });
-it.each<{ what: string; edits: DraftEdits; held: Draft }>([
-  { what: "a text", edits: { name: "mine" }, held: since({ name: "theirs" }) },
-  { what: "a text the user cleared", edits: { name: "" }, held: since({ name: "theirs" }) },
-  { what: "a set", edits: { label_ids: ["label", "mine"] }, held: since({ label_ids: ["label", "theirs"] }) },
-  { what: "a field given none here", edits: { cycle_id: null }, held: since({ cycle_id: "theirs" }) },
-  { what: "the project", edits: { project_id: "A", name: "mine" }, held: since({}, "B") },
-  { what: "the project, moved here too", edits: { project_id: "C" }, held: since({}, "B") },
-])("edits are not saved over $what changed elsewhere until the user keeps them", ({ edits, held }) => {
+it.each<{ what: string; edits: DraftEdits; held: Draft; asks: DraftField[] }>([
+  { what: "a text", edits: { name: "mine" }, held: since({ name: "theirs" }), asks: ["name"] },
+  { what: "a text the user cleared", edits: { name: "" }, held: since({ name: "theirs" }), asks: ["name"] },
+  {
+    what: "a set",
+    edits: { label_ids: ["label", "mine"] },
+    held: since({ label_ids: ["label", "theirs"] }),
+    asks: ["label_ids"],
+  },
+  {
+    what: "a field given none here",
+    edits: { cycle_id: null },
+    held: since({ cycle_id: "theirs" }),
+    asks: ["cycle_id"],
+  },
+  { what: "the project", edits: { project_id: "A", name: "mine" }, held: since({}, "B"), asks: ["project_id"] },
+  {
+    what: "the project of a field",
+    edits: { name: "mine", cycle_id: "mine" },
+    held: since({}, "B"),
+    asks: ["project_id", "cycle_id"],
+  },
+  {
+    what: "one field of two",
+    edits: { name: "mine", priority: "low" },
+    held: since({ name: "theirs" }),
+    asks: ["name"],
+  },
+  { what: "the project, moved here too", edits: { project_id: "C" }, held: since({}, "B"), asks: ["project_id"] },
+])("edits are not saved over $what changed elsewhere until the user keeps them", ({ edits, held, asks }) => {
   const base = new DraftBase(opened);
   let conflict: unknown;
   try {
@@ -139,6 +170,7 @@ it.each<{ what: string; edits: DraftEdits; held: Draft }>([
   }
   expect(conflict).toBeInstanceOf(DraftConflict);
   expect((conflict as DraftConflict).draft).toBe(held);
+  expect((conflict as DraftConflict).fields).toEqual(asks);
   (conflict as DraftConflict).keepEdits();
   expect(base.input(edits)(held)).toStrictEqual(draftInput(edits, held.payload));
   // Changed once more, it is asked again.
@@ -150,6 +182,25 @@ it("what a form has saved itself is no change of another's", () => {
   const base = new DraftBase(opened);
   base.standOn(since({ name: "saved" }));
   expect(base.input({ name: "again" })(since({ name: "saved" })).payload.name).toBe("again");
+});
+const picture = (id: string) => `<image-component src="${id}"></image-component>`;
+it("what a form has sent is no change of another's though its answer was lost: nerve may have it, in its own writing", () => {
+  const base = new DraftBase(opened);
+  base.input({ name: "sent", description_html: '<p data-x="1">Sent <b>words</b></p>' })(opened);
+  const stored = since({ name: "sent", description_html: "<p>Sent <b>words</b></p>" });
+  const again = { name: "later", description_html: "<p>Later</p>" };
+  expect(base.input(again)(stored).payload).toMatchObject(again);
+  expect(() => base.input(again)(since({ ...stored.payload, description_html: "<p>Others' words</p>" }))).toThrow(
+    DraftConflict
+  );
+  base.input({ description_html: picture("mine") })(stored);
+  expect(() => base.input(again)(since({ name: "sent", description_html: picture("theirs") }))).toThrow(DraftConflict);
+});
+it("a change on a row that names something of its project is not made once the draft is in another", () => {
+  const cycle = rowInput(opened, () => ({ cycle_id: "picked" }));
+  expect(cycle(since({ name: "theirs" })).payload).toMatchObject({ name: "theirs", cycle_id: "picked" });
+  expect(() => cycle(since({}, "B"))).toThrow("issue.draft_changed");
+  expect(rowInput(opened, () => ({ priority: "low" }))(since({}, "B")).payload.priority).toBe("low");
 });
 it("a whole draft takes the place of all that is held, and leaves the project it does not name", () => {
   expect(draftInput(wholeDraft({ payload: { name: "copy" } }), planned)).toStrictEqual({ payload: { name: "copy" } });

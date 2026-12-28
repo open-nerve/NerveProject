@@ -128,7 +128,21 @@ export class WorkspaceDraftIssues {
     );
   }
   private change = <A>(ws: string, id: string | undefined, change: Change<Drafts, A, DraftScope>): Promise<A> =>
-    this.inTurn(ws, id, (turn, answered) => sendInTurn(this.issueStore, turn, change, answered));
+    this.inTurn(ws, id, (turn, answered) => this.send(turn, id, change, answered));
+  /** Sends a change in its turn. nerve's answer that it has the draft no longer takes that off the list. */
+  private async send<A>(
+    turn: DraftTurn,
+    id: string | undefined,
+    change: Change<Drafts, A, DraftScope>,
+    answered: () => void
+  ): Promise<A> {
+    try {
+      return await sendInTurn(this.issueStore, turn, change, answered);
+    } catch (error) {
+      if (id && problemCode(error) === "issue.draft_not_found") this.remove(turn, id);
+      throw error;
+    }
+  }
   /** The list again, which alone tells how many there are; not before the user has opened it. */
   private readonly refreshTotal = async (_: unknown, { resource, scope, token }: DraftTurn): Promise<void> => {
     if (resource.value?.listed)
@@ -144,11 +158,6 @@ export class WorkspaceDraftIssues {
       total: undefined,
     }));
   }
-  private requireDraft(ws: string, id: string): Draft {
-    const held = this.getIssueById(id, ws);
-    if (!held) throw new Error("Draft has not been read");
-    return held;
-  }
   createIssue = (ws: string, input: DraftCreate): Promise<Draft> =>
     this.change(ws, undefined, {
       send: () => this.issueStore.draftApi.create(ws, input),
@@ -159,26 +168,30 @@ export class WorkspaceDraftIssues {
       },
       follow: this.refreshTotal,
     });
+  private async readDraft(turn: DraftTurn, id: string): Promise<Draft> {
+    this.issueStore.assertPermitted(turn.token, turn.scope);
+    const now = await this.issueStore.draftApi.get(id);
+    this.issueStore.assertPermitted(turn.token, turn.scope);
+    this.validate([now], turn.resource, id);
+    this.remember(turn, now);
+    return now;
+  }
   /**
    * A save takes the place of the whole payload, so it names the draft it was made of: nerve refuses one that another
-   * tab has saved since, and it is made once more, of the draft read again.
+   * tab has saved since, and it is made once more, of the draft read again. So is a draft read that the list, read again
+   * under its form, does not hold: it may be on a page further down.
    */
   private saving = (id: string, input: DraftInput): Change<Drafts, Draft, DraftScope> => ({
     send: async (turn) => {
       const { draftApi } = this.issueStore;
       const made = (held: Draft): DraftUpdate => ({ ...input(held), base_updated_at: held.updated_at });
-      const first = made(this.requireDraft(turn.scope.workspaceSlug, id));
+      const first = made(this.getIssueById(id, turn.scope.workspaceSlug) ?? (await this.readDraft(turn, id)));
       try {
         return await draftApi.update(id, first);
       } catch (error) {
         if (problemCode(error) !== "issue.draft_changed") throw error;
       }
-      this.issueStore.assertPermitted(turn.token, turn.scope);
-      const now = await draftApi.get(id);
-      this.issueStore.assertPermitted(turn.token, turn.scope);
-      this.validate([now], turn.resource, id);
-      this.remember(turn, now);
-      return draftApi.update(id, made(now));
+      return draftApi.update(id, made(await this.readDraft(turn, id)));
     },
     land: (row, turn) => {
       this.validate([row], turn.resource, id);
@@ -189,10 +202,7 @@ export class WorkspaceDraftIssues {
     this.change(ws, id, this.saving(id, input));
   deleteIssue = (ws: string, id: string): Promise<void> =>
     this.change(ws, id, {
-      send: () => {
-        this.requireDraft(ws, id);
-        return this.issueStore.draftApi.delete(id);
-      },
+      send: () => this.issueStore.draftApi.delete(id),
       land: (_, turn) => this.remove(turn, id),
       follow: this.refreshTotal,
     });
@@ -203,7 +213,7 @@ export class WorkspaceDraftIssues {
   moveIssue = (ws: string, id: string, input: DraftInput, saved: (row: Draft) => void): Promise<IssueDetail> =>
     this.inTurn(ws, id, async (turn, answered) => {
       const root = this.issueStore;
-      saved(await sendInTurn(root, turn, this.saving(id, input), () => {}));
+      saved(await this.send(turn, id, this.saving(id, input), () => {}));
       const publishing: Change<Drafts, IssueDetail, DraftScope> = {
         send: () => {
           root.assertPermitted(turn.token, turn.scope);
@@ -214,7 +224,7 @@ export class WorkspaceDraftIssues {
           this.remove(turn, id);
         },
       };
-      const issue = await root.writes.confirmCreation(turn.scope, () => sendInTurn(root, turn, publishing, answered));
+      const issue = await root.writes.confirmCreation(turn.scope, () => this.send(turn, id, publishing, answered));
       root.assertPermitted(turn.token, turn.scope);
       await this.refreshTotal(issue, turn);
       return issue;

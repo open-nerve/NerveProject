@@ -2,6 +2,7 @@
 import type { IntakeIssueUpdate, Issue, IssueCreate, IssueDetail, IssueUpdate } from "@nerve/api-client";
 import type { IssueChange, SetChange } from "@nerve/types";
 import { ForeseenRefusal } from "@/lib/api-error";
+import { isWrittenAs } from "@/lib/nerve-writing";
 
 /** Every field a creation takes; whatever else the caller passed stays out of the request. */
 export const createBody = (input: IssueCreate) =>
@@ -64,11 +65,10 @@ export function intakeUpdateBody(body: IssueUpdate): IntakeIssueUpdate {
 
 const isSet = (now: readonly string[], { add = [], remove = [] }: SetChange = {}) =>
   add.every((id) => now.includes(id)) && !remove.some((id) => now.includes(id));
-const wordsOf = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent;
 
 /**
  * Whether the work item, read after a change of it that brought no answer, is as the change makes it of the one held. A
- * text counts as made in nerve's own writing of it too, which is seldom the one sent, as it has the words sent.
+ * text counts as made in nerve's own writing of it too (isWrittenAs).
  */
 export function isMade(change: IssueChange, held: Issue, read: IssueDetail): boolean {
   const { name, description_html: text, labels, assignees, modules, ...fields } = change;
@@ -77,7 +77,7 @@ export function isMade(change: IssueChange, held: Issue, read: IssueDetail): boo
     (name === undefined || name.trim() === read.name) &&
     (text === undefined ||
       text === read.description_html ||
-      (before !== read.description_html && wordsOf(text) === wordsOf(read.description_html))) &&
+      (before !== read.description_html && isWrittenAs(text, read.description_html))) &&
     isSet(read.label_ids, labels) &&
     isSet(read.assignee_ids, assignees) &&
     isSet(read.module_ids, modules) &&

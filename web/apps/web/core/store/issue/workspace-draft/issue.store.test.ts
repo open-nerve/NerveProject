@@ -377,3 +377,34 @@ it("tells the draft as saved before it is published", async () => {
   tab.nerve.to(`${DRAFT}/publish`)[0]!.answer(problem(403, "forbidden"));
   await expect(sent.promise).rejects.toMatchObject({ status: 403 });
 });
+
+it("a draft that the list, read again, does not reach down to is read for its change, and is held again", async () => {
+  await loaded();
+  await loaded([draftOf("newer")], "further down", 2);
+  const { promise, call } = await requestedIssue(tab.nerve, () => store().updateIssue("ws", "d", raised), [
+    "GET",
+    DRAFT,
+  ]);
+  call.answer(json(200, theirs));
+  await until(() => tab.nerve.to(DRAFT).length === 2, "its save");
+  const save = tab.nerve.to(DRAFT)[1]!;
+  expect(save).toMatchObject({ method: "PATCH", body: { ...raised(theirs), base_updated_at: theirs.updated_at } });
+  save.answer(json(200, { ...theirs, updated_at: "2026-10-30T00:03:00Z" }));
+  await promise;
+  expect(store().getIssueById("d", "ws")).toMatchObject({ updated_at: "2026-10-30T00:03:00Z" });
+});
+it.each([
+  { what: "save", endpoint: ["PATCH", DRAFT] as const, act: () => store().updateIssue("ws", "d", raised) },
+  { what: "publication", endpoint: ["PATCH", DRAFT] as const, act: () => saveAndPublish({ payload: {} }) },
+  { what: "deletion", endpoint: ["DELETE", DRAFT] as const, act: () => store().deleteIssue("ws", "d") },
+])("a draft that nerve has no longer leaves the list with the $what refused for it", async ({ endpoint, act }) => {
+  await loaded([row, draftOf("other")]);
+  const sent = await requestedIssue(tab.nerve, act as () => Promise<unknown>, [...endpoint]);
+  sent.call.answer(problem(404, "issue.draft_not_found"));
+  await expect(sent.promise).rejects.toMatchObject({ status: 404 });
+  expect(
+    store()
+      .getDrafts("ws")
+      ?.map(({ id }) => id)
+  ).toEqual(["other"]);
+});

@@ -189,7 +189,8 @@ function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
       onCreateMoreToggleChange={() => {}}
       onClose={close}
       onSubmit={async () => true}
-      onTakeLatest={() => {}}
+      onGone={() => {}}
+      onLeaveCopy={() => {}}
       workspaceSlug="ws"
       projectId={null}
       use={issueModalUse({ kind: "create" }, translate).use}

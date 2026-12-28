@@ -440,7 +440,8 @@ it.each([
   await tab.waitFor(() => labelsShown() === "common.label_count 1", "A's own");
   await tab.chooseProject(project);
   await act(async () => vi.advanceTimersByTimeAsync(50));
-  expect(await saved(draft)).toMatchObject({ project_id: project, payload: kept() });
+  const { project_id = draft.project_id, payload: sent } = await saved(draft);
+  expect([project_id, sent]).toMatchObject([project, kept()]);
 });
 
 /** Types name in the form's title. */
@@ -486,6 +487,32 @@ it("typed back after a refused publish stored another, the draft's name goes as 
   await tab.waitFor(() => saves(draft).length === 2, "the save of the name typed back");
   expect((saves(draft)[1]!.body as DraftUpdate).payload?.name).toBe("Draft");
 });
+
+it.each([
+  { answer: "keep_mine", sends: { project_id: "A", payload: { name: "Draft", assignee_ids: ["u-Ann", "u-Cat"] } } },
+  { answer: "use_latest", sends: { payload: { name: "Draft", assignee_ids: ["u-of-B"], label_ids: [] } } },
+])(
+  "assignees picked in a project the draft was moved out of elsewhere are asked about, with the project: $answer",
+  async ({ answer, sends: expected }) => {
+    answeringMembers();
+    await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+    const draft = await stored(ofProjectA());
+    await opened(draft);
+    await pickFrom(assigneeField, "CCat");
+    const elsewhere = { project_id: "B", payload: { ...OF_NO_PROJECT, name: "Draft", assignee_ids: ["u-of-B"] } };
+    tab.control.update({ body: elsewhere, answer: () => {} } as unknown as Call, held(draft)!);
+    await tab.submit();
+    await tab.waitFor(() => !!form()?.textContent?.includes("content_files.draft.conflict"), "the question");
+    expect(held(draft)).toMatchObject(elsewhere);
+    await click(`content_files.draft.${answer}`);
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    await tab.submit();
+    await tab.waitFor(() => tab.close.mock.calls.length > 0, "the save");
+    const { base_updated_at: _, ...body } = saves(draft).at(-1)!.body as DraftUpdate;
+    expect(body).toMatchObject(expected);
+    expect(Object.hasOwn(body, "project_id")).toBe(Object.hasOwn(expected, "project_id"));
+  }
+);
 
 // Every save sends the draft's whole payload: of a field the form never sent, as this page knows the draft by then.
 it("saved again after a refused publish, a draft keeps what was written since of the fields the form never sent", async () => {

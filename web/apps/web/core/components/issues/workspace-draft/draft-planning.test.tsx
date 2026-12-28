@@ -30,11 +30,16 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-// The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
-// give a copy.
+// The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, which draft they
+// open, and the name they give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) =>
-    props.isOpen && props.kind === "draft-copy" && <div role="dialog">{props.seed.name}</div>,
+    props.isOpen && (
+      <div role="dialog">
+        {props.kind === "draft-copy" && props.seed.name}
+        {props.kind === "draft-edit" && props.draft.payload.name}
+      </div>
+    ),
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
@@ -273,6 +278,37 @@ it("applies each module picked on a draft's row in the draft's turn to the paylo
     "common.modules: module.count 3: Gamma, common.archived; Alpha; Beta, a1"
   );
   expect(toasts).toEqual([]);
+});
+
+it("leaves a draft's dialog as its row goes from the list, read again without it", async () => {
+  await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
+  const row = document.querySelector<HTMLElement>('[data-issue-id="bare"]')!;
+  await act(async () => row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog?.textContent).toBe("Bare");
+  drafts = [];
+  await act(async () => void (await tab.app.issue.workspaceDraftIssues.fetchIssues("ws")));
+  expect(row.isConnected).toBe(false);
+  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+});
+
+it("a cycle picked on a row whose draft was moved to another project since is not given to it, and the toast says so", async () => {
+  const { now: cycle } = planning(tab.project);
+  const row = draftIn("a1", "A", {});
+  await draftsPage([row]);
+  holding = () => true;
+  await openList("common.cycle", "a1", "A");
+  await choose(cycle.name);
+  await act(async () => until(() => saves("a1").length === 1, "the first save"));
+  const now = { ...row, project_id: "B", updated_at: "2026-12-02T00:00:00Z" };
+  const respond = tab.nerve.respond;
+  tab.nerve.respond = (call) =>
+    call.method === "GET" && call.path === "/api/v0/drafts/a1" ? call.answer(json(200, now)) : respond?.(call);
+  await act(async () => saves("a1")[0]!.answer(problem(409, "issue.draft_changed")));
+  await settle();
+  expect(saves("a1")).toHaveLength(1);
+  expect(toasts.map(({ message }) => message)).toEqual(["errors.draft_changed"]);
+  expect(tab.app.issue.workspaceDraftIssues.getIssueById("a1", "ws")).toEqual(now);
 });
 
 it("a label picked on a draft's row is added to those another tab gave the draft since", async () => {

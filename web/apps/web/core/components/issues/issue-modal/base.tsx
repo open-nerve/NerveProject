@@ -21,7 +21,6 @@ import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useSending } from "@/hooks/use-sending";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
-import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
 import { useIssueModal } from "./use-issue-modal";
@@ -43,19 +42,22 @@ import { issueModalUse } from "./mode";
 export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueModalBase(props: IssuesModalProps) {
   const { isOpen, onClose } = props;
   const { t } = useTranslation();
-  // The draft as another tab saved it since, once the user has taken that for what the form held.
-  const [latest, setLatest] = useState<Draft>();
-  const { use, data } = issueModalUse(latest && props.kind === "draft-edit" ? { ...props, draft: latest } : props, t);
+  const { workspaceSlug, projectId: routerProjectId, workItem } = useParams();
+  const draftIssues = useWorkspaceDraftIssues();
+  const canKeepDrafts = !!workspaceSlug && draftIssues.canRead(workspaceSlug);
+  // The draft the form edits, as it was last known here: a list read again may not reach down to it, and once it is
+  // published or deleted elsewhere the form is all there is of it. It goes with the permission to read it, for good.
+  const [draft, setDraft] = useState(() => (props.kind === "draft-edit" ? props.draft : undefined));
+  const [draftBase] = useState(() => draft && new DraftBase(draft));
+  const [isGone, setIsGone] = useState(false);
+  const heldDraft = draft && draftIssues.getIssueById(draft.id, workspaceSlug);
+  if (draft && !canKeepDrafts) setDraft(undefined);
+  else if (heldDraft && heldDraft !== draft && !isGone) setDraft(heldDraft);
+  const mode = props.kind === "draft-edit" && draft ? { ...props, draft } : props;
+  const { use, data } = issueModalUse(isGone && draft ? { kind: "draft-gone", draft } : mode, t);
   const { isDraft, isStored, subject } = use;
   /** The draft the form changes; none of a new one, nor of a work item. */
   const storedDraftId = isDraft && isStored ? subject : undefined;
-  const [draftBase] = useState(() => (props.kind === "draft-edit" ? new DraftBase(props.draft) : undefined));
-  const takeLatest = (draft: Draft) => {
-    // A copy's form is not of the draft it is kept in, which is among the drafts to go on with.
-    if (!draftBase) return finishClose();
-    draftBase.standOn(draft);
-    setLatest(draft);
-  };
   const routeStoreType = useIssueStoreType();
   const storeType = use.storeType ?? routeStoreType;
   // ref
@@ -70,13 +72,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const pending = sending ? command : undefined;
   // store hooks
   const refuse = useRefusalToast();
-  const { workspaceSlug, projectId: routerProjectId, workItem } = useParams();
-  const draftIssues = useWorkspaceDraftIssues();
   const root = useContext(StoreContext);
   // Only a copy can carry another host's images; it then goes through one real target draft.
-  const [copy] = useState(() =>
-    workspaceSlug && use.copiesContent ? new ContentCopy(root, workspaceSlug) : undefined
-  );
+  const newCopy = () => (workspaceSlug ? new ContentCopy(root, workspaceSlug) : undefined);
+  const [copy, setCopy] = useState(() => (use.copiesContent ? newCopy() : undefined));
+  /** What is in the form is from now on a new draft's, to be saved or given up as one. */
+  const turnToNew = () => {
+    setIsGone(true);
+    setCopy(newCopy);
+  };
   const { allowedProjectIds } = useIssueModal();
   const { getProjectByIdentifier } = useProject();
   const content = useDraftContent(workspaceSlug ?? "", storedDraftId);
@@ -133,8 +137,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
   /** Whether saving the stored draft changes its project; its content lifetime must end before that request. */
   const movesProject = (payload: IssueFormData) => {
-    const held = storedDraftId ? draftIssues.getIssueById(storedDraftId, workspaceSlug) : undefined;
-    return !!held && Object.hasOwn(payload, "project_id") && (payload.project_id || null) !== held.project_id;
+    return (
+      !!storedDraftId &&
+      !!draft &&
+      Object.hasOwn(payload, "project_id") &&
+      (payload.project_id || null) !== draft.project_id
+    );
   };
   /** A move or publish waits until the user finishes or explicitly cancels the transfers on the wire. */
   const assertSettled = () => {
@@ -248,9 +256,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // don't open the modal outside a workspace or if there are no projects
   if (
     !workspaceSlug ||
-    (isDraft &&
-      (!draftIssues.canRead(workspaceSlug) ||
-        (storedDraftId && !draftIssues.getIssueById(storedDraftId, workspaceSlug)))) ||
+    (isDraft && (!canKeepDrafts || (props.kind === "draft-edit" && !draft))) ||
     (!isDraft && (!allowedProjectIds?.length || !activeProjectId))
   )
     return null;
@@ -259,7 +265,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     editorRef,
     issueTitleRef: issueTitleRef,
     use,
-    canSaveDraft: draftIssues.canRead(workspaceSlug),
+    canSaveDraft: canKeepDrafts,
     descriptionLoadState,
     onRetryDescription: retryDescription,
     data: {
@@ -279,11 +285,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
     content,
     publishBlocked,
-    onTakeLatest: takeLatest,
+    stored: storedDraftId && draft && draftBase ? { draft, base: draftBase } : undefined,
+    onGone: turnToNew,
+    isGone,
+    onLeaveCopy: finishClose,
     notice: copy && workspaceSlug ? <CopyNotice copy={copy} slug={workspaceSlug} /> : undefined,
     planningLoading: start.planningLoading,
     planningRefusals: start.planningRefusals,
   };
 
-  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} formKey={latest?.updated_at} />;
+  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} />;
 });

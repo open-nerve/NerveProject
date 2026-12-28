@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -8,7 +9,8 @@ import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
 import { isGuest } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { DetailResourceError } from "../issue-detail-widgets/resource-error";
-import { DraftIssueBlock } from "./draft-issue-block";
+import { CreateUpdateIssueModal } from "../issue-modal/modal";
+import { DraftIssueBlock, type DraftDialog } from "./draft-issue-block";
 import { WorkspaceDraftEmptyState } from "./empty-state";
 import { WorkspaceDraftIssuesLoader } from "./loader";
 
@@ -20,24 +22,29 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   const { t } = useTranslation();
   const drafts = useWorkspaceDraftIssues();
   const { rootIssueStore: root } = useIssueDetail();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
+  if (drafts.canRead(ws)) return <Drafts workspaceSlug={ws} />;
+  return isGuest(root.rootStore.workspaceRoot.getWorkspaceBySlug(ws)?.role) ? (
+    <div className="grid h-full place-items-center text-secondary">
+      {t("you_do_not_have_the_permission_to_access_this_page")}
+    </div>
+  ) : null;
+});
+
+/** The drafts, and the dialog opened from one of them, which outlives its row: that goes as its draft does elsewhere. */
+const Drafts = observer(function Drafts({ workspaceSlug: ws }: { workspaceSlug: string }) {
+  const { t } = useTranslation();
+  const drafts = useWorkspaceDraftIssues();
+  const [dialog, setDialog] = useState<DraftDialog>();
   const identity = usePermissionIdentity(ws, undefined, { member: "alone" });
   const { error, isLoading, mutate } = useSessionSWR(
-    drafts.canRead(ws) ? ["WORKSPACE_DRAFTS", identity, ws] : null,
+    ["WORKSPACE_DRAFTS", identity, ws],
     (_identity, slug) => drafts.fetchIssues(slug),
     { dedupingInterval: 0 }
   );
-  useWorkspaceLabelCatalog(ws, drafts.canRead(ws));
-  if (!drafts.canRead(ws))
-    return isGuest(workspace?.role) ? (
-      <div className="grid h-full place-items-center text-secondary">
-        {t("you_do_not_have_the_permission_to_access_this_page")}
-      </div>
-    ) : null;
+  useWorkspaceLabelCatalog(ws, true);
   const rows = drafts.getDrafts(ws);
   const failure = drafts.getError(ws) ?? error;
-  if (!rows && isLoading) return <WorkspaceDraftIssuesLoader items={14} />;
-  return (
+  const list = (
     <div className="relative" key={identity}>
       <DetailResourceError
         error={failure}
@@ -50,7 +57,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
         issueId="drafts"
       />
       {rows?.map((row) => (
-        <DraftIssueBlock key={row.id} workspaceSlug={ws} issueId={row.id} />
+        <DraftIssueBlock key={row.id} workspaceSlug={ws} issueId={row.id} openDialog={setDialog} />
       ))}
       {rows?.length === 0 && !failure && <WorkspaceDraftEmptyState workspaceSlug={ws} />}
       {drafts.hasMore(ws) && (
@@ -64,5 +71,11 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
         </button>
       )}
     </div>
+  );
+  return (
+    <>
+      {!rows && isLoading ? <WorkspaceDraftIssuesLoader items={14} /> : list}
+      {dialog && <CreateUpdateIssueModal {...dialog} isOpen onClose={() => setDialog(undefined)} />}
+    </>
   );
 });

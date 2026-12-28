@@ -17,7 +17,7 @@ import { IssueDetailWidgetModals } from "@/components/issues/issue-detail-widget
 import { RelationsCollapsibleContent } from "@/components/issues/issue-detail-widgets/relations/content";
 import { SubIssuesCollapsibleContent } from "@/components/issues/issue-detail-widgets/sub-issues/content";
 import { WorkItemDetailQuickActions } from "@/components/issues/issue-layouts/quick-action-dropdowns/issue-detail";
-import { DraftIssueBlock } from "@/components/issues/workspace-draft/draft-issue-block";
+import { DraftRow } from "@/components/issues/workspace-draft/fake-draft-row";
 import { WorkspaceDraftEmptyState } from "@/components/issues/workspace-draft/empty-state";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -332,7 +332,7 @@ async function draftRow(): Promise<Draft> {
       ? call.answer(json(200, { data: drafts, total: drafts.length, next_cursor: null }))
       : normal?.(call);
   await act(async () => void (await tab.app.issue.workspaceDraftIssues.fetchIssues("ws")));
-  await render(<DraftIssueBlock workspaceSlug="ws" issueId="d" />);
+  await render(<DraftRow draftId="d" />);
   tab.nerve.calls.length = 0;
   return draft;
 }
@@ -351,7 +351,7 @@ it("a draft's row opens it for the draft, which its submit saves", async () => {
   await name("Again");
   const save = await sent();
   const payload = { ...draft.payload, name: "Again" };
-  const body = { project_id: "A", payload, base_updated_at: draft.updated_at };
+  const body = { payload, base_updated_at: draft.updated_at };
   expect([save.method, save.path, save.body]).toEqual(["PATCH", "/api/v0/drafts/d", body]);
   expect(submits()).toBe("updating");
   await answer(save, json(200, { ...draft, payload }));

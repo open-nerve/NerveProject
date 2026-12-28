@@ -69,7 +69,12 @@
       "files_after_save": "To add files or images, save this as a draft and open the draft again.",
       "files_after_create": "Files and images can be added after the work item is created.",
       "transfer_busy": "Wait for the uploads in progress to finish, or cancel them, before moving or publishing this draft.",
-      "publish_blocked": "Some files of this draft are unfinished. Review the unfinished draft files, discard the ones you no longer need, then publish again."
+      "publish_blocked": "Some files of this draft are unfinished. Review the unfinished draft files, discard the ones you no longer need, then publish again.",
+      "conflict": "Changed elsewhere since you opened this draft: {fields}. Which should stay? Your other changes are kept either way.",
+      "keep_mine": "Keep mine",
+      "use_latest": "Use the latest",
+      "gone": "This draft was published or deleted elsewhere. What is in this form is not saved; you can save it as a new draft.",
+      "save_as_new": "Save as new draft"
     },
     "copy": {
       "kept": "A draft copy is kept in your drafts. Trying again continues with the same draft.",
@@ -79,7 +84,9 @@
       "unknown_publish": "The work item may have been created from the draft copy. Check your drafts before trying again.",
       "verify": "Check drafts",
       "allow_retry": "I checked; allow another attempt",
-      "published": "The draft copy is no longer in your drafts. Check the project's work items before creating it again."
+      "published": "The draft copy is no longer in your drafts. Check the project's work items before creating it again.",
+      "conflict": "Changed elsewhere in the draft that keeps this copy: {fields}. Which should stay?",
+      "use_draft": "Use the draft and close this form"
     },
     "title": "Attachments",
     "count_unit": "{count, plural, one {attachment} other {attachments}}",
