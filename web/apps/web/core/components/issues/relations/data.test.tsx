@@ -99,7 +99,10 @@ beforeEach(async () => {
   };
   await app.issue.issueDetail.relation.fetchRelations("ws", "A", "source");
   nerve.calls.length = 0;
-  await render(<RelationsCollapsibleContent workspaceSlug="ws" issueId="source" disabled={false} />);
+  const relations = app.issue.issueDetail.relation.getRelationsByIssueId("source")!;
+  await render(
+    <RelationsCollapsibleContent workspaceSlug="ws" issueId="source" relations={relations} disabled={false} />
+  );
   await act(async () => (host.querySelector("button") as HTMLButtonElement).click());
 });
 afterEach(async () => {

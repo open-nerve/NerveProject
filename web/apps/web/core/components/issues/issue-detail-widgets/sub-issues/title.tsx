@@ -13,25 +13,23 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
 type Props = {
   parentIssueId: string;
+  subIssueIds: string[];
 };
 
 export const SubIssuesCollapsibleTitle = observer(function SubIssuesCollapsibleTitle(props: Props) {
-  const { parentIssueId } = props;
+  const { parentIssueId, subIssueIds } = props;
   // translation
   const { t } = useTranslation();
   // store hooks
   const {
-    subIssues: { subIssuesByIssueId, stateDistributionByIssueId },
+    subIssues: { stateDistributionByIssueId },
   } = useIssueDetail();
   // derived values
   const subIssuesDistribution = stateDistributionByIssueId(parentIssueId);
-  const subIssues = subIssuesByIssueId(parentIssueId);
-  // if there are no sub-issues, return null
-  if (!subIssues) return null;
 
   // calculate percentage of completed sub-issues
   const completedCount = subIssuesDistribution?.completed?.length ?? 0;
-  const totalCount = subIssues.length;
+  const totalCount = subIssueIds.length;
   const percentage = completedCount && totalCount ? (completedCount / totalCount) * 100 : 0;
 
   return (

@@ -221,7 +221,7 @@ it("a work item's sub-work items open it for a new one, of its project alone, an
 it.each([
   {
     of: "sub-work item",
-    list: (
+    list: () => (
       <SubIssuesCollapsibleContent
         {...{ workspaceSlug: "ws", projectId: "A", parentIssueId: "source", disabled: false }}
       />
@@ -229,7 +229,12 @@ it.each([
   },
   {
     of: "related work item",
-    list: <RelationsCollapsibleContent workspaceSlug="ws" issueId="source" disabled={false} />,
+    list: () => (
+      <RelationsCollapsibleContent
+        {...{ workspaceSlug: "ws", issueId: "source", disabled: false }}
+        relations={tab.app.issue.issueDetail.relation.getRelationsByIssueId("source")!}
+      />
+    ),
   },
 ])("the row of a $of opens it for an edit, its description read then", async ({ list }) => {
   const { subIssues, relation } = tab.app.issue.issueDetail;
@@ -237,7 +242,7 @@ it.each([
     await subIssues.fetchSubIssues("ws", "A", "source");
     await relation.fetchRelations("ws", "A", "source");
   });
-  await render(<IssueDetailModalContext.Provider value={modals}>{list}</IssueDetailModalContext.Provider>);
+  await render(<IssueDetailModalContext.Provider value={modals}>{list()}</IssueDetailModalContext.Provider>);
   tab.nerve.calls.length = 0;
   await choose("edit the row");
   expect(await opened()).toEqual(EDIT);

@@ -2,7 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { json, noContent } from "@/lib/auth/fake-nerve";
+import { all, press } from "@/lib/fake-dom";
+import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { clickSelection, issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -20,15 +21,29 @@ afterEach(async () => tab.close());
 
 const shown = () => [...document.querySelectorAll("a")].map((link) => link.getAttribute("href"));
 
-it("says a link is deleted once its work item is read again, with the other links in place all along", async () => {
-  tab.nerve.respond = (call) => call.answer(json(200, { data: [kept, gone] }));
-  await tab.app.issue.issueDetail.link.fetchLinks("ws", "A", "x");
-  tab.nerve.respond = undefined;
-  await tab.render(
+const section = () =>
+  tab.render(
     <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
       <IssueLinksCollapsibleContent workspaceSlug="ws" projectId="A" issueId="x" disabled={false} active />
     </IssueDetailHost>
   );
+
+it("says that a first read has failed, with a retry that shows the links once they are read", async () => {
+  tab.nerve.respond = (call) => call.answer(problem(503, "server_busy"));
+  await expect(tab.app.issue.issueDetail.link.fetchLinks("ws", "A", "x")).rejects.toMatchObject({ status: 503 });
+  await section();
+  expect(all("alert").map(({ textContent }) => textContent)).toEqual(["errors.server_busy common.retry"]);
+  tab.nerve.respond = (call) => call.answer(json(200, { data: [kept] }));
+  await press("common.retry");
+  expect(all("alert")).toEqual([]);
+  expect(shown()).toEqual([kept.url]);
+});
+
+it("says a link is deleted once its work item is read again, with the other links in place all along", async () => {
+  tab.nerve.respond = (call) => call.answer(json(200, { data: [kept, gone] }));
+  await tab.app.issue.issueDetail.link.fetchLinks("ws", "A", "x");
+  tab.nerve.respond = undefined;
+  await section();
   const other = document.querySelector(`a[href="${kept.url}"]`);
   const menus = [...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')];
   menus[1]!.id = "options";

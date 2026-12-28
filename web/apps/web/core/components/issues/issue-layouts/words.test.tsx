@@ -34,7 +34,7 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({
     rootIssueStore: { sends: { of: () => new Set() } },
-    subIssues: { subIssuesByIssueId: () => ["a", "b"], stateDistributionByIssueId: () => ({ completed: ["a"] }) },
+    subIssues: { stateDistributionByIssueId: () => ({ completed: ["a"] }) },
   }),
 }));
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filter-instance", () => ({
@@ -88,7 +88,7 @@ it.each<{ of: string; node: ReactNode; en: string; zh: string }>([
   { of: "an archive filtered to none", node: <ProjectArchivedEmptyState />, en: "Clear filters", zh: "清除筛选条件" },
   {
     of: "the sub-work items' progress",
-    node: <SubIssuesCollapsibleTitle parentIssueId="x" />,
+    node: <SubIssuesCollapsibleTitle parentIssueId="x" subIssueIds={["a", "b"]} />,
     en: "Sub-work-item progress",
     zh: "子工作项进度",
   },
