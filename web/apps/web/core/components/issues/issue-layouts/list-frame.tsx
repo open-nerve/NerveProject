@@ -39,7 +39,14 @@ export const IssueListFrame = observer(function IssueListFrame({ reads = [], chi
   return (
     <ReadGate reads={[...own, ...reads, ...Object.values(useShellReads())]} held={children}>
       {(layout) => (
-        <div data-issue-list className="relative h-full w-full overflow-auto bg-surface-1">
+        <div
+          data-issue-list
+          className={cn(
+            "relative h-full w-full overflow-auto bg-surface-1 outline-none",
+            // the layout would cover an outline of its own
+            "focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:z-20 focus-visible:after:border focus-visible:after:border-accent-strong"
+          )}
+        >
           {reading && <ReadingLine />}
           {layout}
         </div>
