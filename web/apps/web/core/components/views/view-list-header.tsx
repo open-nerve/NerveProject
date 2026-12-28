@@ -16,6 +16,7 @@ import { FiltersDropdown } from "@/components/common/filter-menu";
 import { ViewFiltersSelection } from "./filters/filter-selection";
 import { ViewOrderByDropdown } from "./filters/order-by";
 import { useViewsPageState } from "./page-state";
+import { viewFiltersApplied } from "./view-list-order";
 
 type Props = {
   projectId: string;
@@ -48,7 +49,11 @@ export const ViewListHeader = observer(function ViewListHeader(props: Props) {
             setChoices((current) => ({ ...current, sortKey: key ?? current.sortKey, sortBy: order ?? current.sortBy }))
           }
         />
-        <FiltersDropdown icon={<FilterOutline className="h-3 w-3" />} placement="bottom-end" isFiltersApplied={false}>
+        <FiltersDropdown
+          icon={<FilterOutline className="h-3 w-3" />}
+          placement="bottom-end"
+          isFiltersApplied={viewFiltersApplied(choices.filters)}
+        >
           <ViewFiltersSelection
             filters={choices.filters}
             onChange={(filters) => setChoices((current) => ({ ...current, filters }))}

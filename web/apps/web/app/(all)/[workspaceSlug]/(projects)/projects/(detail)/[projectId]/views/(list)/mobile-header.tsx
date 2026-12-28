@@ -64,7 +64,6 @@ export const ViewMobileHeader = observer(function ViewMobileHeader(props: Props)
           icon={<FilterOutline className="h-3 w-3" />}
           title={t("common.filters")}
           placement="bottom-end"
-          isFiltersApplied={false}
           menuButton={
             <Row className="flex items-center text-13 text-secondary">
               {t("common.filters")}
