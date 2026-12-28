@@ -339,3 +339,67 @@ it("Backspace right after '- ' became a list first takes that back", async () =>
   press(editor, "Backspace");
   expect(editor.getText()).toBe("- ");
 });
+
+/** Presses Tab, or Shift+Tab. True where the browser may go on to the next control, or the one before. */
+const tab = (editor: Editor, shiftKey: boolean) =>
+  editor.view.dom.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, shiftKey, bubbles: true, cancelable: true })
+  );
+
+describe.each(KINDS)("Tab in $kind", (kind) => {
+  it.each<[held: "Tab" | "Shift+Tab", before: string[], after: string[] | "leaves"]>([
+    ["Tab", ["- a", "- |b"], ["- a", "  - |b"]],
+    // one press too many
+    ["Tab", ["- a", "  - |b"], ["- a", "  - |b"]],
+    // nothing is above it that it could go under
+    ["Tab", ["- |a", "- b"], "leaves"],
+    ["Shift+Tab", ["- a", "  - |b"], ["- a", "- |b"]],
+    ["Shift+Tab", ["- |a", "- b"], ["|a", "- b"]],
+    ["Tab", ["- a", "|b"], "leaves"],
+    ["Shift+Tab", ["- a", "|b"], "leaves"],
+  ])("%s at %j: %j", async (held, before, after) => {
+    const editor = await createEditor({ content: written(before, kind) });
+    selectBars(editor);
+    expect(tab(editor, held === "Shift+Tab")).toBe(after === "leaves");
+    expect(read(editor)).toEqual(after === "leaves" ? before : after);
+  });
+});
+
+// Nothing that is not said here changes, and a caret that stays stays where it was.
+it.each<{ at: string; forth: "leaves" | "stays"; back: "leaves" | "stays"; content: string }>([
+  { at: "a paragraph", forth: "leaves", back: "leaves", content: "<p>|a</p>" },
+  { at: "a heading", forth: "leaves", back: "leaves", content: "<h1>a|</h1>" },
+  { at: "a quote", forth: "leaves", back: "leaves", content: "<blockquote><p>a|</p></blockquote>" },
+  {
+    at: "a callout",
+    forth: "leaves",
+    back: "leaves",
+    content: '<div data-block-type="callout-component"><p>a|</p></div>',
+  },
+  { at: "lines of code that are selected", forth: "stays", back: "stays", content: "<pre><code>|a\nb|</code></pre>" },
+])("Tab $forth and Shift+Tab $back in $at", async ({ forth, back, content }) => {
+  const editor = await createEditor({ content });
+  selectBars(editor);
+  const { doc, selection } = editor.state;
+  expect([tab(editor, false), tab(editor, true)]).toEqual([forth === "leaves", back === "leaves"]);
+  expect([editor.state.doc, editor.state.selection]).toEqual([doc, selection]);
+});
+
+it("Tab is a character in code, and Shift+Tab stays there", async () => {
+  const editor = await createEditor({ content: "<pre><code>a|b</code></pre>" });
+  selectBars(editor);
+  expect([tab(editor, false), tab(editor, true)]).toEqual([false, false]);
+  expect(editor.getText()).toBe("a\tb");
+});
+
+it("Tab goes on to the next cell from a list's first item, and Shift+Tab leaves from the first cell", async () => {
+  const editor = await createEditor({ content: cells("<ul><li><p>a|</p></li></ul>") });
+  selectBars(editor);
+  const { doc } = editor.state;
+  expect(tab(editor, false)).toBe(false);
+  expect(editor.state.selection.$head.parent.textContent).toBe("b");
+  expect(editor.state.doc).toBe(doc);
+  const first = await createEditor({ content: "<table><tbody><tr><td><p>a|</p></td></tr></tbody></table>" });
+  selectBars(first);
+  expect(tab(first, true)).toBe(true);
+});

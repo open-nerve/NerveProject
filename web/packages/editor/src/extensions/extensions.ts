@@ -42,7 +42,7 @@ import { UtilityExtension } from "./utility";
 
 type TArguments = Pick<
   IEditorProps,
-  "disabledExtensions" | "images" | "getEditorMetaData" | "mentionHandler" | "showPlaceholderOnEmpty" | "tabIndex"
+  "disabledExtensions" | "images" | "getEditorMetaData" | "mentionHandler" | "showPlaceholderOnEmpty"
 > & {
   enableHistory: boolean;
   editable: boolean;
@@ -58,7 +58,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     mentionHandler,
     placeholder,
     showPlaceholderOnEmpty,
-    tabIndex,
     editable,
   } = args;
 
@@ -70,7 +69,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomQuoteExtension,
     CustomHorizontalRule,
     CustomKeymap,
-    ListKeymap({ tabIndex }),
+    ListKeymap,
     CustomLinkExtension,
     CustomTypographyExtension,
     Underline,

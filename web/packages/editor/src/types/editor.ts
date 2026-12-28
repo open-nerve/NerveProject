@@ -104,7 +104,6 @@ export type IEditorProps = {
   onChange?: (json: object, html: string) => void;
   placeholder?: string | ((isFocused: boolean, isEmpty: boolean) => string);
   showPlaceholderOnEmpty?: boolean;
-  tabIndex?: number;
 };
 
 export type ILiteTextEditorProps = IEditorProps & {
