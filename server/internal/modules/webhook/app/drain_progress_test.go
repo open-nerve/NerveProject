@@ -2,10 +2,12 @@ package app_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
@@ -117,8 +119,8 @@ func TestEveryStepMakesProgress(t *testing.T) {
 
 // A step's error after the head was taken is recorded on that row (M8 P2d spec §2.7 step 5, R12): no log row, nothing
 // counted, the row due again after 2^errors seconds, at most a minute, the chain going on (DrainMore) to the rows
-// after it; a row whose render always fails ends at its tenth error, with an ERROR line, while the row after it was
-// delivered long before.
+// after it; a row whose render always fails ends at its tenth error, with a log row and an ERROR line, while the row
+// after it was delivered long before.
 func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 	w := newDrainWorld(2)
 	bad, id := w.rows[0].Resource, w.rows[0].ID.String()
@@ -132,12 +134,13 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 		w.runtime = w.runtime.Add(time.Minute)
 	}
 	want := slices.Concat(slices.Repeat([]app.DrainOutcome{app.DrainMore}, 10), []app.DrainOutcome{app.DrainDone})
-	if !slices.Equal(outcomes, want) || len(w.rows) != 0 || len(w.sent) != 1 || len(w.logs) != 1 || len(w.failures) != 0 {
-		t.Errorf("answered %v, rows %d, sent %d, logged %d, counted %d; want %v, r2 delivered and r1 ended", outcomes, len(w.rows), len(w.sent),
-			len(w.logs), len(w.failures), want)
+	if !slices.Equal(outcomes, want) || len(w.rows) != 0 || len(w.sent) != 1 || len(w.logs) != 2 || w.logs[0].ErrorKind != "" ||
+		w.logs[1].ErrorKind != app.ErrorInternal || len(w.failures) != 0 {
+		t.Errorf("answered %v, rows %d, sent %d, logged %+v, counted %d; want %v, r2 delivered and r1 given up", outcomes, len(w.rows), len(w.sent),
+			w.logs, len(w.failures), want)
 	}
 	var backoffs []time.Duration
-	for _, seconds := range []int{2, 4, 8, 16, 32, 60, 60, 60, 60, 60} {
+	for _, seconds := range []int{2, 4, 8, 16, 32, 60, 60, 60, 60} {
 		backoffs = append(backoffs, time.Duration(seconds)*time.Second)
 	}
 	if !slices.Equal(w.backoffs, backoffs) {
@@ -148,19 +151,89 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 	}
 }
 
-// The tenth error of a step on a row ends it, with an ERROR line naming the webhook, the delivery and the error (M8
-// P2d spec §2.7 step 5, R12): the delivery is given up, no log row; the step answers DrainMore.
+// The tenth error of a step on a row ends it (M8 P2d spec §2.7 step 5, R12): the delivery is given up, its log row,
+// the webhook's owner's, saying so and after how many tries, in the transaction that ends the row, before it; and an
+// ERROR line naming the webhook, the delivery and the error; the step answers DrainMore. The log row has the event
+// and the attempt that came to nothing, no headers and no body, and never the resource.
 func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	w := newDrainWorld(1)
-	w.rows[0].Errors, w.renderErr = 9, func(domain.Resource) error { return errDrainFailed }
-	id := w.rows[0].ID.String()
-	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 || len(w.logs) != 0 {
-		t.Errorf("Work = %v, %v, rows %d, logged %d; want DrainMore, the row ended, no log row", outcome, err, len(w.rows), len(w.logs))
+	w.rows[0].Errors, w.rows[0].Attempts, w.renderErr = 9, 2, func(domain.Resource) error { return errDrainFailed }
+	row := w.rows[0].HeadRow
+	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 || len(w.logs) != 1 {
+		t.Fatalf("Work = %v, %v, rows %d, logged %d; want DrainMore, the row ended, a log row", outcome, err, len(w.rows), len(w.logs))
 	}
-	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "RecordStepError r1", "Finish r1", "Commit write")
-	if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) || !strings.Contains(lines[0], hook.String()) ||
+	want := app.DeliveryLog{ID: w.logs[0].ID, WebhookID: hook, OwnerID: bob, DeliveryID: row.ID, EventID: row.EventID, EventType: "issue.updated",
+		Attempt: 3, RequestURL: w.hook.URL, ErrorKind: app.ErrorInternal, GivenUpAfter: 10, CreatedAt: moment}
+	if !reflect.DeepEqual(w.logs[0], want) {
+		t.Errorf("logged %+v; want %+v", w.logs[0], want)
+	}
+	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "HoldsChain", "HookForDelivery", "InsertLog bob", "Finish r1", "Commit write")
+	if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], row.ID.String()) || !strings.Contains(lines[0], hook.String()) ||
 		!strings.Contains(lines[0], "failed") {
 		t.Errorf("ERROR lines %q; want one naming the webhook, the delivery and the error", lines)
+	}
+}
+
+// A delivery whose log row cannot be written is not given up at its tenth error: the error is recorded on the row,
+// which waits a minute and has the step tried again. Once the log row can be written it ends with it, saying after how
+// many tries; while it never can, the thirteenth error ends the row all the same, with the ERROR line alone, which
+// says why; so nothing is tried for ever. A step that comes to work meanwhile delivers it.
+func TestADeliveryWhoseLogRowIsRefusedIsTriedThreeTimesMore(t *testing.T) {
+	refused := errors.New("the log row refused")
+	for _, tt := range []struct {
+		name  string
+		mend  func(w *drainWorld) // before the third step
+		steps int
+		check func(w *drainWorld) bool
+		lines int
+	}{
+		{"for good", func(*drainWorld) {}, 4, func(w *drainWorld) bool { return len(w.logs) == 0 && len(w.sent) == 0 }, 1},
+		{"twice", func(w *drainWorld) { w.logErr = nil }, 3, func(w *drainWorld) bool {
+			return len(w.logs) == 1 && w.logs[0].ErrorKind == app.ErrorInternal && w.logs[0].GivenUpAfter == 12 && len(w.sent) == 0
+		}, 1},
+		{"twice, the step working then", func(w *drainWorld) {
+			w.logErr, w.renderErr = nil, func(domain.Resource) error { return nil }
+		}, 3, func(w *drainWorld) bool { return len(w.logs) == 1 && w.logs[0].ErrorKind == "" && len(w.sent) == 1 }, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(1)
+			w.rows[0].Errors, w.logErr, w.renderErr = 9, refused, func(domain.Resource) error { return errDrainFailed }
+			for step := 1; step <= tt.steps; step++ {
+				if step == 3 {
+					tt.mend(w)
+				}
+				if len(w.rows) != 1 {
+					t.Fatalf("the row ended before step %d; want it at step %d", step, tt.steps)
+				}
+				if _, err := w.work(t); err != nil {
+					t.Fatalf("step %d: %v; want the error recorded on the row", step, err)
+				}
+				w.runtime = w.runtime.Add(time.Minute)
+			}
+			if len(w.rows) != 0 || !tt.check(w) {
+				t.Errorf("rows %d, logged %+v, sent %d after %d steps", len(w.rows), w.logs, len(w.sent), tt.steps)
+			}
+			for _, wait := range w.backoffs {
+				if wait != time.Minute {
+					t.Errorf("a wait of %v between the tries; want a minute", wait)
+				}
+			}
+			lines := errorLines(w)
+			if len(lines) != tt.lines || tt.name == "for good" && !strings.Contains(lines[0], refused.Error()) {
+				t.Errorf("ERROR lines %q; want %d, saying why the log row is missing", lines, tt.lines)
+			}
+		})
+	}
+}
+
+// A chain another job took over while a step failed for the tenth time is not the job's to give a delivery up in:
+// nothing is written, and the job ends.
+func TestAChainTakenOverGivesNothingUp(t *testing.T) {
+	w := newDrainWorld(1)
+	w.rows[0].Errors = 9
+	w.renderErr = func(domain.Resource) error { w.token = uuid.NewV7(); return errDrainFailed }
+	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 1 || w.rows[0].Errors != 9 || len(w.logs) != 0 {
+		t.Errorf("Work = %v, %v, rows %d, logged %d; want DrainDone, the row as it was", outcome, err, len(w.rows), len(w.logs))
 	}
 }
 

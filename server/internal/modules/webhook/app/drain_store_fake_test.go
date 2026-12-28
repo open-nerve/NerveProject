@@ -249,6 +249,8 @@ func (s *drainStore) ClearFailures(ctx context.Context, _ uuid.UUID) error {
 
 func (s *drainStore) InsertLog(ctx context.Context, l app.DeliveryLog) error {
 	s.note(ctx, "InsertLog %s", s.names[l.OwnerID])
-	s.logs = append(s.logs, l)
+	if s.logErr == nil {
+		s.logs = append(s.logs, l)
+	}
 	return s.logErr
 }

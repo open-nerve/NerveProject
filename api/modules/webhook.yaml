@@ -520,11 +520,13 @@ components:
     WebhookDelivery:
       description: >-
         A request sent to a webhook: which attempt of which delivery, the
-        event it carried, the request as sent and what came back. Its webhook
+        event it carried, the request as sent and what came back. Or a
+        delivery nerve gave up before it could send or record it, steps of its
+        own failing (error_kind internal): it is not tried again. Its webhook
         is the one listed, and its owner the caller.
       type: object
       additionalProperties: false
-      required: [id, delivery_id, event_id, event_type, attempt, request_url, request_headers, request_body, request_truncated, response_status, error_kind, response_body, duration_ms, created_at]
+      required: [id, delivery_id, event_id, event_type, attempt, request_url, request_headers, request_body, request_truncated, response_status, error_kind, given_up_after, response_body, duration_ms, created_at]
       properties:
         id:
           type: string
@@ -541,16 +543,21 @@ components:
           description: The event's type (X-Nerve-Event); webhook.ping for a test delivery.
           type: string
         attempt:
-          description: Which attempt of the delivery it was, from 1.
+          description: >-
+            Which attempt of the delivery it was, from 1; of a delivery given
+            up, the one nerve could not make or record.
           type: integer
           minimum: 1
         request_url:
-          description: The URL the request was sent to, the webhook's then.
+          description: The URL the request was sent to, or was for, the webhook's then.
           type: string
         request_headers:
-          $ref: '#/components/schemas/WebhookDeliveryHeaders'
+          description: The headers sent; null when the delivery was given up.
+          oneOf:
+            - $ref: '#/components/schemas/WebhookDeliveryHeaders'
+            - type: 'null'
         request_body:
-          description: The body sent, its first 64 KiB.
+          description: The body sent, its first 64 KiB; empty when the delivery was given up.
           type: string
         request_truncated:
           description: Whether the body sent was longer than request_body.
@@ -567,17 +574,23 @@ components:
           oneOf:
             - $ref: '#/components/schemas/WebhookDeliveryError'
             - type: 'null'
+        given_up_after:
+          description: >-
+            How many times nerve tried before it gave the delivery up, for
+            good; null on a request's row (error_kind other than internal).
+          type: [integer, 'null']
+          minimum: 1
         response_body:
           description: >-
             The first 4 KiB of the body the receiver answered, as text, NUL
             and bytes that are no UTF-8 replaced; null when no status came.
           type: [string, 'null']
         duration_ms:
-          description: How long the request took, in milliseconds.
+          description: How long the request took, in milliseconds; 0 when the delivery was given up.
           type: integer
           minimum: 0
         created_at:
-          description: When the request was sent, by the instance's business clock.
+          description: When the request was logged or the delivery given up, by the instance's business clock.
           type: string
           format: date-time
     WebhookDeliveryHeaders:
@@ -598,11 +611,14 @@ components:
           type: string
     WebhookDeliveryError:
       description: >-
-        Why a request has no status: timeout, the receiver did not answer in
-        10 s; unreachable, it could not be reached; blocked, its address was
-        one this instance does not post to when the request was dialed.
+        Why there is no status: timeout, the receiver did not answer in 10 s;
+        unreachable, it could not be reached; blocked, its address was one
+        this instance does not post to when the request was dialed; internal,
+        steps of nerve's own failed again and again, not the receiver, and
+        nerve gave the delivery up: it is not tried again. The instance's log
+        has why, an ERROR line with the delivery's id.
       type: string
-      enum: [timeout, unreachable, blocked]
+      enum: [timeout, unreachable, blocked, internal]
     WebhookURL:
       description: |-
         A webhook's URL, as it is stored and answered: normalized, so that two

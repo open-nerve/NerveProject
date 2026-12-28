@@ -173,7 +173,7 @@
           "title": "Deliveries",
           "open": "See its delivery log",
           "back": "Back to the webhook",
-          "description": "The requests sent to {url} with your events, the newest first, each kept 30 days. A rare delivery given up after it erred again and again has no record here: the instance's log has it.",
+          "description": "The requests sent to {url} with your events, the newest first, each kept 30 days.",
           "not_owner": "The delivery log is only for the webhook's owner: here are only the records of the times you owned it.",
           "empty": "No deliveries yet.",
           "older": "Older records",
@@ -184,8 +184,11 @@
           "failed": {
             "timeout": "Timed out (10 s)",
             "unreachable": "Could not connect",
-            "blocked": "Address blocked"
+            "blocked": "Address blocked",
+            "internal": "Nerve could not send it"
           },
+          "given_up": "Tried {tries} times, will not try again",
+          "given_up_why": "Nerve itself kept failing on this delivery, not the receiver, and gave it up: it will not be sent again, and may never have arrived. The server's log says why, under the delivery ID {delivery}.",
           "request_body": "Request body",
           "truncated": "Only its first 64 KiB is kept.",
           "response_body": "Response body (its first 4 KiB)",

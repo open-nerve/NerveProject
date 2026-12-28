@@ -66,8 +66,8 @@ func logIDs(ls []app.DeliveryLog) []uuid.UUID {
 // back, 0, 99, 600 and 999 too, each a failure the log still keeps; a body
 // with NUL, with a byte that is not UTF-8, or cut in a character at its
 // 4096th byte; the three kinds of error with no status and no body; and a
-// request's body cut at 64 KiB. Every column reads back as written, newest
-// first.
+// request's body cut at 64 KiB; and a delivery given up, with no headers and
+// after how many tries. Every column reads back as written, newest first.
 func TestInsertLogKeepsWhatTheReceiverAnswered(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -91,6 +91,10 @@ func TestInsertLogKeepsWhatTheReceiverAnswered(t *testing.T) {
 		l.ResponseStatus, l.ResponseBody, l.ErrorKind, l.Attempt, l.DurationMS = nil, nil, kind, 6, 10000
 		logs = append(logs, l)
 	}
+	givenUp := logOf(20, h.ID, w.owner, now.Add(-20*time.Minute), 0, "")
+	givenUp.RequestHeaders, givenUp.RequestBody, givenUp.ResponseStatus, givenUp.ResponseBody, givenUp.DurationMS = nil, "", nil, nil, 0
+	givenUp.ErrorKind, givenUp.GivenUpAfter = app.ErrorInternal, 10
+	logs = append(logs, givenUp)
 	long, truncated := domain.LogRequestBody([]byte(`{"data":"` + strings.Repeat("界", 30000) + `"}`))
 	logs[4].RequestBody, logs[4].RequestTruncated = long, truncated
 	if !truncated || len(long) > 65536 {
