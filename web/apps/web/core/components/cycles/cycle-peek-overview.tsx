@@ -7,11 +7,11 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useSearchParams } from "react-router";
-import { ChevronRightOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageWithPanel } from "@/components/common/page-with-panel";
+import { PanelClose } from "@/components/common/panel-close";
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
@@ -69,17 +69,6 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
     (held !== undefined && held.project_id !== projectId) ||
     reads.some(({ error }) => problemCode(error) === "planning.cycle_not_found");
   const handleClose = () => peek(null);
-  // the sidebar's close, which the panel has without the sidebar
-  const close = (
-    <button
-      type="button"
-      aria-label={t("close")}
-      className="mt-2 flex size-6 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
-      onClick={handleClose}
-    >
-      <ChevronRightOutline className="size-4 text-secondary" aria-hidden="true" />
-    </button>
-  );
   return (
     <PageWithPanel
       label={isNotFound ? undefined : held?.name}
@@ -90,31 +79,31 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
       panel={
-        peekCycle &&
-        (isNotFound ? (
+        peekCycle && (
           <>
-            {close}
-            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
-              {t("project_cycles.not_found.title")}
-            </div>
-          </>
-        ) : (
-          // Drawn in one place from the first, not anew as it is read: a press on its close would be lost.
-          <ReadGate whole reads={reads} held={peekCycle} above={close}>
-            {() => (
-              // Keyed by the cycle previewed (v0 design 7.7), as a cycle's own page is: the preview of another mounts
-              // its sidebar afresh, so nothing of the cycle before (days picked, a change of days still out, its
-              // progress' tab) carries into it.
-              <CycleDetailsSidebar
-                key={peekCycle}
-                handleClose={handleClose}
-                projectId={projectId}
-                workspaceSlug={workspaceSlug}
-                cycleId={peekCycle}
-              />
+            <PanelClose of="cycle" onClose={handleClose} />
+            {isNotFound ? (
+              <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+                {t("project_cycles.not_found.title")}
+              </div>
+            ) : (
+              // Drawn in one place from the first, not anew as it is read: a press in it would be lost.
+              <ReadGate whole reads={reads} held={peekCycle}>
+                {() => (
+                  // Keyed by the cycle previewed (v0 design 7.7), as a cycle's own page is: the preview of another
+                  // mounts its sidebar afresh, so nothing of the cycle before (days picked, a change of days still out,
+                  // its progress' tab) carries into it.
+                  <CycleDetailsSidebar
+                    key={peekCycle}
+                    projectId={projectId}
+                    workspaceSlug={workspaceSlug}
+                    cycleId={peekCycle}
+                  />
+                )}
+              </ReadGate>
             )}
-          </ReadGate>
-        ))
+          </>
+        )
       }
     >
       {children}

@@ -73,16 +73,10 @@ vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({
-  CycleDetailsSidebar: (props: { cycleId: string; handleClose: () => void }) => {
+  CycleDetailsSidebar: (props: { cycleId: string }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.cycleId));
-    return (
-      <aside aria-label={props.cycleId}>
-        <button type="button" onClick={props.handleClose}>
-          close
-        </button>
-      </aside>
-    );
+    return <aside aria-label={props.cycleId} />;
   },
 }));
 vi.mock("@/components/cycles/transfer-issues", () => ({
@@ -373,7 +367,7 @@ it("shows in its body the banner of the cycle's transfer, which says itself whet
   expect(aside && workItems?.compareDocumentPosition(aside)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
+it("hides and shows its sidebar by the header's toggle, and hides it by its Close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
   await act(async () => button("aria_labels.toggle_details").click());

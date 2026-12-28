@@ -74,7 +74,7 @@ async function shown(
   const auth = moduleOf(web, "Auth", { status: "in-progress", ...fields });
   const listed = links(auth);
   held.modules = sidebarModules(auth, { links: listed });
-  await renderSidebar({ moduleId: auth.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ moduleId: auth.id, projectId: web.id });
   return { auth, links: listed };
 }
 /** A link of Auth titled Docs, added by Ann. */

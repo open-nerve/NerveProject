@@ -13,7 +13,7 @@ import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { mount, page, renderSidebar, sidebarCycles, unmount } from "./fake-sidebar";
 
-// The head of a cycle's progress sidebar (P5a spec 2.5, R8, R12): its close button, its name and its status as nerve
+// The head of a cycle's progress sidebar (P5a spec 2.5, R8, R12): its name and its status as nerve
 // gives it, and its days, which the caller changes there while he writes the project and the cycle has neither ended
 // nor been archived. A change of days is nerve's to make: the sidebar says so once nerve has made it, and shows nerve's
 // days; refused, it says why and shows nerve's days again. The caller's role is the permission store's own, over acme
@@ -64,10 +64,9 @@ async function shown(caller: Caller, state: keyof typeof states) {
   held.permissions = permissions;
   const sprint = cycleOf(web, "Sprint", states[state]);
   held.cycles = sidebarCycles(sprint);
-  await renderSidebar({ cycleId: sprint.id, projectId: web.id, handleClose: close });
+  await renderSidebar({ cycleId: sprint.id, projectId: web.id });
   return sprint;
 }
-const close = vi.fn();
 /** The person presses days of November 2026, one after the other, in the calendar of the dates. */
 const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** The days the dates say. */
@@ -78,12 +77,8 @@ const success = {
   message: "project_cycles.action.update.success.description",
 };
 
-it("names its close button, and shows the cycle's name and its status as nerve gives it", async () => {
-  close.mockReset();
+it("shows the cycle's name and its status as nerve gives it", async () => {
   await shown(its.member, "in progress");
-  const button = page.host?.querySelector<HTMLButtonElement>('button[aria-label="close"]');
-  await act(async () => button?.click());
-  expect(close).toHaveBeenCalledOnce();
   expect(page.host?.querySelector("h4")?.textContent).toBe("Sprint");
   expect(page.host?.textContent).toContain("project_cycles.status.in_progress");
 });

@@ -19,12 +19,8 @@ import { CyclePeekOverview } from "./cycle-peek-overview";
 const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<typeof listedCycles> }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("./progress-sidebar/root", () => ({
-  CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (
-    <aside aria-label={`${props.cycleId} of ${props.projectId}`}>
-      <button type="button" onClick={props.handleClose}>
-        close
-      </button>
-    </aside>
+  CycleDetailsSidebar: (props: { cycleId: string; projectId: string }) => (
+    <aside aria-label={`${props.cycleId} of ${props.projectId}`} />
   ),
 }));
 
@@ -65,11 +61,32 @@ it("reads and shows nothing without a cycle to preview", async () => {
   expect(host.textContent).toBe("The list");
 });
 
-it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
+it("closes by its Close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekCycle=cold");
   await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
+});
+
+it("has one Close all along, first in it: as it reads, with its sidebar, with why there is none, and read again", async () => {
+  await previewing("?peekCycle=cold");
+  const close = button("close");
+  const isStill = () => {
+    expect(button("close")).toBe(close);
+    expect(host.querySelector('[role="region"]')?.querySelector("button, aside, [role=alert]")).toBe(close);
+  };
+  held.cycles.show("cycles", "p-web", [{ id: "cold", project_id: "p-web" } as CycleListItem]);
+  await held.cycles.answer("cycle", {});
+  isStill();
+  await held.cycles.refuse("progress", refusal(503, "server_busy"));
+  expect([sidebar(), host.querySelector('[role="alert"]') === null]).toEqual([undefined, false]);
+  isStill();
+  await act(async () => button("common.retry").click());
+  await held.cycles.answer("progress", {});
+  expect(sidebar()).toBe("cold of p-web");
+  isStill();
+  await act(async () => close.click());
+  expect([location?.search, sidebar()]).toEqual(["", undefined]);
 });
 
 it.each(["cycle", "progress"])(

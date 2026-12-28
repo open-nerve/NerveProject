@@ -16,7 +16,6 @@ import { CycleSidebarDetails } from "./sidebar-details";
 import { CycleSidebarHeader } from "./sidebar-header";
 
 type Props = {
-  handleClose: () => void;
   cycleId: string;
   projectId: string;
   workspaceSlug: string;
@@ -28,7 +27,7 @@ type Props = {
  * R7): what nerve froze once the cycle has ended, else live; its members are its list's row's (R11).
  */
 export const CycleDetailsSidebar = observer(function CycleDetailsSidebar(props: Props) {
-  const { handleClose, projectId, workspaceSlug, cycleId } = props;
+  const { projectId, workspaceSlug, cycleId } = props;
   // store hooks
   const { getCycleById, getCycleRow, getCycleProgress } = useCycles();
   const cycle = getCycleById(cycleId);
@@ -53,12 +52,7 @@ export const CycleDetailsSidebar = observer(function CycleDetailsSidebar(props: 
   return (
     <div className="relative pb-2">
       <div className="flex w-full flex-col gap-5">
-        <CycleSidebarHeader
-          cycle={cycle}
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          handleClose={handleClose}
-        />
+        <CycleSidebarHeader cycle={cycle} workspaceSlug={workspaceSlug} projectId={projectId} />
         <CycleSidebarDetails
           cycle={cycle}
           projectId={projectId}
