@@ -15,8 +15,8 @@ import {
 } from "./auth";
 import { submitSignIn } from "./auth-pages";
 import { expectQuietConsole, type PageWatch, watchPage } from "./browser";
+import { faultsMessage, watchForFaults } from "./document-faults";
 import { holdClicks } from "./held-clicks";
-import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 
 // The people of a story: their accounts, and the browsers they sign in with.
 
@@ -72,7 +72,7 @@ export async function namedPerson(api: Api, testInfo: TestInfo, label: string): 
 interface OwnBrowser {
   context: BrowserContext;
   page: Page;
-  /** Closes the browser, once no page of it had an id twice, as the test's own page is checked (watchForRepeatedIds). */
+  /** Closes the browser, once no page of it had a fault, as the test's own page is checked (watchForFaults). */
   close: () => Promise<void>;
 }
 
@@ -80,14 +80,14 @@ interface OwnBrowser {
 export async function newBrowser(browser: Browser, baseURL: string, timezoneId?: string): Promise<OwnBrowser> {
   const context = await browser.newContext({ baseURL, timezoneId });
   holdClicks(context);
-  const repeatedIds = await watchForRepeatedIds(context);
+  const faults = await watchForFaults(context);
   return {
     context,
     page: await context.newPage(),
     close: async () => {
-      const repeated = await repeatedIds();
+      const found = await faults();
       await context.close();
-      expect(repeated, repeatedIdsMessage).toEqual([]);
+      expect(found, faultsMessage).toEqual([]);
     },
   };
 }

@@ -1,4 +1,4 @@
-import type { TestInfo } from "@playwright/test";
+import type { Locator, TestInfo } from "@playwright/test";
 
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import {
@@ -186,15 +186,15 @@ test("W11 (page): an admin's dialogs end with the workspace they are of", async 
   const menu = workspaceMenuButton(page);
   /** Waits for the admin's page to show the workspace named: its address alone comes first (moveWithinApp says why). */
   const shows = (workspace: string) => expect(workspaceMenuOf(page, workspace)).toBeVisible();
-  /** Opens the admin's menu, follows the link of its entry named to the path given, and waits for its workspace. */
-  const throughMenu = async (role: "menuitem" | "link", name: string | RegExp, path: string, workspace: string) => {
+  /** Opens the admin's menu, follows its item named to the path given, and waits for its workspace. */
+  const throughMenu = async (name: string | RegExp, path: string, workspace: string) => {
     await menu.click();
-    await page.getByRole("menu").getByRole(role, { name, exact: true }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
     await expectArrival(page, path);
     await shows(workspace);
   };
   await page.goto(`/${betaSlug}`);
-  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
+  await throughMenu(/Acme/, `/${slug}`, "Acme");
   await menu.click();
   await page.getByRole("menuitem", { name: "Leave workspace" }).click();
   await expect(modalDialog(page)).toHaveCount(1);
@@ -205,10 +205,10 @@ test("W11 (page): an admin's dialogs end with the workspace they are of", async 
   await expectArrival(page, `/${slug}`);
   await shows("Acme");
   expect(await shownWithin(modalDialog(page))).toBe(false);
-  await throughMenu("menuitem", /Beta/, `/${betaSlug}`, "Beta");
-  await throughMenu("link", "Invite members", `/${betaSlug}/settings/members`, "Beta");
-  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
-  await throughMenu("link", "Invite members", `/${slug}/settings/members`, "Acme");
+  await throughMenu(/Beta/, `/${betaSlug}`, "Beta");
+  await throughMenu("Invite members", `/${betaSlug}/settings/members`, "Beta");
+  await throughMenu(/Acme/, `/${slug}`, "Acme");
+  await throughMenu("Invite members", `/${slug}/settings/members`, "Acme");
   await askToEndMembership(page, gusEmail, "Remove");
   await expect(modalDialog(page)).toHaveCount(1);
   await page.evaluate(() => window.history.go(-2));
@@ -248,7 +248,7 @@ test("W11 (page): an admin's dialogs end with the workspace they are of", async 
   // The only admin's leaving, through the workspace menu: nerve refuses it, the reason read beside the dialog, which
   // stays until Cancel closes it and gives the focus back to the menu's button; he is acme's admin still.
   const leaving = { method: "POST", path: `/api/v0/workspaces/${slug}/leave` };
-  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
+  await throughMenu(/Acme/, `/${slug}`, "Acme");
   await menu.click();
   await page.getByRole("menuitem", { name: "Leave workspace" }).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Leave workspace?");
@@ -266,6 +266,10 @@ test("W11 (page): an admin's dialogs end with the workspace they are of", async 
   await expectArrival(page, `/${slug}`);
   await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
 });
+
+/** The background of a workspace's entry, which holds the menu item that opens it, and the current one's own two. */
+const entryBackground = (item: Locator) =>
+  item.locator("..").evaluate((entry) => getComputedStyle(entry).backgroundColor);
 
 test("W11 (page): the workspace menu by the keyboard marks each entry as the arrows reach it, up to a guest's leaving", async ({
   api,
@@ -286,9 +290,8 @@ test("W11 (page): the workspace menu by the keyboard marks each entry as the arr
   await expect(menu).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
   const acme = page.getByRole("menuitem", { name: "Acme" });
-  const acmeBackground = () => acme.evaluate((entry) => getComputedStyle(entry).backgroundColor);
   await expect(acme).toHaveAttribute("data-focus");
-  const acmeMarked = await acmeBackground();
+  const acmeMarked = await entryBackground(acme);
   const actions = ["Create workspace", "Leave workspace", "Sign out"].map((name) =>
     page.getByRole("menuitem", { name, exact: true })
   );
@@ -297,13 +300,13 @@ test("W11 (page): the workspace menu by the keyboard marks each entry as the arr
       actions.map((action) => action.evaluate((item) => getComputedStyle(item).backgroundColor !== "rgba(0, 0, 0, 0)"))
     );
   const beta = page.getByRole("menuitem", { name: "Beta" });
-  const betaMarked = () => beta.evaluate((entry) => getComputedStyle(entry).backgroundColor !== "rgba(0, 0, 0, 0)");
+  const betaMarked = async () => (await entryBackground(beta)) !== "rgba(0, 0, 0, 0)";
   expect(await betaMarked()).toBe(false);
   await page.keyboard.press("ArrowDown");
   await expect.poll(betaMarked).toBe(true);
   await page.keyboard.press("End");
   await expect.poll(marked).toEqual([false, false, true]);
-  expect(await acmeBackground()).not.toBe(acmeMarked);
+  expect(await entryBackground(acme)).not.toBe(acmeMarked);
   await page.keyboard.press("ArrowUp");
   await expect.poll(marked).toEqual([false, true, false]);
   await page.keyboard.press("ArrowUp");
@@ -315,4 +318,59 @@ test("W11 (page): the workspace menu by the keyboard marks each entry as the arr
   expect(await pageBehindHidden(page)).toBe(true);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
+});
+
+test("W11 (page): an admin's settings and invitations are items of the workspace menu, side by side in his workspace's entry", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const { admin, slug } = await acmeWithGuest(api, testInfo);
+  await createWorkspace(api, admin.access_token, { name: "Beta", slug: slugFor(testInfo, "beta") });
+  const page = await signedInPage(admin);
+  await page.goto(`/${slug}`);
+  await expect(workspaceMenuOf(page, "Acme")).toBeVisible();
+  const item = (name: string | RegExp) => page.getByRole("menuitem", { name, exact: true });
+  const [acme, settings, inviting, beta] = [item(/Acme/), item("Settings"), item("Invite members"), item(/Beta/)];
+  const openMenu = async () => {
+    await workspaceMenuButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(acme).toHaveAttribute("data-focus");
+  };
+
+  // The arrows come to the two after the entry's own item, and then to the next workspace: each has a ring, and the
+  // entry stays marked as it is by its own item. The pointer's mark is the entry's too, and no ring.
+  await openMenu();
+  const marked = await entryBackground(acme);
+  const rings = () =>
+    Promise.all([settings, inviting].map((link) => link.evaluate((shown) => getComputedStyle(shown).outlineStyle)));
+  expect(await rings()).toEqual(["none", "none"]);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(rings).toEqual(["solid", "none"]);
+  expect(await entryBackground(acme)).toBe(marked);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(rings).toEqual(["none", "solid"]);
+  expect(await entryBackground(acme)).toBe(marked);
+  await page.keyboard.press("ArrowDown");
+  await expect(beta).toHaveAttribute("data-focus");
+  expect(await rings()).toEqual(["none", "none"]);
+  expect(await entryBackground(acme)).not.toBe(marked);
+  for (const action of [settings, inviting]) {
+    await action.hover();
+    await expect(action).toHaveAttribute("data-focus");
+    expect(await rings()).toEqual(["none", "none"]);
+    expect(await entryBackground(acme)).toBe(marked);
+  }
+
+  // Enter opens each, and the menu closes.
+  for (const [steps, path] of [
+    [1, `/${slug}/settings`],
+    [2, `/${slug}/settings/members`],
+  ] as const) {
+    if (steps === 2) await openMenu();
+    else await page.keyboard.press("Home");
+    for (let step = 0; step < steps; step++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expectArrival(page, path);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
 });

@@ -82,8 +82,7 @@ export function TabNavigationVisibleItem({
             parentRef={tabRef}
             items={menuItems(changes)}
             longPress
-            pointerMarksNone
-            panelClassName="mt-1 min-w-32 overflow-hidden border border-subtle p-1 shadow-md outline-none"
+            panelClassName="mt-1 min-w-32 overflow-hidden border border-subtle p-1 shadow-md"
           />
         )}
       </div>

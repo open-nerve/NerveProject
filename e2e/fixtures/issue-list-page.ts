@@ -65,7 +65,7 @@ export async function expectListOrder(group: Locator, ids: readonly string[]) {
 export async function scrollToLastListRow(group: Locator) {
   const last = group.locator('[id^="issue_"]').last();
   await last.scrollIntoViewIfNeeded();
-  await last.getByRole("link").scrollIntoViewIfNeeded();
+  await last.locator("a[data-row-link]").scrollIntoViewIfNeeded();
 }
 export async function expectListPageQuiet(
   page: Page,

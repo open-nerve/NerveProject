@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import { SITE_NAME } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // ui
-import { Button } from "@nerve/propel/button";
+import { getButtonStyling } from "@nerve/propel/button";
 // components
 import { PageHead } from "@/components/core/page-title";
 // images
@@ -33,13 +33,11 @@ function PageNotFound() {
             <h3 className="text-16 font-semibold">{t("page_not_found.title")}</h3>
             <p className="text-13 text-secondary">{t("page_not_found.description")}</p>
           </div>
-          <Link to="/">
-            <span className="flex justify-center">
-              <Button variant="secondary" size="lg">
-                {t("page_not_found.go_home")}
-              </Button>
-            </span>
-          </Link>
+          <div className="flex justify-center">
+            <Link to="/" className={getButtonStyling("secondary", "lg")}>
+              {t("page_not_found.go_home")}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -295,14 +295,16 @@ test("G19 (page): Web's modules list is worked by the keyboard, each control by 
 
   await test.step("Each row's right-click menu stays in the page while closed, inert", async () => {
     // None of its entries takes the focus (M3 handoff 3, ruling F-14). A right-click on Beta's row opens its menu,
-    // the same entries as its button's, the first focused; Escape closes it, the focus back on the row's link, and
-    // it is inert again.
+    // the same entries as its button's, none focused before an arrow comes to the first; Escape closes it, the focus
+    // back on the row's link, and it is inert again.
     await expect(page.getByRole("menu")).toHaveCount(0);
     expect(await rowMenusKept(page)).toEqual({ entries: 8, focusable: 0 });
     const betaLink = page.locator(`a[href="${modulePath(slug, web.id, beta.id)}"]`);
     await betaLink.click({ button: "right" });
     const rowMenu = page.getByRole("menu");
     expect(await entriesOf(rowMenu)).toEqual(["Edit", "Open in new tab", "Copy link", "Archive (disabled)"]);
+    await expect(rowMenu).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(rowMenu.getByRole("menuitem", { name: "Edit", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(rowMenu).toHaveCount(0);

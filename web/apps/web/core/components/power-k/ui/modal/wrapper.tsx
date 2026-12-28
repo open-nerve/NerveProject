@@ -28,12 +28,7 @@ type Props = {
 /** The command palette: the commands' host (usePaletteHost) in a dialog, its search in the dialog's header. */
 export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerKModalWrapper(props: Props) {
   const { commandsListComponent: CommandsListComponent, context, isOpen, onClose } = props;
-  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({
-    context,
-    isOpen,
-    onClose,
-    escapeEmptiesFirst: true,
-  });
+  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({ context, isOpen, onClose });
 
   return (
     <ModalCore

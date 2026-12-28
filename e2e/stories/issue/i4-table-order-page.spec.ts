@@ -105,12 +105,8 @@ for (const sort of tableOrders)
           .poll(() => queries.slice(fromQuery).some((query) => query.get("order_by") === order && !query.has("cursor")))
           .toBe(true);
         // Only the new table shows the new order's first row: the old one takes the new aria-sort before the skeleton
-        // replaces it, and its 100 rows (ascending) count as 100. Rows made within 30 s draw whole (isIssueNew), so the
-        // new table comes seconds after the answer on a busy runner: the skeleton stayed 5.3 s on CI 42229175694;
-        // answer to first row 4.0–4.3 s at 8× CPU throttling (M8/P1a T11; H13's hundredth row 4.3 s, M7/P8 h13ci).
-        await expect(tableRows.first().locator("td[data-issue-id]")).toHaveAttribute("data-issue-id", wanted[0]!, {
-          timeout: 15_000,
-        });
+        // replaces it, and its 100 rows (ascending) count as 100.
+        await expect(tableRows.first().locator("td[data-issue-id]")).toHaveAttribute("data-issue-id", wanted[0]!);
         await expect(tableRows).toHaveCount(100);
         await expect(heading).toHaveAttribute("aria-sort", direction);
         const observed = new Map<number, string>();

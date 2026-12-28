@@ -46,22 +46,42 @@ func checkListPages(t *testing.T, w issueWorld, actor, path string, raw url.Valu
 		order = "-created_at"
 	}
 	// A page of one group or cell says how many the whole list has, whatever
-	// that group holds: as many as the same list in no groups.
-	envelope := func(p issueListHTTP) {
-		if p.ListTotal != nil {
-			t.Fatalf("a flat list's page says the list's total twice: %+v", p)
-		}
-	}
-	if raw.Get("group_key") != "" {
-		flat := maps.Clone(raw)
+	// that group holds: as many as the same list in no groups. A cell's says so
+	// of its group and its lane too: as many as each has as a group of its own.
+	totalOf := func(by, key string) *int64 {
+		t.Helper()
+		other := maps.Clone(raw)
 		for _, name := range []string{"group_by", "group_key", "sub_group_by", "sub_group_key", "cursor"} {
-			flat.Del(name)
+			other.Del(name)
 		}
-		whole := checkListEnvelope(t, w.send(t, actor, http.MethodGet, path+"?"+flat.Encode(), "", 200), false, false).Total
-		envelope = func(p issueListHTTP) {
-			t.Helper()
-			if p.ListTotal == nil || *p.ListTotal != whole {
-				t.Fatalf("the whole list's total %v; want %d", p.ListTotal, whole)
+		if by != "" {
+			other.Set("group_by", raw.Get(by))
+			other.Set("group_key", raw.Get(key))
+		}
+		page := checkListEnvelope(t, w.send(t, actor, http.MethodGet, path+"?"+other.Encode(), "", 200), false, false)
+		return &page.Total
+	}
+	var whole, group, lane *int64
+	if raw.Get("group_key") != "" {
+		whole = totalOf("", "")
+	}
+	if raw.Get("sub_group_key") != "" {
+		group, lane = totalOf("group_by", "group_key"), totalOf("sub_group_by", "sub_group_key")
+	}
+	shown := func(total *int64) any {
+		if total == nil {
+			return "none"
+		}
+		return *total
+	}
+	envelope := func(p issueListHTTP) {
+		t.Helper()
+		for _, total := range []struct {
+			of        string
+			got, want *int64
+		}{{"the whole list", p.ListTotal, whole}, {"its group", p.GroupTotal, group}, {"its lane", p.SubgroupTotal, lane}} {
+			if got, want := shown(total.got), shown(total.want); got != want {
+				t.Fatalf("the total of %s is %v, want %v", total.of, got, want)
 			}
 		}
 	}

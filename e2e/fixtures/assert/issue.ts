@@ -35,11 +35,23 @@ export function expectIssuePage(page: IssuePage, ids: string[], total = ids.leng
   expectRowsOf(page, ids, total, more);
 }
 
-/** A page of one group, or of one lane of it, is a flat page of its own total that also has the whole list's. */
+/** A page of one group is a flat page of its own total that also has the whole list's. */
 export function expectGroupPage(page: IssuePage, ids: string[], total: number, listTotal: number, more = false): void {
   expect(Object.keys(page).toSorted()).toEqual(["data", "list_total", "next_cursor", "total"]);
   expect(page.list_total).toBe(listTotal);
   expectRowsOf(page, ids, total, more);
+}
+
+/** A page of one lane of a group is one that also has the group's total, over its lanes, and the lane's, over the groups. */
+export function expectCellPage(
+  page: IssuePage,
+  ids: string[],
+  totals: { cell: number; group: number; lane: number; list: number },
+  more = false
+): void {
+  const { group_total: group, subgroup_total: lane, ...rest } = page;
+  expect({ group, lane }).toEqual({ group: totals.group, lane: totals.lane });
+  expectGroupPage(rest, ids, totals.cell, totals.list, more);
 }
 
 function expectRowsOf(page: IssuePage, ids: string[], total: number, more: boolean): void {

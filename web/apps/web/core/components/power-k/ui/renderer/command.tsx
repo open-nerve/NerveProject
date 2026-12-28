@@ -59,6 +59,7 @@ export function CommandRenderer(props: Props) {
             {groupCommands.map((command) => (
               <PowerKModalCommandItem
                 key={command.id}
+                command={command.id}
                 icon={command.icon}
                 iconNode={command.iconNode}
                 label={t(command.i18n_title)}

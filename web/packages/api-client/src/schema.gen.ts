@@ -5813,7 +5813,7 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        /** @description Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
+        /** @description Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group (group_key), whose total is of that group, also list_total; that of one lane of a group (sub_group_key), whose total is of that lane there, also list_total, group_total and subgroup_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
         IssuePage: {
             /** Format: int64 */
             total: number;
@@ -5822,6 +5822,16 @@ export interface components {
              * @description How many work items the whole list has, each counted once however many groups it is in.
              */
             list_total?: number;
+            /**
+             * Format: int64
+             * @description How many work items the page's group has, each counted once however many of its lanes it is in.
+             */
+            group_total?: number;
+            /**
+             * Format: int64
+             * @description How many work items the page's lane has over all the groups, each counted once however many of them it is in.
+             */
+            subgroup_total?: number;
             data?: components["schemas"]["Issue"][];
             next_cursor?: components["schemas"]["NextCursor"];
             groups?: components["schemas"]["IssueListGroup"][];

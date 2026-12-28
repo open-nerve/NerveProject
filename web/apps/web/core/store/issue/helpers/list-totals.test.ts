@@ -513,6 +513,59 @@ describe.each([
     ).toEqual([6, 6]);
   });
 
+  it("a board's column, lane and list have as many as nerve by the next page of a cell that one has come to, and no more is read", async () => {
+    /** What the page says of the list, and of the column and the lane of the cell, by its next page; and the reads. */
+    async function byNextPage(query: ProjectIssueQuery, column: string, lane: string) {
+      nerve = inL(["L"]);
+      const issues = await page(query, 2);
+      nerve.set(of("e", 40, ["L"]));
+      const before = tab.nerve.calls.length;
+      await issues.fetchNextIssues("ws", "A", column, lane);
+      const counts = await settled(issues, () => [
+        issues.total,
+        issues.getGroupIssueCount(column),
+        issues.getGroupIssueCount(undefined, lane, true),
+      ]);
+      return { counts, reads: tab.nerve.calls.length - before };
+    }
+    expect(await byNextPage({ group_by: field, sub_group_by: "priority" }, "L", "high")).toEqual({
+      counts: [6, 5, 6],
+      reads: 1,
+    });
+    expect(await byNextPage({ group_by: "state_id", sub_group_by: field }, "A", "L")).toEqual({
+      counts: [6, 6, 5],
+      reads: 1,
+    });
+  });
+
+  it("a board's lane has as many as nerve once one has gone from a cell to the column beside by its next page", async () => {
+    nerve = inL(["L"]);
+    // in both columns, which may hold more together than the list has: in another lane, so that this one's may not
+    nerve.set(of("s", 50, ["L", "M"], { priority: "low" }));
+    const issues = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    nerve.set(of("d", 30, ["M"], at));
+    await issues.fetchNextIssues("ws", "A", "L", "high");
+    expect(
+      await settled(issues, () => [
+        issues.getGroupIssueCount("L"),
+        issues.getGroupIssueCount("M"),
+        issues.getGroupIssueCount(undefined, "high", true),
+      ])
+    ).toEqual([4, 3, 5]);
+  });
+
+  it("a board's column has as many as nerve once one has gone from a cell to the lane beside by its next page, and one from that lane", async () => {
+    nerve = inL(["L"]);
+    nerve.set(of("s", 50, ["L", "M"]));
+    nerve.set(of("n", 60, ["M"], { priority: "low" }));
+    const issues = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    nerve.set(of("d", 30, ["L"], { ...at, priority: "low" }));
+    // the lane has as many as before, and the list as many as its columns may hold: what L has alone tells of it
+    nerve.set(of("n", 60, ["M"], { ...at, priority: "low", archived_at: at.updated_at }));
+    await issues.fetchNextIssues("ws", "A", "L", "high");
+    expect(await settled(issues, flat(issues))).toEqual([6, 5, 2]);
+  });
+
   it("a board's lanes have as many as nerve once one has gone from a cell to the lane beside by its next page", async () => {
     nerve = inL(["L"]);
     // in both groups, for which they may hold more together than the list has

@@ -2,8 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type PropsWithChildren } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import { RowLink } from "@/components/common/row-link";
+import { draw, host } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { IssueProperties } from "./all-properties";
 
@@ -19,26 +20,14 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({ MemberDropdown: () =>
 vi.mock("@/components/dropdowns/priority", () => ({ PriorityDropdown: () => null }));
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
 vi.mock("./labels", () => ({ IssuePropertyLabels: () => null }));
-let parent: HTMLDivElement;
-const rowClick = vi.fn(),
-  rowKey = vi.fn();
+const opened = vi.fn();
 function Location() {
   const location = useLocation();
   return <output>{location.pathname + location.hash}</output>;
 }
 beforeEach(() => {
   identifier = "WEB";
-  rowClick.mockClear();
-  rowKey.mockClear();
-  parent = document.createElement("div");
-  parent.append(host);
-  document.body.append(parent);
-  parent.addEventListener("click", rowClick);
-  parent.addEventListener("keydown", rowKey);
-});
-afterEach(async () => {
-  await takeDown();
-  parent.remove();
+  opened.mockClear();
 });
 async function render(archived = false, sequence = 42) {
   const issue = {
@@ -70,24 +59,21 @@ async function render(archived = false, sequence = 42) {
   );
 }
 it.each([false, true])(
-  "clicks the visible %s archived count and reaches browse without a fragment or row action",
+  "clicks the visible %s archived count and reaches browse without a fragment",
   async (archived) => {
     await render(archived);
     const count = host.querySelector<HTMLElement>(".text-caption-sm-regular")!;
     expect(count.textContent).toBe("2");
     await act(async () => count.click());
     expect(host.querySelector("output")?.textContent).toBe("/ws/browse/WEB-42");
-    expect(rowClick).not.toHaveBeenCalled();
   }
 );
-it("provides a named keyboard link without delegating Enter to the row", async () => {
+it("provides a named keyboard link", async () => {
   await render();
   const link = host.querySelector("a")!;
   expect(link.getAttribute("aria-label")).toBe("common.sub_work_items: 2");
   link.focus();
   expect(document.activeElement).toBe(link);
-  await act(async () => link.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
-  expect(rowKey).not.toHaveBeenCalled();
 });
 it("shows a plain count while the project directory is unavailable", async () => {
   identifier = undefined;
@@ -111,13 +97,18 @@ async function renderAttachments(attachment_count: number, shown: boolean | unde
         <Route
           path="/:workspaceSlug/*"
           element={
-            <IssueProperties
-              issue={{ ...issueOf("files"), attachment_count }}
-              updateIssue={undefined}
-              displayProperties={{ attachment_count: shown }}
-              isReadOnly
-              className=""
-            />
+            <div data-linked-row>
+              <RowLink href="/ws/browse/WEB-42" onClick={opened}>
+                Files
+              </RowLink>
+              <IssueProperties
+                issue={{ ...issueOf("files"), attachment_count }}
+                updateIssue={undefined}
+                displayProperties={{ attachment_count: shown }}
+                isReadOnly
+                className=""
+              />
+            </div>
           }
         />
       </Routes>
@@ -131,9 +122,9 @@ it.each([1, 51])("shows the real attachment count %i on a row with a spoken name
   const chip = attachmentChip()!;
   expect(chip.textContent).toBe(`content_files.title${count}`);
   expect(chip.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-  // The count is information, not a control: a click still reaches the row and opens the work item.
+  // The count is information, not a control: a click on it is one on the row's link, which opens the work item.
   await act(async () => chip.click());
-  expect(rowClick).toHaveBeenCalledTimes(1);
+  expect(opened).toHaveBeenCalledTimes(1);
 });
 it.each([
   [0, true],

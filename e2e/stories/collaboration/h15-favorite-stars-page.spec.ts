@@ -67,8 +67,8 @@ async function shiftF(page: Page, method: "POST" | "DELETE", path: string): Prom
 /**
  * The palette's options on page, opened once the page shows its heading named shown, each by its title; with favorite,
  * its command, offered and selected. The page's own commands are the palette's only once its page is drawn: opened
- * after the address changed but before that, it lists the others alone, cmdk selects the first, and the page's, coming
- * in above it, are never reached by ArrowDown (CI 46224567171). The page lists the favorite's command first.
+ * after the address changed but before that, it lists the others alone, and the page's come in above them, the
+ * selection going to the first of them (KeepSelectionAtStart). The page lists the favorite's command first.
  */
 async function paletteOffers(page: Page, shown: string, favorite?: RegExp): Promise<string[]> {
   await expect(page.getByRole("heading", { name: shown, exact: true })).toBeVisible();

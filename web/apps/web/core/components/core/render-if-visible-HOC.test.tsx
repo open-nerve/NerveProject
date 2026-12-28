@@ -42,3 +42,28 @@ it("draws what is in view as its stand-in in the other tests does", async () => 
   await draw(<FakeRenderIfVisible {...row} />);
   expect([real, host.innerHTML]).toEqual(['<tr class="row"><td>Ada</td></tr>', '<tr class="row"><td>Ada</td></tr>']);
 });
+
+it("keeps, in sight and out, what is drawn either way: the same element, which so keeps the focus", async () => {
+  await draw(
+    <RenderIfVisible>
+      {(isInSight) => (
+        <>
+          <a href="/ada">{isInSight ? "Ada" : "…"}</a>
+          {isInSight && <b>drawn</b>}
+        </>
+      )}
+    </RenderIfVisible>
+  );
+  const link = host.querySelector("a")!;
+  link.focus();
+  const shown = [];
+  for (const inView of [true, false]) {
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await says(inView);
+    shown.push([host.textContent, host.querySelector("a") === link, document.activeElement === link]);
+  }
+  expect(shown).toEqual([
+    ["Adadrawn", true, true],
+    ["…", true, true],
+  ]);
+});

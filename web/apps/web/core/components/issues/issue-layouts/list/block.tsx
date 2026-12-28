@@ -6,7 +6,7 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import type { Dispatch, MouseEvent, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
@@ -17,9 +17,10 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 // ui
-import { ControlLink, Row } from "@nerve/ui";
+import { Row } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // components
+import { RowLink } from "@/components/common/row-link";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 import { useTranslation } from "@nerve/i18n";
 import { IssueProperties } from "@/components/issues/issue-layouts/properties";
@@ -116,11 +117,9 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
 
   const marginLeft = `${spacingLeft}px`;
 
-  const handleToggleExpand = (e: MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    e.preventDefault();
+  const handleToggleExpand = (trigger: HTMLButtonElement) => {
     if (nestingLevel >= 3) {
-      handleIssuePeekOverview(issue, e.currentTarget);
+      handleIssuePeekOverview(issue, trigger);
     } else {
       if (!isExpanded && workspaceSlug && issue.project_id)
         void subIssuesStore.fetchSubIssues(workspaceSlug, issue.project_id, issue.id).catch(() => undefined);
@@ -138,98 +137,98 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   });
   return (
     <>
-      <ControlLink
+      <Row
+        ref={issueRef}
         data-issue-id={issue.id}
-        href={workItemLink}
-        onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-        className="w-full cursor-pointer"
+        data-linked-row
+        className={cn(
+          "group/list-block relative flex min-h-11 flex-col gap-3 bg-layer-transparent py-3 text-13 transition-colors hover:bg-layer-transparent-hover",
+          {
+            "border-accent-strong": getIsIssuePeeked(issue.id) && peekIssue?.nestingLevel === nestingLevel,
+            "last:border-b-transparent": !getIsIssuePeeked(issue.id),
+            "bg-layer-1": isCurrentBlockDragging,
+            "md:flex-row md:items-center": isSidebarCollapsed,
+            "lg:flex-row lg:items-center": !isSidebarCollapsed,
+          }
+        )}
+        onDragStart={() => {
+          if (!isDraggingAllowed) {
+            setToast({
+              type: TOAST_TYPE.WARNING,
+              title: t("issue.drag.refused.title"),
+              message: t(`issue.drag.refused.${refusal}`),
+            });
+          }
+        }}
       >
-        <Row
-          ref={issueRef}
-          className={cn(
-            "group/list-block relative flex min-h-11 flex-col gap-3 bg-layer-transparent py-3 text-13 transition-colors hover:bg-layer-transparent-hover",
-            {
-              "border-accent-strong": getIsIssuePeeked(issue.id) && peekIssue?.nestingLevel === nestingLevel,
-              "last:border-b-transparent": !getIsIssuePeeked(issue.id),
-              "bg-layer-1": isCurrentBlockDragging,
-              "md:flex-row md:items-center": isSidebarCollapsed,
-              "lg:flex-row lg:items-center": !isSidebarCollapsed,
-            }
-          )}
-          onDragStart={() => {
-            if (!isDraggingAllowed) {
-              setToast({
-                type: TOAST_TYPE.WARNING,
-                title: t("issue.drag.refused.title"),
-                message: t(`issue.drag.refused.${refusal}`),
-              });
-            }
-          }}
+        <div
+          className={cn("flex w-full gap-2 pr-8", {
+            "md:pr-0": isSidebarCollapsed,
+            "lg:pr-0": !isSidebarCollapsed,
+          })}
         >
-          <div
-            className={cn("flex w-full gap-2 pr-8", {
-              "md:pr-0": isSidebarCollapsed,
-              "lg:pr-0": !isSidebarCollapsed,
-            })}
-          >
-            <div className="flex flex-grow items-center gap-0.5 truncate">
-              <div className="flex items-center gap-1" style={isSubIssue ? { marginLeft } : {}}>
-                <div className="flex-shrink-0" style={{ minWidth: `${keyMinWidth}px` }}>
-                  {issue.project_id && (
-                    <IssueIdentifier
-                      issueId={issueId}
-                      projectId={issue.project_id}
-                      size="xs"
-                      variant="tertiary"
-                      displayProperties={displayProperties}
-                    />
-                  )}
-                </div>
-
-                {/* sub-issues chevron */}
-                <div className="grid size-4 flex-shrink-0 place-items-center">
-                  {subIssuesCount > 0 && (
-                    <button
-                      type="button"
-                      className="grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
-                      aria-expanded={isExpanded}
-                      aria-label={t("common.sub_work_items")}
-                      onClick={handleToggleExpand}
-                    >
-                      <ChevronRightOutline
-                        className={cn("size-4", {
-                          "rotate-90": isExpanded,
-                        })}
-                      />
-                    </button>
-                  )}
-                </div>
-              </div>
-
+          <div className="flex flex-grow items-center gap-0.5 truncate">
+            <div
+              className="mr-0.5 flex-shrink-0"
+              style={{ minWidth: `${keyMinWidth}px`, marginLeft: isSubIssue ? marginLeft : undefined }}
+            >
+              {issue.project_id && (
+                <IssueIdentifier
+                  issueId={issueId}
+                  projectId={issue.project_id}
+                  size="xs"
+                  variant="tertiary"
+                  displayProperties={displayProperties}
+                />
+              )}
+            </div>
+            <RowLink
+              href={workItemLink}
+              onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+              className="order-last min-w-0"
+            >
               <Tooltip label={issue.name} layout="stacked" align="start" disabled={isCurrentBlockDragging || isMobile}>
-                <p className="cursor-pointer truncate text-body-xs-medium text-primary">{issue.name}</p>
+                <p className="relative truncate text-body-xs-medium text-primary">{issue.name}</p>
               </Tooltip>
+            </RowLink>
+            {/* sub-issues chevron */}
+            <div className="grid size-4 flex-shrink-0 place-items-center">
+              {subIssuesCount > 0 && (
+                <button
+                  type="button"
+                  className="relative grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
+                  aria-expanded={isExpanded}
+                  aria-label={t("common.sub_work_items")}
+                  onClick={(event) => handleToggleExpand(event.currentTarget)}
+                >
+                  <ChevronRightOutline
+                    className={cn("size-4", {
+                      "rotate-90": isExpanded,
+                    })}
+                  />
+                </button>
+              )}
             </div>
           </div>
-          <div className="flex flex-shrink-0 items-center gap-2">
-            <IssueProperties
-              className={`relative flex flex-wrap ${isSidebarCollapsed ? "md:flex-shrink-0 md:flex-grow" : "lg:flex-shrink-0 lg:flex-grow"} items-center gap-2 whitespace-nowrap`}
-              issue={issue}
-              isReadOnly={!canEditIssueProperties}
-              updateIssue={updateIssue}
-              displayProperties={displayProperties}
-            />
-          </div>
-          <div
-            className={cn("absolute top-3 right-0 rounded-sm border border-strong p-1", {
-              "md:static md:border-transparent": isSidebarCollapsed,
-              "lg:static lg:border-transparent": !isSidebarCollapsed,
-            })}
-          >
-            {quickActions({ issue, parentRef: issueRef })}
-          </div>
-        </Row>
-      </ControlLink>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <IssueProperties
+            className={`flex flex-wrap ${isSidebarCollapsed ? "md:flex-shrink-0 md:flex-grow" : "lg:flex-shrink-0 lg:flex-grow"} items-center gap-2 whitespace-nowrap`}
+            issue={issue}
+            isReadOnly={!canEditIssueProperties}
+            updateIssue={updateIssue}
+            displayProperties={displayProperties}
+          />
+        </div>
+        <div
+          className={cn("absolute top-3 right-0 rounded-sm border border-strong p-1", {
+            "md:static md:border-transparent": isSidebarCollapsed,
+            "lg:static lg:border-transparent": !isSidebarCollapsed,
+          })}
+        >
+          {quickActions({ issue, parentRef: issueRef })}
+        </div>
+      </Row>
       {isExpanded && workspaceSlug && (
         <>
           {subIssuesStore.getLoading(issueId) && !subIssuesStore.subIssuesByIssueId(issueId) && (

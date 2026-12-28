@@ -26,7 +26,7 @@ export const CalendarIssueBlockRoot = observer(function CalendarIssueBlockRoot(p
   const { issueId, blockId, isDragDisabled } = props;
   const { canEditProperties } = useRowCapabilities();
 
-  const issueRef = useRef<HTMLAnchorElement | null>(null);
+  const issueRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const {
