@@ -110,6 +110,41 @@ func TestDraftAssetTransferRefusesCompleteSet(t *testing.T) {
 	}
 }
 
+// The cleanup may delete a file between the listing of the draft's and their
+// locks: the others go on without it, as when it had come before. An image that
+// the description shows is missed.
+func TestDraftAssetTransferGoesOnWithoutAFileSweptMeanwhile(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		swept uuid.UUID
+		want  error
+	}{{"an attachment", accessID(6), nil}, {"an image in use", accessID(8), domain.ErrAssetNotFound}} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, f, q, _ := draftAssetFixture(t)
+			q.Publish, q.NewProjectID = true, q.OldProjectID
+			f.listed = func() {
+				a := f.rows[tc.swept]
+				a.Uploaded = false
+				a.MarkDeleted(domain.DeletionStamp{At: time.Unix(20, 0)})
+				f.rows[a.ID] = a
+			}
+			at, err := u.LockDraftAssets(t.Context(), q)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("locked: %v; want %v", err, tc.want)
+			}
+			if tc.want != nil {
+				return
+			}
+			if err := u.MoveDraftAssets(t.Context(), q, accessID(42), at); err != nil {
+				t.Fatal(err)
+			}
+			if want := []uuid.UUID{accessID(8), accessID(9), accessID(10)}; !slices.Equal(f.writes, want) {
+				t.Errorf("moved %v; want %v", f.writes, want)
+			}
+		})
+	}
+}
+
 func TestDraftAssetTransferPublicationStates(t *testing.T) {
 	for _, publish := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending moves with project", true: "pending blocks publication"}[publish], func(t *testing.T) {

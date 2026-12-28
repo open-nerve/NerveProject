@@ -15,6 +15,7 @@ type draftAssetRows struct {
 	*contentRows
 	pages   [][]uuid.UUID
 	listErr error
+	listed  func() // what the cleanup does once the files are listed; nil is nothing
 }
 
 func (f *draftAssetRows) DraftAssetIDs(_ context.Context, draft, after uuid.UUID, limit int) ([]uuid.UUID, error) {
@@ -32,6 +33,9 @@ func (f *draftAssetRows) DraftAssetIDs(_ context.Context, draft, after uuid.UUID
 		ids = ids[:limit]
 	}
 	f.pages = append(f.pages, slices.Clone(ids))
+	if f.listed != nil {
+		f.listed()
+	}
 	return ids, nil
 }
 

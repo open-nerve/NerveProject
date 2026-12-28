@@ -174,6 +174,46 @@ func TestApplyDeletions(t *testing.T) {
 	}
 }
 
+// A copy is deleted once none of its attempts may publish: there is no upload
+// that could still be confirmed, as there may be for a file that waits for one.
+func TestDeleteFailedCopy(t *testing.T) {
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	earlier := now.Add(-time.Hour)
+	attempts := func(phases ...ObjectPhase) []Candidate {
+		var out []Candidate
+		for _, phase := range phases {
+			out = append(out, Candidate{ObjectRecord: ObjectRecord{Phase: phase}})
+		}
+		return out
+	}
+	for _, tt := range []struct {
+		name    string
+		change  func(*Asset)
+		deleted bool
+	}{
+		{"its attempt being reclaimed", func(*Asset) {}, true},
+		{"its attempt reclaimed", func(a *Asset) { a.Metadata.Candidates = nil }, true},
+		{"under way", func(a *Asset) { a.Metadata.Candidates = attempts(ObjectActive) }, false},
+		{"one of its attempts under way", func(a *Asset) { a.Metadata.Candidates = attempts(ObjectReclaiming, ObjectActive) }, false},
+		{"with its content", func(a *Asset) { a.Uploaded = true }, false},
+		{"made since", func(a *Asset) { a.CreatedAt = now }, false},
+		{"an upload", func(a *Asset) { a.Metadata.Origin = OriginUpload }, false},
+		{"deleted since", func(a *Asset) { later := now.Add(time.Minute); a.DeletedAt = &later }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := Asset{CreatedAt: earlier, UpdatedAt: earlier, Metadata: StorageMetadata{Origin: OriginCopy, Candidates: attempts(ObjectReclaiming)}}
+			tt.change(&a)
+			want := a
+			if tt.deleted {
+				want.DeletedAt, want.UpdatedAt = &now, now
+			}
+			if got := a.DeleteFailedCopy(now); got != tt.deleted || !reflect.DeepEqual(a, want) {
+				t.Errorf("deleted %t, leaving %+v; want %t, %+v", got, a, tt.deleted, want)
+			}
+		})
+	}
+}
+
 func TestAssetPublicationNeverReadoptsRecoveryKey(t *testing.T) {
 	now := time.Now().UTC()
 	id, actor := uuid.NewV7(), uuid.NewV7()

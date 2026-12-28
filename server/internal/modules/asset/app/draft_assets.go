@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -89,6 +90,10 @@ func (u *DraftAssetMover) checked(ctx context.Context, q DraftAssetRequest) ([]d
 	if err != nil {
 		return nil, err
 	}
+	// The cleanup deletes files without the draft's lock. One it came to since
+	// the draft's were listed is not among them any more.
+	images := assetIDSet(q.ImageIDs)
+	rows = slices.DeleteFunc(rows, func(a domain.Asset) bool { return a.DeletedAt != nil && !images[a.ID] })
 	if err := checkDraftAssetRows(q, rows); err != nil {
 		return nil, err
 	}

@@ -77,6 +77,18 @@ func (a *Asset) ApplyDeletions(facts map[ParentKey]DeletionStamp, now time.Time)
 	return false
 }
 
+// DeleteFailedCopy deletes a at now, if it is a copy whose content can no
+// longer come, and answers whether it did: a copy has no upload to confirm, and
+// none of its attempts may publish any more. The copying itself deletes the
+// copy it fails at; this is for one that was cut off.
+func (a *Asset) DeleteFailedCopy(now time.Time) bool {
+	if a.Metadata.Origin != OriginCopy || a.Uploaded || a.DeletedAt != nil || !a.CreatedAt.Before(now) ||
+		slices.ContainsFunc(a.Metadata.Candidates, func(c Candidate) bool { return c.Phase == ObjectActive }) {
+		return false
+	}
+	return a.MarkDeleted(DeletionStamp{At: now})
+}
+
 // MarkDeleted deletes a at stamp, unless it was deleted by then, and answers
 // whether it changed.
 func (a *Asset) MarkDeleted(stamp DeletionStamp) bool {

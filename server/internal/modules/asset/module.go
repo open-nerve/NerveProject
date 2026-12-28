@@ -3,6 +3,7 @@ package asset
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/http"
@@ -36,6 +37,7 @@ type Deps struct {
 	PurgeAfter   time.Duration
 	// Transfers are the raw transfers' buckets.
 	Transfers TransferLimiters
+	Logger    *slog.Logger
 }
 
 // Files are the files' settings the module goes by; the storage's are the
@@ -70,6 +72,9 @@ func New(d Deps) (*Module, error) {
 	if d.RuntimeNow == nil {
 		return nil, errors.New("asset module lacks runtime clock")
 	}
+	if d.Logger == nil {
+		return nil, errors.New("asset module lacks a logger")
+	}
 	if err := d.Files.ValidateTransfers(); err != nil {
 		return nil, err
 	}
@@ -92,8 +97,8 @@ func New(d Deps) (*Module, error) {
 	uc := httpadapter.UseCases{
 		ListDraftPreparations: app.NewListDraftPreparations(app.ListDraftPreparationsDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
 		Duplicate: app.NewDuplicate(app.DuplicateDeps{Publication: publication, Rows: d.Ports.store, Creator: d.Ports.store,
-			Writer: d.Ports.store, Access: access, Storage: d.Sealing, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout,
-			RuntimeNow: d.RuntimeNow}),
+			Locks: d.Ports.store, Writer: d.Ports.store, Access: access, Storage: d.Sealing, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout,
+			RuntimeNow: d.RuntimeNow, Logger: d.Logger}),
 		Delete: app.NewDelete(app.DeleteDeps{Events: d.Events, Rows: d.Ports.store, Writer: d.Ports.store, Access: access}),
 		Complete: app.NewComplete(app.CompleteDeps{Publication: publication, Rows: d.Ports.store, Writer: d.Ports.store, Access: access,
 			Storage: d.Sealing, Objects: d.Objects, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),

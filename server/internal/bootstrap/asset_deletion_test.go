@@ -32,10 +32,11 @@ func assetRowForHost(t *testing.T, w issueWorld, kind assetdomain.ScopeKind, id,
 	return assetRowAtPlacement(t, w.pool, p, purpose)
 }
 
+// assetRowAtPlacement is a live file at p, which waits for its content.
 func assetRowAtPlacement(t *testing.T, pool *pgxpool.Pool, p assetdomain.Placement, purpose assetdomain.Purpose) assetdomain.Asset {
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	a := assetdomain.Asset{ID: uuid.NewV7(), Purpose: purpose, Placement: p, Name: "fixture.txt", ContentType: "text/plain", Size: 3, CreatedAt: now, UpdatedAt: now, CreatedByID: &p.UserID, UpdatedByID: &p.UserID, Metadata: assetdomain.StorageMetadata{SchemaVersion: 1, Origin: assetdomain.OriginCopy, Candidates: []assetdomain.Candidate{}}}
+	a := assetdomain.Asset{ID: uuid.NewV7(), Purpose: purpose, Placement: p, Name: "fixture.txt", ContentType: "text/plain", Size: 3, CreatedAt: now, UpdatedAt: now, CreatedByID: &p.UserID, UpdatedByID: &p.UserID, Metadata: assetdomain.StorageMetadata{SchemaVersion: 1, Origin: assetdomain.OriginUpload, Candidates: []assetdomain.Candidate{}}}
 	got, err := assetpg.New(pool).CreateAsset(t.Context(), a)
 	if err != nil {
 		t.Fatal(err)
