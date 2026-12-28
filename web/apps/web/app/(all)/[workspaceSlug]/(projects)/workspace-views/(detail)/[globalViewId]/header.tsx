@@ -97,7 +97,7 @@ export const WorkspaceViewHeader = observer(function WorkspaceViewHeader(props: 
 
   return (
     <Header>
-      <Header.LeftItem>
+      <Header.LeftItem className="min-w-0">
         <Breadcrumbs>
           <Breadcrumbs.Item
             component={
@@ -135,7 +135,7 @@ export const WorkspaceViewHeader = observer(function WorkspaceViewHeader(props: 
         </Breadcrumbs>
       </Header.LeftItem>
       {title && (
-        <Header.RightItem className="items-center">
+        <Header.RightItem className="flex-shrink-0 items-center">
           <WorkItemFiltersToggle entityType={EIssuesStoreType.GLOBAL} entityId={page} disabled={busy} />
           <FiltersDropdown
             miniIcon={<PreferencesOutline className="size-3.5" />}

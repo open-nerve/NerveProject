@@ -173,7 +173,7 @@ function BreadcrumbItemWrapper(props: BreadcrumbItemWrapperProps) {
         className={cn(
           "group flex h-full cursor-default items-center gap-2 rounded-sm px-1.5 py-1 text-13 font-medium",
           {
-            "text-primary": isLast,
+            "min-w-0 text-primary": isLast,
             "text-tertiary": !isLast,
             "cursor-pointer hover:bg-layer-transparent-hover hover:text-primary": type === "link" && !isLast,
           },

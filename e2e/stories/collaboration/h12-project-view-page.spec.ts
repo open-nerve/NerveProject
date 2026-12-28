@@ -8,6 +8,7 @@ import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
@@ -259,22 +260,10 @@ test("H12 (page): the header of a view's page has the view's options in sight at
   signedInPage,
 }, testInfo) => {
   const w = await viewWorld(api, testInfo);
-  const name = "Everything the autumn release still needs before it can go out";
-  const view = await w.view(w.alice, { name });
+  const view = await w.view(w.alice, { name: LONG_NAME });
   const page = await signedInPage(w.alice.tokens);
-  for (const [width, height] of [
-    [1280, 720],
-    // the narrowest that has every control of the header, beside the open sidebar of the projects
-    [768, 1024],
-    [390, 844],
-  ] as const) {
-    await test.step(`${width} wide`, async () => {
-      await page.setViewportSize({ width, height });
-      await page.goto(viewPath(w.slug, w.web.id, view.id));
-      await expect(itemMenu(page, name)).toBeInViewport({ ratio: 1 });
-      expect(await menuEntries(page, name)).toContain("Edit");
-    });
-  }
+  await expectInSight(page, viewPath(w.slug, w.web.id, view.id), itemMenu(page, LONG_NAME));
+  expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
 });
 
 // Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says
