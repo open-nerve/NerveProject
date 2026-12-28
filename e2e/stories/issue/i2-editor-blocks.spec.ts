@@ -12,7 +12,7 @@ import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixt
 import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
-import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { descriptionBox, descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog } from "../../fixtures/locators/issue-dialog";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
@@ -46,8 +46,6 @@ async function visibleFocus(control: Locator) {
 
 /** Goes by the keyboard alone from the caret to a control of the block that it is in. */
 async function goToControl(page: Page, control: Locator) {
-  // The editor hears of a caret that a click has just put into the text by an event of its own. No hand is that fast.
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("Alt+F10");
   for (let others = 0; others < 8 && !(await control.evaluate((one) => one === document.activeElement)); others++)
     await page.keyboard.press("ArrowRight");
@@ -790,5 +788,92 @@ test("C12 (review): what the mouse chooses for a row leaves the caret in its own
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(editor.locator("td.selectedCell")).toHaveCount(2);
+  await expectListPageQuiet(page, watch);
+});
+
+/**
+ * Does something while the page is busy: it gets all of that at once, as soon as it has time, with no frame between. What is
+ * done is sent before the first of it is waited for.
+ */
+async function whileBusy(page: Page, act: () => Promise<unknown>[]) {
+  await page.evaluate(
+    () =>
+      void setTimeout(() => {
+        const start = performance.now();
+        while (performance.now() - start < 400);
+      }, 10)
+  );
+  // The page cannot say that it is busy.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await Promise.all(act());
+}
+
+test("C12 (review): what is done behind a click or an arrow key, on a page that is busy, is for where the caret is by then", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "A busy page",
+    description_html:
+      "<p>First</p><table><tbody><tr><td><p>One</p></td><td><p>Two</p></td></tr></tbody></table><p>Same</p><p>Same</p>",
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const container = descriptionBox(page, issue.id);
+  const editor = descriptionEditor(page, issue.id);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const lines = editor.locator(":scope > p");
+  const cells = editor.locator("td");
+  /** Puts the pointer behind the last letter of a line. */
+  const pointAt = async (line: Locator) => {
+    const box = await line.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const { right, top, height } = range.getBoundingClientRect();
+      return { right, middle: top + height / 2 };
+    });
+    await page.mouse.move(box.right + 2, box.middle);
+  };
+  const click = () => [page.mouse.down(), page.mouse.up()];
+
+  // of the table, whose last cell a Tab adds a row behind
+  await cells.last().click();
+  await pointAt(lines.last());
+  await whileBusy(page, () => [...click(), page.keyboard.press(tab)]);
+  await expect(editor).not.toBeFocused();
+  expect(await container.evaluate((box) => box.contains(document.activeElement))).toBe(false);
+  await expect(cells).toHaveText(["One", "Two"]);
+
+  // of what was selected
+  await lines.first().dblclick({ position: { x: 12, y: 12 } });
+  expect(await page.evaluate(() => String(getSelection()))).toBe("First");
+  await pointAt(lines.last());
+  await whileBusy(page, () => [...click(), page.keyboard.press("Backspace")]);
+  await expect(lines).toHaveText(["First", "Same", "Sam"]);
+
+  // of the line that the caret was in
+  await whileBusy(page, () => [page.keyboard.press("ArrowUp"), page.keyboard.press("Enter")]);
+  await page.keyboard.type("+");
+  await expect(lines).toHaveText(["First", "Sam", "+e", "Sam"]);
+
+  // The toolbar of a comment has only the mouse, which is let go in the text before it goes there.
+  const comment = newCommentEditor(page, issue.id);
+  await comment.click();
+  await page.keyboard.type("Before");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Behind");
+  const bold = page.getByRole("button", { name: "Bold", exact: true }).last();
+  await bold.scrollIntoViewIfNeeded();
+  const [text, button] = [(await comment.boundingBox())!, (await bold.boundingBox())!];
+  await comment.dblclick({ position: { x: 10, y: 10 } });
+  expect(await page.evaluate(() => String(getSelection()))).toBe("Before");
+  await page.mouse.move(text.x + 20, text.y + text.height - 10);
+  await whileBusy(page, () => [...click(), page.mouse.move(button.x + 8, button.y + 8), ...click()]);
+  // the button gives the focus back
+  await expect(comment).toBeFocused();
+  await page.keyboard.type("+");
+  await expect(comment).toContainText("Before");
+  await expect(comment.locator("strong")).toHaveText("+");
   await expectListPageQuiet(page, watch);
 });
