@@ -96,7 +96,7 @@ func TestIssueAttachmentProjection(t *testing.T) {
 		{"GET", "/api/v0/projects/" + w.web.String() + "/issues?group_by=assignee_id&sub_group_by=label_id", "", 200},
 		{"GET", "/api/v0/workspaces/acme/members/" + w.ids["bob"].String() + "/issues?relation=created", "", 200},
 	} {
-		t.Run(q.method+q.path, func(t *testing.T) {
+		t.Run(caseName(q.method+" "+q.path+" "+q.body, map[uuid.UUID]string{w.done: "done"}), func(t *testing.T) {
 			checkAttachmentProjection(t, w.send(t, "bob", q.method, q.path, q.body, q.status), want)
 		})
 	}

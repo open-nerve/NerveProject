@@ -73,6 +73,7 @@ func TestWorkspaceIssueList(t *testing.T) {
 	t.Run("filters", func(t *testing.T) {
 		// w1, in Web and not his, is urgent, dated and labelled as a2 is,
 		// and mentions bob as a3 does; w4, bob's, is assigned to bob as a7.
+		names := map[uuid.UUID]string{w.alpha: "alpha", w.web: "web", w.alphaDone: "done", w.ops: "ops", w.bug: "bug", w.ids["bob"]: "bob", w.ids["walt"]: "walt"}
 		for _, tc := range []struct {
 			query string
 			want  []uuid.UUID
@@ -93,7 +94,7 @@ func TestWorkspaceIssueList(t *testing.T) {
 			{"sub_issue=false", []uuid.UUID{w.a3, w.a2, w.a1}},
 			{"project_id=" + w.alpha.String() + "&assignee_id=me", []uuid.UUID{w.a2}},
 		} {
-			t.Run(tc.query, func(t *testing.T) {
+			t.Run(caseName(tc.query, names), func(t *testing.T) {
 				w.listed(t, "walt", tc.query, int64(len(tc.want)), false, tc.want...)
 			})
 		}

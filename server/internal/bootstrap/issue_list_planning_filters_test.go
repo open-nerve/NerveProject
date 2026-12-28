@@ -93,6 +93,7 @@ func TestIssueListPlanningFilters(t *testing.T) {
 			}
 		}
 	}
+	names := map[uuid.UUID]string{sprint: "sprint", old: "old", core: "core", ui: "ui", w.bug: "bug"}
 	for _, tc := range []struct {
 		query       string
 		alice, walt []uuid.UUID
@@ -109,7 +110,7 @@ func TestIssueListPlanningFilters(t *testing.T) {
 		{"cycle_id=" + sprint.String() + "&label_id=" + w.bug.String(), []uuid.UUID{a}, nil},
 		{"cycle_id=" + uuid.NewV7().String() + "&module_id=none", nil, nil},
 	} {
-		t.Run(tc.query, func(t *testing.T) {
+		t.Run(caseName(tc.query, names), func(t *testing.T) {
 			listed(t, "alice", tc.query, tc.alice...)
 			listed(t, "walt", tc.query, tc.walt...)
 		})

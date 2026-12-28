@@ -64,14 +64,14 @@ func TestIssueDeletionWindowAnswersAreStable(t *testing.T) {
 			before := make([]wholeAnswer, len(requests))
 			sampled := make([]bool, len(requests))
 			for i, r := range requests {
-				sampled[i] = t.Run("pending/"+r.name, func(t *testing.T) { before[i] = r.checked(t, f.w) })
+				sampled[i] = t.Run(caseName("pending/"+r.name, nil), func(t *testing.T) { before[i] = r.checked(t, f.w) })
 			}
 			if !workspace {
 				f.unassignedWrites(t)
 			}
 			complete()
 			for i, r := range requests {
-				t.Run("completed/"+r.name, func(t *testing.T) {
+				t.Run(caseName("completed/"+r.name, nil), func(t *testing.T) {
 					if got := r.checked(t, f.w); sampled[i] && got != before[i] {
 						t.Fatalf("answer changed after worker completion:\n%+v\n%+v", got, before[i])
 					}
