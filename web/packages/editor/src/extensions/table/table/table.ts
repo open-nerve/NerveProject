@@ -29,6 +29,7 @@ import { backspaceKeys, caretOf, deleteKeys, selectionBeside } from "@/helpers/d
 import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
 import { ClickBesidePlugin } from "../plugins/click-beside";
 import { TableDragStatePlugin } from "../plugins/drag-state";
+import { TableCaretPlugin } from "../plugins/drag-handles/caret";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
 import { inWholeTable, TableEditingPlugin } from "../plugins/table-editing";
@@ -241,6 +242,7 @@ export const Table = Node.create<TableOptions>({
       TableDragStatePlugin,
       TableInsertPlugin(this.editor),
       TableColumnDragHandlePlugin(this.editor),
+      TableCaretPlugin(),
       TableRowDragHandlePlugin(this.editor),
     ];
 

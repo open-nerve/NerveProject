@@ -1,13 +1,13 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Extension } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import type { EditorState, Selection, SelectionBookmark } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
+import type { EditorState, SelectionBookmark } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
-import { handlesAt } from "./table/plugins/drag-handles/utils";
+import { cellInPlace, handlesAt } from "./table/plugins/drag-handles/utils";
 
 // Blocks have controls in the text: the checkbox of a task, the icon of a callout, the handles of a table. As stops of the
 // Tab key they would be in the way of everybody who leaves the text by it, and a page with a long text would scroll back to
@@ -28,11 +28,18 @@ const STEPS: Partial<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, Ar
 /**
  * From the first control on until the text has the focus again, or a pointer is pressed: the control that had it last,
  * and the selection that the text had. That is what comes back, whatever the controls have done and selected for it.
+ * With a pointer it begins as something is chosen from the menu of a control.
  */
-type Visit = { control: HTMLElement; selection: SelectionBookmark };
+type Visit = { control: HTMLElement; selection: SelectionBookmark; isByPointer?: true };
 const KEY = new PluginKey<Visit | null>("blockControls");
 
 export const isOnControl = (state: EditorState) => !!KEY.getState(state);
+
+/** For a pointer: gives the text this selection once what is chosen has been done. */
+export const startVisit = (view: EditorView, control: HTMLElement, selection: Selection) => {
+  const visit: Visit = { control, selection: selection.getBookmark(), isByPointer: true };
+  view.dispatch(view.state.tr.setMeta(KEY, visit));
+};
 
 /** The block that the actions beside the text are for. */
 export const selectedBlockPosition = (selection: Selection) => {
@@ -92,12 +99,13 @@ const SHOWN = { focusVisible: true, preventScroll: false };
 /** Gives the focus to a control, or back to the text, and the text its own selection. */
 const goTo = (view: EditorView, control?: HTMLElement) => {
   const { state } = view;
-  const selection = KEY.getState(state)?.selection ?? state.selection.getBookmark();
+  const visit = KEY.getState(state);
+  const selection = visit?.selection ?? state.selection.getBookmark();
   const tr = state.tr
     .setSelection(selection.resolve(state.doc))
     .setMeta(KEY, control ? ({ control, selection } satisfies Visit) : null);
-  // for a control too: the actions of a block are beside what is in sight of it
-  view.dispatch(tr.scrollIntoView());
+  // For a control too: the actions of a block are beside what is in sight of it. A pointer has the page where it wants it.
+  view.dispatch(visit?.isByPointer ? tr : tr.scrollIntoView());
   if (control) control.focus(SHOWN);
   else view.focus();
 };
@@ -156,8 +164,11 @@ export const BlockControlsExtension = Extension.create({
             if (!visit || !tr.docChanged) return visit;
             const own = visit.selection.resolve(doc);
             // The editor's own selection stays on an image that is changed. A bookmark of it would not.
-            if (own.eq(selection)) return { ...visit, selection: after.selection.getBookmark() };
+            if (own instanceof NodeSelection && own.eq(selection))
+              return { ...visit, selection: after.selection.getBookmark() };
             const { mapping } = tr;
+            const $cell = cellInPlace(own.$from, mapping, after.doc);
+            if ($cell) return { ...visit, selection: Selection.near($cell).getBookmark() };
             // A cell that is emptied gets another text: a caret goes before that and into it, not behind it to the next cell.
             const before = {
               map: (pos: number) => mapping.map(pos, -1),

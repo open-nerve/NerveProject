@@ -21,6 +21,8 @@ import type { LucideIcon } from "lucide-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import type { ISvgIcons } from "@nerve/propel/icons";
+// constants
+import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
 import { findTable, getSelectedColumns, getSelectedRows } from "@/extensions/table/table/utilities/helpers";
 import type { Axis, TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
@@ -29,11 +31,14 @@ import { inWholeTable } from "../table-editing";
 import { duplicateColumns, duplicateRows } from "./actions";
 import { TableDragHandleDropdownColorSelector } from "./color-selector";
 
+/** Does something to the selected rows or columns, and gives the focus to the text. */
+export type TableAction = (editor: Editor) => void;
+
 type Item = {
   key: string;
   i18n_label: string;
   icon: LucideIcon | React.FC<ISvgIcons>;
-  action: (editor: Editor) => void;
+  action: TableAction;
 };
 
 const duplicate = (change: (table: TableNodeLocation, selection: Selection, tr: Transaction) => Transaction): Item => ({
@@ -118,15 +123,24 @@ const OPTIONS: Record<Axis, { header: Pick<Item, "i18n_label" | "action">; items
   },
 };
 
+const setBackground =
+  (background: string | null): TableAction =>
+  (editor) =>
+    editor
+      .chain()
+      .focus()
+      .updateAttributes(CORE_EXTENSIONS.TABLE_CELL, { background })
+      .updateAttributes(CORE_EXTENSIONS.TABLE_HEADER, { background })
+      .run();
+
 type Props = {
   axis: Axis;
-  editor: Editor;
-  onClose: () => void;
+  onChoose: (action: TableAction) => void;
 };
 
 /** What the menu of a row or a column does to those selected. */
 export function TableAxisOptions(props: Props) {
-  const { axis, editor, onClose } = props;
+  const { axis, onChoose } = props;
   const { header, items } = OPTIONS[axis];
   const { t } = useTranslation();
 
@@ -138,15 +152,14 @@ export function TableAxisOptions(props: Props) {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          header.action(editor);
-          onClose();
+          onChoose(header.action);
         }}
       >
         <div className="flex-grow truncate">{t(header.i18n_label)}</div>
         <ToggleFilled className="size-3 shrink-0" />
       </button>
       <hr className="my-2 border-subtle" />
-      <TableDragHandleDropdownColorSelector editor={editor} onSelect={onClose} />
+      <TableDragHandleDropdownColorSelector onSelect={(background) => onChoose(setBackground(background))} />
       {items.map((item) => (
         <button
           key={item.key}
@@ -155,8 +168,7 @@ export function TableAxisOptions(props: Props) {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            item.action(editor);
-            onClose();
+            onChoose(item.action);
           }}
         >
           <item.icon className="size-3 shrink-0" />
