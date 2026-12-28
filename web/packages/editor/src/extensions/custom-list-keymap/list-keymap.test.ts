@@ -84,6 +84,7 @@ const BACKSPACE: Row[] = [
   ["takes away an empty paragraph after a list", ["- a", "|"], ["- a|"]],
   ["takes away what is selected across items, and joins what is left", ["- a|x", "- y|b"], ["- a|b"]],
   ["takes away what is selected from an item's start, and leaves the item", ["- a", "- |bc|"], ["- a", "- |"]],
+  ["takes away what is selected in a paragraph after a list, which stays out of it", ["- a", "|bc|"], ["- a", "|"]],
 ];
 const DELETE: Row[] = [
   ["joins the next item to this one", ["- a|", "- b"], ["- a|b"]],
