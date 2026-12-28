@@ -5,7 +5,7 @@
  */
 
 import type { Editor } from "@tiptap/core";
-import { Fragment } from "@tiptap/pm/model";
+import { Fragment, NodeRange } from "@tiptap/pm/model";
 import type { Node } from "@tiptap/pm/model";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
@@ -66,14 +66,18 @@ export const handleBackspace = (editor: Editor) => {
   if (!isItem(item) || $caret.index(-1) > 0) return false;
 
   const isNested = isItem($caret.node(-3));
-  const hasItems = item.content.content.some(isList);
   if ($caret.index(-2) > 0) {
     // ProseMirror makes it a paragraph of the item above it; one that is not nested, and has no items, leaves the list
-    return !isNested && !hasItems && editor.commands.liftListItem(item.type.name);
+    return !isNested && !item.content.content.some(isList) && editor.commands.liftListItem(item.type.name);
   }
-  // ProseMirror takes a list's first item out, but not one that has items: it would select what is above, for the next
-  // Backspace to delete
-  if (isNested && hasItems) return joinToTextAbove(editor, $caret.before(-2));
+  // A list's first item becomes a paragraph of the item it is in, with all it holds behind it. ProseMirror takes one with
+  // a text alone there; for one that has items it would select what is above, for the next Backspace to delete.
+  if (isNested) {
+    const { tr } = editor.state;
+    const range = new NodeRange($caret, tr.doc.resolve($caret.end(-1)), $caret.depth - 1);
+    editor.view.dispatch(tr.lift(range, range.depth - 2).scrollIntoView());
+    return true;
+  }
   return editor.commands.joinBackward() || editor.commands.liftListItem(item.type.name);
 };
 
