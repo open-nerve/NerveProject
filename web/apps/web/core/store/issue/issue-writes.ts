@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { IntakeTriage, Issue, IssueCreate, IssueDetail as IssueDetailAnswer } from "@nerve/api-client";
+import type { Issue, IssueCreate, IssueDetail as IssueDetailAnswer, TriageIntakeIssueRequest } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
@@ -206,7 +206,7 @@ export class IssueWrites {
    * gave nothing leaves them as they are and fails nothing. Any other triage reads its detail's activity and comments
    * again after the work item.
    */
-  triageIntake(id: string, body: IntakeTriage, scope: IssueWriteScope): Promise<void> {
+  triageIntake(id: string, body: TriageIntakeIssueRequest, scope: IssueWriteScope): Promise<void> {
     const { root, intakeRoute } = this;
     const send = (answered: () => void) =>
       intakeRoute.triage(id, scope, () => root.intakeApi.triage(id, body).finally(answered));

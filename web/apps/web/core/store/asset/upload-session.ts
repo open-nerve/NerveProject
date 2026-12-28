@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { makeObservable, observable, runInAction } from "mobx";
-import type { Asset, NewAsset, PreparedAsset } from "@nerve/api-client";
+import type { Asset, AssetCreate, PreparedAsset } from "@nerve/api-client";
 import { problemCode } from "@/lib/api-error";
 import { putAsset } from "@/lib/asset-upload";
 import { FileSelectionError } from "@/lib/upload-errors";
@@ -8,7 +8,7 @@ import type { AssetService } from "@/services/asset.service";
 
 /** The protocol consumes a purpose-specific policy; it does not decide host permissions. */
 export interface UploadPolicy {
-  readonly target: Pick<NewAsset, "purpose" | "scope">;
+  readonly target: Pick<AssetCreate, "purpose" | "scope">;
   readonly preview: boolean;
   current(): boolean;
   subscribeEnd(end: () => void): () => void;
@@ -30,7 +30,7 @@ export type UploadPhase =
 export class UploadSession {
   phase: UploadPhase = "idle";
   error: unknown;
-  readonly target: Readonly<Pick<NewAsset, "purpose" | "scope">>;
+  readonly target: Readonly<Pick<AssetCreate, "purpose" | "scope">>;
   private preview: string | undefined;
   private ready: Asset | undefined;
   private file: File | undefined;

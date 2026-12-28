@@ -9,7 +9,7 @@ import { act } from "react";
 import type { ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueListPage } from "@nerve/api-client";
+import type { IssuePage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -85,7 +85,7 @@ const show = (node: ReactNode) =>
       </StoreContext.Provider>
     </SWRConfig>
   );
-async function list(query: { group_by: "cycle_id" | "module_id"; sub_group_by?: "module_id" }, page: IssueListPage) {
+async function list(query: { group_by: "cycle_id" | "module_id"; sub_group_by?: "module_id" }, page: IssuePage) {
   await answered(
     tab.nerve,
     () =>

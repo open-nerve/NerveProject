@@ -1293,7 +1293,7 @@ export interface paths {
         };
         /**
          * List the work items of a workspace's member
-         * @description The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace's admins and members; a guest is forbidden. They are those the caller sees: in the projects they are themselves a member of, archived ones aside, and as a guest who sees only their own work items, those they created. Archived work items and those in their project's intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
+         * @description The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace's admins and members; a guest is forbidden. They are those the caller sees: in the projects they are themselves a member of, archived ones aside, and as a guest who sees only their own work items, those they created. Archived work items and those in their project's intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssuePage).
          */
         get: operations["listMemberIssues"];
         put?: never;
@@ -1339,7 +1339,7 @@ export interface paths {
         };
         /**
          * List a project's work items
-         * @description The project's work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those they created. An archived project's are listed as any other's. The archived work items are listed with archived=true alone, for the project's admins and members (forbidden to its guests); those in the project's intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane's as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
+         * @description The project's work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those they created. An archived project's are listed as any other's. The archived work items are listed with archived=true alone, for the project's admins and members (forbidden to its guests); those in the project's intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane's as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssuePage).
          */
         get: operations["listIssues"];
         put?: never;
@@ -4732,7 +4732,7 @@ export interface components {
             data: components["schemas"]["Asset"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
-        NewAsset: {
+        AssetCreate: {
             purpose: components["schemas"]["AssetPurpose"];
             scope: components["schemas"]["AssetScope"];
             /** @description 1–255 characters, without slashes, backslashes or control characters. */
@@ -4767,13 +4767,13 @@ export interface components {
             asset: components["schemas"]["Asset"];
             upload: components["schemas"]["Upload"];
         };
-        DuplicateAsset: {
+        DuplicateAssetRequest: {
             purpose: components["schemas"]["AssetPurpose"];
             scope: components["schemas"]["AssetScope"];
             /** @description The new file's name; the source's when left out. */
             name?: string;
         };
-        Content: {
+        AssetContent: {
             /** @description Where to read the bytes, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. */
             url: string;
             /**
@@ -4824,7 +4824,7 @@ export interface components {
             email: string;
             password: string;
         };
-        RefreshRequest: {
+        RefreshTokensRequest: {
             /** @description The refresh_token of the last AuthTokens of the session. */
             refresh_token: string;
         };
@@ -5198,7 +5198,7 @@ export interface components {
         WorkspaceInvitationUpdate: {
             role: components["schemas"]["WorkspaceRole"];
         };
-        InvitationResponse: {
+        InvitationTokenRequest: {
             /** @description The token of the invitation's link (WorkspaceInvitation.token). */
             token: string;
         };
@@ -5408,7 +5408,7 @@ export interface components {
             member_id: string;
             role: components["schemas"]["ProjectRole"];
         };
-        ProjectMembersAdd: {
+        AddProjectMembersRequest: {
             /** @description 1–100 accounts, each named once. */
             members: components["schemas"]["ProjectMemberNew"][];
         };
@@ -5814,7 +5814,7 @@ export interface components {
             total: number;
         };
         /** @description Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
-        IssueListPage: {
+        IssuePage: {
             /** Format: int64 */
             total: number;
             /**
@@ -5970,7 +5970,7 @@ export interface components {
             target_date?: string;
         };
         /** @description A triage of a work item of a project's intake. */
-        IntakeTriage: {
+        TriageIntakeIssueRequest: {
             status: components["schemas"]["IntakeStatus"];
             /**
              * Format: date-time
@@ -6075,7 +6075,7 @@ export interface components {
             /** @description Modules to take it out of, while the project's modules are turned on; not with module_ids. At most 100, each named once and none in add_module_ids. They are not checked, archived ones too, and one it is not in changes nothing. */
             remove_module_ids?: string[];
         };
-        SubIssuesAdd: {
+        AddSubIssuesRequest: {
             /** @description 1–100 work items of the project, each named once, to put under the work item. */
             sub_issue_ids: string[];
         };
@@ -6707,7 +6707,7 @@ export interface components {
             progress_snapshot: components["schemas"]["FrozenProgress"] | null;
         };
         /** @description Where a transfer moves a completed cycle's unfinished work items. */
-        CycleTransfer: {
+        TransferCycleIssuesRequest: {
             /**
              * Format: uuid
              * @description Another undeleted cycle of the same project, not archived and not completed.
@@ -7122,7 +7122,7 @@ export interface components {
             mentions: number;
         };
         /** @description Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed. */
-        NotificationMarkAllRead: {
+        MarkAllNotificationsReadRequest: {
             tab?: components["schemas"]["NotificationTab"];
             type?: components["schemas"]["NotificationType"][];
             archived?: boolean;
@@ -8013,17 +8013,17 @@ export type AssetScope = components['schemas']['AssetScope'];
 export type Asset = components['schemas']['Asset'];
 export type NextCursor = components['schemas']['NextCursor'];
 export type DraftAssetPreparationPage = components['schemas']['DraftAssetPreparationPage'];
-export type NewAsset = components['schemas']['NewAsset'];
+export type AssetCreate = components['schemas']['AssetCreate'];
 export type UploadHeader = components['schemas']['UploadHeader'];
 export type Upload = components['schemas']['Upload'];
 export type PreparedAsset = components['schemas']['PreparedAsset'];
-export type DuplicateAsset = components['schemas']['DuplicateAsset'];
-export type Content = components['schemas']['Content'];
+export type DuplicateAssetRequest = components['schemas']['DuplicateAssetRequest'];
+export type AssetContent = components['schemas']['AssetContent'];
 export type RegisterInvitation = components['schemas']['RegisterInvitation'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type AuthTokens = components['schemas']['AuthTokens'];
 export type LoginRequest = components['schemas']['LoginRequest'];
-export type RefreshRequest = components['schemas']['RefreshRequest'];
+export type RefreshTokensRequest = components['schemas']['RefreshTokensRequest'];
 export type LogoutRequest = components['schemas']['LogoutRequest'];
 export type User = components['schemas']['User'];
 export type UserUpdate = components['schemas']['UserUpdate'];
@@ -8058,7 +8058,7 @@ export type WorkspaceInvitationsCreate = components['schemas']['WorkspaceInvitat
 export type WorkspaceMemberUpdate = components['schemas']['WorkspaceMemberUpdate'];
 export type InvitationPreview = components['schemas']['InvitationPreview'];
 export type WorkspaceInvitationUpdate = components['schemas']['WorkspaceInvitationUpdate'];
-export type InvitationResponse = components['schemas']['InvitationResponse'];
+export type InvitationTokenRequest = components['schemas']['InvitationTokenRequest'];
 export type SlugAvailability = components['schemas']['SlugAvailability'];
 export type NavigationControlPreference = components['schemas']['NavigationControlPreference'];
 export type NavigationProjectLimit = components['schemas']['NavigationProjectLimit'];
@@ -8077,7 +8077,7 @@ export type ProjectUpdate = components['schemas']['ProjectUpdate'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMemberList = components['schemas']['ProjectMemberList'];
 export type ProjectMemberNew = components['schemas']['ProjectMemberNew'];
-export type ProjectMembersAdd = components['schemas']['ProjectMembersAdd'];
+export type AddProjectMembersRequest = components['schemas']['AddProjectMembersRequest'];
 export type ProjectMemberUpdate = components['schemas']['ProjectMemberUpdate'];
 export type StateGroup = components['schemas']['StateGroup'];
 export type State = components['schemas']['State'];
@@ -8106,17 +8106,17 @@ export type IssueListOrder = components['schemas']['IssueListOrder'];
 export type IssueListSubgroup = components['schemas']['IssueListSubgroup'];
 export type IssueListGroup = components['schemas']['IssueListGroup'];
 export type IssueListTotal = components['schemas']['IssueListTotal'];
-export type IssueListPage = components['schemas']['IssueListPage'];
+export type IssuePage = components['schemas']['IssuePage'];
 export type IssueCreate = components['schemas']['IssueCreate'];
 export type IntakeIssue = components['schemas']['IntakeIssue'];
 export type IntakeIssuePage = components['schemas']['IntakeIssuePage'];
 export type IntakeIssueCreate = components['schemas']['IntakeIssueCreate'];
-export type IntakeTriage = components['schemas']['IntakeTriage'];
+export type TriageIntakeIssueRequest = components['schemas']['TriageIntakeIssueRequest'];
 export type IntakeIssueUpdate = components['schemas']['IntakeIssueUpdate'];
 export type IntakeCount = components['schemas']['IntakeCount'];
 export type IntakeCountList = components['schemas']['IntakeCountList'];
 export type IssueUpdate = components['schemas']['IssueUpdate'];
-export type SubIssuesAdd = components['schemas']['SubIssuesAdd'];
+export type AddSubIssuesRequest = components['schemas']['AddSubIssuesRequest'];
 export type IssueCommentUpdate = components['schemas']['IssueCommentUpdate'];
 export type CommentReaction = components['schemas']['CommentReaction'];
 export type IssueComment = components['schemas']['IssueComment'];
@@ -8162,7 +8162,7 @@ export type Burndown = components['schemas']['Burndown'];
 export type Progress = components['schemas']['Progress'];
 export type FrozenProgress = components['schemas']['FrozenProgress'];
 export type CycleProgress = components['schemas']['CycleProgress'];
-export type CycleTransfer = components['schemas']['CycleTransfer'];
+export type TransferCycleIssuesRequest = components['schemas']['TransferCycleIssuesRequest'];
 export type CycleTransferResult = components['schemas']['CycleTransferResult'];
 export type ModuleStatus = components['schemas']['ModuleStatus'];
 export type ModuleListItem = components['schemas']['ModuleListItem'];
@@ -8191,7 +8191,7 @@ export type NotificationData = components['schemas']['NotificationData'];
 export type Notification = components['schemas']['Notification'];
 export type NotificationPage = components['schemas']['NotificationPage'];
 export type NotificationUnreadCount = components['schemas']['NotificationUnreadCount'];
-export type NotificationMarkAllRead = components['schemas']['NotificationMarkAllRead'];
+export type MarkAllNotificationsReadRequest = components['schemas']['MarkAllNotificationsReadRequest'];
 export type NotificationsMarked = components['schemas']['NotificationsMarked'];
 export type NotificationUpdate = components['schemas']['NotificationUpdate'];
 export type ViewFilters = components['schemas']['ViewFilters'];
@@ -8300,7 +8300,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewAsset"];
+                "application/json": components["schemas"]["AssetCreate"];
             };
         };
         responses: {
@@ -8402,7 +8402,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DuplicateAsset"];
+                "application/json": components["schemas"]["DuplicateAssetRequest"];
             };
         };
         responses: {
@@ -8436,7 +8436,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Content"];
+                    "application/json": components["schemas"]["AssetContent"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -8501,7 +8501,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RefreshRequest"];
+                "application/json": components["schemas"]["RefreshTokensRequest"];
             };
         };
         responses: {
@@ -9185,7 +9185,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InvitationResponse"];
+                "application/json": components["schemas"]["InvitationTokenRequest"];
             };
         };
         responses: {
@@ -9213,7 +9213,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InvitationResponse"];
+                "application/json": components["schemas"]["InvitationTokenRequest"];
             };
         };
         responses: {
@@ -9588,7 +9588,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectMembersAdd"];
+                "application/json": components["schemas"]["AddProjectMembersRequest"];
             };
         };
         responses: {
@@ -10241,7 +10241,7 @@ export interface operations {
                 target_date?: string[];
                 /** @description Whether work items under another one are listed too. */
                 sub_issue?: boolean;
-                /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
+                /** @description Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
@@ -10269,7 +10269,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueListPage"];
+                    "application/json": components["schemas"]["IssuePage"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10324,7 +10324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueListPage"];
+                    "application/json": components["schemas"]["IssuePage"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10361,9 +10361,9 @@ export interface operations {
                 sub_issue?: boolean;
                 /** @description Lists the archived work items alone when true, and none of them when false. */
                 archived?: boolean;
-                /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
+                /** @description Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
-                /** @description Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes. */
+                /** @description Splits each group by a second field, not group_by's, into lanes (IssuePage's subgroup_totals); it needs group_by. Left out, no lanes. */
                 sub_group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
@@ -10391,7 +10391,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueListPage"];
+                    "application/json": components["schemas"]["IssuePage"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10510,7 +10510,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IntakeTriage"];
+                "application/json": components["schemas"]["TriageIntakeIssueRequest"];
             };
         };
         responses: {
@@ -10802,7 +10802,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SubIssuesAdd"];
+                "application/json": components["schemas"]["AddSubIssuesRequest"];
             };
         };
         responses: {
@@ -11602,7 +11602,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CycleTransfer"];
+                "application/json": components["schemas"]["TransferCycleIssuesRequest"];
             };
         };
         responses: {
@@ -12100,7 +12100,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NotificationMarkAllRead"];
+                "application/json": components["schemas"]["MarkAllNotificationsReadRequest"];
             };
         };
         responses: {

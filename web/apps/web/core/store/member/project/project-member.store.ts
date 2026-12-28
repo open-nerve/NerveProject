@@ -8,7 +8,14 @@ import { omit, sortBy, union, without } from "lodash-es";
 import { action, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { ApiClient, MemberUser, Project, ProjectMember, ProjectMembersAdd, ProjectRole } from "@nerve/api-client";
+import type {
+  AddProjectMembersRequest,
+  ApiClient,
+  MemberUser,
+  Project,
+  ProjectMember,
+  ProjectRole,
+} from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { isGuest } from "@/lib/permissions";
@@ -42,7 +49,7 @@ export interface IProjectMemberStore {
   // fetch actions
   fetchProjectMembers: (projectId: string) => Promise<Memberships | undefined>;
   // changes
-  bulkAddMembersToProject: (projectId: string, data: ProjectMembersAdd) => Promise<ProjectMember[]>;
+  bulkAddMembersToProject: (projectId: string, data: AddProjectMembersRequest) => Promise<ProjectMember[]>;
   updateMemberRole: (projectId: string, userId: string, role: ProjectRole) => Promise<ProjectMember>;
   removeMemberFromProject: (projectId: string, userId: string) => Promise<void>;
 }
@@ -141,7 +148,7 @@ export class ProjectMemberStore implements IProjectMemberStore {
    * @description adds members of the workspace to a project, all of them or none; the store then has their
    * memberships as nerve answers them. Fails, changing nothing, when nerve refuses.
    */
-  bulkAddMembersToProject = (projectId: string, data: ProjectMembersAdd): Promise<ProjectMember[]> =>
+  bulkAddMembersToProject = (projectId: string, data: AddProjectMembersRequest): Promise<ProjectMember[]> =>
     this.changes(() =>
       this.projects.withCurrentProject(
         projectId,

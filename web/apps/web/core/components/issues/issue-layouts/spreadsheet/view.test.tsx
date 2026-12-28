@@ -6,7 +6,7 @@ import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueListPage, ProjectPreferences } from "@nerve/api-client";
+import type { IssuePage, ProjectPreferences } from "@nerve/api-client";
 import { SPREADSHEET_PROPERTY_LIST } from "@nerve/constants";
 import { button, find } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -72,7 +72,7 @@ async function render(children: ReactNode) {
 }
 /** The project's table with its first page; it shows the properties shown says, by default the sub-items alone. */
 async function mount(
-  page: IssueListPage | Response,
+  page: IssuePage | Response,
   shown: (key: string) => boolean = (key) => key === "sub_issue_count" || key === "key"
 ) {
   const prefs = preferencesOf();

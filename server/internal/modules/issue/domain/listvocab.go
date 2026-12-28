@@ -69,8 +69,9 @@ func ListSubGroupAllowed(group ListGroup, scope ListScope) bool {
 // assigned, created or subscribes to.
 var listRelations = []string{"assigned", "created", "subscribed"}
 
-// ListFilterValueAllowed checks one CSV atom or one whole date condition.
-// It neither splits CSV nor resolves me or looks up an object's existence.
+// ListFilterValueAllowed checks one CSV atom; ParseDateConditions reads the
+// dates' conditions. It neither splits CSV nor resolves me or looks up an
+// object's existence.
 // A query parser or settings adapter supplies the context for error fields.
 func ListFilterValueAllowed(field, value string) bool {
 	switch field {
@@ -86,9 +87,6 @@ func ListFilterValueAllowed(field, value string) bool {
 		return slices.Contains(priorities, Priority(value))
 	case "state_group":
 		return listStateGroupAllowed(StateGroup(value))
-	case "start_date", "target_date":
-		_, err := ParseListDateFilter(value)
-		return err == nil
 	case "sub_issue", "archived":
 		return value == "true" || value == "false"
 	}

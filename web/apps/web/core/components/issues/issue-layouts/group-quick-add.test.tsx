@@ -9,7 +9,7 @@
 import { act } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueCreate, IssueListPage } from "@nerve/api-client";
+import type { IssueCreate, IssuePage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -81,7 +81,7 @@ async function directory() {
   return { todo: states[0]!.id, doing: states[1]!.id, sprint: sprint.id, ended: ended.id, old: old.id, alpha, gamma };
 }
 /** nerve's list of the project, grouped as query says, the page it answers. */
-async function list(query: Record<string, string>, page: IssueListPage) {
+async function list(query: Record<string, string>, page: IssuePage) {
   await answered(
     tab.nerve,
     () =>

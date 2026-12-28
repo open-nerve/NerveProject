@@ -9,7 +9,12 @@ import {
 import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
 import { login } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
-import { intakeIssueTriaged, submitIntakeIssue, triageIntakeIssue, type IntakeTriage } from "../../fixtures/intake";
+import {
+  intakeIssueTriaged,
+  submitIntakeIssue,
+  triageIntakeIssue,
+  type TriageIntakeIssueRequest,
+} from "../../fixtures/intake";
 import {
   activityPage,
   createIssue,
@@ -64,7 +69,7 @@ test("H10 (API): Web's admin snoozes, declines, accepts and marks duplicate; the
   const session = { what: "her browser session", token: (await login(api, alice.email)).access_token };
 
   // With the credential given, alice triages item as body says: it answers in Triage still, its intake as intake.
-  const moves = async ({ what, token }: typeof pat, item: Issue, body: IntakeTriage, intake: object) => {
+  const moves = async ({ what, token }: typeof pat, item: Issue, body: TriageIntakeIssueRequest, intake: object) => {
     const triaged = await triageIntakeIssue(api, token, item.id, body);
     expect(triaged, `${item.name} triaged ${body.status} with ${what}`).toMatchObject({
       id: item.id,
@@ -74,7 +79,7 @@ test("H10 (API): Web's admin snoozes, declines, accepts and marks duplicate; the
   };
   await test.step("With the credential given, alice snoozes item till an hour on, which no request takes to reach nerve", async () => {
     // Ends the snooze, then triages it last, a final status; from it, an acceptance moves it no more.
-    const round = async (credential: typeof pat, item: Issue, last: IntakeTriage, final: object) => {
+    const round = async (credential: typeof pat, item: Issue, last: TriageIntakeIssueRequest, final: object) => {
       const till = new Date(Date.now() + 3_600_000).toISOString();
       await moves(
         credential,

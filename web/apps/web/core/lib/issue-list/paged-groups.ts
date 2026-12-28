@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Issue, IssueListPage } from "@nerve/api-client";
+import type { Issue, IssuePage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
@@ -81,7 +81,7 @@ function copyBoundary(boundary: Boundary | null): Boundary | null {
  * ranges, rowParts and resetCounters describe this response alone. For whole reads,
  * input rowParts/counters may name known empty groups omitted by the server.
  */
-export function decodePage(page: IssueListPage, meta: PageReadMeta, context: ListContext): PageAnswer {
+export function decodePage(page: IssuePage, meta: PageReadMeta, context: ListContext): PageAnswer {
   checkedTotal(page.total);
   if (!Number.isSafeInteger(meta.sourceID) || meta.sourceID < 1) throw new Error("Missing page source identity");
   const read: PageReadMeta = {

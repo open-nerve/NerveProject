@@ -10,7 +10,7 @@ import type { Issue } from "./issues";
 // counted.
 
 type IntakeIssueCreate = components["schemas"]["IntakeIssueCreate"];
-export type IntakeTriage = components["schemas"]["IntakeTriage"];
+export type TriageIntakeIssueRequest = components["schemas"]["TriageIntakeIssueRequest"];
 type IntakeIssueUpdate = components["schemas"]["IntakeIssueUpdate"];
 type IntakeIssuePage = components["schemas"]["IntakeIssuePage"];
 type IntakeIssueQuery = NonNullable<operations["listIntakeIssues"]["parameters"]["query"]>;
@@ -51,7 +51,7 @@ export async function submitIntakeIssue(
  * The answer of POST /api/v0/intake-issues/{issue_id}/triage by the caller of token: its status, the work item, or the
  * problem's code and fields.
  */
-export async function intakeIssueTriaged(api: Api, token: string, issueId: string, body: IntakeTriage) {
+export async function intakeIssueTriaged(api: Api, token: string, issueId: string, body: TriageIntakeIssueRequest) {
   const { data, error, response } = await api.POST("/api/v0/intake-issues/{issue_id}/triage", {
     params: { path: { issue_id: issueId } },
     body,
@@ -64,7 +64,12 @@ export async function intakeIssueTriaged(api: Api, token: string, issueId: strin
  * Triages the work item of issueId, in its project's intake, with the bearer token given, an admin's of the project,
  * as body says, and returns it: accepted, it is in the project's default state, out of the intake.
  */
-export async function triageIntakeIssue(api: Api, token: string, issueId: string, body: IntakeTriage): Promise<Issue> {
+export async function triageIntakeIssue(
+  api: Api,
+  token: string,
+  issueId: string,
+  body: TriageIntakeIssueRequest
+): Promise<Issue> {
   const triaged = await intakeIssueTriaged(api, token, issueId, body);
   expect(triaged.status, `triage ${issueId} as ${body.status}: ${JSON.stringify(triaged)}`).toBe(200);
   if (!("issue" in triaged)) {

@@ -7,7 +7,7 @@
 // cycle page reads its progress again. Hosts, cards, the drag and its hook, stores and HTTP are real.
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
+import type { Cycle, Issue, IssuePage, IssueUpdate } from "@nerve/api-client";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -64,19 +64,19 @@ type Ids = Awaited<ReturnType<typeof directory>>;
 /** A group of nerve's answer: its key and its work items. */
 const group = (key: string, data: Issue[]) => ({ key, total: data.length, data, next_cursor: null });
 /** nerve's answer of these groups, its total the work items they hold. */
-const answer = (...groups: ReturnType<typeof group>[]): IssueListPage => ({
+const answer = (...groups: ReturnType<typeof group>[]): IssuePage => ({
   total: new Set(groups.flatMap((each) => each.data.map((issue) => issue.id))).size,
   groups,
 });
 /** nerve's answer grouped by cycle and by module: one cycle's group, its modules' work items its subgroups. */
-function lanes(cycle: string, modules: Record<string, Issue[]>): IssueListPage {
+function lanes(cycle: string, modules: Record<string, Issue[]>): IssuePage {
   const subgroups = Object.entries(modules).map(([key, data]) => group(key, data));
   const { total } = answer(...subgroups);
   const subgroup_totals = subgroups.map((each) => ({ key: each.key, total: each.total }));
   return { total, groups: [{ key: cycle, total, subgroups }], subgroup_totals };
 }
 /** nerve's list of the project (or of the cycle page's cycle), grouped as query says, the page it answers. */
-async function list(query: Record<string, string>, page: IssueListPage, cycle?: string) {
+async function list(query: Record<string, string>, page: IssuePage, cycle?: string) {
   const issues = tab.app.issue;
   const options = { limit: 10, query: { order_by: "sort_order" as const, ...query } };
   await answered(

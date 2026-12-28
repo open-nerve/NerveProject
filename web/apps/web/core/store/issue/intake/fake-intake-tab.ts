@@ -3,7 +3,7 @@
 // The tabs of the tests of the intake: real stores over a fake nerve, whose caller (u-me) nerve listed acme and beta and,
 // for the writes, p-web. What nerve gives of the intake is fake-intake.ts's.
 
-import type { IssueDetail, IssueListPage } from "@nerve/api-client";
+import type { IssueDetail, IssuePage } from "@nerve/api-client";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { requestedIssue } from "@/store/issue/fake-issues";
@@ -55,7 +55,7 @@ export function holdDetail(tab: WritesTab, fields: Partial<IssueDetail> = {}): I
 export async function loadProjectList(
   tab: WritesTab,
   query: ProjectIssueQuery,
-  page: IssueListPage
+  page: IssuePage
 ): Promise<IssueListBinding> {
   const list = new IssueListBinding(tab.root, {
     scope: "project",

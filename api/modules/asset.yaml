@@ -64,7 +64,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewAsset'
+              $ref: '#/components/schemas/AssetCreate'
       responses:
         '201':
           description: The file, pending, and the request that sends its bytes.
@@ -194,7 +194,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DuplicateAsset'
+              $ref: '#/components/schemas/DuplicateAssetRequest'
       responses:
         '201':
           description: The new file, uploaded.
@@ -228,7 +228,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Content'
+                $ref: '#/components/schemas/AssetContent'
         default:
           $ref: '#/components/responses/Problem'
 components:
@@ -312,7 +312,7 @@ components:
             others.
           type: string
           format: uuid
-    NewAsset:
+    AssetCreate:
       type: object
       additionalProperties: false
       required: [purpose, scope, name, size, content_type]
@@ -438,7 +438,7 @@ components:
           minLength: 1
         value:
           type: string
-    Content:
+    AssetContent:
       type: object
       additionalProperties: false
       required: [url, expires_at]
@@ -453,7 +453,7 @@ components:
           description: Until when the address answers the bytes.
           type: string
           format: date-time
-    DuplicateAsset:
+    DuplicateAssetRequest:
       type: object
       additionalProperties: false
       required: [purpose, scope]

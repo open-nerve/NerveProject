@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueDetail, IssueIntake, IssueListPage } from "@nerve/api-client";
+import type { IssueDetail, IssueIntake, IssuePage } from "@nerve/api-client";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 const held = (fields: Partial<IssueDetail> = {}) => holdDetail(tab, fields);
-const projectList = (query: ProjectIssueQuery, page: IssueListPage) => loadProjectList(tab, query, page);
+const projectList = (query: ProjectIssueQuery, page: IssuePage) => loadProjectList(tab, query, page);
 
 /** p-web's open tab (x, y) and closed tab (none) held, and acme's counts; the requests so far forgotten. */
 async function intakeHeld() {

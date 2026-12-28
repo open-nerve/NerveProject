@@ -8,7 +8,7 @@
 // Hosts, cards, the drag and its hook, stores and HTTP are real.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Issue, IssueListPage } from "@nerve/api-client";
+import type { Issue, IssuePage } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -49,7 +49,7 @@ const columnOf = (key: string, cells: ReturnType<typeof group>[]) => ({
   total: cells.flatMap(({ data }) => data).length,
   subgroups: cells,
 });
-async function list(query: Record<string, string>, page: IssueListPage) {
+async function list(query: Record<string, string>, page: IssuePage) {
   await answered(
     tab.nerve,
     () =>

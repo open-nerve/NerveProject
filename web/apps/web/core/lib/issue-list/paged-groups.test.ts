@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { IssueListPage } from "@nerve/api-client";
+import type { IssuePage } from "@nerve/api-client";
 import { expect, test } from "vitest";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { decodePage, type ListContext, type PageReadMeta } from "./paged-groups";
@@ -92,7 +92,7 @@ test("decodesMissingGroupsAsEmpty", () => {
 });
 
 test("selectsGroupedAndLaneBranchesByPresenceEvenWhenEmpty", () => {
-  const page: IssueListPage = {
+  const page: IssuePage = {
     total: 4,
     groups: [
       { key: "high", total: 3, subgroups: [{ key: "label", total: 2, data: [row("a", 1)], next_cursor: "more" }] },

@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
+import type { AddProjectMembersRequest, ProjectMember } from "@nerve/api-client";
 import { heldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown, submitModalForm } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
@@ -68,7 +68,7 @@ function addAnn() {
 
 beforeEach(() => {
   page.bulkAddMembersToProject.mockReset();
-  page.bulkAddMembersToProject.mockImplementation((_projectId: string, _data: ProjectMembersAdd) =>
+  page.bulkAddMembersToProject.mockImplementation((_projectId: string, _data: AddProjectMembersRequest) =>
     Promise.resolve([])
   );
   page.onClose.mockReset();

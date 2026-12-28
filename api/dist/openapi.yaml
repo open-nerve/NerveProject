@@ -256,7 +256,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewAsset'
+              $ref: '#/components/schemas/AssetCreate'
       responses:
         '201':
           description: The file, pending, and the request that sends its bytes.
@@ -393,7 +393,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DuplicateAsset'
+              $ref: '#/components/schemas/DuplicateAssetRequest'
       responses:
         '201':
           description: The new file, uploaded.
@@ -425,7 +425,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Content'
+                $ref: '#/components/schemas/AssetContent'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/auth/register:
@@ -499,7 +499,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshRequest'
+              $ref: '#/components/schemas/RefreshTokensRequest'
       responses:
         '200':
           description: The session's next tokens.
@@ -1186,7 +1186,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvitationResponse'
+              $ref: '#/components/schemas/InvitationTokenRequest'
       responses:
         '200':
           description: The workspace the caller is a member of, with their role.
@@ -1217,7 +1217,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvitationResponse'
+              $ref: '#/components/schemas/InvitationTokenRequest'
       responses:
         '204':
           description: The invitation is declined.
@@ -1592,7 +1592,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProjectMembersAdd'
+              $ref: '#/components/schemas/AddProjectMembersRequest'
       responses:
         '201':
           description: The accounts' memberships, in the request's order.
@@ -2283,7 +2283,7 @@ paths:
       tags:
         - issue
       summary: List the work items of a workspace's member
-      description: 'The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace''s admins and members; a guest is forbidden. They are those the caller sees: in the projects they are themselves a member of, archived ones aside, and as a guest who sees only their own work items, those they created. Archived work items and those in their project''s intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssueListPage).'
+      description: 'The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace''s admins and members; a guest is forbidden. They are those the caller sees: in the projects they are themselves a member of, archived ones aside, and as a guest who sees only their own work items, those they created. Archived work items and those in their project''s intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssuePage).'
       security:
         - bearer: []
       x-problem-codes:
@@ -2364,7 +2364,7 @@ paths:
             default: true
         - name: group_by
           in: query
-          description: 'Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.'
+          description: 'Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page.'
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: order_by
@@ -2385,7 +2385,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/workspaces/{slug}/issues:
@@ -2521,7 +2521,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/projects/{project_id}/issues:
@@ -2532,7 +2532,7 @@ paths:
       tags:
         - issue
       summary: List a project's work items
-      description: 'The project''s work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those they created. An archived project''s are listed as any other''s. The archived work items are listed with archived=true alone, for the project''s admins and members (forbidden to its guests); those in the project''s intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane''s as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssueListPage).'
+      description: 'The project''s work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those they created. An archived project''s are listed as any other''s. The archived work items are listed with archived=true alone, for the project''s admins and members (forbidden to its guests); those in the project''s intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter, and a day it cannot read invalid_format on its place, such as start_date[1]. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane''s as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssuePage).'
       security:
         - bearer: []
       x-problem-codes:
@@ -2662,12 +2662,12 @@ paths:
             default: false
         - name: group_by
           in: query
-          description: 'Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.'
+          description: 'Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page.'
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: sub_group_by
           in: query
-          description: Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes.
+          description: Splits each group by a second field, not group_by's, into lanes (IssuePage's subgroup_totals); it needs group_by. Left out, no lanes.
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: order_by
@@ -2693,7 +2693,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -2992,7 +2992,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IntakeTriage'
+              $ref: '#/components/schemas/TriageIntakeIssueRequest'
       responses:
         '200':
           description: The work item, triaged.
@@ -3419,7 +3419,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubIssuesAdd'
+              $ref: '#/components/schemas/AddSubIssuesRequest'
       responses:
         '200':
           description: The work items that moved under it, in the order of their ids; none when each was under it already.
@@ -4333,7 +4333,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CycleTransfer'
+              $ref: '#/components/schemas/TransferCycleIssuesRequest'
       responses:
         '200':
           description: How many work items moved.
@@ -4901,7 +4901,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NotificationMarkAllRead'
+              $ref: '#/components/schemas/MarkAllNotificationsReadRequest'
       responses:
         '200':
           description: How many notifications it marked.
@@ -6397,7 +6397,7 @@ components:
             $ref: '#/components/schemas/Asset'
         next_cursor:
           $ref: '#/components/schemas/NextCursor'
-    NewAsset:
+    AssetCreate:
       type: object
       additionalProperties: false
       required:
@@ -6470,7 +6470,7 @@ components:
           $ref: '#/components/schemas/Asset'
         upload:
           $ref: '#/components/schemas/Upload'
-    DuplicateAsset:
+    DuplicateAssetRequest:
       type: object
       additionalProperties: false
       required:
@@ -6484,7 +6484,7 @@ components:
         name:
           description: The new file's name; the source's when left out.
           type: string
-    Content:
+    AssetContent:
       type: object
       additionalProperties: false
       required:
@@ -6568,7 +6568,7 @@ components:
           format: email
         password:
           type: string
-    RefreshRequest:
+    RefreshTokensRequest:
       type: object
       additionalProperties: false
       required:
@@ -7318,7 +7318,7 @@ components:
       properties:
         role:
           $ref: '#/components/schemas/WorkspaceRole'
-    InvitationResponse:
+    InvitationTokenRequest:
       type: object
       additionalProperties: false
       required:
@@ -7708,7 +7708,7 @@ components:
           format: uuid
         role:
           $ref: '#/components/schemas/ProjectRole'
-    ProjectMembersAdd:
+    AddProjectMembersRequest:
       type: object
       additionalProperties: false
       required:
@@ -8525,7 +8525,7 @@ components:
         total:
           type: integer
           format: int64
-    IssueListPage:
+    IssuePage:
       description: Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
       type: object
       additionalProperties: false
@@ -8794,7 +8794,7 @@ components:
           description: The day it is due, as YYYY-MM-DD; left out for none.
           type: string
           format: date
-    IntakeTriage:
+    TriageIntakeIssueRequest:
       description: A triage of a work item of a project's intake.
       type: object
       additionalProperties: false
@@ -8991,7 +8991,7 @@ components:
           items:
             type: string
             format: uuid
-    SubIssuesAdd:
+    AddSubIssuesRequest:
       type: object
       additionalProperties: false
       required:
@@ -10248,7 +10248,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/FrozenProgress'
             - type: 'null'
-    CycleTransfer:
+    TransferCycleIssuesRequest:
       description: Where a transfer moves a completed cycle's unfinished work items.
       type: object
       additionalProperties: false
@@ -11053,7 +11053,7 @@ components:
         mentions:
           type: integer
           format: int64
-    NotificationMarkAllRead:
+    MarkAllNotificationsReadRequest:
       description: 'Which unread notifications to mark read, as listNotifications'' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed.'
       type: object
       additionalProperties: false

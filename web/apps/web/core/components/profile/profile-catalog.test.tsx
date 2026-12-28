@@ -7,7 +7,7 @@ import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueListPage, Label } from "@nerve/api-client";
+import type { IssuePage, Label } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, EIssuesStoreType, FILTER_FIELD_TYPE } from "@nerve/types";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { seedAccount } from "@/store/user/fake-account";
@@ -61,7 +61,7 @@ function saved(display: object) {
   );
 }
 /** nerve answers the work items' read with page and the catalog's with labels, the projects' states as the tab does. */
-function answering(page: IssueListPage, labels: Label[]) {
+function answering(page: IssuePage, labels: Label[]) {
   const states = tab.nerve.respond;
   tab.nerve.respond = (call) => {
     if (call.path === CATALOG) call.answer(json(200, { data: labels }));
