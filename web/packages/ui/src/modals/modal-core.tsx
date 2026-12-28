@@ -63,8 +63,8 @@ type Props = Closing & {
  * mount it with its page or only while it is open. While it is open the page behind it is inert and hidden from
  * assistive technology (aria-hidden): Tab stays within the dialog, the pointer reaches nothing behind it, and a screen
  * reader reads the dialog alone; the lists, pickers and toasts that open from it render outside the page (portals) and
- * stay usable and read. The focus stays within it: a control that loses it while disabled (a button whose request is
- * out) leaves it to the dialog, and has it back once enabled (keepFocusIn); an Escape while it has no handleClose
+ * stay usable and read. The focus stays within it: a control that loses it while natively disabled leaves it to the
+ * dialog, and has it back once enabled (keepFocusIn); an Escape while it has no handleClose
  * leaves the focus where it is. Closed, it gives the focus back to what had it before it opened. Content that crashes as
  * it renders leaves the dialog, saying so, over a page that goes on (ErrorBoundary), and closable (dismiss).
  */

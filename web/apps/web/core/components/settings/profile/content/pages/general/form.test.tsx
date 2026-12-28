@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, problem, refusedField } from "@/lib/auth/fake-nerve";
-import { draw, get, press, settle, takeDown, type } from "@/lib/fake-dom";
+import { draw, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
@@ -60,10 +60,12 @@ it("sends the names, the address not among them, and says nerve made the change"
   await renamed();
   expect(changes()).toMatchObject([{ path: "/api/v0/me" }]);
   expect(changes()[0]!.body).toEqual(NAMES);
-  expect((get("button", "saving") as HTMLButtonElement).disabled).toBe(true);
+  await press("saving");
   await answer(json(200, { ...ada, ...NAMES }));
+  expect(changes(), "sent once, nor again once answered").toHaveLength(1);
   expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "profile_updated" }]);
-  expect((get("button", "save_changes") as HTMLButtonElement).disabled).toBe(false);
+  await press("save_changes");
+  expect(changes()).toHaveLength(2);
 });
 
 it("sends nothing while a name asked for is empty, and says so under it", async () => {

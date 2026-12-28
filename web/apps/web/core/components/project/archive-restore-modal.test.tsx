@@ -93,10 +93,11 @@ it("is busy, and cannot be dismissed, until nerve has answered", async () => {
   await press("archive");
   expect(names("button")).toEqual(["cancel", "common.archiving"]);
   expect((get("button", "cancel") as HTMLButtonElement).disabled).toBe(true);
-  expect((get("button", "common.archiving") as HTMLButtonElement).disabled).toBe(true);
+  await press("common.archiving");
   await key("Escape");
   expect(onClose).not.toHaveBeenCalled();
   await answer(problem(403, "forbidden"));
+  expect(nerve.calls, "sent once, nor again once answered").toHaveLength(1);
   expect(names("button")).toEqual(["cancel", "archive"]);
   await key("Escape");
   expect(onClose).toHaveBeenCalledTimes(1);

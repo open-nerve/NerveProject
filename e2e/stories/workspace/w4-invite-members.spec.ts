@@ -10,7 +10,7 @@ import {
 import { expectInvitations } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, recordFocuses, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import { announced, closedByEscape, closedWithin, modalDialog } from "../../fixtures/dialogs";
+import { announced, closedByEscape, closedWithin, focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { holdAnswer, sentTo } from "../../fixtures/requests";
@@ -303,17 +303,17 @@ test("W4 (page): the admin invites people, and changes, copies and deletes their
   });
 
   // each address is read invalid, its message its description; the first row's has the focus, and nothing takes it
-  // first, not even the button as it is enabled again (keepFocusIn's return waits for the refusal's focus)
+  // first
   const address = (index: number) => page.locator(`[id="invitations.${index}.email"]`);
   await test.step("The member's address and erin's: refused, each under its row, and the form stays open", async () => {
-    // While nerve has them, the button is busy and the dialog has the focus (keepFocusIn).
+    // While nerve has them, the button is busy and the focus stays in the dialog.
     const releaseRefusal = await holdAnswer(page, "POST", invitations);
     const refusing = sendInvitations(page, slug, [
       { email: memberEmail, role: "Member" },
       { email: erinEmail, role: "Member" },
     ]);
     await expect(page.getByRole("dialog").getByRole("button", { name: "Sending invitations" })).toBeDisabled();
-    await expect(modalDialog(page)).toBeFocused();
+    expect(await focusInDialog(page)).toBe(true);
     const refusalFocuses = await recordFocuses(page);
     await releaseRefusal();
     const refused = await refusing;

@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { cn } from "@nerve/utils";
+import { pressProps } from "../button/press-props";
 import type { IconButtonProps } from "./helper";
 import { iconButtonVariants } from "./helper";
 
@@ -20,6 +21,7 @@ const IconButton = React.forwardRef(function IconButton(
     type = "button",
     loading = false,
     disabled = false,
+    onClick,
     icon: Icon,
     iconClassName = "",
     ...rest
@@ -30,8 +32,8 @@ const IconButton = React.forwardRef(function IconButton(
       ref={ref}
       type={type}
       className={cn(iconButtonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
       {...rest}
+      {...pressProps({ loading, disabled, onClick })}
     >
       <Icon
         className={cn(

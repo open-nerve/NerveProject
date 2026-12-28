@@ -30,10 +30,10 @@ type CardFocus = {
  * notification.not_found, and as it stays. A card holds the focus while it or anything it opened has it, its snooze
  * menu and its dialog too (React's tree, through their portals), until it goes elsewhere. Losing it to nothing does not
  * end its holding it: a control disabled while its change is out, which a browser blurs (Chromium and Firefox, WebKit
- * when it was pressed from the keyboard), the card's actions and its dialog's submit button; the snooze menu, which
- * goes with the focus as a preset is chosen, its button disabled by then, so that Headless UI cannot give it back. The
- * submit button's blur reaches the list after the dialog has the focus again (keepFocusIn, a microtask that a browser
- * runs between an event's listeners, jsdom after). A card's place is its main button, its first. The card having
+ * when it was pressed from the keyboard), one of the card's actions; the snooze menu, which goes with the focus as a
+ * preset is chosen, its button disabled by then, so that Headless UI cannot give it back. The blur of a control of the
+ * dialog reaches the list after the dialog has the focus again (keepFocusIn, a microtask that a browser runs between an
+ * event's listeners, jsdom after). A card's place is its main button, its first. The card having
  * stayed (a read change, R8; a refusal), the control that had the focus last, or the button of the menu it was in, has
  * it back once it is enabled again while nothing has it (O4): a preset chosen by the keyboard or by the pointer (whose
  * press focuses the item, never the menu's button) gives it back to the snooze menu's button. ids are the cards shown,
