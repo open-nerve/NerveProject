@@ -59,8 +59,8 @@ function Breadcrumbs({ className, children, onBack, isLoading = false }: Breadcr
 
       {isSmallScreen && childrenArray.length > 1 && (
         <>
-          <div className="flex items-center gap-2.5 p-1">
-            {onBack && (
+          {onBack && (
+            <div className="flex items-center gap-2.5 p-1">
               <button
                 type="button"
                 onClick={onBack}
@@ -69,9 +69,9 @@ function Breadcrumbs({ className, children, onBack, isLoading = false }: Breadcr
               >
                 ...
               </button>
-            )}
-            <ChevronRightOutline className="h-3.5 w-3.5 flex-shrink-0 text-placeholder" aria-hidden="true" />
-          </div>
+              <ChevronRightOutline className="h-3.5 w-3.5 flex-shrink-0 text-placeholder" aria-hidden="true" />
+            </div>
+          )}
           <div className="flex items-center gap-2.5 p-1">
             {isLoading ? (
               <BreadcrumbItemLoader />

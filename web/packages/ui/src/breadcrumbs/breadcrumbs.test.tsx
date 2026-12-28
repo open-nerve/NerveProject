@@ -39,6 +39,7 @@ async function render(width: number, onBack?: () => void) {
       </Breadcrumbs>
     )
   );
+  await act(async () => void window.dispatchEvent(new Event("resize")));
 }
 
 it("a narrow window's way back is a button with a name, which goes back", async () => {
@@ -57,4 +58,6 @@ it("there is none in a wide window, nor where there is nowhere to go back to", a
   expect(container.querySelector("button")).toBeNull();
   await render(390);
   expect(container.querySelector("button")).toBeNull();
+  // the last crumb alone, no arrow from nowhere before it
+  expect([container.textContent, container.querySelector("svg")]).toEqual(["Cycles", null]);
 });
