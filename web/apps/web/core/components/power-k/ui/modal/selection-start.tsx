@@ -1,6 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useEffect, useRef, type RefObject } from "react";
 import { useCommandState } from "cmdk";
+// nerve imports
+import { isComposing } from "@nerve/utils";
 
 /** Where the selection begins among the rows shown, and whether the person has moved it since. */
 export type SelectionStart = {
@@ -8,6 +10,10 @@ export type SelectionStart = {
   command?: string;
   moved: boolean;
 };
+
+/** Whether cmdk moves its selection at the key: these four, and with Ctrl n, j and p. */
+const moves = ({ key, ctrlKey }: KeyboardEvent) =>
+  ["ArrowDown", "ArrowUp", "Home", "End"].includes(key) || (ctrlKey && ["n", "j", "p"].includes(key));
 
 const ROWS = '[cmdk-item]:not([aria-disabled="true"])';
 /** The row the selection begins on, of those that may be chosen in the list that holds mark. */
@@ -43,12 +49,20 @@ export function KeepSelectionAtStart({ start, shows }: Props) {
   }, [start, value, shows]);
 
   useEffect(() => {
-    const list = mark.current?.closest("[cmdk-list]");
-    const moved = (event: Event) => {
+    // the keys that cmdk hears: of a search outside it, those alone that the search hands on to it
+    const root = mark.current?.closest("[cmdk-root]");
+    const pointed = (event: Event) => {
       if (event.target instanceof Element && event.target.closest(ROWS)) start.current.moved = true;
     };
-    list?.addEventListener("pointermove", moved);
-    return () => list?.removeEventListener("pointermove", moved);
+    const pressed = (event: Event) => {
+      if (event instanceof KeyboardEvent && !isComposing(event) && moves(event)) start.current.moved = true;
+    };
+    root?.addEventListener("pointermove", pointed);
+    root?.addEventListener("keydown", pressed);
+    return () => {
+      root?.removeEventListener("pointermove", pointed);
+      root?.removeEventListener("keydown", pressed);
+    };
   }, [start]);
 
   return <span ref={mark} hidden />;

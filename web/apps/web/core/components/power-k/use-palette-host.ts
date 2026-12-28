@@ -13,9 +13,6 @@ import type { TPowerKContext } from "@/lib/power-k/types";
 import type { TPowerKCommandsListProps } from "./ui/modal/commands-list";
 import type { SelectionStart } from "./ui/modal/selection-start";
 
-/** The keys that move the selection (cmdk's: with Ctrl, n, j and p too). */
-const MOVES = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
-
 type Host = {
   context: TPowerKContext;
   isOpen: boolean;
@@ -98,7 +95,6 @@ export function usePaletteHost({ context, isOpen, onClose }: Host) {
       return true;
     }
 
-    if (MOVES.has(event.key) || event.ctrlKey) start.current.moved = true;
     return false;
   };
 

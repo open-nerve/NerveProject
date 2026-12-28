@@ -2,16 +2,17 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // Which row of the palette is selected as its rows change, before the person has moved the selection and after: the
 // host, its list, the commands' store and cmdk are real; the commands are the test's.
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { observable } from "mobx";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, get, key, names, settle, takeDown } from "@/lib/fake-dom";
+import { draw, get, key, names, settle, takeDown, type } from "@/lib/fake-dom";
 import { pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
+import { TopNavPowerK } from "@/components/navigation/top-nav-power-k";
 import { usePaletteContext } from "../../use-palette-context";
 import { ProjectsAppPowerKCommandsList } from "./commands-list";
 import { PowerKModalCommandItem } from "./command-item";
@@ -49,19 +50,19 @@ function Palette() {
     />
   );
 }
+const show = (host: ReactNode) =>
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>{host}</MemoryRouter>
+    </SWRConfig>,
+    tab.app
+  );
 beforeEach(async () => {
   vi.useFakeTimers();
   ran.mockReset();
   tab = await issueStoreTab();
   await offer(run("home"), states, run("inbox"));
-  await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter>
-        <Palette />
-      </MemoryRouter>
-    </SWRConfig>,
-    tab.app
-  );
+  await show(<Palette />);
   await settle();
 });
 afterEach(async () => {
@@ -69,6 +70,10 @@ afterEach(async () => {
   tab.app.dispose();
 });
 
+/** The row a screen reader is told of: the one the search names as active. */
+const told = () =>
+  document.getElementById(document.querySelector('[role="combobox"]')!.getAttribute("aria-activedescendant") ?? "")
+    ?.textContent;
 const selected = () =>
   [...document.querySelectorAll('[role="option"][aria-selected="true"]')].map((row) => row.textContent);
 /** Keys pressed in the search, which has the focus. */
@@ -141,4 +146,62 @@ it("stays on what was picked on a page that stays open, whatever comes above it"
   await settle();
   expect(names("option")).toEqual(["New", "Bug", "Task"]);
   expect(selected()).toEqual(["Bug"]);
+});
+
+it("is told to a screen reader as the palette opens, as the search leaves other rows, and on a command's page", async () => {
+  const seen = [[selected(), told()]];
+  await type(document.querySelector<HTMLInputElement>('[role="combobox"]')!, "in");
+  await settle();
+  seen.push([selected(), told()]);
+  await type(document.querySelector<HTMLInputElement>('[role="combobox"]')!, "sta");
+  await settle();
+  seen.push([selected(), told()]);
+  await keys("Enter");
+  seen.push([selected(), told()]);
+  expect(seen).toEqual([
+    [["home"], "home"],
+    [["inbox"], "inbox"],
+    [["state"], "state"],
+    [["Backlog"], "Backlog"],
+  ]);
+});
+
+it("in the top navigation's box, is not moved by the keys that move the caret in its search, but by the arrows", async () => {
+  await show(<TopNavPowerK />);
+  const search = get("textbox", "power_k.search_commands");
+  await act(async () => {
+    search.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    search.focus();
+  });
+  await settle();
+  expect(selected()).toEqual(["home"]);
+  await key("Home", {}, search);
+  await key("End", {}, search);
+  await key("a", { ctrlKey: true }, search);
+  await offer(run("late"), run("home"), states, run("inbox"));
+  await settle();
+  expect(selected()).toEqual(["late"]);
+  await key("ArrowDown", {}, search);
+  await offer(run("later"), run("late"), run("home"), states, run("inbox"));
+  await settle();
+  expect(selected()).toEqual(["home"]);
+});
+
+it("is moved in the palette by Home and End, and by Ctrl with n, j and p, and by no other key with Ctrl", async () => {
+  const search = document.querySelector('[role="combobox"]');
+  await key("a", { ctrlKey: true }, search);
+  await offer(run("late"), run("home"), states, run("inbox"));
+  await settle();
+  expect(selected()).toEqual(["late"]);
+  await key("n", { ctrlKey: true }, search);
+  expect(selected()).toEqual(["home"]);
+  await offer(run("later"), run("late"), run("home"), states, run("inbox"));
+  await settle();
+  expect(selected()).toEqual(["home"]);
+});
+
+it("is picked by a press that leaves the focus in the search", async () => {
+  const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  await act(async () => void get("option", "inbox").dispatchEvent(down));
+  expect(down.defaultPrevented).toBe(true);
 });

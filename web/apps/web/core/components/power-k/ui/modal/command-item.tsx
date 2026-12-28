@@ -56,6 +56,8 @@ export function PowerKModalCommandItem(props: Props) {
       value={value}
       keywords={keywords}
       onSelect={onSelect}
+      // the focus stays in the search, for what is typed next
+      onMouseDown={(event) => event.preventDefault()}
       className="focus:outline-none"
       disabled={isDisabled}
     >
