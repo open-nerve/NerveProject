@@ -672,7 +672,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
   - 挂在工作项上的东西（评论、链接、表情、关联、子项）：`IssueResources.change`，按工作项排队，修改只说发什么、回答写到哪里、之后重读什么（`core/store/issue/issue-details/change.ts` 的 `Change`）；草稿有自己的队列，轮到之后同样走 `sendInTurn`。被拒时什么都不改；确认之后重读失败是那份数据的错误，不是这次修改失败。
   - 工作项自己的字段与收集箱的处理：`core/store/issue/issue-writes.ts`。没有得到回答时只有这两处会重读一次再下结论（`issue-write-unanswered.ts`）。
   - 同一个目标在路上时不收第二下、别的目标照收（表情、下拉框里的标签与人）：`core/store/issue/sends.ts` 的 `Sends`，记在 store 里，浮层关了再开仍知道。
-  - 一个按钮或弹窗一次只发一个，在路上时再按不发：`core/hooks/use-sending.ts` 的 `useSending`，发出之后跟进什么仍经 `followInSession`；能不能发在 `send` 之前问，不该发的不让控件忙一拍。只显示一次的密钥另有 `useSecretOnce` 与 `SecretModal`：密钥一到就只有它自己的按钮能关，关掉之后随退场拿掉，退场走不完也在 350 毫秒后拿掉。
+  - 一个按钮或弹窗一次只发一个，在路上时再按不发：`core/hooks/use-sending.ts` 的 `useSending`；一列里每行各发各的，用同一道门带键的 `useSendings`。发出之后跟进什么仍经 `followInSession`；还要看组件或页面在不在的，用建在这道门上的 `use-followed-change.ts`；能不能发在 `send` 之前问，不该发的不让控件忙一拍。只显示一次的密钥另有 `useSecretOnce` 与 `SecretModal`：密钥一到就只有它自己的按钮能关，关掉之后随退场拿掉，退场走不完也在 350 毫秒后拿掉。
 - **权限变了就重新开始，由一处说**：读取的键与组件的 key 要随权限变时用 `core/hooks/use-permission-identity.ts` 的 `usePermissionIdentity`；等待之后再问“还是不是刚才的权限”，跟着一个组件的用 `usePermissionScope`，不跟着组件的（列表上的命令、拖放、离开之后才说的拒绝）用 `PermissionReads.since`。
 - **`@nerve/ui` 不依赖 `@nerve/i18n`**：组件的文字由调用方经 `t()` 以 props 传入。`@nerve/ui` 的 `package.json` 不声明 `@nerve/i18n`，pnpm 不把没有声明的包放进它的 `node_modules`，从 `@nerve/i18n` 导入的名字过不了 `@nerve/ui` 的类型检查。
 - **nerve 的 problem 码的文案只有一张表**：`PROBLEM_MESSAGES`（`core/lib/error-messages.ts`，M3/P8a 起）把每个码对到 `errors` 命名空间的文案键，`en`、`zh-CN` 两份 `errors.json` 各有这条文案。接口新声明一个码（3.5 的 `x-problem-codes`）时，同一个提交把它加进这三处：`error-messages.test.ts` 对照 `api/dist/openapi.yaml` 核对表中的码不缺不多、每个文案键在 `en` 中都有，i18n 的 `check:sync` 核对两种语言的键相同（M3 设计第 12 节约束 4）。
