@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { useCallback } from "react";
 import type { RecentVisit, Workspace } from "@nerve/api-client";
 // hooks
 import { useRecentVisits } from "@/hooks/store/use-recent-visits";
@@ -20,7 +21,7 @@ export type RecentsRead = {
   visits: RecentVisit[] | undefined;
   /** Why the latest read of the filter's list failed, while it did (SWR's error); a list held stays the store's. */
   error: unknown;
-  /** Reads the filter's list again. */
+  /** Reads the filter's list again; one function from render to render. */
   retry: () => void;
 };
 
@@ -43,6 +44,7 @@ export function useRecentsRead(filter: RecentVisitsFilter): RecentsRead | undefi
     (id, slug, named) => fetchRecentVisits({ id, slug }, named as RecentVisitsFilter),
     { dedupingInterval: 0 }
   );
+  const retry = useCallback(() => void mutate(), [mutate]);
   if (!workspace) return undefined;
-  return { workspace, visits: getRecentVisits(workspace.id, filter), error, retry: () => void mutate() };
+  return { workspace, visits: getRecentVisits(workspace.id, filter), error, retry };
 }

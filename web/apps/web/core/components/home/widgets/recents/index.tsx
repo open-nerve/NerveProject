@@ -36,7 +36,7 @@ const EMPTY: Record<RecentVisitsFilter, { asset: CompactAssetType; i18n_key: str
  * greeting is the page's one h2) that names its region. A list held is drawn, a work item's visit and a project's each
  * its row, in nerve's order, while a read again is out and after it failed too (re-98 m3); an empty one says the
  * filter's own words. Nothing held: a skeleton while the read is out; why it failed, with a retry, once refused. It hosts
- * the home's peek, which a work item's row opens (spec 2.10), and the reads of the states of the archived projects of
+ * the home's peek, which a work item's row opens (spec 2.10) and whose closing has the list read again, and the reads of the states of the archived projects of
  * its rows the caller is a member of (useArchivedMemberProjects, ArchivedProjectStates; M8 P5 spec §2.9).
  */
 export const RecentsWidget = observer(function RecentsWidget() {
@@ -88,7 +88,7 @@ export const RecentsWidget = observer(function RecentsWidget() {
       ) : (
         <RecentsLoader />
       )}
-      <HomePeek workspaceSlug={workspace.slug} />
+      <HomePeek workspaceSlug={workspace.slug} onClosed={retry} />
       {archived.map((projectId) => (
         <ArchivedProjectStates key={projectId} projectId={projectId} />
       ))}
