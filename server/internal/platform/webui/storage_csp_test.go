@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"cmp"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,7 +11,7 @@ import (
 func TestStorageCSP(t *testing.T) {
 	files := fstest.MapFS{"index.html": {Data: []byte(scriptedIndex)}, "assets/app.js": {Data: []byte("export {};")}}
 	for _, origin := range []string{"", "https://files.example.com", "http://127.0.0.1:8333", "https://my.bucket.s3.example.com:9443"} {
-		t.Run(origin, func(t *testing.T) {
+		t.Run(cmp.Or(origin, "no origin"), func(t *testing.T) {
 			h, err := Handler(files, Options{StorageOrigin: origin})
 			if err != nil {
 				t.Fatal(err)

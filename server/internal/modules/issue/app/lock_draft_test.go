@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"uuid"
@@ -58,7 +59,7 @@ func TestDraftLocks(t *testing.T) {
 		})
 	}
 	for _, deleted := range []bool{false, true} {
-		t.Run("resource before demotion", func(t *testing.T) {
+		t.Run(fmt.Sprintf("resource before demotion, deleted %t", deleted), func(t *testing.T) {
 			w := newDraftWorld()
 			w.auth.answers = []error{nil, shared.Forbidden()}
 			w.w.waited = func() {

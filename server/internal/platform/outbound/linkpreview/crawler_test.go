@@ -1,6 +1,7 @@
 package linkpreview_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"net/http"
@@ -62,7 +63,7 @@ func TestCrawlerLimitsAndFailures(t *testing.T) {
 			{"image/gif", "image/gif"}, {"image/jpeg", "image/jpeg"}, {"image/webp", "image/webp"},
 			{"IMAGE/PNG; charset=binary", "image/png"}, {"image/svg+xml", ""}, {"text/plain", ""}, {"image/png; broken", ""}, {"", ""},
 		} {
-			t.Run(tc.mime, func(t *testing.T) {
+			t.Run(cmp.Or(tc.mime, "none"), func(t *testing.T) {
 				s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if r.URL.Path == "/" {
 						response(w, 200, "text/html", "<title>kept</title>")

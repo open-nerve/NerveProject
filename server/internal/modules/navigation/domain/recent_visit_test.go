@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
 	"testing"
@@ -22,7 +23,7 @@ func TestARecentVisitsKind(t *testing.T) {
 		t.Fatalf("kinds %q and %q; want issue and project", domain.RecentVisitIssue, domain.RecentVisitProject)
 	}
 	for _, k := range []domain.RecentVisitKind{"page", "cycle", "module", "view", "folder", "", "Issue", "PROJECT", " issue"} {
-		t.Run(string(k), func(t *testing.T) {
+		t.Run(cmp.Or(string(k), "empty"), func(t *testing.T) {
 			err := domain.CheckRecentVisitKind(k)
 			var problem *shared.Error
 			if !errors.As(err, &problem) || problem.Code != shared.CodeValidationFailed || problem.ProblemStatus() != 422 ||

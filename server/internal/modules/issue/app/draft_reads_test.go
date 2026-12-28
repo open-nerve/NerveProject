@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"uuid"
@@ -25,7 +26,7 @@ func TestDraftReadVisibility(t *testing.T) {
 		sharedtest.WantOrder(t, w.log.calls, want...)
 	})
 	for _, guest := range []bool{false, true} {
-		t.Run("other owner", func(t *testing.T) {
+		t.Run(fmt.Sprintf("other owner, a guest %t", guest), func(t *testing.T) {
 			w := newDraftWorld()
 			w.s.row.CreatedByID = bob
 			want := error(domain.ErrDraftNotFound)
