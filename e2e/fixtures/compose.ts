@@ -162,6 +162,20 @@ async function backUp(project: ComposeProject, key: string, port: number, info: 
   return { dir, members, project: project.name, key, port };
 }
 
+/** Makes n accounts on an installation by README's users create, as its first one is made, and gives their addresses. */
+export async function createAccounts(
+  project: Pick<ComposeProject, "compose">,
+  info: TestInfo,
+  label: string,
+  n: number
+): Promise<string[]> {
+  const emails = Array.from({ length: n }, (_, k) => emailFor(info, `${label}-${k + 1}`));
+  // compose runs one users create at a time, as a person would
+  for (const email of emails)
+    await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
+  return emails;
+}
+
 export const composeTest = base.extend<{ installed: Installed; restore: (backup: Backup) => Promise<Restored> }>({
   installed: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern

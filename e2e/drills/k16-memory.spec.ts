@@ -3,13 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { TestInfo } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { createApi, createProject, createWorkspace, slugFor, type Api } from "../fixtures/api";
-import { bearer, createPAT, emailFor, login, password } from "../fixtures/auth";
+import { bearer, createPAT, login, password } from "../fixtures/auth";
 import { createIssueComment } from "../fixtures/comments";
-import { composeTest } from "../fixtures/compose";
+import { composeTest, createAccounts } from "../fixtures/compose";
 import { createIssue } from "../fixtures/issues";
 import { counts, measureFixture, type Measure, type Reading } from "../fixtures/measure";
 
@@ -37,21 +36,6 @@ const notFound = new Set(["/assets/manifest.json 404", "/assets/runtime.js 404",
 const root = path.resolve(import.meta.dirname, "../..");
 const queries = path.join(root, "server/internal/modules/identity/adapter/postgres/queries");
 const test = composeTest.extend<{ measure: Measure }>({ measure: measureFixture });
-
-/** n accounts made by README's users create, as the first one is: their addresses. */
-async function accounts(
-  project: { compose: (args: string[], input?: string) => Promise<string> },
-  info: TestInfo,
-  label: string,
-  n: number
-) {
-  const emails = Array.from({ length: n }, (_, k) => emailFor(info, `${label}-${k + 1}`));
-  for (const email of emails) {
-    // compose runs one users create at a time, as a person would
-    await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
-  }
-  return emails;
-}
 
 /** A call of the typed client that must answer 200, and the milliseconds it took. */
 async function timed(title: string, call: () => Promise<{ response: Response; error?: unknown }>) {
@@ -101,7 +85,7 @@ test("K16 (drill): the release image, installed as README says, idles under 50×
   measure,
 }, info) => {
   const api = createApi(installed.baseURL);
-  const peakers = await accounts(installed.project, info, "peak", 4);
+  const peakers = await createAccounts(installed.project, info, "peak", 4);
   await measure.start("k16-memory");
   const before = await measure.read();
 
@@ -241,7 +225,7 @@ test("the M2 handoff's measurements (drill): what argon2, the failure gate and a
   measure,
 }, info) => {
   const api = createApi(installed.baseURL);
-  const cpu = await accounts(installed.project, info, "cpu", 5);
+  const cpu = await createAccounts(installed.project, info, "cpu", 5);
   await measure.start("m2-measurements");
   // nerve's CPU (its cgroup's usage_usec, which the sidecar's own reads are not in) and the wall clock of one call
   const costOf = async (call: () => Promise<unknown>) => {
