@@ -240,8 +240,9 @@ func TestDraftPreparationsHostIdentity(t *testing.T) {
 					return nil, nil
 				}),
 			})
-			if _, err := u.Execute(ctx, draft, nil, nil); !errors.Is(err, domain.ErrAssetScopeChanged) {
-				t.Fatalf("mismatched owner: %v", err)
+			_, err := u.Execute(ctx, draft, nil, nil)
+			if _, refusal := errors.AsType[*shared.Error](err); err == nil || refusal {
+				t.Fatalf("mismatched owner: %v; want an internal error", err)
 			}
 		})
 	}

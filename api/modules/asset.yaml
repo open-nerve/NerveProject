@@ -23,7 +23,7 @@ paths:
         exist, is deleted or is another account's answers asset.not_found, to
         the workspace's admins too.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, asset.not_found, asset.scope_changed]
+      x-problem-codes: [validation_failed, asset.not_found]
       parameters:
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'

@@ -71,7 +71,7 @@ func TestAssetBusinessProblemMapping(t *testing.T) {
 		paths  []string
 	}{
 		{domain.ErrAssetNotFound, "asset.not_found", 404, []string{"prepare", "get", "content", "complete", "duplicate", "delete", "preparations"}},
-		{domain.ErrAssetScopeChanged, "asset.scope_changed", 409, []string{"prepare", "get", "content", "complete", "duplicate", "delete", "preparations"}},
+		{domain.ErrAssetScopeChanged, "asset.scope_changed", 409, []string{"prepare", "get", "content", "complete", "duplicate", "delete"}},
 		{shared.Forbidden(), "forbidden", 403, []string{"prepare", "get", "content", "complete", "duplicate", "delete"}},
 		{domain.ErrAssetNotUploaded, "asset.not_uploaded", 409, []string{"content", "duplicate"}},
 		{domain.ErrAssetTooLarge, "asset.too_large", 413, []string{"prepare", "complete", "duplicate"}},

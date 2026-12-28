@@ -217,7 +217,6 @@ paths:
       x-problem-codes:
         - validation_failed
         - asset.not_found
-        - asset.scope_changed
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -1340,7 +1339,6 @@ paths:
         - asset.not_found
         - asset.not_uploaded
         - asset.bound
-        - asset.scope_changed
         - server_busy
       requestBody:
         required: true
