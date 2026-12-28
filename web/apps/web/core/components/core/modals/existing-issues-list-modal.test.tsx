@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { button, click } from "@/lib/fake-dom";
+import { button, click, press } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
@@ -73,11 +73,17 @@ it("a submit from the previous project does not close the current modal", async 
   expect(close).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);
 });
-it("shows a search refusal and retries only the read", async () => {
+it("says that nerve refuses the search, with no retry", async () => {
   await render();
   await act(async () => tab.searches()[0]!.answer(problem(403, "forbidden")));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
+});
+it("says why a search failed and retries only the read, back in the search", async () => {
+  await render();
+  await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
-  await act(async () => button("common.retry").click());
+  await press("common.retry");
+  expect(document.activeElement).toBe(document.querySelector('[role="combobox"]'));
   await answer();
   expect(tab.searches()).toHaveLength(2);
   expect(document.querySelector('[role="alert"]')).toBeNull();

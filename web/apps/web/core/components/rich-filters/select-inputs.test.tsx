@@ -8,8 +8,9 @@ import { WorkItemFilterStore } from "@nerve/shared-state";
 import { getStartDateFilterConfig } from "@nerve/utils";
 import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE, EIssuesStoreType } from "@nerve/types";
 import type { IFilterOption, TMultiSelectFilterFieldConfig, TWorkItemFilterProperty } from "@nerve/types";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, press } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
+import { refusal } from "@/lib/fake-refusal";
 import { FilterValueInput } from "./filter-value-input/root";
 import { AddFilterDropdown } from "./add-filters/dropdown";
 import { FilterItem } from "./filter-item/root";
@@ -93,15 +94,20 @@ it("shows a current loading refusal with retry and ignores the previous config's
   expect(document.querySelector('[role="alert"]')).toBeNull();
   await act(async () => current.refuse(new Error("current refusal")));
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("Could not load options");
-  const retry = [...document.querySelectorAll("button")].find((button) => button.textContent === "Retry");
-  expect(retry).toBeDefined();
-  await act(async () => {
-    retry!.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }));
-    retry!.click();
-  });
+  await press("Retry");
   expect(document.querySelector('[role="alert"]')).toBeNull();
+  const value = host.querySelector("button")!;
+  expect(document.activeElement).toBe(value);
+  await act(async () => value.click());
   expect(document.querySelector('[role="option"]')?.textContent).toContain("Retried");
   expect(calls).toBe(2);
+});
+
+it("says that nerve refuses the options, with no retry", async () => {
+  await render(config(() => Promise.reject(refusal(403, "forbidden"))));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Could not load options Your role does not allow this."
+  );
 });
 
 it("keeps an unavailable selected ID visible and preserves it when another value is chosen", async () => {

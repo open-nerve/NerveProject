@@ -26,8 +26,7 @@ type FirstReadProps = {
 export function FirstRead({ reads, loader = null, retry = true, onward }: FirstReadProps) {
   const failure = failureOf(reads);
   if (!failure) return loader;
-  const onRetry = retry && !failure.denied ? failure.retry : undefined;
-  return <ReadFailure error={failure.error} onRetry={onRetry} onward={onward} />;
+  return <ReadFailure error={failure.error} onRetry={retry ? failure.retry : undefined} onward={onward} />;
 }
 
 type Props<T> = Omit<FirstReadProps, "onward"> & {

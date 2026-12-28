@@ -26,8 +26,8 @@ export type PageReadFailure = {
   error: unknown;
   /** Whether nerve refused what is held: it is not the caller's to see any more, or is not there. */
   denied: boolean;
-  /** Reads again each that failed; settles as they do. */
-  retry: () => Promise<unknown>;
+  /** Reads again each that failed; settles as they do. None where nerve refused, which that does not change. */
+  retry?: () => Promise<unknown>;
 };
 
 /** Why the reads that failed did, a refusal of what is held before any other; none while none did. */
@@ -38,6 +38,6 @@ export function failureOf(reads: readonly (PageRead | undefined)[]): PageReadFai
   return {
     error: (denied ?? failed[0])?.error,
     denied: denied !== undefined,
-    retry: () => Promise.allSettled(failed.map((read) => read.mutate())),
+    retry: denied ? undefined : () => Promise.allSettled(failed.map((read) => read.mutate())),
   };
 }
