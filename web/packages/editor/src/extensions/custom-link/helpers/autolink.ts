@@ -12,7 +12,7 @@ import type { EditorState, Transaction } from "@tiptap/pm/state";
 // extensions
 import { isInCode } from "@/extensions/code-inline/in-code";
 // local imports
-import { findLinks } from "./find-links";
+import { findLinksAtEnd } from "./find-links";
 
 /** The changes of a document so far that no link has been looked for in. */
 type Changes = { before: Node; transactions: readonly Transaction[] };
@@ -51,42 +51,16 @@ const linkAddresses = (type: MarkType, { before, transactions }: Changes, state:
     }
 
     if (textBlock && textBeforeWhitespace) {
-      const wordsBeforeWhitespace = textBeforeWhitespace.split(" ").filter((s) => s !== "");
-
-      if (wordsBeforeWhitespace.length <= 0) {
-        return;
+      const start = textBlock.pos + 1;
+      for (const link of findLinksAtEnd(textBeforeWhitespace)) {
+        const [from, to] = [start + link.from, start + link.to];
+        if (
+          isInCode(state.doc, from, to) ||
+          getMarksBetween(from, to, state.doc).some(({ mark }) => mark.type === type)
+        )
+          continue;
+        tr.addMark(from, to, type.create({ href: link.href }));
       }
-
-      const lastWordBeforeSpace = wordsBeforeWhitespace[wordsBeforeWhitespace.length - 1];
-      const lastWordAndBlockOffset = textBlock.pos + textBeforeWhitespace.lastIndexOf(lastWordBeforeSpace);
-
-      if (!lastWordBeforeSpace) {
-        return;
-      }
-
-      findLinks(lastWordBeforeSpace)
-        // Calculate link position.
-        .map((link) => ({
-          value: link.value,
-          href: link.href,
-          from: lastWordAndBlockOffset + link.start + 1,
-          to: lastWordAndBlockOffset + link.end + 1,
-        }))
-        .filter((link) => !isInCode(state.doc, link.from, link.to))
-        // Add link mark.
-        .forEach((link) => {
-          if (getMarksBetween(link.from, link.to, state.doc).some((item) => item.mark.type === type)) {
-            return;
-          }
-
-          tr.addMark(
-            link.from,
-            link.to,
-            type.create({
-              href: link.href,
-            })
-          );
-        });
     }
   });
 
