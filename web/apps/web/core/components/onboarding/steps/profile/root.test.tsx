@@ -1,105 +1,110 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
-import type { Mock } from "vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
-import type { KeptForm } from "@/lib/fake-form";
-import { refusal, underFields } from "@/lib/fake-refusal";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { heldChange, switchAccount } from "@/lib/auth/fake-tab";
+import { FakeNerve, json, problem, refusedField } from "@/lib/auth/fake-nerve";
+import { draw, get, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
+import { RootStore } from "@/store/root.store";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { ProfileSetupStep } from "./root";
 
 // When the onboarding's profile step hands the onboarding on, and what it says of nerve's refusal of the names (M2
-// design 7.3, M3 design 7.1, 7.4): the step renders on the server with a stand-in for its form (react-hook-form's
-// useForm, fake-form.ts), which keeps the step's submit and what the step says under the name; the test submits names
-// as the form would, and nerve answers them when the test says. Its session is fake-tab.ts's.
+// design 7.3, M3 design 7.1, 7.4): the step, its form and the stores are real, over a fake nerve.
 
-/** The names the step's form gives its submit. */
-type Names = { first_name: string; last_name: string };
-
-const page = vi.hoisted((): KeptForm<Names> & { updateCurrentUser: Mock } => ({
-  submit: undefined,
-  updateCurrentUser: vi.fn(),
-  setError: vi.fn(),
-}));
+const ada = { ...accountOf("ada"), first_name: "", last_name: "Lovelace" };
 /** The step hands the onboarding on: the root's part. */
 const onDone = vi.fn<() => Promise<void> | undefined>();
-vi.mock("react-hook-form", async () => (await import("@/lib/fake-form")).fakeForm(page));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => ({ data: { display_name: "ada" }, updateCurrentUser: page.updateCurrentUser }),
-}));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@/components/assets/profile-image", () => ({ ProfileImage: () => null }));
-vi.mock("@/components/assets/user-image-upload", () => ({ UserImageUpload: () => null }));
-
-/** Renders the step, and submits the names as its form would; settles once the step has. */
-async function named() {
-  renderToStaticMarkup(<ProfileSetupStep onDone={onDone} />);
-  if (!page.submit) throw new Error("the step showed no form");
-  await page.submit({ first_name: "Ada", last_name: "Lovelace" });
-}
-
-beforeEach(() => {
-  page.submit = undefined;
-  page.updateCurrentUser.mockReset();
-  page.updateCurrentUser.mockResolvedValue(undefined);
-  page.setError.mockReset();
+let nerve: FakeNerve, app: RootStore;
+beforeEach(async () => {
+  vi.useFakeTimers();
   onDone.mockReset();
+  nerve = new FakeNerve();
+  app = new RootStore(nerve.client());
+  await seedAccount(nerve, app.user, ada);
+  nerve.calls.length = 0;
+  await draw(
+    <MemoryRouter>
+      <ProfileSetupStep onDone={onDone} />
+    </MemoryRouter>,
+    app
+  );
+  await settle();
+});
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
 });
 
+const field = () => document.querySelector<HTMLInputElement>('input[name="first_name"]')!;
+/** What the page says of the name, as a screen reader reads it with the field. */
+const said = () =>
+  (field().getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join("");
+const goesOn = () => !(get("button", "continue") as HTMLButtonElement).disabled;
+const changes = () => nerve.calls.filter((call) => call.method === "PATCH");
+/** Types the name, and goes on. */
+async function named() {
+  await type(field(), "Ada");
+  await settle();
+  await pressButton("continue");
+}
+const answer = async (response: Response) => {
+  await act(async () => changes()[0]!.answer(response));
+  await settle();
+};
+
 describe("ProfileSetupStep", () => {
-  it("sends the names, then hands the onboarding on", async () => {
-    await named();
-    expect(page.updateCurrentUser.mock.calls).toEqual([[{ first_name: "Ada", last_name: "Lovelace" }]]);
-    expect(onDone.mock.calls).toEqual([[]]);
+  it("asks for the name first, and goes on only with one", async () => {
+    expect([document.activeElement === field(), goesOn()]).toEqual([true, false]);
+    await type(field(), "Ada");
+    await settle();
+    expect(goesOn()).toBe(true);
   });
 
-  it("stays busy until the root is done with the onboarding it handed on (its end, for one who has a workspace)", async () => {
+  it("sends the names, then hands the onboarding on, busy until the root is done with it", async () => {
+    // its end, for one who has a workspace
     const ending = heldChange<undefined>();
     onDone.mockReturnValueOnce(ending.sent);
-    const settled = settledYet(named());
-    await pageSettled();
-    expect([onDone.mock.calls, settled()]).toEqual([[[]], false]);
-    ending.answer(undefined);
-    await pageSettled();
-    expect(settled()).toBe(true);
+    await named();
+    expect(changes()).toMatchObject([{ path: "/api/v0/me" }]);
+    expect(changes()[0]!.body).toEqual({ first_name: "Ada", last_name: "Lovelace" });
+    expect([onDone.mock.calls, goesOn()]).toEqual([[], false]);
+    await answer(json(200, { ...ada, first_name: "Ada" }));
+    expect([onDone.mock.calls, goesOn()]).toEqual([[[]], false]);
+    await act(async () => ending.answer(undefined));
+    await settle();
+    expect(goesOn()).toBe(true);
   });
 
   it("stays when nerve refuses the names, its refusal of the name said under it", async () => {
-    page.updateCurrentUser.mockRejectedValueOnce(
-      refusal(422, "validation_failed", [{ field: "first_name", code: "required" }])
-    );
     await named();
-    expect([onDone.mock.calls, underFields(page.setError), toasts]).toEqual([
-      [],
-      [["first_name", "errors.field.required"]],
-      [],
-    ]);
+    await answer(refusedField("first_name", "required"));
+    expect([onDone.mock.calls, said(), toasts]).toEqual([[], "errors.field.required", []]);
+    expect(document.activeElement).toBe(field());
   });
 
   it("says in a toast a refusal that is not of the name", async () => {
-    page.updateCurrentUser.mockRejectedValueOnce(refusal(403, "forbidden"));
     await named();
-    expect([onDone.mock.calls, underFields(page.setError), toasts.map((toast) => toast.type)]).toEqual([
-      [],
-      [],
-      ["error"],
-    ]);
+    await answer(problem(403, "forbidden"));
+    expect([onDone.mock.calls, said(), toasts.map((toast) => toast.type)]).toEqual([[], "", ["error"]]);
   });
 
-  it.each(lateSettlings)(
+  it.each([
+    { settles: "is answered", response: () => json(200, { ...ada, first_name: "Ada" }) },
+    { settles: "is refused", response: () => refusedField("first_name", "required") },
+  ])(
     "hands nothing on and says nothing when the names' change $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const names = heldChange<undefined>();
-      page.updateCurrentUser.mockReturnValueOnce(names.sent);
-      const submitted = named();
-      switchAccount();
-      settle(names);
-      await submitted;
-      expect([onDone.mock.calls, page.setError.mock.calls, toasts]).toEqual([[], [], []]);
+    async ({ response }) => {
+      await named();
+      await act(async () => switchAccount());
+      await answer(response());
+      expect([onDone.mock.calls, said(), toasts]).toEqual([[], "", []]);
     }
   );
 });

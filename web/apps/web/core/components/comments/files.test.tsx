@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { commentFilesTab } from "./fake-comment-files";
@@ -174,11 +174,7 @@ it("a known body rejection keeps the selected IDs and exposes the field error un
   await upload();
   await enter();
   await act(async () => until(() => posts().length === 1, "POST"));
-  await act(async () =>
-    posts()[0]!.answer(
-      json(422, { status: 422, code: "validation_failed", errors: [{ field: "comment_html", code: "required" }] })
-    )
-  );
+  await act(async () => posts()[0]!.answer(refusedField("comment_html", "required")));
   await waitForPickerDOM(() => text()?.getAttribute("aria-invalid") === "true", "field refusal");
   expect(text()!.value).toBe("<p>keep after rejection</p>");
   expect(document.body.textContent).toContain("comment.txt");

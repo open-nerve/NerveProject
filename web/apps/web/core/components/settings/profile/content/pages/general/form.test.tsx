@@ -1,104 +1,105 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
-import type { Mock } from "vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "@nerve/api-client";
-import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
-import type { KeptForm } from "@/lib/fake-form";
-import { refusal, underFields } from "@/lib/fake-refusal";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { FakeNerve, json, problem, refusedField } from "@/lib/auth/fake-nerve";
+import { draw, get, pressButton, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
+import { RootStore } from "@/store/root.store";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { GeneralProfileSettingsForm } from "./form";
 
 // What the profile settings' general form says of how nerve settled the change of the names (M2 design 7.3, M3 design
-// 7.1): the form renders on the server with a stand-in for its form (react-hook-form's useForm, fake-form.ts), which
-// keeps the form's submit and what it says under its fields; the test submits the names as the form would, and nerve
-// answers them when the test says. Its session is fake-tab.ts's.
+// 7.1): the form and the stores are real, over a fake nerve; the test types the names and saves as a person would.
 
-/** What the form's fields hold, as it gives its submit. */
-type Names = { first_name: string; last_name: string; display_name: string; email: string };
-
-const form = vi.hoisted((): KeptForm<Names> & { updateCurrentUser: Mock } => ({
-  submit: undefined,
-  setError: vi.fn(),
-  updateCurrentUser: vi.fn(),
-}));
-vi.mock("react-hook-form", async () => (await import("@/lib/fake-form")).fakeForm(form));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => ({ data: undefined, updateCurrentUser: form.updateCurrentUser }),
-}));
-vi.mock("@/components/account/deactivate-account-modal", () => ({ DeactivateAccountModal: () => null }));
-vi.mock("@/components/settings/boxed-control-item", () => ({ SettingsBoxedControlItem: () => null }));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@/components/assets/profile-image", () => ({ ProfileImage: () => null }));
-vi.mock("@/components/assets/user-image-upload", () => ({ UserImageUpload: () => null }));
-
-const ada: User = {
-  id: "u-ada",
-  email: "ada@example.com",
-  first_name: "Ada",
-  last_name: "Lovelace",
-  display_name: "ada",
-  user_timezone: "UTC",
-  avatar_asset_id: null,
-  cover_image_asset_id: null,
-  avatar_url_expires_at: null,
-  cover_image_url_expires_at: null,
-  avatar_url: null,
-  cover_image_url: null,
-  created_at: "2026-01-01T00:00:00Z",
-};
-
-/** Renders the form, and submits new names as it would; settles once the form has. */
-async function renamed() {
-  renderToStaticMarkup(<GeneralProfileSettingsForm user={ada} />);
-  if (!form.submit) throw new Error("the page showed no form");
-  await form.submit({ first_name: "Augusta", last_name: "King", display_name: "augusta", email: ada.email });
-}
-
-beforeEach(() => {
-  form.submit = undefined;
-  form.setError.mockReset();
-  form.updateCurrentUser.mockReset();
-  form.updateCurrentUser.mockResolvedValue(ada);
-});
-
-describe("GeneralProfileSettingsForm", () => {
-  it("sends the names, the address not among them, and says nerve made the change", async () => {
-    await renamed();
-    expect(form.updateCurrentUser.mock.calls).toEqual([
-      [{ first_name: "Augusta", last_name: "King", display_name: "augusta" }],
-    ]);
-    expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "profile_updated" }]);
-  });
-
-  it("says a refusal under the field it names, and no toast", async () => {
-    form.updateCurrentUser.mockRejectedValueOnce(
-      refusal(422, "validation_failed", [{ field: "display_name", code: "too_long" }])
-    );
-    await renamed();
-    expect([underFields(form.setError), toasts]).toEqual([[["display_name", "errors.field.too_long"]], []]);
-  });
-
-  it("says in a toast a refusal that names no field of the form", async () => {
-    form.updateCurrentUser.mockRejectedValueOnce(refusal(403, "forbidden"));
-    await renamed();
-    expect([underFields(form.setError), toasts.map((toast) => toast.type)]).toEqual([[], ["error"]]);
-  });
-
-  it.each(lateSettlings)(
-    "says nothing when the change $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const change = heldChange<undefined>();
-      form.updateCurrentUser.mockReturnValueOnce(change.sent);
-      const submitted = renamed();
-      switchAccount();
-      settle(change);
-      await submitted;
-      expect([form.setError.mock.calls, toasts]).toEqual([[], []]);
-    }
+const ada = { ...accountOf("Ada"), first_name: "Ada", last_name: "Lovelace", display_name: "ada" };
+const NAMES = { first_name: "Augusta", last_name: "King", display_name: "augusta" };
+let nerve: FakeNerve, app: RootStore;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  nerve = new FakeNerve();
+  app = new RootStore(nerve.client());
+  await seedAccount(nerve, app.user, ada);
+  nerve.calls.length = 0;
+  await draw(
+    <MemoryRouter>
+      <GeneralProfileSettingsForm user={ada} />
+    </MemoryRouter>,
+    app
   );
 });
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
+});
+
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+/** What the page says of a field, as a screen reader reads it with the field. */
+const saidOf = (name: string) =>
+  (field(name).getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join("");
+const changes = () => nerve.calls.filter((call) => call.method === "PATCH");
+/** Types the new names, and saves them. */
+async function renamed() {
+  await type(field("first_name"), NAMES.first_name);
+  await type(field("last_name"), NAMES.last_name);
+  await type(field("display_name"), NAMES.display_name);
+  await pressButton("save_changes");
+}
+const answer = async (response: Response) => {
+  await act(async () => changes()[0]!.answer(response));
+  await settle();
+};
+
+it("sends the names, the address not among them, and says nerve made the change", async () => {
+  await renamed();
+  expect(changes()).toMatchObject([{ path: "/api/v0/me" }]);
+  expect(changes()[0]!.body).toEqual(NAMES);
+  expect((get("button", "saving") as HTMLButtonElement).disabled).toBe(true);
+  await answer(json(200, { ...ada, ...NAMES }));
+  expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "profile_updated" }]);
+  expect((get("button", "save_changes") as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("sends nothing while a name asked for is empty, and says so under it", async () => {
+  await type(field("first_name"), "");
+  await pressButton("save_changes");
+  expect([changes(), saidOf("first_name")]).toEqual([[], "common.errors.required"]);
+  expect(document.activeElement).toBe(field("first_name"));
+});
+
+it("says a refusal under the field it names, which has the focus, and no toast", async () => {
+  await renamed();
+  await answer(refusedField("display_name", "too_long"));
+  expect([saidOf("display_name"), saidOf("first_name"), toasts]).toEqual(["errors.field.too_long", "", []]);
+  expect(field("display_name").getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(field("display_name"));
+});
+
+it("says in a toast a refusal that names no field of the form", async () => {
+  await renamed();
+  await answer(problem(403, "forbidden"));
+  expect(["first_name", "last_name", "display_name"].map(saidOf)).toEqual(["", "", ""]);
+  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
+});
+
+it.each([
+  { settles: "is answered", response: () => json(200, { ...ada, ...NAMES }) },
+  {
+    settles: "is refused",
+    response: () => refusedField("display_name", "too_long"),
+  },
+])(
+  "says nothing when the change $settles after another tab moved this one to another account",
+  async ({ response }) => {
+    await renamed();
+    await act(async () => switchAccount());
+    await answer(response());
+    expect([saidOf("display_name"), toasts]).toEqual(["", []]);
+  }
+);

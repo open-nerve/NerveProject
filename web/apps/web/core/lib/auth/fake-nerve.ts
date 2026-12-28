@@ -120,6 +120,10 @@ export function problem(status: number, code: string, headers: Record<string, st
   return json(status, { status, code, title: "", detail: code }, headers);
 }
 
+/** nerve's refusal of a field of what was sent, by its code (validation_failed). */
+export const refusedField = (field: string, code: string) =>
+  json(422, { status: 422, code: "validation_failed", title: "", errors: [{ field, code, message: "" }] });
+
 export const noContent = () => new Response(null, { status: 204 });
 
 /** A request as the tests name it: its method and its path. */

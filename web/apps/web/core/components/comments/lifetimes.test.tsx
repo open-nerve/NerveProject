@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -61,13 +61,7 @@ it("a failed comment edit and an independent new comment survive another attachm
   await tab.enter(edited);
   const path = `/api/v0/issue-comments/${tab.comment.id}`;
   await act(async () => until(() => tab.nerve.to(path).length === 1, "edit"));
-  await act(async () =>
-    tab.nerve
-      .to(path)[0]!
-      .answer(
-        json(422, { status: 422, code: "validation_failed", errors: [{ field: "comment_html", code: "required" }] })
-      )
-  );
+  await act(async () => tab.nerve.to(path)[0]!.answer(refusedField("comment_html", "required")));
   tab.control.core = (call) => call.answer(problem(503, "server_busy"));
   await issueUpload();
   await waitForPickerDOM(() => !tab.text(), "body withdrawn");

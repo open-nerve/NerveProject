@@ -4,7 +4,7 @@ import { draw, host, takeDown } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { accountOf } from "@/store/member/fake-users";
@@ -272,9 +272,7 @@ for (const edit of [false, true]) {
       binding
         .tab!.nerve.to(path)
         .find((call) => call.method === method)!
-        .answer(
-          json(422, { status: 422, code: "validation_failed", errors: [{ field: "comment_html", code: "required" }] })
-        )
+        .answer(refusedField("comment_html", "required"))
     );
     expect(host.querySelector("textarea")?.value).toBe("<p>kept</p>");
     const invalid = host.querySelector<HTMLElement>('[aria-invalid="true"]');
