@@ -165,7 +165,7 @@ it("another notification of a work item deleted in the preview says that it is g
   await deletePeeked("x");
   await send("second");
   expect(failure()).toContain("errors.issue_not_found");
-  await send("common.close_peek_view");
+  await send("close");
   expect(failure()).toBe("");
   expect(document.activeElement).toBe(named("second"));
 });

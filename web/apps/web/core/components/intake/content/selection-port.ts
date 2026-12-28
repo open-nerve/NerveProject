@@ -38,11 +38,4 @@ export type IntakeSelectionPort =
        */
       navigation: (screen: "wide" | "narrow") => ReactNode;
     })
-  | (Selection & {
-      kind: "embed";
-      /**
-       * The embed's close, its headers' named button (Close): the selection, the preview's notification, is cleared
-       * (as leave clears it), the focus landing as the notifications page lands it (R26).
-       */
-      close: () => void;
-    });
+  | (Selection & { kind: "embed" });

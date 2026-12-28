@@ -7,7 +7,15 @@ import { createIssueComment } from "../../fixtures/comments";
 import { shownWithin } from "../../fixtures/dialogs";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import { createIssue } from "../../fixtures/issues";
-import { cardButton, embedClose, listedIds, listRegion, opened, previewOf } from "../../fixtures/intake-embed";
+import {
+  cardButton,
+  embedClose,
+  listedIds,
+  listRegion,
+  opened,
+  peekInPreview,
+  previewOf,
+} from "../../fixtures/intake-embed";
 import { expectLanded, focusedName, NARROW, optionsOf, tabTo } from "../../fixtures/intake-focus";
 import {
   descriptionReady,
@@ -25,7 +33,6 @@ import {
 } from "../../fixtures/intake-pages";
 import { tabKey } from "../../fixtures/keys";
 import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { expectPopupBesideButton } from "../../fixtures/menus";
 import { detailPath, expectNothingSelected, notificationsPath } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
@@ -92,7 +99,7 @@ test("H10 (page): alice triages three pending work items from their notification
     "href",
     `/${slug}/projects/${web.id}/intake?currentTab=open&inboxIssueId=${crash.id}`
   );
-  await expect(closePeekButton(page)).toHaveCount(0);
+  await expect(peekInPreview(page)).toHaveCount(0);
   await expect(previewOf(page).getByRole("button", { name: /^(Previous|Next) work item$/ })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Bug", exact: true })).toBeVisible();
   const assignees = detail.getByRole("button", { name: "Add assignees Alice", exact: true });
@@ -170,7 +177,7 @@ test("H10 (page): alice triages three pending work items from their notification
   await expectLanded(detail);
   await expect(moving).toHaveCount(0);
   await expect(shownStatus(page, "Accepted")).toBeVisible();
-  await expect(closePeekButton(page)).toHaveCount(0);
+  await expect(peekInPreview(page)).toHaveCount(0);
   expect(await listedIds(page)).toEqual(ids);
   await readsSettled(sent);
   expect(await Promise.all([crash, slow, dark].map(async (issue) => (await intakeRowOf(db, issue.id)).status))).toEqual(
@@ -217,7 +224,7 @@ test("H10 (page): bob, a member, sees a pending, a declined and an accepted work
       `/${slug}/projects/${web.id}/intake?currentTab=${tab}&inboxIssueId=${issue.id}`
     );
     await expect(detail.getByRole("button", { name: /^(Accept|Decline|Options)$/ })).toHaveCount(0);
-    await expect(closePeekButton(page)).toHaveCount(0);
+    await expect(peekInPreview(page)).toHaveCount(0);
   };
 
   // Crash on save, pending, and Buy now, declined: each embedded, read twice, nothing to triage.
@@ -231,10 +238,9 @@ test("H10 (page): bob, a member, sees a pending, a declined and an accepted work
   // its close clears the selection, the focus on its card's main button (O7).
   const darkCard = cardButton(page, assigned, dark);
   expect(await opened(page, darkCard, dark, { gets: 1, versions: true })).toBe(1);
-  const close = closePeekButton(page);
-  await expect(close).toBeVisible();
+  await expect(peekInPreview(page)).toBeVisible();
   await expect(detail).toHaveCount(0);
-  await close.click();
+  await embedClose(page).click();
   await expectNothingSelected(page);
   await expect.poll(() => darkCard.evaluate((button) => button === document.activeElement)).toBe(true);
   await expectLanded(darkCard);

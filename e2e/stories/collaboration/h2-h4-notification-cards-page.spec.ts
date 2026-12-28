@@ -26,7 +26,7 @@ import {
 } from "../../fixtures/issues";
 import { createIssueLink, issueLinkDeleted, updateIssueLink } from "../../fixtures/links";
 import { retryButton } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { peekInPreview } from "../../fixtures/intake-embed";
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
 import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
@@ -298,7 +298,7 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await expect(shownStatus(page, "Pending")).toBeVisible();
     await expect(preview.getByRole("button", { name: "Copy work item link", exact: true })).toBeVisible();
     await expect(preview.getByRole("link", { name: "Open work item", exact: true })).toBeVisible();
-    await expect(closePeekButton(page)).toHaveCount(0);
+    await expect(peekInPreview(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
     await expect
       .poll(() => notificationStates(db, [crashNote?.id ?? ""]))

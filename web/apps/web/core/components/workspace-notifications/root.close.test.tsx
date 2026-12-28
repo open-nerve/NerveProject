@@ -107,6 +107,18 @@ const closes = () => [...(preview()?.querySelectorAll<HTMLButtonElement>('button
 /** The keyboard's press of the close: it has the focus first, as Tab gives it, then Enter clicks it. */
 const pressClose = () => press(closes()[0]);
 
+it("has one Close all along, so that a press begun on it as the work item is read leaves the notification", async () => {
+  await act(async () => cardOf("n-web")!.click());
+  await act(async () => until(() => fixture.issueReads.length === 1, "the work item's read"));
+  const [close] = closes();
+  await act(async () => fixture.issueReads[0]!());
+  await settle();
+  expect(host.querySelector("[data-peek]")).not.toBeNull();
+  expect(closes()).toEqual([close]);
+  await press(close);
+  expect(pageState?.selected).toBeUndefined();
+});
+
 describe("the preview's close while it reads (T11 m1)", () => {
   it("is drawn while it reads the work item to judge how to show it: pressed, the notification is left through the page's landing", async () => {
     await act(async () => cardOf("n-web")!.click());

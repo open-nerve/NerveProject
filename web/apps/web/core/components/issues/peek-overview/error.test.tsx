@@ -40,12 +40,12 @@ const sections = () =>
     names("button").some((name) => name.startsWith(`common.${section}`))
   );
 
-async function peekAtX() {
+async function peekAtX(embedIssue = false) {
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "x" });
   await draw(
     <MemoryRouter>
       <SWRConfig value={{ provider: () => new Map() }}>
-        <IssuePeekOverview hostScope="test" />
+        <IssuePeekOverview hostScope="test" embedIssue={embedIssue} />
       </SWRConfig>
     </MemoryRouter>,
     tab.app
@@ -98,4 +98,15 @@ it("has one close button all along, so that a press begun as the work item is re
   expect(button("common.actions.copy_link"), "the work item's own controls are there").toBeDefined();
   await click(close);
   expect(issue.issueDetail.peekIssue).toBeUndefined();
+});
+
+it("has none of its own embedded in a page, which has its own over it", async () => {
+  const held: Call[] = [];
+  tab.nerve.respond = (call) => void held.push(call);
+  await peekAtX(true);
+  const closes = () => names("button").filter((name) => name.includes("close"));
+  expect([held.length > 0, closes()]).toEqual([true, []]);
+  for (const call of held.splice(0)) call.answer(problem(503, "server_busy"));
+  await settle();
+  expect([all("alert").length, closes()]).toEqual([1, []]);
 });

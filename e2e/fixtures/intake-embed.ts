@@ -16,9 +16,14 @@ export function previewOf(page: Page): Locator {
   return page.getByRole("region", { name: "Preview", exact: true });
 }
 
-/** The embed's close: the button named Close inside the preview (a toast's close is named so too, re-95 m12). */
+/** The preview's close, whatever it embeds: the button named Close in it (a toast's close is named so too, re-95 m12). */
 export function embedClose(page: Page): Locator {
   return previewOf(page).getByRole("button", { name: "Close", exact: true });
+}
+
+/** What the preview has of a work item it peeks at, and not of an intake's detail embedded: the link to its page. */
+export function peekInPreview(page: Page): Locator {
+  return previewOf(page).getByRole("link", { name: "Open work item in full screen", exact: true });
 }
 
 /** The main button (its first) of the card of the notifications page's list that says text of the work item issue. */
