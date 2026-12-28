@@ -164,7 +164,7 @@ it("a failed first list read exposes a GET retry outside the loading gate", asyn
   await act(async () => retry!.click());
   await until(() => lists().length === 2, "first page retry");
   await act(async () => lists()[1]!.answer(json(200, list("list"))));
-  expect(document.querySelector('a[data-issue-id="parent"]')).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="parent"]')).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it("spreadsheet child refusal has an accessible expansion control and a read-only retry", async () => {

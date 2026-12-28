@@ -108,7 +108,7 @@ export async function mount(rows: Issue[] = [a, b, c], actions?: TRenderQuickAct
 }
 const column = (group: string) => host.querySelector(`[id^="${group}__"]`)!;
 export function visible(group: string) {
-  return [...column(group).querySelectorAll('a[id^="issue_"]')].map((el) => el.id.split("_")[1]);
+  return [...column(group).querySelectorAll('[id^="issue_"]')].map((el) => el.id.split("_")[1]);
 }
 /** Drags the card to the Done column, over the upper or lower half of the target's card if one is given, and drops it. */
 export async function send(sourceId: string, targetId: string | undefined, below = false) {

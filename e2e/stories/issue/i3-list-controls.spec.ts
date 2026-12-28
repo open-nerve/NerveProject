@@ -17,7 +17,7 @@ import {
 } from "../../fixtures/issue-list-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
-import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { addIssueButton, issueBlock, issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expectListBesideButton, expectPopupBesideButton } from "../../fixtures/menus";
 import { answerTo, sentHeld } from "../../fixtures/requests";
@@ -114,7 +114,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(options).toBeFocused();
-  const rowLink = issueRow(page, seed.row.id);
+  const rowLink = issueLink(page, seed.row.id);
   await rowLink.focus();
   await row.getByText("Control row", { exact: true }).click({ button: "right" });
   const menu = page.getByRole("menu");
@@ -245,7 +245,7 @@ test("C3: closing a loading peek returns keyboard focus to its trigger; its late
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch, queries } = await openIssueList(page, seed);
-  const trigger = issueRow(page, seed.row.id);
+  const trigger = issueLink(page, seed.row.id);
   const peek = peekView(page);
   await expect(trigger).toBeVisible();
   const lists = queries.length;
@@ -277,7 +277,7 @@ test("C3: peek layout selects its current mode, anchors the list and gives its r
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const trigger = issueRow(page, seed.row.id);
+  const trigger = issueLink(page, seed.row.id);
   const originalTrigger = await trigger.elementHandle();
   await trigger.click();
   const peek = peekView(page);

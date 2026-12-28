@@ -13,7 +13,6 @@ import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { Popover } from "@nerve/propel/popover";
 
-import { ControlLink } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -22,6 +21,7 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
+import { RowLink } from "@/components/common/row-link";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // local components
 import { WorkItemPreviewCard } from "../../preview-card";
@@ -35,7 +35,7 @@ type Props = {
 };
 
 export const CalendarIssueBlock = observer(
-  forwardRef(function CalendarIssueBlock(props: Props, ref: React.ForwardedRef<HTMLAnchorElement>) {
+  forwardRef(function CalendarIssueBlock(props: Props, ref: React.ForwardedRef<HTMLDivElement>) {
     const { issue, blockId, isDragging = false } = props;
     const { displayProperties, quickActions } = useRowCapabilities();
     const [previewOpen, setPreviewOpen] = useState(false);
@@ -87,67 +87,68 @@ export const CalendarIssueBlock = observer(
         delay={100}
         openOnHover={!isDragging}
         open={previewOpen && !isDragging}
-        onOpenChange={(open) => setPreviewOpen(open && !isDragging)}
+        onOpenChange={(open) => setPreviewOpen(open && !isDragging && !isMobile)}
       >
-        <Popover.Button
-          nativeButton={false}
+        <Popover.HoverTrigger
           className="w-full"
           render={
-            <ControlLink
+            <div
               id={blockId}
               data-issue-id={issue.id}
-              href={workItemLink}
-              onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-              className="block w-full rounded-sm border-b border-subtle text-13 text-primary hover:border-subtle-1 md:border-[1px]"
-              disabled={isMobile}
+              className="relative block w-full rounded-sm border-b border-subtle text-13 text-primary hover:border-subtle-1 md:border-[1px]"
               ref={ref}
             >
-              <>
-                <div
-                  ref={blockRef}
-                  className={cn(
-                    "group/calendar-block flex h-10 w-full items-center justify-between gap-1.5 rounded-sm px-4 py-1.5 md:h-8 md:px-1",
-                    {
-                      "border-accent-strong bg-surface-2 shadow-raised-200": isDragging,
-                      "bg-surface-1 hover:bg-surface-2": !isDragging,
-                      "border border-accent-strong hover:border-accent-strong": getIsIssuePeeked(issue.id),
-                    }
-                  )}
-                >
-                  <div className="flex h-full items-center gap-1.5 truncate">
-                    <span
-                      className="h-full w-0.5 flex-shrink-0 rounded-sm"
-                      style={{
-                        backgroundColor: stateColor,
-                      }}
-                    />
-                    {issue.project_id && (
-                      <IssueIdentifier
-                        issueId={issue.id}
-                        projectId={issue.project_id}
-                        size="xs"
-                        variant="tertiary"
-                        displayProperties={displayProperties}
-                      />
-                    )}
-                    <div className="truncate text-13 font-medium md:text-11 md:font-regular">{issue.name}</div>
-                  </div>
-                  <div
-                    className={cn("size-5 flex-shrink-0 rounded-sm has-[[aria-expanded=true]]:bg-layer-1-active", {
-                      "opacity-0 group-hover/calendar-block:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100":
-                        !isMobile,
-                    })}
+              <div
+                ref={blockRef}
+                className={cn(
+                  "group/calendar-block flex h-10 w-full items-center justify-between gap-1.5 rounded-sm px-4 py-1.5 md:h-8 md:px-1",
+                  {
+                    "border-accent-strong bg-surface-2 shadow-raised-200": isDragging,
+                    "bg-surface-1 hover:bg-surface-2": !isDragging,
+                    "border border-accent-strong hover:border-accent-strong": getIsIssuePeeked(issue.id),
+                  }
+                )}
+              >
+                <div className="flex h-full items-center gap-1.5 truncate">
+                  <RowLink
+                    href={workItemLink}
+                    onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+                    className="order-last min-w-0 before:rounded-sm md:before:-inset-px"
+                    disabled={isMobile}
                   >
-                    {quickActions({
-                      issue,
-                      parentRef: blockRef,
-                      customActionButton,
-                      placement,
-                    })}
-                  </div>
+                    <div className="truncate text-13 font-medium md:text-11 md:font-regular">{issue.name}</div>
+                  </RowLink>
+                  <span
+                    className="h-full w-0.5 flex-shrink-0 rounded-sm"
+                    style={{
+                      backgroundColor: stateColor,
+                    }}
+                  />
+                  {issue.project_id && (
+                    <IssueIdentifier
+                      issueId={issue.id}
+                      projectId={issue.project_id}
+                      size="xs"
+                      variant="tertiary"
+                      displayProperties={displayProperties}
+                    />
+                  )}
                 </div>
-              </>
-            </ControlLink>
+                <div
+                  className={cn("size-5 flex-shrink-0 rounded-sm has-[[aria-expanded=true]]:bg-layer-1-active", {
+                    "opacity-0 group-hover/calendar-block:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100":
+                      !isMobile,
+                  })}
+                >
+                  {quickActions({
+                    issue,
+                    parentRef: blockRef,
+                    customActionButton,
+                    placement,
+                  })}
+                </div>
+              </div>
+            </div>
           }
         />
         <Popover.Panel side="bottom" align="start">

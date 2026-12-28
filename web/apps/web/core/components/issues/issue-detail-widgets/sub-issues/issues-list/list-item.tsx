@@ -20,9 +20,10 @@ import {
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TSubIssueOperations } from "@nerve/types";
-import { ControlLink, CustomMenu } from "@nerve/ui";
+import { CustomMenu } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // helpers
+import { RowLink } from "@/components/common/row-link";
 import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/properties/with-display-properties-HOC";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -142,131 +143,111 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
 
   return (
     <div key={issueId}>
-      <ControlLink
+      <div
         data-issue-id={issue.id}
-        href={workItemLink}
-        onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-        className="w-full cursor-pointer"
+        className="group relative flex h-full min-h-11 w-full items-center py-1 pr-2 transition-all hover:bg-surface-2"
+        style={{ paddingLeft: `${spacingLeft}px` }}
       >
-        {issue && (
-          <div
-            className="group relative flex h-full min-h-11 w-full items-center py-1 pr-2 transition-all hover:bg-surface-2"
-            style={{ paddingLeft: `${spacingLeft}px` }}
+        <div className="order-1 flex w-full items-center gap-3 truncate">
+          <RowLink
+            href={workItemLink}
+            onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+            className="order-last flex w-0 flex-1"
           >
-            <div className="flex size-5 flex-shrink-0 items-center justify-center">
-              {/* disable the chevron when current issue is also the root issue*/}
-              {subIssueCount > 0 && !isCurrentIssueRoot && (
-                <button
-                  type="button"
-                  aria-busy={loading}
-                  aria-label={t("common.sub_work_items")}
-                  aria-expanded={expanded}
-                  className="flex h-full w-full cursor-pointer items-center justify-center text-placeholder hover:text-tertiary"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    void toggle();
-                  }}
-                >
-                  {loading ? (
-                    <LoadingOutline width={14} height={14} className="animate-spin" />
-                  ) : (
-                    <ChevronRightOutline className={cn("size-3.5 transition-all", { "rotate-90": expanded })} />
-                  )}
-                </button>
+            <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
+              <span className="relative w-full truncate text-13 text-primary">{issue.name}</span>
+            </Tooltip>
+          </RowLink>
+          <WithDisplayPropertiesHOC displayProperties={displayProperties || {}} displayPropertyKey="key">
+            <div className="flex-shrink-0">
+              {projectDetail && (
+                <IssueIdentifier
+                  projectId={projectDetail.id}
+                  projectIdentifier={projectDetail.identifier}
+                  issueSequenceId={issue.sequence_id}
+                  size="xs"
+                  variant="secondary"
+                />
               )}
             </div>
+          </WithDisplayPropertiesHOC>
+        </div>
 
-            <div className="flex w-full cursor-pointer items-center gap-3 truncate">
-              <WithDisplayPropertiesHOC displayProperties={displayProperties || {}} displayPropertyKey="key">
-                <div className="flex-shrink-0">
-                  {projectDetail && (
-                    <IssueIdentifier
-                      projectId={projectDetail.id}
-                      projectIdentifier={projectDetail.identifier}
-                      issueSequenceId={issue.sequence_id}
-                      size="xs"
-                      variant="secondary"
-                    />
-                  )}
-                </div>
-              </WithDisplayPropertiesHOC>
-              <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
-                <span className="w-0 flex-1 truncate text-13 text-primary">{issue.name}</span>
-              </Tooltip>
-            </div>
-
-            <div
-              className="flex-shrink-0 text-13"
-              role="group"
-              onKeyDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
+        <div className="flex size-5 flex-shrink-0 items-center justify-center">
+          {/* disable the chevron when current issue is also the root issue*/}
+          {subIssueCount > 0 && !isCurrentIssueRoot && (
+            <button
+              type="button"
+              aria-busy={loading}
+              aria-label={t("common.sub_work_items")}
+              aria-expanded={expanded}
+              className="relative flex h-full w-full cursor-pointer items-center justify-center text-placeholder hover:text-tertiary"
+              onClick={() => void toggle()}
             >
-              <SubIssuesListItemProperties
-                workspaceSlug={workspaceSlug}
-                parentIssueId={parentIssueId}
-                issueId={issueId}
-                canEdit={canEdit}
-                updateSubIssue={subIssueOperations.updateSubIssue}
-                displayProperties={displayProperties}
-                issue={issue}
-              />
-            </div>
+              {loading ? (
+                <LoadingOutline width={14} height={14} className="animate-spin" />
+              ) : (
+                <ChevronRightOutline className={cn("size-3.5 transition-all", { "rotate-90": expanded })} />
+              )}
+            </button>
+          )}
+        </div>
 
-            <div className="flex-shrink-0 text-13">
-              <CustomMenu placement="bottom-end" ellipsis ariaLabel={t("common.item_options", { name: issue.name })}>
-                {canEdit && (
-                  <CustomMenu.MenuItem onClick={() => openRowDialog("update", parentIssueId, { ...issue })}>
-                    <div className="flex items-center gap-2">
-                      <EditOutline className="h-3.5 w-3.5" />
-                      <span>{t("issue.edit")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
+        <div className="relative order-2 flex-shrink-0 text-13">
+          <SubIssuesListItemProperties
+            workspaceSlug={workspaceSlug}
+            parentIssueId={parentIssueId}
+            issueId={issueId}
+            canEdit={canEdit}
+            updateSubIssue={subIssueOperations.updateSubIssue}
+            displayProperties={displayProperties}
+            issue={issue}
+          />
+        </div>
 
-                <CustomMenu.MenuItem
-                  onClick={async (event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    await subIssueOperations.copyLink(workItemLink);
-                  }}
-                >
-                  <div className="flex items-center gap-2">
-                    <LinkOutline className="h-3.5 w-3.5" />
-                    <span>{t("issue.copy_link")}</span>
-                  </div>
-                </CustomMenu.MenuItem>
+        <div className="order-3 flex-shrink-0 text-13">
+          <CustomMenu placement="bottom-end" ellipsis ariaLabel={t("common.item_options", { name: issue.name })}>
+            {canEdit && (
+              <CustomMenu.MenuItem onClick={() => openRowDialog("update", parentIssueId, { ...issue })}>
+                <div className="flex items-center gap-2">
+                  <EditOutline className="h-3.5 w-3.5" />
+                  <span>{t("issue.edit")}</span>
+                </div>
+              </CustomMenu.MenuItem>
+            )}
 
-                {canEdit && (
-                  <CustomMenu.MenuItem
-                    onClick={() => {
-                      if (issue.project_id)
-                        subIssueOperations.removeSubIssue(workspaceSlug, issue.project_id, parentIssueId, issue.id);
-                    }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <CloseOutline className="h-3.5 w-3.5" />
-                      {t("issue.remove.parent.label")}
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
+            <CustomMenu.MenuItem onClick={() => subIssueOperations.copyLink(workItemLink)}>
+              <div className="flex items-center gap-2">
+                <LinkOutline className="h-3.5 w-3.5" />
+                <span>{t("issue.copy_link")}</span>
+              </div>
+            </CustomMenu.MenuItem>
 
-                {canEdit && canDeleteIssue(workspaceSlug, issue) && (
-                  <CustomMenu.MenuItem onClick={() => openRowDialog("delete", parentIssueId, issue)}>
-                    <div className="flex items-center gap-2">
-                      <DeleteOutline className="h-3.5 w-3.5" />
-                      <span>{t("issue.delete.label")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
-              </CustomMenu>
-            </div>
-          </div>
-        )}
-      </ControlLink>
+            {canEdit && (
+              <CustomMenu.MenuItem
+                onClick={() => {
+                  if (issue.project_id)
+                    subIssueOperations.removeSubIssue(workspaceSlug, issue.project_id, parentIssueId, issue.id);
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <CloseOutline className="h-3.5 w-3.5" />
+                  {t("issue.remove.parent.label")}
+                </div>
+              </CustomMenu.MenuItem>
+            )}
+
+            {canEdit && canDeleteIssue(workspaceSlug, issue) && (
+              <CustomMenu.MenuItem onClick={() => openRowDialog("delete", parentIssueId, issue)}>
+                <div className="flex items-center gap-2">
+                  <DeleteOutline className="h-3.5 w-3.5" />
+                  <span>{t("issue.delete.label")}</span>
+                </div>
+              </CustomMenu.MenuItem>
+            )}
+          </CustomMenu>
+        </div>
+      </div>
 
       {/* should not expand the current issue if it is also the root issue*/}
       <DetailResourceError

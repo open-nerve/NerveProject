@@ -31,7 +31,7 @@ import {
 import { saveButton } from "../../fixtures/locators/controls";
 import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
-import { issueRow } from "../../fixtures/locators/issue-list";
+import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
@@ -191,7 +191,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
 
   // Follow the child's own native address; the picker must exclude it and every level below it.
-  const childHref = await issueRow(page, first.id).getAttribute("href");
+  const childHref = await issueLink(page, first.id).getAttribute("href");
   expect(childHref).toBe(`/${seed.slug}/browse/WEB-${first.sequence_id}`);
   await page.goto(childHref!);
   const changeParent = page.getByRole("button", { name: "Add parent work item", exact: true });

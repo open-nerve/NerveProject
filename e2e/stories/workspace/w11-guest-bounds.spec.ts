@@ -1,4 +1,4 @@
-import type { TestInfo } from "@playwright/test";
+import type { Locator, TestInfo } from "@playwright/test";
 
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import {
@@ -267,6 +267,10 @@ test("W11 (page): an admin's dialogs end with the workspace they are of", async 
   await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
 });
 
+/** The background of a workspace's entry, which holds its menu item, the link to it, and the links beside that one. */
+const entryBackground = (item: Locator) =>
+  item.locator("..").evaluate((entry) => getComputedStyle(entry).backgroundColor);
+
 test("W11 (page): the workspace menu by the keyboard marks each entry as the arrows reach it, up to a guest's leaving", async ({
   api,
   signedInPage,
@@ -286,9 +290,8 @@ test("W11 (page): the workspace menu by the keyboard marks each entry as the arr
   await expect(menu).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
   const acme = page.getByRole("menuitem", { name: "Acme" });
-  const acmeBackground = () => acme.evaluate((entry) => getComputedStyle(entry).backgroundColor);
   await expect(acme).toHaveAttribute("data-focus");
-  const acmeMarked = await acmeBackground();
+  const acmeMarked = await entryBackground(acme);
   const actions = ["Create workspace", "Leave workspace", "Sign out"].map((name) =>
     page.getByRole("menuitem", { name, exact: true })
   );
@@ -297,13 +300,13 @@ test("W11 (page): the workspace menu by the keyboard marks each entry as the arr
       actions.map((action) => action.evaluate((item) => getComputedStyle(item).backgroundColor !== "rgba(0, 0, 0, 0)"))
     );
   const beta = page.getByRole("menuitem", { name: "Beta" });
-  const betaMarked = () => beta.evaluate((entry) => getComputedStyle(entry).backgroundColor !== "rgba(0, 0, 0, 0)");
+  const betaMarked = async () => (await entryBackground(beta)) !== "rgba(0, 0, 0, 0)";
   expect(await betaMarked()).toBe(false);
   await page.keyboard.press("ArrowDown");
   await expect.poll(betaMarked).toBe(true);
   await page.keyboard.press("End");
   await expect.poll(marked).toEqual([false, false, true]);
-  expect(await acmeBackground()).not.toBe(acmeMarked);
+  expect(await entryBackground(acme)).not.toBe(acmeMarked);
   await page.keyboard.press("ArrowUp");
   await expect.poll(marked).toEqual([false, true, false]);
   await page.keyboard.press("ArrowUp");

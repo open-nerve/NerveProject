@@ -1,0 +1,68 @@
+import type { BrowserContext } from "@playwright/test";
+
+/** What the init script leaves in each page: what is wrong with its document now, each fault with the page's address. */
+type Watched = Window & { documentFaults?: () => string[] };
+
+/**
+ * Looks at every page of the context, over and over while it is open, for what the page does not show of itself. The
+ * function returned gives the faults found so far, each with its page, and looks once more at the pages still open:
+ * where a story holds the page's clock, that is the only look.
+ *
+ * - A DOM id that two of its elements have: what looks for an element by its id (a drop's highlight, a label, a link's
+ *   `#`) finds the first of them, whichever was meant. The parts of pictures are left out: an icon drawn twice names its
+ *   clip path twice, alike.
+ * - A control inside a link or a button: a screen reader has one of the two alone, named by all that is in it, and which
+ *   of them a press is for differs from one browser to another. A row's link holds its title, its controls lie beside it
+ *   (the app's row-link.tsx). An element that only scripts give the focus (tabindex -1) is no control by that.
+ */
+export async function watchForFaults(context: BrowserContext): Promise<() => Promise<string[]>> {
+  const found = new Set<string>();
+  await context.exposeBinding("reportFaults", (_, faults: string[]) => {
+    for (const one of faults) found.add(one);
+  });
+  await context.addInitScript(() => {
+    const watched = window as unknown as Watched & { reportFaults: (faults: string[]) => Promise<void> };
+    const outer = ["a[href]", "button", "[role=button]", "[role=link]"];
+    const roles = ["button", "link", "checkbox", "radio", "switch", "combobox", "textbox", "slider", "tab", "menuitem"];
+    const inner = ["a[href]", "button", "input:not([type=hidden])", "select", "textarea", "summary", "iframe"].concat(
+      ["audio", "video", "[contenteditable=true]", "[tabindex]:not([tabindex^='-'])"],
+      roles.map((role) => `[role=${role}]`)
+    );
+    const nested = outer.flatMap((one) => inner.map((other) => `${one} ${other}`)).join(",");
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page has this script alone
+    const said = (element: Element) => {
+      const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
+      const role = element.getAttribute("role");
+      return `${element.tagName.toLowerCase()}${role ? `[role=${role}]` : ""} "${name.trim().slice(0, 40)}"`;
+    };
+    watched.documentFaults = () => {
+      const page = `on ${window.location.pathname}`;
+      const seen = new Set<string>();
+      const faults = new Set<string>();
+      document.querySelectorAll("[id]:not(svg *)").forEach(({ id }) => {
+        if (seen.has(id)) faults.add(`two elements of the id ${id} ${page}`);
+        seen.add(id);
+      });
+      document.querySelectorAll(nested).forEach((control) => {
+        const around = control.parentElement?.closest(outer.join(","));
+        if (around) faults.add(`${said(control)} inside ${said(around)} ${page}`);
+      });
+      return [...faults];
+    };
+    setInterval(() => {
+      const faults = watched.documentFaults?.() ?? [];
+      // the page may be left before it has reported
+      if (faults.length > 0) watched.reportFaults(faults).catch(() => undefined);
+    }, 250);
+  });
+  return async () => {
+    for (const page of context.pages())
+      // a page on its way elsewhere has none to show
+      for (const one of await page.evaluate(() => (window as Watched).documentFaults?.() ?? []).catch(() => []))
+        found.add(one);
+    return [...found];
+  };
+}
+
+/** What a story says of the faults that watchForFaults found, as it ends with the context. */
+export const faultsMessage = "faults of the pages' documents";

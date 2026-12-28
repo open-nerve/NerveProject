@@ -61,15 +61,13 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
     if (!parent || !panel) return;
     const open = (x: number, y: number, target: EventTarget | null, byKeyboard = false) => {
       openedByKeyboard.current = byKeyboard;
-      // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus.
+      // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus, and
+      // where none was, the parent's link does.
       const trigger =
         target instanceof Element ? target.closest<HTMLElement>("a[href], button:not(:disabled), [tabindex]") : null;
+      const old = document.activeElement instanceof HTMLElement ? document.activeElement : parent;
       returnFocus.current =
-        trigger && (parent.contains(trigger) || trigger.contains(parent))
-          ? trigger
-          : document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : parent;
+        trigger && parent.contains(trigger) ? trigger : (parent.querySelector<HTMLElement>("a[href]") ?? old);
       setPosition({
         x: Math.max(0, Math.min(x, window.innerWidth - panel.clientWidth)),
         y: Math.max(0, Math.min(y, window.innerHeight - panel.clientHeight)),

@@ -149,6 +149,16 @@ describe("where the keyboard is in one just opened", () => {
     expect(marked()).toBe(item);
   });
 
+  it("closed, gives the focus to the link of what it is of, where the press was on neither that nor a control", async () => {
+    await act(async () => root.render(<Tab />));
+    const before = document.createElement("button");
+    host.append(before);
+    before.focus();
+    await act(async () => void link().parentElement!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
+    await key("Escape");
+    expect([shown(), document.activeElement]).toEqual([false, link()]);
+  });
+
   it("by the keyboard: on the first item, a pointer having opened it before or not", async () => {
     await act(async () => root.render(<Tab />));
     await rightClick();

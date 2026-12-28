@@ -11,6 +11,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { AttachOutline, LinkOutline, ViewsOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
+import { clickRowLink } from "@/components/common/row-link";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import type { RowPropertyProps } from "./row-property";
@@ -38,36 +39,21 @@ export const RowSubWorkItems = observer(function RowSubWorkItems({ issue }: RowP
           sequenceId: issue.sequence_id,
         })
       : null;
-  const label = `${t("common.sub_work_items")}: ${issue.sub_issues_count}`;
-  const content = (
-    <>
-      <ViewsOutline className="h-3 w-3 flex-shrink-0" />
-      <span className="text-caption-sm-regular">{issue.sub_issues_count}</span>
-    </>
-  );
+  const name = t("common.sub_work_items");
+  const count = issue.sub_issues_count;
+  if (!link) return <RowCount name={name} count={count} Icon={ViewsOutline} />;
+  const label = `${name}: ${count}`;
   return (
     <Tooltip label={label} disabled={isMobile}>
-      {link ? (
-        <Link
-          to={link}
-          aria-label={label}
-          className={`${countClassName} clickable hover:bg-layer-1`}
-          onFocus={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-          }}
-        >
-          {content}
-        </Link>
-      ) : (
-        <span className={countClassName}>{content}</span>
-      )}
+      <Link to={link} aria-label={label} className={`${countClassName} clickable relative hover:bg-layer-1`}>
+        <ViewsOutline className="h-3 w-3 flex-shrink-0" />
+        <span className="text-caption-sm-regular">{count}</span>
+      </Link>
     </Tooltip>
   );
 });
 
-/** Information only, so a click still opens the work item like the rest of the row. */
+/** Information only: a click on it opens the work item, as on the rest of the row. */
 function RowCount({
   name,
   count,
@@ -81,7 +67,8 @@ function RowCount({
   if (!count) return null;
   return (
     <Tooltip label={`${name}: ${count}`} disabled={isMobile}>
-      <span className={countClassName}>
+      {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events, jsx_a11y/no-static-element-interactions -- the keyboard has the row's link */}
+      <span className={`${countClassName} relative cursor-pointer`} onClick={clickRowLink} onAuxClick={clickRowLink}>
         <Icon className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
         <span className="sr-only">{name}</span>
         <span className="text-caption-sm-regular">{count}</span>

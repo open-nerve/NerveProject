@@ -22,9 +22,10 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 // ui
-import { ControlLink, DropIndicator } from "@nerve/ui";
+import { DropIndicator } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // components
+import { RowLink } from "@/components/common/row-link";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { getIssueBlockId } from "@/components/issues/issue-layouts/utils";
@@ -66,7 +67,7 @@ const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props:
 
   return (
     <>
-      <div className="relative">
+      <div className="order-first">
         {issue.project_id && (
           <IssueIdentifier
             issueId={issue.id}
@@ -76,25 +77,22 @@ const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props:
             displayProperties={displayProperties}
           />
         )}
-        <div
-          className={cn("absolute -top-1 right-0 rounded-sm p-1 has-[[aria-expanded=true]]:bg-layer-1", {
-            "opacity-0 group-hover/kanban-block:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100":
-              !isMobile,
-          })}
-        >
-          {quickActions({
-            issue,
-            parentRef: cardRef,
-            customActionButton,
-          })}
-        </div>
       </div>
-
-      <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
-        <div className="line-clamp-1 w-full text-body-sm-medium text-primary">
-          <span>{issue.name}</span>
-        </div>
-      </Tooltip>
+      <div
+        className={cn("absolute right-3 rounded-sm p-1 has-[[aria-expanded=true]]:bg-layer-1", {
+          // beside the identifier, and beside the name without one
+          "top-2": displayProperties?.key,
+          "top-4": !displayProperties?.key,
+          "opacity-0 group-hover/kanban-block:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100":
+            !isMobile,
+        })}
+      >
+        {quickActions({
+          issue,
+          parentRef: cardRef,
+          customActionButton,
+        })}
+      </div>
 
       <IssueProperties
         className="flex flex-wrap items-center gap-2 pt-1.5 whitespace-nowrap text-tertiary"
@@ -120,7 +118,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
 
   const { canEditProperties } = useRowCapabilities();
   const { t } = useTranslation();
-  const cardRef = useRef<HTMLAnchorElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   // router
   const { workspaceSlug } = useParams();
   // hooks
@@ -227,31 +225,49 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
           }
         }}
       >
-        <ControlLink
+        <div
           id={getIssueBlockId(issueId, groupId, subGroupId)}
-          href={workItemLink}
           ref={cardRef}
           className={cn(
-            "block w-full scroll-my-12 rounded-lg border border-subtle bg-layer-2 p-3 text-13 shadow-raised-100 outline-[0.5px] outline-transparent transition-all hover:border-strong hover:shadow-raised-200",
+            "relative w-full scroll-my-12 rounded-lg border border-subtle bg-layer-2 p-3 text-13 shadow-raised-100 transition-all hover:border-strong hover:shadow-raised-200",
             { "hover:cursor-pointer": isDragAllowed },
             { "border border-accent-strong hover:border-accent-strong": getIsIssuePeeked(issue.id) },
-            { "z-10 bg-layer-1": isCurrentBlockDragging }
+            { "bg-layer-1": isCurrentBlockDragging }
           )}
-          onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
         >
           <RenderIfVisible
-            classNames="space-y-2"
+            classNames="flex flex-col gap-2"
             root={scrollableContainerRef}
             defaultHeight="100px"
             horizontalOffset={100}
             verticalOffset={200}
             defaultValue={shouldRenderByDefault}
-            // out of sight it is a link still, which the keyboard and a screen reader come to
-            placeholderChildren={<span className="sr-only">{issue.name}</span>}
           >
-            <KanbanIssueDetailsBlock cardRef={cardRef} issue={issue} isReadOnly={!canEditIssueProperties} />
+            {(isInSight) => (
+              <>
+                {/* out of sight it is a link still, the same one, which the keyboard and a screen reader come to */}
+                <RowLink
+                  href={workItemLink}
+                  onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+                  className="before:-inset-px before:rounded-lg"
+                >
+                  {isInSight ? (
+                    <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
+                      <div className="relative line-clamp-1 w-full text-body-sm-medium text-primary">
+                        <span>{issue.name}</span>
+                      </div>
+                    </Tooltip>
+                  ) : (
+                    <span className="sr-only">{issue.name}</span>
+                  )}
+                </RowLink>
+                {isInSight && (
+                  <KanbanIssueDetailsBlock cardRef={cardRef} issue={issue} isReadOnly={!canEditIssueProperties} />
+                )}
+              </>
+            )}
           </RenderIfVisible>
-        </ControlLink>
+        </div>
       </div>
       <DropIndicator isVisible={!isCurrentBlockDragging && dropEdge === "bottom"} />
     </>

@@ -6,7 +6,6 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import React from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { CloseOutline, DeleteOutline, EditOutline, LinkOutline } from "@makeplane/propel/icons";
@@ -14,7 +13,7 @@ import { CloseOutline, DeleteOutline, EditOutline, LinkOutline } from "@makeplan
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIssueRelationTypes } from "@nerve/types";
 
-import { ControlLink, CustomMenu } from "@nerve/ui";
+import { CustomMenu } from "@nerve/ui";
 import { generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -23,6 +22,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
+import { RowLink } from "@/components/common/row-link";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // local imports
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
@@ -78,27 +78,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
     handleRedirection(workspaceSlug, selected, isMobile, undefined, trigger);
   };
 
-  const handleEditIssue = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-    e.stopPropagation();
-    e.preventDefault();
-    openRowDialog("update", { ...issue });
-  };
-
-  const handleDeleteIssue = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-    e.stopPropagation();
-    e.preventDefault();
-    openRowDialog("delete", issue);
-  };
-
-  const handleCopyIssueLink = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-    e.stopPropagation();
-    e.preventDefault();
-    await issueOperations.copyLink(workItemLink);
-  };
-
-  const handleRemoveRelation = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleRemoveRelation = async () => {
     const current = capture();
     if (!current() || !sourceProject) return;
     await followInSession(() => removeRelation(workspaceSlug, sourceProject, issueId, relationKey, relationIssueId), {
@@ -108,88 +88,80 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
 
   return (
     <div key={relationIssueId}>
-      <ControlLink
+      <div
         data-issue-id={issue.id}
-        href={workItemLink}
-        onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
-        className="w-full cursor-pointer"
+        className="group relative flex h-full min-h-11 w-full items-center px-1.5 py-1 transition-all hover:bg-surface-2"
       >
-        {issue && (
-          <div className="group relative flex h-full min-h-11 w-full items-center px-1.5 py-1 transition-all hover:bg-surface-2">
-            <span className="size-5 flex-shrink-0" />
-            <div className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-              <div className="flex-shrink-0">
-                {projectDetail && (
-                  <IssueIdentifier
-                    projectId={projectDetail.id}
-                    projectIdentifier={projectDetail.identifier}
-                    issueSequenceId={issue.sequence_id}
-                    size="xs"
-                    variant="secondary"
-                  />
-                )}
-              </div>
-
-              <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
-                <span className="w-0 flex-1 truncate text-13 text-primary">{issue.name}</span>
-              </Tooltip>
-            </div>
-            <div
-              className="flex-shrink-0 text-13"
-              role="group"
-              onKeyDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              <RelationIssueProperty
-                workspaceSlug={workspaceSlug}
-                issueId={relationIssueId}
-                disabled={disabled}
-                issueOperations={issueOperations}
+        <span className="size-5 flex-shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex-shrink-0">
+            {projectDetail && (
+              <IssueIdentifier
+                projectId={projectDetail.id}
+                projectIdentifier={projectDetail.identifier}
+                issueSequenceId={issue.sequence_id}
+                size="xs"
+                variant="secondary"
               />
-            </div>
-            <div className="flex-shrink-0 pl-2 text-13">
-              <CustomMenu placement="bottom-end" ellipsis ariaLabel={t("common.item_options", { name: issue.name })}>
-                {!disabled && (
-                  <CustomMenu.MenuItem onClick={handleEditIssue}>
-                    <div className="flex items-center gap-2">
-                      <EditOutline className="h-3.5 w-3.5" />
-                      <span>{t("common.actions.edit")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
-
-                <CustomMenu.MenuItem onClick={handleCopyIssueLink}>
-                  <div className="flex items-center gap-2">
-                    <LinkOutline className="h-3.5 w-3.5" />
-                    <span>{t("common.actions.copy_link")}</span>
-                  </div>
-                </CustomMenu.MenuItem>
-
-                {!disabled && (
-                  <CustomMenu.MenuItem onClick={handleRemoveRelation}>
-                    <div className="flex items-center gap-2">
-                      <CloseOutline className="h-3.5 w-3.5" />
-                      <span>{t("common.actions.remove_relation")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
-
-                {!disabled && canDeleteIssue(workspaceSlug, issue) && (
-                  <CustomMenu.MenuItem onClick={handleDeleteIssue}>
-                    <div className="flex items-center gap-2">
-                      <DeleteOutline className="h-3.5 w-3.5" />
-                      <span>{t("common.actions.delete")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                )}
-              </CustomMenu>
-            </div>
+            )}
           </div>
-        )}
-      </ControlLink>
+
+          <RowLink
+            href={workItemLink}
+            onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
+            className="flex w-0 flex-1"
+          >
+            <Tooltip label={issue.name} layout="stacked" disabled={isMobile}>
+              <span className="relative w-full truncate text-13 text-primary">{issue.name}</span>
+            </Tooltip>
+          </RowLink>
+        </div>
+        <div className="relative flex-shrink-0 text-13">
+          <RelationIssueProperty
+            workspaceSlug={workspaceSlug}
+            issueId={relationIssueId}
+            disabled={disabled}
+            issueOperations={issueOperations}
+          />
+        </div>
+        <div className="flex-shrink-0 pl-2 text-13">
+          <CustomMenu placement="bottom-end" ellipsis ariaLabel={t("common.item_options", { name: issue.name })}>
+            {!disabled && (
+              <CustomMenu.MenuItem onClick={() => openRowDialog("update", { ...issue })}>
+                <div className="flex items-center gap-2">
+                  <EditOutline className="h-3.5 w-3.5" />
+                  <span>{t("common.actions.edit")}</span>
+                </div>
+              </CustomMenu.MenuItem>
+            )}
+
+            <CustomMenu.MenuItem onClick={() => issueOperations.copyLink(workItemLink)}>
+              <div className="flex items-center gap-2">
+                <LinkOutline className="h-3.5 w-3.5" />
+                <span>{t("common.actions.copy_link")}</span>
+              </div>
+            </CustomMenu.MenuItem>
+
+            {!disabled && (
+              <CustomMenu.MenuItem onClick={handleRemoveRelation}>
+                <div className="flex items-center gap-2">
+                  <CloseOutline className="h-3.5 w-3.5" />
+                  <span>{t("common.actions.remove_relation")}</span>
+                </div>
+              </CustomMenu.MenuItem>
+            )}
+
+            {!disabled && canDeleteIssue(workspaceSlug, issue) && (
+              <CustomMenu.MenuItem onClick={() => openRowDialog("delete", issue)}>
+                <div className="flex items-center gap-2">
+                  <DeleteOutline className="h-3.5 w-3.5" />
+                  <span>{t("common.actions.delete")}</span>
+                </div>
+              </CustomMenu.MenuItem>
+            )}
+          </CustomMenu>
+        </div>
+      </div>
     </div>
   );
 });

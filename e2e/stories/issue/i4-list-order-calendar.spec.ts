@@ -334,13 +334,13 @@ test.describe("calendar in UTC+14", () => {
     });
     const sourceCard = issueRow(day(source), moving.id);
     await sourceCard.hover();
-    await expect(sourceCard).toHaveAttribute("aria-expanded", "true");
+    await expect(sourceCard).toHaveAttribute("data-popup-open");
     const held = await sentHeld(page, "PATCH", `/api/v0/issues/${moving.id}`, () =>
       dragOnto(page, sourceCard, sourceCard, day(target), { x: 65, y: 35 }, async () => {
-        await expect(sourceCard).toHaveAttribute("aria-expanded", "false");
+        await expect(sourceCard).not.toHaveAttribute("data-popup-open");
       })
     );
-    await expect(sourceCard).toHaveAttribute("aria-expanded", "false");
+    await expect(sourceCard).not.toHaveAttribute("data-popup-open");
     expect(held.body).toEqual({ target_date: target });
     await expect(sourceCard).toBeVisible();
     await expect(issueRow(day(target), moving.id)).toHaveCount(0);
