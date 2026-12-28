@@ -11,7 +11,7 @@ import { expect, test } from "../../fixtures/test";
 
 // S5, a page whose file cannot be had: the page is loaded again by itself once, in case nerve has a new build, and no
 // more; then it says so and stays, and Retry loads it as soon as the file is there. How a browser reports the file it
-// did not get is its own, so the three run these (playwright.m8-pages.config.ts).
+// did not get is its own, so the three run these (playwright.browsers.config.ts).
 
 /** Counts the documents page loads from now on. */
 function documentsOf(page: Page): { count: number } {

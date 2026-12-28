@@ -19,7 +19,7 @@ import { onboard, settingsWorld, workspaceWorld } from "../../fixtures/whole-app
 // Content-Security-Policy violation. Three layers keep the web app from third parties: the CSP (webui's csp.go, which
 // csp_test.go pins), the static keyword rules (package-license, web-absolute-urls) and this tour, which visits every
 // page of the build's route manifest (fixtures/whole-app-pages.ts's table, checked against it here), one watch for each
-// of its three page tests. The default suite runs it in Chromium, playwright.m8-pages.config.ts in each browser.
+// of its three page tests. The default suite runs it in Chromium, playwright.browsers.config.ts in each browser.
 // What the pages show comes from the API (the fixtures' calls); none of it from another origin.
 
 /** The message expectNothingElsewhere throws for page, watch and where, or "" if it throws none. */

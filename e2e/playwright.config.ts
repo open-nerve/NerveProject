@@ -4,8 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // playwright.m5-demo.config.ts, outside the default stories.
 export const defaultDeployment = /files\/f18-default-deployment(?:-api)?\.spec\.ts$/;
 // The example compose's tests install an image make image built, each on a compose project of its own; they run through
-// playwright.release-compose.config.ts (M8 P7b spec §2.6). The top-level ignore is also the one the configs that spread
-// this one inherit: playwright.m8-pages.config.ts's testMatch takes K14's files too.
+// playwright.release-compose.config.ts (M8 P7b spec §2.6). A config that spreads this one inherits the top-level ignore;
+// one that sets its own names both again (playwright.browsers.config.ts).
 export const composeStories = /release\/(?:k14-)?compose-[\w-]+\.spec\.ts$/;
 const s3Fixture = /s3-lifecycle\.spec\.ts$/;
 
