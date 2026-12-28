@@ -110,7 +110,7 @@ export class ImageTransfers {
       });
   }
 
-  /** The user's cancel: the transfer ends and the node waits for a new choice. */
+  /** The user's cancel, of a transfer that runs or has failed: the node is as it was, and waits for a choice. */
   cancel(id: string): void {
     this.running.get(id)?.abort();
     this.running.delete(id);

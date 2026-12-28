@@ -198,13 +198,24 @@ describe.each([
       expect([edits(), text().includes("Elsewhere")]).toEqual([[], true]);
     });
 
-    it("whose sending the user stops leaves the image as it was stored", async () => {
-      await picked();
-      await click("common.cancel", tab.editor()!);
-      await saves();
-      expect(edits()).toHaveLength(typed ? 1 : 0);
-      expect(tab.puts[0]!.signal!.aborted).toBe(true);
-    });
+    it.each(["whose sending the user stops", "that did not get there, and that he gives up"])(
+      "%s leaves the image as it was stored",
+      async (what) => {
+        await picked();
+        const isRunning = what.includes("stops");
+        if (!isRunning) {
+          await act(async () => tab.puts[0]!.answer(new Response(null, { status: 403 })));
+          await waitForPickerDOM(() => !!tab.editor()!.querySelector('[role="alert"]'), "the failure");
+        }
+        await click("common.cancel", tab.editor()!);
+        expect(tab.editor()!.querySelector('[role="alert"]')).toBeNull();
+        await saves();
+        expect(edits()).toHaveLength(typed ? 1 : 0);
+        expect(stored.match(/<image-component/g)).toHaveLength(1);
+        expect(stored).not.toContain("src=");
+        expect(tab.puts[0]!.signal!.aborted).toBe(isRunning);
+      }
+    );
   }
 );
 

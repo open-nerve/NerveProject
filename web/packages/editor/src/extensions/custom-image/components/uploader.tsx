@@ -68,14 +68,14 @@ export function CustomImageUploader({ editor, extension, getPos, transfer, avail
               event.target.value = "";
             }}
           />
-          {transfer.phase && (
-            <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={transfer.cancel}>
-              {t("common.cancel")}
-            </button>
-          )}
           {transfer.failed && (
             <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={transfer.retry}>
               {t("common.retry")}
+            </button>
+          )}
+          {(transfer.phase || transfer.failed) && (
+            <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={transfer.cancel}>
+              {t("common.cancel")}
             </button>
           )}
         </div>

@@ -123,8 +123,14 @@ it("is ready to be discarded with an image that was stored without a file, but n
   expect(ready()).toBe(false);
   await act(async () => tab.pending[0]!.reject(new Error("Refused")));
   expect(ready(), "his file is not there").toBe(false);
+  const cancel = () =>
+    act(async () => [...tab.host.querySelectorAll("button")].find((one) => one.textContent === "Cancel")!.click());
+  await cancel();
+  expect(ready(), "he gives it up").toBe(true);
+  expect(tab.host.querySelector('[role="alert"]')).toBeNull();
+  expect(tab.images.write!.release).toHaveBeenLastCalledWith("stored");
   await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
-  await act(async () => [...tab.host.querySelectorAll("button")].find((one) => one.textContent === "Cancel")!.click());
+  await cancel();
   expect(ready(), "he wants none").toBe(true);
   // one that the user puts in waits for him from the start
   await act(async () => tab.editor.commands.insertImageComponent({ event: "insert" }));
