@@ -74,6 +74,42 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   await expectListPageQuiet(page, watch);
 });
 
+test("C12 (review): the arrow keys go past a table that is all of a description without writing, and what is typed there is saved", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "A table alone",
+    description_html: "<table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>",
+  });
+  const path = `/api/v0/issues/${issue.id}`;
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  await editor.getByText("Cell", { exact: true }).click();
+  const gap = editor.locator(".ProseMirror-gapcursor");
+  await page.keyboard.press("ArrowUp");
+  await expect(gap).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(gap).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(gap).toHaveCount(1);
+  await expect(editor.locator(":scope > p")).toHaveCount(0);
+  await issueTitle(page).click();
+  expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toEqual([]);
+
+  await editor.getByText("Cell", { exact: true }).click();
+  await page.keyboard.press("ArrowDown");
+  const saved = await answerTo(page, "PATCH", path, () => page.keyboard.type("Below"));
+  expect(saved.status()).toBe(200);
+  await expect(editor.locator(":scope > p")).toHaveText(["Below"]);
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
+    { description_stripped: "Cell Below" },
+  ]);
+  await expectListPageQuiet(page, watch);
+});
+
 for (const kind of ["row", "column"] as const) {
   test(`C12 (cleanup): a table ${kind} menu closes before its draft dialog or peek and leaves no stale keyboard guard`, async ({
     api,

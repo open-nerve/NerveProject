@@ -11,7 +11,7 @@ import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // The description's editor as text is written in it: suggestions and an input method, the slash menu, a selection's
-// formatting, alignment and links, a paste, and an editor in a creation form beside the detail's.
+// formatting, alignment and links, a paste, an editor in a creation form beside the detail's, and Tab in and out of one.
 
 test("C12 (review): editor suggestions keep composition keys and leave another field's Enter alone", async ({
   api,
@@ -128,6 +128,49 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Background stays unchanged" },
   ]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): Tab and Shift+Tab leave the description of a new work item, but put an item of its list in and out", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Behind the form" });
+  const watch = await openIssueDetail(page, seed, issue);
+  await page.getByRole("button", { name: "Copy link", exact: true }).focus();
+  await page.keyboard.press("c");
+  const form = newIssueDialog(page);
+  const editor = editable(form);
+  await editor.click();
+  await page.keyboard.type("Text");
+  // Safari on a Mac goes through all controls with Option held
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const leaves = async (key: string) => {
+    await page.keyboard.press(key);
+    await expect(editor).not.toBeFocused();
+    expect(await form.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  };
+  await leaves(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(editor).toBeFocused();
+  await leaves(`Shift+${tab}`);
+  await page.keyboard.press(tab);
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await page.keyboard.press("Tab");
+  await expect(editor.locator("li li")).toHaveText("two");
+  // one press too many
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor.locator("li")).toHaveText(["one", "two"]);
+  await expect(editor).toBeFocused();
   await expectListPageQuiet(page, watch);
 });
 
