@@ -2,8 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ReactNode } from "react";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
+import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { attachmentOf, contentAssetTab, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
@@ -15,6 +16,7 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { loadProjects } from "@/store/project/fake-projects";
 import { IssueDetailRoot } from "../../issue-detail/root";
 import { IssuePeekOverview } from "../../peek-overview/root";
+import { IssueAttachments } from "./root";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "host" }) }));
 vi.mock("@/hooks/store/store-context", async () => ({
@@ -491,4 +493,129 @@ it("content dialog leases release by identity and never erase a second open dial
   expect(modals.isAnyModalOpen).toBe(true);
   second();
   expect(modals.isAnyModalOpen).toBe(false);
+});
+
+/** A panel's slide, which ends as the test says. */
+function slide() {
+  let done!: () => void;
+  const finished = new Promise<void>((resolve) => (done = resolve));
+  return { done, finished };
+}
+// The widget alone, so that all that is registered with the work items' store is what it holds: its view of the work
+// item, and the files read through that. The panel slides for as long as the test has it, as it does on a page.
+describe("what the widget holds", () => {
+  /** What was registered so far, and how often each was let go of. */
+  let taken: { let_go: number }[];
+  let slid: ReturnType<typeof slide>;
+  let modals: IssueDetailModals;
+  beforeEach(async () => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = "* { transition-duration: 200ms }";
+    onTestFinished(() => style.remove());
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(100);
+    slid = slide();
+    vi.spyOn(Element.prototype, "getAnimations").mockImplementation(() => [
+      { finished: slid.finished, pending: false, playState: "running" } as unknown as Animation,
+    ]);
+    taken = [];
+    modals = new IssueDetailModals(() => undefined);
+    const { issue } = tab.app;
+    const register = issue.registerResource.bind(issue);
+    vi.spyOn(issue, "registerResource").mockImplementation((resource) => {
+      const held = { let_go: 0 };
+      taken.push(held);
+      const letGo = register(resource);
+      return () => {
+        held.let_go += 1;
+        letGo();
+      };
+    });
+  });
+  const show = (issueId = tab.issue.id) =>
+    act(async () =>
+      tab.renderer.render(
+        <StrictMode>
+          <StoreContext.Provider value={tab.app}>
+            <IssueDetailModalContext.Provider value={modals}>
+              <IssueAttachments issueId={issueId} disabled={false} />
+            </IssueDetailModalContext.Provider>
+          </StoreContext.Provider>
+        </StrictMode>
+      )
+    );
+  const held = () => taken.filter((each) => each.let_go === 0).length;
+  /** Whether each of the first so many registered has been let go of, once. */
+  const letGoOnce = (count = taken.length) => taken.slice(0, count).every((each) => each.let_go === 1);
+  const slides = () => act(async () => (slid.done(), vi.advanceTimersByTimeAsync(100)));
+
+  it("nothing while it is closed, and one view and one list of files once open", async () => {
+    await show();
+    expect(taken).toEqual([]);
+    await openFiles();
+    expect(held()).toBe(2);
+  });
+  it("its files are there until it has slid shut, and are then let go of, once", async () => {
+    await show();
+    await openFiles();
+    await slides();
+    slid = slide();
+    await toggleFiles();
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect([shown("file-a.txt"), held()]).toEqual([["file-a.txt"], 2]);
+    await slides();
+    expect([shown("file-a.txt"), held(), letGoOnce()]).toEqual([[], 0, true]);
+    // opened again, it holds others
+    const before = taken.length;
+    await openFiles();
+    expect([held(), letGoOnce(before)]).toEqual([2, true]);
+  });
+  it("opened again before it has slid shut, it goes on with what it holds", async () => {
+    await show();
+    await openFiles();
+    await slides();
+    slid = slide();
+    await toggleFiles();
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    const before = taken.length;
+    await toggleFiles();
+    await slides();
+    expect([shown("file-a.txt"), held(), taken.length]).toEqual([["file-a.txt"], 2, before]);
+  });
+  it.each(["open", "sliding shut"])("let go of at once as another work item comes, while it is %s", async (state) => {
+    const other = { ...tab.issue, id: "issue-2", sequence_id: 2 };
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) =>
+      call.path === "/api/v0/issues/issue-2" ? call.answer(json(200, other)) : respond(call);
+    await act(async () => tab.app.issue.issues.refreshAuthoritative(other.id));
+    await show();
+    await openFiles();
+    await slides();
+    slid = slide();
+    if (state !== "open") await toggleFiles();
+    const before = taken.length;
+    await show(other.id);
+    expect(letGoOnce(before)).toBe(true);
+    expect(held()).toBe(2);
+  });
+  it("let go of at once as the caller's role changes, and others taken once the work item is read again", async () => {
+    await show();
+    await openFiles();
+    const before = taken.length;
+    await act(
+      async () =>
+        void tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: 15 }))
+    );
+    expect([held(), letGoOnce(before)]).toEqual([0, true]);
+    await act(async () => tab.app.issue.issues.refreshAuthoritative(tab.issue.id));
+    expect([held(), letGoOnce(before)]).toEqual([2, true]);
+  });
+  it("let go of at once as the page goes while it slides shut", async () => {
+    await show();
+    await openFiles();
+    await slides();
+    slid = slide();
+    await toggleFiles();
+    await act(async () => tab.renderer.render(null));
+    expect([held(), letGoOnce()]).toEqual([0, true]);
+  });
 });

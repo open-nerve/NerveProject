@@ -255,7 +255,7 @@ pageFileStory(
 );
 
 pageFileStory(
-  "F8 (page): the attachments slide open all the way to the height of the picker and of the files read meanwhile",
+  "F8 (page): the attachments slide open all the way to the height of the picker and of the files read meanwhile, and shut from there",
   async (world, info) => {
     const { api, page, baseURL, uploadStatus } = world;
     const files = await contentFilesPage(world, info);
@@ -276,23 +276,33 @@ pageFileStory(
     await descriptionEditorMounted(page, issue);
     // The panel slides to the height its style names, which is "auto" once it is there: what it takes then at one go is
     // what it did not slide.
-    const opened = await page.getByRole("button", { name: "Attachments 3", exact: true }).evaluate(
-      (trigger: HTMLElement) =>
+    const trigger = page.getByRole("button", { name: "Attachments 3", exact: true });
+    const opened = await trigger.evaluate(
+      (button: HTMLElement) =>
         new Promise<{ slidTo: string; height: number }>((resolve) => {
           let slidTo = "";
           const look = () => {
-            const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+            const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
             const height = panel?.style.getPropertyValue("--collapsible-panel-height") ?? slidTo;
             if (panel && height === "auto") return resolve({ slidTo, height: panel.offsetHeight });
             slidTo = height;
             requestAnimationFrame(look);
           };
-          trigger.click();
+          button.click();
           requestAnimationFrame(look);
         })
     );
     expect(opened.slidTo).toBe(`${opened.height}px`);
-    await expect(page.getByRole("button", { name: /^Download / })).toHaveCount(3);
+    const downloads = page.getByRole("button", { name: /^Download / });
+    await expect(downloads).toHaveCount(3);
+    // It has its whole height as it starts to slide shut, with the files in it, and then goes.
+    const shutFrom = await trigger.evaluate((button: HTMLElement) => {
+      const panel = document.getElementById(button.getAttribute("aria-controls") ?? "")!;
+      button.click();
+      return new Promise<number>((resolve) => requestAnimationFrame(() => resolve(panel.offsetHeight)));
+    });
+    expect(shutFrom).toBe(opened.height);
+    await expect(downloads).toHaveCount(0);
     await files.finish();
   }
 );
