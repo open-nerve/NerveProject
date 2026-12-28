@@ -114,7 +114,8 @@ it("has one Close all along, so that a press begun on it as the work item is rea
   await act(async () => fixture.issueReads[0]!());
   await settle();
   expect(host.querySelector("[data-peek]")).not.toBeNull();
-  expect(closes()).toEqual([close]);
+  expect(closes()).toHaveLength(1);
+  expect(closes()[0]).toBe(close);
   await press(close);
   expect(pageState?.selected).toBeUndefined();
 });

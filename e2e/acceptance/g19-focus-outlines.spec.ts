@@ -125,10 +125,8 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
 async function atWidth(page: Page, small: boolean) {
   const main = page.getByRole("main");
   await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 720 });
-  const sidebarWidth = () =>
-    main.evaluate((element) =>
-      Math.round(element.getBoundingClientRect().left - (element.parentElement?.getBoundingClientRect().left ?? 0))
-    );
+  // From the box it is laid out in: its parent, there to be made inert (OutOfReach), has none.
+  const sidebarWidth = () => main.evaluate((element) => (element as HTMLElement).offsetLeft);
   if (small) await expect.poll(sidebarWidth).toBeLessThanOrEqual(1);
   else await expect.poll(sidebarWidth).toBeGreaterThan(0);
   await transitionsEnded(page.locator("body"));
