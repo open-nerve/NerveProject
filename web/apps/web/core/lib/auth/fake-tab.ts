@@ -3,36 +3,43 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// A stand-in for api-client.ts, for the tests of what checks the tab's session (in-session.ts, and the pages that
-// follow a change with it): a test file mocks that module with this one,
-// vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab")), moves the tab from one session to another,
-// and has nerve settle a change when it says (heldChange).
+// A stand-in for api-client.ts in every test (fake-environment.ts puts it in its place): the tab's session, signed in as
+// login x as each test starts, which the test moves to another, and whoever follows the session hears; and a change
+// nerve settles when the test says (heldChange). A test of what api-client.ts itself does takes the real one back
+// (vi.unmock); one of signing in or out stands in for the token manager itself.
 
 import { gate } from "./fake-browser";
-import type { SessionState } from "./token-manager";
+import type { SessionState, TokenManager } from "./token-manager";
 
+let state: SessionState = { status: "signed-in", loginId: "x" };
 const listeners = new Set<() => void>();
 
-/** The token manager, as far as the session's check and the components read it: the tab's session, and its changes. */
-export const tokenManager = {
-  state: { status: "signed-in", loginId: "x" } as SessionState,
-  subscribe: (listener: () => void) => {
+/** The token manager as far as the pages and the stores read it: the tab's session, decided, and its changes. */
+export const tokenManager: Pick<TokenManager, "state" | "subscribe" | "start"> = {
+  get state() {
+    return state;
+  },
+  subscribe: (listener) => {
     listeners.add(listener);
     return () => void listeners.delete(listener);
   },
+  start: async () => {},
 };
 
-/** The tab is in this session from now on, and those who follow it hear so. */
-function moveTo(loginId: string) {
-  tokenManager.state = { status: "signed-in", loginId };
+/** The client of the operations that need no token: no test here sends one. */
+export const publicClient = {};
+
+/** The tab's session is this from now on, and those who follow it hear so. */
+export function sessionIs(next: SessionState): void {
+  state = next;
   for (const listener of listeners) listener();
 }
 
-/** Puts the tab in a session of its own, as a test starts: signed in, as login x. */
-export const signedIn = () => moveTo("x");
+/** The tab is signed in, as login loginId. */
+export const signedIn = (loginId = "x") => sessionIs({ status: "signed-in", loginId });
 
 /** Another tab signs another account in, and this one follows it: a change sent before is the previous session's. */
-export const switchAccount = () => moveTo(`${tokenManager.state.loginId ?? ""}+`);
+export const switchAccount = () => signedIn(`${state.loginId ?? ""}+`);
 
 /** A change sent to nerve, and the two ways the test settles it: nerve answers it, or refuses it. */
 export type HeldChange<T> = { sent: Promise<T>; answer: (value: T) => void; refuse: (error: unknown) => void };

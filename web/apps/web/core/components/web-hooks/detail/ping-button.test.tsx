@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WebhookPingAccepted } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WebhookPingButton } from "./ping-button";
@@ -18,7 +18,6 @@ import { WebhookPingButton } from "./ping-button";
 const ui = vi.hoisted(() => ({ ping: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ pingWebhook: ui.ping }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 

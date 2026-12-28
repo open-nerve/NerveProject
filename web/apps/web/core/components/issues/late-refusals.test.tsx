@@ -12,13 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { useWorkItemCommandContext } from "../power-k/ui/pages/context-based/work-item/context";
 import { useWorkItemSubscriptionCommand } from "../power-k/ui/pages/context-based/work-item/subscription-command";
@@ -39,11 +38,6 @@ import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 import { useUpdateCommand } from "./issue-modal/update-command";
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
-const session = vi.hoisted(() => ({ state: { loginId: "one" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
@@ -237,7 +231,7 @@ beforeEach(async () => {
     }
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  session.state = { loginId: "one" };
+  signedIn("one");
   toasts.length = 0;
   tab = await issueStoreTab();
   const { app, nerve, workspace, project } = tab;
@@ -354,7 +348,7 @@ describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence, how) => {
   it("is not spoken of in another session", async () => {
     const call = await made(Drawn);
     await render();
-    session.state = { loginId: "another's" };
+    signedIn("another's");
     await refuse(call);
     expect(toasts).toEqual([]);
   });

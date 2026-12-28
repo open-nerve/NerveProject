@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
-import { tokenManager } from "@/lib/auth/api-client";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
@@ -72,7 +71,6 @@ it("module details and its own loader, then the module's work items under the pa
   const fetch = vi.spyOn(ModulesService.prototype, "get").mockReturnValue(new Promise<never>(() => {}));
   vi.spyOn(ModulesService.prototype, "progress").mockReturnValue(new Promise<never>(() => {}));
   vi.spyOn(ModulesService.prototype, "links").mockReturnValue(new Promise<never>(() => {}));
-  vi.spyOn(tokenManager, "state", "get").mockReturnValue({ status: "signed-in", loginId: "x" });
   const { display_filters, display_properties } = preferencesOf();
   const preferences = vi
     .spyOn(ModulePreferencesService.prototype, "get")

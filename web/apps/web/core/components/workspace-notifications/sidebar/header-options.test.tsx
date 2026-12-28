@@ -11,6 +11,7 @@ import { toasts } from "@/lib/fake-toast";
 import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { changeHeadState, renderHeadPart } from "./fake-header-menus";
 import { NotificationHeaderOptions } from "./header-options";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The head's buttons of the notifications page (P4 spec 2.6, R7, R9): mark all read marks the unread ones the page's
 // filters select, its body made of them (markAllBody: the all tab's senders only, and only when some are chosen),
@@ -22,12 +23,10 @@ import { NotificationHeaderOptions } from "./header-options";
 // given.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
@@ -40,7 +39,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   listResponse.current = { mutate: (answer: Promise<unknown>) => answer };
   host = document.createElement("div");
@@ -144,7 +143,7 @@ describe("NotificationHeaderOptions: mark all read", () => {
     await render();
     await act(async () => markAll()?.click());
     const post = await sent(MARK_ALL);
-    fixture.session.loginId = "two";
+    signedIn("two");
     post.answer(response());
     await settled();
     expect(toasts).toEqual([]);
@@ -179,7 +178,7 @@ describe("NotificationHeaderOptions: refresh", () => {
     toasts.length = 0;
     await act(async () => refresh()?.click());
     const list = await sent(LIST, 1);
-    fixture.session.loginId = "two";
+    signedIn("two");
     list.answer(problem(503, "server_busy"));
     await settled();
     expect(toasts).toEqual([]);

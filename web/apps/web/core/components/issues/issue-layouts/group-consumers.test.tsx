@@ -16,36 +16,21 @@ import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
 import { ListGroup } from "./list/list-group";
+import { StoreContext } from "@/hooks/store/store-context";
 import { getGroupByColumns } from "./group-columns";
 import { SubIssuesListGroup } from "../issue-detail-widgets/sub-issues/issues-list/list-group";
 import { FakeRows } from "./fake-row-capabilities";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "A" } }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: bound.session, subscribe: () => () => {} },
-  publicClient: {},
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: () => {}, TOAST_TYPE: { SUCCESS: "success", ERROR: "error" } }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app().issue.issueDetail }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => app().state }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app().projectRoot.project }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => app().planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => app().planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => app().user.permission }));
 vi.mock("@/hooks/store/use-kanban-view", () => ({ useKanbanView: () => ({ getCanUserDragDrop: () => false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({
   useIssueStoreType: () => EIssuesStoreType.PROJECT,
-  useIssuesStore: () => ({ issues: app().issue.projectIssues }),
+  useIssuesStore: () => ({ issues: tab.app.issue.projectIssues }),
 }));
 // Row details and virtual visibility are outside the group paging/prefill boundary.
 // jsdom has no layout/CSS scroll ranges; drag auto-scroll is not part of these tests.
@@ -64,9 +49,8 @@ vi.mock("../issue-detail-widgets/sub-issues/issues-list/list-item", () => ({
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-const app = () => bound.app as typeof tab.app;
 let container: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
+let view: Pick<ReturnType<typeof createRoot>, "render" | "unmount">;
 let reads: Promise<unknown>[];
 const intersections = new Map<Element, IntersectionObserverCallback>();
 class VisibleObserver {
@@ -85,12 +69,15 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   tab = await issueStoreTab();
-  bound.app = tab.app;
   reads = [];
   intersections.clear();
   container = document.createElement("div");
   document.body.append(container);
-  view = createRoot(container);
+  const root = createRoot(container);
+  view = {
+    render: (shown) => root.render(<StoreContext.Provider value={tab.app}>{shown}</StoreContext.Provider>),
+    unmount: () => root.unmount(),
+  };
 });
 afterEach(async () => {
   await act(async () => view.unmount());
@@ -113,7 +100,15 @@ const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
 const t = (key: string) => key;
 const columns = (groupBy: TIssueGroupByOptions) =>
-  getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" })!;
+  getGroupByColumns({
+    stores: tab.app,
+    t,
+    groupBy,
+    includeNone: true,
+    isWorkspaceLevel: false,
+    workspaceSlug: "ws",
+    projectId: "A",
+  })!;
 
 it("hidden kanban columns render without React key warnings", async () => {
   const original = console.error;

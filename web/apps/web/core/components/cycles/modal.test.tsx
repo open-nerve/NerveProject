@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, ProjectRole } from "@nerve/api-client";
 import { calendarDay, clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
@@ -31,7 +31,6 @@ const ui = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({
   useCycles: () => ({ getCycleById: (id: string) => ui.cycles.get(id), create: ui.create, update: ui.update }),
 }));

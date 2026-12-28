@@ -6,7 +6,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
@@ -22,18 +21,7 @@ import { ProjectEmptyState } from "./empty-states/project-issues";
 import { ProjectArchivedEmptyState } from "./empty-states/archived-issues";
 import { FakeRows } from "./fake-row-capabilities";
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   route: { workspaceSlug: "ws", projectId: "B" as string | undefined },
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
-  publicClient: {},
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -58,7 +46,6 @@ beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
   bound.route = { workspaceSlug: "ws", projectId: "B" };
   const other = workspaceOf("other");
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [
@@ -124,7 +111,16 @@ const columns = (
   projectId: string | undefined = "B",
   workspaceSlug = "ws",
   workspace = false
-) => getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel: workspace, workspaceSlug, projectId });
+) =>
+  getGroupByColumns({
+    stores: tab.app,
+    t,
+    groupBy,
+    includeNone: true,
+    isWorkspaceLevel: workspace,
+    workspaceSlug,
+    projectId,
+  });
 const render = () =>
   act(async () =>
     renderer.render(
@@ -167,6 +163,7 @@ it("missing project scope never falls back to the router's A", async () => {
   bound.route.projectId = undefined;
   expect(
     getGroupByColumns({
+      stores: tab.app,
       t,
       groupBy: "state",
       includeNone: true,

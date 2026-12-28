@@ -5,24 +5,23 @@
  */
 
 import type { ReactElement } from "react";
-import { createContext, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 // nerve imports
 import { FALLBACK_LANGUAGE, setLanguage } from "@nerve/i18n";
 // lib
 import { apiFor, tokenManager } from "@/lib/auth/api-client";
 // store
 import { RootStore } from "@/store/root.store";
+// local
+import { StoreContext } from "./store-context";
 
 // Each session of the tab has its own RootStore, whose client is bound to that session (M2 design 7.1). The
-// first is built for the session the token manager took up as the app loaded (api-client.ts starts it before
-// the stores exist).
+// first is built for the session the token manager took up as the app started (entry.client.tsx, before this
+// file loads).
 let loginId = tokenManager.state.loginId;
 
-/**
- * The RootStore of the tab's session now: a new session replaces it, and this binding with it. Code outside
- * the components that has no RootStore of its own reads it here each time, never keeps it.
- */
-export let rootStore = new RootStore(apiFor(loginId));
+/** The RootStore of the tab's session now: a new session replaces it. */
+let rootStore = new RootStore(apiFor(loginId));
 
 const listeners = new Set<() => void>();
 
@@ -62,8 +61,6 @@ function startSession(next: string | undefined): void {
 tokenManager.subscribe(() => {
   if (tokenManager.state.loginId !== loginId) startSession(tokenManager.state.loginId);
 });
-
-export const StoreContext = createContext<RootStore>(rootStore);
 
 /** Provides the RootStore of the tab's session now: every component below renders again when a new one starts. */
 export function StoreProvider({ children }: { children: ReactElement }) {

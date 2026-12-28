@@ -4,15 +4,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { CreateIssueToastActionItems } from "./create-issue-toast-action-items";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
 import { useMenuItems } from "@/components/common/menu-commands";
 import { useLinkCommands, type MenuCommands } from "./issue-layouts/quick-action-dropdowns/menu-commands";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-const session = vi.hoisted(() => ({ loginId: "copy" }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: session }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
@@ -51,7 +49,7 @@ function Consumer({ kind }: { kind: ConsumerKind }) {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  session.loginId = "copy";
+  signedIn("copy");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead());
@@ -91,7 +89,7 @@ for (const kind of ["creation", "comment", "layout"] as const) {
       );
       expect(toasts).toEqual([]);
       expect(host.textContent).not.toContain("Copied!");
-      if (switched) session.loginId = "other-account";
+      if (switched) signedIn("other-account");
       await act(async () => {
         if (outcome === "success") clipboard.answer();
         else clipboard.refuse(new DOMException("Denied", "NotAllowedError"));

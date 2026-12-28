@@ -7,20 +7,8 @@ import { problem, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { ProfileSetupStep } from "@/components/onboarding/steps/profile/root";
-import type { RootStore } from "@/store/root.store";
 import { GeneralProfileSettingsForm } from "./form";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "profile-page" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof profilePage>>;

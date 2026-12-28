@@ -23,7 +23,6 @@ const store = vi.hoisted(() => ({
   deleteLabel: vi.fn(),
 }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { ModulesListMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(list)/mobile-header";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
@@ -65,17 +66,19 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
-          <header>
-            <ModuleViewHeader workspaceSlug="acme" projectId={web.id} list="default" />
-          </header>
-          <nav>
-            <ModulesListMobileHeader workspaceSlug="acme" projectId={web.id} />
-          </nav>
-          <ModulesListView workspaceSlug="acme" projectId={web.id} />
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
+            <header>
+              <ModuleViewHeader workspaceSlug="acme" projectId={web.id} list="default" />
+            </header>
+            <nav>
+              <ModulesListMobileHeader workspaceSlug="acme" projectId={web.id} />
+            </nav>
+            <ModulesListView workspaceSlug="acme" projectId={web.id} />
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
 });

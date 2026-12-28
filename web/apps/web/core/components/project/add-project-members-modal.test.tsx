@@ -50,7 +50,6 @@ vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Renders the modal and gives its member select. */
 function render() {

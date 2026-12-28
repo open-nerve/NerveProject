@@ -4,7 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { CreateApiTokenModal } from "./create-token-modal";
@@ -17,7 +17,6 @@ import { CreateApiTokenModal } from "./create-token-modal";
 const ui = vi.hoisted(() => ({ create: vi.fn(), clipboard: vi.fn(), download: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => ({ createToken: ui.create }) }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
 vi.mock("@nerve/utils", async (original) => ({

@@ -10,6 +10,7 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
 import polyfills from "@/lib/polyfills";
+import { startTabSession } from "@/lib/auth/api-client";
 import {
   isRouteFileError,
   isStaleAssetError,
@@ -18,6 +19,9 @@ import {
 } from "@/lib/stale-asset-error";
 
 void polyfills;
+
+// The session of the tab, before the root layout is loaded, whose stores are that session's (store-provider.tsx).
+startTabSession();
 
 // Production-only: in dev these errors come from the dev server itself (restarts,
 // stale optimized deps) and auto-reloading would mask them.

@@ -55,7 +55,6 @@ vi.mock("./member-select", () => ({
 vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** The page's controls, as render gives them. */
 type Shown = ReturnType<typeof render>;

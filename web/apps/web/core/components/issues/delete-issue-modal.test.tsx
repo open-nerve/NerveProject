@@ -11,14 +11,13 @@ import { seedAccount } from "@/store/user/fake-account";
 import { DeleteIssueModal } from "./delete-issue-modal";
 import en from "../../../../../packages/i18n/src/locales/en/common.json";
 import zh from "../../../../../packages/i18n/src/locales/zh-CN/common.json";
+import { signedIn } from "@/lib/auth/fake-tab";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
   close: vi.fn(),
   locale: "en" as "en" | "zh",
-  session: { state: { loginId: "one" } },
 }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: binding.session, publicClient: {} }));
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { identifier?: string }) => {
@@ -73,7 +72,7 @@ beforeEach(async () => {
   toasts.length = 0;
   binding.close.mockReset();
   binding.locale = "en";
-  binding.session.state.loginId = "one";
+  signedIn("one");
   binding.tab = await issueStoreTab();
   // a member of the project, who created the work items unless a test says otherwise
   await seedAccount(binding.tab.nerve, binding.tab.app.user, { ...accountOf("actor"), id: "actor" });
@@ -171,7 +170,7 @@ it("says the old deletion is done, and does not close or unlock the reopened sam
 it.each([true, false])("does not follow an old session's deletion settlement (confirmed=%s)", async (confirmed) => {
   await render("one");
   await act(async () => container.querySelector("button")!.click());
-  binding.session.state.loginId = "two";
+  signedIn("two");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(confirmed ? noContent() : problem(403, "forbidden")));
   expect(binding.close).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);

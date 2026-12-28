@@ -8,8 +8,7 @@
 // leaves every later request out until the test answers it; SWR real, with a cache of its own; the router's routes the
 // home's and the pages a row's link leads to, under a layout that writes the route's params into the router store
 // after the render, as StoreWrapper does, so that what reads the router store follows a move one commit late. A test
-// file that uses it mocks the session (@/lib/auth/api-client, @/lib/auth/use-session) and the store context
-// (@/hooks/store/store-context), as project-visit.test.tsx does.
+// file that uses it mocks the session (@/lib/auth/use-session), as project-visit.test.tsx does.
 
 import { act, type ReactNode, useEffect } from "react";
 import { createRoot } from "react-dom/client";

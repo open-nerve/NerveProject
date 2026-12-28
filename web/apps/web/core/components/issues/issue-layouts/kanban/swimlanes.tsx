@@ -8,13 +8,14 @@ import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
-import type { MutableRefObject } from "react";
+import { useContext, type MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import type { IGroupByColumn, TIssueKanbanFilters, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import { Row } from "@nerve/ui";
 // hooks
+import { StoreContext } from "@/hooks/store/store-context";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
 import type { GroupDropLocation } from "../group-drop";
@@ -199,6 +200,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
   } = props;
   const { t } = useTranslation();
   // store hooks
+  const stores = useContext(StoreContext);
   const storeType = listPageOf(useIssueStoreType());
   const { workspaceSlug, projectId } = useParams();
   // derived values: both levels have the groups with work items, an archived cycle's or module's too (P7b spec 2.4)
@@ -207,6 +209,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   usePlanningGroupNames(workspaceSlug, projectId, sub_group_by, subgroupIds);
   const groupByList = getGroupByColumns({
+    stores,
     t,
     groupBy: group_by,
     includeNone: true,
@@ -216,6 +219,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     projectId,
   });
   const subGroupByList = getGroupByColumns({
+    stores,
     t,
     groupBy: sub_group_by,
     includeNone: true,

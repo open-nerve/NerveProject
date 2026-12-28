@@ -20,6 +20,7 @@ import {
   renderList,
   settled,
 } from "../fake-notification-list";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // A card of the notifications page's list (P4 spec 2.6, R16, R23): one main button, which selects its notification and
 // opens its preview at once (the selection is the preview's, root.tsx) and, for an unread one, queues marking it read,
@@ -31,15 +32,10 @@ import {
 // members are a stand-in's (Ann); the page's language is English unless a test says otherwise.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   language: "en",
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", async () => {
   const { useTranslation } = await import("@/lib/fake-i18n-values");
@@ -61,7 +57,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW });
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");
@@ -138,7 +134,7 @@ describe("NotificationItem", () => {
     await listed(one);
     await open("WEB-1 One");
     await act(async () => until(() => patches(one).length === 1, "the change"));
-    fixture.session.loginId = "two";
+    signedIn("two");
     patches(one)[0]?.answer(problem(503, "server_busy"));
     await settled();
     expect(toasts).toEqual([]);

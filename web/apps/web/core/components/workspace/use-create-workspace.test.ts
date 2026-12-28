@@ -27,7 +27,6 @@ const page = vi.hoisted(() => ({ checkWorkspaceSlug: vi.fn(), createWorkspace: v
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ checkWorkspaceSlug: page.checkWorkspaceSlug, createWorkspace: page.createWorkspace }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

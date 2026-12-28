@@ -24,14 +24,6 @@ import { useUnreadNotificationCount } from "./use-unread-notification-count";
 // session's that does not ask for it, is not made again. SWR leaves the focus alone for 5 seconds after a read mounts,
 // and fetches only past them (a strict >), so the fake clock moves well past them first.
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { start: async () => {}, state: { status: "signed-in", loginId: "one" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-
 /** The top navigation's count, as a page of acme shows it, beside the page's read of the account. */
 const Counted = observer(function Counted() {
   const count = useUnreadNotificationCount();

@@ -10,6 +10,7 @@ import { accountOf } from "@/store/member/fake-users";
 // stays. The entry, the token manager, its clients, the browser's storage and the stores are real; nerve is a fake behind
 // fetch, and React Router's own start, which would read the server's page, is left out.
 
+vi.unmock("@/lib/auth/api-client");
 vi.mock("react-dom/client", () => ({ hydrateRoot: () => {} }));
 vi.mock("react-router/dom", () => ({ HydratedRouter: () => null }));
 
@@ -42,7 +43,7 @@ afterEach(() => {
 /** The app starts: its entry runs, then the root layout's file, whose stores are there from then on. */
 async function start() {
   await import("./entry.client");
-  const { snapshot, subscribe } = await import("@/hooks/store/store-context");
+  const { snapshot, subscribe } = await import("@/hooks/store/store-provider");
   const stores = [snapshot()];
   subscribe(() => stores.push(snapshot()));
   return { stores, tokenManager: (await import("@/lib/auth/api-client")).tokenManager };

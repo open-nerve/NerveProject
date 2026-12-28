@@ -34,14 +34,11 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
 }));
-// The commands bring their pages' menus with them, whose stores no test here opens.
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("../use-favorite-command", () => ({

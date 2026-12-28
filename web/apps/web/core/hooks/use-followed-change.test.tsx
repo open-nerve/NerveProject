@@ -12,7 +12,6 @@ import { useFollowedChange, useFollowedChanges, useMounted } from "./use-followe
 // out until nerve answers, and followed while the tab is in the session it was sent in and the component, or its page,
 // is there. Row is a component of Page, which outlives it.
 
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 

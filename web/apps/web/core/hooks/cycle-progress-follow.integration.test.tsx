@@ -18,26 +18,15 @@ import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } fr
 import { cycleRequests, loadCycle, progressOf } from "@/store/planning/fake-cycles";
 import { cycleOf, loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const LATER = "2026-10-29T00:00:00Z";
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  session: { loginId: "one" },
   params: {} as Record<string, string>,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
@@ -66,8 +55,7 @@ const old = (fields: object = {}) => ({ ...issueDetailOf("old"), cycle_id: C1, u
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   toasts.length = 0;
   await loadCycle(tab.nerve, tab.app.planning.cycles, cycle());
@@ -257,7 +245,7 @@ for (const ending of ["another cycle and back", "another session", "a permission
       await render();
       fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
       await render();
-    } else if (ending === "another session") fixture.session.loginId = "two";
+    } else if (ending === "another session") signedIn("two");
     else if (ending === "a permission lost and regained") {
       await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
       await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

@@ -10,6 +10,7 @@ import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects"
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { Group } from "@/lib/issue-list/paged-groups";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { List } from "./default";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueBlockRoot } from "./block-root";
@@ -17,15 +18,11 @@ import type { ListGroup } from "./list-group";
 import { FakeRows } from "../fake-row-capabilities";
 
 const ui = vi.hoisted(() => ({
-  login: "one",
   kind: "PROJECT" as EIssuesStoreType,
   hidden: new Set<string>(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined, userId: undefined as string | undefined },
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: ui.login }) }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
@@ -84,7 +81,6 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  ui.login = "one";
   ui.kind = EIssuesStoreType.PROJECT;
   ui.hidden.clear();
   ui.params = { workspaceSlug: "ws", projectId: "A", userId: undefined };
@@ -203,7 +199,7 @@ it("resetsForScopeAndPermissionChanges", async () => {
   await render(["hundred", "nine"]);
   await render(["nine"]);
   expect(widths()).toEqual([49]);
-  ui.login = "next";
+  signedIn("next");
   await render(["nine"]);
   expect(widths()).toEqual([35]);
   await render(["hundred", "nine"]);
@@ -307,7 +303,7 @@ it("registers rows again under StrictMode without stale cleanup affecting the ac
     )
   );
   expect(widths()).toEqual([49, 49]);
-  ui.login = "next";
+  signedIn("next");
   await act(async () =>
     root.render(
       <StrictMode>

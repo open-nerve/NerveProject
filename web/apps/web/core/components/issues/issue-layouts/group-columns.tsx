@@ -12,9 +12,11 @@ import type { GroupJoinRefusal, IGroupByColumn, TIssueGroupByOptions } from "@ne
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
-import { rootStore } from "@/hooks/store/store-context";
+import type { RootStore } from "@/store/root.store";
 
 type ColumnScope = {
+  /** The page's stores, whose directories name the columns. */
+  stores: RootStore;
   /** The page's texts, for the names no one gave: every work item, a group of states, no value. */
   t: ReturnType<typeof useTranslation>["t"];
   workspaceSlug: string | undefined;
@@ -40,14 +42,16 @@ export function getGroupByColumns({
   includeNone: boolean;
 }): IGroupByColumn[] | undefined {
   const scope: ColumnScope = { ...page, groupIds: [...(groupIds ?? [])] };
-  const workspace = scope.workspaceSlug ? rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug) : undefined;
+  const workspace = scope.workspaceSlug
+    ? scope.stores.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)
+    : undefined;
   if (!workspace) return undefined;
   if (!scope.isWorkspaceLevel) {
-    const project = rootStore.projectRoot.project.getProjectById(scope.projectId);
+    const project = scope.stores.projectRoot.project.getProjectById(scope.projectId);
     if (
       !project ||
       project.workspace_id !== workspace.id ||
-      rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, project.id) === undefined
+      scope.stores.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, project.id) === undefined
     )
       return undefined;
   }
@@ -133,9 +137,8 @@ type PlanningGroups = {
   /** nerve's refusal of a work item's joining any value while the project has the domain turned off. */
   off: GroupJoinRefusal;
 };
-const PLANNING_GROUPS: Record<PlanningDomain, () => PlanningGroups> = {
-  cycles: () => {
-    const { cycles } = rootStore.planning;
+const PLANNING_GROUPS: Record<PlanningDomain, (stores: RootStore) => PlanningGroups> = {
+  cycles: ({ planning: { cycles } }) => {
     return {
       listed: cycles.getProjectCycleIds,
       archive: cycles.getArchivedCycleIds,
@@ -160,8 +163,7 @@ const PLANNING_GROUPS: Record<PlanningDomain, () => PlanningGroups> = {
       off: "planning.cycles_disabled",
     };
   },
-  modules: () => {
-    const { modules } = rootStore.planning;
+  modules: ({ planning: { modules } }) => {
     return {
       listed: modules.getProjectModuleIds,
       archive: modules.getArchivedModuleIds,
@@ -192,9 +194,9 @@ const PLANNING_GROUPS: Record<PlanningDomain, () => PlanningGroups> = {
  * has the domain turned off; None never. A list of several projects has no such columns (nerve refuses the grouping).
  */
 function planningColumns(domain: PlanningDomain, scope: ColumnScope): IGroupByColumn[] | undefined {
-  const project = scope.isWorkspaceLevel ? undefined : rootStore.projectRoot.project.getProjectById(scope.projectId);
+  const project = scope.isWorkspaceLevel ? undefined : scope.stores.projectRoot.project.getProjectById(scope.projectId);
   if (!project) return undefined;
-  const groups = PLANNING_GROUPS[domain]();
+  const groups = PLANNING_GROUPS[domain](scope.stores);
   const listed = groups.listed(project.id) ?? [];
   const answered = unlisted(scope, listed);
   const archived = (groups.archive(project.id) ?? []).filter((id) => answered.includes(id));
@@ -218,9 +220,9 @@ function planningColumns(domain: PlanningDomain, scope: ColumnScope): IGroupByCo
 }
 
 function projectColumns(scope: ColumnScope): IGroupByColumn[] {
-  const workspace = rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug!);
+  const workspace = scope.stores.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug!);
   if (!workspace) return [];
-  const directory = rootStore.projectRoot.project;
+  const directory = scope.stores.projectRoot.project;
   const ids = scope.isWorkspaceLevel
     ? directory.knownProjectIds(workspace.id)
     : scope.projectId
@@ -245,7 +247,7 @@ function projectColumns(scope: ColumnScope): IGroupByColumn[] {
 }
 function stateColumns(scope: ColumnScope): IGroupByColumn[] | undefined {
   const states =
-    scope.isWorkspaceLevel || !scope.projectId ? undefined : rootStore.state.getProjectStates(scope.projectId);
+    scope.isWorkspaceLevel || !scope.projectId ? undefined : scope.stores.state.getProjectStates(scope.projectId);
   if (!states) return undefined;
   const listed = states.map((state) => ({
     id: state.id,
@@ -256,7 +258,7 @@ function stateColumns(scope: ColumnScope): IGroupByColumn[] | undefined {
           stateGroup={state.group}
           color={state.color}
           size={EIconSize.LG}
-          percentage={rootStore.state.getStatePercentageInGroup(state.id)}
+          percentage={scope.stores.state.getStatePercentageInGroup(state.id)}
         />
       </div>
     ),
@@ -287,16 +289,16 @@ function priorityColumns({ t }: ColumnScope): IGroupByColumn[] {
   }));
 }
 function labelColumns(scope: ColumnScope): IGroupByColumn[] {
-  const { isWorkspaceLevel, projectId, workspaceSlug } = scope;
-  const workspace = workspaceSlug ? rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
+  const { isWorkspaceLevel, projectId, stores, workspaceSlug } = scope;
+  const workspace = workspaceSlug ? stores.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
   const labels = isWorkspaceLevel
-    ? Object.values(rootStore.label.labelMap).filter((label) => {
-        const project = rootStore.projectRoot.project.getProjectById(label.project_id);
+    ? Object.values(stores.label.labelMap).filter((label) => {
+        const project = stores.projectRoot.project.getProjectById(label.project_id);
         return (
           project && project.workspace_id === workspace?.id && project.member_role !== null && !project.archived_at
         );
       })
-    : (rootStore.label.getProjectLabels(projectId) ?? []);
+    : (stores.label.getProjectLabels(projectId) ?? []);
   const held = new Map(labels.map((label) => [label.id, label]));
   // The server owns group membership/counts. The workspace's label catalog names its groups (M7/P6b spec 2.12), the
   // project's labels its project's: only a label made or deleted after its read, or a page that holds none yet, leaves
@@ -315,10 +317,10 @@ function labelColumns(scope: ColumnScope): IGroupByColumn[] {
 function memberIds(scope: ColumnScope): string[] | undefined {
   return scope.isWorkspaceLevel
     ? scope.workspaceSlug
-      ? rootStore.memberRoot.workspace.getWorkspaceMemberIds(scope.workspaceSlug)
+      ? scope.stores.memberRoot.workspace.getWorkspaceMemberIds(scope.workspaceSlug)
       : []
     : scope.projectId
-      ? (rootStore.memberRoot.project.getProjectMemberIds(scope.projectId, false) ?? undefined)
+      ? (scope.stores.memberRoot.project.getProjectMemberIds(scope.projectId, false) ?? undefined)
       : [];
 }
 /**
@@ -330,11 +332,11 @@ function memberIds(scope: ColumnScope): string[] | undefined {
  */
 function memberColumns(scope: ColumnScope, assignee: boolean): IGroupByColumn[] {
   const workspaceID = scope.workspaceSlug
-    ? rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)?.id
+    ? scope.stores.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)?.id
     : undefined;
   const members = memberIds(scope);
   return [...(members ?? []), ...unlisted(scope, members ?? [])].map((id) => {
-    const name = rootStore.memberRoot.getUserDetails(id)?.display_name;
+    const name = scope.stores.memberRoot.getUserDetails(id)?.display_name;
     const unassignable = assignee && !!members && !members.includes(id);
     const column: IGroupByColumn = {
       id,

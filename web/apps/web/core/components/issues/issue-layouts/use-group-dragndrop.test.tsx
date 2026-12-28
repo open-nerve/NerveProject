@@ -11,25 +11,16 @@ import { useGroupIssuesDragNDrop } from "./use-group-dragndrop";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { json, problem } from "@/lib/auth/fake-nerve";
+import { signedIn } from "@/lib/auth/fake-tab";
 const state = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
-  loginId: "one",
   projectId: "A",
   toasts: [] as unknown[],
 }));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: state.projectId, userId: "actor" }),
 }));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    get state() {
-      return { loginId: state.loginId };
-    },
-  },
-  publicClient: {},
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { ERROR: "error" },
   setToast: (toast: unknown) => state.toasts.push(toast),
@@ -51,7 +42,6 @@ vi.mock("@/hooks/store/use-issues", () => ({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  state.loginId = "one";
   state.projectId = "A";
   state.toasts = [];
   state.tab = await issueStoreTab();
@@ -100,7 +90,7 @@ it("actual hook and actions issue delayed PATCH; session change suppresses refus
     ["PATCH", "/api/v0/issues/x"]
   );
   expect(request.call.body).toEqual({ sort_order: -63535 });
-  state.loginId = "two";
+  signedIn("two");
   request.call.answer(problem(403, "forbidden"));
   await request.promise;
   expect(state.toasts).toEqual([]);

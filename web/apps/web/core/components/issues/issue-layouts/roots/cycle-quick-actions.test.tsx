@@ -17,24 +17,15 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
-import type { RootStore } from "@/store/root.store";
 import type { IssuesModalProps } from "../../issue-modal/modal";
 import { C1, choose, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
-  session: { loginId: "one" },
+
   dialog: undefined as IssuesModalProps | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -60,7 +51,7 @@ const LATER = "2026-12-31T13:00:00Z";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  bound.session.loginId = "one";
+  signedIn("one");
   bound.dialog = undefined;
   toasts.length = 0;
 });
@@ -69,7 +60,6 @@ afterEach(async () => page.close());
 /** Shows the page of the cycle as fields say to the caller of its role, its one work item in the layout. */
 async function shown(fields: Parameters<typeof planningPageTab>[1] = {}, layout: Layout = "list") {
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15, ...fields });
-  bound.app = page.app;
   await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
 }
 /** The row's quick actions, by their names, as its menu offers them. */
@@ -155,7 +145,7 @@ it.each(["another cycle", "another session"])(
     if (ending === "another cycle") {
       bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C2 };
       await page.mount();
-    } else bound.session.loginId = "two";
+    } else signedIn("two");
     await act(async () => change.answer(json(200, first({ cycle_id: null }))));
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(toasts).toEqual([]);

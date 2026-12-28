@@ -27,7 +27,6 @@ vi.mock("@nerve/utils", async (original) => ({
 vi.mock("./form", () => ({ CreateApiTokenForm: tokens.form }));
 vi.mock("./generated-token-details", () => ({ GeneratedTokenDetails: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 // in UTC the 19th already; in the browser's Los Angeles the evening of the 18th

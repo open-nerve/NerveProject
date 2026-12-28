@@ -63,7 +63,6 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("@/hooks/store/use-workspace", () => import("@/hooks/store/fake-store-hooks"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

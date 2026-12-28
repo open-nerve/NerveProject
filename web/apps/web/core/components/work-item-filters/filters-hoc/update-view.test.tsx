@@ -17,18 +17,9 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { toFilterExpression } from "@/lib/issue-list/issue-filters";
-import type { RootStore } from "@/store/root.store";
 import { clickUpdate, rowAddFilter, updateButton, viewSavingTab } from "./fake-view-saving";
+import { signedIn } from "@/lib/auth/fake-tab";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -51,7 +42,7 @@ let page: Awaited<ReturnType<typeof viewSavingTab>>;
 const unhandled: unknown[] = [];
 const onUnhandled = (reason: unknown) => void unhandled.push(reason);
 beforeEach(() => {
-  bound.session.loginId = "one";
+  signedIn("one");
   toasts.length = 0;
   unhandled.length = 0;
   process.on("unhandledRejection", onUnhandled);
@@ -62,7 +53,6 @@ afterEach(async () => page.close());
 /** First's page, opened, its filters changed: its priority's condition taken away. */
 async function changed() {
   page = await viewSavingTab();
-  bound.app = page.app;
   await page.open();
   await page.dropPriority();
   expect(updateButton()?.textContent).toBe("common.filter_options.update_view");
@@ -178,7 +168,7 @@ it("says nothing of nerve's answer once another tab moved this one to another ac
   await changed();
   await clickUpdate();
   await until(() => page.patches().length === 1, "the change of the view");
-  bound.session.loginId = "two";
+  signedIn("two");
   await act(async () => page.patches()[0]!.answer(json(200, { ...page.view, filters: {} })));
   await settle();
   expect(toasts).toEqual([]);

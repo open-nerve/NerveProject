@@ -3,49 +3,40 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   heldChange,
   lateSettlings,
   pageSettled,
+  sessionIs,
   settledYet,
-  signedIn,
   switchAccount,
-  tokenManager as tab,
   type HeldChange,
 } from "@/lib/auth/fake-tab";
-
-// The tab's session as the token manager has it, which the test moves from one account to another (fake-tab.ts).
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-
-const { followInSession, sessionGuard } = await import("./in-session");
-
-beforeEach(() => {
-  signedIn();
-});
+import { followInSession, sessionGuard } from "./in-session";
 
 describe("sessionGuard", () => {
   it("holds while the tab stays in the session the change was sent in, and fails once it is in another", () => {
-    tab.state = { status: "signed-in", loginId: "x" };
+    sessionIs({ status: "signed-in", loginId: "x" });
     const inSession = sessionGuard();
     expect(inSession()).toBe(true);
     // a refresh within the session, or a passing failure, keeps the session
-    tab.state = { status: "unavailable", loginId: "x", retryAt: 1 };
+    sessionIs({ status: "unavailable", loginId: "x", retryAt: 1 });
     expect(inSession()).toBe(true);
     // another tab signs in as Y, and this one follows
-    tab.state = { status: "signed-in", loginId: "y" };
+    sessionIs({ status: "signed-in", loginId: "y" });
     expect(inSession()).toBe(false);
     // the check is of the session the change was sent in: one taken now is Y's
     expect(sessionGuard()()).toBe(true);
   });
 
   it("fails once the tab signed out, and after a sign-in as the same account again", () => {
-    tab.state = { status: "signed-in", loginId: "x" };
+    sessionIs({ status: "signed-in", loginId: "x" });
     const inSession = sessionGuard();
-    tab.state = { status: "signed-out" };
+    sessionIs({ status: "signed-out" });
     expect(inSession()).toBe(false);
     // a new sign-in is a new session: another loginId, though the account is the same
-    tab.state = { status: "signed-in", loginId: "x2" };
+    sessionIs({ status: "signed-in", loginId: "x2" });
     expect(inSession()).toBe(false);
   });
 });

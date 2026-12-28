@@ -31,7 +31,6 @@ vi.mock("react-hook-form", async () => (await import("@/lib/fake-form")).fakeFor
 vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { display_name: "ada" }, updateCurrentUser: page.updateCurrentUser }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileImage: () => null }));

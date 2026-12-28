@@ -20,7 +20,6 @@ import { SendWorkspaceInvitationModal } from "./invite-modal";
 // fake-tab.ts's.
 
 const page = vi.hoisted(() => ({ invite: vi.fn(), onClose: vi.fn() }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));

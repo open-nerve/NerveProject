@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Burndown, CycleProgress, MemberUser, Progress } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { refusal } from "@/lib/fake-refusal";
 import { userOf } from "@/store/member/fake-users";
 import { progressOf, rowOf } from "@/store/planning/fake-cycles";
@@ -27,7 +28,6 @@ const held = vi.hoisted(() => ({
   burndowns: [] as Burndown[],
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -121,12 +121,14 @@ async function unmount() {
 async function render(search = "", beside: ReactNode = null) {
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles${search}`]}>
-          <ActiveCycleRoot workspaceSlug="acme" projectId={web.id} />
-          {beside}
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles${search}`]}>
+            <ActiveCycleRoot workspaceSlug="acme" projectId={web.id} />
+            {beside}
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
 }

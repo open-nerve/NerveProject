@@ -23,7 +23,6 @@ const store = vi.hoisted(() => ({ deleteWorkspace: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ deleteWorkspace: store.deleteWorkspace }) }));
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));

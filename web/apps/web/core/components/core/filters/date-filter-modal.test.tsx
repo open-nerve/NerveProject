@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { DateFilterModal } from "./date-filter-modal";
 
 vi.hoisted(() => {
@@ -32,7 +33,11 @@ beforeEach(async () => {
   selected.mockClear();
   closed.mockClear();
   await act(async () =>
-    root.render(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />)
+    root.render(
+      <EmptyStores>
+        <DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />
+      </EmptyStores>
+    )
   );
 });
 afterEach(async () => {

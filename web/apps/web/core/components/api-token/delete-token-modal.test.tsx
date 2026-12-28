@@ -20,7 +20,6 @@ const tokens = vi.hoisted(() => ({ revokeToken: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => tokens }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const onClose = vi.fn();

@@ -7,6 +7,7 @@ import { problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { answer, cards, changeState, listRead, noteOf, renderList, settled } from "../fake-notification-list";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The notifications page's list (P4 spec 2.4, 2.6, R7, R21): the first page of the route's workspace's notifications
 // its filters select, by the session's SWR keyed by them (useNotificationList), so that a change of filters reads the
@@ -16,14 +17,9 @@ import { answer, cards, changeState, listRead, noteOf, renderList, settled } fro
 // text is its key, then the values it was given; the empty state says its title.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -42,7 +38,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");
@@ -176,7 +172,7 @@ describe("NotificationList", () => {
     await answer(await listRead(nerve(), 0), pageOf([one], "c-1"));
     await act(async () => loadMore()?.click());
     const next = await listRead(nerve(), 1);
-    fixture.session.loginId = "two";
+    signedIn("two");
     next.answer(problem(503, "server_busy"));
     await settled();
     expect(toasts).toEqual([]);

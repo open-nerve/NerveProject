@@ -19,7 +19,6 @@ const page = vi.hoisted(() => ({ updateProject: vi.fn(), checkProjectIdentifier:
 vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({ updateProject: page.updateProject, checkProjectIdentifier: page.checkProjectIdentifier }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

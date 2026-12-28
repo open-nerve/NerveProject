@@ -45,7 +45,6 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));

@@ -10,6 +10,7 @@ import { toasts } from "@/lib/fake-toast";
 import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
 import { answer, cardOf, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The custom snooze dialog (P4 spec 2.7, R15), which a card's snooze menu opens and the card holds: named by its title;
 // a day, today at the earliest, and one of its half hours, today's after now alone, each said in the page's language,
@@ -23,14 +24,9 @@ import { press } from "../sidebar/fake-header-menus";
 // language is English.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", async () => {
   const { useTranslation } = await import("@/lib/fake-i18n-values");
@@ -58,7 +54,7 @@ beforeEach(async () => {
     }
   );
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");
@@ -360,7 +356,7 @@ describe("NotificationSnoozeModal", () => {
     await picked("2026-11-22", "12:30 AM");
     await submit();
     const snoozing = await patched();
-    fixture.session.loginId = "two";
+    signedIn("two");
     snoozing.answer(reply());
     await settled();
     expect(toasts).toEqual([]);

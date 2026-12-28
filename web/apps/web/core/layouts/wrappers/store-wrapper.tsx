@@ -72,7 +72,7 @@ function StoreWrapper(props: TStoreWrapper) {
    * The page's language is the profile's of the tab's session now, as nerve answered it: the stores never set it.
    * A refused change leaves the profile, and so the page, as it was; a retired session's store, answered late,
    * changes only its own profile, which nothing here reads. Signed out, or before the profile loads, the page keeps
-   * the language it has (a new session starts with the default: store-context.tsx).
+   * the language it has (a new session starts with the default: store-provider.tsx).
    */
   useEffect(() => {
     if (userProfile?.language) void setLanguage(userProfile.language);

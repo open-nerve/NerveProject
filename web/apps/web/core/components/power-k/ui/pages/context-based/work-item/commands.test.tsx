@@ -17,13 +17,12 @@ import { loadProject, loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
 
 const noop = () => {};
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-const auth = vi.hoisted(() => ({ state: { loginId: "commands-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 // jsdom lays nothing out: Headless UI's menus and lists watch their button's box
 vi.stubGlobal(
@@ -34,12 +33,9 @@ vi.stubGlobal(
     disconnect() {}
   }
 );
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
-// The commands bring their pages' menus with them, whose stores no test here opens.
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
@@ -108,7 +104,7 @@ beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  auth.state.loginId = "commands-login";
+  signedIn("commands-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   clipboard = heldChange<void>();
@@ -281,7 +277,7 @@ it("a retired command refusal cannot notify a later session", async () => {
   await start("change_work_item_state", "new");
   await act(async () => until(() => patches().length === 1, "old command"));
   await render("A-2");
-  auth.state.loginId = "later-session";
+  signedIn("later-session");
   await act(async () => patches()[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toHaveLength(0);
 });
@@ -430,7 +426,7 @@ describe("a toggle that waits for its turn", () => {
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_archived" }]);
   });
   it("ends with its session", async () => {
-    auth.state.loginId = "later-session";
+    signedIn("later-session");
     tab.app.issue.retire();
     await act(async () => patches()[0]!.answer(first()));
     await tick();

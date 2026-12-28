@@ -17,6 +17,7 @@ import { loadProject, loadProjects } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The work item's command that subscribes the caller to it or unsubscribes him (P4 spec 2.6, R13, R14), by Shift+S:
 // offered where the detail's button is (a role in its project, a guest's too; its detail held; it and its project not
@@ -25,14 +26,10 @@ import { usePowerKWorkItemContextBasedCommands } from "./commands";
 // are real (issueStoreTab).
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-const auth = vi.hoisted(() => ({ state: { loginId: "subscription-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
-// The commands bring their pages' menus with them, whose stores no test here opens.
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
@@ -87,7 +84,7 @@ async function sent(path: string, before = 0): Promise<Call> {
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  auth.state.loginId = "subscription-login";
+  signedIn("subscription-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   toasts.length = 0;
@@ -167,7 +164,7 @@ it.each([
   await setup();
   await run(command());
   const post = await sent("/api/v0/issues/x/subscribe");
-  auth.state.loginId = "later-session";
+  signedIn("later-session");
   post.answer(reply());
   (await sent("/api/v0/issues/x")).answer(json(200, detail()));
   await act(async () => vi.advanceTimersByTimeAsync(50));

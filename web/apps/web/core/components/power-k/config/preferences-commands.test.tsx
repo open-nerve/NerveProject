@@ -25,7 +25,6 @@ const confirmedProfile: Profile = {
 };
 const ui = vi.hoisted(() => ({ setTheme: vi.fn(), reload: vi.fn() }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ setTheme: ui.setTheme }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/user", () => ({
   useUser: () => user,
   useUserProfile: () => profile,

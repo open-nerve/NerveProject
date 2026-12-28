@@ -38,7 +38,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: undefined, updateCurrentUser: page.updateCurrentUser, userProfile: { data: undefined } }),
   useUserProfile: () => ({ data: undefined, updateUserProfile: page.updateUserProfile }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", async (importOriginal) => ({

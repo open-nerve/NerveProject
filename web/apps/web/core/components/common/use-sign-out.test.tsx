@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { fakeRoot } from "@/store/fake-root";
@@ -26,9 +26,12 @@ import { useSignOut } from "./use-sign-out";
 // ../issues/leaving-session.test.tsx.
 
 let user: UserStore;
-const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "mine" } }));
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
+vi.mock("@/lib/auth/api-client", async () => {
+  const tab = await import("@/lib/auth/fake-tab");
+  return { ...tab, tokenManager: Object.assign(tab.tokenManager, { signOut: session.signOut }) };
+});
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
@@ -77,7 +80,7 @@ beforeEach(() => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   session.signOut.mockReset().mockResolvedValue(undefined);
-  session.state = { loginId: "mine" };
+  signedIn("mine");
   user = new UserStore(fakeRoot({}), new FakeNerve().client());
   toasts.length = 0;
   host = document.body.appendChild(document.createElement("div"));
@@ -430,7 +433,7 @@ describe("useSignOut, on a page that keeps input", () => {
     const signedOut = await press();
     await pass(600);
     expect(toasts).toEqual([saving]);
-    session.state = { loginId: "another's" };
+    signedIn("another's");
     await set(input, { saving: false });
     expect([signedOut(), outs(), leaveQuestion(), toasts]).toEqual([false, 0, undefined, []]);
   });

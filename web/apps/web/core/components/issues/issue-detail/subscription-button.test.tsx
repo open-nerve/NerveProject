@@ -12,7 +12,6 @@ import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { loadProject, loadProjects } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { IssueDetailHost } from "../detail-host";
@@ -20,6 +19,7 @@ import { IssueView } from "../peek-overview/view";
 import { IssueDetailQuickActions } from "./issue-detail-quick-actions";
 import { IssueSubscriptionButton } from "./subscription-button";
 import { useIssueOperations } from "./use-issue-operations";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // Subscribe and unsubscribe in a work item's detail header and its peek's (P4 spec 2.6, R13, R14): shown to whoever
 // has a role in its project, a guest too, while its detail is held and neither it nor its project is archived; saying
@@ -27,14 +27,6 @@ import { useIssueOperations } from "./use-issue-operations";
 // the work item; a toast says nerve made it, or why not, only in the session it was sent in; named by its text at every
 // width. The stores and HTTP are real; the peek's content beside its header is left out.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -52,8 +44,7 @@ vi.mock("../peek-overview/properties", () => ({ PeekOverviewProperties: () => nu
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
-  bound.session.loginId = "one";
+  signedIn("one");
   toasts.length = 0;
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
 });
@@ -191,7 +182,7 @@ describe("IssueSubscriptionButton", () => {
     await render();
     await click(buttonSaying("common.actions.subscribe")[0]);
     const post = await sent("/api/v0/issues/x/subscribe");
-    bound.session.loginId = "two";
+    signedIn("two");
     post.answer(reply());
     (await sent("/api/v0/issues/x")).answer(json(200, detail()));
     await settled();

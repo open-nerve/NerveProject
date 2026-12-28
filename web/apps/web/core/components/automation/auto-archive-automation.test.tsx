@@ -47,7 +47,6 @@ vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Renders web's auto-archiving: gives its switch, its select of months and its custom range. */
 function render() {

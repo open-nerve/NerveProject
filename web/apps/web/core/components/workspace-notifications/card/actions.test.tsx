@@ -11,6 +11,7 @@ import { notificationRequests, notificationTab, pageOf } from "@/store/notificat
 import type { Notification } from "@nerve/api-client";
 import { answer, cardOf, cards, changeState, listRead, noteOf, pageState, renderList } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
@@ -23,14 +24,9 @@ import { press } from "../sidebar/fake-header-menus";
 // then the values it was given.
 
 const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
   tab: undefined as unknown as Awaited<
     ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
   >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -56,7 +52,7 @@ beforeEach(async () => {
     }
   );
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
   host = document.createElement("div");
@@ -232,7 +228,7 @@ describe("NotificationActions", () => {
     await listed([one]);
     await click(action("WEB-1 One", "mark_read"));
     const marked = await patched(one);
-    fixture.session.loginId = "two";
+    signedIn("two");
     marked.answer(reply());
     await settled();
     expect(toasts).toEqual([]);

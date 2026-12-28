@@ -7,9 +7,10 @@
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useParams } from "react-router";
 import { useSession } from "@/lib/auth/use-session";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { IdentifierWidthScope } from "./identifier-width";
@@ -57,6 +58,7 @@ export const List = observer(function List(props: IList) {
   } = props;
 
   const { t } = useTranslation();
+  const stores = useContext(StoreContext);
   const storeType = listPageOf(useIssueStoreType());
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
@@ -69,6 +71,7 @@ export const List = observer(function List(props: IList) {
   const groupIds = nonEmptyGroups(groups);
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   const columns = getGroupByColumns({
+    stores,
     t,
     groupBy: group_by,
     includeNone: true,

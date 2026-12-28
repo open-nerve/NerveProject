@@ -58,7 +58,6 @@ vi.mock("react-router", () => ({ useNavigate: () => page.navigate }));
 vi.mock("@nerve/ui", () => ({ Table: () => null }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Each request a dialog asks for: another's removal, from bob's row; the caller's leaving, from his own. */
 const asked = [

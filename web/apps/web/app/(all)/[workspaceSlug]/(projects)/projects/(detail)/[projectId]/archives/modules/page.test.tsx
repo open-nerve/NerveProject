@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } fr
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { membersAtAnotherRouter } from "@/components/modules/fake-module-members";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
@@ -42,7 +43,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => held.members() }));
@@ -149,24 +149,26 @@ async function opened(caller: Caller, project: Partial<Project> = {}) {
   Object.assign(held, { permissions, projects, project });
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/modules`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/archives/modules"
-              element={
-                <>
-                  <Display />
-                  <RouteOf Component={routeOf(Layout)} />
-                </>
-              }
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-          </Routes>
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/modules`]}>
+            <Routes>
+              <Route
+                path=":workspaceSlug/projects/:projectId/archives/modules"
+                element={
+                  <>
+                    <Display />
+                    <RouteOf Component={routeOf(Layout)} />
+                  </>
+                }
+              >
+                <Route index element={<RouteOf Component={routeOf(Page)} />} />
+              </Route>
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
   await settle();

@@ -11,7 +11,6 @@ import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   asked,
   at,
@@ -38,12 +37,7 @@ import {
   untilComments,
   type LeavingTab,
 } from "./fake-leaving";
-const session = vi.hoisted(() => ({ state: { loginId: "images" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
+import { signedIn } from "@/lib/auth/fake-tab";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
@@ -75,7 +69,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
-  session.state = { loginId: "images" };
+  signedIn("images");
   toasts.length = 0;
   tab = await leavingTab();
   // The page's route reads the activities; the peek and the intake read them themselves.
@@ -135,7 +129,7 @@ describe("the last save of a work item that the user has left", () => {
     [
       "another tab has changed the session since",
       async ({ held }) => {
-        session.state = { loginId: "another's" };
+        signedIn("another's");
         await refuse(held[0]!);
       },
     ],

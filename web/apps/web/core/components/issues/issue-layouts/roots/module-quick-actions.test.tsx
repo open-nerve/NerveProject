@@ -19,7 +19,6 @@ import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
 import { loadModule, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   M1,
   answeringPlanningLists,
@@ -31,20 +30,11 @@ import {
   planningPageTab,
   type Layout,
 } from "./fake-planning-page";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
-  session: { loginId: "one" },
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -79,7 +69,7 @@ const held: Issue = listIssue("first", 1000, { module_ids: [M1, M2, M3], ...show
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
-  bound.session.loginId = "one";
+  signedIn("one");
   toasts.length = 0;
 });
 afterEach(async () => page.close());
@@ -90,7 +80,6 @@ afterEach(async () => page.close());
  */
 async function shown(pageFields: Parameters<typeof planningPageTab>[1] = {}, layout: Layout = "list") {
   page = await planningPageTab(EIssuesStoreType.MODULE, { role: 15, ...pageFields });
-  bound.app = page.app;
   await loadModule(page.nerve, page.app.planning.modules, moduleOf(page.project, "Other", { id: M2 }));
   const old = { id: M3, status: "completed" as const, archived_at: "2026-12-01T09:00:00Z" };
   await loadModule(page.nerve, page.app.planning.modules, moduleOf(page.project, "Old", old));
@@ -212,7 +201,7 @@ it.each(["another module", "another session"])(
     if (ending === "another module") {
       bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M2 };
       await page.mount();
-    } else bound.session.loginId = "two";
+    } else signedIn("two");
     await act(async () => change.answer(json(200, first({ module_ids: [M2, M3] }))));
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(toasts).toEqual([]);

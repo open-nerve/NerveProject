@@ -17,18 +17,8 @@ import { listIssue, issuePageOf } from "@/store/issue/fake-issues";
 import type { ProjectIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { C1, LIST, PAGE, answerOf, answerPreferences, arrived, cycleRoutesTab, where } from "../fake-cycle-routes";
+import { signedIn } from "@/lib/auth/fake-tab";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "one" } }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return fixture.app;
-  },
-  StoreContext: (await import("react")).createContext(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; rows and HTTP are real.
@@ -58,9 +48,8 @@ let tab: Awaited<ReturnType<typeof cycleRoutesTab>>;
 beforeEach(async () => {
   localStorage.clear();
   toasts.length = 0;
-  fixture.session.loginId = "one";
+  signedIn("one");
   tab = await cycleRoutesTab();
-  fixture.app = tab.app;
 });
 afterEach(async () => tab.close());
 
@@ -211,7 +200,7 @@ for (const ending of ["the list page left", "another session"] as const)
       await tab.open(LIST);
       const from = await atCard();
       const sent = await click(STARTED, from);
-      if (ending === "another session") fixture.session.loginId = "two";
+      if (ending === "another session") signedIn("two");
       else await tab.go("/ws/projects/A/issues");
       const at = where.location?.pathname;
       await act(async () =>

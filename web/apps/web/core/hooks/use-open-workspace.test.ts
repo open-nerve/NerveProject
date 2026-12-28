@@ -15,7 +15,6 @@ import { useOpenWorkspace } from "./use-open-workspace";
 const page = vi.hoisted(() => ({ updateUserProfile: vi.fn(), navigate: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => page.navigate }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ updateUserProfile: page.updateUserProfile }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 const acme = { id: "id-acme", slug: "acme" };
 

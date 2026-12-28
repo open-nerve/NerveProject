@@ -34,7 +34,6 @@ vi.mock("@/hooks/store/user", async () => {
     }),
   };
 });
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 

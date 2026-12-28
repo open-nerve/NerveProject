@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { CustomSelect, ModalCore, ModalTitle } from "@nerve/ui";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { PriorityDropdown } from "./priority";
 import { ProjectDropdownBase } from "./project/base";
@@ -90,7 +91,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 async function render(content: ReactNode) {
-  await act(async () => root.render(content));
+  await act(async () => root.render(<EmptyStores>{content}</EmptyStores>));
 }
 async function tick() {
   await act(async () => vi.advanceTimersByTimeAsync(50));

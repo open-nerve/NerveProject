@@ -4,7 +4,6 @@ import { act } from "react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -15,17 +14,6 @@ import { coverPage } from "./fake-cover-page";
 import { ProjectDetailsForm } from "./form";
 import { ProjectCard } from "./card";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "project-cover" },
-    subscribe: () => () => {},
-  },
-  publicClient: { GET: async () => ({ data: { data: [] }, response: new Response(null, { status: 200 }) }) },
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof coverPage>>;

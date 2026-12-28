@@ -16,7 +16,6 @@ import { useJoinProject } from "./use-join-project";
 
 const page = vi.hoisted(() => ({ joinProject: vi.fn(), done: vi.fn() }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ joinProject: page.joinProject }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

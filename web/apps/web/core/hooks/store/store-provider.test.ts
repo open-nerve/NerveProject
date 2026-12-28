@@ -15,7 +15,7 @@ import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
 
 // Each session of the tab has its own RootStore (M2 design 7.1: a tab never writes as the wrong account):
-// store-context.tsx builds one for the session the app loaded with, and a new one, with a client bound to the
+// store-provider.tsx builds one for the session the app loaded with, and a new one, with a client bound to the
 // new session, each time the tab's session changes; the stores of a session reach their siblings through
 // their own RootStore. The real store-context, stores, token manager and middleware, against a fake nerve:
 // each test loads the app's modules afresh, with api-client.ts's composition on the fakes.
@@ -92,7 +92,7 @@ async function load() {
     };
   });
   const { tokenManager: tm } = await import("@/lib/auth/api-client");
-  const context = await import("@/hooks/store/store-context");
+  const context = await import("@/hooks/store/store-provider");
   const { SessionChangedError } = await import("@/lib/auth/token-manager");
   /** Answers the first refresh: the tab is signed in as X. */
   const signedIn = async () => {
@@ -125,7 +125,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("store-context", () => {
+describe("store-provider", () => {
   it("isolates archived and profile preferences across real session replacement", async () => {
     const { storage, nerve, context, SessionChangedError, signedIn, follow } = await load();
     vi.stubGlobal("window", { localStorage: storage.tab("page") });
@@ -133,7 +133,7 @@ describe("store-context", () => {
     nerve.respond = (call) => {
       if (call.path === REFRESH) call.answer(json(200, nerve.tokens()));
     };
-    const x = context.rootStore;
+    const x = context.snapshot();
     await seedAccount(nerve, x.user, { ...accountOf("x"), id: "account-x" });
     await x.issue.archivedIssuesFilter.fetchFilters("ws", "project");
     await x.issue.profileIssuesFilter.fetchFilters("ws", "target");
@@ -160,7 +160,7 @@ describe("store-context", () => {
       ])
     );
     await follow(Y);
-    const y = context.rootStore;
+    const y = context.snapshot();
     expect(y).not.toBe(x);
     expect(y.issue.archivedIssuesFilter.getIssueFilters("project", "ws")).toBeUndefined();
     expect(y.issue.profileIssuesFilter.getIssueFilters("target", "ws")).toBeUndefined();
@@ -199,7 +199,7 @@ describe("store-context", () => {
   it("retiredRootDropsSuccessfulRepliesAndQueuedWrites", async () => {
     const { nerve, context, SessionChangedError, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     const workspace = workspaceOf("ws");
     await loadWorkspaces(nerve, x.workspaceRoot, [workspace]);
     await loadProjects(nerve, x.projectRoot.project, workspace, [projectOf("A", workspace.id, { id: "A" })]);
@@ -224,7 +224,7 @@ describe("store-context", () => {
     const count = nerve.calls.length;
     const oldToken = x.issue.captureRead();
     await follow(Y);
-    const y = context.rootStore;
+    const y = context.snapshot();
     expect(x.issue.active).toBe(false);
     expect(y.issue.isReadCurrent(oldToken, ["A"])).toBe(false);
     first.call.answer(json(200, { ...issueDetailOf("x"), name: "late success" }));
@@ -259,7 +259,7 @@ describe("store-context", () => {
 
   it("starts a new RootStore for each new session, never within one, and tells its listeners", async () => {
     const { nerve, clients, tm, context, follow } = await load();
-    const x = context.rootStore;
+    const x = context.snapshot();
     expect(context.snapshot()).toBe(x);
     // The app loaded while the session X was starting.
     expect(clients).toEqual([X]);
@@ -268,7 +268,7 @@ describe("store-context", () => {
     // A component's subscription to the session comes after store-context's: at each change it hears of, the
     // RootStore of the tab's session is in place.
     const heard: [string | undefined, RootStore][] = [];
-    tm.subscribe(() => heard.push([tm.state.loginId, context.rootStore]));
+    tm.subscribe(() => heard.push([tm.state.loginId, context.snapshot()]));
 
     // Within X: the first refresh fails for a passing reason, and the retry succeeds.
     await until(() => nerve.calls.length === 1, "the first refresh");
@@ -278,7 +278,7 @@ describe("store-context", () => {
     nerve.calls[1]?.answer(json(200, nerve.tokens()));
     await until(() => tm.state.status === "signed-in", "X's session");
     expect(started).toEqual([]);
-    expect(context.rootStore).toBe(x);
+    expect(context.snapshot()).toBe(x);
 
     // Another tab signs in as Y; this tab signs out; it signs in as Z; another tab signs in as W.
     await follow(Y);
@@ -293,7 +293,7 @@ describe("store-context", () => {
     expect(clients).toEqual([X, Y, undefined, Z, W]);
     expect(started).toHaveLength(4);
     expect(new Set([x, ...started]).size).toBe(5);
-    expect(context.rootStore).toBe(started[3]);
+    expect(context.snapshot()).toBe(started[3]);
     expect(context.snapshot()).toBe(started[3]);
     const rootOf = new Map([X, Y, undefined, Z, W].map((loginId, i) => [loginId, [x, ...started][i]]));
     expect(heard.length).toBeGreaterThan(4);
@@ -305,7 +305,7 @@ describe("store-context", () => {
   it("leaves a session's stores with their own siblings: a retired store's request through its root rejects unsent", async () => {
     const { nerve, context, SessionChangedError, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // A store of X's that reaches its siblings through its RootStore, as the stores do after an await
     // (the issue store's root, IssueRootStore.rootStore, issue/root.store.ts).
     const issue = x.issue;
@@ -319,7 +319,7 @@ describe("store-context", () => {
     expect(nerve.calls).toEqual([]);
 
     // The RootStore of Y's session sends as Y.
-    const y = context.rootStore;
+    const y = context.snapshot();
     expect(y).not.toBe(x);
     const saved = track(y.user.updateCurrentUser({ first_name: "Yvonne" }));
     await until(() => nerve.calls.length === 1, "Y's refresh");
@@ -337,8 +337,8 @@ describe("store-context", () => {
     await signedIn();
     // What the profile step holds from its render in X's session (onboarding/steps/profile/root.tsx saves the
     // names, then onboarding/root.tsx changes the step).
-    const { updateCurrentUser } = context.rootStore.user;
-    const { updateUserProfile } = context.rootStore.user.userProfile;
+    const { updateCurrentUser } = context.snapshot().user;
+    const { updateUserProfile } = context.snapshot().user.userProfile;
     const step = track(
       (async () => {
         await updateCurrentUser({ first_name: "Xavier" });
@@ -365,7 +365,7 @@ describe("store-context", () => {
   it("gives each session the tokens of its own account: a load cut by the switch stops, the new list loads as the new account", async () => {
     const { nerve, context, SessionChangedError, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // The api-tokens page of X's session loads X's list, a page at a time.
     const listedX = track(x.user.apiTokens.fetchTokens());
     await until(() => nerve.calls.length === 1, "X's first page");
@@ -382,7 +382,7 @@ describe("store-context", () => {
     expect(nerve.calls).toHaveLength(1);
 
     // Y's session has a store of its own, which shows nothing until it has Y's list, loaded as Y.
-    const y = context.rootStore;
+    const y = context.snapshot();
     expect(y.user.apiTokens).not.toBe(x.user.apiTokens);
     expect(y.user.apiTokens.tokens).toBeUndefined();
     const listedY = track(y.user.apiTokens.fetchTokens());
@@ -409,7 +409,7 @@ describe("store-context", () => {
   it("leaves the page's language to the tab's session now: no store sets it, and a profile is only nerve's answer", async () => {
     const { nerve, context, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // X's profile load and X's change of language are out when another tab signs in as Y; this tab follows.
     const loaded = track(x.user.userProfile.fetchUserProfile());
     await until(() => nerve.calls.length === 1, "X's load");
@@ -426,7 +426,7 @@ describe("store-context", () => {
     expect(page.languages).toEqual(["en"]);
 
     // Y's profile is nerve's answer and nothing else: a change out leaves it, a refused one too.
-    const profile = context.rootStore.user.userProfile;
+    const profile = context.snapshot().user.userProfile;
     const fetched = track(profile.fetchUserProfile());
     await until(() => nerve.calls.length === 3, "Y's refresh");
     nerve.calls[2]?.answer(json(200, nerve.tokens()));
@@ -453,12 +453,12 @@ describe("store-context", () => {
   it("releases a retired session's project filters: the address's next workspace reaches the new session's filters only", async () => {
     const { nerve, context, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // Each session's list has acme, the address's next workspace, whose filters are kept by its id.
     const acme = workspaceOf("acme");
     await loadWorkspaces(nerve, x.workspaceRoot, [acme]);
     await follow(Y);
-    const y = context.rootStore;
+    const y = context.snapshot();
     const listed = track(y.workspaceRoot.fetchWorkspaces());
     await until(() => nerve.calls.length === 2, "Y's refresh");
     nerve.calls[1]?.answer(json(200, nerve.tokens()));
@@ -482,13 +482,13 @@ describe("store-context", () => {
   it("leaves a retired session's cycle filters as it left them: they follow no address, so there is no reaction to release", async () => {
     const { context, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // X's filters and search of web's cycles list, kept by web's id as the list page gives it (P5a spec 2.3, R4).
     const web = "p-web";
     x.planning.cycleFilters.updateFilters(web, "default", { status: ["current"] });
     x.planning.cycleFilters.updateSearchQuery(web, "default", "x");
     await follow(Y);
-    const y = context.rootStore;
+    const y = context.snapshot();
     y.planning.cycleFilters.updateSearchQuery(web, "default", "y");
     // Y's stores go on with X's RouterStore: the address moves into web, then on to another project.
     expect(y.router).toBe(x.router);
@@ -505,7 +505,7 @@ describe("store-context", () => {
   it("leaves a retired session's module filters as it left them: they follow no address, so there is no reaction to release", async () => {
     const { context, signedIn, follow } = await load();
     await signedIn();
-    const x = context.rootStore;
+    const x = context.snapshot();
     // X's filters and searches of web's modules list and archive, kept by web's id as the pages give it (P6a spec
     // 2.4, R4).
     const web = "p-web";
@@ -513,7 +513,7 @@ describe("store-context", () => {
     x.planning.moduleFilters.updateSearchQuery(web, "default", "x");
     x.planning.moduleFilters.updateSearchQuery(web, "archived", "old");
     await follow(Y);
-    const y = context.rootStore;
+    const y = context.snapshot();
     y.planning.moduleFilters.updateSearchQuery(web, "default", "y");
     // Y's stores go on with X's RouterStore: the address moves into web, then on to another project.
     expect(y.router).toBe(x.router);

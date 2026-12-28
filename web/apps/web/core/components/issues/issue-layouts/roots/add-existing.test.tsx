@@ -15,14 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { deletedIssue, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
-import type { RootStore } from "@/store/root.store";
 import { IssueListCommandHost } from "../command-host";
 import { PlanningPageEmptyState } from "../empty-states/planning-page";
 import {
@@ -36,19 +35,9 @@ import {
 } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   navigate: undefined as ((to: string) => void) | undefined,
-  auth: { state: { loginId: "one" } },
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: bound.auth, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -70,7 +59,7 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   toasts.length = 0;
   bound.navigate = undefined;
-  bound.auth.state.loginId = "one";
+  signedIn("one");
 });
 afterEach(async () => page.close());
 
@@ -98,7 +87,6 @@ type PageName = keyof typeof pages;
 async function emptyPage(name: PageName, fields: Parameters<typeof planningPageTab>[1] = {}, filters = {}) {
   bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[name].params };
   page = await planningPageTab(pages[name].type, fields);
-  bound.app = page.app;
   await page.show(pages[name].preferences(layouts.list.display, filters), page.listOf("list", false), <Navigator />);
 }
 const addExisting = (name: PageName) => buttonOf(`${pages[name].empty}.cta_secondary`);
@@ -325,7 +313,7 @@ describe("what nerve does not add once the dialog is closed", () => {
     "is not said once %s",
     async (change) => {
       await answer(0, busy());
-      if (change === "another session has started") bound.auth.state.loginId = "another";
+      if (change === "another session has started") signedIn("another");
       else if (change === "the session has ended") await act(async () => page.app.issue.retire());
       else
         await act(async () =>
@@ -400,7 +388,6 @@ it("offers no add existing in the empty state while the page's filters are appli
 it("offers no add existing in the empty state while the cycle takes no work items: the project's cycles off", async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <MemoryRouter>
       <IssueListCommandHost>

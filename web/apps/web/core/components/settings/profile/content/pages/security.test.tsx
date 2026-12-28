@@ -18,10 +18,6 @@ import { SecurityProfileSettings } from "./security";
 // sent, and what the page shows of nerve's answer. The form, its fields and the account's store are real, over a fake
 // nerve; the tab's session is fake-tab.ts's.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the page's other section, with reads of its own

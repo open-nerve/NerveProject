@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem as ModuleRow } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -31,7 +32,6 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/user", () => ({
@@ -130,13 +130,15 @@ afterEach(async () => {
 async function render(content: React.ReactNode, path = `/acme/projects/${web.id}/modules`) {
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[path]}>
-          {content}
-          <Layout />
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[path]}>
+            {content}
+            <Layout />
+            <Where />
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
 }

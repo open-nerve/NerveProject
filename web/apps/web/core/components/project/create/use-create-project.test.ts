@@ -20,7 +20,6 @@ import { useCreateProject, type ProjectCreationForm } from "./use-create-project
 
 const page = vi.hoisted(() => ({ createProject: vi.fn(), setError: vi.fn() }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ createProject: page.createProject }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

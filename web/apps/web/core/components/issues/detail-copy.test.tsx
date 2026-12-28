@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { IssueDetailHost } from "./detail-host";
 import { IdentifierText } from "./issue-detail/identifier-text";
@@ -20,10 +20,7 @@ import { IssuePeekOverviewHeader } from "./peek-overview/header";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
   peek: vi.fn(),
-  session: { loginId: "copy" },
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: binding.session }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
@@ -55,7 +52,7 @@ let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  binding.session.loginId = "copy";
+  signedIn("copy");
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -209,7 +206,7 @@ for (const kind of consumers) {
             : `${window.location.origin}/ws/browse/A-${kind === "relation" || kind === "sub-item" ? 8 : 7}`;
       expect.soft(write.mock.calls).toEqual([[copied]]);
       expect.soft(toasts).toHaveLength(0);
-      if (switched) binding.session.loginId = "other-account";
+      if (switched) signedIn("other-account");
       await act(async () => {
         if (accepted) pending.answer();
         else pending.refuse(new DOMException("Permission denied", "NotAllowedError"));

@@ -15,12 +15,12 @@ import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { issueOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { QuickAddIssueRoot } from "./root";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const observed = vi.hoisted(() => ({
   route: { workspaceSlug: "ws", projectId: "A" },
   submissions: [] as Promise<unknown>[],
   settledToast: vi.fn(),
-  session: { loginId: "session-A" },
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => {
@@ -62,8 +62,6 @@ vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { SUCCESS: "success", ERROR: "error" },
   setToast: observed.settledToast,
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: observed.session }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("../../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 const projectA = projectOf("A", "workspace", { id: "A" });
@@ -94,7 +92,7 @@ beforeEach(async () => {
   observed.route = { workspaceSlug: "ws", projectId: "A" };
   observed.submissions.length = 0;
   observed.settledToast.mockClear();
-  observed.session.loginId = "session-A";
+  signedIn("session-A");
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -154,7 +152,7 @@ it.each(["resolve", "reject"])("retired session ignores late quick-add %s follow
   await name("First");
   await act(async () => submit());
   await requestCount(1);
-  observed.session.loginId = "session-B";
+  signedIn("session-B");
   await act(async () => {
     nerve.calls[0]!.answer(settling === "resolve" ? json(201, issueDetailOf("R1")) : json(403, { code: "forbidden" }));
     await observed.submissions[0];

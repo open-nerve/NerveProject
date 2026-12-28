@@ -25,7 +25,6 @@ const navigate = vi.hoisted(() => vi.fn());
 const params = vi.hoisted((): { workspaceSlug?: string; projectId?: string } => ({}));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ deleteProject: store.deleteProject }) }));
 vi.mock("react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));

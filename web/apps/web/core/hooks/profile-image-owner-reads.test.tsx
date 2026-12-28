@@ -15,24 +15,12 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { accountOf, userOf } from "@/store/member/fake-users";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
-import type { RootStore } from "@/store/root.store";
 import { useProfileImage, type ProfileImageView } from "./use-profile-image";
 import { useWorkspacesFetch } from "./use-workspaces-fetch";
 import { useWorkspaceMembersFetch } from "./use-workspace-members-fetch";
 import { useCurrentUserFetch } from "./use-current-user-fetch";
 import { useProjectRead } from "./use-project-read";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "owner-read-session" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof assetTab>>;
 let renderer: Root;
 let container: HTMLDivElement;

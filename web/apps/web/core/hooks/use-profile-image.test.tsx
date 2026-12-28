@@ -12,20 +12,8 @@ import { assetTab } from "@/store/asset/fake-assets";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadProject, loadProjects } from "@/store/project/fake-projects";
 import type { ProfileImageSource } from "@/store/asset/profile-images";
-import type { RootStore } from "@/store/root.store";
 import { useProfileImage, type ProfileImageView } from "./use-profile-image";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "image-session" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof assetTab>>;
 let renderer: Root;
 let container: HTMLDivElement;

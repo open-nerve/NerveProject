@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } fr
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -31,7 +32,6 @@ const held = vi.hoisted(() => ({
   projects: undefined as ProjectStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 vi.mock("@/hooks/store/user", () => ({
@@ -117,19 +117,21 @@ async function opened(caller: Caller) {
   Object.assign(held, { permissions, projects });
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/cycles`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/archives/cycles"
-              element={<RouteOf Component={routeOf(Layout)} />}
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-          </Routes>
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/cycles`]}>
+            <Routes>
+              <Route
+                path=":workspaceSlug/projects/:projectId/archives/cycles"
+                element={<RouteOf Component={routeOf(Layout)} />}
+              >
+                <Route index element={<RouteOf Component={routeOf(Page)} />} />
+              </Route>
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
   await settle();
