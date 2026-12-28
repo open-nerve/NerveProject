@@ -300,7 +300,9 @@ it("restores an archived module by its quick actions, saying so once nerve has",
   await settle();
   await act(async () => button("common.item_options Old")?.click());
   await settle();
-  const restore = [...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent === "restore");
+  const restore = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (one) => one.textContent === "common.actions.restore"
+  );
   await act(async () => (restore as HTMLElement | undefined)?.click());
   await settle();
   expect(held.modules.unarchive.mock.calls).toEqual([[old.id]]);

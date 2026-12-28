@@ -9,9 +9,8 @@ import { useNotifications } from "@/hooks/store/use-notifications";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-// store
-import type { NotificationFilters } from "@/store/notification/filters";
-import { filterKey, filtersOf } from "@/store/notification/filters";
+import type { NotificationFilters } from "@/lib/notification/filters";
+import { filterKey, filtersOf } from "@/lib/notification/filters";
 
 /** The notifications page's list: its route's workspace, the pages the store holds of it, and SWR's read of it. */
 type NotificationList = {

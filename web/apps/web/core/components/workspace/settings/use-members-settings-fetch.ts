@@ -5,12 +5,12 @@
 
 import type { SWRResponse } from "swr";
 import type { WorkspaceMember } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useWorkspaceMembersFetch } from "@/hooks/use-workspace-members-fetch";
 // lib
+import { allows } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -29,7 +29,9 @@ export function useMembersSettingsFetch(
   const workspace = workspaceSlug === undefined ? null : getWorkspaceBySlug(workspaceSlug);
   const members = useWorkspaceMembersFetch(workspace);
   useSessionSWR(
-    workspace?.role === EUserWorkspaceRoles.ADMIN ? ["WORKSPACE_INVITATIONS", workspace.id, workspace.slug] : null,
+    workspace && allows("workspace_invitation.list", workspace.role)
+      ? ["WORKSPACE_INVITATIONS", workspace.id, workspace.slug]
+      : null,
     (id, slug) => fetchWorkspaceMemberInvitations({ id, slug })
   );
   return members;

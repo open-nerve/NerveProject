@@ -6,10 +6,11 @@
 
 import * as React from "react";
 import { useState } from "react";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import type { ICustomSearchSelectOption } from "@nerve/types";
 import { CustomSearchSelect } from "../dropdowns";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 import { Breadcrumbs } from "./breadcrumbs";
 
 type TBreadcrumbNavigationSearchDropdownProps = {

@@ -11,7 +11,6 @@ import type {
   NotificationsMarked,
   NotificationUnreadCount,
   NotificationUpdate,
-  Workspace,
 } from "@nerve/api-client";
 // lib
 import { problemCode } from "@/lib/api-error";
@@ -21,11 +20,9 @@ import { dropped, replaced } from "@/lib/reconciled";
 // services
 import type { NotificationService } from "@/services/notification.service";
 // local
-import type { NotificationFilters } from "./filters";
-import { markAllBody, matches } from "./filters";
-
-/** A workspace as the store names it: by its slug, its values kept under its id. */
-export type WorkspaceRef = Pick<Workspace, "id" | "slug">;
+import type { NotificationFilters } from "@/lib/notification/filters";
+import { markAllBody, matches } from "@/lib/notification/filters";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 
 export interface INotificationChanges {
   // changes

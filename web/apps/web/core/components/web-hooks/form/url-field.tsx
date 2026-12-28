@@ -8,7 +8,7 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 
 /**
  * The codes of nerve's refusals of a webhook's URL, each under its field: they name no field of the request (the

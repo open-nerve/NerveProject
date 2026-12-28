@@ -18,7 +18,7 @@ import Layout from "../layout";
 import Page from "./page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -131,10 +131,15 @@ it.each([
 
 it("gives a default view's quick actions to open its page in a new tab and copy its link, a saved view's its row's", async () => {
   await opened(15);
-  expect(await quickActions()).toEqual(["open_in_new_tab", "copy_link"]);
+  expect(await quickActions()).toEqual(["common.actions.open_in_new_tab", "common.actions.copy_link"]);
   await page.close();
   await opened(15, "v-ws-first");
-  expect(await quickActions()).toEqual(["edit", "open_in_new_tab", "copy_link", "delete"]);
+  expect(await quickActions()).toEqual([
+    "common.actions.edit",
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.delete",
+  ]);
 });
 
 it("shows the page's own display in its Display: the spreadsheet's properties, the page's on, no cycle or modules", async () => {

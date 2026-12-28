@@ -10,7 +10,7 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page";
@@ -19,7 +19,7 @@ const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's body, so that one committed with an earlier visit's answer shows even when it is replaced
 // before a later check.
 const bodies = vi.hoisted(() => ({ mounted: [] as string[] }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -234,7 +234,7 @@ it.each(["Header", "Body"] as const)(
   async (name) => {
     await act(async () => {
       expect(
-        (await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
+        (await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
       ).toBeUndefined();
     });
     await mount();
@@ -256,7 +256,7 @@ it.each(["Header", "Body"] as const)(
 );
 it("withholds cached header commands during the current read and after its refusal", async () => {
   await act(async () => {
-    const result = await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-1"), "cached item");
+    const result = await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-1"), "cached item");
     expect(result.error).toBeUndefined();
   });
   tab.nerve.calls.length = 0;
@@ -403,7 +403,7 @@ it("ends header state on permission ABA without restoring the old menu", async (
 it("ends the real header delete dialog when a warm target replaces the route", async () => {
   await act(async () => {
     expect(
-      (await settle(tab.app.issue.issueDetail.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
+      (await settle(tab.app.issue.issueDetail.issue.fetchIssueWithIdentifier("ws", "A-2"), "warm target")).error
     ).toBeUndefined();
   });
   await mount();

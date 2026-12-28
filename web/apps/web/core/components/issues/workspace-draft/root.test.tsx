@@ -4,15 +4,15 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { SWRConfig } from "swr";
-import { useIssues } from "@/hooks/store/use-issues";
-import { EIssuesStoreType } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
 
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-vi.mock("@/lib/store-context", async () => ({ StoreContext: (await import("react")).createContext(undefined) }));
+vi.mock("@/hooks/store/store-context", async () => ({
+  StoreContext: (await import("react")).createContext(undefined),
+}));
 vi.mock("@nerve/i18n", async (original) => ({
   ...(await original()),
   useTranslation: () => ({ t: (s: string) => s }),
@@ -22,7 +22,7 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ workspaceProj
 vi.mock("@/hooks/store/use-command-palette", () => ({
   useCommandPalette: () => ({ toggleCreateProjectModal: vi.fn() }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-page" }) }));
 vi.mock("./empty-state", () => ({ WorkspaceDraftEmptyState: () => <div>empty</div> }));
 vi.mock("./draft-issue-block", () => ({
@@ -32,17 +32,13 @@ vi.mock("./draft-issue-block", () => ({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 it("renders unassigned native drafts with no project directory and no preference access", async () => {
   vi.useFakeTimers();
-  const { StoreContext } = await import("@/lib/store-context");
+  const { StoreContext } = await import("@/hooks/store/store-context");
   const read = vi.spyOn(Storage.prototype, "getItem");
   const write = vi.spyOn(Storage.prototype, "setItem");
   const { nerve, app } = await issueStoreTab();
   app.router.setQuery({ workspaceSlug: "ws" });
   const container = document.createElement("div");
   const root = createRoot(container);
-  const Probe = () => {
-    expect(useIssues(EIssuesStoreType.WORKSPACE_DRAFT).issues).toBe(app.issue.workspaceDraftIssues);
-    return null;
-  };
   try {
     await act(async () => {
       root.render(
@@ -50,7 +46,6 @@ it("renders unassigned native drafts with no project directory and no preference
           {/* A single fixed context is used for this one mount. */}
           {/* eslint-disable-next-line react/jsx-no-constructed-context-values */}
           <StoreContext.Provider value={app}>
-            <Probe />
             <WorkspaceDraftIssuesRoot workspaceSlug="ws" />
           </StoreContext.Provider>
         </SWRConfig>

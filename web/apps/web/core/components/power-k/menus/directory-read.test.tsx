@@ -9,16 +9,21 @@ import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { labelOf, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import { PowerKWorkItemContextBasedPages } from "../ui/pages/context-based/work-item/root";
+import { contextOf } from "@/lib/power-k/fake-power-k";
+import {
+  PowerKWorkItemAssigneesPage,
+  PowerKWorkItemLabelsPage,
+  PowerKWorkItemStatePage,
+} from "../ui/pages/context-based/work-item/pages";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -59,19 +64,19 @@ afterEach(async () => {
 });
 
 const PAGES = [
-  ["states", "update-work-item-state", () => [stateOf(tab.project, "Todo", "unstarted", 1, { id: "todo" })], "Todo"],
-  ["labels", "update-work-item-labels", () => [labelOf(tab.project, "Bug", 1)], "Bug"],
-  ["members", "update-work-item-assignee", () => [projectMemberOf(tab.project, "Ann")], "Ann"],
+  ["states", PowerKWorkItemStatePage, () => [stateOf(tab.project, "Todo", "unstarted", 1, { id: "todo" })], "Todo"],
+  ["labels", PowerKWorkItemLabelsPage, () => [labelOf(tab.project, "Bug", 1)], "Bug"],
+  ["members", PowerKWorkItemAssigneesPage, () => [projectMemberOf(tab.project, "Ann")], "Ann"],
 ] as const;
 type PageOf = (typeof PAGES)[number][1];
-const show = (activePage: PageOf) =>
+const show = (Page: PageOf) =>
   act(async () =>
     view.render(
       <StoreContext.Provider value={tab.app}>
         <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
           <Command>
             <Command.List>
-              <PowerKWorkItemContextBasedPages activePage={activePage} handleSelection={vi.fn()} />
+              <Page context={contextOf()} handleSelect={vi.fn()} />
             </Command.List>
           </Command>
         </SWRConfig>
@@ -99,7 +104,7 @@ it.each(PAGES)("the project's %s: read as their page opens, and again once refus
 });
 
 it("says that a project has no one to assign, once its members are read", async () => {
-  await show("update-work-item-assignee");
+  await show(PowerKWorkItemAssigneesPage);
   await act(async () => reads("members")[0]!.answer(json(200, { data: [] })));
   expect(rows()).toEqual([]);
   expect(host.textContent).toBe("power_k.menus.no_members");

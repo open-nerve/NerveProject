@@ -16,7 +16,7 @@ import { Spinner } from "@nerve/ui";
 import { InvitationFields } from "@/components/workspace/invite-modal/fields";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
-import { useWorkspaceInvitationActions } from "@/hooks/use-workspace-invitation";
+import { useWorkspaceInvitationActions } from "@/components/workspace/invite-modal/use-workspace-invitation";
 // local components
 import { CommonOnboardingHeader } from "../common";
 import { InvitationLinks } from "./links";

@@ -14,7 +14,7 @@ import { cn } from "@nerve/utils";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions";
 import { EditorMentionsError } from "@/components/editor/mentions-error";
 // hooks
-import { useEditorMention } from "@/hooks/editor";
+import { useEditorMention } from "@/components/editor/use-editor-mention";
 import { useMember } from "@/hooks/store/use-member";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
 
@@ -38,7 +38,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
   const members = useMember();
   const { getUserDetails } = members;
   // use editor mention
-  const { fetchMentions, mentionScope } = useEditorMention({ workspaceSlug, projectId, editable, members });
+  const { openMentions, mentionScope } = useEditorMention({ workspaceSlug, projectId, editable, members });
   // parse content
   const { getEditorMetaData } = useParseEditorContent({ workspaceSlug });
 
@@ -49,7 +49,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
       editable={editable}
       getEditorMetaData={getEditorMetaData}
       mentionHandler={{
-        searchCallback: fetchMentions,
+        openSearch: openMentions,
         scope: mentionScope,
         renderError: (error, retry) => <EditorMentionsError error={error} retry={retry} />,
         renderComponent: (mention) => (

@@ -8,7 +8,7 @@ import { ISSUE_LAYOUTS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { getButtonStyling } from "@nerve/propel/button";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
-import type { EIssueLayoutTypes } from "@nerve/types";
+import type { EIssueLayoutTypes, TIssueLayout } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
 import { IssueLayoutIcon } from "../../layout-icon";
 
@@ -20,7 +20,7 @@ export function MobileLayoutSelection({
 }: {
   layouts: EIssueLayoutTypes[];
   onChange: (layout: EIssueLayoutTypes) => void;
-  activeLayout?: EIssueLayoutTypes;
+  activeLayout?: TIssueLayout;
   /** Stops the layouts (a view's page's draft being saved, P6a spec 2.7, R29); off unless given. */
   disabled?: boolean;
 }) {

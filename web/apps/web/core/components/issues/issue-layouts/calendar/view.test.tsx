@@ -23,7 +23,7 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
 import { changedElsewhere, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
-import { HIGHLIGHT_CLASS } from "../utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
   const button = tile(sourceDate).element.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
@@ -55,7 +55,7 @@ it.each(["month", "week"] as const)(
       limit: layout === "month" ? "4" : "30",
     });
     expect(tile(sourceDate).element.querySelector('button[aria-label="2026-12-31"]')?.textContent?.trim()).toBe("31");
-    expect(cards(sourceDate)).toEqual(["issue-first"]);
+    expect(cards(sourceDate)).toEqual(["first"]);
     expect(cards(destinationDate)).toEqual([]);
   }
 );
@@ -142,6 +142,12 @@ it("keeps the navigated week and both date ranges when a confirmed start-of-week
   await act(async () => lists()[2]!.answer(json(200, { total: 0, groups: [] })));
   expect(tile("2027-01-07").element.querySelector('button[aria-label="2027-01-07"]')?.textContent?.trim()).toBe("7");
 });
+it("shows a card of the day chosen below the month too, where it is no place that a drop is looked for", async () => {
+  await mount();
+  const both = [...document.querySelectorAll('[data-issue-id="first"]')];
+  expect(both.map((card) => tile(sourceDate).element.contains(card))).toEqual([true, false]);
+  expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
+});
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {
   await mount();
   await drop();
@@ -149,7 +155,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
   expect(writes()[0]!.body).toEqual({ target_date: destinationDate });
   await act(async () => vi.advanceTimersByTimeAsync(250));
   expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
-  expect(cards(sourceDate)).toEqual(["issue-first"]);
+  expect(cards(sourceDate)).toEqual(["first"]);
   expect(cards(destinationDate)).toEqual([]);
   await act(async () =>
     writes()[0]!.answer(
@@ -162,7 +168,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
     )
   );
   expect(cards(sourceDate)).toEqual([]);
-  expect(cards(destinationDate)).toEqual(["issue-first"]);
+  expect(cards(destinationDate)).toEqual(["first"]);
   expect(tab.app.issue.projectIssues.getGroupIssueCount(sourceDate)).toBe(0);
   expect(tab.app.issue.projectIssues.getGroupIssueCount(destinationDate)).toBe(1);
   await act(async () => vi.advanceTimersByTimeAsync(250));
@@ -178,7 +184,7 @@ it.each([403, 422])(
     await until(() => writes().length === 1, "date PATCH");
     await act(async () => writes()[0]!.answer(problem(status, status === 403 ? "forbidden" : "validation_failed")));
     await act(async () => vi.advanceTimersByTimeAsync(250));
-    expect(cards(sourceDate)).toEqual(["issue-first"]);
+    expect(cards(sourceDate)).toEqual(["first"]);
     expect(cards(destinationDate)).toEqual([]);
     expect(toasts).toEqual([
       {
@@ -204,11 +210,11 @@ it("a work item that someone else has moved to another day while it was dragged 
   await until(() => lists().length === 2, "the list read again");
   const groups = [{ key: "2027-01-02", total: 1, data: [moved], next_cursor: null }];
   await act(async () => lists()[1]!.answer(json(200, { total: 1, groups })));
-  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  expect(cards("2027-01-02")).toEqual(["first"]);
   await drop(destinationDate, dragged);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(writes()).toEqual([]);
-  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  expect(cards("2027-01-02")).toEqual(["first"]);
 });
 it.each([false, true])(
   "once the visible month changes, only a refusal of a drop is told of, success=%s",
@@ -275,4 +281,60 @@ it("the calendar guest has no creation or add-existing entry and cannot submit a
   ).toBe(false);
   await drop();
   expect(writes()).toHaveLength(0);
+});
+
+/** What the header and the day chosen, shown under the days, say. */
+const shown = () => ({
+  period: document.querySelector(".text-18.outline-none")?.textContent,
+  day: [...document.querySelectorAll("p")]
+    .map((node) => node.textContent)
+    .find((text) => /^\d+ \w+, \d{4}$/.test(text ?? "")),
+});
+const press = (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click());
+const today = () =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLElement>("button")].find((node) => node.textContent === "common.today")!.click()
+  );
+/** The night of that day of January goes by, nobody touching the page. */
+const midnight = async (day: number) => {
+  vi.setSystemTime(new Date(2027, 0, day - 1, 23, 59));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+};
+
+/** Answers the read of the days shown, the n-th, with no work items; it is of that range, where one is given. */
+const read = async (n: number, range?: string) => {
+  await until(() => lists().length === n, "the days shown read");
+  if (range) expect(lists()[n - 1]!.query.target_date).toBe(range);
+  await act(async () => lists()[n - 1]!.answer(json(200, { total: 0, groups: [] })));
+};
+
+it.each([
+  { layout: "month", day: 1, before: "December 2026", after: "January 2027", range: "2026-12-27..2027-02-06" },
+  { layout: "week", day: 3, before: "Dec 2026 - Jan 2027", after: "January 2027", range: "2027-01-03..2027-01-09" },
+] as const)(
+  "a $layout left open at today goes on to the new day's; one gone to stays",
+  async ({ layout, day, before, after, range }) => {
+    await mount(layout);
+    await today();
+    expect(shown()).toEqual({ period: before, day: "31 December, 2026" });
+    await midnight(day);
+    await read(2, range);
+    expect(shown()).toEqual({ period: after, day: `${day} January, 2027` });
+
+    await press('button[aria-label="issue.calendar.previous_period"]');
+    await read(3);
+    vi.setSystemTime(new Date(2027, 1, 10, 9));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(shown()).toEqual({ period: before, day: "10 February, 2027" });
+  }
+);
+
+it("the day chosen stays past midnight, till today is gone back to", async () => {
+  await mount();
+  await press(`button[aria-label="2026-12-30"]`);
+  await midnight(1);
+  expect(shown().day).toBe("30 December, 2026");
+  await today();
+  await read(2);
+  expect(shown()).toEqual({ period: "January 2027", day: "1 January, 2027" });
 });

@@ -31,7 +31,7 @@ vi.mock("@/hooks/store/use-workspace", () => ({
     updateWorkspace: page.updateWorkspace,
   }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
 vi.mock("@/components/global/timezone-select", () => ({
   TimezoneSelect: (props: { onChange: (zone: string) => void }) => {
     page.zones.push(props);

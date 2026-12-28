@@ -10,7 +10,7 @@ import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import type { ViewContainer } from "@/store/views/view-container";
-import type { ViewContent } from "@/store/views/view-content";
+import type { ViewContent } from "@/lib/views/view-content";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { closed, field, fill, submit, title } from "./fake-view-dialog";
 import { CreateUpdateViewModal } from "./modal";

@@ -8,11 +8,11 @@ import { useFavorites } from "@/hooks/store/use-favorites";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { favoritesOn } from "@/lib/favorites-gate";
+import { favoritesOn } from "@/lib/favorites/favorites-gate";
 import { useSessionSWR } from "@/lib/use-session-swr";
+import type { FavoriteBranch } from "@/lib/favorites/favorite-tree";
 // store
-import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
-import type { FavoriteBranch } from "@/store/favorites/favorite-tree";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 
 /** The caller's favorites in the route's workspace, as the sidebar reads them. */
 export type FavoritesRead = {

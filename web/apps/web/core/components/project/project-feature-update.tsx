@@ -13,9 +13,10 @@ import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { Row } from "@nerve/ui";
 // components
 import { Translated } from "@/components/common/translated";
-import { ProjectFeaturesList } from "@/components/project/settings/features-list";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+// local imports
+import { ProjectFeaturesList } from "./settings/features-list";
 
 type Props = {
   workspaceSlug: string;

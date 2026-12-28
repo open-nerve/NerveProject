@@ -1,14 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { RefObject } from "react";
-import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
 import type { DefaultWorkspaceViewKey } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import { getIconButtonStyling } from "@nerve/propel/icon-button";
-import { ContextMenu, CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // components
-import { useQuickActionsFactory } from "@/components/common/quick-actions-factory";
+import { useMenuItems } from "@/components/common/menu-commands";
+import { ItemOptionsMenu } from "@/components/common/quick-actions-menu";
 // hooks
 import { useCopyLink } from "@/hooks/use-copy-link";
 
@@ -32,33 +29,15 @@ export function DefaultViewMenu(props: Props) {
   const { workspaceSlug, view, parentRef, customClassName } = props;
   // nerve hooks
   const { t } = useTranslation();
-  const factory = useQuickActionsFactory();
   const copyLink = useCopyLink();
 
   const link = `/${workspaceSlug}/workspace-views/${view.key}`;
-  const items = [
-    factory.createOpenInNewTabMenuItem(() => window.open(link, "_blank", "noopener,noreferrer")),
-    factory.createCopyLinkMenuItem(() => void copyLink(link, t("common.link_copied_to_clipboard"))),
-  ];
+  const items = useMenuItems({
+    "open-in-new-tab": () => window.open(link, "_blank", "noopener,noreferrer"),
+    "copy-link": () => void copyLink(link, t("common.link_copied_to_clipboard")),
+  });
 
   return (
-    <>
-      {parentRef && <ContextMenu parentRef={parentRef} items={items} />}
-      <CustomMenu
-        ariaLabel={t("common.item_options", { name: t(view.i18n_label) })}
-        customButton={<MoreHorizontalOutline className="size-4" aria-hidden="true" />}
-        customButtonClassName={cn(getIconButtonStyling("tertiary", "lg"), customClassName)}
-        placement="bottom-end"
-        closeOnSelect
-        maxHeight="lg"
-      >
-        {items.map((item) => (
-          <CustomMenu.MenuItem key={item.key} onClick={() => item.action()} className="flex items-center gap-2">
-            {item.icon && <item.icon className="h-3 w-3 flex-shrink-0" />}
-            <h5>{item.title}</h5>
-          </CustomMenu.MenuItem>
-        ))}
-      </CustomMenu>
-    </>
+    <ItemOptionsMenu name={t(view.i18n_label)} items={items} parentRef={parentRef} customClassName={customClassName} />
   );
 }

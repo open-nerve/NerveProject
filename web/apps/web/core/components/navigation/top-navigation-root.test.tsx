@@ -24,7 +24,7 @@ vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => held.tab.workspaceRoot }));
 vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => held.tab.store }));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
-vi.mock("@/components/navigation", () => ({ TopNavPowerK: () => null }));
+vi.mock("./top-nav-power-k", () => ({ TopNavPowerK: () => null }));
 vi.mock("@/components/workspace/sidebar/help-section/root", () => ({ HelpMenuRoot: () => null }));
 vi.mock("@/components/workspace/sidebar/user-menu-root", () => ({ UserMenuRoot: () => null }));
 vi.mock("@/components/workspace/sidebar/workspace-menu-root", () => ({ WorkspaceMenuRoot: () => null }));

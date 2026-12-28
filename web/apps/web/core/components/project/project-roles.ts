@@ -4,6 +4,7 @@
  */
 
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { isAdmin, isGuest } from "@/lib/permissions";
 
 /**
  * A project's roles, the lowest first, as its role selects offer them: a select gives the picked role's number, the
@@ -17,8 +18,8 @@ export const PROJECT_ROLES: ProjectRole[] = [5, 15, 20];
  * while no member is picked. Adding has no relative rule.
  */
 export function addableRoles(workspaceRole: WorkspaceRole | undefined): ProjectRole[] {
-  if (workspaceRole === 20) return [20];
-  if (workspaceRole === 5) return [5];
+  if (isAdmin(workspaceRole)) return PROJECT_ROLES.filter(isAdmin);
+  if (isGuest(workspaceRole)) return PROJECT_ROLES.filter(isGuest);
   return PROJECT_ROLES;
 }
 
@@ -43,7 +44,7 @@ const isBelow = (role: ProjectRole, than: ProjectRole) => PROJECT_ROLES.indexOf(
  */
 function managerRole({ workspaceRole, projectRole }: MembershipCaller): ProjectRole | undefined {
   if (projectRole === null || projectRole === undefined) return undefined;
-  return projectRole === 20 || workspaceRole === 20 ? projectRole : undefined;
+  return isAdmin(projectRole) || isAdmin(workspaceRole) ? projectRole : undefined;
 }
 
 /**
@@ -56,8 +57,8 @@ function managerRole({ workspaceRole, projectRole }: MembershipCaller): ProjectR
 export function roleChoices(caller: MembershipCaller, membership: ShownMembership): ProjectRole[] {
   const callerRole = managerRole(caller);
   if (callerRole === undefined) return [];
-  const assignable = membership.workspaceRole === 5 ? PROJECT_ROLES.filter((role) => role === 5) : PROJECT_ROLES;
-  if (caller.workspaceRole === 20) return assignable;
+  const assignable = isGuest(membership.workspaceRole) ? PROJECT_ROLES.filter(isGuest) : PROJECT_ROLES;
+  if (isAdmin(caller.workspaceRole)) return assignable;
   if (membership.own || !isBelow(membership.role, callerRole)) return [];
   return assignable.filter((role) => isBelow(role, callerRole));
 }

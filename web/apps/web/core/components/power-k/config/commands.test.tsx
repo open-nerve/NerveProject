@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { Params } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadFavorites } from "@/store/favorites/fake-favorites";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
@@ -15,6 +15,7 @@ import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { detectContextFromURL } from "@/lib/power-k/context-detector";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { RegisteredCommands } from "./registered-commands";
 
@@ -27,7 +28,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -88,17 +89,10 @@ async function on(page: keyof typeof pages): Promise<TPowerKContext> {
     )
   );
   await act(async () => root.unmount());
-  return {
+  return contextOf({
     params: route.params.workItem ? { ...route.params, projectId: "A" } : route.params,
-    activeCommand: null,
     activeContext: detectContextFromURL(route.params),
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  });
 }
 
 it("runs one command alone by the keys pressed on any page", async () => {

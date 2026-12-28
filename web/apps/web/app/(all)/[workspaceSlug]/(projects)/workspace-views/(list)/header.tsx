@@ -12,11 +12,11 @@ import { Button } from "@nerve/propel/button";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
 
 /**
  * The header of the workspace's views list (M7/P6b spec 2.7, 2.10), of the route's workspace: its crumb, the views (the

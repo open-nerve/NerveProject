@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   tokenManager: { start: async () => {}, state: { status: "signed-in", loginId: "logos" }, subscribe: () => () => {} },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

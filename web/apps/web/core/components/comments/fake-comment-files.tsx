@@ -3,7 +3,7 @@ import { act } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import type { Asset } from "@nerve/api-client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";

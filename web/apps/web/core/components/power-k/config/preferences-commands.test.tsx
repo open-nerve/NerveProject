@@ -10,7 +10,8 @@ import { ProfileStore } from "@/store/user/profile.store";
 import { UserStore } from "@/store/user";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { accountOf } from "@/store/member/fake-users";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { usePowerKPreferencesCommands } from "./preferences-commands";
 const confirmedProfile: Profile = {
   theme: "dark",
@@ -33,17 +34,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let profile: ProfileStore, nerve: FakeNerve, command: TPowerKCommandConfig;
 let user: UserStore, commands: TPowerKCommandConfig[];
-const ctx: TPowerKContext = {
-  params: {},
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-};
+const ctx = contextOf();
 function Consumer() {
   commands = usePowerKPreferencesCommands();
   command = commands.find((item) => item.id === "update_interface_theme")!;
@@ -66,8 +57,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const choose = async () => {
-  if (command.type !== "change-page") throw new Error("theme command must select a value");
-  void command.onSelect("dark", ctx);
+  void pickOn(command, "dark", ctx);
   await until(() => nerve.calls.length === 1, "theme request");
   expect(nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/me/profile", body: { theme: "dark" } });
 };
@@ -120,8 +110,7 @@ const preferences = [
 for (const preference of preferences) {
   const select = async () => {
     const item = commands.find((candidate) => candidate.id === preference.id)!;
-    if (item.type !== "change-page") throw new Error("preference must select a value");
-    void item.onSelect(preference.value, ctx);
+    void pickOn(item, preference.value, ctx);
     await until(() => nerve.calls.length === 1, preference.id);
     expect(nerve.calls[0]).toMatchObject({ method: "PATCH", path: preference.path, body: preference.body });
   };

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createClient } from "@nerve/api-client";
-import { ApiError, ForeseenRefusal, isRefusal, problemCode, unwrap } from "./api-error";
+import { ApiError, ForeseenRefusal, isDenied, isRefusal, isUnavailable, problemCode, unwrap } from "./api-error";
 import { authMiddleware } from "./auth/auth-middleware";
 import { SessionChangedError } from "./auth/token-manager";
 
@@ -37,6 +37,23 @@ describe("isRefusal", () => {
       isRefusal(new TypeError("Failed to fetch")),
       isRefusal(new ApiError(503, { status: 503, code: "outcome_unknown", title: "Service Unavailable" })),
     ]).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("isUnavailable and isDenied", () => {
+  const answers = (told: boolean) =>
+    [401, 403, 404, 409, 429, 503].map((status) => new ApiError(status, told ? { ...problem, status } : undefined));
+
+  it("are both true of nerve's 401, 403 and 404 alone", () => {
+    const expected = [true, true, true, false, false, false];
+    expect(answers(true).map(isUnavailable)).toEqual(expected);
+    expect(answers(true).map(isDenied)).toEqual(expected);
+  });
+
+  it("tell a status that comes without nerve's problem apart: unavailable, not denied", () => {
+    expect(answers(false).map(isUnavailable)).toEqual([true, true, true, false, false, false]);
+    expect(answers(false).filter(isDenied)).toEqual([]);
+    expect(isUnavailable(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

@@ -16,7 +16,7 @@ import { AppSidebarItem } from "@/components/sidebar/sidebar-item";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUser } from "@/hooks/store/user";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 
 export const UserMenuRoot = observer(function UserMenuRoot() {
   // states

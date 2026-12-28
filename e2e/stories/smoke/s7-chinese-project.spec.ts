@@ -9,6 +9,7 @@ import { emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cancel, chineseAdmin } from "../../fixtures/chinese";
 import { closedWithin, modalDialog } from "../../fixtures/dialogs";
+import { expectActive } from "../../fixtures/menus";
 import { labelRow } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -86,23 +87,11 @@ test("S7 (page): an admin whose language is Chinese sees a project's header, gen
   await expect(page.getByRole("menuitem", { name: "显示视图", exact: true })).toHaveCount(1);
   await expect(page.getByRole("menuitem", { name: "取消视图的默认", exact: true })).toHaveCount(1);
   const modules = page.getByRole("menuitem", { name: "模块", exact: true });
-  // One item a step: each press waits for the focus to leave the item it was on before looking, so a focus that lands
-  // after the press is never read one item late (and the modules' item never skipped by the next press).
-  await expect
-    .poll(
-      async () => {
-        const before = await page.evaluateHandle(() => document.activeElement);
-        await page.keyboard.press("ArrowDown");
-        await page.waitForFunction((was) => document.activeElement !== was, before);
-        return modules.evaluate((item) => item === document.activeElement);
-      },
-      { timeout: 5_000 }
-    )
-    .toBe(true);
+  await expectActive(modules);
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "显示模块", exact: true })).toBeFocused();
+  await expectActive(page.getByRole("menuitem", { name: "显示模块", exact: true }));
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "将模块设为默认", exact: true })).toBeFocused();
+  await expectActive(page.getByRole("menuitem", { name: "将模块设为默认", exact: true }));
   await page.keyboard.press("Escape");
 
   // The general page: the settings' sidebar, the deletion's description, the archive's and the deletion's dialogs,

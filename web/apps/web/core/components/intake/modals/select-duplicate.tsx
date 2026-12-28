@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { Combobox } from "@headlessui/react";
 import { SearchOutline } from "@makeplane/propel/icons";
@@ -14,7 +14,9 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 
 type Props = {
   /** The work item marked, and its project's: the intake detail's, never the address's (P5a spec 2.8). */
@@ -38,9 +40,7 @@ type Props = {
  */
 export const SelectDuplicateIntakeIssueModal = observer(function SelectDuplicateIntakeIssueModal(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   return props.isOpen ? (
     <DuplicateSelection key={JSON.stringify([workspaceSlug, projectId, issueId, identity])} {...props} />
   ) : null;
@@ -51,19 +51,18 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
   const { t } = useTranslation();
   const { rootIssueStore: root } = useIssueDetail();
   const [term, setTerm] = useState("");
-  // whether the work item is being marked: the modal waits for nerve then
-  const [marking, setMarking] = useState(false);
+  // while the work item is being marked, the modal waits for nerve
+  const { sending: marking, send } = useSending();
   // An intake item is not an Issue source. Its duplicate picker reads the project's candidates only.
   const search = useIssueSearch(root, workspaceSlug, { project_id: projectId, ...(term ? { q: term } : {}) }, isOpen);
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const message = useRefusalMessage();
-  const submitted = useRef(false);
   const issues = search.ids.flatMap((id) => {
     const issue = root.issues.getIssueById(id);
     return issue && issue.id !== issueId ? [issue] : [];
   });
-  const choose = async (id: string | null) => {
-    if (!id || id === issueId || submitted.current || !search.proof || !search.ids.includes(id)) return;
+  const choose = (id: string | null) => {
+    if (!id || id === issueId || !search.proof || !search.ids.includes(id)) return;
     const current = capture();
     const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     const issue = root.issues.getIssueById(id);
@@ -76,17 +75,15 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
       !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
-    submitted.current = true;
-    setMarking(true);
-    try {
-      // the intake's action model marks it, and says a refusal
-      await onSubmit(id);
-    } catch {
-      submitted.current = false;
-      if (current()) setMarking(false);
-      return;
-    }
-    if (current()) onClose();
+    void send(async () => {
+      try {
+        // the intake's action model marks it, and says a refusal
+        await onSubmit(id);
+      } catch {
+        return;
+      }
+      if (current()) onClose();
+    });
   };
   return (
     <ModalCore
@@ -96,7 +93,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
       width={EModalWidth.XXL}
     >
       <ModalTitle className="px-4 pt-4 text-16 font-medium">{t("intake_issue.actions.mark_as_duplicate")}</ModalTitle>
-      <Combobox as="div" value={value ?? null} onChange={(id: string | null) => void choose(id)}>
+      <Combobox as="div" value={value ?? null} onChange={choose}>
         <div className="relative m-1">
           <SearchOutline
             className="pointer-events-none absolute top-3.5 left-4 h-5 w-5 text-secondary"

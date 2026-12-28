@@ -20,7 +20,7 @@ test("C10 (page): an open peek display panel follows its button when the editor 
     const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Loading parent" });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Loading child", parent_id: parent.id });
     const { watch } = await openIssueList(page, seed);
-    await page.locator(`#issue-${parent.id}`).click();
+    await page.locator(`[data-issue-id="${parent.id}"]`).click();
     const peek = page.locator("#full-screen-portal");
     await expect(peek.getByText("Loading child", { exact: true })).toBeVisible();
     const trigger = peek.getByRole("button", { name: "Display", exact: true });

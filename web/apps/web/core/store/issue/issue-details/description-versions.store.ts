@@ -2,7 +2,8 @@
 import type { DescriptionVersion, DescriptionVersionDetail, DescriptionVersionPage } from "@nerve/api-client";
 import { observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { compareCodePoints, compareIssueTime } from "@/lib/issue-order";
+import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
+import { allows } from "@/lib/permissions";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 import { DetailResource } from "./resource";
@@ -20,7 +21,7 @@ export class DescriptionVersionsStore {
   canRead = (ws: string, project: string): boolean => {
     const root = this.detail.rootIssueStore;
     const role = root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(ws, project);
-    return root.active && (role === 15 || role === 20);
+    return root.active && allows("issue_description_version.read", role);
   };
   getVersions = (id: string) => this.lists.get(id)?.value?.data;
   hasMore = (id: string) => this.lists.get(id)?.value?.next_cursor != null;

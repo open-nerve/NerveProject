@@ -9,8 +9,7 @@ import { createPortal } from "react-dom";
 // extensions
 import { findTable, getTableCellWidgetDecorationPos } from "@/extensions/table/table/utilities/helpers";
 // local imports
-import { ColumnDragHandle } from "./column/drag-handle";
-import { RowDragHandle } from "./row/drag-handle";
+import { TableDragHandle } from "./drag-handle";
 
 const Handles = ({ portals }: { portals: ReactPortal[] }) => portals;
 
@@ -112,7 +111,7 @@ export const TableRowDragHandlePlugin = (editor: Editor) =>
     editor,
     "tableRowDragHandlePlugin",
     ({ height, width }) => Array.from({ length: height }, (_, row) => row * width),
-    (row) => <RowDragHandle editor={editor} row={row} />
+    (row) => <TableDragHandle axis="row" editor={editor} index={row} />
   );
 
 export const TableColumnDragHandlePlugin = (editor: Editor) =>
@@ -120,5 +119,5 @@ export const TableColumnDragHandlePlugin = (editor: Editor) =>
     editor,
     "tableColumnDragHandlePlugin",
     ({ width }) => Array.from({ length: width }, (_, col) => col),
-    (col) => <ColumnDragHandle col={col} editor={editor} />
+    (col) => <TableDragHandle axis="column" editor={editor} index={col} />
   );

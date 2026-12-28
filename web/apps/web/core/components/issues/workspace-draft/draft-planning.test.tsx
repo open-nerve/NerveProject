@@ -24,7 +24,7 @@ import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake
 import { WorkspaceDraftIssuesRoot } from "./root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -42,7 +42,8 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 // The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
 // give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
-  CreateUpdateIssueModal: ({ isOpen, data }: IssuesModalProps) => isOpen && <div role="dialog">{data?.name}</div>,
+  CreateUpdateIssueModal: (props: IssuesModalProps) =>
+    props.isOpen && props.kind === "draft-copy" && <div role="dialog">{props.seed.name}</div>,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
@@ -113,7 +114,7 @@ async function draftsPage(rows: Draft[]) {
       </MemoryRouter>
     </SWRConfig>
   );
-  await until(() => rows.every((row) => document.getElementById(`issue-${row.id}`) !== null), "the drafts");
+  await until(() => rows.every((row) => document.querySelector(`[data-issue-id="${row.id}"]`) !== null), "the drafts");
   await settle();
 }
 /** The row's control of the field, by the name its row gives it (R20). */
@@ -153,7 +154,7 @@ async function choose(name: string) {
 
 it("says what a draft has none of, and names its copy, in the page's language", async () => {
   await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
-  const row = document.getElementById("issue-bare")!;
+  const row = document.querySelector('[data-issue-id="bare"]')!;
   expect(row.querySelector('button[aria-label="start_date"]')).not.toBeNull();
   expect(row.querySelector('button[aria-label="due_date"]')).not.toBeNull();
   expect(row.textContent).toContain("assignees");
@@ -162,7 +163,7 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   );
   await settle();
   const copy = [...document.querySelectorAll<HTMLElement>("button")].find(
-    (item) => item.textContent === "make_a_copy" && !row.contains(item)
+    (item) => item.textContent === "common.actions.make_a_copy" && !row.contains(item)
   );
   await act(async () => copy!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");

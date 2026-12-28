@@ -5,9 +5,9 @@
  */
 
 import { useParams } from "react-router";
-import { DirectoryReadError, useDirectoryRead } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
 import { observer } from "mobx-react";
-import type { ComponentType, SVGProps } from "react";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
@@ -15,11 +15,7 @@ import { MemberDropdownBase } from "./base";
 import type { MemberDropdownProps } from "./types";
 
 type TMemberDropdownProps = {
-  icon?: ComponentType<SVGProps<SVGSVGElement>>;
-  onClose?: () => void;
-  optionsClassName?: string;
   projectId?: string;
-  renderByDefault?: boolean;
 } & MemberDropdownProps;
 
 export const MemberDropdown = observer(function MemberDropdown(props: TMemberDropdownProps) {

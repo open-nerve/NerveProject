@@ -11,6 +11,8 @@ import { ModalCore } from "@nerve/ui";
 import { renderFormattedPayloadDate } from "@nerve/utils";
 import type { RootStore } from "@/store/root.store";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
+import { ApiTokenListItem } from "@/components/api-token/token-list-item";
+import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { filterCycleRows } from "@/components/cycles/cycles-view";
 import { CycleForm } from "@/components/cycles/form";
@@ -27,16 +29,16 @@ import { ProjectViewsList } from "@/components/views/views-list";
 import { NotificationPageStateProvider } from "@/components/workspace-notifications/page-state";
 import { NotificationSnoozeModal } from "@/components/workspace-notifications/card/snooze-modal";
 import { issueDetailOf } from "@/store/issue/fake-issues";
-import { presetRange } from "@/store/issue/intake/filters";
+import { presetRange } from "@/lib/intake/filters";
 import { notificationOf } from "@/store/notification/fake-notifications";
-import { isSnoozed } from "@/store/notification/filters";
+import { isSnoozed } from "@/lib/notification/filters";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadArchivedProjects, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { viewOf } from "@/store/views/fake-views";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -46,7 +48,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/views/actions-host", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
+vi.mock("@/components/views/views-page", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
 vi.mock("@/components/views/view-list-item", () => ({
   ViewListItem: ({ view }: { view: { name: string } }) => <b>{view.name}</b>,
 }));
@@ -158,7 +160,7 @@ it("a snooze opened just after the computer woke on another day offers that day'
 it("a token's last day is the day after the new day at the earliest", async () => {
   await show(
     <ModalCore isOpen handleClose={nothing}>
-      <CreateApiTokenForm neverExpires={false} handleClose={nothing} toggleNeverExpires={nothing} onSubmit={nothing} />
+      <CreateApiTokenForm busy={false} handleClose={nothing} onSubmit={nothing} />
     </ModalCore>
   );
   const pick = (label: string) =>
@@ -170,6 +172,37 @@ it("a token's last day is the day after the new day at the earliest", async () =
   expect(offered()).toEqual(["from 2026-10-13"]);
   await midnight();
   expect(offered()).toEqual(["from 2026-10-14"]);
+});
+
+it("a token's list says that it has expired once it has", async () => {
+  const token = { id: "t-1", label: "deploy", description: "", last_used_at: null, created_at: moment(1) };
+  await show(<ApiTokenListItem token={{ ...token, expires_at: moment(13) }} />);
+  expect(text()).toContain("account_settings.api_tokens.active");
+  await midnight();
+  expect(text()).toContain("account_settings.api_tokens.expired");
+  expect(text()).not.toContain("account_settings.api_tokens.active");
+});
+
+it("a filter by days of one's own starts at the new day until a day is chosen, and keeps the one that is", async () => {
+  const applied: string[][] = [];
+  await show(<DateFilterModal title="Due date" isOpen handleClose={nothing} onSelect={(days) => applied.push(days)} />);
+  const press = (selector: string, label: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLElement>(selector)].find((one) => one.textContent === label)!.click()
+    );
+  await press("button", "date_filter.apply");
+  await midnight();
+  await press("button", "date_filter.apply");
+  // the last day of the second calendar, which shows the month after
+  await press('[role="grid"][aria-label="November 2026"] button', "20");
+  vi.setSystemTime(new Date(2026, 9, 14, 23, 59));
+  await midnight();
+  await press("button", "date_filter.apply");
+  expect(applied).toEqual([
+    ["2026-10-12;after", "2026-11-12;before"],
+    ["2026-10-13;after", "2026-11-13;before"],
+    ["2026-10-15;after", "2026-11-20;before"],
+  ]);
 });
 
 it("a snoozed submission says the days it has to go, and is pending once its day has come", async () => {

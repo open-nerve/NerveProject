@@ -5,7 +5,7 @@
  */
 
 import type { ReactNode } from "react";
-import type { TFilterValue } from "../expression";
+import type { TFilterValue } from "../condition";
 
 /**
  * Base filter configuration shared by all filter types.

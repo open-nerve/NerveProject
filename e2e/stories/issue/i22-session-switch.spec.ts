@@ -93,14 +93,14 @@ test("I22 (page): a real creation is committed before another tab signs out and 
     await expect(form).toHaveCount(0);
     expect(await submitSignIn(second, next.email, password)).toBe(200);
     await expect(page).toHaveURL(seed.path);
-    await expect(page.locator(`#issue-${nextOwn.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${nextOwn.id}"]`)).toBeVisible();
     await expect(page.getByText(oldName, { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
     await page.getByRole("menu").getByRole("menuitem", { name: /Beta/ }).click();
     await expect(page).toHaveURL(`/${beta}`);
     const betaPath = `/${beta}/projects/${ops.id}/issues`;
     await moveWithinApp(page, betaPath);
-    await expect(page.locator(`#issue-${nextItem.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${nextItem.id}"]`)).toBeVisible();
     await page.getByRole("button", { name: "Add work item", exact: true }).click();
     await form.getByRole("textbox", { name: "Title", exact: true }).fill("Keep next account's input");
     expect((await held.release()).status()).toBe(201);
@@ -136,7 +136,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
   const betaProject = await createProject(api, seed.member.token, beta, { name: "Beta work", identifier: "BETA" });
   const betaItem = await createIssue(api, seed.member.token, betaProject.id, { name: "Beta list is mounted" });
   const { watch } = await openIssueList(page, seed);
-  await expect(page.locator(`#issue-${item.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${item.id}"]`)).toBeVisible();
   const detail = `/${seed.slug}/browse/WEB-${item.sequence_id}`;
   const cases = [
     {
@@ -166,7 +166,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
     const expectPreviousPage = async () => {
       await expect(page).toHaveURL(entry.previous);
       if (entry.kind === "create" || entry.kind === "peek")
-        await expect(page.locator(`#issue-${entry.previousItem.id}`)).toBeVisible();
+        await expect(page.locator(`[data-issue-id="${entry.previousItem.id}"]`)).toBeVisible();
       else
         await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(
           entry.previousItem.name
@@ -175,7 +175,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
     const expectCurrentPage = async () => {
       await expect(page).toHaveURL(entry.current);
       if (entry.kind === "create" || entry.kind === "peek")
-        await expect(page.locator(`#issue-${item.id}`)).toBeVisible();
+        await expect(page.locator(`[data-issue-id="${item.id}"]`)).toBeVisible();
       else await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(item.name);
     };
     await moveWithinApp(page, entry.previous);
@@ -189,7 +189,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
         .getByRole("textbox", { name: "Title", exact: true })
         .fill("Retired unsaved input");
     } else if (entry.kind === "peek") {
-      await page.locator(`#issue-${item.id}`).click();
+      await page.locator(`[data-issue-id="${item.id}"]`).click();
       await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
     } else if (entry.kind === "delete") {
       await page.getByRole("button", { name: `Options: ${item.name}`, exact: true }).click();

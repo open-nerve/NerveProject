@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe("useMembersSettingsFetch", () => {
   it("fetches an admin the members and the invitations", async () => {
-    stores.workspaces = [workspaceOf("acme", { role: EUserWorkspaceRoles.ADMIN })];
+    stores.workspaces = [workspaceOf("acme", { role: ROLE.ADMIN })];
     useMembersSettingsFetch("acme");
     expect(handed.map(([fetch]) => fetch)).toEqual([
       ["WORKSPACE_MEMBERS", "id-acme", "acme"],
@@ -36,8 +36,8 @@ describe("useMembersSettingsFetch", () => {
   });
 
   it.each([
-    { who: "a member", role: EUserWorkspaceRoles.MEMBER },
-    { who: "a guest", role: EUserWorkspaceRoles.GUEST },
+    { who: "a member", role: ROLE.MEMBER },
+    { who: "a guest", role: ROLE.GUEST },
   ])("fetches $who the members alone", ({ role }) => {
     stores.workspaces = [workspaceOf("acme", { role })];
     useMembersSettingsFetch("acme");
@@ -45,7 +45,7 @@ describe("useMembersSettingsFetch", () => {
   });
 
   it("fetches nothing for a caller whose list does not have the workspace", () => {
-    stores.workspaces = [workspaceOf("beta", { role: EUserWorkspaceRoles.ADMIN })];
+    stores.workspaces = [workspaceOf("beta", { role: ROLE.ADMIN })];
     useMembersSettingsFetch("acme");
     expect(handed.map(([fetch]) => fetch)).toEqual([null, null]);
   });

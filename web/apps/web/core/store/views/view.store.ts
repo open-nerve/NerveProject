@@ -3,24 +3,21 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { maxBy } from "lodash-es";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type { ApiClient, Project, View, Workspace } from "@nerve/api-client";
 // lib
+import type { Copy } from "@/lib/newest-copy";
+import { newestCopy, rowsOf } from "@/lib/newest-copy";
 import { ReconciledByKey } from "@/lib/reconciled";
-import { workspaceViewsOn } from "@/lib/views-entry";
+import { workspaceViewsOn } from "@/lib/views/views-entry";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { ViewsService } from "@/services/views/views.service";
 // store
 import type { RootStore } from "@/store/root.store";
 import type { IViewChanges } from "./view-changes";
 import { ViewChanges } from "./view-changes";
-
-/** A copy of a view the store holds, and when nerve answered it (Reconciled.answeredAt). */
-type Copy = { view: View; answeredAt: number };
-/** A workspace as the caller's list gives it: its id holds its views, its slug names it to nerve. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 export interface IViewStore extends IViewChanges {
   // computed actions
@@ -104,7 +101,7 @@ export class ViewStore implements IViewStore {
    * @description the view as nerve last answered it, of its own read and its container's views; nothing until one of
    * them has it, once it is deleted here, or once the caller no longer sees it (shown)
    */
-  getViewById = computedFn((viewId: string | null | undefined) => this.newest(viewId)?.view);
+  getViewById = computedFn((viewId: string | null | undefined) => this.newest(viewId)?.entity);
 
   /** @description when nerve answered the copy getViewById gives (M7/P7 spec 2.3); 0 when it gives none */
   answeredAtOf = (viewId: string): number => this.newest(viewId)?.answeredAt ?? 0;
@@ -134,15 +131,10 @@ export class ViewStore implements IViewStore {
   isUpdating: IViewStore["isUpdating"] = (viewId) => this.changes.isUpdating(viewId);
 
   /** The copy getViewById gives: the one nerve answered last, if the caller sees it (shown). */
-  private newest = computedFn((viewId: string | null | undefined): Copy | undefined => {
+  private newest = computedFn((viewId: string | null | undefined): Copy<View> | undefined => {
     if (!viewId) return undefined;
-    const read = this.details.get(viewId);
-    const copies: Copy[] = [
-      ...this.rowsOf(viewId),
-      ...(read ? [{ view: read, answeredAt: this.details.answeredAt(viewId) }] : []),
-    ];
-    const newest = maxBy(copies, "answeredAt");
-    return newest && this.shown(newest.view) ? newest : undefined;
+    const newest = newestCopy(viewId, this.details, rowsOf(this.lists, viewId));
+    return newest && this.shown(newest.entity) ? newest : undefined;
   });
 
   /**
@@ -153,16 +145,5 @@ export class ViewStore implements IViewStore {
   private shown(view: View): boolean {
     if (view.project_id !== null) return this.projectOf(view.project_id) !== undefined;
     return workspaceViewsOn(this.workspaceOf(view.workspace_id)?.role);
-  }
-
-  /**
-   * The view's rows in the containers' views the store holds, each with when nerve answered that list, which is its
-   * container's: its project's, else its workspace's (a workspace's own view, of no project).
-   */
-  private rowsOf(viewId: string): Copy[] {
-    return this.lists
-      .values()
-      .flatMap((rows) => rows.filter((row) => row.id === viewId))
-      .map((row) => ({ view: row, answeredAt: this.lists.answeredAt(row.project_id ?? row.workspace_id) }));
   }
 }

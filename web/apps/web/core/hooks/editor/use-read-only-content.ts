@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { EditorRefApi } from "@nerve/editor";
-import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
+import { setValueAfterCommit } from "./set-value-after-commit";
 
 /**
  * Keeps a read-only editor on html, what it was given as its initialValue: it reads that only as it is built, and what

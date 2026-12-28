@@ -7,10 +7,10 @@
 import { useParams } from "react-router";
 import { LinkOutline, MembersOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { MODULE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { ModuleStatusIcon } from "@nerve/propel/icons";
 // components
+import { pageOf } from "@/components/power-k/utils/page";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
@@ -21,6 +21,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
 // local imports
 import { useFavoriteCommand } from "../use-favorite-command";
+import { PowerKModuleMembersPage, PowerKModuleStatusPage } from "./pages";
 
 /**
  * The commands on a module's page (P6a spec 2.9, R5, R6): its members and its status, changed while nerve takes the
@@ -54,8 +55,8 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
   };
 
   /** Adds the member, or removes him if he is one, as the menu shows him chosen. */
-  const toggleMember = (memberId: unknown) => {
-    if (!module || typeof memberId !== "string" || !memberId) return;
+  const toggleMember = (memberId: string) => {
+    if (!module) return;
     const change = module.member_ids.includes(memberId)
       ? { add: [], remove: [memberId] }
       : { add: [memberId], remove: [] };
@@ -71,8 +72,8 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
       group: "contextual",
       contextType: "module",
       type: "change-page",
-      page: "update-module-member",
-      onSelect: toggleMember,
+      i18n_placeholder: "power_k.page_placeholders.update_module_member",
+      page: pageOf(PowerKModuleMembersPage, toggleMember),
       shortcut: "m",
       isEnabled: editable,
       isVisible: editable,
@@ -85,11 +86,8 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
       group: "contextual",
       contextType: "module",
       type: "change-page",
-      page: "update-module-status",
-      onSelect: (data) => {
-        const status = MODULE_STATUS.find((option) => option.value === data)?.value;
-        if (status) send((id) => update(id, { status }));
-      },
+      i18n_placeholder: "power_k.page_placeholders.update_module_status",
+      page: pageOf(PowerKModuleStatusPage, (status) => send((id) => update(id, { status }))),
       shortcut: "s",
       isEnabled: editable,
       isVisible: editable,

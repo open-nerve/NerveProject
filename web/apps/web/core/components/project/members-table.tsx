@@ -9,11 +9,10 @@ import { observer } from "mobx-react";
 import { Table } from "@nerve/ui";
 // hooks
 import { useUser } from "@/hooks/store/user";
-// components
-import { useProjectColumns } from "@/components/projects/settings/useProjectColumns";
 // store
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 // local imports
+import { useProjectColumns } from "./settings/useProjectColumns";
 import { ConfirmProjectMemberRemove } from "./confirm-project-member-remove";
 import { useProjectMembershipChanges } from "./settings/use-project-membership-changes";
 

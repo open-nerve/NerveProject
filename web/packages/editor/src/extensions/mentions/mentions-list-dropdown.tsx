@@ -21,12 +21,12 @@ export type MentionsListDropdownProps = Pick<
   SuggestionProps<TMentionSection, TMentionSuggestion>,
   "command" | "query"
 > &
-  Pick<TMentionHandler, "searchCallback" | "renderError" | "scope"> & {
+  Pick<TMentionHandler, "openSearch" | "renderError" | "scope"> & {
     onClose: () => void;
   };
 
 export const MentionsListDropdown = forwardRef(function MentionsListDropdown(props: MentionsListDropdownProps, ref) {
-  const { command, query, searchCallback, renderError, scope, onClose } = props;
+  const { command, query, openSearch, renderError, scope, onClose } = props;
   const { t } = useTranslation();
   const currentScope = useRef<() => boolean>(() => true);
   const ended = useRef(false);
@@ -43,6 +43,7 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
     return scope?.subscribe(end);
   }, [scope, onClose]);
   // states
+  const [search] = useState(() => openSearch?.());
   const [sections, setSections] = useState<TMentionSection[]>([]);
   const [selectedIndex, setSelectedIndex] = useState({
     section: 0,
@@ -115,10 +116,10 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
     let current = true;
     setSections([]);
     setFailure(undefined);
-    setIsLoading(!!searchCallback);
+    setIsLoading(!!search);
     const timer = setTimeout(() => {
-      if (!searchCallback || ended.current || !currentScope.current()) return;
-      void searchCallback(query)
+      if (!search || ended.current || !currentScope.current()) return;
+      void search(query)
         .then((answer) => {
           if (!current || ended.current || !currentScope.current()) return undefined;
           setSections(answer);
@@ -136,7 +137,7 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
       current = false;
       clearTimeout(timer);
     };
-  }, [query, searchCallback, retry]);
+  }, [query, search, retry]);
 
   // scroll to the dropdown item when navigating via keyboard
   useLayoutEffect(() => {

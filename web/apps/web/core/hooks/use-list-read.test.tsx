@@ -10,12 +10,12 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { useIssues } from "./store/use-issues";
@@ -28,16 +28,15 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
   get rootStore() {
     return fixture.app;
   },
 }));
 
-type PageType = Exclude<EIssuesStoreType, EIssuesStoreType.WORKSPACE_DRAFT | EIssuesStoreType.DEFAULT>;
 /** Every kind of page, by the route of one and of another. */
-const PAGES: [PageType, Record<string, string>, Record<string, string>][] = [
+const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] = [
   [EIssuesStoreType.PROJECT, { projectId: "A" }, { projectId: "B" }],
   [EIssuesStoreType.ARCHIVED, { projectId: "A" }, { projectId: "B" }],
   [EIssuesStoreType.CYCLE, { projectId: "A", cycleId: "c-1" }, { projectId: "A", cycleId: "c-2" }],
@@ -72,14 +71,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const Page = observer(function Page({ type }: { type: PageType }) {
+const Page = observer(function Page({ type }: { type: TListPageType }) {
   const { selectIssues } = useIssuesActions(type);
   const { issues } = useIssues(type);
   useIssueListMount(type, tab.app.issue, selectIssues, OPTIONS, "assigned");
   return issues.getIssueIds()?.join(" ") ?? "nothing yet";
 });
 /** The page of the route, opened as a link would, with no time given to anything else. */
-async function open(type: PageType, route: Record<string, string>) {
+async function open(type: TListPageType, route: Record<string, string>) {
   fixture.params = { workspaceSlug: "ws", ...route };
   await act(async () =>
     renderer.render(
@@ -125,7 +124,9 @@ describe.each(PAGES)("%s's page, opened again after another", (type, one, other)
   });
 });
 
-describe.each<[PageType, Record<string, string>, Record<string, string>, (order_by: IssueListOrder) => Promise<void>]>([
+describe.each<
+  [TListPageType, Record<string, string>, Record<string, string>, (order_by: IssueListOrder) => Promise<void>]
+>([
   [
     EIssuesStoreType.PROJECT,
     { projectId: "A" },

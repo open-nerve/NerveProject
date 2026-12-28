@@ -16,8 +16,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { followInSession } from "@/lib/in-session";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type IssueReactionProps = {
   workspaceSlug: string;
@@ -49,7 +49,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const sending = sends.of(issueId);
   const { getUserDetails } = useMember();
   const refusedChange = useRefusedChange();
-  const scope = useDetailScope(workspaceSlug, projectId, issueId);
+  const scope = usePermissionScope(workspaceSlug, projectId, issueId);
   const reactionIds = reaction.getReactionsByIssueId(issueId);
   const userReactions = new Set(reaction.reactionsByUser(issueId, currentUser.id).map((row) => row.reaction));
 
@@ -60,8 +60,8 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
       followInSession(
         async () =>
           userReactions.has(value)
-            ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
-            : detail.createReaction(workspaceSlug, projectId, issueId, value),
+            ? detail.reaction.removeReaction(workspaceSlug, projectId, issueId, value)
+            : detail.reaction.createReaction(workspaceSlug, projectId, issueId, value),
         { failed: refusedChange(issueId, current) }
       )
     );

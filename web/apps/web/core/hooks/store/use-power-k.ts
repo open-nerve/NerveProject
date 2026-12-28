@@ -6,12 +6,8 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IPowerKStore } from "@/store/power-k.store";
 
-export const usePowerK = (): IPowerKStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("usePowerK must be used within StoreProvider");
-  return context.powerK;
-};
+export const usePowerK = (): IPowerKStore => useContext(StoreContext).powerK;

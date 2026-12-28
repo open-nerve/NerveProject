@@ -6,9 +6,9 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-// store
-import type { IntakeFilters, IntakeTab } from "@/store/issue/intake/filters";
-import { defaultFilters } from "@/store/issue/intake/filters";
+// lib
+import type { IntakeFilters, IntakeTab } from "@/lib/intake/filters";
+import { defaultFilters } from "@/lib/intake/filters";
 
 /** The intake page's state, and the change the page makes to it. */
 type IntakePageState = {

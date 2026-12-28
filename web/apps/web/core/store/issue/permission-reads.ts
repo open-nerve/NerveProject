@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, reaction } from "mobx";
 import type { RootStore } from "@/store/root.store";
+import { isGuest } from "@/lib/permissions";
 
 type Fact = {
   workspaceID: string;
@@ -35,7 +36,7 @@ export class PermissionReads {
       const memberFact: Fact = {
         workspaceID: workspace.id,
         kind: "member",
-        signature: workspace.role === 5 ? undefined : String(workspace.role),
+        signature: isGuest(workspace.role) ? undefined : String(workspace.role),
       };
       const projects = this.stores.projectRoot.project.knownProjectIds(workspace.id).map((projectID): Fact => {
         const project = this.stores.projectRoot.project.getProjectById(projectID);
@@ -52,7 +53,7 @@ export class PermissionReads {
               ? JSON.stringify([
                   effective,
                   project.member_role,
-                  project.member_role === 5 ? project.guest_view_all_features : null,
+                  isGuest(project.member_role) ? project.guest_view_all_features : null,
                 ])
               : undefined,
         };
@@ -104,6 +105,12 @@ export class PermissionReads {
       });
     return !workspaceID || (this.workspaceProjects.get(workspaceID) ?? 0) <= serial;
   }
+  /**
+   * Names the caller's permission in the workspace and in the projects, all of its projects without any: another name
+   * once one of them changed, though it changed back since. member takes in the caller's own role in the workspace, for
+   * what depends on it beside the role in a project: what only its members may see or do, and what is typed or changed
+   * under it.
+   */
   identity(workspaceID: string | undefined, projectIDs: readonly string[], member = false): string {
     if (!workspaceID) return String(this.serial);
     const marks = [this.watermarks.get(key(workspaceID, "workspace")) ?? 0];
@@ -112,6 +119,11 @@ export class PermissionReads {
       for (const id of projectIDs) marks.push(this.watermarks.get(key(workspaceID, "project", id)) ?? 0);
     else marks.push(this.workspaceProjects.get(workspaceID) ?? 0);
     return String(Math.max(...marks));
+  }
+  /** Tells, whenever it is asked, whether the permission is still the one of now (identity). */
+  since(workspaceID: string | undefined, projectIDs: readonly string[], member = false): () => boolean {
+    const now = this.identity(workspaceID, projectIDs, member);
+    return () => this.identity(workspaceID, projectIDs, member) === now;
   }
   retire(): void {
     this.disposeObservation();

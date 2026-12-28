@@ -5,7 +5,6 @@
  */
 
 import { useState } from "react";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { renderFormattedDate } from "@nerve/utils";
 import { MemberHeaderColumn } from "@/components/project/member-header-column";
@@ -21,7 +20,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
   const [removeMemberModal, setRemoveMemberModal] = useState<WorkspaceMember | null>(null);
 
   const { data: currentUser } = useUser();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const {
     workspace: { getFilters, updateFilters },
   } = useMember();
@@ -29,7 +28,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
 
   // derived values
   const filters = getFilters(workspaceSlug);
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
+  const isAdmin = can("workspace_member.remove", workspaceSlug);
 
   // oxlint-disable-next-line unicorn/consistent-function-scoping
   const isSuspended = (rowData: WorkspaceMember) => rowData.is_active === false;

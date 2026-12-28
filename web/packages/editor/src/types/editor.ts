@@ -4,10 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import type { Extensions, RawCommands } from "@tiptap/core";
-import type { MarkType, NodeType } from "@tiptap/pm/model";
+import type { RawCommands } from "@tiptap/core";
 import type { Selection } from "@tiptap/pm/state";
-import type { EditorProps, EditorView } from "@tiptap/pm/view";
+import type { EditorProps } from "@tiptap/pm/view";
 // nerve imports
 import type { TCustomComponentsMetaData } from "@nerve/utils";
 // extension types
@@ -73,52 +72,36 @@ type TCommandWithPropsWithItemKey<T extends TEditorCommands> = T extends keyof T
 export type EditorRefApi = {
   blur: () => void;
   clearEditor: (emitUpdate?: boolean) => void;
-  createSelectionAtCursorPosition: () => void;
   executeMenuItemCommand: <T extends TEditorCommands>(props: TCommandWithPropsWithItemKey<T>) => void;
   focus: (args: Parameters<RawCommands["focus"]>[0]) => void;
-  getAttributesWithExtendedMark: (
-    mark: string | MarkType,
-    attribute: string | NodeType | MarkType
-  ) => Record<string, any> | undefined;
-  getCoordsFromPos: (pos?: number) => ReturnType<EditorView["coordsAtPos"]> | undefined;
-  getCurrentCursorPosition: () => number | undefined;
   getMarkDown: () => string;
   isAnyDropbarOpen: () => boolean;
   isEditorReadyToDiscard: () => boolean;
   isMenuItemActive: <T extends TEditorCommands>(props: TCommandWithPropsWithItemKey<T>) => boolean;
   onStateChange: (callback: () => void) => () => void;
-  redo: () => void;
-  scrollToNodeViaDOMCoordinates: ({ pos, behavior }: { pos?: number; behavior?: ScrollBehavior }) => void;
   setEditorValue: (content: string, emitUpdate?: boolean) => void;
-  setFocusAtPosition: (position: number) => void;
-  undo: () => void;
 };
 
 // editor props
 export type IEditorProps = {
   autofocus?: boolean;
-  bubbleMenuEnabled?: boolean;
   containerClassName?: string;
   displayConfig?: TDisplayConfig;
   disabledExtensions: TExtensions[];
   editable: boolean;
   editorClassName?: string;
   editorProps?: EditorProps;
-  extensions?: Extensions;
   images?: EditorImages;
   forwardedRef?: React.MutableRefObject<EditorRefApi | null>;
   getEditorMetaData: (htmlContent: string) => TCustomComponentsMetaData;
   handleEditorReady?: (value: boolean) => void;
   id: string;
   initialValue: string;
-  isTouchDevice?: boolean;
   /** What the text is, for who does not see where it stands: a screen reader says it. */
   label: string;
   mentionHandler: TMentionHandler;
-  onEditorFocus?: () => void;
   /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
   onChange?: (json: object, html: string) => void;
-  onTransaction?: () => void;
   placeholder?: string | ((isFocused: boolean, isEmpty: boolean) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;

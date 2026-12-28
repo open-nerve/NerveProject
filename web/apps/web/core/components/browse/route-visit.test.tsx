@@ -12,7 +12,7 @@ import type { IssueDetail } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -25,7 +25,7 @@ import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projec
 // instead; once a mount, a read made again recording nothing more; a new visit (another work item, or Back) its own.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

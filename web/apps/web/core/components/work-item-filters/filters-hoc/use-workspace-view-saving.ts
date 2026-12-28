@@ -5,18 +5,17 @@
 
 import { useCallback, useMemo, useState } from "react";
 // nerve imports
-import type { TSaveViewOptions } from "@nerve/constants";
+import type { TSaveViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { toWorkspaceFilters } from "@/lib/issue-filters";
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
-// store
-import { defaultViewOfPage, ownTerm } from "@/store/issue/workspace/page-id";
-import type { ViewContent } from "@/store/views/view-content";
+import { toWorkspaceFilters } from "@/lib/issue-list/issue-filters";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
+import { defaultViewOfPage, ownTerm } from "@/lib/views/page-id";
+import type { ViewContent } from "@/lib/views/view-content";
 // local imports
 import { useViewUpdate } from "./use-view-update";
 

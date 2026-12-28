@@ -480,7 +480,7 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
     parent_id: parent.id,
   });
   const { watch } = await openIssueList(page, seed);
-  await page.locator(`#issue-${parent.id}`).click();
+  await page.locator(`[data-issue-id="${parent.id}"]`).click();
   const peek = page.locator("#full-screen-portal");
   await expect(peek.getByText(child.name, { exact: true })).toBeVisible();
   const parentRead = `GET /api/v0/issues/${parent.id}`;

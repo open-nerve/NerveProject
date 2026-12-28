@@ -41,7 +41,7 @@ import {
 // priority are stand-ins.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -55,7 +55,7 @@ vi.mock("@nerve/propel/empty-state", () => ({
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["p-web"] }),
 }));
 vi.mock("@/components/issues/issue-detail/use-issue-operations", async (original) => ({
@@ -82,7 +82,7 @@ vi.mock("@/components/issues/issue-modal/components/parent-tag", () => ({ IssueP
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => <Properties />,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 
 /** The form's properties: the state it holds, and a priority the user may pick. */
 function Properties() {

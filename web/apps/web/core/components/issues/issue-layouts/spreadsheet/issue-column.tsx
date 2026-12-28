@@ -11,6 +11,7 @@ import { useDetailCommand } from "../../issue-detail/use-issue-operations";
 import { useRef } from "react";
 import { observer } from "mobx-react";
 // types
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // constants
 import { SPREADSHEET_COLUMNS } from "./spreadsheet-columns";
@@ -21,7 +22,7 @@ type Props = {
   displayProperties: IIssueDisplayProperties;
   issueDetail: Issue;
   disableUserActions: boolean;
-  property: keyof IIssueDisplayProperties;
+  property: SpreadsheetProperty;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
 };
 
@@ -32,15 +33,12 @@ export const IssueColumn = observer(function IssueColumn(props: Props) {
   // router
   const tableCellRef = useRef<HTMLTableCellElement | null>(null);
 
-  const Column = SPREADSHEET_COLUMNS[property];
-
-  if (!Column) return null;
+  const { Cell, waits } = SPREADSHEET_COLUMNS[property];
 
   const handleUpdateIssue = async (issue: Issue, data: IssueChange) => {
     if (!updateIssue) return;
     const sent = run(() => updateIssue(issue.project_id, issue.id, data));
-    // The label picker waits for its change, and keeps what was typed in it if that is refused; the others go on.
-    await (property === "labels" ? sent : sent.catch(() => undefined));
+    await (waits ? sent : sent.catch(() => undefined));
   };
 
   return (
@@ -50,7 +48,7 @@ export const IssueColumn = observer(function IssueColumn(props: Props) {
         className="h-11 min-w-36 border-r-[1px] border-subtle text-13 after:absolute after:bottom-[-1px] after:w-full after:border after:border-subtle"
         ref={tableCellRef}
       >
-        <Column
+        <Cell
           issue={issueDetail}
           onChange={handleUpdateIssue}
           disabled={disableUserActions}

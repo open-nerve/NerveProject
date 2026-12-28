@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import type { ISvgIcons } from "../type";
 
 export function CircleDotFullIcon({ className = "text-current", ...rest }: ISvgIcons) {

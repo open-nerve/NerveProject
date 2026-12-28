@@ -11,11 +11,10 @@ import { useTranslation } from "@nerve/i18n";
 import type { DateRange } from "@nerve/propel/calendar";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
+import { usePlanningChange } from "@/components/planning/use-planning-change";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
-// local imports
-import { useModuleChange } from "./use-module-change";
 
 type Props = {
   module: Module;
@@ -30,14 +29,14 @@ type Props = {
  * A module's days, calendar days (P6a spec 2.6, R13), in its sidebar, its row and its card, which the caller changes
  * there while editable. A range goes to nerve as a pair, once both its days are picked, or both cleared (in the sidebar,
  * isClearable); a day picked alone waits for the other (one day alone is the dialog's to set), and the days the module
- * has go nowhere. It is nerve's change to make (useModuleChange): while the pair is out, it shows and the picker is
+ * has go nowhere. It is nerve's change to make (usePlanningChange): while the pair is out, it shows and the picker is
  * busy; refused, the module's days show again.
  */
 export const ModuleDates = observer(function ModuleDates({ module, editable, ...props }: Props) {
   // hooks
   const { t } = useTranslation();
   const { update } = useModules();
-  const { busy, send } = useModuleChange();
+  const { busy, send } = usePlanningChange("modules");
   // states: the pair that is out
   const [out, setOut] = useState<DateRange>();
 

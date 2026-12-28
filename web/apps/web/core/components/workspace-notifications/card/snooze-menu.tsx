@@ -10,8 +10,8 @@ import type { Notification } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { getIconButtonStyling } from "@nerve/propel/icon-button";
 import { CustomMenu } from "@nerve/ui";
-// store
-import { isSnoozed } from "@/store/notification/filters";
+// lib
+import { isSnoozed } from "@/lib/notification/filters";
 // local imports
 import { SNOOZE_PRESETS, presetMoment } from "./snooze-time";
 

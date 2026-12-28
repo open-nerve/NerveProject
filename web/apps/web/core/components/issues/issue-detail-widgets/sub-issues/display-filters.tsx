@@ -13,12 +13,8 @@ import { PreferencesOutline } from "@makeplane/propel/icons";
 import type { IIssueDisplayFilterOptions, ILayoutDisplayFiltersOptions, IIssueDisplayProperties } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // components
-import {
-  FilterDisplayProperties,
-  FilterGroupBy,
-  FilterOrderBy,
-  FiltersDropdown,
-} from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { FilterDisplayProperties, FilterGroupBy, FilterOrderBy } from "@/components/issues/issue-layouts/filters";
 import { isDisplayFiltersApplied } from "@/components/issues/issue-layouts/utils";
 type TSubIssueDisplayFiltersProps = {
   displayProperties: IIssueDisplayProperties;

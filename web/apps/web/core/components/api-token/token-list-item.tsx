@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import { observer } from "mobx-react";
 import { CloseCircleOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -15,20 +16,21 @@ import { renderFormattedDate, renderFormattedTime } from "@nerve/utils";
 import { DeleteApiTokenModal } from "@/components/api-token/delete-token-modal";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { hasCome } from "@/lib/today";
 
 type Props = {
   token: ApiToken;
 };
 
 /** A token as lists show it: never the token itself, but when it was created and last used (M2 design 8.5). */
-export function ApiTokenListItem(props: Props) {
+export const ApiTokenListItem = observer(function ApiTokenListItem(props: Props) {
   const { token } = props;
   // states
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   // hooks
   const { isMobile } = usePlatformOS();
   const { t, language } = useTranslation();
-  const expired = token.expires_at !== null && new Date(token.expires_at).getTime() <= Date.now();
+  const expired = token.expires_at !== null && hasCome(token.expires_at);
   const at = (time: string) => ({ date: renderFormattedDate(time, language), time: renderFormattedTime(time) });
 
   return (
@@ -76,4 +78,4 @@ export function ApiTokenListItem(props: Props) {
       </div>
     </>
   );
-}
+});

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -22,7 +22,7 @@ import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "picks" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "picks" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

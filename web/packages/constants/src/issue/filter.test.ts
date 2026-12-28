@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE, ISSUE_STORE_TO_FILTERS_MAP } from "./filter";
 
 // The project page filters, groups and sub-groups its work items by their cycle and their modules (P7b spec 2.5, A8).
@@ -42,7 +42,7 @@ describe("the archived page's display options", () => {
 // P6b R12): filtering or grouping by the page's own cycle or module would name it everywhere, and nerve refuses it on
 // the page's preferences. Each is the project page's options without the page's own filter and grouping, every other
 // option the same (P7b spec 2.5, A8).
-describe.each([
+describe.each<{ page: string; type: TListPageType; filter: string; grouping: string; other: string }>([
   { page: "cycle_issues", type: EIssuesStoreType.CYCLE, filter: "cycle_id", grouping: "cycle", other: "module" },
   { page: "module_issues", type: EIssuesStoreType.MODULE, filter: "module_id", grouping: "module", other: "cycle" },
 ])("the $page page's display options", ({ page, type, filter, grouping, other }) => {

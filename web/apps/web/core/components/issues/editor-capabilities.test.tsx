@@ -10,7 +10,7 @@ import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { contentAssetTab } from "@/store/asset/fake-assets";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { json } from "@/lib/auth/fake-nerve";
 import { IssueDetailHost } from "./detail-host";
@@ -22,7 +22,7 @@ import type { IssueFormValues } from "./issue-modal/types";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "capabilities" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "capabilities" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -42,7 +42,7 @@ vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("./title-input", () => ({ IssueTitleInput: () => null }));
 vi.mock("@/components/core/description-versions", () => ({ DescriptionVersionsRoot: () => null }));
 // Not the shared stand-in: what is asked here is what each owner gives its editor, not what the editor does with it.
-vi.mock("@/components/editor/rich-text", () => ({
+vi.mock("@/components/editor/rich-text/editor", () => ({
   RichTextEditor: (props: ComponentProps<typeof RichTextEditor>) => {
     rendered = props;
     return <div data-editor />;

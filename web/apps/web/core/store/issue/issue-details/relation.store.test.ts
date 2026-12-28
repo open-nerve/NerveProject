@@ -9,7 +9,6 @@ import { loadProjects, projectOf } from "@/store/project/fake-projects";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const external = projectOf("B", "id-ws", { id: "B" });
 const row: IssueRelation = {
@@ -156,6 +155,21 @@ it("retrying a confirmed create never replays rows removed by a later authoritat
   await retry;
   expect(store().getRelationRows("source")).toEqual([]);
   expect(tab.nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+});
+it("takes nothing of a relation made while the other end's project was lost, even found again", async () => {
+  const sent = await requestedIssue(
+    tab.nerve,
+    () => store().createRelation("ws", "A", "source", "blocking", [row.issue.id]),
+    ["POST", "/api/v0/issues/source/relations"]
+  );
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, external]);
+  const at = tab.nerve.calls.length;
+  sent.call.answer(json(200, { data: [row] }));
+  await expect(sent.promise).rejects.toBeInstanceOf(SessionChangedError);
+  expect(store().getRelationRows("source")).toBeUndefined();
+  expect(tab.app.issue.issues.held(row.issue.id)).toBeUndefined();
+  expect(tab.nerve.calls).toHaveLength(at);
 });
 it("requires directory permission before accepting a cold target", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

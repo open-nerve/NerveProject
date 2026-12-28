@@ -5,7 +5,7 @@
 
 // nerve imports
 import type { IWorkItemFilterInstance, TWorkItemFilterCondition } from "@nerve/shared-state";
-import type { TWorkItemFilterProperty } from "@nerve/types";
+import { COLLECTION_OPERATOR, type TWorkItemFilterProperty } from "@nerve/types";
 import { toFilterArray } from "@nerve/utils";
 // hooks
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
@@ -14,11 +14,9 @@ import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-ite
 import type { RowChoice } from "./distribution-stats";
 import { createFilterUpdateHandler } from "./progress-stats/shared";
 
-/** The values of property the filters' condition `in` holds (findFirstConditionByPropertyAndOperator's, observed). */
+/** The values of property the filters' condition `in` holds. */
 const selectedOf = (filter: IWorkItemFilterInstance, property: TWorkItemFilterProperty) =>
-  toFilterArray(
-    filter.allConditions.find((condition) => condition.property === property && condition.operator === "in")?.value
-  ).map(String);
+  toFilterArray(filter.findCondition(property, COLLECTION_OPERATOR.IN)?.value).map(String);
 
 /**
  * What choosing a row of a planning page's progress does (ProgressTabs' choices; P5b spec 2.8, R8; P6b spec 2.7, R14):

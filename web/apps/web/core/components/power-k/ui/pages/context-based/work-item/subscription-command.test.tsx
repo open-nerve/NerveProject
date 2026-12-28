@@ -5,7 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { contextOf } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -27,10 +28,11 @@ const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 const auth = vi.hoisted(() => ({ state: { loginId: "subscription-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
+// The commands bring their pages' menus with them, whose stores no test here opens.
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
@@ -38,17 +40,7 @@ vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => t
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, root: Root;
 let commands: TPowerKCommandConfig[];
-const ctx: TPowerKContext = {
-  params: { workspaceSlug: "ws", workItem: "A-1", projectId: "A" },
-  activeCommand: null,
-  activeContext: "work-item",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-};
+const ctx = contextOf({ params: { workspaceSlug: "ws", workItem: "A-1", projectId: "A" }, activeContext: "work-item" });
 const Consumer = observer(function Consumer() {
   commands = usePowerKWorkItemContextBasedCommands();
   return null;

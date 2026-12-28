@@ -22,7 +22,7 @@ import {
   notificationTab,
   pageOf,
 } from "@/store/notification/fake-notifications";
-import type { NotificationFilters } from "@/store/notification/filters";
+import type { NotificationFilters } from "@/lib/notification/filters";
 import type { INotificationStore } from "@/store/notification/notification.store";
 
 // The changes of the caller's notifications (P4 spec 2.3, R6, R8, R9; re-93 m2, m4; v0 design 7.7), against a fake

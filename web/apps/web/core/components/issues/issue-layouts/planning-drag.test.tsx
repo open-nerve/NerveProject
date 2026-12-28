@@ -15,8 +15,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
-import { StoreContext } from "@/lib/store-context";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -27,6 +27,7 @@ import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
+import { FakeRows } from "./fake-row-capabilities";
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -36,7 +37,7 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return fixture.app;
@@ -166,11 +167,7 @@ const Host = observer(function Host({ layout, grouping, lanes: laneGrouping, pag
   const common = {
     groups: issues.groups!,
     orderBy: "sort_order" as const,
-    updateIssue: undefined,
-    quickActions: () => null,
-    displayProperties: {},
     collapsedGroups: { group_by: [], sub_group_by: [] },
-    canEditProperties: () => true,
     handleOnDrop: onDrop,
     showEmptyGroup: true,
     loadMoreIssues: () => {},
@@ -188,9 +185,11 @@ const show = (shown: Shown) =>
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          <MemoryRouter>
-            <Host {...shown} />
-          </MemoryRouter>
+          <FakeRows>
+            <MemoryRouter>
+              <Host {...shown} />
+            </MemoryRouter>
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )

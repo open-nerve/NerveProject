@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DraftCreate, DraftUpdate, DuplicateAsset, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -18,18 +18,19 @@ import { editor } from "../fake-body-images";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
+import type { IssueModalMode } from "./mode";
 import { draftFilesTab } from "./fake-draft-files";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "copies" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "copies" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
@@ -39,7 +40,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
       (m.tab as Tab).app.issue.projectIssues.createIssue("ws", project, body),
   }),
 }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
@@ -60,7 +61,7 @@ vi.mock("../workspace-draft/quick-action", () => ({
 }));
 vi.mock("./modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) =>
-    props.isOpen ? <CreateUpdateIssueModalBase {...props} withDraftIssueWrapper={false} /> : null,
+    props.isOpen ? <CreateUpdateIssueModalBase {...props} /> : null,
 }));
 vi.mock("@/components/dropdowns/project/dropdown", () => ({ ProjectDropdown: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
@@ -111,12 +112,13 @@ const text = () => document.body.textContent ?? "";
 async function copyIssue(html = body) {
   for (const id of [s1, s2]) tab.assets.set(id, contentAssetOf(id, tab.hosts.issue, "description"));
   await tab.render({
+    kind: "copy",
+    readsDescription: false,
     isOpen: true,
     data: { name: "Copy", project_id: tab.project.id, description_html: html },
     sourceIssueId: tab.issue.id,
     storeType: EIssuesStoreType.PROJECT,
     onClose: tab.close,
-    onSubmit: tab.confirmed,
   });
   await tab.waitFor(() => !!editor(), "copy editor");
 }
@@ -168,9 +170,7 @@ it("an ordinary copy with images makes one target draft, copies the images in or
   expectMapped((saves[0]!.body as DraftUpdate).payload!.description_html!, copies);
   expect(publishes().map((call) => call.path)).toEqual([`/api/v0/drafts/${target}/publish`]);
   expect(tab.calls("POST", /\/projects\/[^/]+\/issues$/)).toEqual([]);
-  expect(tab.confirmed).toHaveBeenCalledWith(
-    expect.objectContaining({ id: tab.issues[0]!.id, sequence_id: expect.any(Number) })
-  );
+  expect(tab.app.issue.issues.getIssueById(tab.issues[0]!.id)).toMatchObject({ sequence_id: expect.any(Number) });
   await tab.waitFor(() => tab.close.mock.calls.length === 1, "closed after the Issue");
 });
 
@@ -196,6 +196,8 @@ it("an ordinary copy with images carries the cycle and modules its form starts w
       <StoreContext.Provider value={tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
           <CreateUpdateIssueModalBase
+            kind="copy"
+            readsDescription={false}
             isOpen
             data={{
               name: "Copy",
@@ -206,10 +208,7 @@ it("an ordinary copy with images carries the cycle and modules its form starts w
             }}
             sourceIssueId={tab.issue.id}
             storeType={EIssuesStoreType.PROJECT}
-            fetchIssueDetails={false}
-            withDraftIssueWrapper={false}
             onClose={tab.close}
-            onSubmit={tab.confirmed}
           />
         </SWRConfig>
       </StoreContext.Provider>
@@ -400,14 +399,15 @@ it.each([
   "with Create more on, $form shows and sends, each time after the first, the description it was opened with",
   async ({ draft, html, next }) => {
     const payload = { name: "Again", description_html: html };
-    await tab.render({
-      isOpen: true,
-      data: { ...payload, project_id: tab.project.id },
-      onClose: tab.close,
-      ...(draft
-        ? { isDraft: true, draftSeed: html ? payload : undefined }
-        : { sourceIssueId: html ? tab.issue.id : undefined, storeType: EIssuesStoreType.PROJECT }),
-    });
+    const page = { data: { ...payload, project_id: tab.project.id }, storeType: EIssuesStoreType.PROJECT };
+    const mode: IssueModalMode = draft
+      ? html
+        ? { kind: "draft-copy", seed: payload, projectId: tab.project.id }
+        : { kind: "draft-create" }
+      : html
+        ? { kind: "copy", sourceIssueId: tab.issue.id, readsDescription: false, ...page }
+        : { kind: "create", ...page };
+    await tab.render({ ...mode, isOpen: true, onClose: tab.close });
     await tab.waitFor(() => !!editor(), "the form");
     await createMore();
     const sent = () =>

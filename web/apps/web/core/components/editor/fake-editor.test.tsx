@@ -13,8 +13,8 @@ import * as realLite from "./lite-text/editor-implementation";
 import * as realRich from "./rich-text/editor-implementation";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/editor", () => ({
-  useEditorMention: () => ({ fetchMentions: async () => ({ sections: [] }), mentionScope: "scope" }),
+vi.mock("@/components/editor/use-editor-mention", () => ({
+  useEditorMention: () => ({ openMentions: () => async () => [], mentionScope: "scope" }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // one function for every render, as the hook gives: a new one builds the editor's ref again
@@ -136,6 +136,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
       field().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
     });
   const undo = () => press({ key: "z", keyCode: 90, ctrlKey: true });
+  const redo = () => press({ key: "z", keyCode: 90, ctrlKey: true, shiftKey: true });
 
   it("is built after the first commit, from the initial value, and only then has a ref", async () => {
     await render();
@@ -265,14 +266,13 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await type(" more");
     await undo();
     expect(shown()).toBe("One");
-    await press({ key: "z", keyCode: 90, ctrlKey: true, shiftKey: true });
+    await redo();
     expect(shown()).toBe("One more");
     expect(told).toEqual(["One more", "One", "One more"].map((text) => `change ${renders}: ${text}`));
     await act(async () => ref.current!.setEditorValue(body("Set")));
     await undo();
-    await act(async () => ref.current!.undo());
     expect(shown()).toBe("Set");
-    await act(async () => ref.current!.redo());
+    await redo();
     expect(shown()).toBe("Set");
     expect(told).toHaveLength(3);
   });
@@ -281,9 +281,8 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await type(" more");
     await act(async () => ref.current!.clearEditor());
     await undo();
-    await act(async () => ref.current!.undo());
     expect(shown()).toBe("");
-    await act(async () => ref.current!.redo());
+    await redo();
     expect(shown()).toBe("");
     expect(told).toEqual([`change ${renders}: One more`]);
   });

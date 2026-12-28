@@ -6,7 +6,7 @@
 
 import type { IssueComment, IssueCommentUpdate } from "@nerve/api-client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react";
 import { useForm } from "react-hook-form";
 import type { EditorRefApi } from "@nerve/editor";
@@ -16,20 +16,18 @@ import type { TCommentsOperations } from "@nerve/types";
 import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
-import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
+import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
+import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "../use-comment-field-error";
 import { useAwaitedFiles, useCommentInput } from "../use-comment-input";
+import { useCommentSubmit } from "../use-comment-submit";
 import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "../../issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 
@@ -52,11 +50,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
-  const sending = useRef(false);
-  const [isSubmitting, setSubmitting] = useState(false);
-  const [imageFailure, setImageFailure] = useState(false);
-  const capture = useDetailScope(workspaceSlug, projectId, `${comment.issue_id}:${comment.id}:${isEditing}`);
-  const refusal = useFormRefusal(["comment_html"]);
+  const capture = usePermissionScope(workspaceSlug, projectId, `${comment.issue_id}:${comment.id}:${isEditing}`);
   const errorId = useId();
   const { t } = useTranslation();
   // form info
@@ -74,6 +68,14 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
+  const { isSubmitting, imageFailure, isOpen, submit } = useCommentSubmit({
+    capture,
+    input,
+    view,
+    images,
+    editorRef,
+    clear: () => clearErrors("comment_html"),
+  });
   const commentHTML = watch("comment_html");
   const { html } = input.value;
   useLayoutEffect(() => {
@@ -97,48 +99,17 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     });
     setIsEditing(false);
   };
-  const onEnter = async (formData: IssueCommentUpdate) => {
-    const current = capture();
-    if (!current() || sending.current || input.value.unknown || !view?.canWrite("description")) return;
+  const onEnter = async ({ comment_html }: IssueCommentUpdate) => {
+    if (!isOpen() || !view?.canWrite("description")) return;
     // Nothing of the user's to send: a write would only put back the comment as this form last read it.
     if (!input.edited()) {
       input.end(comment.comment_html);
       return finish();
     }
-    if (input.conflict || isCommentEmpty(formData.comment_html) || !editorRef.current?.isEditorReadyToDiscard()) return;
-    sending.current = true;
-    setSubmitting(true);
-    setImageFailure(false);
-    clearErrors("comment_html");
-    let verified = false;
-    try {
-      await verifyEditorImages(images, formData.comment_html);
-      verified = current() && view.current && view.canWrite("description");
-    } catch (error) {
-      if (current() && !(error instanceof SessionChangedError)) setImageFailure(true);
-    }
-    if (!verified) {
-      sending.current = false;
-      if (current()) setSubmitting(false);
-      return;
-    }
-    await followInSession(
-      () =>
-        input.send((confirm) =>
-          activityOperations.updateComment(comment.id, formData, (answer) => {
-            confirm(answer.comment_html);
-            if (current() && view.current) finish();
-          })
-        ),
-      {
-        failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError))
-            refusal(error, (field, message) => setError(field, { type: "server", message }));
-        },
-      }
+    if (input.conflict) return;
+    await submit(comment_html, (made) =>
+      activityOperations.updateComment(comment.id, { comment_html }, (answer) => made(answer.comment_html, finish))
     );
-    sending.current = false;
-    if (current()) setSubmitting(false);
   };
 
   return (

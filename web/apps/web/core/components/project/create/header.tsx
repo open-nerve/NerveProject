@@ -13,8 +13,9 @@ import { CloseOutline } from "@makeplane/propel/icons";
 import { Button } from "@nerve/propel/button";
 // components
 import { CoverImage } from "@/components/common/cover-image";
-import { logoPropsOf } from "@/components/project/logo-props";
-import type { ProjectCreationForm } from "@/components/projects/create/use-create-project";
+// local imports
+import { logoPropsOf } from "../logo-props";
+import type { ProjectCreationForm } from "./use-create-project";
 
 type Props = {
   handleClose: () => void;
@@ -71,7 +72,6 @@ function ProjectCreateHeader(props: Props) {
               iconType="material"
               isOpen={isOpen}
               handleToggle={(val: boolean) => setIsOpen(val)}
-              className="flex items-center justify-center"
               buttonClassName="flex items-center justify-center"
               label={
                 <span className="grid h-11 w-11 place-items-center rounded-md border border-subtle bg-layer-2">

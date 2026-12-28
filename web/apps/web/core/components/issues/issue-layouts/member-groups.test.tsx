@@ -16,8 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
-import { StoreContext } from "@/lib/store-context";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadLabels, loadStates } from "@/store/fake-project-lists";
@@ -28,6 +28,8 @@ import { labelOf, loadProjectMembers, projectMemberOf, stateOf } from "@/store/p
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
+import { FakeRows } from "./fake-row-capabilities";
+import { getIssueBlockId } from "./utils";
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -36,7 +38,7 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return fixture.app;
@@ -151,11 +153,7 @@ const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = fals
   const common = {
     groups: issues.groups!,
     orderBy: "sort_order" as const,
-    updateIssue: undefined,
-    quickActions: () => null,
-    displayProperties: {},
     collapsedGroups: { group_by: [], sub_group_by: [] },
-    canEditProperties: () => true,
     handleOnDrop: onDrop,
     showEmptyGroup: !hidesEmpty,
     loadMoreIssues: () => {},
@@ -173,9 +171,11 @@ const show = (shown: Shown) =>
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          <MemoryRouter>
-            <Host {...shown} />
-          </MemoryRouter>
+          <FakeRows>
+            <MemoryRouter>
+              <Host {...shown} />
+            </MemoryRouter>
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )
@@ -201,7 +201,7 @@ function target(...[column, lane]: At) {
 const rows = () =>
   groups().map(({ drop, data }) => [
     [data.groupId, data.subGroupId].filter(Boolean).join(" "),
-    [...drop.element.querySelectorAll('[id^="issue-"]')].map((row) => row.id.slice("issue-".length)),
+    [...drop.element.querySelectorAll<HTMLElement>("[data-issue-id]")].map((row) => row.dataset.issueId),
   ]);
 /** The names on the groups' headers, a list's and a board's alike. */
 const names = () =>
@@ -313,6 +313,46 @@ it("sends no drop into a board's lane of a person who is no member, and says so"
   await drag("x", ["none", "u-Ann"], ["none", "u-Leo"]);
   expect(tab.nerve.calls).toEqual([]);
   expect(toasts).toEqual(refused);
+});
+
+it.each([
+  { layout: "list", lane: undefined, shown: 4 },
+  { layout: "board", lane: undefined, shown: 2 },
+  { layout: "lanes", lane: "none", shown: 2 },
+] as const)("gives a work item a place of its own in each of its groups in the $layout", async (one) => {
+  const { layout, lane, shown } = one;
+  const both = { assignee_ids: ["u-Ann", "u-Gil"] };
+  const [x, y] = [
+    listIssue("x", 1000, { ...both, sub_issues_count: 1 }),
+    listIssue("y", 2000, { ...both, parent_id: "x" }),
+  ];
+  await (lane
+    ? list(
+        { group_by: "assignee_id", sub_group_by: "priority" },
+        {
+          total: 2,
+          groups: [columnOf("u-Ann", [group(lane, [x, y])]), columnOf("u-Gil", [group(lane, [x, y])])],
+          subgroup_totals: [{ key: lane, total: 2 }],
+        }
+      )
+    : list({ group_by: "assignee_id" }, { total: 2, groups: [group("u-Ann", [x, y]), group("u-Gil", [x, y])] }));
+  await show({ layout, grouping: "assignees", ...(lane && { lanes: "priority" }) });
+  // open in both groups, the list has y under x too
+  tab.nerve.respond = (call) => call.answer(json(200, { data: [y] }));
+  await act(async () => {
+    host
+      .querySelectorAll<HTMLElement>('button[aria-label="common.sub_work_items"]')
+      .forEach((button) => button.click());
+    await vi.advanceTimersByTimeAsync(10);
+  });
+  expect(host.querySelectorAll('[data-issue-id="y"]')).toHaveLength(shown);
+  const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+  expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([]);
+  for (const key of ["u-Ann", "u-Gil"]) {
+    const place = document.getElementById(getIssueBlockId("y", key, lane));
+    expect(target(key, lane).element.contains(place), `y's place in ${key}`).toBe(true);
+    expect(place!.parentElement!.closest('[id^="issue_"]'), "under no other work item").toBeNull();
+  }
 });
 
 // It is theirs already: the drag takes it from the member alone, and nerve checks only who is assigned anew.

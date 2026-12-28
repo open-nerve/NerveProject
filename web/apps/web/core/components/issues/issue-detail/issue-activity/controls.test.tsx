@@ -7,7 +7,6 @@ import { E_SORT_ORDER } from "@nerve/constants";
 import { IssueActivity } from "./root";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/components/issues/issue-detail/issue-activity", () => import("./activity-filter"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => ({ id: "p" }) }) }));
 vi.mock("./helper", () => ({ useWorkItemCommentOperations: () => ({}) }));
 vi.mock("@/components/comments/comment-create", () => ({ CommentCreate: () => null }));

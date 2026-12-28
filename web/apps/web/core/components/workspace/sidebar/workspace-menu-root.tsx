@@ -10,6 +10,7 @@ import { Link } from "react-router";
 // icons
 import { ChevronDownOutline, LogOutOutline, PlusCircleOutline } from "@makeplane/propel/icons";
 // ui
+// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with links inside them
 import { Menu, Transition } from "@headlessui/react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -22,7 +23,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser, useUserProfile } from "@/hooks/store/user";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 // components
 import { LeaveWorkspaceModal } from "../leave-workspace-modal";
 import { WorkspaceLogo } from "../logo";

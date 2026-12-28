@@ -9,11 +9,12 @@ import { issueOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { List } from "./default";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueBlockRoot } from "./block-root";
 import type { ListGroup } from "./list-group";
+import { FakeRows } from "../fake-row-capabilities";
 
 const ui = vi.hoisted(() => ({
   login: "one",
@@ -24,7 +25,7 @@ const ui = vi.hoisted(() => ({
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: ui.login }) }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
@@ -67,10 +68,6 @@ vi.mock("./list-group", () => ({
           <IssueBlockRoot
             key={id}
             issueId={id}
-            updateIssue={undefined}
-            quickActions={() => <></>}
-            canEditProperties={() => false}
-            displayProperties={props.displayProperties}
             nestingLevel={0}
             containerRef={props.containerRef}
             groupId={props.group.id}
@@ -142,23 +139,21 @@ const Harness = observer(function Harness({
   view?: string;
 }) {
   return (
-    <List
-      groups={groups(first, second)}
-      group_by={null}
-      orderBy={undefined}
-      updateIssue={undefined}
-      quickActions={() => <></>}
-      displayProperties={{ key: showKey }}
-      enableIssueQuickAdd={false}
-      showEmptyGroup
-      canEditProperties={() => false}
-      quickAddCallback={undefined}
-      loadMoreIssues={() => {}}
-      handleOnDrop={async () => {}}
-      handleCollapsedGroups={() => {}}
-      collapsedGroups={{ group_by: [], sub_group_by: [] }}
-      viewId={view}
-    />
+    <FakeRows displayProperties={{ key: showKey }} canEditProperties={() => false}>
+      <List
+        groups={groups(first, second)}
+        group_by={null}
+        orderBy={undefined}
+        enableIssueQuickAdd={false}
+        showEmptyGroup
+        quickAddCallback={undefined}
+        loadMoreIssues={() => {}}
+        handleOnDrop={async () => {}}
+        handleCollapsedGroups={() => {}}
+        collapsedGroups={{ group_by: [], sub_group_by: [] }}
+        viewId={view}
+      />
+    </FakeRows>
   );
 });
 const render = async (first: string[], second: string[] = [], showKey = true, view = "assigned") =>

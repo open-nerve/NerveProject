@@ -46,7 +46,7 @@ import {
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -71,7 +71,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 
 /** The project's cycle that has ended; its modules Edge, and Gone, archived. */
@@ -196,7 +196,7 @@ const discard = () =>
  * for the project's two lists too, which the tests answer).
  */
 async function copied() {
-  await until(() => !!document.querySelector('[id^="issue-first"]'), "the row");
+  await until(() => !!document.querySelector('[data-issue-id^="first"]'), "the row");
   await choose("common.actions.make_a_copy");
   await until(() => !!form()?.querySelector('textarea[aria-label="description"]'), "the form");
 }
@@ -216,7 +216,12 @@ it("holds a copy's cycle and modules, its fields loading, until the project's tw
   expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Edge");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", module_ids: [M1, EDGE] });
+  expect(creates()[0]!.body).toMatchObject({
+    name: "common.copy_name",
+    // the work item's as nerve reads it: a row has none
+    description_html: issueDetailOf("first").description_html,
+    module_ids: [M1, EDGE],
+  });
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
@@ -236,7 +241,7 @@ it.each([
         toggleDeleteIssueModal={() => {}}
         toggleArchiveIssueModal={() => {}}
         toggleEditIssueModal={() => {}}
-        handleRestoreIssue={async () => {}}
+        issueOperations={{ restore: async () => {} }}
         isSubmitting="saved"
       />
     ),

@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { ModuleCreate, ModuleUpdate } from "@nerve/api-client";
@@ -13,9 +12,8 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
-// lib
-import { useFormRefusal } from "@/lib/form-refusal";
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChange } from "@/hooks/use-followed-change";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 // local imports
 import { ModuleForm, type ModuleFormField, type ModuleFormValues, type ModuleUnderField } from "./form";
 
@@ -80,7 +78,7 @@ type Props = {
  * the module or the change, and says so; refused, it stays with what it holds, nerve's reason under the field it names
  * (422) or in a toast (a name another module has, modules turned off, an archived module or project, a role that may
  * not, nerve busy; errorMessageKey). While what it sent is out, nothing closes it (Escape, the backdrop, Cancel). Its
- * follow-ups are those of the session and the page it was sent from (followInSession): once the dialog has gone with
+ * follow-ups are those of the session and the page it was sent from (useFollowedChange): once the dialog has gone with
  * its page (its host's, ModuleActionsHost or ProjectLevelModals), nerve's late answer reaches the store alone. Closed,
  * the dialog gives the focus back to what opened it.
  */
@@ -91,32 +89,19 @@ export const CreateUpdateModuleModal = observer(function CreateUpdateModuleModal
   // store hooks
   const { getModuleById, create, update } = useModules();
   const showRefusal = useFormRefusal(FIELDS);
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
   // derived values
   const editing = moduleId !== undefined;
   const module = editing ? getModuleById(moduleId) : undefined;
 
   const submit = async (values: ModuleFormValues, initial: ModuleFormValues, underField: ModuleUnderField) => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(
+    await send(
       () =>
         moduleId === undefined
           ? create(values.project_id, creation(values))
           : update(moduleId, changes(initial, values)),
       {
         done: () => {
-          if (!mounted.current) return;
           setToast({
             type: TOAST_TYPE.SUCCESS,
             title: editing
@@ -128,13 +113,9 @@ export const CreateUpdateModuleModal = observer(function CreateUpdateModuleModal
           });
           handleClose();
         },
-        failed: (error) => {
-          if (mounted.current) showRefusal(error, underField);
-        },
+        failed: (error) => showRefusal(error, underField),
       }
     );
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

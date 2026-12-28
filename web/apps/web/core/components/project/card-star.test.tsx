@@ -32,9 +32,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({
 }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => caller.favorites }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("./delete-project-modal", () => ({ DeleteProjectModal: () => null }));
-vi.mock("./join-project-modal", () => ({ JoinProjectModal: () => null }));
-vi.mock("./archive-restore-modal", () => ({ ArchiveRestoreProjectModal: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -66,7 +63,7 @@ async function cardOf(
   const card = renderToStaticMarkup(
     <MemoryRouter initialEntries={[`/${acme.slug}/projects`]}>
       <Routes>
-        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} />} />
+        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} openDialog={() => {}} />} />
       </Routes>
     </MemoryRouter>
   );
@@ -110,7 +107,7 @@ describe("a project's card", () => {
     const { card, name } = await cardOf(its.member.workspaceRole, its.member.projectRole);
     const actions = /<div data-prevent-progress="[^"]*" class="[^"]*">([\s\S]*?)<\/div>/.exec(card)?.[1] ?? "";
     const names = [...actions.matchAll(/<button [^>]*aria-label="([^"]*)"/g)].map(([, label]) => label);
-    expect(names).toEqual(["copy_link", `favorite_star.add ${name}`]);
+    expect(names).toEqual(["common.actions.copy_link", `favorite_star.add ${name}`]);
     const title = /<div class="([^"]*)"><div class="flex flex-grow items-center gap-2\.5 truncate">/.exec(card)?.[1];
     expect(title?.split(" ")).toContain("pr-[84px]");
   });

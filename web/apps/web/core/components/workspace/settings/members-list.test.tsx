@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeNerve, answered, json, problem } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { invitationOf, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -15,7 +15,7 @@ import { WorkspaceMembersList } from "./members-list";
 // the one before then (acme), whose members and invitations are none of this list's. The list, the router and the
 // stores are real, over a fake nerve.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 const held = vi.hoisted(() => ({ session: { status: "signed-in", loginId: "" } }));

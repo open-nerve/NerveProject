@@ -10,13 +10,10 @@ import type { Editor } from "@tiptap/core";
 import { convertHTMLToMarkdown } from "@nerve/utils";
 // components
 import { getEditorMenuItems } from "@/components/menus";
-// constants
-import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
 import type { EditorRefApi, IEditorProps, TEditorCommands } from "@/types";
 // local imports
 import { replaceDocument } from "./replace-document";
-import { scrollToNodeViaDOMCoordinates } from "./scroll-to-node";
 import { writeHTML } from "./write-html";
 
 type TArgs = Pick<IEditorProps, "getEditorMetaData"> & {
@@ -30,38 +27,6 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
     blur: () => editor?.commands.blur(),
     clearEditor: (emitUpdate = false) => {
       if (editor) replaceDocument(editor, "<p></p>", emitUpdate);
-    },
-    createSelectionAtCursorPosition: () => {
-      if (!editor) return;
-      const { empty } = editor.state.selection;
-
-      if (empty) {
-        // Get the text content and position info
-        const { $from } = editor.state.selection;
-        const textContent = $from.parent.textContent;
-        const posInNode = $from.parentOffset;
-
-        // Find word boundaries
-        let start = posInNode;
-        let end = posInNode;
-
-        // Move start position backwards until we hit a word boundary
-        while (start > 0 && /\w/.test(textContent[start - 1])) {
-          start--;
-        }
-
-        // Move end position forwards until we hit a word boundary
-        while (end < textContent.length && /\w/.test(textContent[end])) {
-          end++;
-        }
-
-        // If we found a word, select it using editor commands
-        if (start !== end) {
-          const from = $from.start() + start;
-          const to = $from.start() + end;
-          editor.commands.setTextSelection({ from, to });
-        }
-      }
     },
     getMarkDown: () => {
       if (!editor) return "";
@@ -92,13 +57,6 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       getEditorMenuItem(itemKey)?.command(props);
     },
     focus: (focusOptions) => editor?.commands.focus(focusOptions),
-    getCoordsFromPos: (pos) => editor?.view.coordsAtPos(pos ?? editor.state.selection.from),
-    getCurrentCursorPosition: () => editor?.state.selection.from,
-    getAttributesWithExtendedMark: (mark, attribute) => {
-      if (!editor) return;
-      editor.commands.extendMarkRange(mark);
-      return editor.getAttributes(attribute);
-    },
     isEditorReadyToDiscard: () => !!editor && imageDocumentReady(editor),
     isMenuItemActive: (props) => {
       const { itemKey } = props;
@@ -122,26 +80,5 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
         editor?.off("transaction", callback);
       };
     },
-    redo: () => editor?.commands.redo(),
-    scrollToNodeViaDOMCoordinates({ pos, behavior = "smooth" }) {
-      const resolvedPos = pos ?? editor?.state.selection.from;
-      if (!editor || !resolvedPos) return;
-      scrollToNodeViaDOMCoordinates(editor, resolvedPos, behavior);
-    },
-    setFocusAtPosition: (position) => {
-      if (!editor || editor.isDestroyed) return;
-      try {
-        const docSize = editor.state.doc.content.size;
-        const safePosition = Math.max(0, Math.min(position, docSize));
-        editor
-          .chain()
-          .insertContentAt(safePosition, [{ type: CORE_EXTENSIONS.PARAGRAPH }])
-          .focus()
-          .run();
-      } catch (error) {
-        console.error("An error occurred while setting focus at position:", error);
-      }
-    },
-    undo: () => editor?.commands.undo(),
   };
 };

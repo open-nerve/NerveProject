@@ -19,7 +19,7 @@ import { HomeBody } from "./home-body";
 // again once the new workspace's projects are read, reading the new workspace's visits twice. The session's stores
 // are real over a fake nerve, SWR real (fake-recents-page.tsx).
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

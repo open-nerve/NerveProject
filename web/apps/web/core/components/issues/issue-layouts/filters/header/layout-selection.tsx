@@ -8,7 +8,7 @@
 import { ISSUE_LAYOUTS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import type { EIssueLayoutTypes } from "@nerve/types";
+import type { EIssueLayoutTypes, TIssueLayout } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // components
 import { IssueLayoutIcon } from "@/components/issues/issue-layouts/layout-icon";
@@ -18,7 +18,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 type Props = {
   layouts: EIssueLayoutTypes[];
   onChange: (layout: EIssueLayoutTypes) => void;
-  selectedLayout: EIssueLayoutTypes | undefined;
+  selectedLayout: TIssueLayout | undefined;
   /** Stops the layouts (a view's page's draft being saved, P6a spec 2.7, R29); off unless given. */
   disabled?: boolean;
 };

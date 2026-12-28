@@ -21,7 +21,7 @@ import { PeekOverviewProperties } from "./peek-overview/properties";
 import { RelationIssueProperty } from "./relations/properties";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "q34" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "q34" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({
@@ -53,7 +53,10 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
 vi.mock("./issue-layouts/properties/labels", () => ({ IssuePropertyLabels: () => null }));
-vi.mock("./issue-layouts/properties/row-planning-properties", () => ({ IssueRowPlanningProperties: () => null }));
+vi.mock("./issue-layouts/properties/row-planning-properties", () => ({
+  RowModules: () => null,
+  RowCycle: () => null,
+}));
 vi.mock("@/components/intake/content/duplicate-of", () => ({ IntakeDuplicateOf: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

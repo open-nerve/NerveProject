@@ -7,10 +7,8 @@
 import React from "react";
 import { observer } from "mobx-react";
 // components
-import {
-  ExistingIssuesListModal,
-  type SelectionSubmitResult,
-} from "@/components/core/modals/existing-issues-list-modal";
+import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
+import type { Outcomes } from "@/lib/settle-each";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 // local imports
@@ -30,7 +28,9 @@ type Props = {
 export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
   // store hooks
-  const { createRelation } = useIssueDetail();
+  const {
+    relation: { createRelation },
+  } = useIssueDetail();
   const {
     relationKey,
     subIssueDialog,
@@ -49,7 +49,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
   const handleLinkOperations = useLinkOperations(workspaceSlug, projectId, issueId);
 
   // handlers
-  const addSubIssues = async (parentIssueId: string, ids: readonly string[]): Promise<SelectionSubmitResult> => {
+  const addSubIssues = async (parentIssueId: string, ids: readonly string[]): Promise<Outcomes> => {
     await subIssueOperations.addSubIssue(workspaceSlug, projectId, parentIssueId, [...ids]);
     openWidget("sub-work-items");
     return { confirmedIds: ids, failures: [] };
@@ -65,7 +65,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     toggleRelationModal(null, null);
   };
 
-  const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<SelectionSubmitResult> => {
+  const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<Outcomes> => {
     if (!relationKey) throw new SessionChangedError();
     await createRelation(workspaceSlug, projectId, issueId, relationKey, [...ids]);
     openWidget("relations");
@@ -85,11 +85,12 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
 
       {subIssueDialog?.kind === "create" && (
         <CreateUpdateIssueModal
+          kind="create"
           isOpen
           data={{ parent_id: subIssueDialog.parentIssueId, project_id: projectId }}
           onClose={closeSubIssueDialog}
-          onSubmit={async () => openWidget("sub-work-items")}
-          isProjectSelectionDisabled
+          onCreated={async () => openWidget("sub-work-items")}
+          isProjectFixed
         />
       )}
 

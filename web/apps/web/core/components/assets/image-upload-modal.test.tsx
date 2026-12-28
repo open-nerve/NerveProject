@@ -3,7 +3,7 @@
 import { act, StrictMode, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Asset } from "@nerve/api-client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { until } from "@/lib/auth/fake-time";
 import type { RootStore } from "@/store/root.store";
 import { avatarTarget } from "@/store/asset/fake-assets";
@@ -11,7 +11,7 @@ import { ImageUploadModal } from "./image-upload-modal";
 import { pickerTab, waitForPickerDOM } from "./fake-image-picker";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

@@ -4,47 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, Draft, IssueDraftPayload } from "@nerve/api-client";
-
-import type { IssueFormData } from "./types";
-import React from "react";
 import { observer } from "mobx-react";
-// nerve imports
-import type { EIssuesStoreType } from "@nerve/types";
 // local imports
 import { CreateUpdateIssueModalBase } from "./base";
+import type { IssueModalMode } from "./mode";
 import { IssueModalProvider } from "./provider";
 
-interface CommonIssuesModalProps {
-  data?: IssueFormData;
-  sourceIssueId?: string;
-  isOpen: boolean;
-  onClose: () => void;
-  beforeFormSubmit?: () => Promise<void>;
-  withDraftIssueWrapper?: boolean;
-  storeType?: EIssuesStoreType;
-  fetchIssueDetails?: boolean;
-  moveToIssue?: boolean;
-  modalTitle?: string;
-  primaryButtonText?: {
-    default: string;
-    loading: string;
-  };
-  isProjectSelectionDisabled?: boolean;
-  allowedProjectIds?: string[];
-  showActionItemsOnUpdate?: boolean;
-}
+export type IssuesModalProps = { isOpen: boolean; onClose: () => void } & IssueModalMode;
 
-export type IssuesModalProps = CommonIssuesModalProps &
-  (
-    | { isDraft: true; draft?: Draft; draftSeed?: IssueDraftPayload; onSubmit?: (res: Draft) => Promise<void> }
-    | { isDraft?: false; onSubmit?: (res: Issue) => Promise<void> }
-  );
-
+/** The modal of a work item or a draft, opened for one of the uses that IssueModalMode names. */
 export const CreateUpdateIssueModal = observer(function CreateUpdateIssueModal(props: IssuesModalProps) {
   if (!props.isOpen) return null;
   return (
-    <IssueModalProvider allowedProjectIds={props.allowedProjectIds}>
+    <IssueModalProvider allowedProjectIds={props.kind === "create" ? props.allowedProjectIds : undefined}>
       <CreateUpdateIssueModalBase {...props} />
     </IssueModalProvider>
   );

@@ -8,7 +8,6 @@ import { deletedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "./fake-assets";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -61,6 +60,18 @@ it("keeps server UUID order across 51 files, coalesces one cursor and never call
   expect(tab.resource.nextCursor).toBeNull();
   await tab.resource.more();
   expect(tab.nerve.to(tab.path)).toHaveLength(2);
+});
+it("a read takes the place of the one out, which ends neither its waiting nor its files", async () => {
+  const tab = await fixture();
+  const first = track(tab.resource.load());
+  await until(() => tab.nerve.to(tab.path).length === 1, "the first read");
+  const second = track(tab.resource.load());
+  await until(() => first.settled && tab.nerve.to(tab.path).length === 2, "the second read");
+  expect([first.error, tab.resource.error, tab.resource.loading]).toEqual([undefined, undefined, true]);
+  tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("b")], next_cursor: null }));
+  await until(() => second.settled, "the second answer");
+  expect(tab.resource.rows).toEqual([attachmentOf("b")]);
+  expect(tab.resource.loading).toBe(false);
 });
 it("a deletion is a change that nerve has yet to answer until it has, whatever is read after that", async () => {
   const tab = await fixture("issue");
@@ -230,7 +241,7 @@ it("an upload confirmed as another work item is deleted still reads the activity
   const core = `/api/v0/issues/${tab.issue.id}`;
   await answered(
     tab.nerve,
-    () => tab.app.issue.issueDetail.fetchActivities("ws", "A", tab.issue.id),
+    () => tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id),
     ["GET", `${core}/activities`],
     { data: [], next_cursor: null },
     "activity"

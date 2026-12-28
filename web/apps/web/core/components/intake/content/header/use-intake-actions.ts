@@ -7,12 +7,11 @@ import { useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { IntakeTriage } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
@@ -23,8 +22,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { problemCode } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-// store
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 // local imports
 import { intakeAddress } from "../../address";
 import type { IntakeSelectionPort } from "../selection-port";
@@ -59,12 +57,12 @@ export function useIntakeActions(
   const copyLink = useCopyLink();
   const refusalToast = useRefusalToast();
   const refusedChange = useRefusedChange();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const {
     rootIssueStore: root,
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { canDeleteIssue, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can, canDeleteIssue } = useUserPermissions();
   const { getProjectById } = useProject();
   const focus = useDetailFocus(selection.region);
   const [modal, setModal] = useState<OpenModal>();
@@ -78,7 +76,7 @@ export function useIntakeActions(
   const project = getProjectById(projectId);
   const may = {
     // nerve's intake.triage: the project's admin, a workspace admin who is its member too
-    triage: getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === EUserPermissions.ADMIN,
+    triage: can("intake.triage", workspaceSlug, projectId),
     // its intake.delete, decided as issue.delete
     delete: !!detail && canDeleteIssue(workspaceSlug, detail),
   };

@@ -8,8 +8,8 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { State, StateGroup } from "@nerve/api-client";
-// components
-import { GroupItem } from "@/components/project-states";
+// local imports
+import { GroupItem } from "./group-item";
 
 type TGroupList = {
   projectId: string;

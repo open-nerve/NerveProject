@@ -14,7 +14,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "comments" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "comments" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

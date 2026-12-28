@@ -19,7 +19,7 @@ import { ModuleListItem } from "./module-list-item";
 
 // The changes of a module in its row and its card (P6a spec 2.6, R5, R11, R13): its status and its days, which the
 // caller changes there while he writes the project's modules (canWriteModules) and the module is not archived. Each
-// change is nerve's to make, as in the module's sidebar (useModuleChange): the control is busy while it is out, says so
+// change is nerve's to make, as in the module's sidebar (usePlanningChange): the control is busy while it is out, says so
 // once nerve has made it and shows nerve's value; refused, it says why and shows nerve's value still; the days go as a
 // pair, picked in the calendar: a row and a card do not clear them, the sidebar and the dialog do. The caller's role is
 // the permission store's own, over acme and its project web (fake-permissions.ts); the modules a stand-in store's; the

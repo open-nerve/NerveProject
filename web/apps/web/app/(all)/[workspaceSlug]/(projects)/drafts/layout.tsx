@@ -7,7 +7,7 @@
 // components
 import { Outlet } from "react-router";
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 // local imports
 import { WorkspaceDraftHeader } from "./header";
 
@@ -15,9 +15,9 @@ export default function WorkspaceDraftLayout() {
   return (
     <>
       <AppHeader header={<WorkspaceDraftHeader />} />
-      <ContentWrapper>
+      <PageScrollArea>
         <Outlet />
-      </ContentWrapper>
+      </PageScrollArea>
     </>
   );
 }

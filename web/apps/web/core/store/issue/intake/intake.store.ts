@@ -6,25 +6,16 @@
 import { runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type {
-  IntakeCountList,
-  IntakeIssue,
-  IntakeIssueCreate,
-  IntakeIssuePage,
-  IssueDetail,
-  Workspace,
-} from "@nerve/api-client";
+import type { IntakeCountList, IntakeIssue, IntakeIssueCreate, IntakeIssuePage, IssueDetail } from "@nerve/api-client";
 // lib
 import type { Change } from "@/lib/reconciled";
-import { ReconciledByKey, dropped, followedPage, replaced } from "@/lib/reconciled";
+import { ReconciledByKey, dropped, fetchNextPage, replaced } from "@/lib/reconciled";
+import type { IntakeFilters } from "@/lib/intake/filters";
+import { filterKey, listQuery, matches } from "@/lib/intake/filters";
+import { rowOf } from "@/lib/intake/status";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // store
 import type { IssueRootStore, IssueWriteScope } from "@/store/issue/root.store";
-import type { IntakeFilters } from "./filters";
-import { filterKey, listQuery, matches } from "./filters";
-import { rowOf } from "./status";
-
-/** A workspace as the store fetches its counts: by its slug, kept under its id. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 /**
  * A list the store fetched: the project it is of, and the filters it names (P5a spec 2.3). A project's id names it in
@@ -131,20 +122,13 @@ export class IntakeStore implements IIntakeStore {
   };
 
   /**
-   * @description reads the page after the held page of the project's intake the filters select, by the cursor nerve
-   * answered (C6), and adds it (followedPage) if the held page still ends there as it answers: a refresh answered
-   * meanwhile ends elsewhere, and the page read is not the one after it (P4 whole-branch I1). Asks nerve nothing past
-   * the last page or for a list not fetched; gives the list, or undefined as fetchList
+   * @description reads the page after the held page of the project's intake the filters select (fetchNextPage), by the
+   * cursor nerve answered (C6)
    */
-  fetchMore = (projectId: string, filters: IntakeFilters): Promise<IntakeIssuePage | undefined> => {
-    const list = listKey(projectId, filters);
-    const cursor = this.lists.get(list)?.next_cursor;
-    if (!cursor) return Promise.resolve(undefined);
-    const read = () => this.root.intakeApi.list(projectId, listQuery(filters, cursor));
-    const merge = (held: IntakeIssuePage, next: IntakeIssuePage) =>
-      held.next_cursor === cursor ? followedPage(held, next) : held;
-    return this.lists.fetchPart(list, cursor, read, merge);
-  };
+  fetchMore = (projectId: string, filters: IntakeFilters): Promise<IntakeIssuePage | undefined> =>
+    fetchNextPage(this.lists, listKey(projectId, filters), (cursor) =>
+      this.root.intakeApi.list(projectId, listQuery(filters, cursor))
+    );
 
   /**
    * @description confirms nerve's answer to a write of a work item of an intake (an edit, a triage, a re-read) to every

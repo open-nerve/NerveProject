@@ -7,18 +7,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useOutsideClickDetector } from "@nerve/hooks";
 
-type UseExpandableSearchOptions = {
-  onClose?: () => void;
-};
-
 /**
  * Custom hook for expandable search input behavior
  * Handles focus management to prevent unwanted opening on programmatic focus restoration
  * Opens on click, typing, or as it is asked to (openAndFocus: the page's search command)
  */
-export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
-  const { onClose } = options || {};
-
+export const useExpandableSearch = () => {
   // states
   const [isOpen, setIsOpen] = useState(false);
 
@@ -32,8 +26,7 @@ export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
   const handleClose = useCallback(() => {
     setIsOpen(false);
     if (document.activeElement === inputRef.current) containerRef.current?.focus({ preventScroll: true });
-    onClose?.();
-  }, [onClose]);
+  }, []);
 
   // Outside click handler - memoized to prevent unnecessary re-registrations
   const handleOutsideClick = useCallback(() => {

@@ -12,7 +12,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import type { TIssueOperations } from "./use-issue-operations";
 import { useIssueOperations } from "./use-issue-operations";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "operations" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

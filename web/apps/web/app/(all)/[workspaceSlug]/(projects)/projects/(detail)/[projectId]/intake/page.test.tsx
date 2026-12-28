@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { DetailedEmptyState } from "@/components/empty-state/detailed-empty-state-root";
 import { acme, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import Page from "./page";
@@ -14,25 +13,13 @@ import Page from "./page";
 // A project's intake page (P5a spec 2.5, 2.7, R19): by the route's project and the caller's role in it, never the
 // router store's. Its intake turned off: the disabled page, whose way to turning it on is the project's admin's, and
 // no intake (so no read of its list); else the intake, the page titled by the project's name. The project store and the
-// permissions are the session's own, as nerve lists acme and its projects to u-me; the intake and the disabled page
-// are stand-ins. @nerve/i18n's text is its key, then the values it was given.
+// permissions are the session's own, as nerve lists acme and its projects to u-me; the intake is a stand-in. @nerve/i18n's text is its key, then the values it was given.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/components/intake", () => ({ IntakeIssueRoot: () => <p data-intake /> }));
-vi.mock("@/components/empty-state/detailed-empty-state-root", () => ({
-  DetailedEmptyState: (props: ComponentProps<typeof DetailedEmptyState>) => (
-    <div data-disabled-page>
-      <p>{props.title}</p>
-      <button type="button" disabled={props.primaryButton?.disabled}>
-        {props.primaryButton?.text}
-      </button>
-    </div>
-  ),
-}));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
@@ -70,8 +57,8 @@ const draw = () =>
       </MemoryRouter>
     )
   );
-const disabledPage = () => host.querySelector("[data-disabled-page]");
-const enable = () => host.querySelector<HTMLButtonElement>("[data-disabled-page] button");
+const disabledPage = () => host.querySelector('img[src*="/disabled-feature/intake-"]')?.parentElement ?? null;
+const enable = () => disabledPage()?.querySelector("button");
 
 describe("the intake page", () => {
   it("shows the route's project's intake, titled by the project's name", async () => {

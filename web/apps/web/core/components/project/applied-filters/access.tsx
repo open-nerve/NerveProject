@@ -4,43 +4,28 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-// constants
 import { NETWORK_CHOICES } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import { CloseOutline } from "@makeplane/propel/icons";
+// components
+import { AppliedFilter } from "@/components/common/applied-filters/applied-filter";
 
 type Props = {
   handleRemove: (val: string) => void;
   values: string[];
-  editable: boolean | undefined;
 };
 
-export const AppliedAccessFilters = observer(function AppliedAccessFilters(props: Props) {
-  const { handleRemove, values, editable } = props;
+export function AppliedAccessFilters({ handleRemove, values }: Props) {
   const { t } = useTranslation();
 
-  return (
-    <>
-      {values.map((status) => {
-        const accessDetails = NETWORK_CHOICES.find((s) => `${s.key}` === status);
-        const label = accessDetails ? t(accessDetails.i18n_label) : "";
-        return (
-          <div key={status} className="flex items-center gap-1 rounded-sm bg-layer-1 px-1.5 py-1 text-11">
-            {label}
-            {editable && (
-              <button
-                type="button"
-                className="grid place-items-center text-tertiary hover:text-secondary"
-                onClick={() => handleRemove(status)}
-                aria-label={t("common.remove_item", { name: label })}
-              >
-                <CloseOutline height={10} width={10} />
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
-});
+  return values.map((access) => {
+    const details = NETWORK_CHOICES.find(({ key }) => String(key) === access);
+    return (
+      <AppliedFilter
+        key={access}
+        name={details ? t(details.i18n_label) : ""}
+        nameClassName="capitalize"
+        onRemove={() => handleRemove(access)}
+      />
+    );
+  });
+}

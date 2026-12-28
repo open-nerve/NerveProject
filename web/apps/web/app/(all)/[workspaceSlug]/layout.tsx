@@ -5,9 +5,9 @@
  */
 
 import { Outlet } from "react-router";
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
-import { GlobalModals } from "@/components/common/modal/global";
+import { GlobalModals } from "@/components/modals/global";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { WorkspaceAuthWrapper } from "@/layouts/auth-layout/workspace-wrapper";
 import type { Route } from "./+types/layout";

@@ -18,7 +18,7 @@ const ui = vi.hoisted(() => ({
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("react-router", () => ({ useParams: () => useContext(ParamsContext), useNavigate: () => ui.navigate }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => commands }));
@@ -178,7 +178,7 @@ it("a confirmed deletion on the numbered route navigates even after its canonica
   await render(view());
   await act(async () => commands.toggleDeleteIssueModal(true));
   ui.remove.mockImplementation((project: string, id: string) =>
-    tab.app.issue.issueDetail.removeIssue("ws", project, id)
+    tab.app.issue.issueDetail.issue.removeIssue("ws", project, id)
   );
   tab.nerve.respond = (call) => call.answer(noContent());
   await act(async () => {

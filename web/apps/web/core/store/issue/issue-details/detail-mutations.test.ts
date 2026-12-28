@@ -11,7 +11,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueCommentOf, issueDetailOf, issueLinkOf, issueReactionOf, issueStoreTab } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const detail = () => tab.app.issue.issueDetail;
 const commands = {
@@ -25,21 +24,21 @@ const commands = {
   parent: () =>
     tab.app.issue.writes.updateIssue("child", () => ({ parent_id: null }), undefined, tab.app.issue.scope("ws", "A")),
   restore: () => tab.app.issue.writes.unarchiveIssue("x", tab.app.issue.scope("ws", "A")),
-  subAdd: () => detail().createSubIssues("ws", "A", "x", ["child"]),
-  subRemove: () => detail().removeSubIssue("ws", "A", "x", "child"),
-  subDelete: () => detail().deleteSubIssue("ws", "A", "x", "child"),
-  relationAdd: () => detail().createRelation("ws", "A", "x", "blocking", ["other"]),
-  relationRemove: () => detail().removeRelation("ws", "A", "x", "blocking", "other"),
-  linkAdd: () => detail().createLink("ws", "A", "x", { url: "https://new.example.test" }),
-  linkEdit: () => detail().updateLink("ws", "A", "x", "link", { title: "changed" }),
-  linkRemove: () => detail().removeLink("ws", "A", "x", "link"),
-  commentAdd: () => detail().createComment("ws", "A", "x", { comment_html: "<p>changed</p>" }),
-  commentEdit: () => detail().updateComment("ws", "A", "x", "comment", { comment_html: "<p>changed</p>" }),
-  commentRemove: () => detail().removeComment("ws", "A", "x", "comment"),
-  reactionAdd: () => detail().createReaction("ws", "A", "x", "128077"),
-  reactionRemove: () => detail().removeReaction("ws", "A", "x", "128077"),
-  commentReactionAdd: () => detail().createCommentReaction("ws", "A", "x", "comment", "128077"),
-  commentReactionRemove: () => detail().removeCommentReaction("ws", "A", "x", "comment", "128077"),
+  subAdd: () => detail().subIssues.createSubIssues("ws", "A", "x", ["child"]),
+  subRemove: () => detail().subIssues.removeSubIssue("ws", "A", "x", "child"),
+  subDelete: () => detail().subIssues.deleteSubIssue("ws", "A", "x", "child"),
+  relationAdd: () => detail().relation.createRelation("ws", "A", "x", "blocking", ["other"]),
+  relationRemove: () => detail().relation.removeRelation("ws", "A", "x", "blocking", "other"),
+  linkAdd: () => detail().link.createLink("ws", "A", "x", { url: "https://new.example.test" }),
+  linkEdit: () => detail().link.updateLink("ws", "A", "x", "link", { title: "changed" }),
+  linkRemove: () => detail().link.removeLink("ws", "A", "x", "link"),
+  commentAdd: () => detail().comment.createComment("ws", "A", "x", { comment_html: "<p>changed</p>" }),
+  commentEdit: () => detail().comment.updateComment("ws", "A", "x", "comment", { comment_html: "<p>changed</p>" }),
+  commentRemove: () => detail().comment.removeComment("ws", "A", "x", "comment"),
+  reactionAdd: () => detail().reaction.createReaction("ws", "A", "x", "128077"),
+  reactionRemove: () => detail().reaction.removeReaction("ws", "A", "x", "128077"),
+  commentReactionAdd: () => detail().commentReaction.createCommentReaction("ws", "A", "x", "comment", "128077"),
+  commentReactionRemove: () => detail().commentReaction.removeCommentReaction("ws", "A", "x", "comment", "128077"),
 };
 const names = Object.keys(commands) as (keyof typeof commands)[];
 const child = { ...issueDetailOf("child"), parent_id: "x" };

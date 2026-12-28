@@ -11,8 +11,8 @@ import { useTranslation } from "@nerve/i18n";
 import { getButtonStyling } from "@nerve/propel/button";
 import { CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-// store
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+// lib
+import type { IntakeFilters } from "@/lib/intake/filters";
 // local imports
 import { useIntakePageState } from "../page-state";
 

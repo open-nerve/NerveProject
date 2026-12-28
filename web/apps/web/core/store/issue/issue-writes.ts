@@ -2,11 +2,11 @@
 import type { IntakeTriage, Issue, IssueCreate, IssueDetail as IssueDetailAnswer } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import type { ConfirmedIssueChange } from "@/lib/paged-groups";
+import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
 import { settleEach, WRITES_PER_PROJECT, type Outcomes } from "@/lib/settle-each";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import type { IssueChange } from "@nerve/types";
-import { inIntake } from "./intake/status";
+import { inIntake } from "@/lib/intake/status";
 import { changeBody, createBody, intakeUpdateBody } from "./issue-write-fields";
 import { IssueWriteConfirmation, type WritesRoot } from "./issue-write-confirm";
 import { IssueWriteIntake } from "./issue-write-intake";

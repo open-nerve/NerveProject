@@ -1,15 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { EUserPermissions } from "@nerve/constants";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import {
-  confirmGroups,
-  decodePage,
-  pagePartKey,
-  rowParts,
-  type PageAnswer,
-  type PagePart,
-  type Boundary,
-} from "@/lib/paged-groups";
+import { decodePage, type PageAnswer, type Boundary } from "@/lib/issue-list/paged-groups";
+import { confirmGroups } from "@/lib/issue-list/paged-groups.changes";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
+import { rowParts } from "@/lib/issue-list/paged-groups.counters";
+import { allows, type Role } from "@/lib/permissions";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 
@@ -21,21 +16,21 @@ export type IssueListScope =
       workspaceSlug: string;
       workspaceID: string;
       projectID: string;
-      query: import("@/services/issue/issue-list.service").ProjectIssueQuery;
+      query: import("@/lib/issue-list/queries").ProjectIssueQuery;
     }
   | {
       scope: "member";
       workspaceSlug: string;
       workspaceID: string;
       userID: string;
-      query: import("@/services/issue/issue-list.service").MemberIssueQuery;
+      query: import("@/lib/issue-list/queries").MemberIssueQuery;
     }
   | {
       /** The workspace's list (M7/P6b spec 2.3, R1): the work items of the projects the caller is a member of; flat. */
       scope: "workspace";
       workspaceSlug: string;
       workspaceID: string;
-      query: import("@/services/issue/issue-list.service").WorkspaceIssueQuery;
+      query: import("@/lib/issue-list/queries").WorkspaceIssueQuery;
     };
 
 export type ReadRequest = Readonly<{
@@ -48,7 +43,7 @@ export type ReadRequest = Readonly<{
 }>;
 
 /** The user's role in the scope now; undefined without one, or when the slug no longer names the scope's workspace. */
-export function scopeRole(root: IIssueRootStore, scope: IssueListScope): number | undefined {
+export function scopeRole(root: IIssueRootStore, scope: IssueListScope): Role | undefined {
   const stores = root.rootStore;
   if (stores.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)?.id !== scope.workspaceID) return undefined;
   const permission = stores.user.permission;
@@ -61,9 +56,10 @@ export function scopeRole(root: IIssueRootStore, scope: IssueListScope): number 
  * Archived and member lists need a member or an admin; any role reads a project's open list, and the workspace's list
  * (its guests too, M7/P6b spec 2.3).
  */
-export function allowsRole(scope: IssueListScope, role: number | undefined): boolean {
-  return scope.scope === "member" || (scope.scope === "project" && scope.query.archived === true)
-    ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
+export function allowsRole(scope: IssueListScope, role: Role | undefined): boolean {
+  if (scope.scope === "member") return allows("member_issue.list", role);
+  return scope.scope === "project" && scope.query.archived === true
+    ? allows("issue.archive", role)
     : role !== undefined;
 }
 
@@ -75,13 +71,15 @@ export class PageOvertaken extends Error {}
 
 /**
  * One page of the list, checked against its scope, the session and the directories before any row is published.
- * nextSource numbers the page when it is decoded, so a later answer gets a later source.
+ * The page is numbered when it is decoded, one more than the last of the list's was, so that a later answer has a
+ * greater number.
  */
 export async function readPage(
   list: IssueListBinding,
   request: ReadRequest,
-  nextSource: () => number
+  sources: { last: number }
 ): Promise<PageAnswer> {
+  const askedAfter = sources.last;
   const role = scopeRole(list.root, list.scope);
   if (!allowsRole(list.scope, role)) throw new SessionChangedError();
   const currentScope = () => scopeRole(list.root, list.scope) === role && allowsRole(list.scope, role);
@@ -155,7 +153,8 @@ export async function readPage(
   let answer = decodePage(
     page,
     {
-      sourceID: nextSource(),
+      sourceID: ++sources.last,
+      askedAfter,
       part: list.scope.query.group_by ? part : null,
       first,
       rowParts: known ? rowParts(known) : [],

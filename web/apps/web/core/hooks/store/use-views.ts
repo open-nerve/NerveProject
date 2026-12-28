@@ -5,12 +5,8 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IViewStore } from "@/store/views/view.store";
 
 /** The views of the session's stores (RootStore.views, P6a spec 2.1). */
-export const useViews = (): IViewStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useViews must be used within StoreProvider");
-  return context.views;
-};
+export const useViews = (): IViewStore => useContext(StoreContext).views;

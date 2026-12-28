@@ -11,12 +11,6 @@ import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -24,7 +18,6 @@ const project = projectOf("A", ws.id, { id: "A" });
 beforeEach(async () => {
   vi.useFakeTimers();
   ({ app, nerve } = await projectPageTab());
-  binding.app = app;
 });
 afterEach(() => {
   app.dispose();
@@ -91,7 +84,7 @@ it("archiveAndRestoreConfirmEveryFetchedCopyOnceAndLeaveUnrelatedScopeAlone", as
   );
   await answered(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 20 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"],
     issuePageOf([source]),
     "profile list"

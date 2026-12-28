@@ -41,7 +41,7 @@ const bound = vi.hoisted(() => ({
   navigate: undefined as ((to: string) => void) | undefined,
   auth: { state: { loginId: "one" } },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -107,7 +107,7 @@ const dialog = () => document.querySelector('[role="dialog"]');
 /** The work items the dialog lists, by name. */
 const listed = () =>
   [...document.querySelectorAll('[role="option"]')].map((node) => node.lastElementChild?.textContent ?? "");
-const rowOf = (id: string) => document.getElementById(`issue-${id}`);
+const rowOf = (id: string) => document.querySelector(`[data-issue-id="${id}"]`);
 const chosen = (name: string) => document.querySelector(`[aria-label="common.remove ${name}"]`) !== null;
 const writes = () => page.nerve.calls.filter((call) => call.method === "PATCH");
 /** A work item of the project, numbered, with fields. */

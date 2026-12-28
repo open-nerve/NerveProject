@@ -63,7 +63,7 @@ vi.mock("@nerve/propel/toast", () => ({
   setToast: observed.settledToast,
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: observed.session }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("../../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 const projectA = projectOf("A", "workspace", { id: "A" });

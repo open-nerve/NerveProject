@@ -8,17 +8,18 @@ import React, { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 // nerve imports
+import type { Theme } from "@nerve/api-client";
 import { THEME_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // local imports
 import { PowerKModalCommandItem } from "../../modal/command-item";
 
 type Props = {
-  onSelect: (theme: string) => void;
+  handleSelect: (theme: Theme) => void;
 };
 
 export const PowerKPreferencesThemesMenu = observer(function PowerKPreferencesThemesMenu(props: Props) {
-  const { onSelect } = props;
+  const { handleSelect } = props;
   // hooks
   const { t } = useTranslation();
   // states
@@ -34,7 +35,11 @@ export const PowerKPreferencesThemesMenu = observer(function PowerKPreferencesTh
   return (
     <Command.Group>
       {THEME_OPTIONS.map((theme) => (
-        <PowerKModalCommandItem key={theme.value} onSelect={() => onSelect(theme.value)} label={t(theme.i18n_label)} />
+        <PowerKModalCommandItem
+          key={theme.value}
+          onSelect={() => handleSelect(theme.value)}
+          label={t(theme.i18n_label)}
+        />
       ))}
     </Command.Group>
   );

@@ -1,19 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, it } from "vitest";
 import { PowerKCommandRegistry } from "./registry";
-import type { TPowerKCommandConfig, TPowerKContext } from "./types";
+import { contextOf } from "./fake-power-k";
+import type { TPowerKCommandConfig } from "./types";
 
-const context: TPowerKContext = {
-  params: {},
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-};
+const context = contextOf();
 const command = (
   id: string,
   fields: Partial<Pick<TPowerKCommandConfig, "shortcut" | "keySequence" | "modifierShortcut" | "isVisible">>

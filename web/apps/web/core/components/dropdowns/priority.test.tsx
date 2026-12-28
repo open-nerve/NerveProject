@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { PriorityDropdown } from "./priority";
+import type { TButtonVariants } from "./types";
 
 // A priority is named in the page's language wherever its dropdown says it: the button's text, what a screen reader
 // hears of an icon alone, the hint, the options and the search among them.
@@ -66,6 +67,19 @@ it.each(["border-with-text", "background-with-text", "transparent-with-text"] as
     expect([button().textContent, await hint()]).toEqual(["Priority: High", "Priority: High"]);
   }
 );
+
+it.each([
+  { variant: "border", border: true, ground: true },
+  { variant: "background", border: false, ground: true },
+  { variant: "transparent", border: false, ground: false },
+])("a $variant button has the priority's border, a ground or neither", async ({ variant, border, ground }) => {
+  for (const buttonVariant of [`${variant}-with-text`, `${variant}-without-text`] as TButtonVariants[]) {
+    // oxlint-disable-next-line no-await-in-loop
+    await render("en", { buttonVariant });
+    const look = button().querySelector("div")!.classList;
+    expect([look.contains("border-priority-high"), look.contains("bg-layer-2")]).toEqual([border, ground]);
+  }
+});
 
 it("without a priority, the button asks for one", async () => {
   await render("zh-CN", { value: null });

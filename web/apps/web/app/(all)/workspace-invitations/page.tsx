@@ -13,7 +13,6 @@ import { BoxesOutline, CloseOutline, LogOutOutline, TickOutline, UserOutline } f
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
 import { PageHead } from "@/components/core/page-title";
-import { EmptySpace, EmptySpaceItem } from "@/components/ui/empty-space";
 import { invitationView } from "@/components/workspace/invitation-view";
 import { useInvitationAnswer } from "@/components/workspace/use-invitation-answer";
 // helpers
@@ -21,11 +20,13 @@ import { EPageTypes } from "@/helpers/authentication.helper";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { useInvitationPreview } from "@/hooks/use-invitation-preview";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 // lib
 import { invitationAuthPath } from "@/lib/invitation-link";
 // wrappers
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
+// local imports
+import { Choice, Choices } from "./choices";
 
 /**
  * The page an invitation's link opens (M3 design 7.4, W5): what invitationView decides, from the link, its invitation
@@ -71,9 +72,9 @@ const WorkspaceInvitation = observer(function WorkspaceInvitation() {
   };
 
   const home = currentUser ? (
-    <EmptySpaceItem Icon={BoxesOutline} title={t("workspace_invitation.home")} href="/" />
+    <Choice Icon={BoxesOutline} title={t("workspace_invitation.home")} href="/" />
   ) : (
-    <EmptySpaceItem Icon={UserOutline} title={t("workspace_invitation.sign_in")} href="/" />
+    <Choice Icon={UserOutline} title={t("workspace_invitation.sign_in")} href="/" />
   );
 
   const content = () => {
@@ -82,81 +83,81 @@ const WorkspaceInvitation = observer(function WorkspaceInvitation() {
         return <LogoSpinner />;
       case "invalid":
         return (
-          <EmptySpace
+          <Choices
             title={t("workspace_invitation.invalid.title")}
             description={t("workspace_invitation.invalid.description")}
           >
             {home}
-          </EmptySpace>
+          </Choices>
         );
       case "unavailable":
         return (
-          <EmptySpace title={t("errors.unreachable")} description="">
-            <EmptySpaceItem Icon={BoxesOutline} title={t("common.retry")} action={() => void preview.mutate()} />
-          </EmptySpace>
+          <Choices title={t("errors.unreachable")} description="">
+            <Choice Icon={BoxesOutline} title={t("common.retry")} action={() => void preview.mutate()} />
+          </Choices>
         );
       case "declined":
         return (
-          <EmptySpace
+          <Choices
             title={t("workspace_invitation.declined.title")}
             description={t("workspace_invitation.declined.description", { workspace: view.invitation.workspace_name })}
           >
             {home}
-          </EmptySpace>
+          </Choices>
         );
       case "sign-in":
         return (
-          <EmptySpace
+          <Choices
             title={t("workspace_invitation.invited", {
               workspace: view.invitation.workspace_name,
               role: t(ROLE_DETAILS[view.invitation.role].i18n_title),
             })}
             description={t("workspace_invitation.addressed")}
           >
-            <EmptySpaceItem
+            <Choice
               Icon={UserOutline}
               title={t("workspace_invitation.sign_in_to_accept")}
               href={invitationAuthPath("/", { id: view.invitation.id, token: view.token })}
             />
-            <EmptySpaceItem
+            <Choice
               Icon={UserOutline}
               title={t("workspace_invitation.sign_up_to_accept")}
               href={invitationAuthPath("/sign-up", { id: view.invitation.id, token: view.token })}
             />
-          </EmptySpace>
+          </Choices>
         );
       case "mismatch":
         return (
-          <EmptySpace
+          <Choices
             title={t("errors.workspace_invitation_email_mismatch")}
             description={t("workspace_invitation.mismatch")}
           >
-            <EmptySpaceItem Icon={LogOutOutline} title={t("sign_out")} action={() => void signOut()} />
-          </EmptySpace>
+            <Choice Icon={LogOutOutline} title={t("sign_out")} action={() => void signOut()} />
+          </Choices>
         );
       case "answer": {
         // the answers alone wait: a tab another tab signs out meanwhile shows the ways to sign in
         if (answering) return <LogoSpinner />;
         const { invitation, token } = view;
         return (
-          <EmptySpace
+          <Choices
             title={t("workspace_invitation.invited", {
               workspace: invitation.workspace_name,
               role: t(ROLE_DETAILS[invitation.role].i18n_title),
             })}
             description={t("workspace_invitation.description")}
           >
-            <EmptySpaceItem
+            <Choice
               Icon={TickOutline}
               title={t("workspace_invitation.accept")}
               action={() => answer(() => accept(invitation.id, token))}
             />
-            <EmptySpaceItem
+            <Choice
               Icon={CloseOutline}
               title={t("workspace_invitation.ignore")}
               action={() => answer(() => decline(invitation.id, token))}
             />
-          </EmptySpace>
+          </Choices>
         );
       }
     }

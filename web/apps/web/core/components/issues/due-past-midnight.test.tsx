@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
-import { IssueDetailModals } from "@/store/issue/issue-details/modals";
+import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
 import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -20,7 +20,7 @@ import { WorkItemPreviewCard } from "./preview-card";
 import { DraftIssueProperties } from "./workspace-draft/draft-issue-properties";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

@@ -1,75 +1,52 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-
-import type { TProfileViews } from "@nerve/types";
 import { useParams } from "react-router";
-import { EUserPermissions } from "@nerve/constants";
-import { EIssuesStoreType } from "@nerve/types";
-import { toMemberFilters, toWorkspaceFilters, type IssueListOptions } from "@/lib/issue-filters";
-import type { IssueRootStore } from "@/store/issue/root.store";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
-import type { IssueActions } from "@/hooks/use-issues-actions";
+import { EIssuesStoreType, type TListPageType, type TProfileViews } from "@nerve/types";
 import { useUserPermissions } from "@/hooks/store/user";
-import { isPlanningPageStoreType, PLANNING_PAGE_DOMAINS } from "./planning-page-domains";
+import { toWorkspaceFilters, type IssueListOptions } from "@/lib/issue-list/issue-filters";
+import type { IssueRootStore } from "@/store/issue/root.store";
+import { LIST_PAGES, mayReadList, preferencesIDOf, type PageAddress } from "./list-pages";
+import { issueStoresOf } from "./store/use-issues";
+import type { IssueActions } from "./use-issues-actions";
 import { useListRead } from "./use-list-read";
 
-/** A mounted layout's list belongs to its session, scope, page, view and query: shown and read as useListRead has it. */
+/**
+ * A mounted layout's list belongs to its session, scope, page, view and query: shown and read as useListRead has it,
+ * for whom it opens (mayReadList), once the route names the page.
+ */
 export function useIssueListMount(
-  type: EIssuesStoreType,
+  type: TListPageType,
   root: IssueRootStore,
   selectIssues: IssueActions["selectIssues"],
   options: IssueListOptions | undefined,
   viewId?: TProfileViews,
   variant = ""
 ) {
-  const params = useParams();
-  const { workspaceSlug, projectId, userId, globalViewId } = params;
-  const permission = useUserPermissions();
-  const profile = type === EIssuesStoreType.PROFILE;
-  // a workspace's view's page lists the workspace's, of no one project, for any role of it (M7/P6b spec 2.3)
-  const workspace = type === EIssuesStoreType.GLOBAL;
-  const target = profile ? userId : workspace ? "" : projectId;
-  // A cycle's or a module's page lists its project with the cycle or module (P5b spec 2.1; P6b spec 2.3), a project's
-  // view's page with its draft of the view (P6a spec 2.5, re-96 I3): each cycle, each module and each view is its own
-  // list, none until the route names it; a workspace's view's page by its globalViewId (M7/P6b spec 2.3).
-  const page = isPlanningPageStoreType(type)
-    ? params[PLANNING_PAGE_DOMAINS[type].param]
-    : type === EIssuesStoreType.PROJECT_VIEW
-      ? params.viewId
-      : workspace
-        ? globalViewId
-        : "";
-  const role = workspaceSlug
-    ? profile || workspace
-      ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
-      : permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
-    : undefined;
-  const allowed =
-    profile || type === EIssuesStoreType.ARCHIVED
-      ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
-      : role !== undefined;
+  const address: PageAddress = useParams();
+  const { workspaceSlug, projectId } = address;
+  const allowed = mayReadList(type, useUserPermissions(), address);
+  const { param, opens } = LIST_PAGES[type];
+  // the projects whose permissions it goes by: the page's own, or, of a workspace's, those its filters name
+  let projects: (string | undefined)[] = [projectId];
+  if (opens.by === "workspace") {
+    const id = preferencesIDOf(type, address);
+    const filters = id ? issueStoresOf(root, type).issuesFilter.getIssueFilters(id, workspaceSlug) : undefined;
+    projects = toWorkspaceFilters(filters?.richFilters ?? {}).project_id ?? [];
+  }
   const workspaceID = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id : undefined;
-  const projectIDs = profile
-    ? (toMemberFilters(
-        userId ? (root.profileIssuesFilter.getIssueFilters(userId, workspaceSlug)?.richFilters ?? {}) : {}
-      ).project_id ?? [])
-    : workspace
-      ? (toWorkspaceFilters(
-          workspaceSlug && globalViewId
-            ? (root.globalIssuesFilter.getIssueFilters(workspacePageId(workspaceSlug, globalViewId))?.richFilters ?? {})
-            : {}
-        ).project_id ?? [])
-      : projectId
-        ? [projectId]
-        : [];
-  const identity = root.permissionReads.identity(workspaceID, projectIDs, profile);
+  const profile = type === EIssuesStoreType.PROFILE;
+  const identity = root.permissionReads.identity(
+    workspaceID,
+    projects.filter((id) => id !== undefined),
+    profile
+  );
   const key =
     options && allowed && (!profile || viewId)
       ? ([
           "ISSUE_LIST",
           type,
           workspaceSlug,
-          target,
-          page,
+          opens.by === "project" ? projectId : "",
+          address[param],
           viewId ?? "",
           variant,
           identity,

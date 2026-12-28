@@ -10,7 +10,8 @@ import { act, createElement, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { CycleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -35,7 +36,7 @@ import {
 } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -60,7 +61,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 // The form's default properties are out, but for the test that looks under the form's cycle field (P7a spec 2.6, R17):
 // the real cycle and modules fields alone.
 const properties = vi.hoisted(() => ({ planning: false }));
@@ -94,7 +95,7 @@ afterEach(async () => page.close());
 const around = (
   <>
     <div data-header>
-      <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={C1} />
+      <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />
     </div>
     <WorkItemLevelModals workItemIdentifier={undefined} />
   </>
@@ -138,7 +139,7 @@ it.each(Object.keys(entries))(
     await entries[entry]!.send("Made");
     expect(creates()[0]!.body).toMatchObject({ name: "Made", cycle_id: C1 });
     await act(async () => creates()[0]!.answer(json(201, made("Made", { cycle_id: C1 }))));
-    await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+    await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
     expect(toasts.map(({ type }) => type)).toEqual(["success"]);
     expect(creates()).toHaveLength(1);
   }
@@ -154,7 +155,7 @@ it.each([
   expect(creates()[0]!.body).toMatchObject({ cycle_id: C1 });
   await act(async () => creates()[0]!.answer(problem(409, code)));
   expect(toasts).toEqual([expect.objectContaining({ type: "error", message: `errors.${code.replace(".", "_")}` })]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -172,7 +173,7 @@ it("shows under the cycle field of the header's new work item that nerve refused
   expect(document.activeElement, "the focus").toBe(field);
   expect(toasts).toEqual([]);
   expect(form()).not.toBeNull();
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -181,7 +182,7 @@ it("joins the cycle from the app's own new work item while the page shows it tak
   await globalCreate("Global");
   expect(creates()[0]!.body).toEqual(expect.objectContaining({ name: "Global", cycle_id: C1 }));
   await act(async () => creates()[0]!.answer(json(201, made("Global", { cycle_id: C1 }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
 });
 
 const ended: Partial<Cycle> = { status: "completed" };
@@ -200,5 +201,5 @@ it.each([
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
   await act(async () => creates()[0]!.answer(json(201, made("Global"))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
 });

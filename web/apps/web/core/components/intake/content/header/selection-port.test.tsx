@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { detailOf, intakeIssueOf, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import {
@@ -37,7 +37,7 @@ import { useIntakeActions } from "./use-intake-actions";
 // the headers are real, nerve a fake; the page's session is the fixture's (fake-intake-page.tsx).
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

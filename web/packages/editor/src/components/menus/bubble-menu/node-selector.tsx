@@ -11,7 +11,12 @@ import { ChevronDownOutline, TickOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
-import type { EditorMenuItem } from "@/components/menus";
+// types
+import type { TEditorCommands } from "@/types";
+// local imports
+import { FloatingMenuRoot } from "../floating-menu/root";
+import { useFloatingMenu } from "../floating-menu/use-floating-menu";
+import type { EditorMenuItem } from "../menu-items";
 import {
   BulletListItem,
   HeadingOneItem,
@@ -25,12 +30,7 @@ import {
   HeadingFourItem,
   HeadingFiveItem,
   HeadingSixItem,
-} from "@/components/menus";
-// types
-import type { TEditorCommands } from "@/types";
-// local imports
-import { FloatingMenuRoot } from "../floating-menu/root";
-import { useFloatingMenu } from "../floating-menu/use-floating-menu";
+} from "../menu-items";
 
 type Props = {
   editor: Editor;

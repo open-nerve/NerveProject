@@ -5,7 +5,8 @@
  */
 
 import { useParams } from "react-router";
-import { DirectoryReadError, useDirectoryRead } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
 import { observer } from "mobx-react";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";

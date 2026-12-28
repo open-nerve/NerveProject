@@ -19,7 +19,6 @@ const binding = vi.hoisted(() => ({
 }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: binding.session, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { identifier?: string }) => {

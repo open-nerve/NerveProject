@@ -6,12 +6,8 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types;
 import type { IMemberRootStore } from "@/store/member";
 
-export const useMember = (): IMemberRootStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useMember must be used within StoreProvider");
-  return context.memberRoot;
-};
+export const useMember = (): IMemberRootStore => useContext(StoreContext).memberRoot;

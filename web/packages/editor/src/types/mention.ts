@@ -24,6 +24,9 @@ export type TMentionSection = {
 
 export type TCallbackMentionComponentProps = Pick<TMentionSuggestion, "entity_identifier" | "entity_name">;
 
+/** What the list of an "@" shows for what is typed after it. */
+export type TMentionSearch = (query: string) => Promise<TMentionSection[]>;
+
 /** Host lifetime only; the editor does not interpret permission facts. */
 export type TMentionScope = {
   capture: () => () => boolean;
@@ -34,6 +37,7 @@ export type TMentionHandler = {
   scope?: TMentionScope;
   getMentionedEntityDetails?: (entity_identifier: string) => { display_name: string } | undefined;
   renderComponent: (props: TCallbackMentionComponentProps) => React.ReactNode;
-  searchCallback?: (query: string) => Promise<TMentionSection[]>;
+  /** The search of one list, for as long as that is open: what it looks through may be read once for all it is asked. */
+  openSearch?: () => TMentionSearch;
   renderError?: (error: unknown, retry: () => void) => React.ReactNode;
 };

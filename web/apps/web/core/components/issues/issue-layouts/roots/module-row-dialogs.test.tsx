@@ -18,7 +18,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   opened: new Set<string | undefined>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -44,7 +44,7 @@ vi.mock("@/components/issues/issue-modal/modal", async (original) => {
   return {
     ...real,
     CreateUpdateIssueModal: (props: IssuesModalProps) => {
-      if (props.isOpen) bound.opened.add(props.storeType);
+      if (props.isOpen) bound.opened.add("storeType" in props ? props.storeType : undefined);
       return <real.CreateUpdateIssueModal {...props} />;
     },
   };

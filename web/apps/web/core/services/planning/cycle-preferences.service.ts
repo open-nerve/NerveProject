@@ -5,7 +5,7 @@
 
 import type { ApiClient, CyclePreferences, CyclePreferencesUpdate } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
-import type { CyclePageFilters } from "@/lib/issue-filters";
+import type { CyclePageFilters } from "@/lib/issue-list/issue-filters";
 
 /** nerve's update of a cycle's page with the page's filters, which never hold cycle_id (P7b R18). */
 type CyclePreferencesChange = Omit<CyclePreferencesUpdate, "filters"> & { filters?: CyclePageFilters };

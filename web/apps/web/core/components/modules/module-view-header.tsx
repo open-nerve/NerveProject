@@ -12,7 +12,7 @@ import { MODULE_VIEW_LAYOUTS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import { PlanningListSearch } from "@/components/planning/list-search";
 // hooks
 import { useModuleFilters } from "@/hooks/store/use-module-filters";

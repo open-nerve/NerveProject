@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 // nerve imports
-import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, IssueChange } from "@nerve/types";
+import type { SpreadsheetProperty } from "@nerve/constants";
+import type { IIssueDisplayFilterOptions } from "@nerve/types";
 // components
 import { SpreadsheetIssueRowLoader } from "@/components/ui/loader/layouts/spreadsheet-layout-loader";
 // hooks
@@ -17,40 +18,33 @@ import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useTableKeyboardNavigation } from "@/hooks/use-table-keyboard-navigation";
 // local imports
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { SpreadsheetIssueRow } from "./issue-row";
 import { SpreadsheetHeader } from "./spreadsheet-header";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 type Props = {
-  displayProperties: IIssueDisplayProperties;
   displayFilters: IIssueDisplayFilterOptions;
   handleDisplayFilterUpdate: (data: Partial<IIssueDisplayFilterOptions>) => void;
   issueIds: string[];
-  quickActions: TRenderQuickActions;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  canEditProperties: (projectId: string | undefined) => boolean;
   portalElement: React.MutableRefObject<HTMLDivElement | null>;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   canLoadMoreIssues: boolean;
   loadMoreIssues: () => void;
-  spreadsheetColumnsList: (keyof IIssueDisplayProperties)[];
+  spreadsheetColumnsList: SpreadsheetProperty[];
 };
 
 export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props) {
   const {
-    displayProperties,
     displayFilters,
     handleDisplayFilterUpdate,
     issueIds,
     portalElement,
-    quickActions,
-    updateIssue,
-    canEditProperties,
     canLoadMoreIssues,
     containerRef,
     loadMoreIssues,
     spreadsheetColumnsList,
   } = props;
+  const { displayProperties } = useRowCapabilities();
 
   // states
   const isScrolled = useRef(false);
@@ -58,7 +52,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
 
   const { issues } = useIssuesStore();
   const { getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
   const { t } = useTranslation();
 
   const handleScroll = useCallback(() => {
@@ -123,11 +117,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
           <SpreadsheetIssueRow
             key={id}
             issueId={id}
-            displayProperties={displayProperties}
-            quickActions={quickActions}
-            canEditProperties={canEditProperties}
             nestingLevel={0}
-            updateIssue={updateIssue}
             portalElement={portalElement}
             containerRef={containerRef}
             isScrolled={isScrolled}

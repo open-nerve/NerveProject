@@ -5,12 +5,11 @@
 
 // nerve imports
 import type { View } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
-import { EUserWorkspaceRoles } from "@nerve/types";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // lib
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
+import { allows, isAdmin as isAdminRole } from "@/lib/permissions";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 
@@ -37,11 +36,11 @@ export function useViewRights(workspaceSlug: string, container: ViewContainer): 
   let isAdmin: boolean, writes: boolean;
   if (container.kind === "project") {
     const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, container.projectId);
-    isAdmin = role === EUserPermissions.ADMIN;
-    writes = isAdmin || role === EUserPermissions.MEMBER;
+    isAdmin = isAdminRole(role);
+    writes = allows("view.update", role);
   } else {
     const role = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);
-    isAdmin = role === EUserWorkspaceRoles.ADMIN;
+    isAdmin = isAdminRole(role);
     writes = workspaceViewsCreatableBy(role);
   }
   return { isAdmin, isOwner: (view) => writes && view.owned_by_id === currentUser?.id };

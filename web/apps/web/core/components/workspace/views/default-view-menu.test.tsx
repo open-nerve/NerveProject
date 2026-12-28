@@ -65,19 +65,19 @@ const shown = () =>
 it("offers to open its page in a new tab and to copy its link, nothing else, by a button named by the view", async () => {
   await shown();
   expect(menuButton("assigned")?.getAttribute("aria-label")).toBe("common.item_options default_global_view.assigned");
-  expect(offered(await openMenu("assigned"))).toEqual(["open_in_new_tab", "copy_link"]);
+  expect(offered(await openMenu("assigned"))).toEqual(["common.actions.open_in_new_tab", "common.actions.copy_link"]);
 });
 
 it("opens the view's page in a new tab, which gets no hold of this one", async () => {
   const opened = vi.spyOn(window, "open").mockReturnValue(null);
   await shown();
-  await choose("assigned", "open_in_new_tab");
+  await choose("assigned", "common.actions.open_in_new_tab");
   expect(opened.mock.calls).toEqual([[LINK, "_blank", "noopener,noreferrer"]]);
 });
 
 it("copies the view's link, saying so", async () => {
   await shown();
-  await choose("assigned", "copy_link");
+  await choose("assigned", "common.actions.copy_link");
   expect(held.copy.mock.calls).toEqual([[LINK]]);
   expect(toasts).toEqual([
     { type: "success", title: "common.link_copied", message: "common.link_copied_to_clipboard" },
@@ -87,6 +87,6 @@ it("copies the view's link, saying so", async () => {
 it("says it could not copy the link when the browser does not let the page write the clipboard", async () => {
   held.copy.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
   await shown();
-  await choose("assigned", "copy_link");
+  await choose("assigned", "common.actions.copy_link");
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "something_went_wrong_please_try_again" }]);
 });

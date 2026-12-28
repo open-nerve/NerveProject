@@ -19,7 +19,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -55,7 +54,7 @@ async function opened(id: string, issues: readonly Issue[], relation?: Issue) {
       call.answer(json(200, { data: [{ id: "relation", relation_type: "relates_to", issue: relation }] }));
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
-  const answer = await root().issueDetail.fetchIssue("ws", "A", id);
+  const answer = await root().issueDetail.issue.fetchIssue("ws", "A", id);
   tab.nerve.respond = undefined;
   return answer;
 }
@@ -96,7 +95,7 @@ it("goes on holding what a list kept shows, what is on the page, and what is bei
   ]);
   refused.call.answer(problem(500, "internal"));
   await expect(refused.promise).rejects.toThrow();
-  const reading = await requestedIssue(tab.nerve, () => root().issueDetail.fetchLinks("ws", "A", "reading"), [
+  const reading = await requestedIssue(tab.nerve, () => root().issueDetail.link.fetchLinks("ws", "A", "reading"), [
     "GET",
     "/api/v0/issues/reading/links",
   ]);
@@ -151,7 +150,7 @@ it("lets go of none while a change is on its way", async () => {
   accept(issueOf("changed"));
   const change = await requestedIssue(
     tab.nerve,
-    () => root().issueDetail.updateIssue("ws", "A", "changed", { name: "Changed" }),
+    () => root().issueDetail.issue.updateIssue("ws", "A", "changed", { name: "Changed" }),
     ["PATCH", "/api/v0/issues/changed"]
   );
   await more(2500);

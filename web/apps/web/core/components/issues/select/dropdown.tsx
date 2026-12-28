@@ -5,14 +5,13 @@
  */
 
 import React from "react";
-import { DirectoryReadError, useDirectoryRead } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useLabelChanges, type IssueLabelCreation } from "@/components/labels/use-label-changes";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueLabels } from "../use-issue-labels";
-import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -29,15 +28,14 @@ export const IssueLabelSelect = observer(function IssueLabelSelect(props: TWorkI
   // router
   const { workspaceSlug } = useParams();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getLabelById, fetchProjectLabels } = useLabel();
   // derived values
   const labels = useIssueLabels(workspaceSlug, projectId);
-  const capture = useDetailScope(workspaceSlug ?? "", projectId, "label-create", true);
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId, "label-create", true);
   const { create } = useLabelChanges(capture);
 
-  const canCreateLabel =
-    projectId && allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const canCreateLabel = projectId && can("label.create", workspaceSlug, projectId);
 
   const read = useDirectoryRead(workspaceSlug, projectId, projectId ? () => fetchProjectLabels(projectId) : undefined);
 

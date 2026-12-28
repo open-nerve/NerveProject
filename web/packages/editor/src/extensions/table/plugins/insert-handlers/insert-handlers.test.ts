@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Node } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditor, destroyEditors, tableRows, typeText } from "../../../../editor-test-fixture";
 
 afterEach(() => {
@@ -61,4 +61,70 @@ it("walks through the document as often for many tables as for one, when it open
     return { opened, typed: walked.mock.contexts.filter((node) => node === editor.state.doc).length };
   };
   expect(await walks(20)).toEqual(await walks(1));
+});
+
+describe.each([
+  { of: "columns", name: "Insert columns", far: 150, more: ["a b _", "c _ _"], fewer: ["a", "c"] },
+  { of: "rows", name: "Insert rows", far: 40, more: ["a b", "c _", "_ _"], fewer: ["a b"] },
+])("while the button of the $of is dragged", ({ of, name, far, more, fewer }) => {
+  const CELLS = { "a b": "<td><p>a</p></td><td><p>b</p></td>", "c _": "<td><p>c</p></td><td><p></p></td>" };
+  const show = async (...rows: string[]) => {
+    const editor = await createEditor({
+      content: `<table><tbody>${rows.map((cells) => `<tr>${cells}</tr>`).join("")}</tbody></table>`,
+    });
+    const button = editor.view.dom.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!;
+    const mouse = (type: string, at: number, target: EventTarget = document) =>
+      target.dispatchEvent(
+        new MouseEvent(type, of === "columns" ? { clientX: at, bubbles: true } : { clientY: at, bubbles: true })
+      );
+    mouse("mousedown", 0, button);
+    return { editor, button, move: (to: number) => mouse("mousemove", to), drop: () => mouse("mouseup", 0) };
+  };
+
+  it("adds one each time that it has gone so far ahead, and none as it is let go", async () => {
+    const { editor, button, move, drop } = await show(CELLS["a b"], CELLS["c _"]);
+    const before = tableRows(editor);
+    move(5);
+    expect(button.classList).not.toContain("dragging");
+    move(far - 1);
+    expect(button.classList).toContain("dragging");
+    expect(tableRows(editor)).toEqual(before);
+    move(far);
+    expect(tableRows(editor)).toEqual(more);
+    move(2 * far - 1);
+    drop();
+    move(5 * far);
+    expect([tableRows(editor), button.classList.contains("dragging")]).toEqual([more, false]);
+  });
+
+  it("takes the last one out as it goes back, while there is nothing in it and another is left", async () => {
+    const empty = "<td><p></p></td>";
+    const { editor, move, drop } = await (of === "columns"
+      ? show(`<td><p>a</p></td>${empty}`, `<td><p>c</p></td>${empty}`)
+      : show(CELLS["a b"], empty + empty));
+    move(-far);
+    expect(tableRows(editor)).toEqual(fewer);
+    move(-3 * far);
+    drop();
+    expect(tableRows(editor)).toEqual(fewer);
+  });
+
+  it("leaves one with something in it", async () => {
+    const { editor, move, drop } = await show(CELLS["a b"], CELLS["c _"]);
+    move(-far);
+    expect(tableRows(editor)).toEqual(["a b", "c _"]);
+    // nor does the way back from there, to where it was pressed, count as one ahead
+    move(0);
+    expect(tableRows(editor)).toEqual(["a b", "c _"]);
+    drop();
+  });
+
+  it("does nothing for another button of the mouse", async () => {
+    const { editor, button, drop } = await show(CELLS["a b"], CELLS["c _"]);
+    drop();
+    const clicked = tableRows(editor);
+    button.dispatchEvent(new MouseEvent("mousedown", { button: 2 }));
+    drop();
+    expect(tableRows(editor)).toEqual(clicked);
+  });
 });

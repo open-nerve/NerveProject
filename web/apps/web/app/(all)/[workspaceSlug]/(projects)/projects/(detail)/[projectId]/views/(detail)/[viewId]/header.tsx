@@ -9,7 +9,6 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
 import { ViewsOutline } from "@makeplane/propel/icons";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { ICustomSearchSelectOption } from "@nerve/types";
@@ -55,13 +54,12 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
   const { t } = useTranslation();
   // store hooks
   const { loader } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getProjectViews, fetchProjectViews, isUpdating } = useViews();
   const { toggleCreateIssueModal } = useCommandPalette();
   // derived values
   const { entry, view } = useShownView(workspaceSlug, projectId, viewId);
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-  const canCreateWorkItem = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const canCreateWorkItem = can("issue.create", workspaceSlug, projectId);
   // the project's views, read once the switcher has opened
   const [switcherOpened, setSwitcherOpened] = useState(false);
   useSessionSWR(entry && switcherOpened ? ["PROJECT_VIEWS", projectId] : null, (id) => fetchProjectViews(id));

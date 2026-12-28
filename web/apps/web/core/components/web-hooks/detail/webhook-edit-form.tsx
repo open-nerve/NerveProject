@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 // nerve imports
 import type { Webhook, WebhookUpdate } from "@nerve/api-client";
@@ -12,6 +12,7 @@ import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
+import { useSending } from "@/hooks/use-sending";
 // lib
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -75,30 +76,30 @@ export function WebhookEditForm(props: Props) {
     setError,
     reset,
     watch,
-    formState: { errors, submitCount, isSubmitting },
+    formState: { errors, submitCount },
   } = useForm<FormValues>({ defaultValues: opened, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  const out = useRef(false);
+  const { sending, send } = useSending();
   const unchanged = Object.keys(changeOf(opened, watch())).length === 0;
 
   const save = async (values: FormValues) => {
     const change = changeOf(opened, values);
-    if (out.current || Object.keys(change).length === 0) return;
-    out.current = true;
-    await followInSession(() => updateWebhook(webhook.id, change), {
-      done: (answer) => {
-        setOpened(valuesOf(answer));
-        reset(valuesOf(answer));
-        setToast({
-          type: TOAST_TYPE.SUCCESS,
-          title: t("toast.success"),
-          message: t("workspace_settings.settings.webhooks.detail.saved"),
-        });
-        tookOver(webhook, answer);
-      },
-      failed: (error) => showRefusal(error, (field, message) => setError(field, { type: "server", message })),
-    });
-    out.current = false;
+    if (Object.keys(change).length === 0) return;
+    await send(() =>
+      followInSession(() => updateWebhook(webhook.id, change), {
+        done: (answer) => {
+          setOpened(valuesOf(answer));
+          reset(valuesOf(answer));
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("toast.success"),
+            message: t("workspace_settings.settings.webhooks.detail.saved"),
+          });
+          tookOver(webhook, answer);
+        },
+        failed: (error) => showRefusal(error, (field, message) => setError(field, { type: "server", message })),
+      })
+    );
   };
 
   return (
@@ -116,8 +117,8 @@ export function WebhookEditForm(props: Props) {
         name="events"
         render={({ field: { value, onChange } }) => <WebhookEventSwitches value={value} onChange={onChange} />}
       />
-      <Button variant="primary" size="lg" type="submit" disabled={unchanged} loading={isSubmitting}>
-        {isSubmitting ? t("saving") : t("save")}
+      <Button variant="primary" size="lg" type="submit" disabled={unchanged} loading={sending}>
+        {sending ? t("saving") : t("save")}
       </Button>
     </form>
   );

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectsAppPowerKProvider } from "./projects-app-provider";
 import { PowerKStore } from "@/store/power-k.store";
 
-const ui = vi.hoisted(() => ({ toggle: vi.fn(), setPage: vi.fn(), navigate: vi.fn() }));
+const ui = vi.hoisted(() => ({ toggle: vi.fn(), navigate: vi.fn() }));
 type Params = { workspaceSlug?: string; projectId?: string; workItem?: string };
 const ParamsContext = createContext<Params>({});
 const PowerKContext = createContext<PowerKStore | undefined>(undefined);
@@ -25,7 +25,6 @@ vi.mock("@/hooks/store/use-power-k", () => ({
       activeContext: "global",
       isPowerKModalOpen: false,
       togglePowerKModal: ui.toggle,
-      setActivePage: ui.setPage,
     },
 }));
 vi.mock("./config/registered-commands", () => ({ RegisteredCommands: () => null }));
@@ -99,15 +98,11 @@ it.each([
 ])("route scope changes retire the real palette state and Back cannot reopen it: %j", async (first, next) => {
   const powerK = new PowerKStore();
   await render(first, powerK);
-  await act(async () => {
-    powerK.togglePowerKModal(true);
-    powerK.setActivePage("update-work-item-state");
-  });
+  await act(async () => powerK.togglePowerKModal(true));
   await render({ ...first }, powerK);
   expect(powerK.isPowerKModalOpen).toBe(true);
   await render(next, powerK);
   expect(powerK.isPowerKModalOpen).toBe(false);
-  expect(powerK.activePage).toBeNull();
   await render(first, powerK);
   expect(powerK.isPowerKModalOpen).toBe(false);
 });
@@ -121,7 +116,6 @@ it("workspace and project routes retain their command hosts and retire them on r
   expect(host.querySelector("[data-work-item]")).toBeNull();
   await act(async () => root.render(null));
   expect(ui.toggle).toHaveBeenLastCalledWith(false);
-  expect(ui.setPage).toHaveBeenLastCalledWith(null);
 });
 it("mounts the project's dialogs' host anew for each project, the host before closing what it renders as it goes", async () => {
   await render({ workspaceSlug: "ws", projectId: "A" });

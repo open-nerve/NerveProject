@@ -17,8 +17,7 @@ import { useNotifications } from "@/hooks/store/use-notifications";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { followInSession } from "@/lib/in-session";
-// store
-import { viewOffers } from "@/store/notification/filters";
+import { viewOffers } from "@/lib/notification/filters";
 // local imports
 import { useNotificationPageState } from "../page-state";
 import { NotificationSnoozeMenu } from "./snooze-menu";

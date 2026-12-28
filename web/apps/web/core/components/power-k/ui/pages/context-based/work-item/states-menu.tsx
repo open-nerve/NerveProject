@@ -17,32 +17,28 @@ import { PowerKProjectStatesMenuItems } from "./state-menu-item";
 
 type Props = {
   handleSelect: (stateId: string) => void;
-  workItemDetails: Issue;
+  workItem: Issue;
 };
 
 export const PowerKProjectStatesMenu = observer(function PowerKProjectStatesMenu(props: Props) {
-  const { workItemDetails } = props;
+  const { workItem } = props;
   // store hooks
   const { fetchProjectStates, getProjectStateIds, getStateById } = useProjectState();
   // derived values
-  const projectStateIds = getProjectStateIds(workItemDetails.project_id);
+  const projectStateIds = getProjectStateIds(workItem.project_id);
   const projectStates = projectStateIds ? projectStateIds.map((stateId) => getStateById(stateId)) : undefined;
   const filteredProjectStates = projectStates ? projectStates.filter((state) => !!state) : undefined;
 
   if (!filteredProjectStates)
     return (
-      <PowerKDirectoryRead
-        directory="PROJECT_STATES"
-        projectId={workItemDetails.project_id}
-        fetch={fetchProjectStates}
-      />
+      <PowerKDirectoryRead directory="PROJECT_STATES" projectId={workItem.project_id} fetch={fetchProjectStates} />
     );
 
   return (
     <Command.Group>
       <PowerKProjectStatesMenuItems
         {...props}
-        selectedStateId={workItemDetails.state_id ?? undefined}
+        selectedStateId={workItem.state_id ?? undefined}
         states={filteredProjectStates}
       />
     </Command.Group>

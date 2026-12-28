@@ -32,20 +32,20 @@ import {
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
+vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/layouts/auth-layout/use-workspace-fetch", () => ({
   useWorkspaceFetch: (slug: string) => (slug === "ws" ? { kind: "ready" } : { kind: "not-found", hasWorkspaces: true }),
 }));
 vi.mock("@/components/navigation/top-navigation-root", () => ({ TopNavigationRoot: () => <UserMenuRoot /> }));
-vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => null }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));

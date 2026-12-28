@@ -8,7 +8,8 @@ import { useViews } from "@/hooks/store/use-views";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { viewRequests } from "@/store/views/fake-views";
 import type { ViewContainer } from "@/store/views/view-container";
-import { ViewActionsHost, useViewsPage } from "./actions-host";
+import { ViewActionsHost } from "./actions-host";
+import { useViewsPage } from "./views-page";
 import { ViewListItem } from "./view-list-item";
 
 // The pages of a project's views as a view's quick actions are on them (P6a spec 2.3), for their tests: its list, a

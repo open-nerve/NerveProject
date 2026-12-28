@@ -11,7 +11,6 @@ import { issueDetailOf, issueStoreTab } from "./fake-issues";
 import { acme, detailOf, holdDetail, writesTab } from "./intake/fake-intake";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 
 const SETS = [
   ["labels", "label"],
@@ -49,7 +48,7 @@ describe.each(SETS)("a work item's %s", (field, name) => {
   });
   const senders: [string, (set: SetChange) => Promise<unknown>][] = [
     ["a list's update", (set) => tab.app.issue.projectIssues.updateIssue("ws", "A", "x", change(set))],
-    ["the detail's update", (set) => tab.app.issue.issueDetail.updateIssue("ws", "A", "x", change(set))],
+    ["the detail's update", (set) => tab.app.issue.issueDetail.issue.updateIssue("ws", "A", "x", change(set))],
   ];
 
   it.each(senders)("%s sends what is added and what is taken out, each in its turn, never the set", async (_, send) => {
@@ -110,7 +109,7 @@ describe("a work item of a project's intake", () => {
 
   it("sends its labels' and assignees' changes by the intake's route, and none of its modules", async () => {
     holdDetail(tab, { assignee_ids: [], label_ids: [] });
-    const update = (change: IssueChange) => tab.root.issueDetail.updateIssue(acme.slug, "p-web", "i-x", change);
+    const update = (change: IssueChange) => tab.root.issueDetail.issue.updateIssue(acme.slug, "p-web", "i-x", change);
     const both = track(update({ assignees: { add: ["u-bob"] }, labels: { remove: ["l-old"] } }));
     const answer = detailOf("x", { assignee_ids: ["u-bob"], updated_at: "2026-11-24T09:00:01Z" });
     await inTurn(tab.nerve, 0, ["PATCH", "/api/v0/intake-issues/i-x"], json(200, answer));

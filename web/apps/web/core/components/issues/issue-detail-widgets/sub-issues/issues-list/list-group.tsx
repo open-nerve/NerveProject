@@ -6,12 +6,11 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { CircleDashed } from "lucide-react";
 import { Collapsible } from "@makeplane/propel/components/collapsible";
 import type { IGroupByColumn, TSubIssueOperations } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 import { SubIssuesListItem } from "./list-item";
 
 interface TSubIssuesListGroupProps {
@@ -24,8 +23,8 @@ interface TSubIssuesListGroupProps {
   rootIssueId: string;
   openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
-  storeType?: EIssuesStoreType;
   spacingLeft?: number;
+  renderSubIssues: (issue: Issue) => ReactNode;
 }
 
 export const SubIssuesListGroup = observer(function SubIssuesListGroup(props: TSubIssuesListGroupProps) {
@@ -39,8 +38,8 @@ export const SubIssuesListGroup = observer(function SubIssuesListGroup(props: TS
     openRowDialog,
     subIssueOperations,
     workItemIds,
-    storeType = EIssuesStoreType.PROJECT,
     spacingLeft = 0,
+    renderSubIssues,
   } = props;
 
   const isAllIssues = group.id === "";
@@ -62,7 +61,7 @@ export const SubIssuesListGroup = observer(function SubIssuesListGroup(props: TS
       openRowDialog={openRowDialog}
       subIssueOperations={subIssueOperations}
       spacingLeft={spacingLeft}
-      storeType={storeType}
+      renderSubIssues={renderSubIssues}
     />
   ));
 

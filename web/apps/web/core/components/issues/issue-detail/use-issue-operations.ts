@@ -8,8 +8,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 export type TIssueOperations<TUpdate = IssueChange> = {
   fetch: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
@@ -26,7 +26,7 @@ export type TIssueOperations<TUpdate = IssueChange> = {
  * waiting for confirmation.
  */
 export function useDetailCommand(workspaceSlug: string, projectId: string | undefined, scope: string) {
-  const capture = useDetailScope(workspaceSlug, projectId, scope, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, scope, true);
   const refusedChange = useRefusedChange();
   return useCallback(
     async <T>(command: () => Promise<T>, listedId?: string): Promise<T> => {
@@ -55,15 +55,15 @@ export function useIssueOperations(
 ): TIssueOperations {
   const detail = useIssueDetail();
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const refuse = useFailedChangeToast();
   const { t } = useTranslation();
   return useMemo(
     () => ({
       fetch: async (ws, project, id) => {
-        await detail.fetchIssue(ws, project, id);
+        await detail.issue.fetchIssue(ws, project, id);
       },
-      update: (ws, project, id, body) => run(() => detail.updateIssue(ws, project, id, body)),
+      update: (ws, project, id, body) => run(() => detail.issue.updateIssue(ws, project, id, body)),
       prepareUpdate: () => {
         const current = capture();
         const inSession = sessionGuard();
@@ -85,7 +85,7 @@ export function useIssueOperations(
             throw new SessionChangedError();
           let stored: IssueDetail;
           try {
-            stored = await detail.updateIssue(ws, project, id, body);
+            stored = await detail.issue.updateIssue(ws, project, id, body);
           } catch (error) {
             // Once the user has left the text, its host says so, and of the last save alone (useLateRefusal).
             if (current() && inSession() && !(error instanceof SessionChangedError)) refuse(error);

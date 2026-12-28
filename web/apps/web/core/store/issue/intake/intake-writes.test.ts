@@ -9,7 +9,7 @@ import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { inTurn, sent } from "@/store/fake-queue";
 import { issueCommentOf, issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
@@ -28,12 +28,11 @@ import {
   shownList,
   writesTab,
 } from "@/store/issue/intake/fake-intake";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 
 // The writes of a work item of an intake (P5a spec 2.4, R3, R28, R33; re-94 S1, m1, m2): each goes through the work
 // item's one queue of M4's writes, in turn with its comments' and the others'; where a content change goes is decided
@@ -111,7 +110,7 @@ it("sends a content change of a work item held in an intake to its intake, confi
   const renamed = detailOf("x", { name: "renamed", priority: "high", updated_at: at(1) });
   const change = await sent(
     tab.nerve,
-    () => tab.root.issueDetail.updateIssue(acme.slug, "p-web", "i-x", { name: "renamed", priority: "high" }),
+    () => tab.root.issueDetail.issue.updateIssue(acme.slug, "p-web", "i-x", { name: "renamed", priority: "high" }),
     ["PATCH", INTAKE],
     json(200, renamed)
   );

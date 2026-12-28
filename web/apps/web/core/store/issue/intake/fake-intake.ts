@@ -18,10 +18,10 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { issueOf, requestedIssue } from "@/store/issue/fake-issues";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
@@ -96,7 +96,7 @@ export const snoozedToo: IntakeFilters = { ...open, statuses: ["pending", "snooz
 
 /**
  * The intake store of a session whose caller, u-me, nerve listed acme and beta as his workspaces; the requests so far
- * forgotten. Its test mocks the tab's session (@/lib/auth/api-client, @/lib/store-context) before it calls this.
+ * forgotten. Its test mocks the tab's session (@/lib/auth/api-client) before it calls this.
  */
 export async function intakeTab() {
   const { RootStore } = await import("@/store/root.store");

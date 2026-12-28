@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
+// oxlint-disable-next-line no-restricted-imports -- a picture over the whole window, no box of ModalCore's
 import { Dialog, DialogPanel } from "@headlessui/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";

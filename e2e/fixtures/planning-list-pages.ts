@@ -323,7 +323,9 @@ export function tableOrder(page: Page): Promise<string[]> {
   return page
     .getByRole("table")
     .locator("tbody > tr")
-    .evaluateAll((rows) => rows.flatMap((row) => row.querySelector('td[id^="issue-"]')?.id.slice(6) ?? []));
+    .evaluateAll((rows) =>
+      rows.flatMap((row) => row.querySelector("td[data-issue-id]")?.getAttribute("data-issue-id") ?? [])
+    );
 }
 
 /** Deletes the attachment of id through the API, as the caller of token, who may change its work item. */

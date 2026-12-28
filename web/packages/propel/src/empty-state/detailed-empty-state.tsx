@@ -6,7 +6,7 @@
 
 // local imports
 import { Button } from "../button/button";
-import { cn } from "../utils/classname";
+import { cn } from "@nerve/utils";
 import { getDetailedAsset } from "./assets/asset-registry";
 import type { DetailedAssetType } from "./assets/asset-types";
 import type { BaseEmptyStateCommonProps } from "./types";

@@ -5,9 +5,8 @@
  */
 
 // nerve imports
-import type { TIssuePriorities } from "@nerve/constants";
 import { ISSUE_PRIORITIES } from "@nerve/constants";
-import type { TFilterProperty, TSupportedOperators } from "@nerve/types";
+import type { TFilterProperty, TIssuePriorities, TSupportedOperators } from "@nerve/types";
 import { EQUALITY_OPERATOR, COLLECTION_OPERATOR } from "@nerve/types";
 // local imports
 import type { TCreateFilterConfigParams, IFilterIconConfig, TCreateFilterConfig } from "../../../rich-filters";

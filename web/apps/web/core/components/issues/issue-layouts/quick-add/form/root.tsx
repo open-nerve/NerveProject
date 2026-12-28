@@ -15,17 +15,15 @@ import { useOutsideClickDetector } from "@nerve/hooks";
 // types
 
 import { EIssueLayoutTypes } from "@nerve/types";
-// components
-import type { TQuickAddIssueForm } from "@/components/issues/issue-layouts/quick-add";
-import {
-  CalendarQuickAddIssueForm,
-  KanbanQuickAddIssueForm,
-  ListQuickAddIssueForm,
-  SpreadsheetQuickAddIssueForm,
-} from "@/components/issues/issue-layouts/quick-add";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import useKeypress from "@/hooks/use-keypress";
+// local imports
+import type { TQuickAddIssueForm } from "../root";
+import { CalendarQuickAddIssueForm } from "./calendar";
+import { KanbanQuickAddIssueForm } from "./kanban";
+import { ListQuickAddIssueForm } from "./list";
+import { SpreadsheetQuickAddIssueForm } from "./spreadsheet";
 
 export type TQuickAddIssueFormRoot = {
   isOpen: boolean;

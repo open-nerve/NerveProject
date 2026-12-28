@@ -15,26 +15,22 @@ import { useLabel } from "@/hooks/store/use-label";
 
 type Props = {
   handleSelect: (label: Label) => void;
-  workItemDetails: Issue;
+  workItem: Issue;
 };
 
 export const PowerKWorkItemLabelsMenu = observer(function PowerKWorkItemLabelsMenu(props: Props) {
-  const { handleSelect, workItemDetails } = props;
+  const { handleSelect, workItem } = props;
   // store hooks
   const { fetchProjectLabels, getProjectLabelIds, getLabelById } = useLabel();
   // derived values
-  const projectLabelIds = getProjectLabelIds(workItemDetails.project_id);
+  const projectLabelIds = getProjectLabelIds(workItem.project_id);
   const labelsList = projectLabelIds ? projectLabelIds.map((labelId) => getLabelById(labelId)) : undefined;
   const filteredLabelsList = labelsList ? labelsList.filter((label) => !!label) : undefined;
 
   if (!filteredLabelsList)
     return (
-      <PowerKDirectoryRead
-        directory="PROJECT_LABELS"
-        projectId={workItemDetails.project_id}
-        fetch={fetchProjectLabels}
-      />
+      <PowerKDirectoryRead directory="PROJECT_LABELS" projectId={workItem.project_id} fetch={fetchProjectLabels} />
     );
 
-  return <PowerKLabelsMenu labels={filteredLabelsList} onSelect={handleSelect} value={workItemDetails.label_ids} />;
+  return <PowerKLabelsMenu labels={filteredLabelsList} onSelect={handleSelect} value={workItem.label_ids} />;
 });

@@ -95,7 +95,6 @@ const mount = async (initialValue: string) => {
         id="spoken"
         editable
         dragDropEnabled
-        bubbleMenuEnabled={false}
         disabledExtensions={[]}
         label="Text"
         getEditorMetaData={getEditorMetaData}
@@ -135,7 +134,7 @@ describe("an open editor whose page changes its language", () => {
   });
 
   it("keeps its field, caret, history and unsaved text", async () => {
-    const { editor, ref, changed } = await mount("<p>Saved</p>");
+    const { editor, changed } = await mount("<p>Saved</p>");
     const field = editor.view.dom;
     field.focus();
     editor.commands.setTextSelection(6);
@@ -148,7 +147,7 @@ describe("an open editor whose page changes its language", () => {
     expect(editor.isDestroyed).toBe(false);
     expect([editor.getText(), editor.state.selection.from]).toEqual(["Saved typed", 3]);
     expect(changed).not.toHaveBeenCalled();
-    await act(async () => ref.current!.undo());
+    await act(async () => void editor.commands.undo());
     expect(editor.getText()).toBe("Saved");
   });
 

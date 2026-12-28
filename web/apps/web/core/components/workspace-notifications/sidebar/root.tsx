@@ -8,8 +8,8 @@ import { observer } from "mobx-react";
 // nerve imports
 import { Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-// store
-import { filterKey } from "@/store/notification/filters";
+// lib
+import { filterKey } from "@/lib/notification/filters";
 // local imports
 import { useNotificationPageState } from "../page-state";
 import { NotificationAppliedFilters } from "./applied-filters";

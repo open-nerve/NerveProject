@@ -6,7 +6,7 @@
 import { enableStaticRendering } from "mobx-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { snoozeInstant } from "@/store/issue/intake/status";
+import { snoozeInstant } from "@/lib/intake/status";
 import { IntakeStatusChip } from "./status-chip";
 
 // The days a snoozed work item has to go, as the chip of its status says them: those of the browser's calendar from

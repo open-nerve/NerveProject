@@ -13,7 +13,7 @@ import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { useRecordVisit } from "./use-record-visit";
 
@@ -21,7 +21,7 @@ import { useRecordVisit } from "./use-record-visit";
 // target or in a new session, by that session's stores; and silent whatever stops it, nerve's refusal or a change of
 // session: no toast, nothing in the console, no rejection left unhandled.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

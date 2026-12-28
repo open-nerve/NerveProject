@@ -3,7 +3,7 @@
  * The one stand-in for the editors of this folder, lite-text and rich-text, for tests that are not about what an editor
  * makes of a document: a text field that shows the stored HTML itself.
  *
- *   vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+ *   vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
  *
  * It keeps to the real ones in what a host can tell, and fake-editor.test.tsx runs one table over both:
  * - An editor is built in an effect after the first commit, from the initialValue of the last render, and built again,
@@ -38,14 +38,7 @@ type Props = LiteProps | (RichProps & { onEnterKeyPress?: undefined });
 type Content = { html: string; past: string[]; future: string[] };
 type Api = Pick<
   EditorRefApi,
-  | "clearEditor"
-  | "focus"
-  | "getMarkDown"
-  | "isAnyDropbarOpen"
-  | "isEditorReadyToDiscard"
-  | "redo"
-  | "setEditorValue"
-  | "undo"
+  "clearEditor" | "focus" | "getMarkDown" | "isAnyDropbarOpen" | "isEditorReadyToDiscard" | "setEditorValue"
 >;
 
 function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
@@ -97,9 +90,7 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
               }),
             isAnyDropbarOpen: () => false,
             isEditorReadyToDiscard: () => !contentImageIDs(content.current.html).incomplete,
-            redo,
             setEditorValue: replace,
-            undo,
           },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the methods read what is current
     [built]

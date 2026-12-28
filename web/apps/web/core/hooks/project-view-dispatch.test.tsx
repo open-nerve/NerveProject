@@ -13,14 +13,14 @@ import type { View } from "@nerve/api-client";
 import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
 import { usePageDisplay } from "@/components/issues/use-page-display";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
 import { viewOf } from "@/store/views/fake-views";
 import { usePageIssueFilters } from "./store/use-page-issue-filters";
-import { useGroupIssuesDragNDrop } from "./use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueListMount } from "./use-issue-list-mount";
 import { useIssuesActions } from "./use-issues-actions";
 
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
   get rootStore() {
     return fixture.app;
@@ -149,7 +149,7 @@ it("drops a row of a view's page's list through the view page's commands", async
   await onViewPage(view);
   const read = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectViewIssues.fetchIssues("ws", "A", view.id, { limit: 20 }),
+    () => tab.app.issue.projectViewIssues.fetchIssues("ws", { projectID: "A", viewID: view.id }, { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   read.call.answer(json(200, issuePageOf([issueOf("x"), { ...issueOf("n"), sort_order: 2000 }])));

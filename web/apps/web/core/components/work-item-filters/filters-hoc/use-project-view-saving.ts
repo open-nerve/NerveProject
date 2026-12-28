@@ -6,16 +6,16 @@
 import { useCallback, useMemo, useState } from "react";
 // nerve imports
 import type { ViewFilters } from "@nerve/api-client";
-import type { TSaveViewOptions } from "@nerve/constants";
+import type { TSaveViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
+import type { ViewContent } from "@/lib/views/view-content";
 // store
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";
-import type { ViewContent } from "@/store/views/view-content";
 // local imports
 import { useViewUpdate } from "./use-view-update";
 

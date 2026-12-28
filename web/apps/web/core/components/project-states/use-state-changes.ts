@@ -8,7 +8,7 @@ import type { StateCreate, StateGroup, StateUpdate } from "@nerve/api-client";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 
 /** The fields of a state's form under which nerve's refusals show, in the order their messages show. */

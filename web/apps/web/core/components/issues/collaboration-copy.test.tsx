@@ -8,11 +8,11 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { CreateIssueToastActionItems } from "./create-issue-toast-action-items";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
-import { useProjectIssueMenuItems } from "./issue-layouts/quick-action-dropdowns/helper";
+import { useMenuItems } from "@/components/common/menu-commands";
+import { useLinkCommands, type MenuCommands } from "./issue-layouts/quick-action-dropdowns/menu-commands";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const session = vi.hoisted(() => ({ loginId: "copy" }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: session }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
@@ -28,15 +28,11 @@ const issue = issueDetailOf("x");
 type ConsumerKind = "creation" | "comment" | "layout";
 function Consumer({ kind }: { kind: ConsumerKind }) {
   const comments = useWorkItemCommentOperations("ws", "A", "x");
-  const menu = useProjectIssueMenuItems({
-    issue,
-    workspaceSlug: "ws",
-    projectIdentifier: "A",
-    isEditingAllowed: true,
-    isDeletingAllowed: true,
-    setIssueToEdit: () => {},
-    setCreateUpdateIssueModal: () => {},
-    setDeleteIssueModal: () => {},
+  const menu = useMenuItems<MenuCommands["archived"]>({
+    restore: false,
+    "open-in-new-tab": false,
+    "copy-link": useLinkCommands(issue, "ws", "A").copyLink,
+    delete: false,
   });
   if (kind === "creation") return <CreateIssueToastActionItems workspaceSlug="ws" issueId="x" />;
   return (

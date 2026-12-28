@@ -11,6 +11,9 @@ export enum EIssueLayoutTypes {
   SPREADSHEET = "spreadsheet",
 }
 
+/** A layout as the preferences and the views name it. */
+export type TIssueLayout = `${EIssueLayoutTypes}`;
+
 export enum EIssuesStoreType {
   PROFILE = "PROFILE",
   PROJECT = "PROJECT",
@@ -22,8 +25,9 @@ export enum EIssuesStoreType {
   GLOBAL = "GLOBAL",
   ARCHIVED = "ARCHIVED",
   DEFAULT = "DEFAULT",
-  WORKSPACE_DRAFT = "WORKSPACE_DRAFT",
 }
+/** The kinds of page that list work items: DEFAULT is a page that has none, the drafts' too. */
+export type TListPageType = Exclude<EIssuesStoreType, EIssuesStoreType.DEFAULT>;
 
 export type TWorkItemWidgets = "sub-work-items" | "relations" | "links" | "attachments";
 

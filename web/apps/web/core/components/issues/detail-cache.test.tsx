@@ -15,7 +15,7 @@ import { DetailResourceError } from "./issue-detail-widgets/resource-error";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
@@ -118,7 +118,7 @@ it("siblings already held are shown at once, while they are read again", async (
   };
   await act(async () => {
     await tab.app.issue.issues.refreshAuthoritative("parent");
-    await tab.app.issue.issueDetail.fetchSubIssues("ws", "A", "parent");
+    await tab.app.issue.issueDetail.subIssues.fetchSubIssues("ws", "A", "parent");
   });
   tab.nerve.respond = undefined;
   tab.nerve.calls.length = 0;

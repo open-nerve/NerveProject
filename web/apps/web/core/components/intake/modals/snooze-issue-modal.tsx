@@ -18,8 +18,7 @@ import { DateDropdown } from "@/components/dropdowns/date";
 import { formRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { startOfToday } from "@/lib/today";
-// store
-import { snoozeDay, snoozeInstant } from "@/store/issue/intake/status";
+import { snoozeDay, snoozeInstant } from "@/lib/intake/status";
 
 /** nerve's field whose refusal the modal shows under its own: the moment, under the day. */
 const FIELDS = ["snoozed_till"] as const;

@@ -91,6 +91,17 @@ describe("ProjectStore, the changes", () => {
     expect(store.getProjectByIdentifier("WEB")).toEqual(renamed);
   });
 
+  it("shows nerve's answer to a change of a project its list does not have yet, which stays as nerve gave it", async () => {
+    const { nerve, store } = await loaded();
+    const added = projectOf("ADDED", acme.id, { member_role: 20 });
+    await loadProject(nerve, store, added);
+    const answer = { ...added, name: "Added since" };
+    const request: Endpoint = ["PATCH", `/api/v0/projects/${added.id}`];
+    await sent(nerve, () => store.updateProject(added.id, { name: answer.name }), request, json(200, answer));
+    expect(store.getProjectById(added.id)).toEqual(answer);
+    expect(store.workspaceProjectIds).toEqual(ids([web, ops, docs]));
+  });
+
   it("moves a project to the archived list and back as nerve archives and unarchives it, its own read too", async () => {
     const { nerve, store } = await loaded();
     await loadArchivedProjects(nerve, store, acme, [old]);

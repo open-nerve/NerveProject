@@ -6,12 +6,8 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { ILabelStore } from "@/store/label.store";
 
-export const useLabel = (): ILabelStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useLabel must be used within StoreProvider");
-  return context.label;
-};
+export const useLabel = (): ILabelStore => useContext(StoreContext).label;

@@ -22,7 +22,7 @@ import { problemMessageKey } from "@/lib/error-messages";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // store
-import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 
 type Props = {
   /** The route's workspace, whose favorites the folder is of. */

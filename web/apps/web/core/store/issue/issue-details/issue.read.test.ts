@@ -10,7 +10,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 configure({ safeDescriptors: false });
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -24,8 +23,8 @@ afterEach(() => {
 
 function isolateAuxiliary() {
   const detail = tab.app.issue.issueDetail;
-  const reactions = vi.spyOn(detail, "fetchReactions").mockResolvedValue([]);
-  vi.spyOn(detail, "fetchLinks").mockResolvedValue([]);
+  const reactions = vi.spyOn(detail.reaction, "fetchReactions").mockResolvedValue([]);
+  vi.spyOn(detail.link, "fetchLinks").mockResolvedValue([]);
   const activity = vi.spyOn(detail.activity, "fetchActivities").mockResolvedValue([]);
   vi.spyOn(detail.comment, "fetchComments").mockResolvedValue([]);
   vi.spyOn(detail.subIssues, "fetchSubIssues").mockResolvedValue([]);
@@ -38,7 +37,7 @@ it.each(["id", "project_id", "workspace_id"] as const)(
   "rejects a mismatched %s before canonical or auxiliary reads",
   async (field) => {
     const { detail, reactions } = isolateAuxiliary();
-    const { call, result } = await requestedIssue(tab.nerve, () => detail.fetchIssue("ws", "A", "one"), [
+    const { call, result } = await requestedIssue(tab.nerve, () => detail.issue.fetchIssue("ws", "A", "one"), [
       "GET",
       "/api/v0/issues/one",
     ]);
@@ -56,10 +55,11 @@ it.each(["a-1", "\u7814\u53d1-x-001"])(
   async (identifier) => {
     const { detail, reactions } = isolateAuxiliary();
     const project = projectOf("returned", tab.workspace.id, { id: "returned", identifier: "Server" });
-    const { call, result } = await requestedIssue(tab.nerve, () => detail.fetchIssueWithIdentifier("ws", identifier), [
-      "GET",
-      `/api/v0/workspaces/ws/issues/${encodeURIComponent(identifier)}`,
-    ]);
+    const { call, result } = await requestedIssue(
+      tab.nerve,
+      () => detail.issue.fetchIssueWithIdentifier("ws", identifier),
+      ["GET", `/api/v0/workspaces/ws/issues/${encodeURIComponent(identifier)}`]
+    );
     call.answer(json(200, issueDetailOf("one", project.id)));
     await until(() => tab.nerve.to(`/api/v0/projects/${project.id}`).length === 1, "project proof");
     expect(tab.app.issue.issues.held("one")).toBeUndefined();
@@ -75,10 +75,11 @@ it.each(["a-1", "\u7814\u53d1-x-001"])(
 
 it("a cold directory refusal remains observable without publishing any issue", async () => {
   const { detail, reactions } = isolateAuxiliary();
-  const { call, result } = await requestedIssue(tab.nerve, () => detail.fetchIssueWithIdentifier("ws", "cold-1"), [
-    "GET",
-    "/api/v0/workspaces/ws/issues/cold-1",
-  ]);
+  const { call, result } = await requestedIssue(
+    tab.nerve,
+    () => detail.issue.fetchIssueWithIdentifier("ws", "cold-1"),
+    ["GET", "/api/v0/workspaces/ws/issues/cold-1"]
+  );
   call.answer(json(200, issueDetailOf("one", "cold")));
   await until(() => tab.nerve.to("/api/v0/projects/cold").length === 1, "directory request");
   tab.nerve.to("/api/v0/projects/cold")[0]!.answer(problem(403, "forbidden"));
@@ -90,7 +91,7 @@ it("a cold directory refusal remains observable without publishing any issue", a
 
 it("identifier responses from another workspace start no project or resource requests", async () => {
   const { detail, reactions } = isolateAuxiliary();
-  const { call, result } = await requestedIssue(tab.nerve, () => detail.fetchIssueWithIdentifier("ws", "A-1"), [
+  const { call, result } = await requestedIssue(tab.nerve, () => detail.issue.fetchIssueWithIdentifier("ws", "A-1"), [
     "GET",
     "/api/v0/workspaces/ws/issues/A-1",
   ]);
@@ -104,11 +105,11 @@ it("identifier responses from another workspace start no project or resource req
 
 it("an older read of the same entry cannot publish after the newer one", async () => {
   const { detail } = isolateAuxiliary();
-  const first = await requestedIssue(tab.nerve, () => detail.fetchIssue("ws", "A", "one"), [
+  const first = await requestedIssue(tab.nerve, () => detail.issue.fetchIssue("ws", "A", "one"), [
     "GET",
     "/api/v0/issues/one",
   ]);
-  const second = await requestedIssue(tab.nerve, () => detail.fetchIssue("ws", "A", "one"), [
+  const second = await requestedIssue(tab.nerve, () => detail.issue.fetchIssue("ws", "A", "one"), [
     "GET",
     "/api/v0/issues/one",
   ]);
@@ -124,7 +125,7 @@ it("auxiliary activity and directory refusals are awaited with the confirmed cor
   const { detail, activity } = isolateAuxiliary();
   const error = new Error("activity refused");
   activity.mockRejectedValue(error);
-  const { call, result } = await requestedIssue(tab.nerve, () => detail.fetchIssue("ws", "A", "one"), [
+  const { call, result } = await requestedIssue(tab.nerve, () => detail.issue.fetchIssue("ws", "A", "one"), [
     "GET",
     "/api/v0/issues/one",
   ]);
@@ -136,7 +137,7 @@ it("auxiliary activity and directory refusals are awaited with the confirmed cor
 
 it("a directory response after permission ABA cannot revive identifier detail", async () => {
   const { detail, reactions } = isolateAuxiliary();
-  const reading = track(detail.fetchIssueWithIdentifier("ws", "A-1"));
+  const reading = track(detail.issue.fetchIssueWithIdentifier("ws", "A-1"));
   await until(() => tab.nerve.calls.length === 1, "identifier starts");
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

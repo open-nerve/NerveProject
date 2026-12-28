@@ -9,7 +9,7 @@ import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 import type { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
@@ -40,7 +40,7 @@ import type { IntakeSelectionPort } from "./selection-port";
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), where: "", fails: [] as ((error: unknown) => void)[] }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -56,7 +56,7 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/store/user/user-user-profile", () => ({
+vi.mock("@/hooks/store/user/use-user-profile", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
 }));
 vi.mock("@/components/issues/issue-detail/use-issue-operations", async (original) => ({
@@ -83,7 +83,7 @@ vi.mock("@/components/issues/issue-modal/modal", () => ({
       <button
         type="button"
         onClick={async () => {
-          await props.beforeFormSubmit?.();
+          if (props.kind === "accept") await props.onAccept();
           props.onClose();
         }}
       >

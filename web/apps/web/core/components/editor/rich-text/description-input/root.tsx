@@ -5,9 +5,9 @@
  */
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { setValueAfterCommit } from "../../set-value-after-commit";
+import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
-import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -15,10 +15,10 @@ import type { EditorImages, EditorRefApi, TExtensions } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { getDescriptionPlaceholderI18n } from "@nerve/utils";
-// components
-import { RichTextEditor } from "@/components/editor/rich-text";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
+// local imports
+import { RichTextEditor } from "../editor";
 
 export type DescriptionInputHandle = { restore: (confirm: () => Promise<string>) => Promise<void> };
 type Props = {

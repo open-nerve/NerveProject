@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { Outlet } from "react-router";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ViewActionsHost } from "@/components/views/actions-host";
 import { WorkspaceViewsPageStateProvider } from "@/components/workspace/views/page-state";
 // hooks
@@ -41,9 +41,9 @@ function WorkspaceViewsListLayout({ params }: Route.ComponentProps) {
           container={{ kind: "workspace", workspaceId: workspace.id, workspaceSlug }}
         >
           <AppHeader header={<WorkspaceViewsHeader workspaceSlug={workspaceSlug} />} />
-          <ContentWrapper>
+          <PageScrollArea>
             <Outlet />
-          </ContentWrapper>
+          </PageScrollArea>
         </ViewActionsHost>
       </WorkspaceViewsPageStateProvider>
     </Fragment>

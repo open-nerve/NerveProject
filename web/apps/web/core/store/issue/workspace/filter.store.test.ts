@@ -8,25 +8,18 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { json } from "@/lib/auth/fake-nerve";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import { track, until } from "@/lib/auth/fake-time";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
-import { workspacePageId } from "./page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();

@@ -37,7 +37,7 @@ const held = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return held.app;
   },
@@ -185,6 +185,7 @@ const menus = [
           parentIssueId="parent"
           rootIssueId="parent"
           issueId={issue.id}
+          renderSubIssues={() => null}
           canEdit
         />
       </IssueDetailHost>

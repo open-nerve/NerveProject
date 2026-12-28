@@ -10,7 +10,8 @@
 import type { Notification, NotificationPage, NotificationUnreadCount, Workspace } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
-import type { NotificationFilters } from "@/store/notification/filters";
+import type { NotificationFilters } from "@/lib/notification/filters";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 import type { INotificationStore } from "@/store/notification/notification.store";
 import { NotificationStore } from "@/store/notification/notification.store";
 import { RouterStore } from "@/store/router.store";
@@ -108,7 +109,7 @@ export async function notificationTab() {
 export function loadUnreadCount(
   nerve: FakeNerve,
   store: INotificationStore,
-  workspace: Pick<Workspace, "id" | "slug">,
+  workspace: WorkspaceRef,
   count: NotificationUnreadCount
 ) {
   const path = notificationRequests.unreadCount(workspace);
@@ -119,7 +120,7 @@ export function loadUnreadCount(
 export function loadList(
   nerve: FakeNerve,
   store: INotificationStore,
-  workspace: Pick<Workspace, "id" | "slug">,
+  workspace: WorkspaceRef,
   filters: NotificationFilters,
   page: NotificationPage
 ) {

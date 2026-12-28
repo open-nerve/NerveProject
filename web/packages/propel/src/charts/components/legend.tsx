@@ -8,7 +8,7 @@ import React from "react";
 import type { LegendProps } from "recharts";
 // nerve imports
 import type { TChartLegend } from "@nerve/types";
-import { cn } from "../../utils/classname";
+import { cn } from "@nerve/utils";
 
 export const getLegendProps = (args: TChartLegend): LegendProps => {
   const { align, layout, verticalAlign } = args;

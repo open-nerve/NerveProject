@@ -6,7 +6,8 @@ import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
 import { countOf, notificationOf, pageOf } from "@/store/notification/fake-notifications";
-import { type NotificationListQuery, NotificationService } from "./notification.service";
+import { NotificationService } from "./notification.service";
+import type { NotificationListQuery } from "@/lib/notification/filters";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

@@ -13,10 +13,10 @@ import type { IIssueDisplayFilterOptions } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf } from "@/store/project/fake-projects";
-import { usePlanningPagePreferencesFollow } from "./use-planning-page-preferences-follow";
+import { useListPreferencesFollow } from "./use-list-preferences-follow";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
@@ -26,9 +26,9 @@ const fixture = vi.hoisted(() => ({
   session: { loginId: "one" },
   params: {} as Record<string, string>,
   actions: undefined as IssueActions | undefined,
-  follow: undefined as ReturnType<typeof usePlanningPagePreferencesFollow> | undefined,
+  follow: undefined as ReturnType<typeof useListPreferencesFollow> | undefined,
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),
@@ -49,7 +49,7 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
   fixture.actions = useIssuesActions(EIssuesStoreType.CYCLE);
-  fixture.follow = usePlanningPagePreferencesFollow(EIssuesStoreType.CYCLE);
+  fixture.follow = useListPreferencesFollow(EIssuesStoreType.CYCLE);
   return null;
 }
 const render = () =>
@@ -101,7 +101,7 @@ afterEach(async () => {
 async function change(update: IIssueDisplayFilterOptions) {
   let settled!: Promise<void>;
   await act(async () => {
-    settled = fixture.actions!.updateFilters("A", EIssueFilterType.DISPLAY_FILTERS, update);
+    settled = fixture.actions!.updateFilters(EIssueFilterType.DISPLAY_FILTERS, update);
     await until(() => writes().length === 1, "the change of the page's preferences");
   });
   expect(writes()[0]).toMatchObject({ path: `/api/v0/me/cycles/${C1}/preferences` });

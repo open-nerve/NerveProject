@@ -17,7 +17,7 @@ import type { RootStore } from "@/store/root.store";
 import { C1, planningPageTab, cyclePreferencesOf, layouts } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -51,7 +51,7 @@ const cycleControl = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (button) => button.textContent?.startsWith("common.cycle: ") && button.textContent.endsWith(", first")
   );
-const row = () => document.querySelector('[id^="issue-first"]');
+const row = () => document.querySelector('[data-issue-id^="first"]');
 const writes = () => page.nerve.to("/api/v0/issues/first").filter((call) => call.method === "PATCH");
 const progressReads = () => page.nerve.to(cycleRequests.progress({ id: C1 }));
 

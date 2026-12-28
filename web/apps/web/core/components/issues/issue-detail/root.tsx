@@ -8,12 +8,11 @@ import { IssueDetailHost } from "../detail-host";
 import { useIssueOperations } from "./use-issue-operations";
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // assets
 import emptyIssue from "@/app/assets/empty-state/issue.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -45,7 +44,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     relation,
     link,
   } = useIssueDetail();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   // The work item's properties are beside it, or within it on a window too narrow for that: in one place at a time.
   const isNarrow = useSize()[0] < 768;
 
@@ -69,12 +68,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     else await rootIssueStore.issues.refreshAuthoritative(issueId);
   };
   // checking if issue is editable, based on user role
-  const isEditable = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const isEditable = can("issue.update", workspaceSlug, projectId);
 
   return (
     <>
@@ -92,7 +86,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             <div role="status">{t("common.loading")}</div>
           )
         ) : !issue ? (
-          <EmptyState
+          <NotFoundState
             image={emptyIssue}
             title={t("issue.empty_state.issue_detail.title")}
             description={t("issue.empty_state.issue_detail.description")}

@@ -5,9 +5,10 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
-import { useRefusedChange } from "../use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   workspaceSlug: string;
@@ -18,15 +19,14 @@ type Props = {
 };
 export const IssueDescriptionVersions = observer(function IssueDescriptionVersions(props: Props) {
   const { workspaceSlug: ws, projectId: project, issueId: id, restoreDescription, isRestoreDisabled } = props;
-  const { rootIssueStore: root, versions, issue } = useIssueDetail();
+  const { versions, issue } = useIssueDetail();
   const { getUserDetails } = useMember();
   const { images } = useIssueImages(ws, project, id, true);
-  const scope = useDetailScope(ws, project, id, true);
+  const scope = usePermissionScope(ws, project, id, true);
   const refusedChange = useRefusedChange();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
   const item = issue.getIssueDetailById(id);
   const canRead = !!item && versions.canRead(ws, project);
-  const identity = root.permissionReads.identity(workspace?.id, [project], true);
+  const identity = usePermissionIdentity(ws, project, { member: true });
   const { error, mutate } = useSessionSWR(
     canRead ? ["ISSUE_DESCRIPTION_VERSIONS", identity, ws, project, id] : null,
     (_identity, slug, projectID, issueID) => versions.fetchVersions(slug, projectID, issueID),

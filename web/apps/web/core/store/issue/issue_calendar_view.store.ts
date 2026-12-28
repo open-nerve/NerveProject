@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { observable, action, makeObservable, runInAction, computed, reaction } from "mobx";
+import { observable, action, makeObservable, computed, reaction } from "mobx";
 import type { IReactionDisposer } from "mobx";
 
 // helpers
@@ -12,19 +12,23 @@ import { computedFn } from "mobx-utils";
 import type { ICalendarPayload, ICalendarWeek } from "@nerve/types";
 import { EStartOfTheWeek } from "@nerve/types";
 import { generateCalendarData } from "@nerve/utils";
+import { startOfToday } from "@/lib/today";
 // types
 import type { IIssueRootStore } from "./root.store";
 
+/** A day of the month the month layout shows, and one of the week the week layout does. */
+type ActiveDates = { activeMonthDate: Date; activeWeekDate: Date };
+
 export interface ICalendarStore {
   dispose(): void;
-  calendarFilters: {
-    activeMonthDate: Date;
-    activeWeekDate: Date;
-  };
-  calendarPayload: ICalendarPayload | null;
+  readonly calendarFilters: ActiveDates;
+  /** The months gone to, laid out by their weeks. */
+  calendarPayload: ICalendarPayload;
 
   // action
-  updateCalendarFilters: (filters: Partial<{ activeMonthDate: Date; activeWeekDate: Date }>) => void;
+  updateCalendarFilters: (filters: Partial<ActiveDates>) => void;
+  /** Shows today's month and week, and those of the day it then is as the days go by. */
+  goToToday: () => void;
   updateCalendarPayload: (date: Date) => void;
   regenerateCalendar: () => void;
 
@@ -41,32 +45,32 @@ export interface ICalendarStore {
 export class CalendarStore implements ICalendarStore {
   private readonly stopObservingPreference: IReactionDisposer;
   // observables
-  calendarFilters: { activeMonthDate: Date; activeWeekDate: Date } = {
-    activeMonthDate: new Date(),
-    activeWeekDate: new Date(),
-  };
-  calendarPayload: ICalendarPayload | null = null;
+  /** The month and the week gone to, each on its own; today's until one is. */
+  private goneTo: Partial<ActiveDates> = {};
+  calendarPayload: ICalendarPayload = {};
   // root store
   rootStore;
 
   constructor(_rootStore: IIssueRootStore) {
-    makeObservable(this, {
+    makeObservable<this, "goneTo" | "todaysMonth">(this, {
       // observables
-      calendarFilters: observable.ref,
+      goneTo: observable.ref,
       calendarPayload: observable.ref,
 
       // actions
       updateCalendarFilters: action,
+      goToToday: action,
       updateCalendarPayload: action,
       regenerateCalendar: action,
 
       //computed
+      calendarFilters: computed,
+      todaysMonth: computed,
       allWeeksOfActiveMonth: computed,
       allDaysOfActiveWeek: computed,
     });
 
     this.rootStore = _rootStore;
-    this.initCalendar();
 
     // Watch for changes in startOfWeek preference and regenerate calendar
     this.stopObservingPreference = reaction(
@@ -82,16 +86,28 @@ export class CalendarStore implements ICalendarStore {
     this.stopObservingPreference();
   }
 
+  get calendarFilters(): ActiveDates {
+    const today = startOfToday();
+    return { activeMonthDate: today, activeWeekDate: today, ...this.goneTo };
+  }
+
+  private get startOfWeek() {
+    return this.rootStore.rootStore.user.userProfile.data?.start_of_the_week ?? EStartOfTheWeek.SUNDAY;
+  }
+
+  /** Today's month laid out, which nobody has to go to. */
+  private get todaysMonth(): ICalendarPayload {
+    return generateCalendarData(null, startOfToday(), this.startOfWeek);
+  }
+
+  /** The weeks of the date's month: undefined of a month neither gone to nor today's. */
+  private weeksOf(date: Date) {
+    const [year, month] = [`y-${date.getFullYear()}`, `m-${date.getMonth()}`];
+    return this.calendarPayload[year]?.[month] ?? this.todaysMonth[year]?.[month];
+  }
+
   get allWeeksOfActiveMonth() {
-    if (!this.calendarPayload) return undefined;
-
-    const { activeMonthDate } = this.calendarFilters;
-
-    const year = activeMonthDate.getFullYear();
-    const month = activeMonthDate.getMonth();
-
-    // Get the weeks for the current month
-    const weeks = this.calendarPayload[`y-${year}`][`m-${month}`];
+    const weeks = this.weeksOf(this.calendarFilters.activeMonthDate);
 
     // If no weeks exist, return undefined
     if (!weeks) return undefined;
@@ -113,24 +129,14 @@ export class CalendarStore implements ICalendarStore {
   }
 
   get allDaysOfActiveWeek() {
-    if (!this.calendarPayload) return undefined;
-
     const { activeWeekDate } = this.calendarFilters;
-    const year = activeWeekDate.getFullYear();
-    const month = activeWeekDate.getMonth();
     const dayOfMonth = activeWeekDate.getDate();
-
-    // Check if calendar data exists for this year and month
-    const yearData = this.calendarPayload[`y-${year}`];
-    if (!yearData) return undefined;
-
-    const monthData = yearData[`m-${month}`];
+    const monthData = this.weeksOf(activeWeekDate);
     if (!monthData) return undefined;
 
     // Calculate firstDayOfMonth offset (same logic as calendar generation)
-    const startOfWeek = this.rootStore?.rootStore?.user?.userProfile?.data?.start_of_the_week ?? EStartOfTheWeek.SUNDAY;
-    const firstDayOfMonthRaw = new Date(year, month, 1).getDay();
-    const firstDayOfMonth = (firstDayOfMonthRaw - startOfWeek + 7) % 7;
+    const firstDayOfMonthRaw = new Date(activeWeekDate.getFullYear(), activeWeekDate.getMonth(), 1).getDay();
+    const firstDayOfMonth = (firstDayOfMonthRaw - this.startOfWeek + 7) % 7;
 
     // Calculate which sequential week this date falls into
     const weekIndex = Math.floor((dayOfMonth - 1 + firstDayOfMonth) / 7);
@@ -160,35 +166,18 @@ export class CalendarStore implements ICalendarStore {
     }
   });
 
-  updateCalendarFilters = (filters: Partial<{ activeMonthDate: Date; activeWeekDate: Date }>) => {
-    this.updateCalendarPayload(filters.activeMonthDate || filters.activeWeekDate || new Date());
+  updateCalendarFilters = (filters: Partial<ActiveDates>) => {
+    const date = filters.activeMonthDate ?? filters.activeWeekDate;
+    if (date) this.updateCalendarPayload(date);
+    this.goneTo = { ...this.goneTo, ...filters };
+  };
 
-    runInAction(() => {
-      this.calendarFilters = {
-        ...this.calendarFilters,
-        ...filters,
-      };
-    });
+  goToToday = () => {
+    this.goneTo = {};
   };
 
   updateCalendarPayload = (date: Date) => {
-    if (!this.calendarPayload) return null;
-
-    const nextDate = new Date(date);
-    const startOfWeek = this.rootStore.rootStore.user.userProfile.data?.start_of_the_week ?? EStartOfTheWeek.SUNDAY;
-
-    runInAction(() => {
-      this.calendarPayload = generateCalendarData(this.calendarPayload, nextDate, startOfWeek);
-    });
-  };
-
-  initCalendar = () => {
-    const startOfWeek = this.rootStore.rootStore.user.userProfile.data?.start_of_the_week ?? EStartOfTheWeek.SUNDAY;
-    const newCalendarPayload = generateCalendarData(null, new Date(), startOfWeek);
-
-    runInAction(() => {
-      this.calendarPayload = newCalendarPayload;
-    });
+    this.calendarPayload = generateCalendarData(this.calendarPayload, new Date(date), this.startOfWeek);
   };
 
   /**
@@ -196,16 +185,12 @@ export class CalendarStore implements ICalendarStore {
    * This should be called when startOfWeek preference changes
    */
   regenerateCalendar = () => {
-    const startOfWeek = this.rootStore.rootStore.user.userProfile.data?.start_of_the_week ?? EStartOfTheWeek.SUNDAY;
     const { activeMonthDate, activeWeekDate } = this.calendarFilters;
 
     // Force complete regeneration by passing null to clear all cached data
-    const newCalendarPayload = generateCalendarData(null, activeMonthDate, startOfWeek);
+    const newCalendarPayload = generateCalendarData(null, activeMonthDate, this.startOfWeek);
     // Month and week navigation retain independent dates; both need the new week boundary.
-    generateCalendarData(newCalendarPayload, activeWeekDate, startOfWeek);
-
-    runInAction(() => {
-      this.calendarPayload = newCalendarPayload;
-    });
+    generateCalendarData(newCalendarPayload, activeWeekDate, this.startOfWeek);
+    this.calendarPayload = newCalendarPayload;
   };
 }

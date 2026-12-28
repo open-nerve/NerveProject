@@ -84,7 +84,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await intakeEntry(page, slug, web.id, 1).click();
   await expect(page).toHaveURL(selecting(crash));
   const description = intakeDescription(page, crash);
@@ -158,10 +158,10 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
     .getByRole("complementary", { name: "Main sidebar", exact: true })
     .getByRole("link", { name: "Work items", exact: true })
     .click();
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await expect
-    .poll(() => page.locator('[id^="issue-"]').evaluateAll((rows) => rows.map((row) => row.id)))
-    .toEqual([`issue-${fix.id}`]);
+    .poll(() => page.locator("[data-issue-id]").evaluateAll((rows) => rows.map((row) => row.dataset.issueId)))
+    .toEqual([fix.id]);
   expect(
     writes.filter(({ write }) => write === `PATCH ${edit}`),
     "her four changes alone, the detail left"

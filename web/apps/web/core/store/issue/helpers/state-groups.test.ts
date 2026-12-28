@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { issueOf } from "../fake-issues";
-import { getFilteredWorkItems, getGroupedWorkItemIds } from "./base-issues-utils";
+import { getFilteredWorkItems, getGroupedWorkItemIds } from "../issue-details/sub-work-item-lists";
 
 const project = projectOf("P", "workspace");
 const state = stateOf(project, "Done", "completed", 1000);

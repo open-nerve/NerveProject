@@ -10,10 +10,9 @@ import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
-import { workspacePageId, workspacePageWords } from "./page-id";
+import { workspacePageId, workspacePageWords } from "@/lib/views/page-id";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -88,8 +87,8 @@ it("says whether its list was read with the page's preferences as they are now, 
   await read.promise;
   expect(issues().isPreferenceQueryCurrent("ws", "created")).toBe(true);
   expect(issues().isPreferenceQueryCurrent("beta", "created")).toBe(false);
-  await expect(issues().fetchNextIssues("beta")).resolves.toBeUndefined();
-  const next = await requestedIssue(tab.nerve, () => issues().fetchNextIssues("ws"), LIST);
+  await expect(issues().fetchNextIssues("beta", "created")).resolves.toBeUndefined();
+  const next = await requestedIssue(tab.nerve, () => issues().fetchNextIssues("ws", "created"), LIST);
   expect(next.call.query).toMatchObject({ created_by_id: "me", cursor: "c1" });
   next.call.answer(json(200, issuePageOf([])));
   await next.promise;

@@ -7,11 +7,9 @@
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
-import { ReadFailure } from "@/components/common/read-failure";
-import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
+import { PlannedArchive } from "@/components/planning/planned-archive";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 import { useCycles } from "@/hooks/store/use-cycles";
@@ -40,32 +38,20 @@ export const ArchivedCycleLayoutRoot = observer(function ArchivedCycleLayoutRoot
   const { getArchivedCycleIds, fetchArchivedCycles } = useCycles();
   const { getFilters } = useCycleFilters();
   const archive = useSessionSWR(["PROJECT_ARCHIVED_CYCLES", projectId], (id) => fetchArchivedCycles(id));
-  const archivedCycleIds = getArchivedCycleIds(projectId);
-
-  if (archive.error !== undefined) return <ReadFailure error={archive.error} onRetry={() => void archive.mutate()} />;
-
-  if (archivedCycleIds === undefined) return <CycleModuleListLayoutLoader />;
+  const filtered = calculateTotalFilters(getFilters(projectId, "archived")) !== 0;
 
   return (
-    <>
-      {calculateTotalFilters(getFilters(projectId, "archived")) !== 0 && (
-        <div className="border-b border-subtle px-5 py-3">
-          <CycleAppliedFiltersList projectId={projectId} list="archived" />
-        </div>
-      )}
-      {archivedCycleIds.length === 0 ? (
-        <div className="h-full place-items-center">
-          <EmptyStateDetailed
-            assetKey="archived-cycle"
-            title={t("workspace_empty_state.archive_cycles.title")}
-            description={t("workspace_empty_state.archive_cycles.description")}
-          />
-        </div>
-      ) : (
-        <div className="relative h-full w-full overflow-auto">
-          <ArchivedCyclesView workspaceSlug={workspaceSlug} projectId={projectId} />
-        </div>
-      )}
-    </>
+    <PlannedArchive
+      read={archive}
+      ids={getArchivedCycleIds(projectId)}
+      appliedFilters={filtered && <CycleAppliedFiltersList projectId={projectId} list="archived" />}
+      empty={{
+        assetKey: "archived-cycle",
+        title: t("workspace_empty_state.archive_cycles.title"),
+        description: t("workspace_empty_state.archive_cycles.description"),
+      }}
+    >
+      <ArchivedCyclesView workspaceSlug={workspaceSlug} projectId={projectId} />
+    </PlannedArchive>
   );
 });

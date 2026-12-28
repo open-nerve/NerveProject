@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, IssueListPage, ProjectPreferences } from "@nerve/api-client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -18,7 +18,7 @@ import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -247,7 +247,7 @@ it("another list's page with a changed count re-reads a list sorted by it instea
   const member = () => tab.nerve.to("/api/v0/workspaces/ws/members/actor/issues");
   let other: Promise<unknown> = Promise.resolve();
   await act(async () => {
-    other = tab.app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned");
+    other = tab.app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 20 });
   });
   await until(() => member().length === 1, "member page");
   await act(async () => member()[0]!.answer(json(200, pageOf("list", [{ ...single, attachment_count: 60 }]))));

@@ -12,8 +12,9 @@ import { act, createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { CycleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header";
-import { ModuleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
+import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { json } from "@/lib/auth/fake-nerve";
@@ -48,7 +49,7 @@ import {
 } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -73,7 +74,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 // The crumbs and the page's own quick actions have their own tests (page.test.tsx, actions-host.test.tsx).
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -98,12 +99,12 @@ const pages: Record<
 > = {
   [CYCLE]: {
     params: { cycleId: C1 },
-    header: <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={C1} />,
+    header: <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />,
     preferences: cyclePreferencesOf,
   },
   [MODULE]: {
     params: { moduleId: M1 },
-    header: <ModuleIssuesHeader workspaceSlug="ws" projectId="A" moduleId={M1} />,
+    header: <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="A" entityId={M1} />,
     preferences: modulePreferencesOf,
   },
 };
@@ -196,7 +197,7 @@ it("keeps the page's cycle in one POST; once nerve confirms the work item in it,
   await send("#name", "Made", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Made", cycle_id: C1 })]);
   await act(async () => creates()[0]!.answer(json(201, made("Made", { cycle_id: C1 }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
   expect(await progressAfterwards(CYCLE)).toHaveLength(1);
   expect(creates()).toHaveLength(1);
 });
@@ -235,7 +236,7 @@ it("sends another cycle picked in the form, as picked, in one POST; nerve's work
   await act(async () => creates()[0]!.answer(json(201, made("Elsewhere", { cycle_id: C2 }))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
   expect(await progressAfterwards(CYCLE)).toEqual([]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -352,7 +353,7 @@ it("sends the page's module and another added in the form, in one POST; nerve's 
   await send("#name", "Both", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Both", module_ids: [M1, M2] })]);
   await act(async () => creates()[0]!.answer(json(201, made("Both", { state_id: "state", module_ids: [M1, M2] }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
   expect(await progressAfterwards(MODULE)).toHaveLength(1);
 });
 

@@ -16,7 +16,7 @@ import { preferencesOf } from "@/store/project/fake-projects";
 import { updateButton, viewSavingTab } from "./fake-view-saving";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

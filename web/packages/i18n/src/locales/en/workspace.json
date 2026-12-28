@@ -109,8 +109,7 @@
     "created_at_filter": {
       "yesterday": "Yesterday",
       "last_7_days": "Last 7 days",
-      "last_30_days": "Last 30 days",
-      "custom": "Custom"
+      "last_30_days": "Last 30 days"
     },
     "common": {
       "months_count": "{months, plural, one{# month} other{# months}}"

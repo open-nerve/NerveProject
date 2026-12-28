@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, it } from "vitest";
 import { favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import { favoriteLink } from "./favorite-link";
 
 // Where a favorite's row goes (M7/P7 spec 2.3, R7): its target's page, a project's work items, a cycle's, a module's

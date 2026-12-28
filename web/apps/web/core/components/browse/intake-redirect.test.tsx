@@ -25,7 +25,7 @@ import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[p
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's header actions and of its body, by the work item each mounted for.
 const mounts = vi.hoisted(() => ({ seen: [] as string[] }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

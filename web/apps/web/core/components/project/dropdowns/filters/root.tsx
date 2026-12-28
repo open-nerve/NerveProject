@@ -8,17 +8,17 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
+import { PROJECT_CREATED_AT_FILTER_OPTIONS, PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { TProjectDisplayFilters, TProjectFilters } from "@nerve/types";
 // components
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterOption } from "@/components/common/filter-menu";
+import { FilterDate } from "@/components/common/filters/date";
+import { FilterMembers } from "@/components/common/filters/members";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
 import { FilterAccess } from "./access";
-import { FilterCreatedDate } from "./created-at";
-import { FilterMembers } from "./members";
 
 type Props = {
   displayFilters: TProjectDisplayFilters;
@@ -108,7 +108,10 @@ export const ProjectFiltersSelection = observer(function ProjectFiltersSelection
 
         {/* created date */}
         <div className="py-2">
-          <FilterCreatedDate
+          <FilterDate
+            title={t(PROJECT_FILTER_I18N_LABEL.created_at)}
+            presets={PROJECT_CREATED_AT_FILTER_OPTIONS}
+            multiple={false}
             appliedFilters={filters.created_at ?? null}
             handleUpdate={(val) => handleFiltersUpdate("created_at", val)}
             searchQuery={filtersSearchQuery}

@@ -5,7 +5,7 @@ import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CoverDraftModal } from "@/components/project/cover-draft-modal";
 import { useCoverDraft } from "@/components/project/use-cover-draft";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { until } from "@/lib/auth/fake-time";
 import type { RootStore } from "@/store/root.store";
 import { avatarTarget } from "@/store/asset/fake-assets";
@@ -15,7 +15,7 @@ import { pickerTab, waitForPickerDOM } from "./fake-image-picker";
 // The dialogs whose content tells them that it is busy: it may crash, and so go, while it is.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

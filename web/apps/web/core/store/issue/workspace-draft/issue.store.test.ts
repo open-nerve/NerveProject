@@ -9,7 +9,6 @@ import { draftOf, issueDetailOf, issuePageOf, issueStoreTab, requestedIssue } fr
 import { IssueListBinding } from "../helpers/issue-list-binding";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.workspaceDraftIssues;
 const path = "/api/v0/workspaces/ws/drafts";
@@ -138,6 +137,16 @@ it("create preserves omitted versus cleared project and never invents a total be
     await sent.promise;
     expect(store().getTotal("ws")).toBeUndefined();
   }
+});
+it("a list that failed stays failed, with its retry, as a draft is created beside it", async () => {
+  const list = await requestedIssue(tab.nerve, read, ["GET", path]);
+  list.call.answer(problem(500, "unavailable"));
+  await expect(list.promise).rejects.toMatchObject({ status: 500 });
+  const sent = await requestedIssue(tab.nerve, () => store().createIssue("ws", { payload: {} }), ["POST", path]);
+  sent.call.answer(json(201, row));
+  await sent.promise;
+  expect(store().getError("ws")).toMatchObject({ status: 500 });
+  expect(tab.nerve.to(path)).toHaveLength(2);
 });
 it("confirmed deletion cannot be undone by a late list; total comes from the following GET", async () => {
   await loaded([row], "more", 80);

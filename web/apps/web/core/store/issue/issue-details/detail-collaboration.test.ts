@@ -15,7 +15,6 @@ import {
 } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const kinds = ["core", "link", "comment", "commentReaction", "issueReaction", "relation", "subIssues"] as const;
 type Kind = (typeof kinds)[number];
@@ -53,17 +52,17 @@ function operate(kind: Kind): Promise<unknown> {
     case "core":
       return root.writes.updateIssue("x", () => ({ name: "new" }), undefined, root.scope("ws", "A"));
     case "link":
-      return detail.createLink("ws", "A", "x", { url: "https://example.com" });
+      return detail.link.createLink("ws", "A", "x", { url: "https://example.com" });
     case "comment":
-      return detail.updateComment("ws", "A", "x", comment.id, { comment_html: "confirmed" });
+      return detail.comment.updateComment("ws", "A", "x", comment.id, { comment_html: "confirmed" });
     case "commentReaction":
-      return detail.createCommentReaction("ws", "A", "x", comment.id, "128077");
+      return detail.commentReaction.createCommentReaction("ws", "A", "x", comment.id, "128077");
     case "issueReaction":
-      return detail.createReaction("ws", "A", "x", "128077");
+      return detail.reaction.createReaction("ws", "A", "x", "128077");
     case "relation":
-      return detail.createRelation("ws", "A", "x", "blocking", ["child"]);
+      return detail.relation.createRelation("ws", "A", "x", "blocking", ["child"]);
     case "subIssues":
-      return detail.createSubIssues("ws", "A", "x", ["child"]);
+      return detail.subIssues.createSubIssues("ws", "A", "x", ["child"]);
   }
 }
 function replies(kind: Kind, readRefused = false, writeRefused = false) {

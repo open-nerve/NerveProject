@@ -8,11 +8,9 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { State } from "@nerve/api-client";
-// components
-import { StateForm } from "@/components/project-states";
 // local imports
 import { useStateChanges, type StateUnderField } from "../use-state-changes";
-import type { TStateFormData } from "./form";
+import { StateForm, type TStateFormData } from "./form";
 
 type TStateUpdate = {
   state: State;

@@ -7,7 +7,6 @@
 import { enableStaticRendering } from "mobx-react";
 // nerve imports
 import type { ApiClient } from "@nerve/api-client";
-import type { IWorkItemFilterStore } from "@nerve/shared-state";
 import { WorkItemFilterStore } from "@nerve/shared-state";
 // store
 import type { IPowerKStore } from "@/store/power-k.store";
@@ -68,7 +67,7 @@ export class RootStore {
   notification: INotificationStore;
   favorites: IFavoriteStore;
   recentVisits: IRecentVisitStore;
-  workItemFilters: IWorkItemFilterStore;
+  workItemFilters: WorkItemFilterStore;
   powerK: IPowerKStore;
 
   observeProfileRead: ObserveProfileRead = (owner, read) => this.asset.images.observe(owner, read);
@@ -82,6 +81,9 @@ export class RootStore {
    * would fetch the instance's information again until the next page load.
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
+    // The order counts: as it is made, a store reads some of those made before it. The members read the user and the
+    // workspaces; the planning, the views, the states and the labels the projects; the work items the views and the
+    // planning. One made too early would keep an undefined.
     this.router = before?.router ?? new RouterStore();
     this.commandPalette = new CommandPaletteStore();
     this.instance = before?.instance ?? new InstanceStore();

@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Listbox } from "@headlessui/react";
 
 import React, { useState } from "react";
@@ -12,8 +13,7 @@ import { usePopper } from "react-popper";
 import { ChevronDownOutline, TickOutline } from "@makeplane/propel/icons";
 // helpers
 import { useInsideModal } from "../modals/modal-core";
-import { isComposing } from "@nerve/utils";
-import { cn } from "../utils";
+import { cn, isComposing } from "@nerve/utils";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
 // types

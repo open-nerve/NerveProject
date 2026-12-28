@@ -4,12 +4,14 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { Input } from "@atlaskit/pragmatic-drag-and-drop/types";
 // nerve imports
 import type { Favorite } from "@nerve/api-client";
+// hooks
+import { useLatest } from "@/hooks/use-latest";
 // store
 import type { FavoriteDrop } from "@/store/favorites/favorite-place";
 
@@ -70,15 +72,6 @@ export function getCanDrop(source: TargetData, target: TargetData, instruction: 
 export function dropOf(target: TargetData, instruction: Instruction): FavoriteDrop {
   if (instruction === "make-child") return { at: "into", folderId: target.id };
   return { at: instruction === "reorder-above" ? "above" : "below", rowId: target.id };
-}
-
-/** The moves of the latest render, which a drag reads as it happens: the sidebar makes them anew each render. */
-function useLatest(moves: FavoriteMoves) {
-  const latest = useRef(moves);
-  useEffect(() => {
-    latest.current = moves;
-  });
-  return latest;
 }
 
 /**

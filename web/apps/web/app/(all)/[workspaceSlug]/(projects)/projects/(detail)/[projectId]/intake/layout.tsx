@@ -7,7 +7,7 @@
 import { Outlet } from "react-router";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { IntakePageHeader } from "@/components/intake/page-header";
 import { IntakePageStateProvider } from "@/components/intake/page-state";
 
@@ -20,11 +20,11 @@ export default function ProjectIntakeIssuesLayout() {
   return (
     <>
       <AppHeader header={<IntakePageHeader />} />
-      <ContentWrapper>
+      <PageScrollArea>
         <IntakePageStateProvider>
           <Outlet />
         </IntakePageStateProvider>
-      </ContentWrapper>
+      </PageScrollArea>
     </>
   );
 }

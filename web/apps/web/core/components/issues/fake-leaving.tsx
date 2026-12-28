@@ -17,7 +17,7 @@ import {
   NotificationPageStateProvider,
   useNotificationPageState,
 } from "@/components/workspace-notifications/page-state";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { notificationOf } from "@/store/notification/fake-notifications";
 import { bodyImagesTab } from "./fake-body-images";

@@ -9,18 +9,11 @@ import { viewOf } from "@/store/views/fake-views";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();
@@ -43,22 +36,32 @@ it("lists the project under the view's draft, in a list of its own beside the pr
   read.call.answer(json(200, view));
   await read.promise;
 
-  const first = await requestedIssue(nerve, () => issues.fetchIssues("ws", "A", view.id, { limit: 20 }), LIST);
+  const first = await requestedIssue(
+    nerve,
+    () => issues.fetchIssues("ws", { projectID: "A", viewID: view.id }, { limit: 20 }),
+    LIST
+  );
   expect(first.call.query).toMatchObject({ priority: "urgent", order_by: "-created_at", limit: "20" });
   first.call.answer(json(200, issuePageOf([issueOf("x")])));
   await first.promise;
   expect(issues.getIssueIds()).toEqual(["x"]);
-  expect(issues.isPreferenceQueryCurrent("A", view.id)).toBe(true);
-  expect(issues.isPreferenceQueryCurrent("B", view.id), "another project's list").toBe(false);
+  expect(issues.isPreferenceQueryCurrent("ws", { projectID: "A", viewID: view.id })).toBe(true);
+  expect(issues.isPreferenceQueryCurrent("ws", { projectID: "B", viewID: view.id }), "another project's list").toBe(
+    false
+  );
 
   // the page changes its draft: its list is no longer the draft's, and is read again under the draft, not the view
   await filter.updateFilterExpression("ws", view.id, high);
-  expect(issues.isPreferenceQueryCurrent("A", view.id)).toBe(false);
-  const again = await requestedIssue(nerve, () => issues.fetchIssuesWithExistingPagination("ws", "A", view.id), LIST);
+  expect(issues.isPreferenceQueryCurrent("ws", { projectID: "A", viewID: view.id })).toBe(false);
+  const again = await requestedIssue(
+    nerve,
+    () => issues.fetchIssuesWithExistingPagination("ws", { projectID: "A", viewID: view.id }),
+    LIST
+  );
   expect(again.call.query).toMatchObject({ priority: "high", limit: "20" });
   again.call.answer(json(200, issuePageOf([issueOf("y")])));
   await again.promise;
-  expect(issues.isPreferenceQueryCurrent("A", view.id)).toBe(true);
+  expect(issues.isPreferenceQueryCurrent("ws", { projectID: "A", viewID: view.id })).toBe(true);
   expect(issues.getIssueIds()).toEqual(["y"]);
 
   // the project page's list is its own, under its own preferences, and leaves the view page's as it is

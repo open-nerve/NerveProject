@@ -16,14 +16,13 @@ const ui = vi.hoisted(() => ({ navigate: vi.fn(), login: "entry-login" }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate, redirect: vi.fn() }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: ui.login }) }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "entry-login" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <span>loading</span> }));
-vi.mock("@/components/common/empty-state", () => ({
-  EmptyState: ({ primaryButton }: { primaryButton: { text: string; onClick: () => void } }) => (
+vi.mock("@/components/empty-state/not-found-state", () => ({
+  NotFoundState: ({ primaryButton }: { primaryButton: { text: string; onClick: () => void } }) => (
     <button onClick={primaryButton.onClick}>{primaryButton.text}</button>
   ),
 }));

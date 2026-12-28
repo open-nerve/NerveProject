@@ -17,7 +17,7 @@ import { ArchivedIssuesHeader } from "../../archived-issues-header";
 import { ArchivedIssueLayoutRoot } from "./archived-issue-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -111,7 +111,7 @@ it("restores local archive filters and renders properties read-only without a pr
   );
   await loaded();
   expect(lists()[0]!.query).toMatchObject({ archived: "true", priority: "none" });
-  const row = document.querySelector("#issue-old")!;
+  const row = document.querySelector('[data-issue-id="old"]')!;
   expect(row).not.toBeNull();
   const priority = [...row.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
     b.textContent?.startsWith("common.priority:")
@@ -123,8 +123,40 @@ it("restores local archive filters and renders properties read-only without a pr
   expect(document.querySelector('[aria-label="Add work item"]')).toBeNull();
   await click("common.display");
   await click("common.state");
-  expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A")?.displayProperties?.state).toBe(false);
+  expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
+});
+it("says of an empty archive what comes into it, and offers no new work item", async () => {
+  await mount();
+  await act(async () => until(() => lists().length === 1, "archive list"));
+  await act(async () => lists()[0]!.answer(json(200, issuePageOf([]))));
+  expect(document.body.textContent).toContain("workspace_empty_state.archive_work_items.title");
+  expect(button("workspace_empty_state.archive_work_items.cta_primary")).toBeDefined();
+  expect(document.body.textContent).not.toContain("project_empty_state");
+});
+it("a row shows its properties in their order", async () => {
+  await mount();
+  await act(async () => until(() => lists().length === 1, "archive list"));
+  const counted = { ...archived, sub_issues_count: 3, link_count: 4, attachment_count: 5 };
+  await act(async () => lists()[0]!.answer(json(200, issuePageOf([counted]))));
+  // by what each says of itself in the row; the last two counts, of its links and of its attachments, by their numbers
+  const row = document.querySelector('[data-issue-id="old"]')!.innerHTML;
+  const properties = [
+    "state: ",
+    "common.priority: ",
+    "common.order_by.start_date",
+    "common.order_by.due_date",
+    "common.assignees",
+    "common.modules: ",
+    "common.cycle: ",
+    "common.sub_work_items: 3",
+    ">4<",
+    ">5<",
+    "common.labels: ",
+  ];
+  const places = properties.map((property) => row.indexOf(property));
+  expect(places.every((place) => place >= 0)).toBe(true);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
 });
 it("shows a first-read refusal and retries only the archive GET", async () => {
   await mount();
@@ -134,7 +166,7 @@ it("shows a first-read refusal and retries only the archive GET", async () => {
   await click("common.retry");
   await act(async () => until(() => lists().length === 2, "archive retry"));
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
-  expect(document.querySelector("#issue-old")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
   expect(lists().every((call) => call.query.archived === "true")).toBe(true);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
@@ -157,7 +189,7 @@ it("reports one confirmed restore when the last archive row leaves the layout", 
   await startRestore(true);
   await until(() => restores().length === 1, "restore POST");
   await act(async () => restores()[0]!.answer(json(200, restored)));
-  expect(document.querySelector("#issue-old")).toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).toBeNull();
   expect(toasts).toEqual([expect.objectContaining({ type: "success", message: "issue.restore.success.message" })]);
   expect(restores()).toHaveLength(1);
 });
@@ -169,11 +201,11 @@ it("reports a refused row restore once and permits an explicit retry", async () 
   expect(toasts).toEqual([
     { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
   ]);
-  expect(document.querySelector("#issue-old")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
   await startRestore();
   await until(() => restores().length === 2, "explicit restore retry");
   await act(async () => restores()[1]!.answer(json(200, restored)));
-  expect(document.querySelector("#issue-old")).toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).toBeNull();
   expect(toasts.filter((toast) => toast.type === "success")).toHaveLength(1);
 });
 it.each([false, true])(
@@ -199,13 +231,13 @@ it.each([false, true])(
     if (refuseFirst) {
       await act(async () => deletes()[0]!.answer(problem(403, "forbidden")));
       expect(toasts).toEqual([expect.objectContaining({ type: "error", message: "errors.forbidden" })]);
-      expect(document.querySelector("#issue-old")).not.toBeNull();
+      expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
       expect(document.querySelector('[role="dialog"]')).not.toBeNull();
       await act(async () => confirm!.click());
       await until(() => deletes().length === 2, "explicit delete retry");
     }
     await act(async () => deletes().at(-1)!.answer(noContent()));
-    expect(document.querySelector("#issue-old")).toBeNull();
+    expect(document.querySelector('[data-issue-id="old"]')).toBeNull();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(toasts.filter((toast) => toast.type === "success")).toEqual([
       expect.objectContaining({ type: "success", message: "entity.delete.success" }),
@@ -248,27 +280,27 @@ it("retains an archive continuation and retries only its refused next page", asy
   await click("common.load_more ↓");
   await act(async () => until(() => lists().length === 2, "archive next page"));
   await act(async () => lists()[1]!.answer(problem(503, "unavailable")));
-  expect(document.querySelector("#issue-old")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
   await click("common.retry");
   await act(async () => until(() => lists().length === 3, "archive next retry"));
   await act(async () =>
     lists()[2]!.answer(json(200, { ...issuePageOf([{ ...archived, id: "next", sort_order: 2000 }]), total: 2 }))
   );
   expect(lists()[2]!.query).toMatchObject({ archived: "true", cursor: "archive-next" });
-  expect(document.querySelector("#issue-next")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="next"]')).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 /** Whether the page says, by the line along its list, that it is being read again. */
 const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 it("stays while its list is read again, and says so by its line", async () => {
   await loaded();
-  const row = document.querySelector("#issue-old")!;
+  const row = document.querySelector('[data-issue-id="old"]')!;
   expect(saysReading()).toBe(false);
   await act(async () => {
     tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
     await until(() => lists().length === 2, "the list, read again");
   });
-  expect([document.querySelector("#issue-old") === row, saysReading()]).toEqual([true, true]);
+  expect([document.querySelector('[data-issue-id="old"]') === row, saysReading()]).toEqual([true, true]);
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
-  expect([document.querySelector("#issue-old") === row, saysReading()]).toEqual([true, false]);
+  expect([document.querySelector('[data-issue-id="old"]') === row, saysReading()]).toEqual([true, false]);
 });

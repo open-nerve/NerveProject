@@ -8,7 +8,8 @@ import { useFormContext } from "react-hook-form";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-import type { ProjectCreationForm } from "@/components/projects/create/use-create-project";
+// local imports
+import type { ProjectCreationForm } from "./use-create-project";
 
 type Props = {
   handleClose: () => void;

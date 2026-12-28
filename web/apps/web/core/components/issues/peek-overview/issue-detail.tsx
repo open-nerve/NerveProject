@@ -4,30 +4,21 @@
  * See the LICENSE file for details.
  */
 
-import { useRef } from "react";
-import { useIssueImages } from "@/hooks/editor/use-issue-images";
+import type { RefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { EditorRefApi } from "@nerve/editor";
 import type { TNameDescriptionLoader } from "@nerve/types";
-// components
-import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
-import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
-import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useUser } from "@/hooks/store/user";
-// services
-// local components
-import type { TIssueOperations } from "../issue-detail/use-issue-operations";
-import { descriptionSaves } from "../issue-detail/description-saves";
+// local imports
+import { IssueBody } from "../issue-detail/issue-body";
+import { IssueIdentifier } from "../issue-detail/issue-identifier";
 import { IssueParentDetail } from "../issue-detail/parent";
-import { IssueReaction } from "../issue-detail/reactions";
-import { IssueTitleInput } from "../title-input";
-// services init
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 
 type Props = {
-  editorRef: React.RefObject<EditorRefApi | null>;
+  editorRef: RefObject<EditorRefApi | null>;
   workspaceSlug: string;
   projectId: string;
   issueId: string;
@@ -50,16 +41,13 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
     setTitleStatus,
     setDescriptionStatus,
   } = props;
-  const descriptionInputRef = useRef<DescriptionInputHandle>(null);
   // store hooks
-  const { data: currentUser } = useUser();
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
 
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;
-  const { images } = useIssueImages(workspaceSlug, projectId, issueId);
 
   if (!issue || !issue.project_id) return <></>;
 
@@ -78,50 +66,18 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
       <div className="flex items-center justify-between gap-2">
         <IssueIdentifier issueId={issueId} projectId={issue.project_id} size="md" enableClickToCopyIdentifier />
       </div>
-      <IssueTitleInput
+      <IssueBody
         workspaceSlug={workspaceSlug}
-        projectId={issue.project_id}
-        issueId={issue.id}
-        setIsSubmitting={setTitleStatus}
+        projectId={projectId}
+        issue={issue}
         issueOperations={issueOperations}
-        disabled={disabled || isArchived}
-        value={issue.name}
-      />
-
-      <DescriptionInput
-        autosaveRef={descriptionInputRef}
-        images={images}
-        {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
-        issueSequenceId={issue.sequence_id}
-        containerClassName="-ml-3 border-none"
-        disabled={disabled || isArchived}
+        editable={!disabled && !isArchived}
+        reactable={!isArchived}
+        setTitleStatus={setTitleStatus}
+        setDescriptionStatus={setDescriptionStatus}
         editorRef={editorRef}
-        entityId={issue.id}
-        initialValue={issue.description_html}
-        key={issue.id}
-        setIsSubmitting={setDescriptionStatus}
-        projectId={issue.project_id}
-        workspaceSlug={workspaceSlug}
+        descriptionClassName="-ml-3 border-none"
       />
-
-      <div className="flex items-center justify-between gap-2">
-        {currentUser && (
-          <IssueReaction
-            workspaceSlug={workspaceSlug}
-            projectId={issue.project_id}
-            issueId={issueId}
-            currentUser={currentUser}
-            disabled={isArchived}
-          />
-        )}
-        <IssueDescriptionVersions
-          workspaceSlug={workspaceSlug}
-          projectId={issue.project_id}
-          issueId={issueId}
-          restoreDescription={(confirm) => descriptionInputRef.current!.restore(confirm)}
-          isRestoreDisabled={disabled || isArchived}
-        />
-      </div>
     </div>
   );
 });

@@ -16,7 +16,9 @@ vi.mock("@nerve/editor", () => {
 });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/editor", () => ({ useEditorMention: () => ({ fetchMentions: vi.fn(), mentionScope: "" }) }));
+vi.mock("@/components/editor/use-editor-mention", () => ({
+  useEditorMention: () => ({ openMentions: vi.fn(), mentionScope: "" }),
+}));
 vi.mock("@/hooks/use-parse-editor-content", () => ({ useParseEditorContent: () => ({ getEditorMetaData: vi.fn() }) }));
 vi.mock("./lite-text/toolbar", () => ({ IssueCommentToolbar: () => null }));
 vi.mock("@/components/editor/embeds/mentions", () => ({ EditorMentionsRoot: () => null }));

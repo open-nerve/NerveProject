@@ -11,9 +11,9 @@ import { AlignCenterOutline, AlignLeftOutline, AlignRightOutline } from "@makepl
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
-import { TextAlignItem } from "@/components/menus";
 // types
 import type { TEditorCommands } from "@/types";
+import { TextAlignItem } from "../menu-items";
 import type { EditorStateType } from "./root";
 
 type Props = {

@@ -13,8 +13,6 @@ function merged(held: IssueActivity[], answer: IssueActivity[]): IssueActivity[]
   for (const row of answer) rows.set(row.id, row);
   return [...rows.values()].toSorted(compareActivityOrder);
 }
-export type IIssueActivityStore = IssueActivityStore;
-export type IIssueActivityStoreActions = Pick<IssueActivityStore, "fetchActivities">;
 
 export class IssueActivityStore {
   private readonly resources: IssueResources<Activities>;

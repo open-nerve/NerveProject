@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -25,7 +25,7 @@ vi.mock("@/hooks/store/user", () => ({
   }),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -35,10 +35,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
-function Layout({ tab, type }: { tab: Tab; type: EIssuesStoreType }) {
+function Layout({ tab, type }: { tab: Tab; type: TListPageType }) {
   const selectIssues: IssueActions["selectIssues"] = (options) =>
     type === EIssuesStoreType.PROFILE
-      ? tab.app.issue.profileIssues.selectIssues("ws", "actor", options, "assigned")
+      ? tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options)
       : type === EIssuesStoreType.ARCHIVED
         ? tab.app.issue.archivedIssues.selectIssues("ws", "A", options)
         : tab.app.issue.projectIssues.selectIssues("ws", "A", options);

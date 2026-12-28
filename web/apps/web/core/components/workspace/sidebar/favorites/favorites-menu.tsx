@@ -22,8 +22,7 @@ import type { FavoritesRead } from "@/hooks/use-favorites-read";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
-// store
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 // local imports
 import { FavoriteFolder } from "./favorite-folder";
 import { FavoriteFolderForm } from "./favorite-folder-form";

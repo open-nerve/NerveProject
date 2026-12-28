@@ -4,57 +4,33 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
-import { observer } from "mobx-react";
-// nerve constants
 import { ISSUE_PRIORITIES } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-// ui
 import { PriorityIcon } from "@nerve/propel/icons";
-
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterSection } from "@/components/common/filter-menu";
+
 type Props = {
   appliedFilters: string[] | null;
   handleUpdate: (val: string) => void;
   searchQuery: string;
 };
 
-export const FilterPriority = observer(function FilterPriority(props: Props) {
-  const { appliedFilters, handleUpdate, searchQuery } = props;
-  // hooks
+export function FilterPriority({ appliedFilters, handleUpdate, searchQuery }: Props) {
   const { t } = useTranslation();
-  const [previewEnabled, setPreviewEnabled] = useState(true);
 
-  const appliedFiltersCount = appliedFilters?.length ?? 0;
-
-  const filteredOptions = ISSUE_PRIORITIES.filter(({ key }) =>
-    t(key).toLowerCase().includes(searchQuery.toLowerCase())
-  );
   return (
-    <>
-      <FilterHeader
-        title={`${t("common.priority")}${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
-        isPreviewEnabled={previewEnabled}
-        handleIsPreviewEnabled={() => setPreviewEnabled(!previewEnabled)}
-      />
-      {previewEnabled && (
-        <div>
-          {filteredOptions.length > 0 ? (
-            filteredOptions.map((priority) => (
-              <FilterOption
-                key={priority.key}
-                isChecked={!!appliedFilters?.includes(priority.key)}
-                onClick={() => handleUpdate(priority.key)}
-                icon={<PriorityIcon priority={priority.key} className="h-3.5 w-3.5" />}
-                title={t(priority.key)}
-              />
-            ))
-          ) : (
-            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-          )}
-        </div>
-      )}
-    </>
+    <FilterSection
+      title={t("common.priority")}
+      chosen={appliedFilters?.length ?? 0}
+      searchQuery={searchQuery}
+      options={ISSUE_PRIORITIES.map(({ key }) => ({
+        key,
+        label: t(key),
+        icon: <PriorityIcon priority={key} className="h-3.5 w-3.5" />,
+        checked: !!appliedFilters?.includes(key),
+        pick: () => handleUpdate(key),
+      }))}
+    />
   );
-});
+}

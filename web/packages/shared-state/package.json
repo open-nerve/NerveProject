@@ -21,7 +21,6 @@
     "fix:format": "oxfmt ."
   },
   "dependencies": {
-    "@nerve/constants": "workspace:*",
     "@nerve/types": "workspace:*",
     "@nerve/utils": "workspace:*",
     "lodash-es": "catalog:",

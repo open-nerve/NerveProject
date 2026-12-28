@@ -12,11 +12,12 @@ import { moduleOf, projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
-import { ModuleActionsHost, useModulePage } from "./actions-host";
+import { ModuleActionsHost } from "./actions-host";
+import { useModulesPage } from "./modules-page";
 import { emptyPickers } from "./fake-module-dialog";
 
 // What a module's page does with the change of a module its row asks for (P6a spec 2.7): the page's host opens the
-// module's dialog (useModulePage), and follows nerve's answer though the row has gone first (a rename the page's
+// module's dialog (useModulesPage), and follows nerve's answer though the row has gone first (a rename the page's
 // filters or search hide, say); once the page has gone (a Back, another project: its host with it), nerve's late
 // answer reaches the store alone. The dialog and its form are real; the store is a stand-in whose change nerve settles
 // when the test says, the pickers fake-module-dialog.tsx's, the caller web's admin (fake-permissions.ts). The module's
@@ -25,7 +26,7 @@ const ui = vi.hoisted(() => ({
   modules: new Map<string, Module>(),
   update: vi.fn(),
   permissions: undefined as IUserPermissionStore | undefined,
-  page: undefined as ReturnType<typeof useModulePage> | undefined,
+  page: undefined as ReturnType<typeof useModulesPage> | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -33,12 +34,13 @@ vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ getModuleById: (id: string) => ui.modules.get(id), create: vi.fn(), update: ui.update }),
 }));
-vi.mock("@/hooks/store/user/user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
+vi.mock("@/hooks/store/user/use-user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
 vi.mock("@/components/dropdowns/project/dropdown", () => import("./fake-module-dialog"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("@/components/dropdowns/member/base", () => import("./fake-module-dialog"));
 vi.mock("@/hooks/store/use-member", () => import("./fake-module-dialog"));
-vi.mock("@/components/issues/issue-detail-widgets/directory-read", () => import("./fake-module-dialog"));
+vi.mock("@/components/common/directory-read-error", () => import("./fake-module-dialog"));
+vi.mock("@/hooks/use-directory-read", () => import("./fake-module-dialog"));
 
 const web = projectOf("WEB", workspaceOf("acme").id);
 const auth = moduleOf(web, "Auth");
@@ -78,7 +80,7 @@ afterEach(async () => {
 
 /** A row of the page: its button asks the page for the module's change. */
 function Row({ module }: { module: Module }) {
-  const page = useModulePage();
+  const page = useModulesPage();
   ui.page = page;
   return (
     <button type="button" onClick={() => page.openDialog("edit", module)}>

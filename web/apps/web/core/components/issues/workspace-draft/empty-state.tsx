@@ -7,10 +7,8 @@
 import { Fragment, useState } from "react";
 // components
 import { observer } from "mobx-react";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserWorkspaceRoles } from "@nerve/types";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants
 import { useUserPermissions } from "@/hooks/store/user";
@@ -24,21 +22,16 @@ export const WorkspaceDraftEmptyState = observer(function WorkspaceDraftEmptySta
   const [isDraftIssueModalOpen, setIsDraftIssueModalOpen] = useState(false);
   // store hooks
   const { t } = useTranslation();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   // derived values
-  const canPerformEmptyStateActions = allowPermissions(
-    [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
+  const canPerformEmptyStateActions = can("issue_draft.write", workspaceSlug);
 
   return (
     <Fragment>
       <CreateUpdateIssueModal
+        kind="draft-create"
         isOpen={isDraftIssueModalOpen}
-        storeType={EIssuesStoreType.WORKSPACE_DRAFT}
         onClose={() => setIsDraftIssueModalOpen(false)}
-        isDraft
       />
       <div className="relative h-full w-full overflow-y-auto">
         <EmptyStateDetailed

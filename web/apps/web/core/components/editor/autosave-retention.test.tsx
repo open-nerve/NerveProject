@@ -10,7 +10,7 @@ import {
   type AutosaveOutcome,
   type AutosaveRetention,
   type AutosaveSnapshot,
-} from "./autosave-retention";
+} from "@/hooks/editor/autosave-retention";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;

@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { runInAction } from "mobx";
 // nerve imports
 import type {
   Module,
@@ -16,12 +15,13 @@ import type {
 } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
-import type { Change, ReconciledByKey } from "@/lib/reconciled";
+import type { ReconciledByKey } from "@/lib/reconciled";
 import { dropped, prepended, replaced } from "@/lib/reconciled";
 // services
 import type { ModulesService } from "@/services/planning/modules.service";
-// store
-import type { TargetFavorites } from "@/store/favorites/target-favorites";
+// local imports
+import type { PlannedCopies } from "./planned-copies";
+import { NO_WORK_ITEMS } from "./planned-copies";
 
 /** Whom a change of a module's members adds and whom it removes: one click of a multiple choice, or a command (R6). */
 type MembersChange = { add: string[]; remove: string[] };
@@ -39,51 +39,12 @@ export interface IModuleChanges {
   removeLink: (linkId: string) => Promise<void>;
 }
 
-/**
- * What the changes write nerve's answers into, find their module or link in and fetch again: the module store's
- * (ModuleStore).
- */
+/** What the changes write nerve's answers into, find their link in and fetch again: the module store's (ModuleStore). */
 type HeldModules = {
-  readonly unarchived: ReconciledByKey<ModuleListItem[]>;
-  readonly archived: ReconciledByKey<ModuleListItem[]>;
-  readonly details: ReconciledByKey<Module | null>;
+  readonly copies: PlannedCopies<Module, ModuleListItem>;
   readonly links: ReconciledByKey<ModuleLink[]>;
-  getModuleById: (moduleId: string) => Module | undefined;
   fetchProgress: (moduleId: string) => Promise<unknown>;
 };
-
-/** A module nerve has just created, as its project's list gives it: it has no work items yet, so these are exact. */
-const newRow = (module: Module): ModuleListItem => ({
-  ...module,
-  total_issues: 0,
-  backlog_issues: 0,
-  unstarted_issues: 0,
-  started_issues: 0,
-  completed_issues: 0,
-  cancelled_issues: 0,
-});
-
-/** The module's row, where the list has it, with its fields as nerve answered them: its counts stay its own (R9). */
-const written =
-  (module: Module): Change<ModuleListItem[]> =>
-  (list) =>
-    list.map((row) => (row.id === module.id ? { ...row, ...module } : row));
-
-/**
- * The module moved into a list, with the row it left (its counts): first, as nerve lists it, the latest archived first
- * in the archive; where the list has it already (a repeat), written in its place. Without a row it adds nothing: the
- * list's next fetch brings it.
- */
-const landed =
-  (module: Module, row: ModuleListItem | undefined): Change<ModuleListItem[]> =>
-  (list) =>
-    !row || list.some((listed) => listed.id === module.id) ? written(module)(list) : [{ ...row, ...module }, ...list];
-
-/** The module's own read as nerve answered the module; a deleted one's stays deleted. */
-const reread =
-  (module: Module): Change<Module | null> =>
-  (read) =>
-    read && module;
 
 /**
  * The members, all of them, that a change makes of those nerve last answered: in their order, but whom it removes,
@@ -98,9 +59,8 @@ const membersAfter = (members: string[], { add, remove }: MembersChange): string
 
 /**
  * The changes of the modules and their links (P6a spec 2.2), one at a time (v0 design 7.7). Once nerve confirms a
- * change, its answer is written into every copy the store holds: a module's into its project's lists' rows and its own
- * read, a link's into its module's links; nerve's answers have no counts, so a row keeps its own (R9); the caller's
- * favorites follow a module archived, deleted or changed (M7/P7 spec 2.7). A change of the members reckons its whole
+ * change, its answer is written into every copy the store holds: a module's as PlannedCopies writes it, a link's into its
+ * module's links; nerve's answers have no counts. A change of the members reckons its whole
  * set in its turn, from the members nerve last answered (R6); a deletion finds its module, and a change or removal of a
  * link its link, in its turn. A refusal fails the change and writes nothing (R11).
  */
@@ -110,8 +70,7 @@ export class ModuleChanges implements IModuleChanges {
 
   constructor(
     private readonly modules: HeldModules,
-    private readonly service: ModulesService,
-    private readonly favorites: TargetFavorites<Module>
+    private readonly service: ModulesService
   ) {}
 
   /**
@@ -121,7 +80,8 @@ export class ModuleChanges implements IModuleChanges {
   create = (projectId: string, body: ModuleCreate): Promise<Module> =>
     this.queue(async () => {
       const module = await this.service.create(projectId, body);
-      this.modules.unarchived.confirm(module.project_id, prepended([newRow(module)]));
+      // no work items yet, so its counts are exact
+      this.modules.copies.enter({ ...module, ...NO_WORK_ITEMS });
       return module;
     });
 
@@ -133,7 +93,8 @@ export class ModuleChanges implements IModuleChanges {
    */
   update = (moduleId: string, body: ModuleUpdate): Promise<Module> =>
     this.queue(async () => {
-      const module = this.changed(await this.service.update(moduleId, body));
+      const module = await this.service.update(moduleId, body);
+      this.modules.copies.change(module);
       if ("start_date" in body || "target_date" in body)
         void Promise.allSettled([this.modules.fetchProgress(module.id)]);
       return module;
@@ -144,20 +105,30 @@ export class ModuleChanges implements IModuleChanges {
    * nerve last answered, so two quick changes both hold. Fails, changing nothing, as remove.
    */
   changeMembers = (moduleId: string, change: MembersChange): Promise<Module> =>
-    this.inTurn(moduleId, async (module) =>
-      this.changed(await this.service.update(module.id, { member_ids: membersAfter(module.member_ids, change) }))
-    );
+    this.inTurn(moduleId, async (module) => {
+      const changed = await this.service.update(module.id, { member_ids: membersAfter(module.member_ids, change) });
+      this.modules.copies.change(changed);
+      return changed;
+    });
 
   /**
    * @description archives a completed or cancelled module: its row moves first into its project's archive. One
    * archived already is answered as nerve holds it, which the store writes. Fails, changing nothing, when refused.
    */
   archive = (moduleId: string): Promise<Module> =>
-    this.queue(async () => this.moved(await this.service.archive(moduleId), "unarchived", "archived"));
+    this.queue(async () => {
+      const module = await this.service.archive(moduleId);
+      this.modules.copies.move(module, "archived");
+      return module;
+    });
 
   /** @description unarchives a module: its row moves first into its project's list, as archive */
   unarchive = (moduleId: string): Promise<Module> =>
-    this.queue(async () => this.moved(await this.service.unarchive(moduleId), "archived", "unarchived"));
+    this.queue(async () => {
+      const module = await this.service.unarchive(moduleId);
+      this.modules.copies.move(module, "unarchived");
+      return module;
+    });
 
   /**
    * @description deletes a module, which the store then no longer gives, nor its progress and links. Fails, changing
@@ -166,12 +137,7 @@ export class ModuleChanges implements IModuleChanges {
   remove = (moduleId: string): Promise<void> =>
     this.inTurn(moduleId, async (module) => {
       await this.service.remove(module.id);
-      runInAction(() => {
-        this.modules.unarchived.confirm(module.project_id, dropped(module.id));
-        this.modules.archived.confirm(module.project_id, dropped(module.id));
-        this.modules.details.confirm(module.id, () => null);
-        this.favorites.forget(module);
-      });
+      this.modules.copies.remove(module);
     });
 
   /**
@@ -206,11 +172,7 @@ export class ModuleChanges implements IModuleChanges {
 
   /** Sends a change of a module in its turn, with the module as the store gives it then; fails when it gives none. */
   private inTurn<T>(moduleId: string, send: (module: Module) => Promise<T>): Promise<T> {
-    return this.queue(() => {
-      const module = this.modules.getModuleById(moduleId);
-      if (!module) throw new Error("Module not found");
-      return send(module);
-    });
+    return this.queue(() => send(this.modules.copies.held(moduleId)));
   }
 
   /**
@@ -223,31 +185,8 @@ export class ModuleChanges implements IModuleChanges {
         .values()
         .flat()
         .find((held) => held.id === linkId);
-      if (!link || !this.modules.getModuleById(link.module_id)) throw new Error("Link not found");
+      if (!link || !this.modules.copies.get(link.module_id)) throw new Error("Link not found");
       return send(link);
     });
-  }
-
-  /** Writes the module nerve answered into its rows, in both of its project's lists, its own read and its favorite. */
-  private changed(module: Module): Module {
-    runInAction(() => {
-      this.modules.unarchived.confirm(module.project_id, written(module));
-      this.modules.archived.confirm(module.project_id, written(module));
-      this.modules.details.confirm(module.id, reread(module));
-      this.favorites.rename(module);
-    });
-    return module;
-  }
-
-  /** Moves the module nerve archived or unarchived from one of its project's lists to the other, with its row. */
-  private moved(module: Module, from: "unarchived" | "archived", to: "unarchived" | "archived"): Module {
-    runInAction(() => {
-      const row = this.modules[from].get(module.project_id)?.find((listed) => listed.id === module.id);
-      this.modules[from].confirm(module.project_id, dropped(module.id));
-      this.modules[to].confirm(module.project_id, landed(module, row));
-      this.modules.details.confirm(module.id, reread(module));
-      if (to === "archived") this.favorites.forget(module);
-    });
-    return module;
   }
 }

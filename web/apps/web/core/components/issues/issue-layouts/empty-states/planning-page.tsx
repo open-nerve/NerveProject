@@ -2,10 +2,8 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EUserProjectRoles } from "@nerve/types";
 // hooks
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -35,22 +33,13 @@ export const PlanningPageEmptyState = observer(function PlanningPageEmptyState(p
   const { t } = useTranslation();
   // store hooks
   const { toggleCreateIssueModal } = useCommandPalette();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const requestAddExisting = useAddExistingRequest();
   // derived values
   const { useListState, empty } = PLANNING_PAGE_LAYOUTS[storeType];
   const { readOnly, joinable } = useListState();
   const pageWorkItemFilter = useWorkItemFilterInstance(storeType, entityId);
-  const canCreate =
-    joinable &&
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canCreate = joinable && !!workspaceSlug && !!projectId && can("issue.create", workspaceSlug, projectId);
 
   return (
     <div className="relative grid h-full w-full place-items-center overflow-y-auto">
@@ -91,7 +80,7 @@ export const PlanningPageEmptyState = observer(function PlanningPageEmptyState(p
                     onClick: () => {
                       if (!requestAddExisting)
                         throw new Error("Adding existing work items requires an IssueListCommandHost");
-                      requestAddExisting({ storeType });
+                      requestAddExisting({});
                     },
                     variant: "secondary",
                   },

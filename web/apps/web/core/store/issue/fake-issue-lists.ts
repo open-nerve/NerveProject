@@ -48,7 +48,8 @@ export class FakeIssueLists {
       field === undefined || key === undefined ? rows : rows.filter((issue) => keysOf(issue, field).includes(key));
     if (group_by === undefined || group_key !== undefined) {
       const rows = within(within(selected, group_by, group_key), sub_group_by, sub_group_key);
-      return { total: rows.length, ...this.rows(rows, query) };
+      const whole = group_by === undefined ? {} : { list_total: selected.length };
+      return { total: rows.length, ...whole, ...this.rows(rows, query) };
     }
     const keys = (rows: Issue[], field: string) =>
       [...new Set(rows.flatMap((issue) => keysOf(issue, field)))].toSorted();

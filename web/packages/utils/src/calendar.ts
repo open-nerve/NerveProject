@@ -8,7 +8,7 @@
 import type { ICalendarDate, ICalendarPayload } from "@nerve/types";
 import { EStartOfTheWeek } from "@nerve/types";
 // local imports
-import { getWeekNumberOfDate, renderFormattedPayloadDate } from "./datetime";
+import { renderFormattedPayloadDate } from "./datetime";
 
 /**
  * @returns {ICalendarPayload} calendar payload to render the calendar
@@ -46,8 +46,6 @@ export const generateCalendarData = (
   for (let week = 0; week < numWeeks; week++) {
     const currentWeekObject: { [date: string]: ICalendarDate } = {};
 
-    const weekNumber = getWeekNumberOfDate(new Date(year, month, week * 7 - firstDayOfMonth + 1));
-
     for (let i = 0; i < 7; i++) {
       const dayNumber = week * 7 + i - firstDayOfMonth;
 
@@ -57,10 +55,6 @@ export const generateCalendarData = (
       if (formattedDatePayload)
         currentWeekObject[formattedDatePayload] = {
           date,
-          year,
-          month,
-          day: dayNumber + 1,
-          week: weekNumber,
           is_current_month: date.getMonth() === month,
         };
     }

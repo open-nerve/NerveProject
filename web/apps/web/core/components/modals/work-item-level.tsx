@@ -8,7 +8,8 @@ import type { Issue } from "@nerve/api-client";
 
 import { useLayoutEffect, useMemo } from "react";
 import type { ICommandPaletteStore } from "@/store/command-palette.store";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 // nerve imports
 
@@ -55,15 +56,16 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
     createWorkItemAllowedProjectIds,
   } = commands;
   // derived values
-  const { fetchSubIssues: fetchSubWorkItems } = useIssueDetail();
+  const {
+    subIssues: { fetchSubIssues: fetchSubWorkItems },
+  } = useIssueDetail();
 
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
-  const identity = root.permissionReads.identity(workspace?.id, routerProjectId ? [routerProjectId] : [], true);
+  const identity = usePermissionIdentity(workspaceSlug, routerProjectId, { member: true });
   const scope = JSON.stringify([workspaceSlug, routerProjectId ?? workItemIdentifier, workItemIdentifier, identity]);
   const owner = useMemo(() => ({ active: false, scope, commands, root }), [commands, root, scope]);
   // The numbered route survives a confirmed deletion even though its canonical issue is gone.
   // Scope this host by its route and root-owned permission watermark, not by the entity's presence.
-  const capture = useDetailScope(workspaceSlug ?? "", routerProjectId, workItemIdentifier ?? "commands", true);
+  const capture = usePermissionScope(workspaceSlug ?? "", routerProjectId, workItemIdentifier ?? "commands", true);
   useLayoutEffect(() => {
     if (commandOwners.has(commands)) {
       toggleCreateIssueModal(false);
@@ -104,15 +106,16 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
     <>
       <CreateUpdateIssueModal
         key={`create:${scope}`}
+        kind="create"
         isOpen={isCreateIssueModalOpen}
         onClose={() => {
           if (owns()) toggleCreateIssueModal(false);
         }}
-        onSubmit={handleCreateIssueSubmit}
+        onCreated={handleCreateIssueSubmit}
         allowedProjectIds={createWorkItemAllowedProjectIds}
         // a cycle's or a module's page's own entries open it for a work item of the page's cycle or module, of its
         // project (P5b spec 2.5, P6b spec 2.6); any other opening, the app's own included, lets the project be chosen
-        isProjectSelectionDisabled={isPlanningPageStoreType(createIssueStoreType)}
+        isProjectFixed={isPlanningPageStoreType(createIssueStoreType)}
       />
       {workspaceSlug && workItemId && workItemDetails && workItemDetails.project_id && (
         <DeleteIssueModal

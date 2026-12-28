@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
@@ -16,9 +15,9 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
+import { useFollowedChange } from "@/hooks/use-followed-change";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
-import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 
 /** What the form holds of a link: its address and its title, empty for none. */
@@ -48,7 +47,7 @@ type Props = {
  * has added or changed the link, and says so; refused, it stays with what it holds, nerve's reason under the field it
  * names (422) or in a toast (a link the module has already, an archived module, modules turned off, a role that may
  * not, nerve busy; errorMessageKey). While what it sent is out, nothing closes it. Its follow-ups are those of the
- * session and the sidebar it was sent from (followInSession): once it has gone with its sidebar, nerve's late answer
+ * session and the sidebar it was sent from (useFollowedChange): once it has gone with its sidebar, nerve's late answer
  * reaches the store alone. Closed, it gives the focus back to what opened it.
  */
 export function ModuleLinkModal(props: Props) {
@@ -58,35 +57,18 @@ export function ModuleLinkModal(props: Props) {
   // store hooks
   const { addLink, changeLink } = useModules();
   const showRefusal = useFormRefusal(FIELDS);
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
 
   const submit = async ({ url, title }: LinkFormValues, underField: LinkUnderField) => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
     const body = { url, title: title === "" ? null : title };
-    await followInSession(() => (link ? changeLink(link.id, body) : addLink(moduleId, body)), {
+    await send(() => (link ? changeLink(link.id, body) : addLink(moduleId, body)), {
       done: () => {
-        if (!mounted.current) return;
         const toast = link ? "links.toasts.updated" : "links.toasts.created";
         setToast({ type: TOAST_TYPE.SUCCESS, title: t(`${toast}.title`), message: t(`${toast}.message`) });
         handleClose();
       },
-      failed: (error) => {
-        if (mounted.current) showRefusal(error, underField);
-      },
+      failed: (error) => showRefusal(error, underField),
     });
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

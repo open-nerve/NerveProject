@@ -204,7 +204,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   try {
     const first = await firstContext.newPage();
     const { watch } = await openIssueList(first, seed);
-    await expect(first.locator(`#issue-${old.id}`)).toBeVisible();
+    await expect(first.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
     await expectListPageQuiet(first, watch);
   } finally {
     await firstContext.close();
@@ -246,9 +246,9 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     const page = await context.newPage();
     const archives = `/${seed.slug}/projects/${seed.project.id}/archives/issues`;
     const { watch } = await openIssueList(page, { ...seed, path: archives });
-    await expect(page.locator(`#issue-${old.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
     await expect(page.locator('[id^="issue_"]')).toHaveCount(1);
-    await page.locator(`#issue-${old.id}`).click();
+    await page.locator(`[data-issue-id="${old.id}"]`).click();
     await page.getByRole("link", { name: "Open work item in full screen", exact: true }).click();
     await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByText(old.name, { exact: true })).toBeVisible();

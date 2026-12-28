@@ -21,7 +21,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -104,7 +104,7 @@ const writes: Record<Layout, { groupCreate: boolean; inlineEdit: boolean; drag: 
 async function shown(fields: Parameters<typeof planningPageTab>[1], layout: Layout, rows = true, filters = {}) {
   await opened(fields);
   await page.show(modulePreferencesOf(layouts[layout].display, filters), page.listOf(layout, rows));
-  if (rows) await until(() => document.querySelectorAll('[id^="issue-first"]').length > 0, "the row");
+  if (rows) await until(() => document.querySelectorAll('[data-issue-id^="first"]').length > 0, "the row");
 }
 
 it.each(Object.keys(layouts) as Layout[])("the %s of an archived module is read-only for a member", async (layout) => {

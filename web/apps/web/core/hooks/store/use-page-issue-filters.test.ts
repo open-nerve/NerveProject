@@ -18,7 +18,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("react", () => ({ useContext: () => fixture.store }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: {} }));
 beforeEach(() => {
   fixture.params = { workspaceSlug: "ws", projectId: "A", moduleId: "M1" };
 });

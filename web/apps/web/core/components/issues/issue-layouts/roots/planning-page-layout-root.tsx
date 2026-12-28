@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueLayoutTypes } from "@nerve/types";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 // components
-import { PlanningDisabled } from "@/components/planning/disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 import { ReadFailure } from "@/components/common/read-failure";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
@@ -13,38 +13,17 @@ import { FiltersRow } from "@/components/rich-filters/filters-row";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssues } from "@/hooks/store/use-issues";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
+import { useListPreferencesFollow } from "@/hooks/use-list-preferences-follow";
 import { usePageFilterExpression } from "@/hooks/use-page-filter-expression";
-import { usePlanningPagePreferencesFollow } from "@/hooks/use-planning-page-preferences-follow";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
-import { PlanningPageCalendarLayout } from "../calendar/roots/planning-page-root";
-import { PlanningPageKanBanLayout } from "../kanban/roots/planning-page-root";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { PlanningPageListLayout } from "../list/roots/planning-page-root";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
-import { PlanningPageSpreadsheetLayout } from "../spreadsheet/roots/planning-page-root";
-
-function PlanningPageIssueLayout(props: {
-  storeType: PlanningPageStoreType;
-  activeLayout: EIssueLayoutTypes | undefined;
-}) {
-  switch (props.activeLayout) {
-    case EIssueLayoutTypes.LIST:
-      return <PlanningPageListLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.KANBAN:
-      return <PlanningPageKanBanLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.CALENDAR:
-      return <PlanningPageCalendarLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.SPREADSHEET:
-      return <PlanningPageSpreadsheetLayout storeType={props.storeType} />;
-    default:
-      return null;
-  }
-}
 
 type Props = {
   /** The page's store type, which picks its domain's rows (PLANNING_PAGE_DOMAINS, PLANNING_PAGE_LAYOUTS). */
@@ -73,12 +52,12 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   const params = useParams();
   const { workspaceSlug, projectId } = params;
   const { param, name, viewTerms } = PLANNING_PAGE_DOMAINS[storeType];
-  const { domain, preferences: preferencesKey, filters } = PLANNING_PAGE_LAYOUTS[storeType];
+  const { domain, preferences: preferencesKey } = PLANNING_PAGE_LAYOUTS[storeType];
   const entityId = params[param];
   // store hooks
   const { issuesFilter } = useIssues(storeType);
   // hooks
-  const follow = usePlanningPagePreferencesFollow(storeType);
+  const follow = useListPreferencesFollow(storeType);
   const updateExpression = usePageFilterExpression(storeType, workspaceSlug, entityId, issuesFilter, follow);
   // derived values: a member's read, of a project not archived (none under the project's wrapper is), while the
   // domain is on; with it off, the domain's turned-off state
@@ -90,7 +69,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   const retry = () => void preferences.mutate();
 
   if (!workspaceSlug || !projectId || !entityId || !readable) return null;
-  if (!listed) return <PlanningDisabled workspaceSlug={workspaceSlug} projectId={projectId} domain={domain} />;
+  if (!listed) return <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature={domain} />;
   // nerve has not given the page's preferences yet: why its first read failed, or nothing while it is out
   if (!workItemFilters)
     return preferences.error === undefined ? null : <ReadFailure error={preferences.error} onRetry={retry} />;
@@ -100,7 +79,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
       <ProjectLevelWorkItemFiltersHOC
         entityType={storeType}
         entityId={entityId}
-        filtersToShowByLayout={filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[storeType].filters}
         initialWorkItemFilters={workItemFilters}
         updateFilters={updateExpression}
         projectId={projectId}
@@ -114,7 +93,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
             {preferences.error !== undefined && <PreferencesRereadFailure error={preferences.error} onRetry={retry} />}
             {pageWorkItemsFilter && <FiltersRow filter={pageWorkItemsFilter} />}
             <IssueListFrame>
-              <PlanningPageIssueLayout storeType={storeType} activeLayout={workItemFilters.displayFilters?.layout} />
+              <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify([name, workspaceSlug, projectId, entityId])} />
             {children}

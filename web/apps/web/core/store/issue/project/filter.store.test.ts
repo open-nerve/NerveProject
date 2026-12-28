@@ -3,7 +3,7 @@ import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectPreferences } from "@nerve/api-client";
 import { workItemFiltersAdapter } from "@nerve/shared-state";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { EIssueFilterType } from "@nerve/constants";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -12,18 +12,11 @@ import { accountOf } from "@/store/member/fake-users";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();
@@ -267,7 +260,7 @@ it("F01 saves and reads subscriber/date AND filters through UI and the actual li
   reload.call.answer(json(200, preferencesOf({ filters })));
   await reload.promise;
   const internal = workItemFiltersAdapter.toInternal(store.getIssueFilters("A")!.richFilters);
-  if (!internal) throw new Error("Missing UI expression");
+  expect(internal).not.toEqual([]);
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(filters);
   const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
     "GET",

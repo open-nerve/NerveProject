@@ -15,12 +15,12 @@ import type {
 } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
-import type { Change, ReconciledByKey } from "@/lib/reconciled";
-import { dropped, prepended } from "@/lib/reconciled";
+import type { ReconciledByKey } from "@/lib/reconciled";
 // services
 import type { CyclesService } from "@/services/planning/cycles.service";
-// store
-import type { TargetFavorites } from "@/store/favorites/target-favorites";
+// local imports
+import type { PlannedCopies } from "./planned-copies";
+import { NO_WORK_ITEMS } from "./planned-copies";
 
 export interface ICycleChanges {
   // changes
@@ -32,13 +32,10 @@ export interface ICycleChanges {
   transfer: (cycleId: string, targetCycleId: string) => Promise<CycleTransferResult>;
 }
 
-/** What the changes write nerve's answers into, read their cycle from and fetch again: the cycle store's (CycleStore). */
+/** What the changes write nerve's answers into, and fetch again: the cycle store's (CycleStore). */
 type HeldCycles = {
-  readonly unarchived: ReconciledByKey<CycleListItem[]>;
-  readonly archived: ReconciledByKey<CycleListItem[]>;
-  readonly details: ReconciledByKey<Cycle | null>;
+  readonly copies: PlannedCopies<Cycle, CycleListItem>;
   readonly progress: ReconciledByKey<CycleProgress>;
-  getCycleById: (cycleId: string) => Cycle | undefined;
   fetchCycles: (projectId: string) => Promise<unknown>;
   fetchProgress: (cycleId: string) => Promise<unknown>;
 };
@@ -46,38 +43,16 @@ type HeldCycles = {
 /** A cycle nerve has just created, as its project's list gives it: it has no work items yet, so these are exact. */
 const newRow = (cycle: Cycle): CycleListItem => ({
   ...cycle,
-  total_issues: 0,
-  backlog_issues: 0,
-  unstarted_issues: 0,
-  started_issues: 0,
-  completed_issues: 0,
-  cancelled_issues: 0,
+  ...NO_WORK_ITEMS,
   assignee_ids: [],
   progress_snapshot: null,
 });
 
-/** The cycle's row, where the list has it, with its fields as nerve answered them: its counts stay its own (R9). */
-const written =
-  (cycle: Cycle): Change<CycleListItem[]> =>
-  (list) =>
-    list.map((row) => (row.id === cycle.id ? { ...row, ...cycle } : row));
-
-/**
- * The cycle moved into a list, with the row it left (its counts): first, as nerve lists it, the latest archived first
- * in the archive; where the list has it already (a repeat), written in its place. Without a row it adds nothing: the
- * list's next fetch brings it.
- */
-const landed =
-  (cycle: Cycle, row: CycleListItem | undefined): Change<CycleListItem[]> =>
-  (list) =>
-    !row || list.some((listed) => listed.id === cycle.id) ? written(cycle)(list) : [{ ...row, ...cycle }, ...list];
-
 /**
  * The changes of the cycles (P5a spec 2.2), one at a time (v0 design 7.7). Once nerve confirms a change, its answer is
- * written into every copy of the cycle the store holds: its project's lists' rows, its own read, its progress's status;
- * nerve's answers have no counts, so a row keeps its own (R9), and what a transfer moved is fetched again, never
- * reckoned; the caller's favorites follow a cycle archived, deleted or changed (M7/P7 spec 2.7). A deletion or a
- * transfer finds its cycle in its turn. A refusal fails the change and writes nothing.
+ * written into every copy of the cycle the store holds, as PlannedCopies writes it, and its status into its progress;
+ * nerve's answers have no counts, and what a transfer moved is fetched again, never reckoned. A deletion or a transfer
+ * finds its cycle in its turn. A refusal fails the change and writes nothing.
  */
 export class CycleChanges implements ICycleChanges {
   /** The changes of the cycles, sent one at a time. */
@@ -86,7 +61,6 @@ export class CycleChanges implements ICycleChanges {
   constructor(
     private readonly cycles: HeldCycles,
     private readonly service: CyclesService,
-    private readonly favorites: TargetFavorites<Cycle>,
     /** Has the lists of the work items of the cycle's project read again, where a page shows them. */
     private readonly refreshWorkItems: (cycle: Cycle) => void
   ) {}
@@ -98,7 +72,7 @@ export class CycleChanges implements ICycleChanges {
   create = (projectId: string, body: CycleCreate): Promise<Cycle> =>
     this.queue(async () => {
       const cycle = await this.service.create(projectId, body);
-      this.cycles.unarchived.confirm(cycle.project_id, prepended([newRow(cycle)]));
+      this.cycles.copies.enter(newRow(cycle));
       return cycle;
     });
 
@@ -110,12 +84,7 @@ export class CycleChanges implements ICycleChanges {
   update = (cycleId: string, body: CycleUpdate): Promise<Cycle> =>
     this.queue(async () => {
       const cycle = await this.service.update(cycleId, body);
-      runInAction(() => {
-        this.cycles.unarchived.confirm(cycle.project_id, written(cycle));
-        this.cycles.archived.confirm(cycle.project_id, written(cycle));
-        this.answered(cycle);
-        this.favorites.rename(cycle);
-      });
+      this.write(cycle, () => this.cycles.copies.change(cycle));
       if ("start_date" in body || "end_date" in body) void Promise.allSettled([this.cycles.fetchProgress(cycle.id)]);
       return cycle;
     });
@@ -125,11 +94,19 @@ export class CycleChanges implements ICycleChanges {
    * answered as nerve holds it, which the store writes. Fails, changing nothing, when refused.
    */
   archive = (cycleId: string): Promise<Cycle> =>
-    this.queue(async () => this.moved(await this.service.archive(cycleId), "unarchived", "archived"));
+    this.queue(async () => {
+      const cycle = await this.service.archive(cycleId);
+      this.write(cycle, () => this.cycles.copies.move(cycle, "archived"));
+      return cycle;
+    });
 
   /** @description unarchives a cycle: its row moves first into its project's list, as archive */
   unarchive = (cycleId: string): Promise<Cycle> =>
-    this.queue(async () => this.moved(await this.service.unarchive(cycleId), "archived", "unarchived"));
+    this.queue(async () => {
+      const cycle = await this.service.unarchive(cycleId);
+      this.write(cycle, () => this.cycles.copies.move(cycle, "unarchived"));
+      return cycle;
+    });
 
   /**
    * @description deletes a cycle, which the store then no longer gives, nor its progress. Fails, changing nothing,
@@ -138,12 +115,7 @@ export class CycleChanges implements ICycleChanges {
   remove = (cycleId: string): Promise<void> =>
     this.inTurn(cycleId, async (cycle) => {
       await this.service.remove(cycle.id);
-      runInAction(() => {
-        this.cycles.unarchived.confirm(cycle.project_id, dropped(cycle.id));
-        this.cycles.archived.confirm(cycle.project_id, dropped(cycle.id));
-        this.cycles.details.confirm(cycle.id, () => null);
-        this.favorites.forget(cycle);
-      });
+      this.cycles.copies.remove(cycle);
     });
 
   /**
@@ -166,31 +138,17 @@ export class CycleChanges implements ICycleChanges {
 
   /** Sends a change of a cycle in its turn, with the cycle as the store gives it then; fails when it gives none. */
   private inTurn<T>(cycleId: string, send: (cycle: Cycle) => Promise<T>): Promise<T> {
-    return this.queue(() => send(this.shown(cycleId)));
+    return this.queue(() => send(this.cycles.copies.held(cycleId)));
   }
 
-  /** The cycle as the store gives it; fails when it gives none. */
-  private shown(cycleId: string): Cycle {
-    const cycle = this.cycles.getCycleById(cycleId);
-    if (!cycle) throw new Error("Cycle not found");
-    return cycle;
-  }
-
-  /** Moves the cycle nerve archived or unarchived from one of its project's lists to the other, with its row. */
-  private moved(cycle: Cycle, from: "unarchived" | "archived", to: "unarchived" | "archived"): Cycle {
+  /**
+   * Writes a cycle as nerve answered it: into its copies, by write, and its status into its progress, which the pages
+   * count by. A module's progress names no status (Progress), so its changes write none.
+   */
+  private write(cycle: Cycle, write: () => void): void {
     runInAction(() => {
-      const row = this.cycles[from].get(cycle.project_id)?.find((listed) => listed.id === cycle.id);
-      this.cycles[from].confirm(cycle.project_id, dropped(cycle.id));
-      this.cycles[to].confirm(cycle.project_id, landed(cycle, row));
-      this.answered(cycle);
-      if (to === "archived") this.favorites.forget(cycle);
+      write();
+      this.cycles.progress.confirm(cycle.id, (progress) => ({ ...progress, status: cycle.status }));
     });
-    return cycle;
-  }
-
-  /** The cycle's own read and its progress's status, as nerve answered the cycle; a deleted one's stays deleted. */
-  private answered(cycle: Cycle): void {
-    this.cycles.details.confirm(cycle.id, (read) => read && cycle);
-    this.cycles.progress.confirm(cycle.id, (progress) => ({ ...progress, status: cycle.status }));
   }
 }

@@ -5,7 +5,7 @@
  */
 
 // helpers
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 // types
 import type { TTableData } from "./types";
 
