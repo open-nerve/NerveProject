@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftUpdate, IssueDraftPayload, Project } from "@nerve/api-client";
-import { settle } from "@/lib/fake-dom";
+import { find, press, settle } from "@/lib/fake-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -290,6 +290,21 @@ it("leaves a draft's dialog as its row goes from the list, read again without it
   await act(async () => void (await tab.app.issue.workspaceDraftIssues.fetchIssues("ws")));
   expect(row.isConnected).toBe(false);
   expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+});
+
+it("the next page read, the focus goes from its button, gone by then, to the first draft that came", async () => {
+  const rows = ["first", "second", "third"].map((name) => draftIn(name, null, { name }));
+  const others = tab.nerve.respond;
+  tab.nerve.respond = (call) => {
+    if (call.method !== "GET" || !call.path.endsWith("/drafts")) return others?.(call);
+    const isNext = call.query.cursor === "next";
+    const data = isNext ? rows.slice(1) : rows.slice(0, 1);
+    return call.answer(json(200, { data, total: rows.length, next_cursor: isNext ? null : "next" }));
+  };
+  await draftsPage(rows.slice(0, 1));
+  await press("common.load_more ↓");
+  expect(find("button", "common.load_more ↓")).toBeUndefined();
+  expect(document.activeElement?.getAttribute("data-issue-id")).toBe("second");
 });
 
 it("a cycle picked on a row whose draft was moved to another project since is not given to it, and the toast says so", async () => {

@@ -146,7 +146,7 @@ describe("NotificationList", () => {
     await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(loadMore()?.textContent).toBe("common.load_more");
-    expect(loadMore()?.ariaDisabled).toBe("false");
+    expect(loadMore()?.ariaDisabled).toBeNull();
     expect(cards(host)).toEqual(["WEB-1 One"]);
   });
 

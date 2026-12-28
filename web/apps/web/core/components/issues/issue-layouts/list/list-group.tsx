@@ -13,6 +13,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import type { IGroupByColumn, TIssueGroupByOptions, TIssueOrderByOptions, TIssueKanbanFilters } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { Row } from "@nerve/ui";
@@ -112,14 +113,13 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     onward: toFirstNew(() => groupRef.current?.querySelectorAll('[id^="issue_"]'), "[data-row-link]"),
   });
   const loadMore = (
-    <button
-      type="button"
+    <PlainButton
       {...nextPage}
       aria-busy={isPaginating}
-      className="relative flex h-11 w-full items-center gap-3 border border-transparent border-t-subtle-1 bg-surface-1 p-3 pl-8 text-left text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline aria-disabled:cursor-wait"
+      className="relative flex h-11 w-full items-center gap-3 border border-transparent border-t-subtle-1 bg-surface-1 p-3 pl-8 text-left text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline off:cursor-wait"
     >
       {t("common.load_more")} &darr;
-    </button>
+    </PlainButton>
   );
 
   const validateEmptyIssueGroups = (issueCount: number = 0) => {

@@ -66,8 +66,6 @@ if (typeof document !== "undefined") {
     "issue-layouts/roots/planning-group-quick-add",
     "issue-layouts/route-scope",
     "issues/late-refusals",
-    "project/form",
-    "web-hooks/deliveries/deliveries-list",
   ];
   watchFocus();
   afterEach(() => {

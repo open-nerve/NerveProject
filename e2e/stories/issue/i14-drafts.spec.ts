@@ -230,9 +230,11 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   const watch = await openDrafts(page, slug, email);
   await expect(page.locator("[data-issue-id]")).toHaveCount(50);
   await expect(page.getByText("51", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Load more", exact: false }).click();
+  await page.getByRole("button", { name: "Load more", exact: false }).press("Enter");
   await expect(page.locator("[data-issue-id]")).toHaveCount(51);
   await expect(page.getByRole("button", { name: "Load more", exact: false })).toHaveCount(0);
+  // the button gone with the last page, the keyboard goes on from the first draft that came
+  await expect(page.locator("[data-issue-id]").nth(50)).toBeFocused();
   const row = issueRow(page, draft.id);
   const trigger = row.locator('button[aria-haspopup="menu"]:visible').last();
   await expect(trigger).toHaveAccessibleName("Unassigned original options");

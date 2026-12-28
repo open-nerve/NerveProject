@@ -9,6 +9,7 @@ import type { Group } from "@/lib/issue-list/paged-groups";
 import { useMemo, useRef } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 
 // components
 import { renderFormattedPayloadDate } from "@nerve/utils";
@@ -99,13 +100,12 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
 
       {shouldLoadMore && (
         <div className="flex items-center px-2.5 py-1">
-          <button
-            type="button"
+          <PlainButton
             {...nextPage}
-            className="w-min rounded-sm px-1.5 py-1 text-11 font-medium whitespace-nowrap text-accent-primary hover:bg-layer-1 hover:text-accent-secondary aria-disabled:cursor-wait"
+            className="w-min rounded-sm px-1.5 py-1 text-11 font-medium whitespace-nowrap text-accent-primary hover:bg-layer-1 hover:text-accent-secondary off:cursor-wait"
           >
             {t("common.load_more")}
-          </button>
+          </PlainButton>
         </div>
       )}
     </>

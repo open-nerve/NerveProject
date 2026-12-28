@@ -139,12 +139,7 @@ export const Attachments = observer(function Attachments({
         />
       </div>
       {resource.nextCursor && (
-        <Button
-          type="button"
-          variant="secondary"
-          {...nextPage}
-          className="aria-disabled:cursor-default aria-disabled:text-disabled"
-        >
+        <Button type="button" variant="secondary" {...nextPage}>
           {t("content_files.more")}
         </Button>
       )}

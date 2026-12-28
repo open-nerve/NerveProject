@@ -69,7 +69,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
       })
     );
   });
-  expect(more("L1").ariaDisabled).toBe("false");
+  expect(more("L1").ariaDisabled).toBeNull();
   expect(more("L2")).toBeUndefined();
   await act(async () => {
     more("L1").click();

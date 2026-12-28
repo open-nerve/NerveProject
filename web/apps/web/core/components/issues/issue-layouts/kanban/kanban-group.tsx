@@ -16,6 +16,7 @@ import { observer } from "mobx-react";
 import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 // i18n
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 //types
 import type { IGroupByColumn, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
@@ -238,14 +239,13 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
         // one foot for both: each held to the bottom on its own, the second would cover the first
         <div className="sticky bottom-0 w-full bg-surface-2">
           {shouldLoadMore && (
-            <button
-              type="button"
+            <PlainButton
               {...nextPage}
               aria-busy={isPaginating}
-              className="w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline aria-disabled:cursor-wait"
+              className="w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline off:cursor-wait"
             >
               {t("common.load_more")} &darr;
-            </button>
+            </PlainButton>
           )}
           {canQuickAdd && (
             <div className="py-0.5">

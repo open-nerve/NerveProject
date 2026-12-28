@@ -111,11 +111,7 @@ export const ApiCallList = observer(function ApiCallList() {
               </div>
             )}
             {page.next_cursor !== null && (
-              <Button
-                variant="secondary"
-                {...nextPage}
-                className="aria-disabled:cursor-default aria-disabled:text-disabled"
-              >
+              <Button variant="secondary" {...nextPage}>
                 {t("account_settings.api_calls.older")}
               </Button>
             )}

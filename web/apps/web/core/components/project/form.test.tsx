@@ -251,6 +251,8 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   const form = document.querySelector("form");
   if (!form) throw new Error("form absent");
   await act(async () => {
+    // Enter, in a field
+    document.querySelector<HTMLInputElement>("#name")?.focus();
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });

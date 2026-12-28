@@ -12,11 +12,11 @@ type Props = {
 };
 
 /**
- * The props of the button that reads a list's next page. It keeps the focus while the page is read, though a press does
- * nothing then: a disabled button would lose it. As the page is in, the focus goes on to the first row that came, which
- * a screen reader then says; the button may be gone by then, after the last page. Without the page, it stays. It goes
- * nowhere unless it is on the button: not from where its user has gone meanwhile, nor after a press that did not bring
- * it there, as the pointer's does not in Safari.
+ * The props of the button (PlainButton, or one drawn by it) that reads a list's next page, and keeps the focus while it
+ * is read. As the page is in, the focus goes on to the first row that came, which a screen reader then says; the button
+ * may be gone by then, after the last page. Without the page, it stays. It goes nowhere unless it is on the button: not
+ * from where its user has gone meanwhile, nor after a press that did not bring it there, as the pointer's does not in
+ * Safari.
  */
 export function useNextPage({ reading, load, onward }: Props) {
   const pressed = useRef<{ from: Element; to: ReturnType<Onward> }>(undefined);
@@ -35,9 +35,8 @@ export function useNextPage({ reading, load, onward }: Props) {
   }, [reading]);
   return {
     ref: button,
-    "aria-disabled": reading,
+    loading: reading,
     onClick: ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
-      if (reading) return;
       pressed.current = { from: currentTarget, to: onward() };
       load();
     },

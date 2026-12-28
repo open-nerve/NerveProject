@@ -20,7 +20,7 @@ type Props = {
   projectId: string | null;
   /** Whether the form waits for its project's lists: the fields show loading, holding their values. */
   loading: boolean;
-  /** Each of those lists nerve refused: its field says so, with a retry. */
+  /** Each of those lists that could not be read: its field says why, with a retry where nerve did not refuse it. */
   refusals?: Partial<Record<PlanningDomain, PlanningListRefusal>>;
 };
 
@@ -30,8 +30,8 @@ type Props = {
  * does not have (usePlanningNames, R14). A pick changes the form's own value, which is what the form sends: the cycle
  * picked, none for No cycle; the module added to the form's set or taken out of it (setAfter). The values are the
  * form's start (the modal's, before the form mounts), never filled in here; loading while the form waits for its
- * project's lists; under a field, nerve's refusal of its list, with a retry (the modal holds what it was given of it
- * meanwhile).
+ * project's lists; under a field, why its list could not be read, with a retry where nerve did not refuse it (the modal
+ * holds what it was given of it meanwhile).
  */
 export const IssuePlanningFields = observer(function IssuePlanningFields(props: Props) {
   const { control, workspaceSlug, projectId, loading, refusals } = props;
@@ -43,7 +43,7 @@ export const IssuePlanningFields = observer(function IssuePlanningFields(props: 
   usePlanningNames(workspaceSlug, project?.id, "cycles", cycleId ? [cycleId] : []);
   usePlanningNames(workspaceSlug, project?.id, "modules", moduleIds);
   if (!project) return null;
-  /** nerve's refusal of the project's list of the domain, with its retry. */
+  /** Why the project's list of the domain could not be read. */
   const refusalOf = (domain: PlanningDomain) => {
     const refusal = refusals?.[domain];
     return refusal && <DirectoryReadError error={refusal.error} retry={refusal.retry} />;

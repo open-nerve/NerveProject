@@ -90,12 +90,7 @@ export const NotificationList = observer(function NotificationList() {
             </ul>
             {held.next_cursor !== null && (
               <div className="flex justify-center py-4">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  {...nextPage}
-                  className="aria-disabled:cursor-default aria-disabled:text-disabled"
-                >
+                <Button variant="ghost" size="sm" {...nextPage}>
                   {loadingMore ? t("common.loading") : t("common.load_more")}
                 </Button>
               </div>

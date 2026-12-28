@@ -43,7 +43,6 @@ export function RetryRead({ onRetry, onward }: Props) {
     };
   }, []);
   const retry = async () => {
-    if (isOut) return;
     setIsOut(true);
     next.current = onward?.();
     await onRetry().catch(() => undefined);
@@ -54,14 +53,7 @@ export function RetryRead({ onRetry, onward }: Props) {
     <>
       {isOut && <span>{t("common.reading_again")}</span>}
       {!isOut && tried > 0 && <span>{t("common.tried_again", { count: tried })}</span>}
-      <Button
-        ref={button}
-        variant="secondary"
-        size="sm"
-        aria-disabled={isOut}
-        className="aria-disabled:cursor-default aria-disabled:text-disabled"
-        onClick={() => void retry()}
-      >
+      <Button ref={button} variant="secondary" size="sm" loading={isOut} onClick={() => void retry()}>
         {t("common.retry")}
       </Button>
     </>

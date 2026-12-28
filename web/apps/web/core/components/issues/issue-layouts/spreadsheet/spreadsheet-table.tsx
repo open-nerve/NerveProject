@@ -7,6 +7,7 @@
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { observer } from "mobx-react";
 // nerve imports
 import type { SpreadsheetProperty } from "@nerve/constants";
@@ -138,14 +139,13 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
         <tfoot ref={setIntersectionElement}>
           <tr>
             <td colSpan={columnCount + 1}>
-              <button
-                type="button"
+              <PlainButton
                 {...nextPage}
                 aria-busy={isPaginating}
-                className="w-full px-3 py-2 text-left text-13 text-accent-primary aria-disabled:cursor-wait"
+                className="w-full px-3 py-2 text-left text-13 text-accent-primary off:cursor-wait"
               >
                 {t("common.load_more")}
-              </button>
+              </PlainButton>
             </td>
           </tr>
           {isPaginating &&

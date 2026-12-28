@@ -84,7 +84,7 @@ export interface IssueFormProps {
   notice?: React.ReactNode;
   /** Whether the modal waits for the lists of the project the form opened with (P7a spec 2.6, re-72 F7). */
   planningLoading?: boolean;
-  /** Each of those lists nerve refused, which its field says, with a retry. */
+  /** Each of those lists that could not be read: its field says why, with a retry where nerve did not refuse it. */
   planningRefusals?: Partial<Record<PlanningDomain, PlanningListRefusal>>;
 }
 

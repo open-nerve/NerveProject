@@ -84,7 +84,7 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
         title={t("workspace_settings.settings.webhooks.deliveries.title")}
         description={t("workspace_settings.settings.webhooks.deliveries.description", { url: webhook.url })}
         control={
-          <Button variant="secondary" disabled={read.isValidating} onClick={() => void read.mutate()}>
+          <Button variant="secondary" loading={read.isValidating} onClick={() => void read.mutate()}>
             {t("workspace_settings.settings.webhooks.deliveries.refresh")}
           </Button>
         }
@@ -116,11 +116,7 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
               </ul>
             )}
             {held.next_cursor !== null && (
-              <Button
-                variant="secondary"
-                {...nextPage}
-                className="aria-disabled:cursor-default aria-disabled:text-disabled"
-              >
+              <Button variant="secondary" {...nextPage}>
                 {t("workspace_settings.settings.webhooks.deliveries.older")}
               </Button>
             )}

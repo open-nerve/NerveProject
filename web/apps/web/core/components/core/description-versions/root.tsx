@@ -4,6 +4,7 @@ import { observer } from "mobx-react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { cn } from "@nerve/utils";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { followInSession } from "@/lib/in-session";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -130,9 +131,9 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
           </div>
         )}
         {loadMore && (
-          <button type="button" {...nextPage} className="aria-disabled:cursor-default aria-disabled:text-disabled">
+          <PlainButton {...nextPage} className="off:cursor-default off:text-disabled">
             {t("common.load_more")}
-          </button>
+          </PlainButton>
         )}
       </div>
     </>

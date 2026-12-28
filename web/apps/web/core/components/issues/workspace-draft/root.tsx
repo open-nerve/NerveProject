@@ -1,11 +1,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useNextPage } from "@/hooks/use-next-page";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
+import { toFirstNew } from "@/lib/focus";
 import { isGuest } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { DetailResourceError } from "../issue-detail-widgets/resource-error";
@@ -44,9 +47,14 @@ const Drafts = observer(function Drafts({ workspaceSlug: ws }: { workspaceSlug: 
   useWorkspaceLabelCatalog(ws, true);
   const rows = drafts.getDrafts(ws);
   const failure = drafts.getError(ws) ?? error;
-  const isReading = !!drafts.getLoader(ws);
-  const list = (
-    <div className="relative" key={identity}>
+  const list = useRef<HTMLDivElement>(null);
+  const nextPage = useNextPage({
+    reading: !!drafts.getLoader(ws),
+    load: () => void drafts.fetchIssues(ws, true).catch(() => undefined),
+    onward: toFirstNew(() => list.current?.querySelectorAll("[data-issue-id]")),
+  });
+  const page = (
+    <div ref={list} className="relative" key={identity}>
       <DetailResourceError
         error={failure}
         retry={async () => {
@@ -62,22 +70,18 @@ const Drafts = observer(function Drafts({ workspaceSlug: ws }: { workspaceSlug: 
       ))}
       {rows?.length === 0 && !failure && <WorkspaceDraftEmptyState workspaceSlug={ws} />}
       {drafts.hasMore(ws) && (
-        <button
-          type="button"
-          aria-disabled={isReading || undefined}
-          className="h-11 w-full border-b border-subtle bg-surface-1 p-3 text-left text-accent-primary"
-          onClick={() => {
-            if (!isReading) void drafts.fetchIssues(ws, true).catch(() => undefined);
-          }}
+        <PlainButton
+          {...nextPage}
+          className="h-11 w-full border-b border-subtle bg-surface-1 p-3 text-left text-accent-primary off:cursor-wait"
         >
           {t("common.load_more")} &darr;
-        </button>
+        </PlainButton>
       )}
     </div>
   );
   return (
     <>
-      {!rows && isLoading ? <WorkspaceDraftIssuesLoader items={14} /> : list}
+      {!rows && isLoading ? <WorkspaceDraftIssuesLoader items={14} /> : page}
       {dialog && <CreateUpdateIssueModal {...dialog} isOpen onClose={() => setDialog(undefined)} />}
     </>
   );

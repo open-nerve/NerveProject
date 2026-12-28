@@ -5,6 +5,7 @@
 // still where the page did not come; and wherever its user has gone meanwhile, be it nowhere, or was from the start.
 import { act, useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PlainButton } from "@nerve/propel/button";
 import { all, button, click, draw, get, press, takeDown } from "@/lib/fake-dom";
 import { toFirstNew } from "@/lib/focus";
 import { useNextPage } from "./use-next-page";
@@ -38,11 +39,7 @@ function List() {
           <li key={row}>{(drawn || at < 2) && <a href={`/${row}`}>{row}</a>}</li>
         ))}
       </ul>
-      {more && (
-        <button type="button" {...nextPage}>
-          more
-        </button>
-      )}
+      {more && <PlainButton {...nextPage}>more</PlainButton>}
     </>
   );
 }

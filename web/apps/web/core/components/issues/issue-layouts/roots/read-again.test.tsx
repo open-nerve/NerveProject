@@ -253,7 +253,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect([saysReading(), withheld()]).toEqual([true, []]);
     expect(placeholders()).toBe(before.placeholders);
     const more = startingWith("common.load_more")!;
-    expect(more.ariaDisabled).toBe("false");
+    expect(more.ariaDisabled).toBeNull();
     // asked for now, the next page is read once that read is in
     await act(async () => more.click());
     expect(startingWith("common.load_more")?.ariaDisabled).toBe("true");
