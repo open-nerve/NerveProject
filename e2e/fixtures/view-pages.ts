@@ -131,7 +131,7 @@ export async function listedViews(page: Page): Promise<string[]> {
 
 /** The page's own region: the header with its crumbs and the content, not the app's sidebar. */
 export function pageMain(page: Page): Locator {
-  return page.locator("main main");
+  return page.getByRole("main");
 }
 
 /** The crumb of the project's views in the page's header, which links to its list. */

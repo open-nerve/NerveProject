@@ -38,11 +38,11 @@ export async function endProjectMembership(
 }
 
 /**
- * What page shows beside its sidebars: the main region within the app's, which holds them too. A project's row in the
- * sidebar is named by the project, as its card and its header's crumb are: a story finds those here.
+ * What page shows beside its sidebars: its main region. A project's row in the sidebar is named by the project, as its
+ * card and its header's crumb are: a story finds those here.
  */
 export function pageContent(page: Page): Locator {
-  return page.getByRole("main").getByRole("main");
+  return page.getByRole("main");
 }
 
 /** The row of the label of name on page's label settings: its grip, its name, its menu; the innermost row with it. */

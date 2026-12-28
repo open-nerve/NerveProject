@@ -6,6 +6,8 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@nerve/utils";
+// local imports
+import { PageMain } from "./page-main";
 
 type Props = {
   children: ReactNode;
@@ -13,7 +15,7 @@ type Props = {
 };
 
 function DefaultLayout({ children, className }: Props) {
-  return <div className={cn("h-screen w-full overflow-hidden bg-surface-1", className)}>{children}</div>;
+  return <PageMain className={cn("h-screen w-full overflow-hidden bg-surface-1", className)}>{children}</PageMain>;
 }
 
 export default DefaultLayout;

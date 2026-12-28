@@ -2564,6 +2564,21 @@
           "  return isAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId));"
         ]
       }
+    },
+    {
+      "id": "main-landmark",
+      "phase": "M8/P7",
+      "why": "一页只有一个主区（main）：读屏按地标跳，套着两个就停两次。主区只由 web/apps/web/core/components/common/page-main.tsx 的 PageMain 画，它在另一个里面时不再画一个；别处不直接写 <main> 或 role=\"main\"",
+      "files": "source",
+      "but": ["web/apps/web/core/components/common/page-main.tsx"],
+      "content": {
+        "source": "<main\\b|\\brole=\\{?[\"']main[\"']",
+        "flags": ""
+      },
+      "samples": {
+        "hit": ["        <main className=\"relative h-full w-full overflow-hidden\">", "    <div role=\"main\">", "    <main>"],
+        "miss": ["    <PageMain className=\"size-full\">", "<maintenance-view>", "    <div role=\"menu\">"]
+      }
     }
   ],
   "exceptions": [

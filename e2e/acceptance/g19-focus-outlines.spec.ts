@@ -57,7 +57,7 @@ function button(page: Page, name: string): Locator {
 
 /** The page's breadcrumb link of name: in its header, not the sidebar's link of the same name. */
 function crumb(page: Page, name: string): Locator {
-  return page.getByRole("main").last().getByRole("link", { name, exact: true });
+  return page.getByRole("main").getByRole("link", { name, exact: true });
 }
 
 /**
@@ -120,7 +120,7 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
  * transition has it. Closed, the main area starts where its box does; open, after the sidebar.
  */
 async function atWidth(page: Page, small: boolean) {
-  const main = page.getByRole("main").last();
+  const main = page.getByRole("main");
   await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 720 });
   const sidebarWidth = () =>
     main.evaluate((element) =>
@@ -188,7 +188,7 @@ test("G19 (acceptance): the focus outlines of the cycles list are whole, wide an
   // At 390 x 844: the breadcrumbs' Cycles, alone once they have rendered for the small screen ("..." before it), a
   // section and Next's link.
   await atWidth(page, true);
-  await expect(page.getByRole("main").last().getByText("...", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("...", { exact: true }).first()).toBeVisible();
   await expectOutlinesWhole(page, key, crumb(page, "Cycles"), sectionToggle(page, "Upcoming cycle"), nextLink.first());
 });
 

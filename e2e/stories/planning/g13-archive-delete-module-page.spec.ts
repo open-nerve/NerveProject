@@ -76,7 +76,7 @@ test("G13 (page): mem archives a completed module, and restores it from the arch
     const archive = archivedModulesPath(slug, web.id);
     await page.goto(archive);
     await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
-    await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
+    await expect(page.getByRole("main").locator(".animate-pulse")).toHaveCount(0);
     const expected = [
       ...APP,
       ...WORKSPACE,

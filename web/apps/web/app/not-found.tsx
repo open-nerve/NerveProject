@@ -10,6 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
 // components
+import { PageMain } from "@/components/common/page-main";
 import { PageHead } from "@/components/core/page-title";
 // images
 import Image404 from "@/app/assets/404.svg?url";
@@ -22,7 +23,7 @@ function PageNotFound() {
   const { t } = useTranslation();
 
   return (
-    <div className="h-full w-full overflow-hidden bg-surface-1">
+    <PageMain className="h-full w-full overflow-hidden bg-surface-1">
       <PageHead title={t("page_not_found.tab_title")} />
       <div className="grid h-full place-items-center p-4">
         <div className="space-y-8 text-center">
@@ -42,7 +43,7 @@ function PageNotFound() {
           </Link>
         </div>
       </div>
-    </div>
+    </PageMain>
   );
 }
 

@@ -38,7 +38,7 @@ async function atHome(api: Api, info: TestInfo, signedInPage: (tokens: AuthToken
 }
 
 const toProjects = (page: Page) => page.getByRole("link", { name: "Projects", exact: true }).click();
-const projects = (page: Page) => page.locator("main main").getByText("Web", { exact: true }).first();
+const projects = (page: Page) => page.getByRole("main").getByText("Web", { exact: true }).first();
 
 test("S5: a page whose file nerve does not give is loaded again once by itself, then says so and stays; Retry shows it once nerve gives the file", async ({
   api,

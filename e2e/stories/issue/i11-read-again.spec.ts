@@ -48,7 +48,7 @@ async function openOn(page: Page, seed: MemberProject, issue: Issue, host: Host)
   const watch = host === "detail" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
   if (host === "peek") await issueRow(page, issue.id).click();
   /** What the page shows of it, dialogs and toasts aside. */
-  const region = page.locator(host === "detail" ? "main main" : "#full-screen-portal");
+  const region = page.locator(host === "detail" ? "main" : "#full-screen-portal");
   const description = descriptionOf(region, issue.id);
   await expect(description).toBeVisible();
   await expect(region.getByText("Remark 8", { exact: true })).toBeVisible();

@@ -6,6 +6,7 @@
 
 import { observer } from "mobx-react";
 import { Outlet, useMatch } from "react-router";
+import { PageMain } from "@/components/common/page-main";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { ProjectsAppPowerKProvider } from "@/components/power-k/projects-app-provider";
 // local imports
@@ -24,11 +25,11 @@ function WorkspaceLayout() {
         <div id="full-screen-portal" className="absolute inset-0 w-full" />
         <div className="relative flex size-full overflow-hidden">
           {hasSidebar && <ProjectAppSidebar />}
-          <main className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
+          <PageMain className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
             <RegionErrorBoundary>
               <Outlet />
             </RegionErrorBoundary>
-          </main>
+          </PageMain>
         </div>
       </div>
     </>
