@@ -25,8 +25,8 @@ func getUnreadCount(f *inboxPorts) *app.GetUnreadCount {
 // inboxOpened are the calls that open alice's inbox in acme for action in the read snapshot (spec 2.2, 2.5): the
 // workspace by its slug, the decision on it, the projects she reads, then the clock.
 func inboxOpened(action shared.Action) []string {
-	return []string{"begin read", callIn("read", "WorkspaceBySlug", "acme"), callIn("read", "Authorize", alice, action, shared.Target{WorkspaceID: acme}),
-		callIn("read", "Readable", alice, acme), "Now"}
+	return []string{"Begin read", callLine("WorkspaceBySlug", "acme"), callLine("Authorize", alice, action, shared.Target{WorkspaceID: acme}),
+		callLine("Readable", alice, acme), "Now"}
 }
 
 // alicesInbox is the Inbox newInboxPorts open for alice in acme at the clock's moment.
@@ -51,8 +51,8 @@ func TestListNotificationsReadsAPageInOneSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameCalls(t, f.calls, append(inboxOpened(domain.ActionNotificationRead), callIn("read", "ListNotifications", shared.DefaultPageSize+1),
-		callIn("read", "IssueRefs", alice, f.grants, []uuid.UUID{parentItem}), "end read"))
+	sameCalls(t, f.calls, append(inboxOpened(domain.ActionNotificationRead), callLine("ListNotifications", shared.DefaultPageSize+1),
+		callLine("IssueRefs", alice, f.grants, []uuid.UUID{parentItem}), "Commit read"))
 	want := app.ListRead{Inbox: alicesInbox(f), Filter: domain.ListFilter{Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}},
 		Limit: shared.DefaultPageSize + 1}
 	if !reflect.DeepEqual(f.listed, []app.ListRead{want}) {
@@ -150,11 +150,11 @@ func TestListNotificationsAsksForTheWorkItemsOnlyWhenThePageNamesSome(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := append(inboxOpened(domain.ActionNotificationRead), callIn("read", "ListNotifications", shared.DefaultPageSize+1))
+			want := append(inboxOpened(domain.ActionNotificationRead), callLine("ListNotifications", shared.DefaultPageSize+1))
 			if c.asks {
-				want = append(want, callIn("read", "IssueRefs", alice, f.grants, []uuid.UUID{blockedItem}))
+				want = append(want, callLine("IssueRefs", alice, f.grants, []uuid.UUID{blockedItem}))
 			}
-			sameCalls(t, f.calls, append(want, "end read"))
+			sameCalls(t, f.calls, append(want, "Commit read"))
 			for _, v := range page.Data {
 				if v.Data.Change.NewID != nil || v.Data.Change.NewIssue != nil {
 					t.Fatalf("answered %+v, want the work item she does not read as nil", v.Data.Change)
@@ -218,13 +218,13 @@ func TestTheInboxOfAWorkspaceNotSeenIsNotFound(t *testing.T) {
 			if err := execute(f, "nowhere"); err != domain.ErrWorkspaceNotFound {
 				t.Fatalf("an unknown slug: %v, want workspace.not_found", err)
 			}
-			sameCalls(t, f.calls, []string{"begin read", callIn("read", "WorkspaceBySlug", "nowhere"), "end read failed"})
+			sameCalls(t, f.calls, []string{"Begin read", callLine("WorkspaceBySlug", "nowhere"), "Rollback read"})
 			f = newInboxPorts()
 			f.authErr = shared.ErrNotVisible
 			if err := execute(f, "acme"); err != domain.ErrWorkspaceNotFound {
 				t.Fatalf("a workspace not seen: %v, want workspace.not_found", err)
 			}
-			sameCalls(t, f.calls, append(sharedtest.Through(inboxOpened(domain.ActionNotificationRead), "Authorize"), "end read failed"))
+			sameCalls(t, f.calls, append(sharedtest.Through(inboxOpened(domain.ActionNotificationRead), "Authorize"), "Rollback read"))
 			f = newInboxPorts()
 			f.authErr = shared.Forbidden()
 			if err := execute(f, "acme"); !errors.Is(err, shared.Forbidden()) {
@@ -260,7 +260,7 @@ func TestGetUnreadCountCountsBothTabsInOneSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameCalls(t, f.calls, append(inboxOpened(domain.ActionNotificationRead), callIn("read", "CountUnread"), "end read"))
+	sameCalls(t, f.calls, append(inboxOpened(domain.ActionNotificationRead), callLine("CountUnread"), "Commit read"))
 	want := app.UnreadRead{Inbox: alicesInbox(f), All: domain.TabSenders(domain.TabAll), Mentions: domain.TabSenders(domain.TabMentions)}
 	if !reflect.DeepEqual(f.counted, []app.UnreadRead{want}) || counts != f.counts {
 		t.Fatalf("counted %+v as %+v; want %+v as %+v", f.counted, counts, want, f.counts)
