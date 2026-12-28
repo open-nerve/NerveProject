@@ -33,8 +33,8 @@ export function useCommentSubmit({ capture, input, view, images, editorRef, clea
   const [imageFailure, setImageFailure] = useState(false);
   const refusal = useFormRefusal(["comment_html"]);
 
-  /** Whether an image of the words is still to get its file. */
-  const lacksFile = (html: string) => hasUnfinishedImage(html, input.value.baseHTML);
+  /** Whether an image of the words is still to get its file: one put in, or any that was given one which is not there. */
+  const lacksFile = (html: string) => hasUnfinishedImage(html, input.value.baseHTML) || !!images?.lacks();
   /** Whether the form may send now, whatever it holds. */
   const isOpen = () => capture()() && !sending.current && !input.value.unknown;
   /**
@@ -84,5 +84,5 @@ export function useCommentSubmit({ capture, input, view, images, editorRef, clea
     );
     free();
   };
-  return { isSubmitting, imageFailure, isUnfinished: lacksFile(input.value.html), isOpen, submit };
+  return { isSubmitting, imageFailure, isUnfinished: lacksFile(input.value.html), lacksFile, isOpen, submit };
 }

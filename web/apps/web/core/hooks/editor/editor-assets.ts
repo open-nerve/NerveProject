@@ -11,21 +11,25 @@ import type { ContentView } from "@/store/asset/content-view";
 import type { UploadSession } from "@/store/asset/upload-session";
 import { ImageQueue } from "./image-queue";
 import { ImageRead, isContentImage } from "./image-read";
-import { imagesWithoutFile } from "./verify-images";
 type NodeTransfer = { controller?: AbortController; upload?: UploadSession; pending?: Promise<string> };
-/** What an editor is given, and what tells its host whether a file of the HTML it holds is on its way. */
-export type ContentImages = EditorImages & { awaits: (html: string) => boolean };
+/**
+ * What an editor is given, and what tells its host of the files that the user gave its images. The HTML does not: an
+ * image that was stored without a file is written as it was until the file is there.
+ */
+export type ContentImages = EditorImages & {
+  /** Whether one is on its way. */
+  awaits: () => boolean;
+  /** Whether one is not there: it is on its way, or its transfer failed. */
+  lacks: () => boolean;
+};
 /** One mounted editor owns its operations; RootAssetStore continues to own protocol and authorization. */
 export class EditorAssets {
   readonly images: ContentImages;
   private readonly lifetime = new AbortController();
   private readonly queue = new ImageQueue();
   private readonly nodes = new Map<string, NodeTransfer>();
-  /**
-   * The nodes whose file is on its way, or has come: the editor puts it in a moment later, when the HTML tells. Not one
-   * whose transfer failed or was cancelled.
-   */
-  private readonly coming = observable.set<string>();
+  /** The nodes that the user gave a file which the editor does not have yet. It releases each that wants none any more. */
+  private readonly given = observable.map<string, "coming" | "failed">();
   private readonly reads = new Set<ImageRead>();
   constructor(
     private readonly root: RootStore,
@@ -42,7 +46,8 @@ export class EditorAssets {
         return read;
       },
       download: (id, signal) => this.download(id, signal),
-      awaits: (html) => this.coming.size > 0 && imagesWithoutFile(html).some((id) => this.coming.has(id)),
+      awaits: () => [...this.given.values()].includes("coming"),
+      lacks: () => this.given.size > 0,
       ...(view.canWrite("description") && Number.isSafeInteger(maxBytes) && maxBytes! > 0
         ? {
             write: {
@@ -50,7 +55,7 @@ export class EditorAssets {
               retryUpload: (nodeID: string, operation: ImageOperation) => this.retry(nodeID, operation),
               duplicate: (nodeID: string, sourceID: string, operation: ImageOperation) =>
                 this.duplicate(nodeID, sourceID, operation),
-              cancel: (nodeID: string) => this.cancel(nodeID),
+              release: (nodeID: string) => this.release(nodeID),
               get maxBytes() {
                 return root.instance.config?.file_size_limit ?? 0;
               },
@@ -86,7 +91,7 @@ export class EditorAssets {
     }
   }
   private async upload(id: string, file: File, operation: ImageOperation): Promise<string> {
-    this.cancel(id);
+    this.release(id);
     this.assertCurrent();
     const upload = this.root.asset.createContentUpload(this.view, "description");
     const node: NodeTransfer = { upload };
@@ -106,7 +111,7 @@ export class EditorAssets {
     return this.perform(id, node, operation, () => upload.resume());
   }
   private async duplicate(id: string, sourceID: string, operation: ImageOperation): Promise<string> {
-    this.cancel(id);
+    this.release(id);
     this.assertCurrent();
     const node: NodeTransfer = {};
     this.nodes.set(id, node);
@@ -129,9 +134,9 @@ export class EditorAssets {
   ): Promise<string> {
     const controller = new AbortController();
     node.controller = controller;
-    runInAction(() => this.coming.add(id));
+    runInAction(() => this.given.set(id, "coming"));
     const abort = () => {
-      if (this.nodes.get(id) === node) this.cancel(id);
+      if (this.nodes.get(id) === node) this.release(id);
       else controller.abort();
     };
     operation.signal.addEventListener("abort", abort, { once: true });
@@ -166,7 +171,7 @@ export class EditorAssets {
       })
       .catch((error: unknown) => {
         if (this.nodes.get(id) === node) {
-          runInAction(() => this.coming.delete(id));
+          runInAction(() => this.given.set(id, "failed"));
           if (!node.upload) this.nodes.delete(id);
         }
         throw error instanceof SessionChangedError ? error : new Error(uploadErrorKey("image_upload", error));
@@ -179,18 +184,18 @@ export class EditorAssets {
     node.pending = pending;
     return pending;
   }
-  private cancel(id: string) {
+  private release(id: string) {
+    runInAction(() => this.given.delete(id));
     const node = this.nodes.get(id);
     if (!node) return;
     this.nodes.delete(id);
-    runInAction(() => this.coming.delete(id));
     node.controller?.abort();
     node.upload?.dispose();
   }
   dispose = () => {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort();
-    for (const id of this.nodes.keys()) this.cancel(id);
+    for (const id of this.nodes.keys()) this.release(id);
     for (const read of this.reads) read.dispose();
     this.view.signal.removeEventListener("abort", this.dispose);
   };

@@ -113,7 +113,7 @@ it("native image selection publishes only the confirmed ID, with busy feedback a
   expect(tab.ref.isEditorReadyToDiscard()).toBe(true);
   expect(tab.read).toHaveBeenCalledWith(TARGET_IMAGE);
 });
-it("is ready to be discarded with an image that was stored without a file, but not while one gets its file", async () => {
+it("is ready to be discarded with an image that was stored without a file, but not once the user picks one for it", async () => {
   const tab = await fixture(
     '<image-component id="stored"></image-component><image-component src="gone"></image-component>'
   );
@@ -122,7 +122,10 @@ it("is ready to be discarded with an image that was stored without a file, but n
   await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
   expect(ready()).toBe(false);
   await act(async () => tab.pending[0]!.reject(new Error("Refused")));
-  expect(ready()).toBe(true);
+  expect(ready(), "his file is not there").toBe(false);
+  await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
+  await act(async () => [...tab.host.querySelectorAll("button")].find((one) => one.textContent === "Cancel")!.click());
+  expect(ready(), "he wants none").toBe(true);
   // one that the user puts in waits for him from the start
   await act(async () => tab.editor.commands.insertImageComponent({ event: "insert" }));
   expect(ready()).toBe(false);
@@ -258,7 +261,7 @@ it.each(["upload", "copy"] as const)(
     // The move replaced the node view; the transfer belongs to the node, which never left the document.
     expect(uploaderOf(tab.host)).not.toBe(before);
     expect(transfer.operation.signal.aborted).toBe(false);
-    expect(tab.images.write!.cancel).not.toHaveBeenCalled();
+    expect(tab.images.write!.release).not.toHaveBeenCalled();
     expect(uploaderOf(tab.host)?.textContent).toContain("Preparing image");
     await act(async () => transfer.resolve(TARGET_IMAGE));
     expect(onlyImage(tab.editor)).toMatchObject({ id: start.id, src: TARGET_IMAGE });
@@ -329,7 +332,7 @@ it("undoing an uploading image's insertion ends its transfer; redo shows it was 
   });
   expect(tab.editor.getHTML()).not.toContain("image-component");
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
   await act(async () => {
     tab.editor.commands.redo();
   });
@@ -351,7 +354,7 @@ it("an uploading node given another id ends its transfer and the late answer is 
     );
   });
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
   await act(async () => transfer.resolve(TARGET_IMAGE));
   expect(onlyImage(tab.editor).src).toBeNull();
 });
@@ -362,7 +365,28 @@ it("destroying the editor ends an uploading transfer", async () => {
   const { id } = onlyImage(tab.editor);
   await act(async () => tab.editor.destroy());
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
+});
+it.each<[how: string, end: (tab: Awaited<ReturnType<typeof fixture>>) => void]>([
+  ["the image is deleted", ({ editor }) => editor.commands.clearContent()],
+  ["the editor ends", ({ editor }) => editor.destroy()],
+])("lets go of a file that did not get there once %s", async (_how, end) => {
+  const tab = await fixture('<image-component id="stored"></image-component>');
+  await pickFile(tab.host);
+  await act(async () => tab.pending[0]!.reject(new Error("Refused")));
+  expect(tab.images.write!.release, "it may be sent again").not.toHaveBeenCalled();
+  await act(async () => end(tab));
+  expect(tab.images.write!.release).toHaveBeenCalledWith("stored");
+});
+it("lets go of a file once it is in the document, not before", async () => {
+  const tab = await fixture('<image-component id="stored"></image-component>');
+  await pickFile(tab.host);
+  let src: unknown;
+  vi.mocked(tab.images.write!.release).mockImplementation(() => {
+    src = onlyImage(tab.editor).src;
+  });
+  await act(async () => tab.pending[0]!.resolve(TARGET_IMAGE));
+  expect(src).toBe(TARGET_IMAGE);
 });
 it("Undo and Redo reuse a completed UUID without a new copy or deletion command", async () => {
   const tab = await fixture();

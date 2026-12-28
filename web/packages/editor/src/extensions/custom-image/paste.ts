@@ -185,7 +185,7 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
         destroy() {
           signal?.removeEventListener("abort", end);
           end();
-          for (const id of storage.fileMap.keys()) storage.images?.write?.cancel(id);
+          for (const id of storage.fileMap.keys()) storage.images?.write?.release(id);
           storage.fileMap.clear();
           storage.completed.clear();
         },

@@ -4,7 +4,7 @@
 // in other words than an API client did is no edit of the user's.
 import { act } from "react";
 import { runInAction } from "mobx";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
@@ -124,6 +124,87 @@ it.each(["Save", "Enter"] as const)(
     await waitForPickerDOM(() => !tab.editor(), "the edit ended");
     expect(edits()).toHaveLength(1);
     expect(stored.match(/<image-component/g)).toHaveLength(2);
+  }
+);
+
+// The HTML is as it was stored until the file is there, without the id that the editor gives the image: it says of no
+// file to wait for.
+describe.each([
+  { typed: false, id: "" },
+  { typed: true, id: "" },
+  { typed: false, id: ' id="empty"' },
+  { typed: true, id: ' id="empty"' },
+])(
+  "a file picked for an image the comment was stored without (its id:$id), words typed too: $typed",
+  ({ typed, id }) => {
+    const picked = async () => {
+      await writtenElsewhere(`<h2>Stored</h2><image-component${id}></image-component>`);
+      await tab.render("edit-comment");
+      await waitForPickerDOM(() => !!tab.editor()?.querySelector('input[type="file"]'), "the image's file field");
+      if (typed) await tab.typeBody("x");
+      await tab.select([imageFile()], tab.editor()!);
+      await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
+    };
+    const enter = () =>
+      act(async () =>
+        tab.editor()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+      );
+    /** Neither the button nor the key ends the edit, and it says why. */
+    const staysOpen = async () => {
+      expect(text()).toContain("content_files.image.unfinished");
+      expect(button("save").disabled).toBe(true);
+      for (const send of [() => click("save"), enter]) {
+        // oxlint-disable-next-line no-await-in-loop -- one after the other
+        await send();
+        expect([edits(), toasts, !!tab.editor()]).toEqual([[], [], true]);
+      }
+    };
+    const saves = async () => {
+      expect(text()).not.toContain("content_files.image.unfinished");
+      await click("save");
+      await waitForPickerDOM(() => !tab.editor(), "the edit ended");
+    };
+
+    it("is waited for, and then sent with the comment", async () => {
+      await picked();
+      await staysOpen();
+      expect(tab.puts[0]!.signal!.aborted).toBe(false);
+      await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
+      await waitForPickerDOM(() => images().length === 1, "the uploaded image");
+      await saves();
+      expect(edits()).toHaveLength(1);
+      expect(stored).toMatch(/<image-component[^>]* src="[0-9a-f-]{36}"/);
+    });
+
+    it("that did not get there is not left behind without a word: it is sent again, or the image is removed", async () => {
+      await picked();
+      await act(async () => tab.puts[0]!.answer(new Response(null, { status: 403 })));
+      await waitForPickerDOM(() => !!tab.editor()!.querySelector('[role="alert"]'), "the failure");
+      await staysOpen();
+      await tab.removeImage(null);
+      await saves();
+      expect(edits()).toHaveLength(1);
+      expect(stored).not.toContain("<image-component");
+    });
+
+    it("is not dropped for the comment written elsewhere meanwhile: the user chooses", async () => {
+      await picked();
+      await changed("open", "<p>Elsewhere</p>");
+      expect(tab.puts[0]!.signal!.aborted).toBe(false);
+      expect(tab.editor()!.textContent).toContain("Stored");
+      expect(text()).toContain("content_files.input.conflict");
+      await click("content_files.input.latest");
+      await waitForPickerDOM(() => !tab.editor(), "the edit ended");
+      expect([edits(), text().includes("Elsewhere")]).toEqual([[], true]);
+    });
+
+    it("whose sending the user stops leaves the image as it was stored", async () => {
+      await picked();
+      await click("common.cancel", tab.editor()!);
+      await saves();
+      expect(edits()).toHaveLength(typed ? 1 : 0);
+      expect(tab.puts[0]!.signal!.aborted).toBe(true);
+    });
   }
 );
 

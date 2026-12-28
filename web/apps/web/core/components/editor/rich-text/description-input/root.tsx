@@ -7,11 +7,12 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
-import { useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
+import { useAwaitedFiles, useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
+import type { ContentImages } from "@/hooks/editor/editor-assets";
 import { contentImageIDs, hasUnfinishedImage, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { observer } from "mobx-react";
 // nerve imports
-import type { EditorImages, EditorRefApi, TExtensions } from "@nerve/editor";
+import type { EditorRefApi, TExtensions } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { getDescriptionPlaceholderI18n } from "@nerve/utils";
@@ -23,7 +24,7 @@ import { RichTextEditor } from "../editor";
 export type DescriptionInputHandle = { restore: (confirm: () => Promise<string>) => Promise<void> };
 type Props = {
   autosaveRef?: React.Ref<DescriptionInputHandle>;
-  images?: EditorImages;
+  images?: ContentImages;
   prepareSubmit?: () => Props["onSubmit"];
   /**
    * @description Container class name, this will be used to add custom styles to the editor container
@@ -102,6 +103,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const ownedEditorRef = useRef<EditorRefApi>(null);
   const editorRef = givenEditorRef ?? ownedEditorRef;
   const retention = useIssueDetailText("description");
+  useAwaitedFiles(retention, !!images?.awaits());
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceDetails = getWorkspaceBySlug(workspaceSlug);
   const { t } = useTranslation();

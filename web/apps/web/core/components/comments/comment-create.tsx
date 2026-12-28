@@ -20,13 +20,13 @@ import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
+import { useAwaitedFiles, useIssueDetailForm, useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 // services
 import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
-import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
+import { useCommentInput } from "./use-comment-input";
 import { useCommentSubmit } from "./use-comment-submit";
 import { isFocusLost } from "@/lib/focus";
 import { PreparedCommentFiles } from "./prepared-files";
@@ -64,7 +64,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
   const preparations = useCommentPreparations(view, input.attachments);
-  useAwaitedFiles(COMPOSER, preparations.awaited || !!images?.awaits(input.value.html));
+  useAwaitedFiles(useIssueDetailForm(COMPOSER), preparations.awaited || !!images?.awaits());
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);

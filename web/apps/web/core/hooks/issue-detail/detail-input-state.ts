@@ -31,18 +31,28 @@ const isUnsent = (form: RetainedForm): boolean =>
   (isEdited(form) && (contentImageIDs(form.html).length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
 class LocalInput<T> {
   private value: T | undefined;
+  private awaiting = false;
   constructor(
     protected readonly owner: IssueDetailInputState,
     private readonly epoch: number,
     private readonly clone: (input: T) => T
   ) {
-    makeObservable<LocalInput<T>, "value">(this, { value: observable.ref });
+    makeObservable<LocalInput<T>, "value" | "awaiting">(this, { value: observable.ref, awaiting: observable });
   }
   get canFlushOnUnmount(): boolean {
     return this.owner.canFlushOnUnmount;
   }
   protected get current(): boolean {
     return this.owner.current && this.owner.epoch === this.epoch;
+  }
+  /** Whether files are on their way to it, as the body says that brings them: they go no further than that body. */
+  awaitFiles(awaiting: boolean): void {
+    runInAction(() => {
+      this.awaiting = awaiting;
+    });
+  }
+  protected get awaitsFiles(): boolean {
+    return this.current && this.awaiting;
   }
   read(): T | undefined {
     return this.current && this.value !== undefined ? this.clone(this.value) : undefined;
@@ -64,6 +74,7 @@ class LocalText extends LocalInput<AutosaveSnapshot<string>> implements Autosave
   readonly writes = new AutosaveWrites<string>();
   /** As its body last said, or as nerve has answered its write since, with no body drawn. */
   get waitsFor(): AutosaveWait | undefined {
+    if (this.awaitsFiles) return "user";
     const said = this.read()?.waitsFor;
     const { unheard } = this.writes;
     if (said !== "nerve" || !unheard) return said;
@@ -84,8 +95,6 @@ class LocalText extends LocalInput<AutosaveSnapshot<string>> implements Autosave
 class LocalForm extends LocalInput<RetainedForm> {
   /** What nerve does not have yet of what was sent, by the revision it was sent as. */
   private sent: { revision: number | undefined } | undefined = undefined;
-  /** Whether files are on their way to it. */
-  private awaiting = false;
   /** Hears why nerve refused what was sent last, once it is kept no more. */
   private refused?: (error: unknown) => void;
   constructor(
@@ -94,9 +103,8 @@ class LocalForm extends LocalInput<RetainedForm> {
     private readonly key: string
   ) {
     super(owner, epoch, (form) => ({ ...form, attachmentIDs: [...form.attachmentIDs] }));
-    makeObservable<LocalForm, "sent" | "awaiting">(this, {
+    makeObservable<LocalForm, "sent">(this, {
       sent: observable.ref,
-      awaiting: observable,
       waitsFor: computed,
     });
   }
@@ -111,7 +119,7 @@ class LocalForm extends LocalInput<RetainedForm> {
   }
   get waitsFor(): AutosaveWait | undefined {
     if (!this.current) return undefined;
-    if (this.awaiting) return "user";
+    if (this.awaitsFiles) return "user";
     const form = this.read();
     if (!form || !isUnsent(form)) return undefined;
     return this.sent?.revision === form.revision ? "nerve" : "user";
@@ -149,11 +157,8 @@ class LocalForm extends LocalInput<RetainedForm> {
     this.clear();
     this.refused = refused;
   }
-  /** Whether files are on their way to it, as the body says that brings them: they go no further than that body. */
-  awaitFiles(awaiting: boolean): void {
-    runInAction(() => {
-      this.awaiting = awaiting;
-    });
+  override awaitFiles(awaiting: boolean): void {
+    super.awaitFiles(awaiting);
     if (awaiting) this.owner.begun(this);
   }
 }

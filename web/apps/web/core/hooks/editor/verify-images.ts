@@ -9,7 +9,7 @@ export function contentImageIDs(html: string): string[] {
   return [...new Set(sources.filter((id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)))];
 }
 /** The nodes of its images that have no file yet. */
-export function imagesWithoutFile(html: string): string[] {
+function imagesWithoutFile(html: string): string[] {
   if (typeof DOMParser === "undefined") return [];
   const document = new DOMParser().parseFromString(html, "text/html");
   return [...document.querySelectorAll("image-component")].flatMap((node) =>

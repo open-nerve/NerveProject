@@ -20,7 +20,13 @@ export function useEditorAssets(view: ContentView | undefined, readOnly = false)
   return useMemo(
     () =>
       images && readOnly
-        ? { signal: images.signal, read: images.read, download: images.download, awaits: images.awaits }
+        ? {
+            signal: images.signal,
+            read: images.read,
+            download: images.download,
+            awaits: images.awaits,
+            lacks: images.lacks,
+          }
         : images,
     [images, readOnly]
   );
