@@ -778,8 +778,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 ### 3.16 发布前修复：会话的启动、续期的租约、叫法（2026-12-28）
 
 - **导入不再启动什么**：`StoreContext` 自己成一个没有副作用的模块（`core/hooks/store/store-context.ts`），没有 Provider 时读它会报错；当前的 `RootStore` 与 `StoreProvider` 在 `store-provider.tsx`。标签页的会话由入口（`app/entry.client.tsx`）调 `startTabSession()` 启动，仍先于 store。
-- **续期的租约**（`core/lib/auth/refresh-lock.ts`，浏览器没有 `navigator.locks` 时用）：写下之后回读，已经过期的不算拿到，重新获取。原来写下之后被冻结超过租期的标签页，会拿着过期的租约与别的标签页同时续期，两边都被登出。
-- `@nerve/utils` 不依赖 React 与图标库，用到它们的搬进应用。store 的文件名一律用连字符（`module-filter.store.ts`、`sub-issues.store.ts`），工作项 service 的方法照契约的操作名叫（v0 设计 7.7）。
+- **续期的租约**（`core/lib/auth/refresh-lock.ts`，浏览器没有 `navigator.locks` 时用）：写下之后回读，已经过期的不算拿到，重新获取。原来写下之后被冻结超过租期的标签页，会拿着过期的租约与别的标签页同时续期，两边都被登出。标签页长时间在后台、定时器被浏览器压到一分钟一次时可能取不到租约，回到前台就好。
+- `@nerve/utils` 运行时不依赖 React 与图标库，用到它们的搬进应用。store 的文件名一律用连字符（`module-filter.store.ts`、`sub-issues.store.ts`），工作项 service 的方法照契约的操作名叫（v0 设计 7.7）。
 - 应用打开 `noUnusedLocals` 与 `noImplicitReturns`，没有例外。
 
 ## 四、品牌
