@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { observable, runInAction } from "mobx";
 import type { View, ViewFilters } from "@nerve/api-client";
 import type { ListPageFilters } from "@/lib/issue-list/filter-words";
 import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
@@ -18,6 +19,8 @@ type Draft<F extends ListPageFilters> = PagePreferences<F>;
  */
 export class ViewDraftService<F extends ListPageFilters> implements PagePreferencesService<F> {
   private readonly drafts = new Map<string, Draft<F>>();
+  /** What each draft held was before the page changed it. */
+  private readonly seeds = observable.map<string, Draft<F>>({}, { deep: false });
   private readonly generations = new Map<string, number>();
 
   constructor(
@@ -31,6 +34,14 @@ export class ViewDraftService<F extends ListPageFilters> implements PagePreferen
       display_filters: view.display_filters,
       display_properties: view.display_properties,
     };
+  }
+
+  /** Holds the view as its draft, nothing of it changed yet. */
+  private seed(viewId: string, view: View): Draft<F> {
+    const draft = this.draftOf(view);
+    this.drafts.set(viewId, draft);
+    runInAction(() => this.seeds.set(viewId, draft));
+    return draft;
   }
 
   private generation(viewId: string): number {
@@ -49,9 +60,15 @@ export class ViewDraftService<F extends ListPageFilters> implements PagePreferen
     if (this.generation(viewId) !== generation)
       throw new NoViewDraftError(viewId, "its page left before nerve answered");
     if (!view) throw new NoViewDraftError(viewId, "the read gave no view");
-    const draft = this.draftOf(view);
-    this.drafts.set(viewId, draft);
-    return { ...draft };
+    return { ...this.seed(viewId, view) };
+  }
+
+  /**
+   * The view as the draft held began, by its read or by nerve's answer to Update view: what the draft's changes are
+   * told by, whatever the view has become since elsewhere (in another tab). Observable.
+   */
+  opened(viewId: string): Draft<F> | undefined {
+    return this.seeds.get(viewId);
   }
 
   /** Replaces each field the change names, whole, in the draft held, and gives the whole draft; sends nothing. */
@@ -65,12 +82,13 @@ export class ViewDraftService<F extends ListPageFilters> implements PagePreferen
 
   /** Replaces the draft held with nerve's answer to Update view (§2.7); a draft the page ended stays ended. */
   adopt(viewId: string, view: View): void {
-    if (this.drafts.has(viewId)) this.drafts.set(viewId, this.draftOf(view));
+    if (this.drafts.has(viewId)) this.seed(viewId, view);
   }
 
   /** Ends the view's draft, and any seed of it out: the next get reads the view again. */
   discard(viewId: string): void {
     this.drafts.delete(viewId);
+    runInAction(() => this.seeds.delete(viewId));
     this.generations.set(viewId, this.generation(viewId) + 1);
   }
 }

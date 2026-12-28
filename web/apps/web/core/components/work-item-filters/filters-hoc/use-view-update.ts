@@ -47,14 +47,18 @@ type ViewPage = {
   shown: IIssueFilters | undefined;
 };
 
-/** Whether the draft's display, in nerve's words, is not the view's. */
-const displayDiffers = (draft: Pick<View, "display_filters" | "display_properties">, view: View) =>
-  !isEqual(draft.display_filters, view.display_filters) || !isEqual(draft.display_properties, view.display_properties);
+type Display = Pick<View, "display_filters" | "display_properties">;
+
+/** Whether the draft's display, in nerve's words, is not the one the draft began with. */
+const displayDiffers = (draft: Display, opened: Display) =>
+  !isEqual(draft.display_filters, opened.display_filters) ||
+  !isEqual(draft.display_properties, opened.display_properties);
 
 /**
  * Update view of a view's page, a project's or a workspace's own (P6a spec 2.7, R9; M7/P6b spec 2.9, R10): offered to
  * the view's owner while he writes its container's views (writes; no lock) and the page's draft holds a change of the
- * view's filters or display (the display compared in nerve's words, as the page shows it). Its change's body is the
+ * view's filters or display as the draft began (the display compared in nerve's words, as the page shows it): what the
+ * view has become since in another tab is no change of this page's. Its change's body is the
  * page's draft, whole, as the change's turn comes (O1): its filters, display and properties, the draft being what the
  * page lists; the expression the filters row gives on the click is not used. It waits for nerve: confirmed, it says so
  * in the container's words, the draft and the page's filters become the answer, and the filters' expression too where
@@ -80,11 +84,10 @@ export function useViewUpdate(page: ViewPage): TUpdateViewOptions<TWorkItemFilte
   // derived values
   const view = enabled ? views.getViewById(viewId) : undefined;
   const canUpdate = view !== undefined && currentUser !== undefined && view.owned_by_id === currentUser.id && writes;
-  const { displayFilters, displayProperties } = shown ?? {};
-  const hasAdditionalChanges = useMemo(() => {
-    const draft = displayFilters && displayProperties ? drafts.confirmed(viewId) : undefined;
-    return draft !== undefined && view !== undefined && displayDiffers(draft, view);
-  }, [drafts, viewId, view, displayFilters, displayProperties]);
+  // the draft's confirmed copy is not observable: asked as the page draws the filters shown from it
+  const held = view && shown?.displayFilters && shown.displayProperties ? drafts.confirmed(viewId) : undefined;
+  const opened = drafts.opened(viewId);
+  const hasAdditionalChanges = !!held && !!opened && displayDiffers(held, opened);
 
   const onViewUpdate = useCallback(async () => {
     // the body as the change's turn comes: the page's draft then, whole (O1)

@@ -29,6 +29,11 @@ export class ProjectViewIssuesFilter extends PagePreferencesFilter<ProjectIssueF
     runInAction(() => remove(this.filters, viewID));
   }
 
+  /** The view as its draft began, by which the draft's changes are told; none while no draft is held. */
+  opened(viewID: string) {
+    return this.drafts.opened(viewID);
+  }
+
   /** Takes nerve's answer to Update view as the view's draft (§2.7), only while the page holds the draft (re-96 I2). */
   adopt(viewID: string, view: View): void {
     this.drafts.adopt(viewID, view);
