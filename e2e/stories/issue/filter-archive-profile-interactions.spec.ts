@@ -1,5 +1,4 @@
 import { expectArrival } from "../../fixtures/addresses";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page } from "@playwright/test";
 import { test } from "../../fixtures/filter-browser";
 import { cancelButton } from "../../fixtures/locators/controls";
@@ -41,7 +40,6 @@ async function searchAndClear(page: Page, search: string, noResults = "No option
 async function besideSearch(page: Page, button: Locator) {
   const panel = page.locator("[data-popper-placement]").filter({ has: page.getByRole("combobox") });
   await expectPopupBesideButton(panel, button);
-  await c12Evidence(page, "B07", `search-${(await button.getAttribute("aria-label")) ?? (await button.innerText())}`);
 }
 
 test("C2: actual add, multi-value and operator selectors support keyboard search, clearing and focus; date drafts expose their error", async ({
@@ -90,7 +88,6 @@ test("C2: actual add, multi-value and operator selectors support keyboard search
   await expect(date.locator('button[aria-invalid="true"]')).toHaveAccessibleDescription(
     "Choose both dates to apply the range"
   );
-  await c12Evidence(page, "B07", "date-draft-error");
   await page.locator(`[data-day="${year}-10-31"] button`).click();
   await expect(date.locator('button[aria-invalid="true"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -129,7 +126,6 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
       expect(trigger.x + trigger.width / 2).toBeLessThanOrEqual(box.x + box.width);
     }
     const group = groupByToggle(panel);
-    await c12Evidence(page, "B07", `display-${width}`);
     if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
     await group.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
     await page.keyboard.press("Escape");
@@ -170,7 +166,6 @@ test("C9: an archive confirmation traps focus, cancels without a write and retur
   await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await expect(cancelButton(dialog)).toBeFocused();
   await expect(cancelButton(dialog)).toHaveCSS("outline-style", /auto|solid/);
-  await c12Evidence(page, "B08", "archive-tab-trap");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(await pageBehindHidden(page)).toBe(false);
@@ -214,7 +209,6 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
       const panel = page.locator(`[id="${id}"]`);
       await transitionsEnded(panel);
       await expectPopupBesideButton(panel, trigger);
-      await c12Evidence(page, "B06", `sub-item-${name}-${height}`);
       await expect
         .poll(
           async () => {
@@ -242,7 +236,6 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
       expect(lastBox).not.toBeNull();
       expect(lastBox!.y).toBeGreaterThanOrEqual(0);
       expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(height);
-      await c12Evidence(page, "B06", `sub-item-${name}-${height}-last-control`);
       if (name === "Filters") await panel.getByPlaceholder("Search").fill("priority");
       else await panel.getByRole("button", { name: "ID", exact: true }).click();
       await page.keyboard.press("Escape");
@@ -322,7 +315,6 @@ test("C2: Chinese project filters translate condition names, built-in choices an
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "是", exact: true }).last().click();
   await expect(page.getByRole("option", { name: "介于", exact: true })).toBeVisible();
-  await c12Evidence(page, "B07", "chinese-operator");
   await page.keyboard.press("Escape");
   await expectListPageQuiet(page, watch);
 });

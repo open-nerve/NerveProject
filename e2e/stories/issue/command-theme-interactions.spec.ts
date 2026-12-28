@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { registerOnboarded } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { transitionsEnded, watchPage } from "../../fixtures/browser";
@@ -83,7 +82,6 @@ test("C7: keyboard theme selection waits for confirmation, reports native refusa
   await expect(page.locator("html")).not.toHaveAttribute("data-command-document", "original");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("button", { name: "Dark", exact: true })).toBeVisible();
-  await c12Evidence(page, "B21", "theme-confirmed-dark");
   expect(
     await db.query("SELECT p.theme FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.email=$1", [email])
   ).toEqual([{ theme: "dark" }]);
@@ -130,7 +128,6 @@ test("C7: a real theme success from the previous login cannot recolor or reload 
   expect(await reload).toBe(false);
   await expect(page.locator("html")).toHaveAttribute("data-command-document", "new-session");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light-contrast");
-  await c12Evidence(page, "B21", "old-theme-success-keeps-new-session");
   await expect(page.getByText("Theme updated", { exact: true })).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

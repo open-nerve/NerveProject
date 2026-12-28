@@ -9,7 +9,6 @@ import {
 } from "../../fixtures/api";
 import { accountId, bearer, emailFor } from "../../fixtures/auth";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -63,7 +62,6 @@ test.describe("New York date boundaries", () => {
     await expect(issueRow(page, children[0]!.id)).toHaveCount(0);
     await expect(issueRow(page, children[1]!.id)).toBeVisible();
     await expect(issueRow(page, children[2]!.id)).toBeVisible();
-    await c12Evidence(page, "B12", "review-new-york-relative-inclusion");
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
     await page.getByText("Custom", { exact: true }).last().click();
@@ -75,7 +73,6 @@ test.describe("New York date boundaries", () => {
     await page.getByRole("option", { name: "Due date before", exact: true }).click();
     await expect(day).toBeEnabled();
     await day.click();
-    await c12Evidence(page, "B12", "review-before-beyond-hidden-end");
     await modal.getByRole("button", { name: "Apply", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(issueRow(page, children[3]!.id)).toBeVisible();
@@ -94,13 +91,11 @@ test.describe("New York date boundaries", () => {
     await expect(issueRow(page, children[2]!.id)).toHaveCount(0);
     await expect(issueRow(page, children[3]!.id)).toBeVisible();
     await expect(issueRow(page, children[4]!.id)).toBeVisible();
-    await c12Evidence(page, "B12", "review-after-inclusive-boundary");
     await page.clock.setFixedTime(new Date("2026-11-02T12:00:00-05:00"));
     await filters.click();
     await page.getByText("Custom", { exact: true }).last().click();
     await page.getByText("Custom", { exact: true }).last().click();
     await expect(modal.locator('[data-day="2026-11-02"]')).toHaveAttribute("data-selected", "true");
-    await c12Evidence(page, "B12", "review-new-day-new-filter-default");
     await cancelButton(modal).click();
     await expectListPageQuiet(page, watch);
   });
@@ -149,7 +144,6 @@ test.describe("New York date boundaries", () => {
       await page.reload();
       await expect(title).toHaveValue("Early date retained");
       await expect(control).toContainText(date.startsWith("0001") ? "0001" : "0099");
-      await c12Evidence(page, "B10", `review-early-year-${date.slice(0, 4)}`);
       await property.hover();
       expect(
         (
@@ -212,7 +206,6 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
     await prior;
     expect((await answerTo(page, "PATCH", path, action)).status()).toBe(403);
     await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
-    await c12Evidence(page, "B07", `review-mobile-refusal-${index}`);
     await page.keyboard.press("Escape");
     // Menu selection restores focus on a later frame. Wait for that close
     // postcondition before handing focus to the toast viewport with F6.
@@ -232,7 +225,6 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
   expect((await answerTo(page, "PATCH", path, actions[2]!)).status()).toBe(200);
   await page.keyboard.press("Escape");
   await expect.poll(() => queries.at(-1)?.get("group_by")).toBe("priority");
-  await c12Evidence(page, "B01", "review-mobile-confirmed-grouping");
   await expectListPageQuiet(page, watch, {
     failures: Array(3).fill(`403 PATCH ${path}`),
     errors:
@@ -280,12 +272,10 @@ for (const language of ["en", "zh-CN"] as const) {
     const tooltip = page.getByRole("tooltip").filter({ hasText: language === "en" ? "and 1 more" : "和另外 1 人" });
     await expect(tooltip).toBeVisible();
     expect((await reaction.getAttribute("aria-describedby"))?.split(" ")).toContain(await tooltip.getAttribute("id"));
-    await c12Evidence(page, "B16", `review-${language}-reaction-tooltip`);
     await page.keyboard.press("Escape");
     await expect(tooltip).toHaveCount(0);
     await page.locator(`#comment-${comment.id}`).getByRole("button", { name: "👍\uFE0F 1", exact: true }).focus();
     await expect(page.getByRole("tooltip")).toBeVisible();
-    await c12Evidence(page, "B16", `review-${language}-comment-tooltip`);
     await page.keyboard.press("Escape");
     // The description's editor mounts late and moves the reactions down (M6-M8-13); click them once it is there.
     await descriptionEditorMounted(page, issue);
@@ -311,7 +301,6 @@ for (const language of ["en", "zh-CN"] as const) {
     await page.keyboard.press(tab);
     await expect(close).toBeFocused();
     await expect(close).toHaveCSS("outline-style", /^(auto|solid)$/);
-    await c12Evidence(page, "B21", `review-${language}-toast-close`);
     await page.keyboard.press("Enter");
     await expect(close).toHaveCount(0);
     await expectListPageQuiet(page, watch);
@@ -374,7 +363,6 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
     ).status()
   ).toBe(200);
   await expect(page.getByRole("option").filter({ hasText: issue.name })).toHaveCount(0);
-  await c12Evidence(page, "B10", "review-private-catalog-late-issue");
   await page.keyboard.press("Escape");
   await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
   await expectListPageQuiet(page, watch);

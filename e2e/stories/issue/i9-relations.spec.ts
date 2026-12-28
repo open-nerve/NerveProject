@@ -1,5 +1,4 @@
 import { transitionsEnded } from "../../fixtures/browser";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   changeProject,
@@ -83,7 +82,6 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
       )
       .toEqual([{ relation_type: "blocked_by" }]);
     await expect(modal).toHaveCount(1);
-    await c12Evidence(page, "B12", "relation-pending");
     await expect(issueRow(page, target.id)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveCount(0);
   } finally {
@@ -128,7 +126,6 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   ).toBe(201);
   await expect(modal).toHaveCount(0);
   await expect(issueRow(page, cross.id)).toBeVisible();
-  await c12Evidence(page, "B12", "cross-project-relation-confirmed");
   await expectRelations(
     db,
     [source.id],

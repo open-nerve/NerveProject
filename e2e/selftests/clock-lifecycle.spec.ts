@@ -2,12 +2,12 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 
 import { expect, test as base } from "@playwright/test";
 
-import { register } from "../../fixtures/auth";
-import { createClockWorld, type ClockWorld } from "../../fixtures/clock";
-import { createDatabase, openDatabase, templateDatabase } from "../../fixtures/db";
-import { ownDatabaseName } from "../../fixtures/own-world";
-import { applicationName, startNerve, type Nerve } from "../../fixtures/server";
-import { clockTest } from "../../fixtures/test";
+import { register } from "../fixtures/auth";
+import { createClockWorld, type ClockWorld } from "../fixtures/clock";
+import { createDatabase, openDatabase, templateDatabase } from "../fixtures/db";
+import { ownDatabaseName } from "../fixtures/own-world";
+import { applicationName, startNerve, type Nerve } from "../fixtures/server";
+import { clockTest } from "../fixtures/test";
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright supplies testInfo after its fixture arguments
 base("clock world switches processes on its own database and advances business time", async ({}, info) => {

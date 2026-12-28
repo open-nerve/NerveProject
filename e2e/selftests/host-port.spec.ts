@@ -11,7 +11,7 @@ import {
   onHostPort,
   pickHostPort,
   withReaperPort,
-} from "../../fixtures/host-port";
+} from "../fixtures/host-port";
 
 const inBand = (port: number) => port >= hostPortBand.first && port <= hostPortBand.last;
 

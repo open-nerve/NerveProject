@@ -1,7 +1,6 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { moveWithinApp } from "../../fixtures/addresses";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   createProject,
@@ -147,11 +146,9 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   ).toBe(503);
   await expect(editor).toHaveText("Second final");
   await expect(page.getByRole("alert")).toContainText("The server is busy. Please try again later.");
-  await c12Evidence(page, "B14", "refused-description-keeps-input");
   expect(await descriptionAuditRows(db, issue.id)).toEqual(beforeUndo);
   expect((await answerTo(page, "PATCH", path, () => retryButton(page).click())).status()).toBe(200);
   await expect(retryButton(page)).toHaveCount(0);
-  await c12Evidence(page, "B14", "description-retry-confirmed");
   expect(bodies).toHaveLength(3);
   const last = bodies[2] as IssueUpdate;
   expect(bodies[1]).toEqual(last);

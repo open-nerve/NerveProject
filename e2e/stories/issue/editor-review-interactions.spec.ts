@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { named } from "../../fixtures/auth";
 import { transitionsEnded } from "../../fixtures/browser";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -48,14 +47,12 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   await editor.getByText("Second block", { exact: true }).click();
   await page.mouse.move(0, 0);
   await tabBackTo(page, handle, browserName);
-  await c12Evidence(page, "B14", "review-block-handle-native-tab");
   await page.keyboard.press("Enter");
   await expect(menu).toHaveCount(1);
   const remove = deleteButton(menu);
   await expect(remove).toBeFocused();
   await composingKey(remove, "Escape");
   await expect(menu).toBeVisible();
-  await c12Evidence(page, "B14", "review-block-menu-ime");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(handle).toBeFocused();
@@ -87,7 +84,6 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
     { description_stripped: "First block First block Second block Second block" },
   ]);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);
-  await c12Evidence(page, "B14", "review-pointer-duplicates-first-block");
   expect((await issueArchived(api, seed.member.token, issue.id)).status).toBe(200);
   await page.reload();
   // Absence alone also passes while the detail's lazy editor has not mounted.
@@ -103,7 +99,6 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   await expect(editable(container)).toHaveCount(0);
   await expect(menu).toHaveCount(0);
   await expect(container.getByRole("button", { name: "Block actions", exact: true })).not.toBeVisible();
-  await c12Evidence(page, "B14", "review-archived-editor-no-block-action");
   await expectListPageQuiet(page, watch);
 });
 
@@ -122,7 +117,6 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   await composingKey(editor, "Escape");
   await expect(slash).toBeVisible();
   await expect(editor).toHaveText("/head");
-  await c12Evidence(page, "B14", "review-slash-composition");
   const title = issueTitle(page);
   await title.focus();
   await title.press("Enter");
@@ -140,7 +134,6 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   await composingKey(editor, "Escape");
   await expect(emoji).toBeVisible();
   await expect(editor).toHaveText(":smi");
-  await c12Evidence(page, "B14", "review-emoji-composition");
   await page.keyboard.press("ArrowDown");
   expect(
     (await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () => page.keyboard.press("Enter"))).status()
@@ -167,7 +160,6 @@ test("C12 (review): a slash default-background command keeps the next text's col
   await page.keyboard.insertText(" /Default");
   const menu = page.locator("#slash-command");
   await expect(menu.getByText("Default background", { exact: true })).toBeVisible();
-  await c12Evidence(page, "B14", "review-default-background-menu");
   await menu.getByText("Default background", { exact: true }).click();
   await expect(menu).toHaveCount(0);
   expect(
@@ -186,7 +178,6 @@ test("C12 (review): a slash default-background command keeps the next text's col
   await page.reload();
   await expect(after).toHaveAttribute("data-text-color", "gray");
   await expect(after).not.toHaveAttribute("data-background-color");
-  await c12Evidence(page, "B14", "review-default-background-saved");
   await expectListPageQuiet(page, watch);
 });
 
@@ -231,7 +222,6 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   expect(markdown).toContain("\\*literal\\*");
   expect(markdown).toContain("[x]");
   expect(markdown).toContain("[ ]");
-  await c12Evidence(page, "B17", "review-markdown-history");
   await page.keyboard.press("Escape");
   await expect(history).toHaveCount(0);
   const editor = descriptionEditor(page, issue.id);
@@ -270,7 +260,6 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   await verify();
   await page.reload();
   await verify();
-  await c12Evidence(page, "B14", "review-markdown-reloaded");
   await expectListPageQuiet(page, watch);
 });
 
@@ -303,7 +292,6 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await expect(editor).toBeFocused();
   await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Block actions", exact: true })).toHaveCount(0);
-  await c12Evidence(page, "B14", "review-two-editors-creation-isolation");
   // ProseMirror owns Escape in its contenteditable; the outer form's field supplies the dismissal gesture.
   await titleField(outer).focus();
   await page.keyboard.press("Escape");
@@ -372,7 +360,6 @@ test("C12 (review): code copy is reachable by native Tab with a named tooltip an
   await expect(tooltip).toBeVisible();
   await expect(tooltip).toHaveAttribute("id", /.+/);
   expect(await copy.getAttribute("aria-describedby")).toBe(await tooltip.getAttribute("id"));
-  await c12Evidence(page, "B14", "review-code-copy-keyboard-tooltip");
   await page.keyboard.press("Enter");
   await expect.poll(() => calls.jsonValue()).toEqual(["const answer = 42;"]);
   await expect(descriptionBox(page, issue.id).locator("code")).toHaveText("const answer = 42;");
@@ -414,7 +401,6 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
       return !!trigger && !!panel && Math.abs(panel.x - trigger.x) < 16 && panel.y >= trigger.y;
     })
     .toBe(true);
-  await c12Evidence(page, "B14", "review-named-color-controls");
   expect(
     (
       await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () =>
@@ -432,7 +418,6 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
   expect(saved[0]?.description_html).not.toContain('data-background-color="green"');
   await page.keyboard.press("Escape");
   await transitionsEnded(page.locator("body"));
-  await c12Evidence(page, "B14", "review-cleared-background-kept-text-color");
   await expectListPageQuiet(page, watch);
 });
 

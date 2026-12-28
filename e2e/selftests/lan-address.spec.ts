@@ -3,7 +3,7 @@ import type { NetworkInterfaceInfo } from "node:os";
 
 import { expect, test } from "@playwright/test";
 
-import { lanAddress } from "../../fixtures/lan-address";
+import { lanAddress } from "../fixtures/lan-address";
 
 /** One IPv4 entry as os.networkInterfaces() reports it. */
 function ipv4(address: string, internal = false): NetworkInterfaceInfo {

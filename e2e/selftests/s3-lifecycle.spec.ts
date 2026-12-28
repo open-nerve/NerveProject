@@ -5,10 +5,10 @@ import { promisify } from "node:util";
 
 import { expect, test } from "@playwright/test";
 
-import { pickHostPort } from "../../fixtures/host-port";
-import { createS3World } from "../../fixtures/s3-world";
-import { removeS3Container, startS3Process } from "../../fixtures/s3-process";
-import { sharedS3, startS3 } from "../../fixtures/s3";
+import { pickHostPort } from "../fixtures/host-port";
+import { createS3World } from "../fixtures/s3-world";
+import { removeS3Container, startS3Process } from "../fixtures/s3-process";
+import { sharedS3, startS3 } from "../fixtures/s3";
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture arguments.
 test("S3 fixture: a world takes buckets from the run's service and concurrent close removes them, its process, secrets and database connection", async ({}, info) => {

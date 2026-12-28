@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { c12Evidence } from "../../fixtures/c12-evidence";
 
 import { addProjectMembers, createLabel, inviteAndAccept, readProjectPreferences } from "../../fixtures/api";
 import { byId } from "../../fixtures/assert/issue";
@@ -136,7 +135,6 @@ for (const sort of tableOrders)
           Promise.resolve()
         );
         await expect(tableRows).toHaveCount(101);
-        await c12Evidence(page, "B04", `table-${sort.order}-${direction}`);
         expect(wanted.map((_, index) => observed.get(index))).toEqual(wanted);
         const continuation = queries.slice(fromQuery).filter((query) => query.has("cursor"));
         expect(continuation).toHaveLength(1);

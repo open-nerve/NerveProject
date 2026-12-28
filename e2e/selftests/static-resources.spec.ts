@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { watchStaticResources } from "../../fixtures/static-resources";
+import { watchStaticResources } from "../fixtures/static-resources";
 
 const origin = "http://127.0.0.1:40501";
 const picture = `${origin}/probe.svg`;

@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
@@ -29,14 +28,12 @@ test("C12 (review): named alignment and link controls preserve selection, keyboa
   await page.keyboard.press(`Shift+${tab}`);
   await expect(center).toBeFocused();
   await expect(center).toHaveCSS("outline-style", /^(auto|solid)$/);
-  await c12Evidence(page, "B14", "review-alignment-keyboard");
   expect((await answerTo(page, "PATCH", path, () => page.keyboard.press("Enter"))).status()).toBe(200);
   await expect(editor.locator("p")).toHaveCSS("text-align", "center");
   await page.getByRole("button", { name: "Link", exact: true }).click();
   const url = page.getByRole("textbox", { name: "Link URL", exact: true });
   await expect(url).toBeFocused();
   await url.fill("https://example.com/selected");
-  await c12Evidence(page, "B14", "review-link-url-name");
   expect((await answerTo(page, "PATCH", path, () => page.keyboard.press("Enter"))).status()).toBe(200);
   await expect(editor.locator('a[href="https://example.com/selected"]')).toHaveText("Link words");
   await page.reload();
@@ -53,7 +50,6 @@ test("C12 (review): named alignment and link controls preserve selection, keyboa
   ).toBe(200);
   await expect(editor.locator("a")).toHaveCount(0);
   await expect(editor).toHaveText("Link words");
-  await c12Evidence(page, "B14", "review-link-removed-kept-alignment");
   await expectListPageQuiet(page, watch);
 });
 
@@ -85,6 +81,5 @@ test("C12 (review): actual plain-text paste still converts bare URLs and emoji s
   await page.reload();
   await expect(editor.locator('a[href="https://example.com"]')).toBeVisible();
   await expect(editor.locator('[data-type="emoji"]')).toHaveText("😄");
-  await c12Evidence(page, "B14", "review-url-emoji-paste-reopened");
   await expectListPageQuiet(page, watch);
 });

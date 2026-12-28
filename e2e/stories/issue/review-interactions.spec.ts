@@ -10,7 +10,6 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { accountId, emailFor } from "../../fixtures/auth";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { modalDialog } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
@@ -79,7 +78,6 @@ for (const sign of [1, -1]) {
     expect(await db.query("SELECT sort_order FROM issues WHERE id=$1", [moving.id])).toEqual([
       { sort_order: sign * 1.3e308 },
     ]);
-    await c12Evidence(page, "B02", `review-extreme-midpoint-${sign}`);
     await expectListPageQuiet(page, watch);
   });
 }
@@ -104,7 +102,6 @@ for (const layout of ["list", "kanban"] as const) {
     const card = issueBlock(page, issue.id);
     await expect(card).toBeVisible();
     await keyboardFocus(page, fold, browserName);
-    await c12Evidence(page, layout === "list" ? "B01" : "B02", `review-${layout}-fold-focus`);
     await page.keyboard.press("Enter");
     await expect(fold).toHaveAttribute("aria-expanded", "false");
     await expect(card).toHaveCount(0);
@@ -113,7 +110,6 @@ for (const layout of ["list", "kanban"] as const) {
     await expect(card).toBeVisible();
     const create = page.getByRole("button", { name: "Create work item: Todo", exact: true });
     await keyboardFocus(page, create, browserName);
-    await c12Evidence(page, layout === "list" ? "B01" : "B02", `review-${layout}-create-focus`);
     await page.keyboard.press("Enter");
     const form = newIssueDialog(page);
     await expect(titleField(form)).toBeVisible();
@@ -159,7 +155,6 @@ test("C12 (review): changing the first weekday retains a navigated week outside 
   expect((await held.release()).status()).toBe(200);
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-04..2027-01-10");
   await expect(issueRow(page, january.id)).toBeVisible();
-  await c12Evidence(page, "B03", "review-weekday-change-january");
   await expectListPageQuiet(page, watch);
 });
 
@@ -204,7 +199,6 @@ test("C12 (review): a guest clears personal empty-result filters but cannot crea
   const { watch } = await openIssueList(page, guestSeed);
   const clear = page.getByRole("button", { name: "Clear all filters", exact: true });
   await expect(clear).toBeEnabled();
-  await c12Evidence(page, "B07", "review-guest-empty-filter");
   expect(
     (await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () => clear.click())).status()
   ).toBe(200);
@@ -212,7 +206,6 @@ test("C12 (review): a guest clears personal empty-result filters but cannot crea
   await expect(page.getByRole("button", { name: /^Create work item:/ })).toHaveCount(0);
   await expect(addIssueButton(page)).toHaveCount(0);
   expect((await readProjectPreferences(api, guest.token, seed.project.id)).filters).toEqual({});
-  await c12Evidence(page, "B02", "review-guest-swimlane-read-only");
   await expectListPageQuiet(page, watch);
 });
 
@@ -234,7 +227,6 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   const listed = issueRow(page, issue.id);
   const toIdPath = () => moveWithinApp(page, idPath, () => expect(listed).toHaveCount(0));
   const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
-  await c12Evidence(page, "B10", "review-hot-id-read-pending");
   await expectArrival(page, idPath);
   expect((await fresh.release()).status()).toBe(200);
   await expectArrival(page, numberPath);
@@ -245,7 +237,6 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
   expect((await late.release()).status()).toBe(200);
   await expectArrival(page, `/${seed.slug}/projects`);
-  await c12Evidence(page, "B10", "review-retired-id-stays-away");
   await expectListPageQuiet(page, watch);
 });
 
@@ -275,7 +266,6 @@ test("C12 (review): a cold sibling menu stays open while the siblings are read a
   const target = page.getByRole("menuitem", { name: `WEB-${sibling.sequence_id}`, exact: true });
   await expect(target).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
-  await c12Evidence(page, "B12", "review-archived-siblings");
   const opened = page.waitForEvent("popup");
   await target.click();
   const siblingPage = await opened;

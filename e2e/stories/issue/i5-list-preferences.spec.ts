@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { IssueListDisplayFilters, IssueListDisplayProperties, ProjectIssueFilters } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
@@ -396,7 +395,6 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     ["created_on", "Created on"],
     ["updated_on", "Updated on"],
   ];
-  await c12Evidence(page, "B07", "twelve-display-properties");
   const expected = { ...initial.display_properties };
   const propertyGroup = panel.getByRole("button", { name: "Display Properties", exact: true }).locator("../..");
   await properties.reduce(async (before, [key, name]) => {
@@ -562,7 +560,6 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   // The refusal toast covers this lower control's pointer center while it is visible.
   // Continue through its real keyboard activation, without waiting out or hiding the feedback.
   await sub.focus();
-  await c12Evidence(page, "B07", "preference-refusal-keyboard-focus");
   const changed = await answerTo(page, "PATCH", path, () => sub.press("Space"));
   expect(changed.status()).toBe(200);
   await expect(sub).toHaveAttribute("aria-pressed", String(!initial.display_filters.sub_issue));

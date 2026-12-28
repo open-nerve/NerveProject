@@ -1,5 +1,4 @@
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel, changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { cancelButton, deleteButton, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
@@ -58,7 +57,6 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   // Safari on macOS includes buttons in sequential navigation through Option-Tab.
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(updates).toBeFocused();
-  await c12Evidence(page, "B16", "timeline-filter-tab");
   await page.keyboard.press("Space");
   await expect(updates).toHaveAttribute("aria-pressed", "false");
   await expect(updated).toHaveCount(0);
@@ -112,13 +110,11 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   await search.fill("woman technologist");
   const choice = page.getByRole("gridcell", { name: "Woman technologist", exact: true });
   await expect(choice).toBeVisible();
-  await c12Evidence(page, "B16", "combined-emoji-keyboard-picker");
   const code = "128105-8205-128187";
   const path = `/api/v0/issue-comments/${comment.id}/reactions`;
   const held = await sentHeld(page, "POST", path, () => choice.press("Enter"));
   expect(held.body).toEqual({ reaction: code });
   await expect(search).toHaveCount(0);
-  await c12Evidence(page, "B16", "emoji-post-pending");
   await expect(row.getByRole("button", { name: /👩‍💻/ })).toHaveCount(0);
   // The next emoji is taken meanwhile, and has its turn once nerve has answered this one.
   await header.press("Enter");
@@ -145,7 +141,6 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   expect(issueHeld.body).toEqual({ reaction: code });
   expect((await issueHeld.release()).status()).toBe(201);
   await expect(page.getByRole("button", { name: "👩‍💻 1", exact: true })).toHaveCount(2);
-  await c12Evidence(page, "B16", "emoji-confirmed-comment-and-issue");
   expect(watch.requestUrls.some((url) => new URL(url).pathname === "/assets/emojibase/15.3.2/en/data.json")).toBe(true);
   expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
   expect(watch.apiRequests.filter((request) => request === `POST ${issuePath}`)).toHaveLength(1);
@@ -190,7 +185,6 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
   ).toBe(422);
   await expect(title).toHaveValue("");
   await expect(title).toHaveAttribute("aria-invalid", "true");
-  await c12Evidence(page, "B18", "draft-field-refusal");
   await expect(title).toBeFocused();
   await expect(editor).toContainText("Keep unfinished content");
   const held = await sentHeld(page, "POST", path, () =>
@@ -214,7 +208,6 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
   await discard.press("Enter");
   const prompt = page.getByRole("dialog", { name: "Save this draft?", exact: true });
   await expect(prompt.getByRole("heading", { name: "Save this draft?", exact: true })).toBeVisible();
-  await c12Evidence(page, "B18", "nested-draft-save-prompt");
   expect(await pageBehindHidden(page)).toBe(true);
   await cancelButton(prompt).press("Escape");
   await expect(prompt).toHaveCount(0);
@@ -290,7 +283,6 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
     expect((await held.release()).status()).toBe(201);
     released = true;
     await expect(titleField(next)).toHaveValue("Keep new workspace input");
-    await c12Evidence(page, "B18", "back-preserves-next-workspace-form");
     await expect(page.getByText("Draft created", { exact: true })).toHaveCount(0);
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
     await expectListPageQuiet(page, watch);
@@ -335,7 +327,6 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   await trigger.press("Enter");
   const reopened = page.getByRole("dialog", { name: "Create a draft", exact: true });
   await expect(titleField(reopened)).toHaveValue("");
-  await c12Evidence(page, "B18", "permission-return-fresh-draft");
   await expect(editable(reopened)).toBeVisible();
   await reopened.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
@@ -363,7 +354,6 @@ test("C9: a copied draft that was only opened and clicked into holds no unsaved 
   await expect(title).toHaveValue("Written through the API (copy)");
   await editable(form).getByText("Only read", { exact: true }).click();
   await title.click();
-  await c12Evidence(page, "B18", "copied-draft-only-read");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
@@ -394,7 +384,6 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   const input = page.getByRole("combobox");
   await input.fill("处理");
   await expect(page.getByRole("option", { name: "处理中", exact: true })).toBeVisible();
-  await c12Evidence(page, "B19", "chinese-state-command");
   const path = `/api/v0/issues/${issue.id}`;
   const writes = () => watch.apiRequests.filter((item) => item === `PATCH ${path}`);
   await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
@@ -418,7 +407,6 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
   await expect(dialog).toHaveCount(1);
   await expect(cancelButton(dialog)).toBeVisible();
-  await c12Evidence(page, "B13", "command-delete-confirmation");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(title).toBeFocused();
@@ -583,11 +571,6 @@ for (const control of [
               ),
             });
           await expect(copyNotice).toHaveCount(result.returned ? 1 : 0);
-          await c12Evidence(
-            page,
-            "B20",
-            `${control}-${gesture ? "keyboard" : "no-gesture"}-${result.returned ? "copied" : "refused"}`
-          );
           await expectArrival(page, before);
           const changes = watch.apiRequests.slice(requestsBefore).filter((r) => /^(POST|PATCH|DELETE) /.test(r));
           expect(changes.filter((r) => !VISIT.includes(r))).toEqual([]);
@@ -677,7 +660,6 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
     )
     .toEqual([alpha.id, beta.id].toSorted());
   await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
-  await c12Evidence(page, "B19", "top-command-multi-label-confirmed");
   await input.press("Escape");
   await expect(page.locator("[cmdk-list]")).toHaveCount(0);
   await expect(input).toHaveValue("");

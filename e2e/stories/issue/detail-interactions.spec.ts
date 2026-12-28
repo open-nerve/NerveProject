@@ -1,5 +1,4 @@
 import { expectArrival } from "../../fixtures/addresses";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel } from "../../fixtures/api";
 import { createIssue, createIssueRelations } from "../../fixtures/issues";
 import { createIssueLink } from "../../fixtures/links";
@@ -87,14 +86,8 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     }
     await expect(copy).toBeFocused();
     await expect(copy).toHaveCSS("outline-style", /^(auto|solid)$/);
-    await c12Evidence(
-      page,
-      control === "peek" ? "B06" : ["relation", "sub-item", "link"].includes(control) ? "B12" : "B10",
-      `copy-${control}-focused`
-    );
     await page.keyboard.press("Enter");
     await expect(page.getByText("Something went wrong. Please try again.", { exact: true })).toHaveCount(1);
-    await c12Evidence(page, "B10", `copy-${control}-refused`);
     await expect(page.getByText(/^(Link copied|Work item (link|ID) copied to clipboard)$/)).toHaveCount(0);
     await expectArrival(page, before);
     if (control !== "peek") await expect(closePeekButton(page)).toHaveCount(0);
@@ -130,7 +123,6 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   await date.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toBeVisible();
-  await c12Evidence(page, "B11", "nested-date");
   expect(await pageBehindHidden(page)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toHaveCount(0);
@@ -140,7 +132,6 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   await labels.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option", { name: "Visible label", exact: true })).toBeVisible();
-  await c12Evidence(page, "B11", "nested-labels");
   expect(await pageBehindHidden(page)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -171,7 +162,6 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   await expect(last).toBeFocused();
   await page.keyboard.press(tab);
   await expect(first).toBeFocused();
-  await c12Evidence(page, "B11", "draft-confirmation-tab-loop");
   await page.keyboard.press("Escape");
   await expect(inner).toHaveCount(0);
   await expect(modalDialog(page)).toHaveCount(1);
@@ -225,7 +215,6 @@ for (const dirty of [false, true]) {
     await expect(inner.getByRole("option").filter({ hasText: "Candidate parent" })).toBeVisible();
     expect(await pageBehindHidden(page)).toBe(true);
     await inner.getByRole("combobox").focus();
-    await c12Evidence(page, "B11", `parent-search-${dirty ? "dirty" : "clean"}`);
     await page.keyboard.press("Escape");
     await expect(modalDialog(page)).toHaveCount(1);
     await expect(inner).toHaveCount(0);

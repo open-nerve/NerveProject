@@ -1,5 +1,4 @@
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
 import type { Locator } from "@playwright/test";
@@ -48,7 +47,6 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   await page.keyboard.press(`Shift+${tab}`);
   await page.keyboard.press(tab);
   await visibleFocus(button);
-  await c12Evidence(page, "B14", "continue-writing-tab");
   await page.keyboard.press(tab);
   await expect(editor).toBeFocused();
   await button.focus();
@@ -62,7 +60,6 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
     ).status()
   ).toBe(200);
   await expect(editor.locator(":scope > p").last()).toHaveText("After table");
-  await c12Evidence(page, "B14", "written-after-final-table");
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
     { description_stripped: "Last cell After table" },
   ]);
@@ -108,11 +105,9 @@ for (const kind of ["row", "column"] as const) {
     await expect(first).toBeFocused();
     await expect(first).toHaveCSS("outline-style", /^(auto|solid)$/);
     expect(await pageBehindHidden(page)).toBe(true);
-    await c12Evidence(page, "B15", `draft-${kind}-menu`);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(form.getByRole("heading", { name: "Create a draft", exact: true })).toBeVisible();
-    await c12Evidence(page, "B15", `draft-${kind}-returned-focus`);
     await expect(formTrigger).toBeFocused();
     expect(await pageBehindHidden(page)).toBe(true);
     await page.keyboard.press("Escape");
@@ -134,7 +129,6 @@ for (const kind of ["row", "column"] as const) {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(peekTrigger).toBeFocused();
-    await c12Evidence(page, "B15", `peek-${kind}-returned-focus`);
     await expect(closePeekButton(peek)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(closePeekButton(peek)).toHaveCount(0);
@@ -171,7 +165,6 @@ for (const kind of ["row", "column"] as const) {
     await page.keyboard.press(tab);
     await page.keyboard.press(`Shift+${tab}`);
     await visibleFocus(trigger);
-    await c12Evidence(page, "B15", `${kind}-trigger-tab`);
     await page.keyboard.press("Enter");
     const panel = page.getByRole("dialog", {
       name: kind === "row" ? "Table row options" : "Table column options",
@@ -184,7 +177,6 @@ for (const kind of ["row", "column"] as const) {
     await page.keyboard.press(tab);
     await expect(first).not.toBeFocused();
     await expect.poll(() => panel.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-    await c12Evidence(page, "B15", `${kind}-menu-tab`);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -207,7 +199,6 @@ for (const kind of ["row", "column"] as const) {
     await expect(editor).toBeFocused();
     await expect(editor.locator("tr")).toHaveCount(kind === "row" ? 3 : 2);
     await expect(editor.locator("td")).toHaveCount(6);
-    await c12Evidence(page, "B15", `${kind}-second-target-inserted`);
     await expect(editor.locator("tr").first().locator("td").first()).toHaveText("First");
     expect(
       await db.query(
@@ -274,7 +265,6 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
     await expect(panel).toBeVisible();
     await page.keyboard.press(tab);
     await expect.poll(() => panel.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-    await c12Evidence(page, "B15", `chinese-${kind}-menu`);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await visibleFocus(trigger);
@@ -286,6 +276,5 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
   await page.keyboard.press(`Shift+${tab}`);
   await page.keyboard.press(tab);
   await visibleFocus(continueWriting);
-  await c12Evidence(page, "B14", "chinese-continue-writing");
   await expectListPageQuiet(page, watch);
 });

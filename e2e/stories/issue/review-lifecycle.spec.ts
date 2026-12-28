@@ -1,7 +1,6 @@
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, changeProject, inviteAndAccept } from "../../fixtures/api";
 import { bearer } from "../../fixtures/auth";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, issueRead } from "../../fixtures/issues";
@@ -55,7 +54,6 @@ for (const status of [403, 404]) {
       await expect(retryButton(page)).toBeVisible();
       await expectArrival(page, idPath);
       await expect(title).toHaveCount(0);
-      await c12Evidence(page, "B10", `review-hot-id-${status}`);
       await expectListPageQuiet(page, watch, {
         failures: [`${status} GET ${path}`],
         errors:
@@ -121,7 +119,6 @@ for (const reason of ["archive", "guest"] as const) {
       await peek.getByRole("button", { name: "Sibling work items", exact: true }).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
-      await c12Evidence(page, "B12", `review-${reason}-${layout}`);
       await page.keyboard.press("Escape");
     }, Promise.resolve());
     expect(await issueRead(api, seed.member.token, issue.id)).toMatchObject({ issue: { parent_id: parent.id } });

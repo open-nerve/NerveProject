@@ -7,7 +7,6 @@ import { newAccount } from "../../fixtures/people";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -143,7 +142,6 @@ test("I17 (page): the confirmation names the whole subtree including archived de
     await expectIssueDeleted(db, root.id, seed.member.email);
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
     await expect(cancelButton(dialog)).toBeDisabled();
-    await c12Evidence(page, "B13", "subtree-delete-pending");
     await page.keyboard.press("Escape");
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
     await expectArrival(page, `/${seed.slug}/browse/WEB-${root.sequence_id}`);
@@ -155,7 +153,6 @@ test("I17 (page): the confirmation names the whole subtree including archived de
   await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expectArrival(page, seed.path);
   await expect(page.getByText(neighbor.name, { exact: true })).toBeVisible();
-  await c12Evidence(page, "B13", "delete-confirmed-list");
   expect(await deletionRows(db, [old.id])).toEqual(oldRows);
   expect(await deletionRows(db, [neighbor.id])).toEqual(neighborRows);
   expect(await Promise.all(live.map(({ id }) => issueRead(api, seed.member.token, id)))).toEqual(
@@ -208,7 +205,6 @@ test("I17 (page): dragging a card on a board with swimlanes shows where it may b
   await dragOnto(page, card, card, place, { x: 100, y: 3 }, async () => {
     await transitionsEnded(place);
     await expect(place).toHaveCSS("opacity", "1");
-    await c12Evidence(page, "B02", "drag-to-delete");
     expect(await depths()).toEqual([0, 0, 0, 0]);
     const above = page.getByPlaceholder("Search commands...", { exact: true });
     const below = page.locator(".sticky").getByText("Todo", { exact: true });
