@@ -92,7 +92,8 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 		if err := currentPlacement(source, currentSource, held.Hosts[0]); err != nil {
 			return err
 		}
-		if !currentSource.Published() || currentSource.Metadata.Final.Key != source.Metadata.Final.Key || currentSource.Metadata.Final.SHA256 != source.Metadata.Final.SHA256 || currentSource.Metadata.Final.ETag != source.Metadata.Final.ETag {
+		if !currentSource.Published() || currentSource.Metadata.Final.Key != source.Metadata.Final.Key ||
+			currentSource.Metadata.Final.SHA256 != source.Metadata.Final.SHA256 || currentSource.Metadata.Final.ETag != source.Metadata.Final.ETag {
 			return domain.ErrAssetScopeChanged
 		}
 		if err := currentPlacement(target, currentTarget, held.Hosts[1]); err != nil {

@@ -1,8 +1,12 @@
 package rowdeletion
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -77,10 +81,56 @@ func TestWorkAnswersRiver(t *testing.T) {
 	}
 }
 
+// Each run says how many rows it deleted, one that its budget or a failure
+// ended too; a held deletion, which runs nothing, says nothing.
+func TestWorkLogsWhatItDeleted(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		batches  int
+		fail     string
+		held     bool
+		rows     int
+		complete bool
+		silent   bool
+	}{
+		"complete":      {batches: 100, rows: 4, complete: true},
+		"the budget":    {batches: 1, rows: 2},
+		"a batch fails": {batches: 100, fail: "visits", rows: 3},
+		"held":          {batches: 100, held: true, silent: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, d := newTables(3), deletion()
+			f.fail, f.live["visits"] = tt.fail, f.live["visits"][:1]
+			var log bytes.Buffer
+			runner := f.runner(tt.batches)
+			runner.logger = slog.New(slog.NewJSONHandler(&log, nil))
+			w := &Worker[probeArgs]{Runner: runner, Steps: Steps{ProjectScope: {f.step("views"), f.step("visits")}},
+				Hold: func(context.Context, uuid.UUID, time.Time) (bool, error) { return tt.held, nil }}
+			_ = w.Work(t.Context(), &river.Job[probeArgs]{JobRow: &rivertype.JobRow{ID: 7}, Args: probeArgs{d}})
+			if tt.silent {
+				if log.Len() != 0 {
+					t.Errorf("logged %s, want nothing", &log)
+				}
+				return
+			}
+			var got map[string]any
+			if err := json.Unmarshal(log.Bytes(), &got); err != nil {
+				t.Fatalf("logged %q, want one line: %v", &log, err)
+			}
+			delete(got, "time")
+			want := map[string]any{"level": "INFO", "msg": "rows deleted", "kind": "probe.delete_rows", "job_id": 7.0, "scope": "project",
+				"parent_id": d.Parent.String(), "rows": float64(tt.rows), "complete": tt.complete}
+			if !maps.Equal(got, want) {
+				t.Errorf("logged %v\nwant   %v", got, want)
+			}
+		})
+	}
+}
+
 // A run may take its budget and the batch it is in, five seconds.
 func TestTimeoutIsTheBudgetAndABatch(t *testing.T) {
 	t.Parallel()
-	w := &Worker[probeArgs]{Runner: NewRunner(nil, time.Now, 1, 45*time.Second)}
+	w := &Worker[probeArgs]{Runner: NewRunner(nil, nil, time.Now, 1, 45*time.Second)}
 	if got := w.Timeout(nil); got != 50*time.Second {
 		t.Errorf("Timeout() = %s, want 50s", got)
 	}

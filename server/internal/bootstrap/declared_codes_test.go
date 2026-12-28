@@ -41,9 +41,6 @@ type declaredCode struct{ operation, code string }
 var unansweredCodes = map[declaredCode]string{
 	{"createWebhook", "webhook.url_unresolvable"}: resolverIsNotAsked,
 	{"updateWebhook", "webhook.url_unresolvable"}: resolverIsNotAsked,
-	{"listDraftAssetPreparations", "asset.scope_changed"}: "the list reads the draft and its files in one snapshot, and answers it " +
-		"only of a draft whose host is not the draft, which its owner never answers",
-	{"createProject", "asset.scope_changed"}: "a new project has no cover before, and its cover is locked from the check to the binding",
 }
 
 const resolverIsNotAsked = "the tests ask no resolver of names, for the answer would be the network's: that a failed lookup is refused is " +

@@ -12,5 +12,10 @@ type LinkCrawler = app.LinkCrawler
 
 // Jobs declares request-driven crawls and deletions and scheduled archival and description retention.
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.TrimVersionsJob(m.trimVersions, m.trimVersionsInterval), riveradapter.AutoArchiveJob(m.autoArchive, m.autoArchiveInterval), riveradapter.CrawlLinkJob(m.crawlLink), {Worker: jobs.Register(m.deleteRows)}}
+	return []jobs.Job{
+		riveradapter.TrimVersionsJob(m.trimVersions, m.trimVersionsInterval),
+		riveradapter.AutoArchiveJob(m.autoArchive, m.autoArchiveInterval),
+		riveradapter.CrawlLinkJob(m.crawlLink),
+		{Worker: jobs.Register(m.deleteRows)},
+	}
 }

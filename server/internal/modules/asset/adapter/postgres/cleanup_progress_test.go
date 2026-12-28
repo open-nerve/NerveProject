@@ -48,7 +48,7 @@ func TestAStoppedAssetCleanupResumesInsideItsPage(t *testing.T) {
 	d := w.cleanupDeps(faulting, nil, w.now)
 	d.Batch = 3
 	first, err := app.NewCleanup(d).Execute(run, app.SweepCursor{})
-	if !errors.Is(err, context.Canceled) || first.Complete || first.Removed != 1 || first.Failed != 0 || first.Cursor.Stage != "objects" || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[0] {
+	if !errors.Is(err, context.Canceled) || first.Complete || first.Removed != 1 || first.Failed != 0 || first.Cursor.Stage != app.StageObjects || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[0] {
 		t.Fatalf("the stop lost the partial page: %+v %v", first, err)
 	}
 	assertInventoryObject(t, objects, keys[1], true)
@@ -226,7 +226,7 @@ func TestAssetCleanupDeletesNoObjectWhoseReferencesItCannotRead(t *testing.T) {
 	}
 	orphan := old.object(t, objects, w.asset(domain.ScopeIssue), 'u').Key
 	physical = w.now
-	from := app.SweepCursor{Version: 1, Stage: "objects", Cutoff: w.now, RuntimeCutoff: w.now.Add(-24 * time.Hour)}
+	from := app.SweepCursor{Version: 1, Stage: app.StageObjects, Cutoff: w.now, RuntimeCutoff: w.now.Add(-24 * time.Hour)}
 	fault := failingReferences{errors.New("the database does not answer")}
 	d := w.cleanupDeps(objects, nil, w.now)
 	d.References = fault
@@ -257,7 +257,7 @@ func TestAssetCleanupTemporaryErrorPreservesProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
-	if err == nil || r.Complete || r.Failed != 1 || r.Removed != 1 || r.Cursor.Stage != "tmp" || r.Cursor.Token == "" {
+	if err == nil || r.Complete || r.Failed != 1 || r.Removed != 1 || r.Cursor.Stage != app.StageTemporary || r.Cursor.Token == "" {
 		t.Fatalf("temporary failure hidden: %+v %v", r, err)
 	}
 	if _, err := os.Stat(paths[0]); !errors.Is(err, os.ErrNotExist) {

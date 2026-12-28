@@ -9,13 +9,13 @@ import (
 )
 
 // DeleteView deletes a view of either kind by its id (deleteView).
-type DeleteView struct{ d WriteDeps }
+type DeleteView struct{ d ViewWriteDeps }
 
 // NewDeleteView returns the use case over d.
-func NewDeleteView(d WriteDeps) *DeleteView { return &DeleteView{d: d} }
+func NewDeleteView(d ViewWriteDeps) *DeleteView { return &DeleteView{d: d} }
 
 // Execute soft-deletes the view id (P3b spec 2.4, 2.5), through its locks
-// and decision (Locks.run): the view read without a lock and its kind's
+// and decision (ViewLocks.run): the view read without a lock and its kind's
 // deletion decided on it, a 404 navigation.view_not_found for every view
 // the caller cannot have, then 403 for a role the rule refuses and for
 // anyone but its owner or its admin, Grant.ProjectAdmin for a project's
@@ -31,7 +31,7 @@ func (u *DeleteView) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return u.d.Locks.run(ctx, actor, write{named: named{view: &id}, verb: domain.Delete}, func(ctx context.Context, h held) error {
+	return u.d.Locks.run(ctx, actor, viewWrite{viewsNamed: viewsNamed{view: &id}, verb: domain.Delete}, func(ctx context.Context, h viewHeld) error {
 		at := u.d.Clock.Now()
 		if err := u.d.Views.DeleteView(ctx, h.view.ID, at, actor.UserID); err != nil {
 			return err

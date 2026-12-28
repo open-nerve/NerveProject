@@ -9,7 +9,7 @@ import (
 )
 
 // The locks the module's writes take (P3b spec 2.6, P3c spec 2.8) are pinned here and in the _locks_test.go files, call
-// for call, and only here: a view's (Locks), a favorite's (FavoriteLocks) and a recording's (RecentLocks). The writes'
+// for call, and only here: a view's (ViewLocks), a favorite's (FavoriteLocks) and a recording's (RecentLocks). The writes'
 // own tests name the steps they are about.
 
 // wantPath fails t unless a write went through, its calls beginning with path, and locked and decided nothing after it.

@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -98,6 +97,16 @@ func portOf(call string) string {
 	return name
 }
 
+// callName names the nth call of path, without its ids: the port, and that
+// it is asked again.
+func callName(path []string, n int) string {
+	name := portOf(path[n])
+	if slices.ContainsFunc(path[:n], func(call string) bool { return portOf(call) == name }) {
+		return name + " again"
+	}
+	return name
+}
+
 // Each path takes its locks in its order, and nothing comes before them,
 // between them or before the decision, nor does the path go on after its end:
 // what the write names, read for its workspace; the workspace's row; what it
@@ -164,7 +173,7 @@ func TestTheLocksReturnEachFailure(t *testing.T) {
 			if !slices.Contains(lockPath, portOf(call)) {
 				continue
 			}
-			t.Run(fmt.Sprintf("%s, %s", w.name, call), func(t *testing.T) {
+			t.Run(w.name+", "+callName(w.path, n), func(t *testing.T) {
 				f, err := w.write(func(f *lockFakes) { fail(f, call, slices.Contains(w.path[:n], call)) })
 				wantStoppedOnPath(t, f, err, failure, w.path[:n+1])
 			})

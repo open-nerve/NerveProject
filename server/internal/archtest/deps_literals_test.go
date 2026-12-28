@@ -35,7 +35,7 @@ func TestDepsLiteralsGiveEveryField(t *testing.T) {
 	}
 	literals, met := 0, map[string]bool{}
 	for _, p := range pkgs {
-		n, left := partialLiterals(p.Fset, p.Syntax, p.TypesInfo)
+		n, left := partialLiterals(p.Fset, p.Syntax, p.TypesInfo, isDeps)
 		literals += n
 		for _, l := range left {
 			file, err := filepath.Rel(root, l.at.Filename)
@@ -61,59 +61,103 @@ func TestDepsLiteralsGiveEveryField(t *testing.T) {
 	}
 }
 
-// partialLiteral is a field a literal of a Deps struct leaves out, as
-// <package>.<type>.<field>, and where the literal is.
+// isDeps is whether named is a struct of dependencies, by its name.
+func isDeps(named *types.Named) bool { return strings.HasSuffix(named.Obj().Name(), "Deps") }
+
+// partialLiteral is a field a literal leaves out, as <package>.<type>.<field>,
+// and where the literal is; whether it gives none at all; and whether the
+// declaration the literal is in sets the field of a value of the type
+// elsewhere, by assigning it or filling it through its address or a slice.
 type partialLiteral struct {
-	field string
-	at    token.Position
+	field      string
+	at         token.Position
+	empty, set bool
 }
 
-// partialLiterals counts the literals in files of structs whose name ends in
-// Deps, and answers the fields they leave out.
-func partialLiterals(fset *token.FileSet, files []*ast.File, info *types.Info) (literals int, left []partialLiteral) {
+// partialLiterals counts the literals in files of the structs that held picks,
+// and answers the fields they leave out.
+func partialLiterals(fset *token.FileSet, files []*ast.File, info *types.Info, held func(*types.Named) bool) (literals int, left []partialLiteral) {
 	for _, f := range files {
-		ast.Inspect(f, func(n ast.Node) bool {
-			literal, ok := n.(*ast.CompositeLit)
-			if !ok {
-				return true
-			}
-			named, ok := types.Unalias(info.TypeOf(literal)).(*types.Named)
-			if !ok || !strings.HasSuffix(named.Obj().Name(), "Deps") {
-				return true
-			}
-			fields, ok := named.Underlying().(*types.Struct)
-			if !ok {
-				return true
-			}
-			literals++
-			given := map[string]bool{}
-			for _, e := range literal.Elts {
-				pair, ok := e.(*ast.KeyValueExpr)
+		for _, decl := range f.Decls {
+			set := fieldsSet(decl, info)
+			ast.Inspect(decl, func(n ast.Node) bool {
+				literal, ok := n.(*ast.CompositeLit)
 				if !ok {
-					return true // without its keys, a literal gives every field or does not compile
+					return true
 				}
-				given[pair.Key.(*ast.Ident).Name] = true
-			}
-			for field := range fields.Fields() {
-				if !given[field.Name()] {
-					left = append(left, partialLiteral{fmt.Sprintf("%s.%s.%s", rel(named.Obj().Pkg().Path()), named.Obj().Name(), field.Name()),
-						fset.Position(literal.Pos())})
+				named, ok := types.Unalias(info.TypeOf(literal)).(*types.Named)
+				if !ok || !held(named) {
+					return true
 				}
-			}
-			return true
-		})
+				fields, ok := named.Underlying().(*types.Struct)
+				if !ok {
+					return true
+				}
+				literals++
+				given := map[string]bool{}
+				for _, e := range literal.Elts {
+					pair, ok := e.(*ast.KeyValueExpr)
+					if !ok {
+						return true // without its keys, a literal gives every field or does not compile
+					}
+					given[pair.Key.(*ast.Ident).Name] = true
+				}
+				for field := range fields.Fields() {
+					if !given[field.Name()] {
+						left = append(left, partialLiteral{field: typeName(named) + "." + field.Name(), at: fset.Position(literal.Pos()),
+							empty: len(literal.Elts) == 0, set: set[field.Origin()]})
+					}
+				}
+				return true
+			})
+		}
 	}
 	return literals, left
 }
 
+// typeName is named as <package>.<type>.
+func typeName(named *types.Named) string {
+	return rel(named.Obj().Pkg().Path()) + "." + named.Obj().Name()
+}
+
+// fieldsSet are the fields that decl assigns, or takes the address or a slice of.
+func fieldsSet(decl ast.Decl, info *types.Info) map[*types.Var]bool {
+	set := map[*types.Var]bool{}
+	add := func(e ast.Expr) {
+		if s, ok := e.(*ast.SelectorExpr); ok {
+			if field, ok := info.Uses[s.Sel].(*types.Var); ok && field.IsField() {
+				set[field.Origin()] = true
+			}
+		}
+	}
+	ast.Inspect(decl, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, e := range n.Lhs {
+				add(e)
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				add(n.X)
+			}
+		case *ast.SliceExpr:
+			add(n.X)
+		}
+		return true
+	})
+	return set
+}
+
 // Each way a literal gives its struct's fields, and each way it leaves one
-// out: among keys, with no elements at all, within another literal and
-// behind a pointer or an alias. Another struct may leave out what it likes.
+// out: among keys, with no elements at all, within another literal, behind a
+// pointer or an alias, and for the lines after it to set. Another struct may
+// leave out what it likes.
 func TestPartialLiterals(t *testing.T) {
 	const source = `package p
 
 type Deps struct { Tx, Clock any }
 type FlowDeps struct { Inner Deps; Rows any }
+type KeyedDeps[T any] struct { Key [2]byte; Of T }
 type config struct { Size, Rate int }
 type alias = Deps
 
@@ -127,15 +171,34 @@ var (
 	aliased = alias{Clock: 1}
 	listed  = []Deps{{Tx: 1}}
 )
+
+func later() (Deps, FlowDeps, KeyedDeps[int]) {
+	d := Deps{Tx: 1}
+	d.Clock = 2
+	f := &FlowDeps{Rows: 1}
+	fill(&f.Inner)
+	k := KeyedDeps[int]{}
+	copy(k.Key[:], "k")
+	return d, *f, k
+}
+func fill(d *Deps) { d.Tx = 1 }
 `
 	fset, file, info := typedSource(t, source)
-	literals, left := partialLiterals(fset, []*ast.File{file}, info)
+	literals, left := partialLiterals(fset, []*ast.File{file}, info, isDeps)
 	var got []string
 	for _, l := range left {
-		got = append(got, fmt.Sprintf("%d %s", l.at.Line, l.field))
+		line := fmt.Sprintf("%d %s", l.at.Line, l.field)
+		if l.empty {
+			line += " empty"
+		}
+		if l.set {
+			line += " set"
+		}
+		got = append(got, line)
 	}
-	want := []string{"12 p.Deps.Clock", "13 p.Deps.Tx", "13 p.Deps.Clock", "14 p.Deps.Tx", "15 p.Deps.Tx", "16 p.Deps.Clock"}
-	if literals != 8 || !slices.Equal(got, want) {
-		t.Errorf("%d literals, leaving out %q; want 8, leaving out %q", literals, got, want)
+	want := []string{"13 p.Deps.Clock", "14 p.Deps.Tx empty", "14 p.Deps.Clock empty", "15 p.Deps.Tx", "16 p.Deps.Tx",
+		"17 p.Deps.Clock", "21 p.Deps.Clock set", "23 p.FlowDeps.Inner set", "25 p.KeyedDeps.Key empty set", "25 p.KeyedDeps.Of empty"}
+	if literals != 11 || !slices.Equal(got, want) {
+		t.Errorf("%d literals, leaving out %q; want 11, leaving out %q", literals, got, want)
 	}
 }

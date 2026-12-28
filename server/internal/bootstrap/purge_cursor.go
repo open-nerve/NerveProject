@@ -58,7 +58,8 @@ func encodePurgeOutput(result purgeResult) (json.RawMessage, error) {
 }
 func validPurgeOutput(result purgeResult) error {
 	c := result.Cursor
-	if c.Version != 1 || c.Module == "" || c.Cutoff.IsZero() || result.Scanned < 0 || result.Deleted < 0 || result.Blocked < 0 || result.Deleted > result.Scanned || result.Blocked > result.Scanned-result.Deleted {
+	if c.Version != 1 || c.Module == "" || c.Cutoff.IsZero() || result.Scanned < 0 ||
+		result.Deleted < 0 || result.Blocked < 0 || result.Deleted > result.Scanned || result.Blocked > result.Scanned-result.Deleted {
 		return errors.New("invalid purge output version, cutoff or counts")
 	}
 	return nil

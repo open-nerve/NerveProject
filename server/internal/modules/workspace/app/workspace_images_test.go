@@ -52,7 +52,8 @@ func TestWorkspaceImagesFollowTheList(t *testing.T) {
 		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000004"), Name: "C", LogoAssetID: &gone},
 		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), Name: "D", LogoAssetID: &one},
 	}
-	f := &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: list}}
+	f := newFakeWorkspaces(&callLog{})
+	f.lists = map[uuid.UUID][]domain.Workspace{alice.ID: list}
 	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &sharedtest.Tx{Log: &f.log.calls}, Clock: sharedtest.Clock{At: clockNow}})
 	got, err := uc.Execute(as(alice))
 	if err != nil || len(got) != len(list) {
@@ -73,7 +74,8 @@ func TestWorkspaceImagesReadErrors(t *testing.T) {
 	failure := errors.New("image dependency failed")
 	for _, stage := range []string{"caller", "read", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
-			f := &fakeWorkspaces{log: &callLog{}, workspaces: []domain.Workspace{acme}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}}
+			f := newFakeWorkspaces(&callLog{}, acme)
+			f.lists = map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}
 			auth := &sharedtest.Authorizer{Log: &f.log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
 			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &sharedtest.Tx{Log: &f.log.calls}
 			switch stage {

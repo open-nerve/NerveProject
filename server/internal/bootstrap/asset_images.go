@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 )
@@ -15,8 +14,8 @@ type profileImageBindings struct{ bindings asset.ImageBindings }
 
 func profileImageRequest(q identity.ProfileImageChanges) asset.ImageBindingRequest {
 	return asset.ImageBindingRequest{Host: asset.ImageBindingHost{ApplicantID: q.UserID}, Changes: []asset.ImageChange{
-		{Field: "avatar_asset_id", Purpose: assetdomain.UserAvatar, CurrentID: q.AvatarCurrent, NextID: q.AvatarNext},
-		{Field: "cover_image_asset_id", Purpose: assetdomain.UserCover, CurrentID: q.CoverCurrent, NextID: q.CoverNext},
+		{Field: "avatar_asset_id", Purpose: asset.UserAvatar, CurrentID: q.AvatarCurrent, NextID: q.AvatarNext},
+		{Field: "cover_image_asset_id", Purpose: asset.UserCover, CurrentID: q.CoverCurrent, NextID: q.CoverNext},
 	}}
 }
 func (p profileImageBindings) LockImageBindings(ctx context.Context, q identity.ProfileImageChanges) (time.Time, error) {
@@ -32,10 +31,10 @@ func (p profileImageReader) ReadProfileImages(ctx context.Context, viewer uuid.U
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.AvatarAssetID != nil {
-			query = append(query, asset.ImageReference{AssetID: *ref.AvatarAssetID, Purpose: assetdomain.UserAvatar, UserID: ref.UserID})
+			query = append(query, asset.ImageReference{AssetID: *ref.AvatarAssetID, Purpose: asset.UserAvatar, UserID: ref.UserID})
 		}
 		if ref.CoverImageAssetID != nil {
-			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: assetdomain.UserCover, UserID: ref.UserID})
+			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: asset.UserCover, UserID: ref.UserID})
 		}
 	}
 	images, err := p.images.ReadBoundImages(ctx, viewer, query)
@@ -53,7 +52,7 @@ type workspaceImageBindings struct{ bindings asset.ImageBindings }
 
 func workspaceImageRequest(q workspace.LogoImageChange) asset.ImageBindingRequest {
 	return asset.ImageBindingRequest{Host: asset.ImageBindingHost{ApplicantID: q.ActorID, WorkspaceID: q.WorkspaceID}, Changes: []asset.ImageChange{
-		{Field: "logo_asset_id", Purpose: assetdomain.WorkspaceLogo, CurrentID: q.Current, NextID: q.Next},
+		{Field: "logo_asset_id", Purpose: asset.WorkspaceLogo, CurrentID: q.Current, NextID: q.Next},
 	}}
 }
 func (p workspaceImageBindings) LockImageBindings(ctx context.Context, q workspace.LogoImageChange) (time.Time, error) {
@@ -69,7 +68,7 @@ func (p workspaceImageReader) ReadWorkspaceImages(ctx context.Context, viewer uu
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil {
-			query = append(query, asset.ImageReference{AssetID: *ref.LogoAssetID, Purpose: assetdomain.WorkspaceLogo, WorkspaceID: ref.WorkspaceID})
+			query = append(query, asset.ImageReference{AssetID: *ref.LogoAssetID, Purpose: asset.WorkspaceLogo, WorkspaceID: ref.WorkspaceID})
 		}
 	}
 	images, err := p.images.ReadBoundImages(ctx, viewer, query)
@@ -89,7 +88,7 @@ func (p memberAvatarReader) ReadMemberAvatars(ctx context.Context, viewer uuid.U
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.AssetID != nil {
-			query = append(query, asset.ImageReference{AssetID: *ref.AssetID, Purpose: assetdomain.UserAvatar, UserID: ref.UserID})
+			query = append(query, asset.ImageReference{AssetID: *ref.AssetID, Purpose: asset.UserAvatar, UserID: ref.UserID})
 		}
 	}
 	images, err := p.images.ReadBoundImages(ctx, viewer, query)

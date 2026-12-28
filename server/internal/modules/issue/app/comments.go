@@ -58,7 +58,8 @@ func (u *CreateIssueComment) Execute(ctx context.Context, id uuid.UUID, in domai
 		} else {
 			at = u.d.Clock.Now()
 		}
-		created = domain.Comment{ID: commentID, WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: id, ActorID: actor.UserID, HTML: clean.HTML, Text: clean.Text, CreatedAt: at, UpdatedAt: at, Reactions: []domain.CommentReaction{}}
+		created = domain.Comment{ID: commentID, WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: id, ActorID: actor.UserID,
+			HTML: clean.HTML, Text: clean.Text, CreatedAt: at, UpdatedAt: at, Reactions: []domain.CommentReaction{}}
 		if err := u.d.Comments.MarkChanged(ctx, ChangedRows{IDs: []uuid.UUID{id}, By: actor.UserID, At: at}); err != nil {
 			return err
 		}

@@ -121,7 +121,7 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 			scope[n] = tx.observed(step)
 		}
 	}
-	worker := &rowdeletion.Worker[issueriver.DeleteRowsArgs]{Runner: rowdeletion.NewRunner(tx, runtimeNow, cfg.Cleanup.DeleteBatch, cfg.Cleanup.DeleteBudget), Steps: steps}
+	worker := &rowdeletion.Worker[issueriver.DeleteRowsArgs]{Runner: rowdeletion.NewRunner(tx, logger, runtimeNow, cfg.Cleanup.DeleteBatch, cfg.Cleanup.DeleteBudget), Steps: steps}
 	definitions := slices.Concat([]jobs.Job{{Worker: jobs.Register(worker)}, assetDeletionJobForTest(a.pool, cfg)}, planningDeletionJobsForTest(a.pool, others),
 		notificationJobsForTest(a.pool, others), navigationDeletionJobsForTest(a.pool, others))
 	if extra != nil {

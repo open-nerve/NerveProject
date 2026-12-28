@@ -85,7 +85,7 @@
           "asset"
         ],
         "summary": "List the files prepared for a draft",
-        "description": "The files the caller prepared for one of their own drafts that the draft does not use yet: attachments not confirmed, and description images, confirmed or not. By id, ascending, a page at a time; read from the first page again to see one prepared meanwhile. A draft that does not exist, is deleted or is another account's answers asset.not_found, to the workspace's admins too.\n\n**Problem codes**: 404 `asset.not_found`; 409 `asset.scope_changed`; 422 `validation_failed`; and those of any request.",
+        "description": "The files the caller prepared for one of their own drafts that the draft does not use yet: attachments not confirmed, and description images, confirmed or not. By id, ascending, a page at a time; read from the first page again to see one prepared meanwhile. A draft that does not exist, is deleted or is another account's answers asset.not_found, to the workspace's admins too.\n\n**Problem codes**: 404 `asset.not_found`; 422 `validation_failed`; and those of any request.",
         "security": [
           {
             "bearer": []
@@ -93,8 +93,7 @@
         ],
         "x-problem-codes": [
           "validation_failed",
-          "asset.not_found",
-          "asset.scope_changed"
+          "asset.not_found"
         ],
         "parameters": [
           {
@@ -1845,7 +1844,7 @@
           "project"
         ],
         "summary": "Create a project in a workspace",
-        "description": "For the workspace's admins and members. The project is created with the caller, and the lead when one is given, as its admins, the project first in each one's sidebar, and with its six states: Backlog, the default, Todo, In Progress, Done, Cancelled and Triage. The name has 1–255 characters, not blank, without NUL and without any of & + , : ; $ ^ } { * = ? @ # | ' < > . ( ) % ! -; the identifier, upper-cased, has 1–10 of A-Z, 0-9 and ÇŞĞİÖÜ; the network is 0 or 2, public when not given; the time zone is an IANA name, the workspace's when not given (validation_failed). The values are checked before the workspace is looked at. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a guest, forbidden. The lead must be an active admin or member of the workspace (project_lead_id not_allowed), which is checked after the caller's role. Neither the name nor the identifier may be another undeleted project's of the workspace (project.name_taken, project.identifier_taken).\n\n**Problem codes**: 403 `forbidden`; 404 `asset.not_found`, `workspace.not_found`; 409 `asset.bound`, `asset.not_uploaded`, `asset.scope_changed`, `project.identifier_taken`, `project.name_taken`; 422 `validation_failed`; 503 `server_busy`; and those of any request.",
+        "description": "For the workspace's admins and members. The project is created with the caller, and the lead when one is given, as its admins, the project first in each one's sidebar, and with its six states: Backlog, the default, Todo, In Progress, Done, Cancelled and Triage. The name has 1–255 characters, not blank, without NUL and without any of & + , : ; $ ^ } { * = ? @ # | ' < > . ( ) % ! -; the identifier, upper-cased, has 1–10 of A-Z, 0-9 and ÇŞĞİÖÜ; the network is 0 or 2, public when not given; the time zone is an IANA name, the workspace's when not given (validation_failed). The values are checked before the workspace is looked at. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a guest, forbidden. The lead must be an active admin or member of the workspace (project_lead_id not_allowed), which is checked after the caller's role. Neither the name nor the identifier may be another undeleted project's of the workspace (project.name_taken, project.identifier_taken).\n\n**Problem codes**: 403 `forbidden`; 404 `asset.not_found`, `workspace.not_found`; 409 `asset.bound`, `asset.not_uploaded`, `project.identifier_taken`, `project.name_taken`; 422 `validation_failed`; 503 `server_busy`; and those of any request.",
         "security": [
           {
             "bearer": []
@@ -1860,7 +1859,6 @@
           "asset.not_found",
           "asset.not_uploaded",
           "asset.bound",
-          "asset.scope_changed",
           "server_busy"
         ],
         "requestBody": {

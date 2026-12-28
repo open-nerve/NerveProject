@@ -27,7 +27,7 @@ func TestDraftAssetPreparationsHTTP(t *testing.T) {
 	for _, who := range []string{"alice", "bob", "walt"} {
 		// Walt is a workspace member but has not joined this project.
 		for _, project := range []string{"null", fmt.Sprintf("%q", w.web)} {
-			t.Run(who+"/"+project, func(t *testing.T) {
+			t.Run(caseName(who+"/"+project, map[uuid.UUID]string{w.web: "web"}), func(t *testing.T) {
 				d := createDraftHTTP(t, w, who, `{"project_id":`+project+`,"payload":{}}`)
 				if page := preparationsHTTP(t, w, who, d.ID, ""); len(page.Data) != 0 || page.NextCursor != nil {
 					t.Fatal(page)

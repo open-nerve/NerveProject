@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -117,6 +118,25 @@ func TestIssueCreatedEvent(t *testing.T) {
 				t.Fatalf("clock reads = %d, want one", n)
 			}
 		})
+	}
+}
+
+// Every field of a new work item's row is a change of issue.created, given or
+// not, but those the event has itself and the description's text.
+func TestIssueCreatedEventSaysEveryFieldOfTheRow(t *testing.T) {
+	change := map[string]string{"Name": "name", "DescriptionHTML": "description", "StateID": "state", "Priority": "priority", "StartDate": "start_date",
+		"TargetDate": "target_date", "ParentID": "parent", "SortOrder": "sort_order", "SequenceID": "sequence_id", "CompletedAt": "completed_at"}
+	leftOut := []string{"ID", "WorkspaceID", "ProjectID", "By", "At", "DescriptionStripped"}
+	_, w := newCreate()
+	p := &recordedEvents{t: t}
+	if _, err := eventCreate(w, p).Execute(as(alice), web, domain.NewIssue{Name: "Fix"}); err != nil {
+		t.Fatal(err)
+	}
+	for field := range reflect.TypeFor[app.IssueRow]().Fields() {
+		said := slices.ContainsFunc(p.rows[0].Changes, func(c shared.Change) bool { return c.Field == change[field.Name] })
+		if said == slices.Contains(leftOut, field.Name) {
+			t.Errorf("%s: said by the event %v; want it said, or left out here", field.Name, said)
+		}
 	}
 }
 

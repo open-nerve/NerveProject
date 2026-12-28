@@ -25,14 +25,7 @@ func (h handler) GetCyclePreferences(ctx context.Context, req gen.GetCyclePrefer
 // the use case, each whole, with their words as given (the use case checks
 // them); a filter key left out stays apart from an empty one.
 func (h handler) UpdateCyclePreferences(ctx context.Context, req gen.UpdateCyclePreferencesRequestObject) (gen.UpdateCyclePreferencesResponseObject, error) {
-	b := req.Body
-	in := domain.CyclePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
-	if f := b.Filters; f != nil {
-		in.Filters = &domain.CycleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
-			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
-			SubscriberID: atoms(f.SubscriberID), StartDate: atoms(f.StartDate), TargetDate: atoms(f.TargetDate)}, ModuleID: atoms(f.ModuleID)}
-	}
-	p, err := h.uc.UpdateCyclePreferences.Execute(ctx, req.CycleID, in)
+	p, err := h.uc.UpdateCyclePreferences.Execute(ctx, req.CycleID, cyclePreferencesIn(req.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -51,18 +44,22 @@ func (h handler) GetModulePreferences(ctx context.Context, req gen.GetModulePref
 // UpdateModulePreferences serves PATCH
 // /api/v0/me/modules/{module_id}/preferences, as UpdateCyclePreferences.
 func (h handler) UpdateModulePreferences(ctx context.Context, req gen.UpdateModulePreferencesRequestObject) (gen.UpdateModulePreferencesResponseObject, error) {
-	b := req.Body
-	in := domain.ModulePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
-	if f := b.Filters; f != nil {
-		in.Filters = &domain.ModuleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
-			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
-			SubscriberID: atoms(f.SubscriberID), StartDate: atoms(f.StartDate), TargetDate: atoms(f.TargetDate)}, CycleID: atoms(f.CycleID)}
-	}
-	p, err := h.uc.UpdateModulePreferences.Execute(ctx, req.ModuleID, in)
+	p, err := h.uc.UpdateModulePreferences.Execute(ctx, req.ModuleID, modulePreferencesIn(req.Body))
 	if err != nil {
 		return nil, err
 	}
 	return gen.UpdateModulePreferences200JSONResponse(modulePreferences(p)), nil
+}
+
+// cyclePreferencesIn is the change b asks for.
+func cyclePreferencesIn(b *gen.CyclePreferencesUpdate) domain.CyclePreferencesPatch {
+	in := domain.CyclePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
+	if f := b.Filters; f != nil {
+		in.Filters = &domain.CycleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
+			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
+			SubscriberID: atoms(f.SubscriberID), StartDate: atoms(f.StartDate), TargetDate: atoms(f.TargetDate)}, ModuleID: atoms(f.ModuleID)}
+	}
+	return in
 }
 
 // cyclePreferences is p as the API shows it: a filter key it has not left
@@ -73,6 +70,17 @@ func cyclePreferences(p domain.CyclePreferences) gen.CyclePreferences {
 		LabelID: array(f.LabelID), AssigneeID: array(f.AssigneeID), CreatedByID: array(f.CreatedByID), MentionID: array(f.MentionID),
 		SubscriberID: array(f.SubscriberID), StartDate: array(f.StartDate), TargetDate: array(f.TargetDate), ModuleID: array(f.ModuleID)},
 		DisplayFilters: displayFilters(p.DisplayFilters), DisplayProperties: apigen.IssueListDisplayProperties(p.DisplayProperties)}
+}
+
+// modulePreferencesIn is the change b asks for.
+func modulePreferencesIn(b *gen.ModulePreferencesUpdate) domain.ModulePreferencesPatch {
+	in := domain.ModulePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
+	if f := b.Filters; f != nil {
+		in.Filters = &domain.ModuleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
+			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
+			SubscriberID: atoms(f.SubscriberID), StartDate: atoms(f.StartDate), TargetDate: atoms(f.TargetDate)}, CycleID: atoms(f.CycleID)}
+	}
+	return in
 }
 
 // modulePreferences is p as the API shows it, as cyclePreferences.

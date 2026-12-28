@@ -33,7 +33,7 @@ func TestListAttachmentCount(t *testing.T) {
 				continue
 			} // Member lists have no subgroups.
 			for _, order := range []string{"attachment_count", "-attachment_count"} {
-				t.Run(path+fmt.Sprint(shape)+order, func(t *testing.T) {
+				t.Run(caseName(fmt.Sprintf("%s in shape %d by %s", path, shape, order), nil), func(t *testing.T) {
 					want := slices.Clone(ids)
 					slices.SortFunc(want, func(a, b uuid.UUID) int {
 						comparison := 0

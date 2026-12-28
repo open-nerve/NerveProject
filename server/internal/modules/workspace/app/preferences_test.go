@@ -30,13 +30,13 @@ var tabbed = domain.Preferences{NavigationControl: "TABBED", NavigationProjectLi
 func newPrefs() *prefsFixture {
 	log := &callLog{}
 	f := &prefsFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls},
-		workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
-			prefs: map[prefsKey]domain.Preferences{{acme.ID, alice.ID}: tabbed}},
+		workspaces: newFakeWorkspaces(log, acme, beta),
 		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleGuest},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleMember},
 		}}}
+	f.workspaces.prefs = map[prefsKey]domain.Preferences{{acme.ID, alice.ID}: tabbed}
 	f.get = app.NewGetWorkspacePreferences(f.workspaces, f.auth)
 	f.update = app.NewUpdateWorkspacePreferences(f.workspaces, f.auth, f.tx, sharedtest.Clock{At: clockNow})
 	return f

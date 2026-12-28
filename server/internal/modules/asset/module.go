@@ -59,7 +59,9 @@ func New(d Deps) (*Module, error) {
 	if d.PurgeAfter < domain.MaxReadTTL {
 		return nil, fmt.Errorf("cleanup.purge_after: must be at least %s, the longest a signed file address lives, got %s", domain.MaxReadTTL, d.PurgeAfter)
 	}
-	if d.Events == nil || d.Ports.store == nil || d.Parents == nil || d.Objects == nil || d.Inventory == nil || d.Temporary == nil || d.JobTx == nil || d.ReadTx == nil || d.CallerCheck == nil || d.UploadSigner == nil || d.ReadSigner == nil || d.Sealing.Inspector == nil || d.Sealing.Reader == nil || d.Sealing.Sealer == nil || d.Sealing.Validator == nil {
+	if d.Events == nil || d.Ports.store == nil || d.Parents == nil || d.Objects == nil || d.Inventory == nil || d.Temporary == nil ||
+		d.JobTx == nil || d.ReadTx == nil || d.CallerCheck == nil || d.UploadSigner == nil || d.ReadSigner == nil ||
+		d.Sealing.Inspector == nil || d.Sealing.Reader == nil || d.Sealing.Sealer == nil || d.Sealing.Validator == nil {
 		return nil, errors.New("asset module lacks lifecycle dependencies")
 	}
 	if d.RuntimeNow == nil {
@@ -79,17 +81,24 @@ func New(d Deps) (*Module, error) {
 	d.Access.Assets = d.Ports.store
 	access := app.NewAccess(d.Access)
 	files := d.Files
-	cleanup := app.NewCleanup(app.CleanupDeps{Rows: d.Ports.store, References: d.Ports.store, Locks: d.Ports.store, Writer: d.Ports.store, Parents: d.Parents, Objects: d.Objects, Inventory: d.Inventory, Temporary: d.Temporary, Tx: d.JobTx, Clock: d.Access.Clock, RuntimeNow: d.RuntimeNow, Batch: files.CleanupBatch, Budget: files.CleanupBudget, OperationTimeout: files.OperationTimeout, PurgeAfter: d.PurgeAfter})
+	cleanup := app.NewCleanup(app.CleanupDeps{Rows: d.Ports.store, References: d.Ports.store, Locks: d.Ports.store, Writer: d.Ports.store,
+		Parents: d.Parents, Objects: d.Objects, Inventory: d.Inventory, Temporary: d.Temporary, Tx: d.JobTx, Clock: d.Access.Clock, RuntimeNow: d.RuntimeNow,
+		Batch: files.CleanupBatch, Budget: files.CleanupBudget, OperationTimeout: files.OperationTimeout, PurgeAfter: d.PurgeAfter})
 	deletion := app.NewDeleteScope(app.DeleteScopeDeps{Rows: d.Ports.store, Locks: d.Ports.store, Writer: d.Ports.store, Tx: d.JobTx, Batch: files.CleanupBatch, Budget: files.CleanupBudget})
 	publication := app.AttachmentPublication{Writer: d.Ports.store, Events: d.Events}
 	uc := httpadapter.UseCases{
 		ListDraftPreparations: app.NewListDraftPreparations(app.ListDraftPreparationsDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
-		Duplicate:             app.NewDuplicate(app.DuplicateDeps{Publication: publication, Rows: d.Ports.store, Creator: d.Ports.store, Writer: d.Ports.store, Access: access, Storage: d.Sealing, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),
-		Delete:                app.NewDelete(app.DeleteDeps{Events: d.Events, Rows: d.Ports.store, Writer: d.Ports.store, Access: access}),
-		Complete:              app.NewComplete(app.CompleteDeps{Publication: publication, Rows: d.Ports.store, Writer: d.Ports.store, Access: access, Storage: d.Sealing, Objects: d.Objects, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),
-		Prepare:               app.NewPrepare(app.PrepareDeps{Access: access, Rows: d.Ports.store, Signer: d.UploadSigner, Budget: files, SizeLimit: files.SizeLimit, UploadTTL: files.UploadTTL, RuntimeNow: d.RuntimeNow}),
-		Get:                   app.NewGet(app.GetDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
-		ResolveContent:        app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner, ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow}),
+		Duplicate: app.NewDuplicate(app.DuplicateDeps{Publication: publication, Rows: d.Ports.store, Creator: d.Ports.store,
+			Writer: d.Ports.store, Access: access, Storage: d.Sealing, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout,
+			RuntimeNow: d.RuntimeNow}),
+		Delete: app.NewDelete(app.DeleteDeps{Events: d.Events, Rows: d.Ports.store, Writer: d.Ports.store, Access: access}),
+		Complete: app.NewComplete(app.CompleteDeps{Publication: publication, Rows: d.Ports.store, Writer: d.Ports.store, Access: access,
+			Storage: d.Sealing, Objects: d.Objects, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),
+		Prepare: app.NewPrepare(app.PrepareDeps{Access: access, Rows: d.Ports.store, Signer: d.UploadSigner, Budget: files, SizeLimit: files.SizeLimit,
+			UploadTTL: files.UploadTTL, RuntimeNow: d.RuntimeNow}),
+		Get: app.NewGet(app.GetDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
+		ResolveContent: app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner,
+			ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow}),
 	}
 	return &Module{transfer: transfer, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }

@@ -268,14 +268,15 @@ func TestListIntakeIssuesRefusals(t *testing.T) {
 	cursor, _ := domain.EncodeIntakeCursor(domain.IntakeCursor{Order: "-created_at", At: clockNow, ID: bob})
 	parent, target := uuid.NewV7(), uuid.NewV7()
 	for _, tt := range []struct {
-		fail string // a port's name, or its call (wantStoppedOn)
-		raw  map[string][]string
+		name, fail string // fail: a port's name, or its call (wantStoppedOn)
+		raw        map[string][]string
 	}{
-		{"Find", nil}, {"Authorize", nil}, {"ListIntake", nil}, {line("IssueRefRows", []uuid.UUID{parent}), nil}, {"CountIssueAttachments", nil},
-		{line("IssueRefRows", []uuid.UUID{target}), nil},
-		{line("ListIntake", web, true, false), map[string][]string{"cursor": {cursor}}},
+		{"Find", "Find", nil}, {"Authorize", "Authorize", nil}, {"ListIntake", "ListIntake", nil},
+		{"the parents", line("IssueRefRows", []uuid.UUID{parent}), nil}, {"CountIssueAttachments", "CountIssueAttachments", nil},
+		{"the duplicates' targets", line("IssueRefRows", []uuid.UUID{target}), nil},
+		{"the page before an empty one", line("ListIntake", web, true, false), map[string][]string{"cursor": {cursor}}},
 	} {
-		t.Run(tt.fail, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			w := newIntakeList(loggedNow)
 			w.auth.grants = []shared.Grant{ownOnly}
 			w.rows.pages = [][]app.IntakeRecord{{intakeRecord(bob, alice, &parent, intakeOf(domain.IntakeDuplicate, nil, &target))}}

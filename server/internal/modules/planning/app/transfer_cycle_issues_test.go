@@ -66,7 +66,7 @@ func newTransferWorld(t *testing.T) *transferWorld {
 
 // transfer is the editor's transfer of Sprint's work items to the cycle target.
 func (w *transferWorld) transfer(target uuid.UUID) (int, error) {
-	uc := NewTransferCycleIssues(TransferCycleIssuesDeps{Locks: w.locks(), Cycles: w, Groups: w, Stats: w, Issues: w, Clock: w})
+	uc := NewTransferCycleIssues(TransferCycleIssuesDeps{Locks: w.locks(), Cycles: w, Groups: w, Items: w, Issues: w, Clock: w})
 	return uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle, target)
 }
 

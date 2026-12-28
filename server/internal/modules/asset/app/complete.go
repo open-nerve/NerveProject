@@ -78,7 +78,8 @@ func (u *Complete) Execute(ctx context.Context, id uuid.UUID) (domain.Asset, err
 // as reclaimed: the slots do not wait for the hourly cleanup, which would
 // refuse the file for as long, however well the storage is. None expired is
 // asset.busy until the first will be.
-func (u *Complete) reserve(ctx context.Context, actor shared.Actor, before domain.Asset, reclaimed []domain.ObjectKey) (reserved domain.Asset, candidate domain.Candidate, expired []domain.ObjectKey, err error) {
+func (u *Complete) reserve(ctx context.Context, actor shared.Actor, before domain.Asset, reclaimed []domain.ObjectKey) (
+	reserved domain.Asset, candidate domain.Candidate, expired []domain.ObjectKey, err error) {
 	request := HostRequest{Scope: before.Placement.Scope, Intent: PrepareAsset}
 	err = u.d.Access.Within(ctx, actor, []HostRequest{request}, []AssetAccessRequest{{ID: before.ID, Host: request}}, func(ctx context.Context, held AccessHeld) error {
 		row := held.Assets[before.ID]

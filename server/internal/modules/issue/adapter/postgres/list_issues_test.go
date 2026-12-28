@@ -1,6 +1,7 @@
 package postgresadapter_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
@@ -86,6 +87,7 @@ func TestFlatIssueList(t *testing.T) {
 			t.Fatalf("total/empty arrays: %+v", row)
 		}
 	}
+	whose := map[string]string{p.state.String(): "of the backlog", triage.String(): "of the triage", l.String(): "of A", b.String(): "of flat-b"}
 	for _, tc := range []struct {
 		name  string
 		value string
@@ -98,7 +100,7 @@ func TestFlatIssueList(t *testing.T) {
 		{"start_date", "2026-01-02", ids[:1]}, {"start_date", "2026-01-03", nil}, {"target_date", "2026-02-02", ids[:1]}, {"target_date", "2026-02-03", nil},
 		{"sub_issue", "false", []uuid.UUID{ids[1], ids[0], ids[8]}}, {"archived", "true", []uuid.UUID{ids[4]}},
 	} {
-		t.Run(tc.name+tc.value, func(t *testing.T) {
+		t.Run(tc.name+" "+cmp.Or(whose[tc.value], tc.value), func(t *testing.T) {
 			in := base()
 			var err error
 			in.Query, err = domain.ParseListQuery(map[string][]string{tc.name: {tc.value}, "order_by": {"sort_order"}, "limit": {"100"}}, domain.ProjectList, a)

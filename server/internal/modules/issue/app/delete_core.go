@@ -10,11 +10,12 @@ import (
 
 // IssueRemovalDeps are the ports the deletion core writes through while
 // its caller holds the work item's write lock. They carry no clock: each
-// caller gives deleteLocked its own.
+// caller gives deleteLocked its own. Rows are the tables' steps in the order
+// they run, the global one of M4 design 3.5.
 type IssueRemovalDeps struct {
-	Events    shared.EventPublisher
-	Rows      IssueRowsDeleter
-	Relations *RelationDeletions
+	Events shared.EventPublisher
+	Issues SubtreeReader
+	Rows   []IssueRowStep
 }
 
 // IssueRemoval is the deletion core (M7 P2b spec 2.2, R2, R6): it deletes
@@ -35,22 +36,20 @@ func NewIssueRemoval(d IssueRemovalDeps) *IssueRemoval { return &IssueRemoval{d:
 // too, read under the lock, which every write of a parent holds; the moment,
 // read once from clock;
 // the subtree's work items and each row under them soft-deleted, their
-// intake rows among them, table by table in the global order
-// (issueRowSteps); issue.deleted for each of them. All of it is the
+// intake rows among them, table by table (IssueRemovalDeps.Rows), without an
+// activity of a membership that ends (M6 P3a spec 2.5); issue.deleted for each of them. All of it is the
 // caller's at that moment. An archived work item is deleted as any other
 // (3.8). A failing statement ends it with its failure, and none after it
 // runs.
 func (u *IssueRemoval) deleteLocked(ctx context.Context, actorID uuid.UUID, h held, clock Clock) error {
 	id := h.issue.ID
-	subtree, err := u.d.Rows.Subtree(ctx, id)
+	subtree, err := u.d.Issues.Subtree(ctx, id)
 	if err != nil {
 		return err
 	}
-	d := IssueDeletion{IssueIDs: subtree, By: actorID, At: clock.Now()}
-	for _, step := range issueRowSteps(u.d.Rows, func(ctx context.Context, d IssueDeletion) error {
-		return u.d.Relations.ForIssues(ctx, h.issue.ProjectID, d)
-	}) {
-		if err := step(ctx, d); err != nil {
+	d := IssueDeletion{ProjectID: h.issue.ProjectID, IssueIDs: subtree, By: actorID, At: clock.Now()}
+	for _, step := range u.d.Rows {
+		if err := step.Delete(ctx, d); err != nil {
 			return err
 		}
 	}

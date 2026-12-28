@@ -15,14 +15,14 @@ func TestIssueDeletionEvents(t *testing.T) {
 			_, w, id := newDelete()
 			w.issues.subtree = []uuid.UUID{uuid.NewV7(), id, uuid.NewV7()}
 			p := &recordedEvents{t: t, before: func(shared.Event) {
-				if len(w.issues.deletions) != 14 || w.issues.relationWrites != 1 {
-					t.Fatalf("event preceded complete subtree batch writes: len(w.issues.deletions) = %d, want 14; w.issues.relationWrites = %d, want 1", len(w.issues.deletions), w.issues.relationWrites)
+				if len(w.issues.deletions) != len(stepTables) || w.issues.relationWrites != 1 {
+					t.Fatalf("event preceded complete subtree batch writes: len(w.issues.deletions) = %d, want %d; w.issues.relationWrites = %d, want 1", len(w.issues.deletions), len(stepTables), w.issues.relationWrites)
 				}
 			}}
 			if fail {
 				p.fail = errDisk
 			}
-			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: w.log.clock(), Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: p, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
+			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: w.log.clock(), Delete: removalOver(w, p)})
 			err := uc.Execute(as(alice), id)
 			if fail {
 				if !errors.Is(err, errDisk) || len(p.rows) != 1 {

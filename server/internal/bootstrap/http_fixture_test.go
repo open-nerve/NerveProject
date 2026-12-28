@@ -2,9 +2,11 @@ package bootstrap
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -286,4 +288,14 @@ func (w issueWorld) replyTo(method, path, body string, observed ...*requestProbe
 		r.code = problem.Code
 	}
 	return r
+}
+
+var idInText = regexp.MustCompile(`[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}`)
+
+// caseName is a request, or a query of one, as its test case's name: each id
+// in it by what names calls it, "id" when it is not there. A name with the id
+// itself is another at each run, which says neither whose it is nor what to
+// give -run.
+func caseName(request string, names map[uuid.UUID]string) string {
+	return idInText.ReplaceAllStringFunc(strings.TrimSpace(request), func(id string) string { return cmp.Or(names[uuid.MustParse(id)], "id") })
 }

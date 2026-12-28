@@ -64,9 +64,11 @@ func (s *Store) SignRead(ctx context.Context, g domain.ReadGrant) (domain.Signed
 	option := exactDeadline(g.ExpiresAt, domain.MaxReadTTL, domain.ErrInvalidRead)
 	var raw *v4.PresignedHTTPRequest
 	if g.Method == "HEAD" {
-		raw, err = client.PresignHeadObject(op, &awss3.HeadObjectInput{Bucket: bucket, Key: key, ResponseContentType: aws.String(g.ContentType), ResponseContentDisposition: &disposition, ResponseCacheControl: aws.String("private, no-store")}, option)
+		raw, err = client.PresignHeadObject(op, &awss3.HeadObjectInput{Bucket: bucket, Key: key, ResponseContentType: aws.String(g.ContentType),
+			ResponseContentDisposition: &disposition, ResponseCacheControl: aws.String("private, no-store")}, option)
 	} else {
-		raw, err = client.PresignGetObject(op, &awss3.GetObjectInput{Bucket: bucket, Key: key, ResponseContentType: aws.String(g.ContentType), ResponseContentDisposition: &disposition, ResponseCacheControl: aws.String("private, no-store")}, option)
+		raw, err = client.PresignGetObject(op, &awss3.GetObjectInput{Bucket: bucket, Key: key, ResponseContentType: aws.String(g.ContentType),
+			ResponseContentDisposition: &disposition, ResponseCacheControl: aws.String("private, no-store")}, option)
 	}
 	return s.finishSignature(op, raw, g.ExpiresAt, domain.ErrInvalidRead, err)
 }

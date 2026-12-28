@@ -16,7 +16,8 @@ import (
 // InsertIssueReaction writes a reaction and its audit stamp.
 func (s *Store) InsertIssueReaction(ctx context.Context, w app.IssueReactionWrite) error {
 	r := w.Reaction
-	if err := s.queries(ctx).InsertIssueReaction(ctx, gen.InsertIssueReactionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID, Reaction: r.Reaction, By: &w.By, At: w.At}); err != nil {
+	if err := s.queries(ctx).InsertIssueReaction(ctx, gen.InsertIssueReactionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID,
+		IssueID: r.IssueID, ActorID: r.ActorID, Reaction: r.Reaction, By: &w.By, At: w.At}); err != nil {
 		return fmt.Errorf("insert reaction %s: %w", r.ID, err)
 	}
 	return nil

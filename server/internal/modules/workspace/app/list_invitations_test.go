@@ -32,11 +32,11 @@ type invitationsFixture struct {
 
 func newInvitations() *invitationsFixture {
 	log := &callLog{}
+	workspaces := newFakeWorkspaces(log, acme, beta)
+	workspaces.memberships = map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}
 	return &invitationsFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, caller: &fakeCallerLock{log: log},
-		invitations: &fakeInvitations{fakeWorkspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
-			memberships: map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}},
-			invitations: []domain.Invitation{carolToAcme, daveToAcme, erinToBeta}},
-		profiles: &fakeProfiles{log: log, profiles: profiles},
+		invitations: &fakeInvitations{fakeWorkspaces: workspaces, invitations: []domain.Invitation{carolToAcme, daveToAcme, erinToBeta}},
+		profiles:    &fakeProfiles{log: log, profiles: profiles},
 		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},

@@ -10,24 +10,32 @@ import (
 )
 
 func TestProjectCoverImageProblems(t *testing.T) {
+	create := func() *http.Request {
+		return apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"New","identifier":"NEW"}`)
+	}
+	update := func() *http.Request {
+		return apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{}`)
+	}
 	for _, tc := range []struct {
-		code   string
-		kind   shared.Kind
-		status int
+		code     string
+		kind     shared.Kind
+		status   int
+		requests []func() *http.Request
 	}{
-		{"asset.not_found", shared.KindNotFound, 404}, {"asset.not_uploaded", shared.KindConflict, 409},
-		{"asset.bound", shared.KindConflict, 409}, {"asset.scope_changed", shared.KindConflict, 409},
+		{"asset.not_found", shared.KindNotFound, 404, []func() *http.Request{create, update}},
+		{"asset.not_uploaded", shared.KindConflict, 409, []func() *http.Request{create, update}},
+		{"asset.bound", shared.KindConflict, 409, []func() *http.Request{create, update}},
+		// A new project has no cover before, whose place could have changed.
+		{"asset.scope_changed", shared.KindConflict, 409, []func() *http.Request{update}},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			failure := shared.NewError(tc.kind, tc.code, "Image refused.")
 			h := newServer(t, httpadapter.UseCases{CreateProject: &fakeCreate{err: failure}, UpdateProject: &fakeUpdate{err: failure}})
-			for _, req := range []*http.Request{
-				apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"New","identifier":"NEW"}`),
-				apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{}`),
-			} {
+			for _, request := range tc.requests {
+				req := request()
 				res, _ := apitest.Do(t, h, req)
 				if res.StatusCode != tc.status {
-					t.Fatalf("%s: %d", tc.code, res.StatusCode)
+					t.Fatalf("%s %s: %d", req.Method, tc.code, res.StatusCode)
 				}
 			}
 		})

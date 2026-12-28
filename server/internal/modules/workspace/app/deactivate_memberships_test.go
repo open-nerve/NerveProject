@@ -27,7 +27,7 @@ var invitationsLocked = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
 // deactivated, at his address; the invitations' lock finds
 // invitationsLocked.
 func deactivating(f *membersFixture, tx *sharedtest.Tx, user app.AccountState) error {
-	f.workspaces.invitations = invitationsLocked
+	f.workspaces.leaving = invitationsLocked
 	d := app.NewDeactivator(f.workspaces, f.projects, f.log.clock())
 	return tx.WithinTx(context.Background(), func(ctx context.Context) error { return d.DeactivateMemberships(ctx, user.ID, user.Email) })
 }

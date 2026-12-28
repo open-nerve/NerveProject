@@ -48,7 +48,7 @@ func newIntakeDelete(t *testing.T) *intakeDeleteWorld {
 	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
 	w.answers = app.NewAnswers(intake, noIssueAttachments{}, sharedtest.Clock{At: clockNow})
 	events := &recordedEvents{t: t}
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: events, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})
+	removal := removalOver(w, events)
 	uc := app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: w.locks, Delete: removal, Intake: intake, Clock: w.log.clock()})
 	return &intakeDeleteWorld{world: w, uc: uc, intake: intake, events: events, id: id}
 }
@@ -77,8 +77,8 @@ func TestDeleteIntakeIssueDeletesAWorkItemNotAccepted(t *testing.T) {
 				t.Fatal(err)
 			}
 			sharedtest.WantWrites(t, w.log.calls, slices.Concat(deletedOn(w.id), []string{line("Subtree", w.id), "Now"}, deletingRows([]uuid.UUID{w.id}))...)
-			deletion := app.IssueDeletion{IssueIDs: []uuid.UUID{w.id}, By: alice, At: clockNow}
-			if want := slices.Repeat([]app.IssueDeletion{deletion}, 14); !reflect.DeepEqual(w.issues.deletions, want) {
+			deletion := app.IssueDeletion{ProjectID: web, IssueIDs: []uuid.UUID{w.id}, By: alice, At: clockNow}
+			if want := slices.Repeat([]app.IssueDeletion{deletion}, len(stepTables)); !reflect.DeepEqual(w.issues.deletions, want) {
 				t.Errorf("the deletions %+v, want %+v", w.issues.deletions, want)
 			}
 			wantIssueEvent(t, w.events, domain.EventIssueDeleted, w.id, nil)
@@ -222,7 +222,7 @@ func TestDeleteIntakeIssueStopsAtAFailingPort(t *testing.T) {
 		stored domain.IntakeStatus
 	}{
 		{"GetIssue", domain.IntakePending}, {"Authorize", domain.IntakePending}, {"Lock", domain.IntakePending}, {"Subtree", domain.IntakePending},
-		{"DeleteIssueIntakeRows", domain.IntakeDeclined}, {"DeleteIntake", domain.IntakeAccepted},
+		{"DeleteRows:intake_issues", domain.IntakeDeclined}, {"DeleteIntake", domain.IntakeAccepted},
 	} {
 		t.Run(tt.port, func(t *testing.T) {
 			w := newIntakeDelete(t)

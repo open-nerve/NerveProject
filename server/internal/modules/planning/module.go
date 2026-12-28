@@ -228,7 +228,7 @@ func New(d Deps) *Module {
 			ListModuleLinks:  app.NewListModuleLinks(app.ListModuleLinksDeps{Reads: reads, Links: store}),
 
 			TransferCycleIssues: app.NewTransferCycleIssues(app.TransferCycleIssuesDeps{Locks: locks, Cycles: store, Groups: d.Projects,
-				Stats: d.IssueStats, Issues: d.IssueTransfer, Clock: d.Clock}),
+				Items: d.IssueStats, Issues: d.IssueTransfer, Clock: d.Clock}),
 
 			GetCycleProgress: app.NewGetCycleProgress(app.GetCycleProgressDeps{Reads: reads, Groups: d.Projects, Stats: d.IssueStats,
 				Snapshots: store, Clock: d.Clock}),
@@ -243,7 +243,7 @@ func New(d Deps) *Module {
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
 		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
 			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion()}},
-		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Stats: d.IssueStats,
+		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Items: d.IssueStats,
 			Tx: d.JobTx, Clock: d.Clock}),
 		freezeInterval: d.FreezeInterval,
 		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Objects: store, Facts: d.Projects,

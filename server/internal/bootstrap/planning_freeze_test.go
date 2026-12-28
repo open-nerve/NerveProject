@@ -32,7 +32,7 @@ import (
 func freezeCyclesWith(pool *pgxpool.Pool, cycles planningapp.FreezeStore, tx shared.TxManager, c planningapp.Clock) *planningapp.FreezeCycles {
 	projects := newPlanningProjects(project.Provide(pool, nil))
 	return planningapp.NewFreezeCycles(planningapp.FreezeCyclesDeps{Projects: projects, Groups: projects, Cycles: cycles,
-		Stats: planningIssues{stats: issue.Provide(pool, nil).PlanningStats}, Tx: tx, Clock: c})
+		Items: planningIssues{stats: issue.Provide(pool, nil).PlanningStats}, Tx: tx, Clock: c})
 }
 
 // freezeCyclesOn is freezeCyclesWith the store on pool, in the job's own

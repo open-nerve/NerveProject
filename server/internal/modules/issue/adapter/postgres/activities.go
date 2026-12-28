@@ -29,7 +29,10 @@ func (s *Store) Activities(ctx context.Context, issueID, actorID uuid.UUID, proj
 	}
 	result := make([]app.ActivityRecord, len(rows))
 	for n, r := range rows {
-		result[n] = app.ActivityRecord{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID, Activity: domain.Activity{Field: r.Field, Verb: domain.Verb(r.Verb), OldValue: r.OldValue, NewValue: r.NewValue, OldIdentifier: r.OldIdentifier, NewIdentifier: r.NewIdentifier, Comment: r.Comment}, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		result[n] = app.ActivityRecord{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID,
+			Activity: domain.Activity{Field: r.Field, Verb: domain.Verb(r.Verb), OldValue: r.OldValue, NewValue: r.NewValue, OldIdentifier: r.OldIdentifier,
+				NewIdentifier: r.NewIdentifier, Comment: r.Comment},
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	}
 	return result, nil
 }

@@ -1,8 +1,6 @@
 package domain
 
 import (
-	"math"
-
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -20,35 +18,20 @@ type CyclePatch struct {
 // description with NUL, a sort order that is no finite number. The dates it
 // gives are held to the cycle's under the lock (Apply).
 func CheckCyclePatch(p CyclePatch) (CyclePatch, error) {
-	var fields []shared.FieldError
+	var found []*shared.FieldError
 	if p.Name != nil {
 		name, problem := CleanName(*p.Name)
-		if problem != nil {
-			fields = append(fields, *problem)
-		}
 		p.Name = &name
+		found = append(found, problem)
 	}
 	if p.Description != nil {
-		if problem := checkDescription(*p.Description); problem != nil {
-			fields = append(fields, *problem)
-		}
+		found = append(found, checkDescription(*p.Description))
 	}
-	if problem := checkSortOrder(p.SortOrder); problem != nil {
-		fields = append(fields, *problem)
-	}
-	if len(fields) > 0 {
-		return CyclePatch{}, shared.Invalid(fields...)
+	found = append(found, checkSortOrder(p.SortOrder))
+	if err := invalid(found...); err != nil {
+		return CyclePatch{}, err
 	}
 	return p, nil
-}
-
-// checkSortOrder refuses a sort order given that is no finite number; nil
-// for one not given.
-func checkSortOrder(s *float64) *shared.FieldError {
-	if s != nil && (math.IsNaN(*s) || math.IsInf(*s, 0)) {
-		return &shared.FieldError{Field: "sort_order", Code: shared.FieldInvalidFormat, Message: "must be a finite number"}
-	}
-	return nil
 }
 
 // OnlySortOrder reports whether p gives no field but the sort order: all a

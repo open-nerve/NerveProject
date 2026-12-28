@@ -17,7 +17,7 @@ func EventTypes() []string {
 }
 
 // Subscribers composes the module's transactional consumers independently of
-// New: the deletion of a deleted project's cycles.
+// New: the deletion of a deleted project's rows of every table of the module's.
 func Subscribers(inserter riveradapter.Inserter) []shared.EventSubscriber {
 	return []shared.EventSubscriber{shared.OnParentDeletion("planning_delete_rows_on_deletion", riveradapter.EnqueueDeleteRows(inserter))}
 }

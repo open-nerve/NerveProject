@@ -456,7 +456,7 @@ modules/issue/
    - 禁止 `utils`、`common`、`helpers` 这类大杂烩包。
 6. **强制手段**：
    - Go 编译器本身禁止包之间的循环依赖。
-   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用）；只有组合根能导入各个模块；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
+   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用；只给测试用的 `containertest` 也除外）；只有组合根能导入各个模块，而且只经模块根，不碰它的内层（存储驱动除外：它们先于任何模块打开）；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
    - **sqlc 按模块限定**：`server/sqlc.yaml` 中每个模块的 `schema` 只列这个模块的迁移，一个模块的查询只能碰本模块的表（跨模块的读取在 `app` 层声明端口）；给别的模块的表加列、加约束的迁移归被改表的模块。架构测试 `TestSQLCSchemaScope` 核对这份配置（M2 设计 3.14）。
    - golangci-lint 的 depguard 只负责禁止使用某些库（比如第三方 uuid 库、viper、标准库 `log`）。
    - 以上都作为持续集成的门禁。
@@ -465,6 +465,24 @@ modules/issue/
 1. **机制放 `platform/<包>`**：只用标准库、pgx 或 River 就写得出来、不认识任何一张表与任何一种业务的，例如到期行的物理清理（`platform/purge`）、父对象删除之后的分批软删（`platform/rowdeletion`）。它要开事务时，自己声明一个只有 `WithinTx` 的小接口，`shared.TxManager` 按结构满足它。各模块只写自己的 SQL，在自己的入口登记。
 2. **约定放 `shared`**：发布方与订阅方都要认的事件（名字、载荷的形状，构造与解码各一个函数，两边用同一对）、从一个模块原样转手到另一个模块的值、各模块必须判得一样的纯规则。
 3. **端口各模块自己留一份**：自己要别人的什么，由用的一方在 `app` 里声明小接口与它的值，`bootstrap` 转换对上；两个模块的值长得一样，不是合并的理由。名字与类型都对得上的直接赋值，不为改名写转发。
+
+**加一个模块、加一个字段要改哪里**：同一件事要写在几处的，靠编译器或一条测试把几处钉在一起，漏了哪一处就报哪一处。下面照改的先后列，括号里是漏了的时候谁报；加了新的一处平行清单，就同时加上守着它的测试，并改这里。
+
+加一个模块：
+1. 接口描述 `api/modules/<模块>.yaml`，每条路径列进 `api/openapi.yaml`（`TestRootListsEveryModulePath`、`TestEveryOperationIsTaggedWithItsModule`），`make gen`。
+2. 迁移，与 `server/sqlc.yaml` 里它自己的一项（`TestSQLCSchemaScope`）。软删的表列进模块的 `Purger`（`TestPurgeCatalogCoversTablesAndIncomingKeys`）；挂在项目、工作区、工作项下面的表随它们删除（`TestDeletingAProjectLeavesNoUndeletedRowUnderIt` 等三条照数据库的外键找表）。**只存了一个 id、没有做成外键的列（收藏与最近访问的目标就是），没有测试会顺着它找到那些行**：这种列要自己写删除的用例。
+3. 目录 `domain`、`app`、`adapter` 与模块根（架构测试）；适配器的测试经 `apitest.Main` 跑（`TestEveryModuleRunsItsHTTPTestsThroughMain`）。
+4. 动作在模块的 `Actions()`，规则在 `access`（`TestEveryModuleDeclaresItsActionsOrHasNone`、`TestEveryActionHasARuleAndEveryRuleAnAction`），每个操作列进权限矩阵（`TestThePermissionMatrixCoversEveryOperation`）。
+5. 组合根：`modules`、`served` 与 `Provide` 的结果各加一项，都按位置写（编译器）；`Deps` 的字段给全（`TestDepsLiteralsGiveEveryField`）；模块交出来的订阅、任务、清理、事件类型都要有人用（`TestBootstrapTakesWhatEachModuleOffers`），路由与公开操作和契约一样（`TestAPIRoutesAreTheContractsOperations`、`TestPublicOperationsAreTheContractsPublicOperations`）。
+6. 它发布的事件，Webhook 与通知各自收下或写明不收（`TestEveryEventIsTakenOrLeftOutOnPurpose`）。
+
+给已有的东西加一个字段（以工作项的一个标量字段为例，它要改的地方最多）：
+1. 契约里它出现的每个形状：列表的一行、详情、收集箱的一行、Webhook 的一份、草稿的内容（`TestShapesAreTheShapesTheyRepeat`、`TestIssueShape`、`TestWebhookContractShapesAreTheReadShapesLessTheReadersFields`）；请求体里的字段要有处理函数读它（`TestHandlersReadEveryFieldOfABody`）。
+2. 迁移，与写它、读它的每条 SQL。读工作项的几条各列各的列：先加 `domain` 的字段，每处映射就都来要这一列。
+3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。
+4. 修改的一条路：`IssuePatch` 到 `Changes` 到写下的行与动态（`TestUpdateIssueWritesEveryFieldAPatchGives`、`TestChangesNone`）；收集箱里也能改的，加进 `IntakeIssueUpdate`（`TestAnIntakeEditIsThePatchOfItsFields`），访客缺省改不了它（`TestContentIsTheNameAndTheDescriptionAlone`）。
+5. 事件：新建时的一条（`TestIssueCreatedEventSaysEveryFieldOfTheRow`），改动时 Webhook 怎么写、通知发不发（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`、`TestEveryFieldOfAnUpdateNotifiesOrIsLeftOutOnPurpose`）。
+6. **没有测试会提醒的**，要自己想一遍：值的校验（`CheckNewIssue`、`CheckIssuePatch`）；要不要能筛选、分组、排序、进搜索（`listvocab.go`、列表的语句、保存的视图与各页的筛选键）；列表的显示设置里要不要有它的一栏；`docs/v0/plane-diff.md` 与前端。
 
 **明确不做的事（避免过度设计）**：
 - 不做 CQRS 和事件溯源，不引入依赖注入框架（接线是手写的构造函数调用）。

@@ -121,16 +121,16 @@ type Module struct {
 
 // New builds the module from d: the views' use cases, and the favorites',
 // whose list reads in a snapshot of its own and whose writes take their
-// locks through FavoriteLocks, beside the views' Locks (P3c spec 2.8); both
+// locks through FavoriteLocks, beside ViewLocks (P3c spec 2.8); both
 // read the favorites' targets through the one Targets. And the recent
 // visits', whose list reads in a snapshot of its own and whose recording
 // takes its locks through RecentVisitLocks (P3d spec 2.8); both read the
 // visits' targets through the one RecentTargets.
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
-	reads := app.NewReads(d.Workspaces, d.Projects, store, d.Authorizer, d.ReadTx)
-	writes := app.WriteDeps{Locks: app.NewLocks(d.Workspaces, d.Projects, store, store, d.Authorizer, d.Tx), Views: store, Favorites: store,
-		Clock: d.Clock, Words: app.Words{Project: d.ListSettings, Workspace: d.WorkspaceListSettings}}
+	reads := app.NewViewReads(d.Workspaces, d.Projects, store, d.Authorizer, d.ReadTx)
+	writes := app.ViewWriteDeps{Locks: app.NewViewLocks(d.Workspaces, d.Projects, store, store, d.Authorizer, d.Tx), Views: store, Favorites: store,
+		Clock: d.Clock, Words: app.ViewWords{Project: d.ListSettings, Workspace: d.WorkspaceListSettings}}
 	targets := app.Targets{Readable: d.Readable, Projects: d.ProjectTargets, Planning: d.PlanningTargets, Views: store}
 	favorites := app.FavoriteWriteDeps{Locks: app.NewFavoriteLocks(d.Workspaces, d.Projects, store, store, targets, d.Authorizer, d.Tx),
 		Favorites: store, Clock: d.Clock}

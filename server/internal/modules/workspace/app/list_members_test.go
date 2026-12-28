@@ -32,16 +32,15 @@ type membersFixture struct {
 func newMembers() *membersFixture {
 	log := &callLog{}
 	f := &membersFixture{log: log,
-		workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}, memberships: map[uuid.UUID][]domain.Membership{
-			acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta},
-		}},
-		projects: &fakeProjects{log: log},
-		profiles: &fakeProfiles{log: log, profiles: profiles},
+		workspaces: newFakeWorkspaces(log, acme, beta),
+		projects:   &fakeProjects{log: log},
+		profiles:   &fakeProfiles{log: log, profiles: profiles},
 		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleGuest},
 		}}}
+	f.workspaces.memberships = map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}
 	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &sharedtest.Tx{Log: &f.log.calls}, Clock: sharedtest.Clock{At: clockNow}})
 	return f
 }

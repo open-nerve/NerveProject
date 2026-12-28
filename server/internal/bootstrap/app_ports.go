@@ -141,12 +141,12 @@ func share(b base, p ports) (common, error) {
 		inserter,
 		events,
 		newWriteGate(b.cfg.Issue.WriteGate),
-		newDeletions(b.tx, b.cfg.Cleanup),
+		newDeletions(b.tx, b.logger, b.cfg.Cleanup),
 	}, nil
 }
 
 // newDeletions runs the modules' deletions of rows, in the jobs'
 // transactions and on the runtime clock.
-func newDeletions(tx transactions, c config.CleanupConfig) *rowdeletion.Runner {
-	return rowdeletion.NewRunner(tx.jobs, time.Now, c.DeleteBatch, c.DeleteBudget)
+func newDeletions(tx transactions, logger *slog.Logger, c config.CleanupConfig) *rowdeletion.Runner {
+	return rowdeletion.NewRunner(tx.jobs, logger, time.Now, c.DeleteBatch, c.DeleteBudget)
 }

@@ -27,7 +27,7 @@ type createFixture struct {
 func newCreate(enabled bool) (*app.CreateWorkspace, *createFixture) {
 	log := &callLog{}
 	f := &createFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, accounts: &fakeAccounts{log: log, accounts: []app.AccountState{alice, bob, carol}},
-		workspaces: &fakeWorkspaces{log: log}, logs: &strings.Builder{}}
+		workspaces: newFakeWorkspaces(log), logs: &strings.Builder{}}
 	return app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 		Accounts: f.accounts, Workspaces: f.workspaces, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow},
 		Logger: slog.New(slog.NewTextHandler(f.logs, nil)), Enabled: enabled,

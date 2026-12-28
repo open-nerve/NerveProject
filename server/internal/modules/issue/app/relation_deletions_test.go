@@ -104,7 +104,7 @@ func TestRelationDeletionOwnership(t *testing.T) {
 					live := mode == "live earlier" || mode == "live same"
 					skip := live || mode == "job earlier"
 					if live {
-						if err := u.ForIssues(context.Background(), p, IssueDeletion{IssueIDs: []uuid.UUID{uuid.NewV7()}, By: by, At: at}); err != nil {
+						if err := u.ForIssues(context.Background(), IssueDeletion{ProjectID: p, IssueIDs: []uuid.UUID{uuid.NewV7()}, By: by, At: at}); err != nil {
 							t.Fatal(err)
 						}
 					} else {
@@ -225,7 +225,7 @@ func TestRelationDeletionPortErrors(t *testing.T) {
 				u := NewRelationDeletions(r, projects)
 				var err error
 				if live {
-					err = u.ForIssues(context.Background(), p, IssueDeletion{})
+					err = u.ForIssues(context.Background(), IssueDeletion{ProjectID: p})
 				} else {
 					_, err = u.ForProject(context.Background(), RowBatch{ProjectID: p, Limit: 2})
 				}
