@@ -11,14 +11,14 @@ import { stringAttribute } from "@/extensions/string-attribute";
 // local imports
 import { imageLink, inItsLink } from "./image-link";
 
+export const IMAGE_ELEMENTS = "img,image-component";
+
 /** The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes, in a link or not. */
 export const startsWithImage = (element: Element): boolean => {
   const first = Array.from(element.childNodes).find(
     (child) => child.nodeType === Node.ELEMENT_NODE || child.textContent?.trim()
   );
-  return (
-    first instanceof Element && (first.matches("img,image-component") || (first.matches("a") && startsWithImage(first)))
-  );
+  return first instanceof Element && (first.matches(IMAGE_ELEMENTS) || (first.matches("a") && startsWithImage(first)));
 };
 
 export const ImageExtensionConfig = BaseImageExtension.extend({

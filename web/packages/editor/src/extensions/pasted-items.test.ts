@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, it } from "vitest";
 import { bare, createEditor, destroyEditors, pasteText, selectBars } from "../editor-test-fixture";
+import { fakeEditorImages, SOURCE_IMAGE } from "../fake-editor-images";
 
 // A list is pasted as one list, whatever block an item of it begins with: the item gets the empty paragraph that it lacks,
 // as it does in a document that is opened.
@@ -62,4 +63,29 @@ it("keeps the list in the cells of a table that are pasted without it", async ()
 it("adds nothing to an item that was cut open", async () => {
   const copied = `<ol data-pm-slice="3 4 []"><li><pre><code>x</code></pre></li>${B}</ol>`;
   expect(await paste(copied, "<ul><li><p>o|</p></li></ul>")).toBe("<ul><li><p>ox</p></li><li><p>b</p></li></ul>");
+});
+
+// An image that does not come along goes with an item at an end of the list that held nothing else (imagePaste).
+describe("an item that is an image", () => {
+  const OUTSIDE = '<img src="https://e.test/i.png">';
+  const OWN = `<image-component src="${SOURCE_IMAGE}"></image-component>`;
+  it.each([OUTSIDE, `<p>${OUTSIDE}</p>`, `<a href="https://e.test">${OUTSIDE}</a>`])(
+    "leaves the list whole between two others: %s",
+    async (image) => {
+      expect(await paste(`<ol>${A}<li>${image}</li>${B}</ol>`)).toBe(`<ol>${A}<li><p></p></li>${B}</ol>`);
+      expect(await paste(`<ol><li>${image}</li>${A}${B}<li>${image}</li></ol>`)).toBe(`<ol>${A}${B}</ol>`);
+    }
+  );
+
+  it("stays in its place where it comes along", async () => {
+    const editor = await createEditor({ content: "<p></p>", images: fakeEditorImages().images });
+    pasteText(editor, `<ol>${A}<li>${OWN}</li>${B}</ol>`, "text/html");
+    const [list, ...others] = editor.getJSON().content!;
+    expect(others.map(({ type }) => type)).not.toContain("bulletList");
+    expect(list!.content!.map((item) => item.content!.map(({ type }) => type))).toEqual([
+      ["paragraph"],
+      ["paragraph", "imageComponent"],
+      ["paragraph"],
+    ]);
+  });
 });

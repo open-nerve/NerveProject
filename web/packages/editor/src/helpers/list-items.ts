@@ -24,13 +24,18 @@ const firstOf = (item: Element, shown: string): Element | undefined => {
 
 /**
  * Gives each list item that begins with another block the paragraph it lacks. The parser would end the list at that block.
- * An item that begins with a block of the types `left` stays as it is.
+ * An item that `isLeft` picks, by what it begins with, stays as it is.
  */
-export const beginItems = (root: ParentNode, schema: Schema, left: (type: NodeType) => boolean = () => false) => {
-  const blocks = elementsOf(schema, (type) => type.isInGroup("block") && type.name !== "paragraph" && !left(type));
+export const beginItems = (
+  root: ParentNode,
+  schema: Schema,
+  isLeft: (item: Element, first: Element) => boolean = () => false
+) => {
+  const blocks = elementsOf(schema, (type) => type.isInGroup("block") && type.name !== "paragraph");
   const shown = `p,${elementsOf(schema, (type) => type.isInline || type.isInGroup("block"))}`;
   for (const item of root.querySelectorAll("li")) {
     const first = firstOf(item, shown);
-    if (first?.matches(blocks) && !first.matches("p")) item.prepend(item.ownerDocument.createElement("p"));
+    if (first?.matches(blocks) && !first.matches("p") && !isLeft(item, first))
+      item.prepend(item.ownerDocument.createElement("p"));
   }
 };
