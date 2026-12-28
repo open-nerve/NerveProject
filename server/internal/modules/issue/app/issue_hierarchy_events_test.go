@@ -87,8 +87,9 @@ func wantRelationEvent(t *testing.T, e shared.Event, kind string, row, project, 
 		want = []shared.Change{{Field: "relation_type", Old: evptr(relation)}, {Field: "issue", OldID: &from}, {Field: "related_issue", OldID: &to},
 			{Field: "requested_on", Old: evptr(onType), OldID: &on}}
 	}
-	if e.ID == (uuid.UUID{}) || e.ID == row || e.Type != kind || e.Entity != (shared.EntityRef{Kind: "issue_relation", ID: row}) || e.WorkspaceID != acme || e.ProjectID != project || e.ActorID == nil || *e.ActorID != alice || !e.OccurredAt.Equal(clockNow) || !reflect.DeepEqual(e.Changes, want) {
-		t.Fatalf("relation event=%+v changes=%+v want=%+v", e, e.Changes, want)
+	wantEnvelope(t, e, kind, project, shared.EntityRef{Kind: "issue_relation", ID: row})
+	if !reflect.DeepEqual(e.Changes, want) {
+		t.Fatalf("changes=%+v want=%+v", e.Changes, want)
 	}
 }
 

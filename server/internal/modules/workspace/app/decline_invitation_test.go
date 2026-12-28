@@ -29,7 +29,7 @@ func TestDeclineWorkspaceInvitation(t *testing.T) {
 		t.Run(tt.inv.Email, func(t *testing.T) {
 			f := responding(frankToAcme, tt.inv)
 			err := f.decline().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-			wantCalls := append(answering(tt.user, tt.inv, "ShareWorkspace"),
+			wantCalls := append(declining(tt.user, tt.inv),
 				fmt.Sprintf("DeclineInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
 			if err != nil || f.tx.Calls != 1 {
 				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, f.tx.Calls)
@@ -62,7 +62,7 @@ func TestDeclineWorkspaceInvitationRefusals(t *testing.T) {
 	}
 	t.Run("the write failed", func(t *testing.T) {
 		check(t, responseRefusal{"", frank, frankToAcme.ID, func(f *invitationsFixture) { f.invitations.failing = map[string]error{"DeclineInvitation": failure} },
-			failure}, append(answering(frank, frankToAcme, "ShareWorkspace"), "DeclineInvitation "+frankToAcme.ID.String())...)
+			failure}, append(declining(frank, frankToAcme), "DeclineInvitation "+frankToAcme.ID.String())...)
 	})
 	f := responding(frankToAcme)
 	if err := f.decline().Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, carolToAcme.ID)); !errors.Is(err, domain.ErrInvitationNotFound) {

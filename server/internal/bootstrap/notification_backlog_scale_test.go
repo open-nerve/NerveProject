@@ -17,14 +17,13 @@ import (
 )
 
 // backlogProduction are the settings of server/configs/config.yaml the
-// backlog's app takes where testConfig's differ: the pool and the workers
-// the fan-outs share with the requests (database.max_conns 24, testConfig's
-// 4; jobs.default_workers 10, the same), the lock timeout and the server's
-// deadlines. The rate limits stay testConfig's roomy ones, which no sample
+// backlog's app takes where testConfig's differ: the lock timeout and the
+// deadlines of the server and the jobs. The pool and the workers the
+// fan-outs share with the requests are the same (database.max_conns,
+// jobs.default_workers). The rate limits stay testConfig's roomy ones, which no sample
 // reaches, and the access token lives an hour, past the run.
 func backlogProduction(c *config.Config) {
-	c.Database.MaxConns = 24
-	c.Jobs = config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second}
+	c.Jobs.ShutdownTimeout = 10 * time.Second
 	c.Database.LockTimeout = 5 * time.Second
 	c.Server.ReadHeaderTimeout, c.Server.ReadTimeout, c.Server.WriteTimeout = 5*time.Second, 30*time.Second, 60*time.Second
 	c.Server.RequestTimeout = 15 * time.Second

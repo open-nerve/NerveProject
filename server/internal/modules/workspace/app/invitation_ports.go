@@ -31,6 +31,12 @@ type CallerLock interface {
 	LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error
 }
 
+// CallerAccountLock is CallerLock that answers the caller's account too, as
+// read under the lock: accepting an invitation goes by his address.
+type CallerAccountLock interface {
+	LockCallerAccount(ctx context.Context, actor shared.Actor, now time.Time) (AccountState, error)
+}
+
 // CallerCheck is that lock's check without the lock, which identity.Provide
 // offers too: what a read that hands out signed URLs asks in its snapshot.
 type CallerCheck interface {

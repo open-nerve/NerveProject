@@ -119,15 +119,16 @@ func arrivedWithin(t *testing.T, r *receiver, limit time.Duration, write func())
 // webhook queue's workers alone. While the black hole's request is in flight the app holds no transaction nor its
 // connection (`D:128`, re-106 m18 ②): sampled again and again, no backend of the database is idle in a transaction for
 // 250 ms or more, which a request made in a transaction would be. The app's pool reads fewer connections out than it
-// has at least once: that guards the pool not drained while the request is in flight, not one connection held, which
-// River's own fetches and listener blur. Post gives the black hole's first attempt up after its 10 s, logged as a
-// timeout, and its row waits to be tried again: the one cell that waits for it. The world relinks every second
-// (webhook.relink_interval), as one whose deliveries are retried.
+// has at least once, of the 4 it is given, fewer than the webhook queue's workers: that guards the pool not drained
+// while the request is in flight, not one connection held, which River's own fetches and listener blur. Post gives the
+// black hole's first attempt up after its 10 s, logged as a timeout, and its row waits to be tried again: the one cell
+// that waits for it. The world relinks every second (webhook.relink_interval), as one whose deliveries are retried.
 func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
 	alone(t, timesItself)
 	dbURL := pgtest.NewDatabase(t)
 	cfg := testConfig(t, dbURL, false)
 	cfg.Webhook.RelinkInterval = time.Second
+	cfg.Database.MaxConns = 4
 	a := buildApp(t, cfg, migrations.FS())
 	w := prepareIssueWorld(t, issueWorld{contract: apitest.Load(t), base: runBuiltApp(t, a), pool: openPool(t, dbURL), tokens: map[string]string{},
 		ids: map[string]uuid.UUID{}})

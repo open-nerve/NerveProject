@@ -102,9 +102,14 @@ var testCleanupConfig = config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, Pu
 // server.addr_file. Password hashing is cheap: the tests hash many times.
 // Every periodic interval is an hour or more: the app runs no schedule that
 // its test does not ask for (idleSchedules). The webhook keys take the test
-// profile's values (M8 P2c spec §2.3, re-106 I4).
+// profile's values (M8 P2c spec §2.3, re-106 I4). The pool has a connection
+// for each job worker and requestConns for the requests, what
+// warnIfPoolSmall wants and the default is (database.max_conns): with fewer,
+// a request of a test waits for whatever jobs an earlier one of it left
+// behind. One that is of a small pool sets its own.
 func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 	t.Helper()
+	jobs := config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second}
 	return config.Config{
 		Env: config.EnvTest,
 		Server: config.ServerConfig{
@@ -117,7 +122,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			RequestTimeout:    5 * time.Second,
 			MaxBodyBytes:      1 << 20,
 		},
-		Database: config.DatabaseConfig{URL: dbURL, MaxConns: 4, AutoMigrate: autoMigrate,
+		Database: config.DatabaseConfig{URL: dbURL, MaxConns: int32(jobs.DefaultWorkers + jobs.PeriodicWorkers + jobs.WebhookWorkers + requestConns), AutoMigrate: autoMigrate,
 			CommitTimeout: testDatabaseConfig.CommitTimeout, LockTimeout: testDatabaseConfig.LockTimeout},
 		Auth: config.AuthConfig{
 			SignupEnabled:          true,
@@ -139,7 +144,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			LoginIP: roomy, LoginIPEmail: roomy, RegisterIP: roomy, PasswordUser: roomy,
 		},
 		Cleanup:   testCleanupConfig,
-		Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
+		Jobs:      jobs,
 		Workspace: config.WorkspaceConfig{CreationEnabled: true},
 		Issue:     testIssueConfig,
 		Planning:  config.PlanningConfig{FreezeInterval: time.Hour},
@@ -412,7 +417,7 @@ func newObservedIssueWorldWith(t *testing.T, configure func(*config.Config)) iss
 // Run the real trim worker with the raw JobTx, while exposing only its own PID.
 func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestProbe, func()) {
 	t.Helper()
-	ports := project.Provide(pool, nil)
+	ports := project.Provide(pool)
 	probe := &requestProbe{TxManager: newTransactions(pool, testDatabaseConfig).jobs}
 	uc := issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: newIssueProjects(ports), Gate: newIssueProjects(ports), Rows: issuepostgres.New(pool), Tx: probe})
 	collect := requestBackground(t, func() error { return riveradapter.NewTrimVersionsWorker(uc).Work(context.Background(), nil) }, release)

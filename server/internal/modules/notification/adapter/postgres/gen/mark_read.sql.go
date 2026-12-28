@@ -35,7 +35,7 @@ RETURNING t.id
 
 type MarkNotificationsReadParams struct {
 	Now         time.Time
-	ReceiverID  uuid.UUID
+	ActorID     uuid.UUID
 	WorkspaceID uuid.UUID
 	ProjectIds  []uuid.UUID
 	ProjectOwn  []bool
@@ -46,7 +46,7 @@ type MarkNotificationsReadParams struct {
 	Batch       int32
 }
 
-// A batch of mark-all-read (M7 P1c spec 2.7, R5): read at now by the receiver, the at most `batch` of his
+// A batch of mark-all-read (M7 P1c spec 2.7, R5): read at now by the caller, the at most `batch` of his
 // notifications after the id `after`, in id order, that the locked subquery selects: undeleted and unread, of an
 // event at or before now (the bound is the event's moment, created_at, which the request reads once; a fan-out late
 // for an earlier event may write a row a later batch marks, pre-flight re-84 I2), of the projects he reads, own-only
@@ -65,7 +65,7 @@ type MarkNotificationsReadParams struct {
 func (q *Queries) MarkNotificationsRead(ctx context.Context, arg MarkNotificationsReadParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, markNotificationsRead,
 		arg.Now,
-		arg.ReceiverID,
+		arg.ActorID,
 		arg.WorkspaceID,
 		arg.ProjectIds,
 		arg.ProjectOwn,

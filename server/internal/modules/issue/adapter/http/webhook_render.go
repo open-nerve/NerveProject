@@ -51,7 +51,7 @@ func (w WebhookRenderer) RenderComment(ctx context.Context, reader, id uuid.UUID
 func rendered(v any) (shared.Rendering, error) {
 	data, err := json.Marshal(v)
 	if err != nil {
-		return shared.Rendering{}, fmt.Errorf("marshal a webhook's data: %w", err)
+		return shared.Rendering{Seen: shared.RenderVisible}, fmt.Errorf("marshal a webhook's data: %w", err)
 	}
 	return shared.Rendering{Seen: shared.RenderVisible, JSON: data}, nil
 }

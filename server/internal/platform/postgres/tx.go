@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Querier runs statements: the transaction WithinTx opened, or the pool.
+// Querier runs statements: in the transaction WithinTx opened, or on the pool.
 // sqlc's generated DBTX interface has the same methods, so repositories pass
 // DB(ctx, pool) to their generated queries.
 type Querier interface {
@@ -31,12 +31,13 @@ func Tx(ctx context.Context) (pgx.Tx, bool) {
 }
 
 // DB returns the transaction that TxManager.WithinTx put in ctx, or pool
-// when ctx carries none.
+// when ctx carries none: each statement then waits for a connection of its
+// own, and one that gets none in its time says so (ErrPoolInUse).
 func DB(ctx context.Context, pool *pgxpool.Pool) Querier {
 	if tx, ok := Tx(ctx); ok {
 		return tx
 	}
-	return pool
+	return pooled{pool}
 }
 
 // TxManager runs functions in transactions on one pool. It satisfies
@@ -67,6 +68,7 @@ type TxManager struct {
 	commitTimeout    time.Duration
 	begin            pgx.TxOptions
 	lockTimeout      time.Duration
+	locks            *lockWatcher // with a lockTimeout
 	readOnlySnapshot bool
 }
 
@@ -78,8 +80,9 @@ type Option func(m *TxManager)
 // sets lock_timeout for the transaction alone (SET LOCAL), in the same
 // round trip, before any statement of fn. A statement that waits longer
 // fails with SQLSTATE 55P03 (LockNotAvailable), and the transaction rolls
-// back (M4 design 3.5, 11.11). d must be positive: PostgreSQL reads a
-// lock_timeout of 0 as no limit.
+// back (M4 design 3.5, 11.11). One whose context ends amid a wait, after
+// others before it, fails as LockNotAvailable too (lockWatcher). d must be
+// positive: PostgreSQL reads a lock_timeout of 0 as no limit.
 func LockTimeout(d time.Duration) Option {
 	return func(m *TxManager) {
 		m.lockTimeout = d
@@ -108,19 +111,11 @@ func NewTxManager(pool *pgxpool.Pool, commitTimeout time.Duration, opts ...Optio
 		}
 		if m.lockTimeout > 0 {
 			query += fmt.Sprintf("; SET LOCAL lock_timeout = %d", (m.lockTimeout + time.Millisecond - 1).Milliseconds())
+			m.locks = newLockWatcher(pool)
 		}
 		m.begin.BeginQuery = query
 	}
 	return m
-}
-
-// LockNotAvailable reports whether err, or an error it wraps, is
-// lock_not_available (SQLSTATE 55P03): e.g. a statement's that waited for
-// a lock longer than its transaction's lock timeout (LockTimeout), or that
-// asked with NOWAIT for a lock another transaction held.
-func LockNotAvailable(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "55P03"
 }
 
 // ErrOutcomeUnknown is in WithinTx's error when the COMMIT was sent and no
@@ -137,8 +132,9 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 	if _, ok := Tx(ctx); ok {
 		return fn(ctx)
 	}
+	told := watchPool(ctx, m.pool)
 	tx, err := m.pool.BeginTx(ctx, m.begin)
-	if err != nil {
+	if err := told(err); err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	returned := false
@@ -153,12 +149,20 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 		hooks = &commitHooks{byKey: map[any]CommitHook{}}
 		txCtx = context.WithValue(txCtx, hooksKey{}, hooks)
 	}
+	var watch *lockWatch
+	if m.locks != nil {
+		watch = m.locks.watch(ctx, tx.Conn().PgConn().PID())
+		defer watch.stop()
+	}
 	err = fn(txCtx)
 	if err == nil && hooks != nil {
 		err = hooks.run(txCtx)
 	}
 	returned = true
 	if err != nil {
+		if watch.sawWait(err) {
+			err = fmt.Errorf("%w: %w", errOutOfTime, err)
+		}
 		closed := tx.Conn().IsClosed() // read first: a Rollback that fails closes it too
 		if rbErr := m.end(ctx, tx.Rollback); rbErr != nil && !closed {
 			// fn's error keeps only its text: a domain error must not

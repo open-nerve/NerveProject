@@ -7,14 +7,16 @@ RETURNING id, name, slug, organization_size, timezone, created_at, updated_at, l
 
 -- name: ListWorkspaces :many
 -- listWorkspaces (M3 design 3.12): the undeleted workspaces of which the user is an active member, by name,
--- then id, with his role and the number of active members.
+-- then id, with his role and the number of active members. By name is as a reader looks a name up, any case and
+-- the letters with marks beside those without, whatever locale the database was initialized with: the root order of
+-- ICU, which every PostgreSQL built with ICU has, and which the browser's own ordering of names follows.
 SELECT w.id, w.name, w.slug, w.organization_size, w.timezone, w.created_at, w.updated_at, w.logo_asset_id, m.role,
        (SELECT count(*) FROM workspace_members c
         WHERE c.workspace_id = w.id AND c.is_active AND c.deleted_at IS NULL) AS total_members
 FROM workspaces w
 JOIN workspace_members m ON m.workspace_id = w.id
 WHERE m.member_id = sqlc.arg(user_id) AND m.is_active AND m.deleted_at IS NULL AND w.deleted_at IS NULL
-ORDER BY w.name, w.id;
+ORDER BY w.name COLLATE "und-x-icu", w.id;
 
 -- name: WorkspaceBySlug :one
 SELECT w.id, w.name, w.slug, w.organization_size, w.timezone, w.created_at, w.updated_at, w.logo_asset_id,

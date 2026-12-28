@@ -64,7 +64,8 @@ func TestAVisibleProjectRenderIsWebhookProject(t *testing.T) {
 }
 
 // A gone project has no data and no facts: its data is its id alone, which the webhook's domain composes; a hidden
-// one has nothing; an error is the render's error (M8 P2c spec 2.9).
+// one has nothing; an error is the render's error (M8 P2c spec 2.9), and goes with whether he was judged to read the
+// project before it.
 func TestAGoneOrHiddenProjectRenderHasNoData(t *testing.T) {
 	for _, c := range []struct {
 		f    *fakeWebhookRender
@@ -73,6 +74,8 @@ func TestAGoneOrHiddenProjectRenderHasNoData(t *testing.T) {
 		{&fakeWebhookRender{project: app.RenderedProject{Seen: shared.RenderGone}}, shared.Rendering{Seen: shared.RenderGone}},
 		{&fakeWebhookRender{}, shared.Rendering{}},
 		{&fakeWebhookRender{err: errors.New("connection reset")}, shared.Rendering{}},
+		{&fakeWebhookRender{project: app.RenderedProject{Seen: shared.RenderVisible}, err: errors.New("connection reset")},
+			shared.Rendering{Seen: shared.RenderVisible}},
 	} {
 		got, err := httpadapter.NewWebhookRenderer(c.f).RenderProject(context.Background(), uuid.NewV7(), webID)
 		if !errors.Is(err, c.f.err) || !reflect.DeepEqual(got, c.want) {

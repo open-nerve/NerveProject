@@ -10,8 +10,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
@@ -66,8 +64,8 @@ func logIDs(ls []app.DeliveryLog) []uuid.UUID {
 // back, 0, 99, 600 and 999 too, each a failure the log still keeps; a body
 // with NUL, with a byte that is not UTF-8, or cut in a character at its
 // 4096th byte; the three kinds of error with no status and no body; and a
-// request's body cut at 64 KiB. Every column reads back as written, newest
-// first.
+// request's body cut at 64 KiB; and a delivery given up, with no headers and
+// after how many tries. Every column reads back as written, newest first.
 func TestInsertLogKeepsWhatTheReceiverAnswered(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -91,6 +89,10 @@ func TestInsertLogKeepsWhatTheReceiverAnswered(t *testing.T) {
 		l.ResponseStatus, l.ResponseBody, l.ErrorKind, l.Attempt, l.DurationMS = nil, nil, kind, 6, 10000
 		logs = append(logs, l)
 	}
+	givenUp := logOf(20, h.ID, w.owner, now.Add(-20*time.Minute), 0, "")
+	givenUp.RequestHeaders, givenUp.RequestBody, givenUp.ResponseStatus, givenUp.ResponseBody, givenUp.DurationMS = nil, "", nil, nil, 0
+	givenUp.ErrorKind, givenUp.GivenUpAfter = app.ErrorInternal, 10
+	logs = append(logs, givenUp)
 	long, truncated := domain.LogRequestBody([]byte(`{"data":"` + strings.Repeat("界", 30000) + `"}`))
 	logs[4].RequestBody, logs[4].RequestTruncated = long, truncated
 	if !truncated || len(long) > 65536 {
@@ -229,13 +231,8 @@ func TestExpireLogsDeletesABatchOfTheRowsBeforeTheBound(t *testing.T) {
 }
 
 // A batch deletes at most its size whatever plan the planner picks (M8
-// P2c spec §2.7, M7-M8-05): here one kept from hashing, merging,
-// materializing, sorting and index scans on every connection of the
-// store's pool, which would run a locking subquery joined to the table
-// again for each of its rows (a nested loop semi join, t7-probe-expire-plan),
-// each run locking the next rows past those the statement already deleted.
-// The rows lie oldest first, so each next one is still ahead of the
-// table's scan. The MATERIALIZED CTE is read once.
+// P2c spec §2.7, M7-M8-05), one that rescans here (pgtest.Rescanning). The
+// rows lie oldest first, as the batch takes them.
 func TestExpireLogsDeletesAtMostItsBatchWhateverThePlan(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool, err := postgres.NewPool(context.Background(), config.DatabaseConfig{URL: url, MaxConns: 4})
@@ -251,20 +248,7 @@ func TestExpireLogsDeletesAtMostItsBatchWhateverThePlan(t *testing.T) {
 	for n := range 7 {
 		insertLogs(t, s, logOf(n, h.ID, w.owner, bound.Add(-time.Duration(7-n)*time.Hour), 200, ""))
 	}
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, setting := range []string{"enable_hashagg", "enable_hashjoin", "enable_mergejoin", "enable_material", "enable_sort", "enable_indexscan",
-		"enable_bitmapscan"} {
-		cfg.ConnConfig.RuntimeParams[setting] = "off"
-	}
-	rescanning, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(rescanning.Close)
-	deleted, err := postgresadapter.New(rescanning).ExpireLogs(context.Background(), bound, 2)
+	deleted, err := postgresadapter.New(pgtest.Rescanning(t, pool)).ExpireLogs(context.Background(), bound, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,6 @@ import (
 
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectpg "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
@@ -33,9 +32,7 @@ func newWorkspaceRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) mo
 func newWorkspaceRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, events shared.EventPublisher) moduleRoute {
 	t.Helper()
 	c := composedOn(pool, moduleConfig)
-	projects := c.projectDeps()
-	projects.Tx, projects.Events = tx, events
-	d := c.workspaceDeps(project.New(projects))
+	d := c.workspaceDeps()
 	d.Tx, d.Events, d.CallerLock = tx, events, imageFixtureCaller{pool: pool}
 	return newRoute(t, workspace.New(d).Register)
 }

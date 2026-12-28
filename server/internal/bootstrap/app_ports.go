@@ -95,18 +95,17 @@ func compose(b base) (composition, error) {
 	return composition{b, p, c}, err
 }
 
-// provide is every module's Provide: its adapters over pool, on nothing but
-// the ports of the ones before it; the webhooks' go by deliveries.
+// provide is every module's Provide: its adapters over pool alone; the
+// webhooks' subscribers go by deliveries too, how the instance is set to
+// deliver.
 func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
-	protected := protectedAssetReferences()
-	projects := project.Provide(pool, protected)
 	return ports{
 		identity.Provide(pool),
 		asset.Provide(pool),
-		workspace.Provide(pool, protected),
-		projects,
-		issue.Provide(pool, protected),
-		planning.Provide(pool, newPlanningProjects(projects)),
+		workspace.Provide(pool),
+		project.Provide(pool),
+		issue.Provide(pool),
+		planning.Provide(pool),
 		notification.Provide(pool),
 		navigation.Provide(pool),
 		webhook.Provide(pool, deliveries),

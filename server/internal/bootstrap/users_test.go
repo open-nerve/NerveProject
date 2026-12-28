@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -33,7 +34,7 @@ type accountState struct {
 	active                  bool
 }
 
-func stateOf(t *testing.T, pool *pgxpool.Pool, id string) accountState {
+func stateOf(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) accountState {
 	t.Helper()
 	var s accountState
 	err := pool.QueryRow(context.Background(), `SELECT u.email, u.is_active,
@@ -60,20 +61,16 @@ func TestUsersCommands(t *testing.T) {
 	if err != nil || out != "created user carol@corp.com\n" || !strings.Contains(logs, `msg="account created"`) {
 		t.Fatalf("create = %q, %v, logs %s", out, err, logs)
 	}
-	var carol string
+	var carol uuid.UUID
 	if err := pool.QueryRow(context.Background(), "SELECT id FROM users WHERE email = 'carol@corp.com'").Scan(&carol); err != nil {
 		t.Fatal(err)
 	}
-	for _, sql := range []string{
-		`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (uuidv7(), $1, sha256(uuidv7()::text::bytea), now() + interval '1 hour'),
-			(uuidv7(), $1, sha256(uuidv7()::text::bytea), now() + interval '1 hour')`,
-		`INSERT INTO api_tokens (id, user_id, token_hash, label) VALUES (uuidv7(), $1, sha256(uuidv7()::text::bytea), 'c'),
-			(uuidv7(), $1, sha256(uuidv7()::text::bytea), 'd'), (uuidv7(), $1, sha256(uuidv7()::text::bytea), 'e')`,
-	} {
-		for _, id := range []string{carol, bob} {
-			if _, err := pool.Exec(context.Background(), sql, id); err != nil {
-				t.Fatal(err)
-			}
+	for _, id := range []uuid.UUID{carol, bob} {
+		for range 2 {
+			insertSession(t, pool, uuid.NewV7(), id, time.Now().Add(time.Hour))
+		}
+		for _, label := range []string{"c", "d", "e"} {
+			insertAPIToken(t, pool, id, label)
 		}
 	}
 	// Each step after the reset signs carol in once more first: a live
@@ -100,10 +97,7 @@ func TestUsersCommands(t *testing.T) {
 	}
 	for i, step := range steps {
 		if i > 0 {
-			if _, err := pool.Exec(context.Background(), `INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
-				VALUES (uuidv7(), $1, sha256(uuidv7()::text::bytea), now() + interval '1 hour')`, carol); err != nil {
-				t.Fatal(err)
-			}
+			insertSession(t, pool, uuid.NewV7(), carol, time.Now().Add(time.Hour))
 		}
 		out, _, err := runUsers(t, url, step.cmd)
 		if got := stateOf(t, pool, carol); err != nil || out != step.out || got != step.want {
@@ -123,19 +117,19 @@ func TestUsersCommands(t *testing.T) {
 	legacy := uuid.NewV7()
 	insertUser(t, pool, legacy, "ab", columns{"email": "ab@bücher.de"})
 	out, _, err = runUsers(t, url, SetEmail("ab@bücher.de", "ab@xn--bcher-kva.de"))
-	if got := stateOf(t, pool, legacy.String()); err != nil || out != "email changed from ab@bücher.de to ab@xn--bcher-kva.de: revoked 0 sessions\n" ||
+	if got := stateOf(t, pool, legacy); err != nil || out != "email changed from ab@bücher.de to ab@xn--bcher-kva.de: revoked 0 sessions\n" ||
 		got.email != "ab@xn--bcher-kva.de" {
 		t.Errorf("set-email from a Unicode domain = %q, %v leaving %+v; want it moved to the xn-- form", out, err, got)
 	}
 }
 
 // createdAccount creates email through the command and returns its id.
-func createdAccount(t *testing.T, url string, pool *pgxpool.Pool, email string) string {
+func createdAccount(t *testing.T, url string, pool *pgxpool.Pool, email string) uuid.UUID {
 	t.Helper()
 	if _, _, err := runUsers(t, url, CreateUser(email, "Tr0ub4dor&3")); err != nil {
 		t.Fatal(err)
 	}
-	var id string
+	var id uuid.UUID
 	if err := pool.QueryRow(context.Background(), "SELECT id FROM users WHERE email = $1", email).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -149,11 +143,11 @@ func TestActivateCountsTheUsableTokens(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	id := createdAccount(t, url, pool, "dave@corp.com")
-	if _, err := pool.Exec(context.Background(), `INSERT INTO api_tokens (id, user_id, token_hash, label, expires_at, deleted_at) VALUES
-		(uuidv7(), $1, sha256('a'), 'a', NULL, NULL), (uuidv7(), $1, sha256('b'), 'b', now() + interval '1 day', NULL),
-		(uuidv7(), $1, sha256('c'), 'c', now() - interval '1 day', NULL), (uuidv7(), $1, sha256('d'), 'd', NULL, now())`, id); err != nil {
-		t.Fatal(err)
-	}
+	now := time.Now()
+	insertAPIToken(t, pool, id, "a")
+	insertAPIToken(t, pool, id, "b", columns{"expires_at": now.AddDate(0, 0, 1)})
+	insertAPIToken(t, pool, id, "c", columns{"expires_at": now.AddDate(0, 0, -1)})
+	insertAPIToken(t, pool, id, "d", columns{"deleted_at": now})
 	if _, _, err := runUsers(t, url, DeactivateUser("dave@corp.com")); err != nil {
 		t.Fatal(err)
 	}

@@ -6,13 +6,14 @@
 SELECT EXISTS (SELECT 1 FROM issues WHERE project_id = sqlc.arg(project_id) AND deleted_at IS NULL) AS remain;
 
 -- name: SubscriberIDs :many
--- The accounts of the work item's undeleted subscribers' rows, in id order (M7 P1b spec 2.4, 2.6): those the fan-out of
--- an event of it notifies, the ones the write itself subscribed too. Each once: the partial unique key on (issue_id,
+-- The accounts of the work item's undeleted subscribers' rows made at the moment `at` or before it, in id order (M7 P1b
+-- spec 2.4, 2.6): those the fan-out of an event of that moment notifies. The ones the write itself subscribed are among
+-- them, their rows of its moment; one who subscribed after it, while the fan-out waited, is not. Each once: the partial unique key on (issue_id,
 -- subscriber_id) holds one undeleted row of an account, and serves the read in this order. A plain read of what is
 -- committed, in the fan-out's transaction after its FOR SHARE of the work item's row (ShareIssue): no lock of its own.
 SELECT subscriber_id
 FROM issue_subscribers
-WHERE issue_id = sqlc.arg(issue_id) AND deleted_at IS NULL
+WHERE issue_id = sqlc.arg(issue_id) AND deleted_at IS NULL AND created_at <= sqlc.arg(at)::timestamptz
 ORDER BY subscriber_id;
 
 -- name: NotificationIssue :one

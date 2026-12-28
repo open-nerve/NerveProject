@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 )
 
@@ -23,11 +25,11 @@ func (s *Store) ProjectIssuesRemain(ctx context.Context, projectID uuid.UUID) (b
 }
 
 // SubscriberIDs reads, without a lock, the accounts of the work item
-// issueID's undeleted subscribers' rows, each once, in id order, none for
-// none (notification_issues.sql), in the transaction ctx carries or on the
-// pool.
-func (s *Store) SubscriberIDs(ctx context.Context, issueID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).SubscriberIDs(ctx, issueID)
+// issueID's undeleted subscribers' rows of at or before it, each once, in id
+// order, none for none (notification_issues.sql), in the transaction ctx
+// carries or on the pool.
+func (s *Store) SubscriberIDs(ctx context.Context, issueID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	ids, err := s.queries(ctx).SubscriberIDs(ctx, gen.SubscriberIDsParams{IssueID: issueID, At: at})
 	if err != nil {
 		return nil, fmt.Errorf("read the subscribers of work item %s: %w", issueID, err)
 	}

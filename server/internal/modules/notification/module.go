@@ -69,7 +69,8 @@ type (
 
 // Deps are what the module needs.
 type Deps struct {
-	Pool *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Issues is the issue module's NotificationIssues, converted
 	// (bootstrap/notification_ports.go).
 	Issues Issues
@@ -121,7 +122,7 @@ type Module struct {
 
 // New builds the module from d.
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	inbox := app.InboxDeps{Workspaces: d.Workspaces, Authorizer: d.Authorizer, Readable: d.Readable, Clock: d.Clock}
 	return &Module{
 		uc: httpadapter.UseCases{

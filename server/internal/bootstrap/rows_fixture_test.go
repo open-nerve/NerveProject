@@ -103,6 +103,89 @@ func insertIssue(t testing.TB, db rowWriter, id uuid.UUID, p issuePlace, sequenc
 	insertRow(t, db, "issues", columns{"id": id, "workspace_id": p.workspace, "project_id": p.project, "state_id": p.state, "sequence_id": sequence, "name": name}, more)
 }
 
+// itemPlace is a work item where it is, for the rows under it.
+type itemPlace struct{ workspace, project, issue uuid.UUID }
+
+// placeOf is where the work item issue is.
+func placeOf(t testing.TB, pool *pgxpool.Pool, issue uuid.UUID) itemPlace {
+	t.Helper()
+	p := itemPlace{issue: issue}
+	if err := pool.QueryRow(pgtest.Soon(t), "SELECT workspace_id, project_id FROM issues WHERE id = $1", issue).Scan(&p.workspace, &p.project); err != nil {
+		t.Fatalf("where the work item %s is: %v", issue, err)
+	}
+	return p
+}
+
+// under is a row of a table under p's work item.
+func (p itemPlace) under() columns {
+	return columns{"id": uuid.NewV7(), "workspace_id": p.workspace, "project_id": p.project, "issue_id": p.issue}
+}
+
+// insertIssueAssignee assigns p's work item to user.
+func insertIssueAssignee(t testing.TB, db rowWriter, p itemPlace, user uuid.UUID, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_assignees", p.under(), append([]columns{{"assignee_id": user}}, more...))
+}
+
+// insertIssueSubscriber subscribes user to p's work item.
+func insertIssueSubscriber(t testing.TB, db rowWriter, p itemPlace, user uuid.UUID, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_subscribers", p.under(), append([]columns{{"subscriber_id": user}}, more...))
+}
+
+// insertIssueLabel puts label on p's work item.
+func insertIssueLabel(t testing.TB, db rowWriter, p itemPlace, label uuid.UUID, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_labels", p.under(), append([]columns{{"label_id": label}}, more...))
+}
+
+// insertIssueLink writes a link of p's work item to url: written so, it
+// starts no crawl.
+func insertIssueLink(t testing.TB, db rowWriter, p itemPlace, url string, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_links", p.under(), append([]columns{{"url": url}}, more...))
+}
+
+// insertIssueRelation relates p's work item to related, as the stored type
+// kind (M4 design 3.10).
+func insertIssueRelation(t testing.TB, db rowWriter, p itemPlace, related uuid.UUID, kind string, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_relations", p.under(), append([]columns{{"related_issue_id": related, "relation_type": kind}}, more...))
+}
+
+// insertIssueComment writes an empty comment of actor's on p's work item.
+func insertIssueComment(t testing.TB, db rowWriter, id uuid.UUID, p itemPlace, actor uuid.UUID, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "issue_comments", p.under(), append([]columns{{"id": id, "actor_id": actor}}, more...))
+}
+
+// insertLabel writes a label of project.
+func insertLabel(t testing.TB, db rowWriter, id, workspace, project uuid.UUID, name string, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "labels", columns{"id": id, "workspace_id": workspace, "project_id": project, "name": name}, more)
+}
+
+// insertCycle writes a cycle of project without dates, a draft.
+func insertCycle(t testing.TB, db rowWriter, id, workspace, project uuid.UUID, name string, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "cycles", columns{"id": id, "workspace_id": workspace, "project_id": project, "name": name}, more)
+}
+
+// insertModule writes a module of project.
+func insertModule(t testing.TB, db rowWriter, id, workspace, project uuid.UUID, name string, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "modules", columns{"id": id, "workspace_id": workspace, "project_id": project, "name": name}, more)
+}
+
+// insertAPIToken writes a personal access token of user, which no request can
+// give: its secret is not known.
+func insertAPIToken(t testing.TB, db rowWriter, user uuid.UUID, label string, more ...columns) {
+	t.Helper()
+	id := uuid.NewV7()
+	hash := sha256.Sum256(id[:])
+	insertRow(t, db, "api_tokens", columns{"id": id, "user_id": user, "token_hash": hash[:], "label": label}, more)
+}
+
 // insertWebhook writes a webhook of workspace, made and last changed by owner,
 // whose secret is as long as a sealed one and opens with no key.
 func insertWebhook(t testing.TB, db rowWriter, id, workspace, owner uuid.UUID, url string, more ...columns) {

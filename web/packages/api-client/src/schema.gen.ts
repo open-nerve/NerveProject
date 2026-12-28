@@ -3052,7 +3052,7 @@ export interface paths {
         };
         /**
          * List a webhook's delivery log
-         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row, but for a delivery that nerve gave up (error_kind internal) after it had found that the owner reads what the event is about; one given up before that shows in the instance's log alone. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;
@@ -7501,11 +7501,11 @@ export interface components {
             "X-Nerve-Signature": string;
         };
         /**
-         * @description Why a request has no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed.
+         * @description Why there is no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed; internal, steps of nerve's own failed again and again, not the receiver, and nerve gave the delivery up: it is not tried again. The instance's log has why, an ERROR line with the delivery's id.
          * @enum {string}
          */
-        WebhookDeliveryError: "timeout" | "unreachable" | "blocked";
-        /** @description A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller. */
+        WebhookDeliveryError: "timeout" | "unreachable" | "blocked" | "internal";
+        /** @description A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Or a delivery nerve gave up before it could send or record it, steps of its own failing (error_kind internal): it is not tried again. Its webhook is the one listed, and its owner the caller. */
         WebhookDelivery: {
             /** Format: uuid */
             id: string;
@@ -7521,12 +7521,13 @@ export interface components {
             event_id: string;
             /** @description The event's type (X-Nerve-Event); webhook.ping for a test delivery. */
             event_type: string;
-            /** @description Which attempt of the delivery it was, from 1. */
+            /** @description Which attempt of the delivery it was, from 1; of a delivery given up, the one nerve could not make or record. */
             attempt: number;
-            /** @description The URL the request was sent to, the webhook's then. */
+            /** @description The URL the request was sent to, or was for, the webhook's then. */
             request_url: string;
-            request_headers: components["schemas"]["WebhookDeliveryHeaders"];
-            /** @description The body sent, its first 64 KiB. */
+            /** @description The headers sent; null when the delivery was given up. */
+            request_headers: components["schemas"]["WebhookDeliveryHeaders"] | null;
+            /** @description The body sent, its first 64 KiB; empty when the delivery was given up. */
             request_body: string;
             /** @description Whether the body sent was longer than request_body. */
             request_truncated: boolean;
@@ -7534,13 +7535,15 @@ export interface components {
             response_status: number | null;
             /** @description Why no status came; null when one did. */
             error_kind: components["schemas"]["WebhookDeliveryError"] | null;
+            /** @description How many times nerve tried before it gave the delivery up, for good; null on a request's row (error_kind other than internal). */
+            given_up_after: number | null;
             /** @description The first 4 KiB of the body the receiver answered, as text, NUL and bytes that are no UTF-8 replaced; null when no status came. */
             response_body: string | null;
-            /** @description How long the request took, in milliseconds. */
+            /** @description How long the request took, in milliseconds; 0 when the delivery was given up. */
             duration_ms: number;
             /**
              * Format: date-time
-             * @description When the request was sent, by the instance's business clock.
+             * @description When the request was logged or the delivery given up, by the instance's business clock.
              */
             created_at: string;
         };

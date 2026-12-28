@@ -60,6 +60,8 @@ const statusClientClosedRequest = 499
 // ProblemError becomes its own problem, anything else a logged 500.
 type APIErrors struct {
 	logger *slog.Logger
+	// answer is APIConfig.Answer, nil where nothing gives an error one.
+	answer func(err error) error
 }
 
 // NewAPIErrors returns APIErrors that log internal errors to logger.
@@ -142,7 +144,8 @@ func (e APIErrors) BodyError(w http.ResponseWriter, r *http.Request, err error) 
 	})
 }
 
-// Write answers err, returned by a handler or a per-route middleware:
+// Write answers err, returned by a handler or a per-route middleware, or what
+// APIConfig.Answer makes of it:
 //
 //   - a ProblemError: its status, code, detail, fields and Retry-After; a
 //     401 also carries WWW-Authenticate: Bearer (RFC 9110 15.5.2), unless a
@@ -159,6 +162,9 @@ func (e APIErrors) BodyError(w http.ResponseWriter, r *http.Request, err error) 
 // aborted instead and the error logged at warn level, as the recover
 // middleware does.
 func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
+	if e.answer != nil {
+		err = e.answer(err)
+	}
 	attrs := []slog.Attr{
 		slog.String("request_id", RequestID(r.Context())),
 		slog.String("method", r.Method),

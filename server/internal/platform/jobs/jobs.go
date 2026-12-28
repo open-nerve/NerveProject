@@ -32,6 +32,9 @@ type Config struct {
 	// due jobs when no insert's notice comes: River's FetchPollInterval of
 	// that queue. A queue not named keeps River's, 1 s.
 	PollIntervals map[string]time.Duration
+	// Check, if any, must pass before River starts: a database it refuses has
+	// no job worked in it. Each attempt to start asks it again.
+	Check func(ctx context.Context) error
 }
 
 const (
@@ -59,6 +62,7 @@ type client interface {
 // Runner is the server's River client.
 type Runner struct {
 	client          client
+	check           func(ctx context.Context) error
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
 	firstRetry      time.Duration
@@ -122,13 +126,24 @@ func queueConfigs(cfg Config) (map[string]river.QueueConfig, error) {
 }
 
 func newRunner(c client, cfg Config) *Runner {
-	return &Runner{client: c, logger: cfg.Logger, shutdownTimeout: cfg.ShutdownTimeout, firstRetry: firstRetry, lastRetry: lastRetry}
+	return &Runner{client: c, check: cfg.Check, logger: cfg.Logger, shutdownTimeout: cfg.ShutdownTimeout, firstRetry: firstRetry, lastRetry: lastRetry}
+}
+
+// startClient starts River on a database that has passed the check.
+func (r *Runner) startClient(ctx context.Context) error {
+	if r.check != nil {
+		if err := r.check(ctx); err != nil {
+			return err
+		}
+	}
+	return r.client.Start(ctx)
 }
 
 // Start starts the client in the background and returns at once. River's
-// Start fails while the database cannot be reached; the runner then tries
-// again, waiting from firstRetry up to lastRetry between attempts, so that
-// nerve serves meanwhile and /readyz reports the database, as without jobs.
+// Start fails while the database cannot be reached, as Config.Check does; the
+// runner then tries again, waiting from firstRetry up to lastRetry between
+// attempts, so that nerve serves meanwhile and /readyz reports the database,
+// as without jobs.
 // Call Start once, and Stop after it.
 func (r *Runner) Start(ctx context.Context) {
 	base := context.WithoutCancel(ctx)
@@ -149,7 +164,7 @@ func (r *Runner) Start(ctx context.Context) {
 			// cannot avoid that window.
 			attempt, cancelAttempt := context.WithCancel(base)
 			unwatch := context.AfterFunc(ctx, cancelAttempt)
-			err := r.client.Start(attempt)
+			err := r.startClient(attempt)
 			unwatch()
 			if err == nil {
 				r.started = true

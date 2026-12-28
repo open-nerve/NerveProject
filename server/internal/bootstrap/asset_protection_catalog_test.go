@@ -54,7 +54,7 @@ func protectionKeys(t testing.TB, pool *pgxpool.Pool) []protectionKey {
 
 func protectedPurgeSteps(pool *pgxpool.Pool) []string {
 	refs := protectedAssetReferences()
-	return slices.Concat(issue.Provide(pool, refs).Purger.ProtectedTables(), project.Provide(pool, refs).Purger.ProtectedTables(), workspace.Provide(pool, refs).Purger.ProtectedTables())
+	return slices.Concat(issue.Provide(pool).Purger.Keeping(refs).ProtectedTables(), project.Provide(pool).Purger.Keeping(refs).ProtectedTables(), workspace.Provide(pool).Purger.Keeping(refs).ProtectedTables())
 }
 
 // The entire FK graph is read independently of both the declarations and the

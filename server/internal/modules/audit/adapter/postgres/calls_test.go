@@ -59,8 +59,8 @@ func (s *statements) count() int {
 }
 
 // open is a store over a pool of the database url that records its
-// statements, each planner setting of off turned off.
-func open(t *testing.T, url string, off ...string) (*postgresadapter.Store, *pgxpool.Pool, *statements) {
+// statements.
+func open(t *testing.T, url string) (*postgresadapter.Store, *pgxpool.Pool, *statements) {
 	t.Helper()
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
@@ -68,9 +68,6 @@ func open(t *testing.T, url string, off ...string) (*postgresadapter.Store, *pgx
 	}
 	sent := &statements{}
 	cfg.ConnConfig.Tracer = sent
-	for _, setting := range off {
-		cfg.ConnConfig.RuntimeParams[setting] = "off"
-	}
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -346,15 +343,10 @@ func TestExpireLogsDeletesABatchOfTheCallsBeforeTheBound(t *testing.T) {
 }
 
 // A batch deletes at most its size whatever plan the planner picks (M8
-// P3a spec §2.4, M7-M8-05): here one kept from hashing, merging,
-// materializing, sorting and index scans on every connection, which would
-// run a locking subquery joined to the table again for each of its rows,
-// each run locking the next rows past those the statement already
-// deleted. The rows lie oldest first, so each next one is still ahead of
-// the table's scan. The MATERIALIZED CTE is read once.
+// P3a spec §2.4, M7-M8-05), one that rescans here (pgtest.Rescanning). The
+// rows lie oldest first, as the batch takes them.
 func TestExpireLogsDeletesAtMostItsBatchWhateverThePlan(t *testing.T) {
-	url := pgtest.NewDatabase(t)
-	s, pool, _ := open(t, url)
+	s, pool, _ := open(t, pgtest.NewDatabase(t))
 	bound := now.Add(-720 * time.Hour)
 	var calls []domain.Call
 	for n := range 7 {
@@ -363,9 +355,7 @@ func TestExpireLogsDeletesAtMostItsBatchWhateverThePlan(t *testing.T) {
 	if err := s.InsertCalls(context.Background(), calls); err != nil {
 		t.Fatal(err)
 	}
-	rescanning, _, _ := open(t, url, "enable_hashagg", "enable_hashjoin", "enable_mergejoin", "enable_material", "enable_sort",
-		"enable_indexscan", "enable_bitmapscan")
-	deleted, err := rescanning.ExpireLogs(context.Background(), bound, 2)
+	deleted, err := postgresadapter.New(pgtest.Rescanning(t, pool)).ExpireLogs(context.Background(), bound, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

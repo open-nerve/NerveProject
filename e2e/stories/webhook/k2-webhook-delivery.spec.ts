@@ -157,7 +157,7 @@ test("K4, K7 (API): the contract's test vector verifies, and a changed body or t
     response_status: 200,
     error_kind: null,
   });
-  expect(row?.request_headers["X-Nerve-Signature"]).toBe(headerOf(ping, "x-nerve-signature"));
+  expect(row?.request_headers?.["X-Nerve-Signature"]).toBe(headerOf(ping, "x-nerve-signature"));
   expect(await deliveryLogsOf(db, hook.id)).toEqual([{ owner_id: admin.id, response_status: 200 }]);
   // Another admin of the workspace reads none of it: each row is its owner's alone (M8 design 3.7; M8 P6 spec §2.10).
   const other = await newAccount(api, testInfo, "other");

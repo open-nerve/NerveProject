@@ -296,3 +296,42 @@ func TestDeletionsLockInIDOrder(t *testing.T) {
 		})
 	}
 }
+
+// Each batch deletes at most its limit whatever plan the planner picks, one that rescans here (pgtest.Rescanning,
+// M7-M8-05). The rows of each lie in id order, as the batch takes them.
+func TestABatchTakesAtMostItsLimitWhateverThePlan(t *testing.T) {
+	_, pool := newStore(t)
+	w := newViews(t, pool)
+	s := postgresadapter.New(pgtest.Rescanning(t, pool))
+	project, workspace := s.ProjectDeletion(), s.WorkspaceDeletion()
+	for i, tt := range []struct {
+		name   string
+		step   rowdeletion.Step
+		parent uuid.UUID
+		insert func(id uuid.UUID)
+	}{
+		{"a project's views", project[0], w.project, func(id uuid.UUID) { viewRow(t, pool, w.world, id, true, nil) }},
+		{"a workspace's views", workspace[0], w.workspace, func(id uuid.UUID) { viewRow(t, pool, w.world, id, false, nil) }},
+		{"a project's favorites", project[1], w.project, func(id uuid.UUID) {
+			liveFavorite(t, pool, "module", id, w.workspace, &w.project, w.owner, nil)
+		}},
+		{"a workspace's folders", workspace[1], w.workspace, func(id uuid.UUID) {
+			liveFavorite(t, pool, "folder", id, w.workspace, nil, w.owner, nil)
+		}},
+		{"a workspace's other favorites", workspace[2], w.workspace, func(id uuid.UUID) {
+			liveFavorite(t, pool, "view", id, w.workspace, nil, w.owner, nil)
+		}},
+		{"a project's recent visits", project[2], w.project, func(id uuid.UUID) {
+			liveVisit(t, pool, "issue", id, w.workspace, w.project, w.owner)
+		}},
+	} {
+		first := 10 * (i + 1)
+		for n := range 5 {
+			tt.insert(numberedID(first + n))
+		}
+		got, err := tt.step.Delete(context.Background(), rowdeletion.Batch{Parent: tt.parent, After: numberedID(first - 1), By: w.other, At: now, Limit: 2})
+		if err != nil || got != rowdeletion.Took(numberedID(first), numberedID(first+1)) {
+			t.Errorf("%s: a batch of 2 under a rescanning plan = %+v, %v; want the first two", tt.name, got, err)
+		}
+	}
+}

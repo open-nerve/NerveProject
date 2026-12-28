@@ -28,7 +28,9 @@ const (
 // alone; and, for RenderGone alone, the project of the deleted resource
 // and, for a comment, its work item, which its data names (M8 design 3.2).
 // The issue, planning and project modules answer it; bootstrap dispatches
-// to them by the resource's kind and converts nothing.
+// to them by the resource's kind and converts nothing. With an error it is
+// no answer, and Seen alone tells what had been judged by then: RenderVisible
+// when he reads the resource, whose rendering then failed; else RenderHidden.
 type Rendering struct {
 	Seen      RenderSeen
 	JSON      []byte

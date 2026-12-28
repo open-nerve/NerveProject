@@ -36,16 +36,20 @@ func TestSearchReadSnapshot(t *testing.T) {
 		w.newWorkItemBy(t, "walt", w.web, fmt.Sprintf(`{"name":"Child","parent_id":%q}`, target))
 		w.newWorkItemBy(t, "bob", w.web, fmt.Sprintf(`{"name":"Child","parent_id":%q}`, target))
 		outside := w.newWorkItemIn(t, other, `{"name":"Pick"}`)
-		listSeedSQL(t, w, `INSERT INTO issue_links(id,workspace_id,project_id,issue_id,url,created_by_id) VALUES($1,$2,$3,$4,'https://example.com/old',$5)`, uuid.NewV7(), w.acme, w.web, target, w.ids["bob"])
+		insertIssueLink(t, w.pool, itemPlace{w.acme, w.web, target}, "https://example.com/old", columns{"created_by_id": w.ids["bob"]})
 		listSeedSQL(t, w, "UPDATE project_members SET role=5 WHERE project_id=$1 AND member_id=$2", w.web, w.ids["walt"])
 		p := newListProbe(w, "visible")
 		raw := map[string][]string{"q": {"Pick"}, "for": {"relation"}, "issue_id": {source.String()}}
 		old := interleaveSearch(t, w, p, raw, []listSnapshotWrite{
-			{"INSERT INTO issue_links(id,workspace_id,project_id,issue_id,url,created_by_id) VALUES($1,$2,$3,$4,'https://example.com/new',$5)", []any{uuid.NewV7(), w.acme, w.web, target, w.ids["bob"]}},
-			{"UPDATE project_members SET role=15 WHERE project_id=$1 AND member_id=$2", []any{w.web, w.ids["walt"]}},
-			{"UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", []any{other, w.ids["walt"]}},
-			{"UPDATE issues SET parent_id=$2,name='Pick changed' WHERE id=$1", []any{target, source}},
-			{"INSERT INTO issues(id,workspace_id,project_id,state_id,sequence_id,name,parent_id,created_by_id) VALUES($1,$2,$3,$4,9000,'Child',$5,$6)", []any{uuid.NewV7(), w.acme, w.web, w.todo, target, w.ids["bob"]}},
+			func(t testing.TB, db rowWriter) {
+				insertIssueLink(t, db, itemPlace{w.acme, w.web, target}, "https://example.com/new", columns{"created_by_id": w.ids["bob"]})
+			},
+			changing("UPDATE project_members SET role=15 WHERE project_id=$1 AND member_id=$2", w.web, w.ids["walt"]),
+			changing("UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", other, w.ids["walt"]),
+			changing("UPDATE issues SET parent_id=$2,name='Pick changed' WHERE id=$1", target, source),
+			func(t testing.TB, db rowWriter) {
+				insertIssue(t, db, uuid.NewV7(), issuePlace{w.acme, w.web, w.todo}, 9000, "Child", columns{"parent_id": target, "created_by_id": w.ids["bob"]})
+			},
 		})
 		checkSearchIDs(t, old, outside, target)
 		if old[1].ParentID != nil || old[1].SubIssuesCount != 1 || old[1].Name != "Pick" || old[1].LinkCount != 1 {
@@ -68,7 +72,9 @@ func TestSearchReadSnapshot(t *testing.T) {
 		target := w.newWorkItemIn(t, w.web, `{"name":"Pick"}`)
 		raw := map[string][]string{"q": {"Pick"}, "for": {"relation"}, "issue_id": {source.String()}}
 		p := newListProbe(w, "visible")
-		old := interleaveSearch(t, w, p, raw, []listSnapshotWrite{{"INSERT INTO issue_relations(id,workspace_id,project_id,issue_id,related_issue_id,relation_type) VALUES($1,$2,$3,$4,$5,'blocked_by')", []any{uuid.NewV7(), w.acme, w.web, target, source}}})
+		old := interleaveSearch(t, w, p, raw, []listSnapshotWrite{func(t testing.TB, db rowWriter) {
+			insertIssueRelation(t, db, itemPlace{w.acme, w.web, target}, source, "blocked_by")
+		}})
 		checkSearchIDs(t, old, target)
 		checkSearchIDs(t, searchExecute(t, w, "walt", raw))
 	})

@@ -128,17 +128,12 @@ func counted(target countTarget) func(t *testing.T, c caller, s seeded, url stri
 				more["deleted_at"] = time.Now()
 			}
 			insertIssue(t, pool, id, issuePlace{workspace, project, s.state(key, item.state)}, 100+n, item.name, more)
-			var assignees, labels []uuid.UUID
 			for _, a := range item.assignees {
-				assignees = append(assignees, s.account(a))
+				insertIssueAssignee(t, pool, itemPlace{workspace, project, id}, s.account(a))
 			}
 			for _, l := range item.labels {
-				labels = append(labels, s.label(key, l))
+				insertIssueLabel(t, pool, itemPlace{workspace, project, id}, s.label(key, l))
 			}
-			exec(`INSERT INTO issue_assignees (id, workspace_id, project_id, issue_id, assignee_id)
-				SELECT gen_random_uuid(), $2, $3, $1, a FROM unnest($4::uuid[]) a`, id, workspace, project, assignees)
-			exec(`INSERT INTO issue_labels (id, workspace_id, project_id, issue_id, label_id)
-				SELECT gen_random_uuid(), $2, $3, $1, l FROM unnest($4::uuid[]) l`, id, workspace, project, labels)
 			exec(`INSERT INTO `+target.memberships+` (id, workspace_id, project_id, `+target.column+`, issue_id, deleted_at)
 				VALUES (gen_random_uuid(), $1, $2, $3, $4, CASE WHEN $5::boolean THEN now() END)`, workspace, project, into, id, item.left)
 		}

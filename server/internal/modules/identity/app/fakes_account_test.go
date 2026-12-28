@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // userUpdate is one UpdateUser call.
@@ -61,7 +62,10 @@ func (f *fakeAccount) GetProfile(_ context.Context, userID uuid.UUID) (domain.Pr
 	return f.profile, nil
 }
 
-func (f *fakeAccount) UpdateProfile(_ context.Context, userID uuid.UUID, p domain.ProfilePatch, now time.Time) (domain.Profile, error) {
+func (f *fakeAccount) UpdateProfile(ctx context.Context, userID uuid.UUID, p domain.ProfilePatch, now time.Time) (domain.Profile, error) {
+	if !sharedtest.InTx(ctx) {
+		return domain.Profile{}, errAlone
+	}
 	f.profileUpdates = append(f.profileUpdates, profileUpdate{userID, p, now})
 	if err := f.find(userID); err != nil {
 		return domain.Profile{}, err

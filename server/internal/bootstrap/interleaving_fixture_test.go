@@ -85,7 +85,7 @@ func (r growthRace) authorizer() shared.Authorizer {
 // answers it with its answer, which another goroutine may call.
 func (r growthRace) growth(t *testing.T, add bool, g *gate) func() (*http.Request, *httptest.ResponseRecorder) {
 	t.Helper()
-	route := newProjectRoute(t, r.pool, r.authorizer(), gatedShares{workspace.Provide(r.pool, nil).WorkspaceMembers, g})
+	route := newProjectRoute(t, r.pool, r.authorizer(), gatedShares{workspace.Provide(r.pool).WorkspaceMembers, g})
 	web := "/api/v0/projects/" + r.web.String()
 	if add {
 		return func() (*http.Request, *httptest.ResponseRecorder) {
@@ -201,7 +201,7 @@ func authorizerOn(pool *pgxpool.Pool) shared.Authorizer {
 // cascadeOn is project's cascade as bootstrap wires it, on pool, over
 // issue's (M4 design 6.6).
 func cascadeOn(pool *pgxpool.Pool) project.Cascade {
-	return project.NewCascade(project.CascadeDeps{Pool: pool})
+	return project.NewCascade(project.Provide(pool))
 }
 
 // sameOutcome is whether err is want: nil for nil, else an error whose
@@ -386,7 +386,7 @@ func aWorkItem(t *testing.T, w issueWorld) {
 // project module's route.
 func aliceOnWeb(method string, path func(t *testing.T, w issueWorld) string, body string) racingWrite {
 	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
-		route := newProjectRouteOn(t, w.pool, tx, authorizerOn(w.pool), workspace.Provide(w.pool, nil).WorkspaceMembers)
+		route := newProjectRouteOn(t, w.pool, tx, authorizerOn(w.pool), workspace.Provide(w.pool).WorkspaceMembers)
 		return w.sending(e, route, "alice", method, path(t, w), body)
 	}
 }

@@ -35,8 +35,8 @@ func NewWebhookRender(d WebhookRenderDeps) *WebhookRender { return &WebhookRende
 
 // RenderedProject is a project as WebhookRender answers it: Seen; the
 // project as GetProject reads it for the reader, for shared.RenderVisible,
-// what is his in it for the mapping to leave out; nothing else otherwise: a
-// gone project's data is its id alone.
+// what is his in it for the mapping to leave out; nothing else otherwise, nor
+// with an error (shared.Rendering): a gone project's data is its id alone.
 type RenderedProject struct {
 	Seen    shared.RenderSeen
 	Project domain.Project
@@ -67,9 +67,9 @@ func (u *WebhookRender) Project(ctx context.Context, reader, id uuid.UUID) (Rend
 	p, found, err := u.d.Projects.GetProject(ctx, id, reader)
 	switch {
 	case err != nil:
-		return RenderedProject{}, err
+		return RenderedProject{Seen: shared.RenderVisible}, err
 	case !found:
-		return RenderedProject{}, fmt.Errorf("project %s read undeleted, then not there: not in one snapshot", id)
+		return RenderedProject{Seen: shared.RenderVisible}, fmt.Errorf("project %s read undeleted, then not there: not in one snapshot", id)
 	}
 	return RenderedProject{Seen: shared.RenderVisible, Project: p}, nil
 }

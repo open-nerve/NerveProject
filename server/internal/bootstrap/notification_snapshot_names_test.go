@@ -40,7 +40,7 @@ func TestTheSnapshotNamesItsOwnProjectAndState(t *testing.T) {
 		}
 	}
 
-	names := notificationProjects{projects: project.Provide(w.pool, nil).Projects, states: project.Provide(w.pool, nil).NotificationStates}
+	names := notificationProjects{projects: project.Provide(w.pool).Projects, states: project.Provide(w.pool).NotificationStates}
 	if s, found, err := names.State(t.Context(), docs, stateID(t, w.pool, docs, "Triage")); err != nil || !found ||
 		s != (notification.StateName{Name: "Triage", Group: "triage"}) {
 		t.Errorf("State(Docs' Triage) = %+v, %v, %v; want Triage, triage", s, found, err)

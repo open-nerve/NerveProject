@@ -3,7 +3,6 @@ package purge
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 	"uuid"
 
@@ -37,8 +36,8 @@ func Rows[P ~struct {
 // Reference is one foreign key constraint, by its names.
 type Reference struct{ Schema, Table, Constraint string }
 
-// Protected is the step of a table whose rows stay while a constraint of
-// references refers to them. candidates answers the page's IDs, in order;
+// Protected is the step of a table whose rows stay while one of the batch's
+// references refers to them (Purger.Keeping). candidates answers the page's IDs, in order;
 // remove deletes those of the given IDs that are still due, in one statement,
 // which must run on the pool: when a reference refuses it, it rolls back
 // whole, and the step tries the rows one by one, each committing on its own,
@@ -50,8 +49,7 @@ func Protected[C ~struct {
 }, D ~struct {
 	Cutoff *time.Time
 	Ids    []uuid.UUID
-}](table string, candidates func(context.Context, C) ([]uuid.UUID, error), remove func(context.Context, D) ([]uuid.UUID, error), references []Reference) Step {
-	references = slices.Clone(references)
+}](table string, candidates func(context.Context, C) ([]uuid.UUID, error), remove func(context.Context, D) ([]uuid.UUID, error)) Step {
 	return Step{Table: table, protected: true, Delete: func(ctx context.Context, b Batch) (Page, error) {
 		page := Page{After: b.After}
 		ids, err := candidates(ctx, C{Cutoff: &b.Cutoff, AfterID: b.After, BatchLimit: int32(b.Limit)})
@@ -72,7 +70,7 @@ func Protected[C ~struct {
 		if err == nil {
 			return Page{Scanned: len(ids), Deleted: len(deleted), After: last}, nil
 		}
-		if !refused(err, references) {
+		if !refused(err, b.References) {
 			return page, err
 		}
 		for _, id := range ids {
@@ -83,7 +81,7 @@ func Protected[C ~struct {
 			switch {
 			case err == nil:
 				page.Deleted += len(deleted)
-			case refused(err, references):
+			case refused(err, b.References):
 				page.Blocked++
 			default:
 				return page, err

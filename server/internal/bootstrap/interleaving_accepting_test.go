@@ -206,7 +206,7 @@ func TestAnAdmittedAdminsWriteAndHisDeactivation(t *testing.T) {
 			})
 		}},
 		{"(c) he joins Web", func(r s1Race, t *testing.T, ctx context.Context, g *gate) <-chan error {
-			route := newProjectRoute(t, r.pool, authorizerOn(r.pool), gatedShares{workspace.Provide(r.pool, nil).WorkspaceMembers, g})
+			route := newProjectRoute(t, r.pool, authorizerOn(r.pool), gatedShares{workspace.Provide(r.pool).WorkspaceMembers, g})
 			return run(func() error {
 				_, rec := route.send(http.MethodPost, "/api/v0/projects/"+r.web.String()+"/join", r.bob, "")
 				if rec.Code == http.StatusUnauthorized && problemCode(t, rec.Body.Bytes()) == "unauthorized" {

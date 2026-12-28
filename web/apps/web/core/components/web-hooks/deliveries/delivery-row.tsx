@@ -14,6 +14,7 @@ const FAILED: Record<WebhookDeliveryError, string> = {
   timeout: "workspace_settings.settings.webhooks.deliveries.failed.timeout",
   unreachable: "workspace_settings.settings.webhooks.deliveries.failed.unreachable",
   blocked: "workspace_settings.settings.webhooks.deliveries.failed.blocked",
+  internal: "workspace_settings.settings.webhooks.deliveries.failed.internal",
 };
 
 /** The five headers a request is sent with, in the order they are written (M8 design 3.4). */
@@ -42,14 +43,15 @@ type Props = {
  * A request sent to a webhook, as its log lists it (M8 P4 spec 2.6; M8 design 3.7): when, the event (a test delivery
  * by name), which attempt, how it ended (the status, or why none came) and how long it took. Its button opens it, by
  * the keyboard too, to the request as sent (its URL, five headers and body, said when cut to its first 64 KiB) and the
- * answer's body (its first 4 KiB), both as text.
+ * answer's body (its first 4 KiB), both as text. Of a delivery nerve gave up, after how many tries, for good, in
+ * place of the attempt; it opens to why, and by which id the server's log has the rest.
  */
 export function DeliveryRow(props: Props) {
   const { delivery } = props;
   const { t, language } = useTranslation();
   const [open, setOpen] = useState(false);
   const region = useId();
-  const at = delivery.created_at;
+  const { created_at: at, request_headers: headers } = delivery;
 
   return (
     <li className="border-b-[0.5px] border-subtle">
@@ -66,19 +68,34 @@ export function DeliveryRow(props: Props) {
             ? t("workspace_settings.settings.webhooks.deliveries.ping")
             : delivery.event_type}
         </span>
-        <span>{t("workspace_settings.settings.webhooks.deliveries.attempt", { attempt: delivery.attempt })}</span>
+        <span>
+          {delivery.given_up_after === null
+            ? t("workspace_settings.settings.webhooks.deliveries.attempt", { attempt: delivery.attempt })
+            : t("workspace_settings.settings.webhooks.deliveries.given_up", { tries: delivery.given_up_after })}
+        </span>
         <span>{delivery.error_kind === null ? String(delivery.response_status) : t(FAILED[delivery.error_kind])}</span>
-        <span>{t("workspace_settings.settings.webhooks.deliveries.duration", { ms: delivery.duration_ms })}</span>
+        <span>
+          {delivery.given_up_after === null &&
+            t("workspace_settings.settings.webhooks.deliveries.duration", { ms: delivery.duration_ms })}
+        </span>
       </button>
       <div id={region} hidden={!open} className="space-y-3 px-2 pb-3 text-13 text-secondary">
-        {open && (
+        {open && headers === null && (
+          <>
+            <p className="break-all">{delivery.request_url}</p>
+            <p className="break-all">
+              {t("workspace_settings.settings.webhooks.deliveries.given_up_why", { delivery: delivery.delivery_id })}
+            </p>
+          </>
+        )}
+        {open && headers !== null && (
           <>
             <p className="break-all">{delivery.request_url}</p>
             <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-11">
               {HEADERS.map((name) => (
                 <div key={name} className="contents">
                   <dt className="text-tertiary">{name}</dt>
-                  <dd className="break-all text-primary">{delivery.request_headers[name]}</dd>
+                  <dd className="break-all text-primary">{headers[name]}</dd>
                 </div>
               ))}
             </dl>

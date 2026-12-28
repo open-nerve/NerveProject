@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -135,11 +137,37 @@ func TestNestedWithinTxJoinsTheOuterTransaction(t *testing.T) {
 	}
 }
 
+// Outside a transaction DB runs each statement on the pool, committed at once,
+// and gives its connection, the only one here, back: once Exec is done, once
+// the rows are closed or read to their end, and once the row is scanned.
 func TestDBOutsideATransactionIsThePool(t *testing.T) {
 	pool := newNotes(t, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	db := postgres.DB(ctx, pool)
 
-	if got := postgres.DB(context.Background(), pool); got != postgres.Querier(pool) {
-		t.Errorf("DB() = %T, want the pool", got)
+	for id := range 2 {
+		if _, err := db.Exec(ctx, "INSERT INTO notes (id) VALUES ($1)", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := db.Query(ctx, "SELECT id FROM notes ORDER BY id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil || !slices.Equal(ids, []int{0, 1}) {
+		t.Errorf("Query read %v, %v; want both notes", ids, err)
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM notes WHERE id < $1", 1).Scan(&n); err != nil || n != 1 {
+		t.Errorf("QueryRow read %d, %v; want 1", n, err)
+	}
+	if err := db.QueryRow(ctx, "SELECT id FROM notes WHERE id = 7").Scan(&n); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("QueryRow of no row = %v, want ErrNoRows", err)
+	}
+	if held := pool.Stat().AcquiredConns(); held != 0 {
+		t.Errorf("%d connections held after the statements, want none", held)
 	}
 }
 

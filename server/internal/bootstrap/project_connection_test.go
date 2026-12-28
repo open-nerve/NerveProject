@@ -96,7 +96,7 @@ func TestTheWritesOnAProjectRunOnTheirTransactionsConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := poolOfOne(t, r.pool.Config().ConnString())
-	route := newProjectRoute(t, one, authorizerOn(one), workspace.Provide(one, nil).WorkspaceMembers)
+	route := newProjectRoute(t, one, authorizerOn(one), workspace.Provide(one).WorkspaceMembers)
 	contract := apitest.Load(t)
 	send := func(method, path string, caller uuid.UUID, body string, want int) string {
 		t.Helper()

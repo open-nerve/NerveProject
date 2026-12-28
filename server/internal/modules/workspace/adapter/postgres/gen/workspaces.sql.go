@@ -91,7 +91,7 @@ SELECT w.id, w.name, w.slug, w.organization_size, w.timezone, w.created_at, w.up
 FROM workspaces w
 JOIN workspace_members m ON m.workspace_id = w.id
 WHERE m.member_id = $1 AND m.is_active AND m.deleted_at IS NULL AND w.deleted_at IS NULL
-ORDER BY w.name, w.id
+ORDER BY w.name COLLATE "und-x-icu", w.id
 `
 
 type ListWorkspacesRow struct {
@@ -108,7 +108,9 @@ type ListWorkspacesRow struct {
 }
 
 // listWorkspaces (M3 design 3.12): the undeleted workspaces of which the user is an active member, by name,
-// then id, with his role and the number of active members.
+// then id, with his role and the number of active members. By name is as a reader looks a name up, any case and
+// the letters with marks beside those without, whatever locale the database was initialized with: the root order of
+// ICU, which every PostgreSQL built with ICU has, and which the browser's own ordering of names follows.
 func (q *Queries) ListWorkspaces(ctx context.Context, userID uuid.UUID) ([]ListWorkspacesRow, error) {
 	rows, err := q.db.Query(ctx, listWorkspaces, userID)
 	if err != nil {

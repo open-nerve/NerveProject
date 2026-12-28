@@ -77,8 +77,9 @@ func TestCreateIssueLink(t *testing.T) {
 			}
 			row := w.issues.activities[0]
 			activity := domain.Activity{Field: evptr("link"), Verb: domain.VerbCreated, NewValue: evptr(want.URL), NewIdentifier: &got.ID, Comment: "created a link"}
-			if row.ID == (uuid.UUID{}) || row.ID == got.ID || row.WorkspaceID != acme || row.ProjectID != web || row.IssueID != id || row.ActorID == nil || *row.ActorID != alice || !row.At.Equal(clockNow) || !reflect.DeepEqual(row.Activity, activity) {
-				t.Fatalf("activity=%+v", row)
+			if want := (app.ActivityRow{ID: row.ID, WorkspaceID: acme, ProjectID: web, IssueID: id, Activity: activity, ActorID: &alice, At: clockNow}); row.ID == (uuid.UUID{}) ||
+				row.ID == got.ID || !reflect.DeepEqual(row, want) {
+				t.Fatalf("activity=%+v; want %+v, its id its own", row, want)
 			}
 			wantCollaborationEvent(t, p, "issue.link_created", "issue_link", got.ID, []shared.Change{{Field: "url", New: evptr(want.URL)}, {Field: "title", New: title}, {Field: "issue", NewID: &id}})
 			calls := append(locked(id), line("LinkURLExists", id, uuid.UUID{}, want.URL), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertLink", id), line("InsertActivities", 1))

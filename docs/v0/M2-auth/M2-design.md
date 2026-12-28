@@ -340,7 +340,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
     - 事务里的语句带请求的 `context`，期限到了就取消。`COMMIT` 和 `ROLLBACK` 都在 `context.WithoutCancel(ctx)` 下执行，另有自己的短期限 `database.commit_timeout`（默认 2 秒）。
     - 这样请求期限约束的是语句：语句都已做完的事务，不会因为请求期限在提交时被取消，`TxManager` 的事务不会因此"已提交却答 500"。回滚也不被取消，失败的事务不会把连接留在不确定的状态。`ROLLBACK` 本身失败（例如连接断了）是基础设施的故障：`WithinTx` 返回的错误包住这次失败，只保留领域错误的文字、不保留它的身份，所以接口答 500 并记 ERROR 日志，而不是用领域错误的答复把故障盖住。连接已经关了是另一种情形（2026-12-25 起）：没有东西要回滚，`WithinTx` 原样返回语句的错误。语句还在执行时它的 `context` 到期或被取消，pgx 自己关掉连接，调用者据此认出客户端离开（499、DEBUG）或预算用完，不当成故障；数据库在语句执行中断开，返回的是语句自己的错误，仍答 500。
     - `COMMIT` 已经发出、却在自己的期限内没有回应，或连接断了时，**结果未知**：数据库可能已经提交，也可能没有。接口答 503 `outcome_unknown`，记 WARN 日志，带上原因（2026-12-27 起；原来与别的故障一样答 500）。这是数据库的故障，与请求期限无关；续期遇到它的后果见 3.5 的第 4 种情况。
-    - 这条规则只管 `TxManager` 的事务。不开事务的单条写入（6.4：偏好的 PATCH、退出、撤销 PAT、`last_used_at`；M5/P4后资料PATCH已纳入事务）在语句执行中被取消时，数据库可能已经提交而接口答 500。这无害：PATCH 重试写的是同样的值；退出和撤销 PAT 重试时，要的状态已经达到（204 或 404）；`last_used_at` 本来就是尽力而为。
+    - 接口请求的写都在 `TxManager` 的事务里，单条语句的写入也是（6.4；2026-12-28 起，原来偏好的 PATCH、退出、撤销 PAT 与 `last_used_at` 不开事务）。
     - 测试：语句做完之后取消请求的 `context`，事务仍然提交；语句失败之后取消，回滚仍然完成，连接回到池里可以再用；语句执行中到期与取消各一格，错误的身份保留，连接还给池。
 
 ### 3.7 签名密钥
@@ -556,7 +556,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
   - `api/common.yaml` 的 `FieldError` 和 `httpserver.FieldError` 同步修改。
 - **错误码写进接口描述**（评审 I13，约束后续每个 M）：
   - 每个操作用扩展字段 `x-problem-codes` 列出它可能返回的错误码。
-    - 所有操作都可能返回的码（`bad_request`、`validation_failed`、`payload_too_large`、`rate_limited`、`internal_error`、`outcome_unknown`）只写一次，放在 `api/openapi.yaml` 顶层的 `x-problem-codes`。
+    - 所有操作都可能返回的码（`bad_request`、`validation_failed`、`payload_too_large`、`rate_limited`、`internal_error`、`outcome_unknown`，2026-12-28 起加 `server_busy`）只写一次，放在 `api/openapi.yaml` 顶层的 `x-problem-codes`。
     - 声明了 `bearer` 的操作隐含 `unauthorized`。
   - `apitest` 核对三件事：
     1. 写法：码的格式是 `^([a-z]+\.)?[a-z_]+$`；带前缀的码，前缀必须是 nerve 的一个模块（`api/modules/` 下有它的文件），不必是声明它的那个文件：码说明哪个领域拒绝了，同一个事实在各处用同一个码（M3 设计 11.7）；不带前缀的码必须是下面表中的平台码。
@@ -580,7 +580,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
   | `rate_limited` | 429 | 新增 |
   | `internal_error` | 500 | 已有 |
   | `not_ready` | 503 | 已有，只用于 `/readyz` |
-  | `server_busy` | 503 | 新增。密码哈希的名额等待超时（3.8） |
+  | `server_busy` | 503 | 新增。密码哈希的名额等待超时（3.8）；后来还有写闸门与等锁（v0 设计 4.2），2026-12-28 起还有等不到连接池里的连接，所以任何操作都可能答它 |
   | `outcome_unknown` | 503 | 2026-12-27 新增。`COMMIT` 发出后没有得到回答，改动可能已经存下（3.6）；不带 `Retry-After` |
 - **`context.Canceled`**：客户端断开，不记 500，也不记 ERROR 日志，只在 DEBUG 记一行。
 - **查询参数**：类型不符与取值超出范围都是 422 `validation_failed`（2026-12-25 起；原来类型不符是 400）：`limit` 为 `abc` 是 `invalid_format`，在绑定之前按契约核对；为 `0` 或 `101` 是 `out_of_range`，是领域的规则。`validation_failed` 与 `bad_request` 一样，写在全部操作都可能返回的那一组里（`api/openapi.yaml` 顶层，2026-12-25 起）。
@@ -1185,7 +1185,7 @@ modules/identity/
   - 管理员修改邮箱（锁）：改邮箱、撤销会话；
   - 恢复（锁）：`is_active`。
 - **M5/P4资料图片接入**：`GET/PATCH /me`在同一短事务先取自己的账户N锁并重验凭据；PATCH收齐旧新两图、有序资产锁后的同一时刻更新用户/绑定及旧件软删，响应图片URL在提交前CPU签发，错误整体回滚。GET不写业务记录；具体边界见[M5/P4绑定与读取](../M5-files/specs/P4-image-access.md)。
-- **单条语句的写入**不开事务：偏好的 PATCH、退出、撤销 PAT、`last_used_at`。它们在执行中被取消时可能已提交却答 500，这无害（3.6）。
+- **单条语句的写入**：偏好的 PATCH、退出、撤销 PAT、`last_used_at`，各是一条语句，也各开一个事务（2026-12-28 起）：等锁的上限 `database.lock_timeout` 是随事务设的，不开事务的一句会一直等到请求的期限。前三个等不到就答 503 `server_busy`；`last_used_at` 是尽力而为，等不到就记一条 WARN，请求照常往下走。
 
 ### 6.5 配置
 `server/configs/config.yaml` 新增（test、prod 的覆盖值写在注释中）：
