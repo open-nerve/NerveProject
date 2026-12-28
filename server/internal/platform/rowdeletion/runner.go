@@ -72,8 +72,8 @@ type Steps map[string][]Step
 // Rows is the step of a table whose batch is one generated statement, on the
 // queries of the transaction ctx carries. The statement locks its rows FOR NO
 // KEY UPDATE in id order, deletes them and answers their ids, in any order;
-// its arguments are at, deleted_by, parent_id, after and batch, in this order
-// in the statement, or it does not compile.
+// its arguments are at, deleted_by, parent_id, after and batch, in the order
+// sqlc gives them, those of what it sets first, or it does not compile.
 func Rows[Q any, P ~struct {
 	At        time.Time
 	DeletedBy uuid.UUID

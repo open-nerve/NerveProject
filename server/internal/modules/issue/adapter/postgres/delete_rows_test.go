@@ -406,3 +406,47 @@ func audits(t *testing.T, pool *pgxpool.Pool, table string) map[uuid.UUID]string
 	}
 	return out
 }
+
+// Each batch deletes at most its limit whatever plan the planner picks, one
+// that rescans here (pgtest.Rescanning, M7-M8-05): of the five rows and more
+// of a project of its own that lie in the table in id order, as the batch
+// takes them, two; of a workspace's five drafts of no project, two.
+func TestABatchTakesAtMostItsLimitWhateverThePlan(t *testing.T) {
+	_, pool := newStore(t)
+	alice := newAccount(t, pool, "alice@corp.com")
+	acme := newWorkspace(t, pool, "acme")
+	rescanning := pgtest.Rescanning(t, pool)
+	s, tx := postgresadapter.New(rescanning), postgres.NewTxManager(rescanning, 2*time.Second)
+	takesTwo := func(what, table, parent string, id uuid.UUID, batch func(ctx context.Context, b rowdeletion.Batch) (rowdeletion.Progress, error)) {
+		t.Helper()
+		var got rowdeletion.Progress
+		err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
+			var err error
+			got, err = batch(ctx, rowdeletion.Batch{Parent: id, Limit: 2, By: alice, At: now})
+			return err
+		})
+		var deleted int
+		if scanned := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table+" WHERE "+parent+" = $1 AND deleted_at IS NOT NULL", id).Scan(&deleted); scanned != nil {
+			t.Fatal(scanned)
+		}
+		if err != nil || got.Candidates != 2 || got.Written != 2 || deleted != 2 {
+			t.Errorf("%s: a batch of 2 under a rescanning plan = %+v, %v, %d rows deleted; want two", what, got, err, deleted)
+		}
+	}
+	for i, st := range batchStatements {
+		p := newProject(t, pool, acme, fmt.Sprintf("P%d", i))
+		issue := uuid.NewV7()
+		newIssue(t, pool, p, issue, 1, alice)
+		for n := range 5 {
+			st.insert(t, pool, p, issue, uuid.NewV7(), alice, 5*i+n)
+		}
+		takesTwo(st.table, st.table, "project_id", p.id, func(ctx context.Context, b rowdeletion.Batch) (rowdeletion.Progress, error) {
+			return projectBatch(ctx, s, st.table, b)
+		})
+	}
+	loose := newWorkspace(t, pool, "loose")
+	for range 5 {
+		exec(t, pool, "INSERT INTO draft_issues (id, workspace_id, created_by_id) VALUES ($1, $2, $3)", uuid.NewV7(), loose, alice)
+	}
+	takesTwo("a workspace's drafts", "draft_issues", "workspace_id", loose, s.WorkspaceDraftDeletion()[0].Delete)
+}

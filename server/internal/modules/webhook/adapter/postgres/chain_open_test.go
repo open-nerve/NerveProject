@@ -147,11 +147,8 @@ func TestWakeChainsOpensOnlyDueWakesWithoutAChain(t *testing.T) {
 	}
 }
 
-// WakeChains and ReclaimChains open at most their batch whatever plan the planner picks (M8 P2d spec §2.5): here one
-// kept from hashing, merging, materializing, sorting and index scans on every connection, under which a locking
-// subquery joined to its table runs again for each of its rows, each run locking rows past those the statement wrote
-// (M7-M8-05, TestExpireLogsDeletesAtMostItsBatchWhateverThePlan). The rows lie in the order they are taken; the
-// MATERIALIZED CTE is read once.
+// WakeChains and ReclaimChains open at most their batch whatever plan the planner picks (M8 P2d spec §2.5, M7-M8-05),
+// one that rescans here (pgtest.Rescanning). The rows lie in the order they are taken.
 func TestWakeAndReclaimOpenAtMostTheirBatchWhateverThePlan(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool, err := postgres.NewPool(context.Background(), config.DatabaseConfig{URL: url, MaxConns: 4})
@@ -165,20 +162,7 @@ func TestWakeAndReclaimOpenAtMostTheirBatchWhateverThePlan(t *testing.T) {
 		SELECT gen_random_uuid(), $1, 'https://hooks.example/' || n, $2, $3, $4, $5, $5, CASE WHEN n <= 7 THEN $5::timestamptz - (8 - n) * interval '1 second' END,
 			CASE WHEN n > 7 THEN gen_random_uuid() END, CASE WHEN n > 7 THEN $5::timestamptz - (15 - n) * interval '1 hour' END
 		FROM generate_series(1, 14) AS n ORDER BY n`, w.workspace, sealed, keyID, w.owner, now)
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, setting := range []string{"enable_hashagg", "enable_hashjoin", "enable_mergejoin", "enable_material", "enable_sort", "enable_indexscan",
-		"enable_bitmapscan"} {
-		cfg.ConnConfig.RuntimeParams[setting] = "off"
-	}
-	rescanning, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(rescanning.Close)
-	s := postgresadapter.New(rescanning)
+	s := postgresadapter.New(pgtest.Rescanning(t, pool))
 	beats := func(at time.Time) (n int) {
 		if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM webhooks WHERE chain_beat_at = $1", at).Scan(&n); err != nil {
 			t.Fatal(err)
