@@ -57,6 +57,17 @@ func TestModulesRunSQLOnlyThroughSQLC(t *testing.T) {
 	for _, v := range rawSQLViolations(files) {
 		t.Error(v)
 	}
+	for path, statement := range ownStatements {
+		if !strings.Contains(files[path], strconv.Quote(statement)) {
+			t.Errorf("%s no longer runs %q: take it out of ownStatements", path, statement)
+		}
+	}
+}
+
+// ownStatements are the statements that production code runs itself, by file:
+// each asks PostgreSQL about itself and reads no table of a module.
+var ownStatements = map[string]string{
+	"internal/platform/postgres/lock_wait.go": "SELECT EXISTS (SELECT FROM pg_locks WHERE pid = $1 AND NOT granted)",
 }
 
 // statementMethods are the pgx methods that run SQL they are given: pgx's
@@ -80,8 +91,9 @@ var sqlText = regexp.MustCompile(`\b(?:SELECT\b[\s\S]*\bFROM|INSERT\s+INTO|UPDAT
 // rawSQLViolations checks Go files, by path relative to server/: in a file that is neither a test nor generated (in
 // the gen directory right under adapter/<kind>/, where sqlc and oapi-codegen
 // write), no call of a statementMethods method with two arguments or more,
-// and no string literal that sqlText matches. A file that does not parse is
-// reported too, so that it cannot hide either.
+// and no string literal that sqlText matches, but for the file's own of
+// ownStatements. A file that does not parse is reported too, so that it
+// cannot hide either.
 //
 // The rule finds raw SQL written by accident, not an evasion. Out of its
 // reach are: a statement that sqlText does not match, one without FROM
@@ -104,14 +116,18 @@ func rawSQLViolations(files map[string]string) []string {
 			found = append(found, fmt.Sprintf("%s does not parse: %v", path, err))
 			continue
 		}
+		own := func(e ast.Expr) bool {
+			literal, ok := e.(*ast.BasicLit)
+			return ok && ownStatements[path] != "" && literal.Value == strconv.Quote(ownStatements[path])
+		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.CallExpr:
-				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && slices.Contains(statementMethods, sel.Sel.Name) && len(n.Args) >= 2 {
+				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && slices.Contains(statementMethods, sel.Sel.Name) && len(n.Args) >= 2 && !own(n.Args[1]) {
 					found = append(found, fmt.Sprintf("%s: calls %s, which runs SQL outside sqlc's queries", fset.Position(n.Pos()), sel.Sel.Name))
 				}
 			case *ast.BasicLit:
-				if n.Kind != token.STRING {
+				if n.Kind != token.STRING || own(n) {
 					return true
 				}
 				if s, err := strconv.Unquote(n.Value); err == nil && sqlText.MatchString(s) {

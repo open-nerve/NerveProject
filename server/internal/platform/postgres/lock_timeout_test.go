@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -110,6 +112,67 @@ func TestANestedTransactionKeepsTheOutermostLockTimeout(t *testing.T) {
 			})
 			if want := []string{tt.want, tt.want, tt.want}; err != nil || !slices.Equal(got, want) {
 				t.Errorf("lock_timeout before, inside and after the nested transaction = %q, %v; want %q", got, err, want)
+			}
+		})
+	}
+}
+
+// Each wait for a lock is bounded alone, so a transaction can come to the end
+// of its context amid one of several, none as long as the lock timeout: here
+// one statement locks two rows, and the first is let go. That is
+// LockNotAvailable too, and says what it waited for; it is told by a
+// connection of its own, the pool having one. A context that ends while a
+// statement works, or one that is cancelled, is what pgx says it is.
+func TestATransactionOutOfTimeAmidAWaitSaysSo(t *testing.T) {
+	notes := newNotes(t, 3)
+	for id := range 2 {
+		if err := insertNote(t.Context(), notes, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, err := postgres.NewPool(t.Context(), config.DatabaseConfig{URL: notes.Config().ConnString(), MaxConns: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(one.Close)
+	bounded := postgres.NewTxManager(one, commitTimeout, postgres.LockTimeout(800*time.Millisecond))
+	lockBoth := "SELECT id FROM notes ORDER BY id FOR UPDATE"
+	for _, tt := range []struct {
+		name, statement string
+		cancelled, want bool
+	}{
+		{"waiting for the second lock", lockBoth, false, true},
+		{"at work", "SELECT pg_sleep(10)", false, false},
+		{"waiting, and cancelled", lockBoth, true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			holders := make([]pgx.Tx, 2)
+			for id := range holders {
+				tx, err := notes.Begin(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback(context.Background()) }()
+				if _, err := tx.Exec(t.Context(), "SELECT FROM notes WHERE id = $1 FOR UPDATE", id); err != nil {
+					t.Fatal(err)
+				}
+				holders[id] = tx
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 1100*time.Millisecond)
+			defer cancel()
+			time.AfterFunc(600*time.Millisecond, func() { _ = holders[0].Rollback(context.Background()) })
+			if tt.cancelled {
+				time.AfterFunc(900*time.Millisecond, cancel)
+			}
+			err := bounded.WithinTx(ctx, func(ctx context.Context) error {
+				_, err := postgres.DB(ctx, one).Exec(ctx, tt.statement)
+				return err
+			})
+			if got := postgres.LockNotAvailable(err); err == nil || got != tt.want || strings.Contains(err.Error(), "waited for a lock until its time was up") != tt.want {
+				t.Errorf("WithinTx() = %v, LockNotAvailable %v; want %v", err, got, tt.want)
+			}
+			if ended := map[bool]error{false: context.DeadlineExceeded, true: context.Canceled}[tt.cancelled]; !errors.Is(err, ended) {
+				t.Errorf("WithinTx() = %v, want it to say %v too", err, ended)
 			}
 		})
 	}

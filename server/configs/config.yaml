@@ -25,15 +25,16 @@ database:
   # 必须提供。dev 环境写在 config.dev.yaml 中；test 和 prod 通过 NERVE_DATABASE__URL 提供。
   url: ""
   # 连接池的上限，请求与后台任务共用。后台任务同时至多占 jobs 三个 worker 数之和（默认 19）个；池小于这个和加 5 时启动记一条 WARN，
-  # 所以调大 worker 数时一起调大。每个 nerve 进程另连一个不在池里的（后台任务听通知用），给 PostgreSQL 配 max_connections 时算上
+  # 所以调大 worker 数时一起调大。每个 nerve 进程另连一个不在池里的（后台任务听通知用），给 PostgreSQL 配 max_connections 时算上；
+  # 事务的期限只剩半秒还没做完时，也为它另连一个，问它是不是在等锁，问完即断
   max_conns: 24
   # nerve serve 启动前是否自动执行迁移
   auto_migrate: true
   # COMMIT、ROLLBACK 自己的期限：它们不随请求期限取消
   commit_timeout: 2s
-  # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。加上 issue.write_gate.max_wait
-  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期算这一次任务失败；投递 Webhook、清理文件的任务和
-  # 命令行（nerve users、nerve workspaces）没有这个上限
+  # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。一次请求连着等几把锁，加起来先到
+  # server.request_timeout 的，答的也是它。加上 issue.write_gate.max_wait 必须短于 server.request_timeout。与接口争同一批行的
+  # 后台任务用同一个上限，到期算这一次任务失败；投递 Webhook、清理文件的任务和命令行（nerve users、nerve workspaces）没有这个上限
   lock_timeout: 5s
 
 auth:
