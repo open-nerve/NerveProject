@@ -30,7 +30,7 @@ export const IssueLinksActionButton = observer(function IssueLinksActionButton(p
   };
 
   return (
-    <button type="button" data-add-link aria-label={t("issue.add.link")} onClick={handleOnClick} disabled={disabled}>
+    <button type="button" aria-label={t("issue.add.link")} onClick={handleOnClick} disabled={disabled}>
       {customButton ? customButton : <AddOutline className="h-4 w-4" />}
     </button>
   );

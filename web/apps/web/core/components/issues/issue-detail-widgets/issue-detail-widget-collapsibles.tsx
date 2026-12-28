@@ -14,6 +14,7 @@ import { IssueAttachments } from "./attachments/root";
 import { LinksCollapsible } from "./links";
 import { RelationsCollapsible } from "./relations";
 import { SubIssuesCollapsible } from "./sub-issues";
+import { WidgetSection } from "./widget-section";
 
 type Props = {
   workspaceSlug: string;
@@ -43,26 +44,32 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
   return (
     <div className="flex flex-col">
       <IssueAttachments issueId={issueId} disabled={disabled} />
-      {!!subIssueIds?.length && (
-        <SubIssuesCollapsible
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          issueId={issueId}
-          subIssueIds={subIssueIds}
-          disabled={disabled}
-        />
-      )}
-      {relations && issueRelationsCount > 0 && (
-        <RelationsCollapsible
-          workspaceSlug={workspaceSlug}
-          issueId={issueId}
-          relations={relations}
-          disabled={disabled}
-        />
-      )}
-      {shouldRenderLinks && (
-        <LinksCollapsible workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} disabled={disabled} />
-      )}
+      <WidgetSection entries="sub-issues">
+        {!!subIssueIds?.length && (
+          <SubIssuesCollapsible
+            workspaceSlug={workspaceSlug}
+            projectId={projectId}
+            issueId={issueId}
+            subIssueIds={subIssueIds}
+            disabled={disabled}
+          />
+        )}
+      </WidgetSection>
+      <WidgetSection entries="relations">
+        {relations && issueRelationsCount > 0 && (
+          <RelationsCollapsible
+            workspaceSlug={workspaceSlug}
+            issueId={issueId}
+            relations={relations}
+            disabled={disabled}
+          />
+        )}
+      </WidgetSection>
+      <WidgetSection entries="links">
+        {shouldRenderLinks && (
+          <LinksCollapsible workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} disabled={disabled} />
+        )}
+      </WidgetSection>
     </div>
   );
 });

@@ -27,11 +27,13 @@ import {
   issueUpdated,
   subIssuesAdded,
   updateIssue,
+  type Issue,
 } from "../../fixtures/issues";
 import { saveButton } from "../../fixtures/locators/controls";
-import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, descriptionOf, issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { chooseByKeyboard } from "../../fixtures/menus";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
@@ -434,5 +436,56 @@ test("C12 (review): a cold sibling menu stays open while the siblings are read a
   await expect(issueTitle(siblingPage)).toHaveValue(sibling.name);
   await siblingPage.close();
   expect(await issueRead(api, seed.member.token, child.id)).toMatchObject({ issue: { parent_id: parent.id } });
+  await expectListPageQuiet(page, watch);
+});
+
+test("I8 (page): with a sub-work item gone from the list, its row's focus is the next row's, else the one before it, else what adds one", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { token } = seed.member;
+  const parent = await createIssue(api, token, seed.project.id, { name: "Parent" });
+  const under = (name: string, parentId: string) =>
+    createIssue(api, token, seed.project.id, { name, parent_id: parentId });
+  // the last made comes first
+  const bottom = await under("Bottom", parent.id);
+  const middle = await under("Middle", parent.id);
+  const top = await under("Top", parent.id);
+  const inner = await under("Inside", bottom.id);
+  const watch = await openIssueDetail(page, seed, parent);
+  await expandBelowDescription(
+    descriptionOf(page, parent.id),
+    page.getByRole("button", { name: /^Sub-work items .*0\/3 Done$/ })
+  );
+  const optionsOf = (issue: Issue) => page.getByRole("button", { name: `${issue.name} options`, exact: true });
+  await issueRow(page, bottom.id).getByRole("button", { name: "Sub-work items", exact: true }).click();
+  await expect(optionsOf(inner)).toBeVisible();
+  const ids = page.locator("[data-issue-widgets] [data-issue-id]");
+  expect(await ids.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-issue-id")))).toEqual(
+    [top, middle, bottom, inner].map(({ id }) => id)
+  );
+
+  const remove = async (issue: Issue) => {
+    await optionsOf(issue).focus();
+    await chooseByKeyboard(page, optionsOf(issue), "Remove parent work item");
+    await expect(optionsOf(issue)).toHaveCount(0);
+  };
+  // first, while nothing has had the focus that it could go back to
+  await optionsOf(middle).focus();
+  await chooseByKeyboard(page, optionsOf(middle), "Delete work item");
+  const confirmation = page.getByRole("dialog", { name: "Delete Work item", exact: true });
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+  await expect(confirmation).toHaveCount(0);
+  await expect(optionsOf(middle)).toHaveCount(0);
+  await expect(optionsOf(bottom)).toBeFocused();
+
+  // the last one of an expanded row: none comes after it
+  await remove(inner);
+  await expect(optionsOf(bottom)).toBeFocused();
+  await remove(top);
+  await expect(optionsOf(bottom)).toBeFocused();
+  await remove(bottom);
+  await expect(page.getByRole("button", { name: "Add sub-work item", exact: true })).toBeFocused();
   await expectListPageQuiet(page, watch);
 });

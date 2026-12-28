@@ -31,14 +31,12 @@ export const LinkList = observer(function LinkList(props: TLinkList) {
 
   const issueLinks = getLinksByIssueId(issueId);
   const list = useRef<HTMLDivElement>(null);
-  // To the options of the link beside the deleted one, or, no link left and the section about to go, to what adds one.
-  const land = useCallback((linkId: string | undefined) => {
-    const next =
-      linkId === undefined
-        ? list.current?.closest("[data-issue-widgets]")?.querySelector<HTMLElement>("[data-add-link]")
-        : list.current?.querySelector<HTMLElement>(`[data-link-id="${linkId}"] button[aria-haspopup="menu"]`);
-    next?.focus();
-  }, []);
+  // To the options of the link beside the deleted one; no link left, the section goes, and the focus is its to give.
+  const land = useCallback(
+    (linkId: string | undefined) =>
+      list.current?.querySelector<HTMLElement>(`[data-link-id="${linkId}"] button[aria-haspopup="menu"]`)?.focus(),
+    []
+  );
   const { hold, lost } = useLeavingFocus(issueLinks ?? [], land);
 
   if (!issueLinks) return null;
