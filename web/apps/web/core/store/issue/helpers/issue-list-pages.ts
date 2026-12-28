@@ -36,7 +36,8 @@ export class IssueListPages {
   private starts = 0;
   /** The parts whose next page is asked for, from the asking until the page is in or has failed. */
   private readonly continuing = observable.map<string, symbol>();
-  private source = 0;
+  /** The number of the last page of the list to come (PageReadMeta.sourceID). */
+  private readonly sources = { last: 0 };
   constructor(private readonly list: IssueListBinding) {}
   /** Nothing sent so far is waited for: the caller's permissions have changed, or the store keeps the list no longer. */
   forget(): void {
@@ -46,7 +47,7 @@ export class IssueListPages {
     });
   }
   private read(request: ReadRequest): Promise<PageAnswer> {
-    return readPage(this.list, request, () => ++this.source);
+    return readPage(this.list, request, this.sources);
   }
   /** Reads part, or the whole list, from its start. */
   async first(part: PagePart | null): Promise<PagedGroups | undefined> {
