@@ -8,7 +8,7 @@ import { Field, FieldError } from "@makeplane/propel/components/field";
 import { useTranslation } from "@nerve/i18n";
 import { CycleDropdown } from "@/components/dropdowns/cycle/dropdown";
 import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
-import { DirectoryReadError } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlanningNames, type PlanningListRefusal } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";

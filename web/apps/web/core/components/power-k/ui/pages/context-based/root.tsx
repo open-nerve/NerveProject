@@ -5,34 +5,11 @@
  */
 
 // components
-import type { TPowerKCommandConfig, TPowerKContextType, TPowerKPageType } from "@/lib/power-k/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
 import { usePowerKCycleContextBasedActions } from "./cycle/commands";
-import { PowerKModuleContextBasedPages } from "./module";
 import { usePowerKModuleContextBasedActions } from "./module/commands";
-import { PowerKWorkItemContextBasedPages } from "./work-item";
 import { usePowerKWorkItemContextBasedCommands } from "./work-item/commands";
-
-export type ContextBasedActionsProps = {
-  activePage: TPowerKPageType | null;
-  activeContext: TPowerKContextType | null;
-  handleSelection: (data: unknown) => void;
-};
-
-export function PowerKContextBasedPagesList(props: ContextBasedActionsProps) {
-  const { activeContext, activePage, handleSelection } = props;
-
-  return (
-    <>
-      {activeContext === "work-item" && (
-        <PowerKWorkItemContextBasedPages activePage={activePage} handleSelection={handleSelection} />
-      )}
-      {activeContext === "module" && (
-        <PowerKModuleContextBasedPages activePage={activePage} handleSelection={handleSelection} />
-      )}
-    </>
-  );
-}
 
 export const usePowerKContextBasedActions = (): TPowerKCommandConfig[] => {
   const workItemCommands = usePowerKWorkItemContextBasedCommands();

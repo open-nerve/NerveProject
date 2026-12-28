@@ -17,7 +17,7 @@ import type { Call } from "@/lib/auth/fake-nerve";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -47,7 +47,7 @@ const state: CreateModal = vi.hoisted(
 );
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake-create" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return state.app;
   },

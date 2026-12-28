@@ -10,17 +10,10 @@ import { issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
     projectOf("B", tab.workspace.id, { id: "B" }),
@@ -50,17 +43,17 @@ it.each([
         () => store.fetchIssues("ws", project, { limit: 20, query: { group_by: "state_id" } }),
         ["GET", `/api/v0/projects/${project}/issues`]
       );
-    expect(store.pageTotal("A"), "nothing read").toBeUndefined();
+    expect(store.pageTotal("ws", "A"), "nothing read").toBeUndefined();
     const first = await read("A");
     first.call.answer(json(200, grouped(7, "A")));
     await first.promise;
-    expect(store.pageTotal("A"), "nerve's count of the grouped list, though it sent one row").toBe(7);
-    expect(store.pageTotal("B"), "another project's page").toBeUndefined();
+    expect(store.pageTotal("ws", "A"), "nerve's count of the grouped list, though it sent one row").toBe(7);
+    expect(store.pageTotal("ws", "B"), "another project's page").toBeUndefined();
     const second = await read("B");
-    expect(store.pageTotal("A"), "the first project's, its list no longer current").toBeUndefined();
-    expect(store.pageTotal("B"), "the second project's, not answered yet").toBeUndefined();
+    expect(store.pageTotal("ws", "A"), "the first project's, its list no longer current").toBeUndefined();
+    expect(store.pageTotal("ws", "B"), "the second project's, not answered yet").toBeUndefined();
     second.call.answer(json(200, grouped(2, "B")));
     await second.promise;
-    expect(store.pageTotal("B")).toBe(2);
+    expect(store.pageTotal("ws", "B")).toBe(2);
   }
 );

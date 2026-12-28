@@ -36,11 +36,9 @@ function shown(layout: IssueListDisplayFilters["layout"], groupBy: IssueListDisp
   return { display_filters: { ...viewDefaults.display_filters, layout, group_by: groupBy } };
 }
 
-/** The work items whose blocks page lays out, each by its block's id, whether its content shows or waits for the view. */
+/** The work items whose blocks page lays out, whether a block's content shows or waits for the view. */
 function blocks(page: Page): Promise<number> {
-  return page
-    .locator('[id^="issue-"]')
-    .evaluateAll((all) => all.filter((block) => /^issue-[0-9a-f-]{36}$/.test(block.id)).length);
+  return page.locator("[data-issue-id]").count();
 }
 
 /** Goes back to Web's views from a view's page by its crumb, once the page's reads are answered. */
@@ -117,7 +115,7 @@ test("H12 (page): alice's views of Web in the list, the board, the calendar and 
   });
   await layout("As calendar", async () => {
     await expect(
-      page.locator(`button[aria-label="${day}"]`).locator("..").locator(`[id="issue-${due.id}"]`)
+      page.locator(`button[aria-label="${day}"]`).locator("..").locator(`[data-issue-id="${due.id}"]`)
     ).toBeVisible();
   });
   await layout("As table", async () => {
@@ -222,7 +220,7 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   );
   await expect(dialog).toHaveCount(0);
   expect(toPlain).toEqual([{ target_date: day }]);
-  await expect(cell.locator(`[id="issue-${plain.id}"]`)).toBeVisible();
+  await expect(cell.locator(`[data-issue-id="${plain.id}"]`)).toBeVisible();
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);

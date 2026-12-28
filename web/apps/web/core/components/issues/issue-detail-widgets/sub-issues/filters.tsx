@@ -11,12 +11,12 @@ import { useTranslation } from "@nerve/i18n";
 import type { State } from "@nerve/api-client";
 import type { IIssueFilterOptions } from "@nerve/types";
 import { cn } from "@nerve/utils";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import {
   FilterAssignees,
   FilterDueDate,
   FilterPriority,
   FilterProjects,
-  FiltersDropdown,
   FilterStartDate,
   FilterState,
   FilterStateGroup,

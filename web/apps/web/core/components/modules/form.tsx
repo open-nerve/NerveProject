@@ -21,7 +21,7 @@ import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { ProjectDropdown } from "@/components/dropdowns/project/dropdown";
 import { useNameRule } from "@/components/planning/use-name-rule";
 // hooks
-import { useUserPermissions } from "@/hooks/store/user/user-permissions";
+import { useUserPermissions } from "@/hooks/store/user/use-user-permissions";
 // lib
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports

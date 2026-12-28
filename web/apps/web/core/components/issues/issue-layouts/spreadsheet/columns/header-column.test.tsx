@@ -3,11 +3,12 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, TIssueOrderByOptions } from "@nerve/types";
+import type { SpreadsheetProperty } from "@nerve/constants";
+import type { IIssueDisplayFilterOptions, TIssueOrderByOptions } from "@nerve/types";
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
@@ -35,7 +36,7 @@ afterEach(async () => {
   vi.useRealTimers();
   localStorage.clear();
 });
-async function render(property: keyof IIssueDisplayProperties, order: TIssueOrderByOptions) {
+async function render(property: SpreadsheetProperty, order: TIssueOrderByOptions) {
   await act(async () =>
     view.render(
       <table>

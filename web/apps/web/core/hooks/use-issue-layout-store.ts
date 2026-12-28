@@ -8,35 +8,16 @@ import { createContext, useContext } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "./store/use-issues";
+import { LIST_PAGE_TYPES, LIST_PAGES, listPageOf, type PageAddress } from "./list-pages";
 
 export const IssuesStoreContext = createContext<EIssuesStoreType | undefined>(undefined);
 
-export const useIssueStoreType = () => {
+/** The kind of list page: the one its root says it is, else the one that the route names (LIST_PAGES). */
+export const useIssueStoreType = (): EIssuesStoreType => {
   const storeType = useContext(IssuesStoreContext);
-  const { globalViewId, viewId, projectId, cycleId, moduleId, userId } = useParams();
-
-  // If store type exists in context, use that store type
-  if (storeType) return storeType;
-
-  // A cycle's page lists its cycle's work items (P5b spec 2.5), and a module's page its module's (P6b spec 2.6).
-  if (cycleId) return EIssuesStoreType.CYCLE;
-  if (moduleId) return EIssuesStoreType.MODULE;
-
-  // A project's view's page lists its project's work items under its draft of the view (P6a spec 2.5).
-  if (viewId) return EIssuesStoreType.PROJECT_VIEW;
-
-  // A workspace's view's page lists the workspace's work items under the page's preferences (M7/P6b spec 2.3).
-  if (globalViewId) return EIssuesStoreType.GLOBAL;
-
-  if (userId) return EIssuesStoreType.PROFILE;
-
-  if (projectId) return EIssuesStoreType.PROJECT;
-
-  return EIssuesStoreType.DEFAULT;
+  const address: PageAddress = useParams();
+  return storeType ?? LIST_PAGE_TYPES.find((type) => address[LIST_PAGES[type].param]) ?? EIssuesStoreType.DEFAULT;
 };
 
-export const useIssuesStore = () => {
-  const storeType = useIssueStoreType();
-
-  return useIssues(storeType);
-};
+/** The stores of the list page in the route. */
+export const useIssuesStore = () => useIssues(listPageOf(useIssueStoreType()));

@@ -28,7 +28,7 @@ import { useIssueOperations } from "./use-issue-operations";
 // width. The stores and HTTP are real; the peek's content beside its header is left out.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

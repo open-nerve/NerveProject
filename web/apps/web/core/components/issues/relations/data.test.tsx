@@ -25,7 +25,7 @@ configure({ safeDescriptors: false });
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
@@ -38,9 +38,13 @@ vi.mock("react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../issue-detail/main-content", () => ({ IssueMainContent: () => <div data-detail>Detail content</div> }));
 vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("../peek-overview", () => ({ IssuePeekOverview: () => null }));
-vi.mock("@/components/common/empty-state", () => ({ EmptyState: () => <div data-empty>Missing issue</div> }));
+vi.mock("@/components/empty-state/not-found-state", () => ({
+  NotFoundState: () => <div data-empty>Missing issue</div>,
+}));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-peek-overview-redirection", () => ({ default: () => ({ handleRedirection: () => {} }) }));
+vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
+  default: () => ({ handleRedirection: () => {} }),
+}));
 vi.mock("../issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./properties", () => ({ RelationIssueProperty: () => null }));
 vi.mock("../issue-detail-widgets/sub-issues/issues-list/root", () => ({
@@ -75,20 +79,18 @@ vi.mock("./issue-list", () => ({
     </button>
   ),
 }));
-// The child modal boundary emits a confirmed entity, as its onSubmit contract promises.
-// The actual parent consumer must not turn that notification into another write.
+// The child modal boundary has its change confirmed, then closes: its parent must not make another write of that.
 vi.mock("../issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) => {
     const [error, setError] = useState(false);
     const submit = async () => {
       try {
-        const answer = await binding.tab!.app.issue.writes.updateIssue(
+        await binding.tab!.app.issue.writes.updateIssue(
           "target",
           () => ({ name: "Edited title" }),
           undefined,
           binding.tab!.app.issue.scope("ws", "A")
         );
-        if (!props.isDraft) await props.onSubmit?.(answer);
         props.onClose();
       } catch {
         setError(true);
@@ -127,7 +129,7 @@ beforeEach(async () => {
         })
       );
   };
-  await app.issue.issueDetail.fetchRelations("ws", "A", "source");
+  await app.issue.issueDetail.relation.fetchRelations("ws", "A", "source");
   nerve.calls.length = 0;
   container = document.createElement("div");
   document.body.append(container);
@@ -179,7 +181,7 @@ it("offers a working read-only retry when confirmed relations make endpoint deta
   nerve.respond = undefined;
   let saving!: Promise<void>;
   await act(async () => {
-    saving = app.issue.issueDetail.createRelation("ws", "A", "source", "blocking", ["target"]);
+    saving = app.issue.issueDetail.relation.createRelation("ws", "A", "source", "blocking", ["target"]);
   });
   await act(async () =>
     nerve.calls[0]!.answer(
@@ -234,7 +236,7 @@ it("the actual cross-project row removes its relation in the source project's sc
     if (call.path === "/api/v0/workspaces/ws/states" || /\/projects\/B\/(members|labels)$/.test(call.path))
       call.answer(json(200, { data: [] }));
   };
-  await act(async () => app.issue.issueDetail.fetchRelations("ws", "A", "source"));
+  await act(async () => app.issue.issueDetail.relation.fetchRelations("ws", "A", "source"));
   nerve.calls.length = 0;
   await act(async () =>
     renderer.render(
@@ -271,7 +273,7 @@ async function loadDetailChildren() {
   const { app, nerve } = binding.tab!;
   const path = "/api/v0/issues/source/sub-issues";
   const before = nerve.to(path).length;
-  const promise = app.issue.issueDetail.fetchIssue("ws", "A", "source");
+  const promise = app.issue.issueDetail.issue.fetchIssue("ws", "A", "source");
   const result = track(promise);
   await until(() => nerve.to(path).length > before || result.settled, "detail-owned child read");
   expect(result.settled).toBe(false);
@@ -312,7 +314,7 @@ it("the real detail host still offers resource retry while its canonical issue i
   await act(async () => renderer.render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="source" />));
   let saving!: Promise<void>;
   await act(async () => {
-    saving = app.issue.issueDetail.createRelation("ws", "A", "source", "blocking", ["target"]);
+    saving = app.issue.issueDetail.relation.createRelation("ws", "A", "source", "blocking", ["target"]);
   });
   await act(async () =>
     nerve.calls[0]!.answer(
@@ -392,6 +394,7 @@ function ChildRow() {
       canEdit
       openRowDialog={() => {}}
       subIssueOperations={operations}
+      renderSubIssues={() => null}
     />
   );
 }

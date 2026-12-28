@@ -30,9 +30,7 @@ vi.mock("@/components/modals/workspace-level", () => ({ WorkspaceLevelModals: ()
 vi.mock("./ui/modal/footer", () => ({ PowerKModalFooter: () => null }));
 vi.mock("./ui/modal/header", () => ({ PowerKModalHeader: () => null }));
 vi.mock("./ui/modal/search-menu", () => ({ PowerKModalSearchMenu: () => null }));
-vi.mock("./ui/pages/context-based", () => ({ PowerKContextBasedPagesList: () => null, CONTEXT_ENTITY_MAP: {} }));
-vi.mock("./ui/pages/open-entity/root", () => ({ PowerKOpenEntityPages: () => null }));
-vi.mock("./ui/pages/preferences", () => ({ PowerKAccountPreferencesPages: () => null }));
+vi.mock("./ui/pages/context-based", () => ({ CONTEXT_ENTITY_MAP: {} }));
 vi.mock("@nerve/ui", () => ({
   EModalPosition: {},
   EModalWidth: {},
@@ -46,8 +44,9 @@ vi.mock("./config/commands", () => ({
       id,
       i18n_title: id,
       group: "miscellaneous",
-      type: "action",
-      action: () => {},
+      ...(id === "paged"
+        ? { type: "change-page", i18n_placeholder: id, page: () => null }
+        : { type: "action", action: () => {} }),
       shortcut: id[0],
       closeOnSelect: true,
       isVisible: () => id !== "guarded" || page.may.run,
@@ -109,14 +108,16 @@ it("the open list of shortcuts shows a command that comes late", async () => {
 });
 
 it("the palette's own changes register no command anew", async () => {
+  await change(() => void page.ids.push("paged"));
   const registered = powerK.current.commandRegistry.getAllCommandsWithShortcuts();
   const { reads } = page;
   await change(() => powerK.current.togglePowerKModal(true));
-  await change(() => powerK.current.setActivePage("open-project"));
+  await act(async () => host.querySelectorAll<HTMLElement>("[cmdk-item]")[1]!.click());
+  expect(palette()).toEqual([]);
   await change(() => powerK.current.togglePowerKModal(false));
   expect(page.reads).toBe(reads);
   const now = powerK.current.commandRegistry.getAllCommandsWithShortcuts();
-  expect(now.map((command, index) => command === registered[index])).toEqual([true, true]);
+  expect(now.map((command, index) => command === registered[index])).toEqual([true, true, true]);
 });
 
 it("says at once that two commands offered together have the same keys, and nothing of one not offered", async () => {

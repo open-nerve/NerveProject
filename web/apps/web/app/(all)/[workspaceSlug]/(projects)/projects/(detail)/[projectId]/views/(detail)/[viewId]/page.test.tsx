@@ -18,7 +18,7 @@ import { viewPageTab } from "@/components/views/fake-view-page";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -27,7 +27,7 @@ import Layout from "../layout";
 import Page from "./page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -357,7 +357,7 @@ it("goes to the project's views once nerve deletes the view from the header's qu
   await act(async () => menu?.click());
   await settle();
   const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
-    (node) => node.querySelector("h5")?.textContent === "delete"
+    (node) => node.querySelector("h5")?.textContent === "common.actions.delete"
   );
   await act(async () => item?.click());
   await settle();

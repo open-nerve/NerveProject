@@ -31,7 +31,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const root = () => tab.app.issue;
@@ -119,7 +118,7 @@ const everything = {
 };
 async function open() {
   for (const read of [
-    () => detail().fetchIssue("ws", "A", "x"),
+    () => detail().issue.fetchIssue("ws", "A", "x"),
     () => detail().versions.fetchVersions("ws", "A", "x"),
     () => drafts().fetchIssues("ws"),
   ]) {
@@ -142,7 +141,7 @@ it("deleting another work item of the project leaves an open detail whole", asyn
 it("deleting a sub-work item from its parent's detail takes only its row", async () => {
   await open();
   nerveHolds[X] = { ...opened, sub_issues_count: 1, updated_at: LATER };
-  const deleting = await requestedIssue(tab.nerve, () => detail().deleteSubIssue("ws", "A", "x", "child"), [
+  const deleting = await requestedIssue(tab.nerve, () => detail().subIssues.deleteSubIssue("ws", "A", "x", "child"), [
     "DELETE",
     "/api/v0/issues/child",
   ]);
@@ -157,7 +156,7 @@ type Write = { send: () => Promise<unknown>; endpoint: Endpoint; status: number;
 const confirmed = vi.fn();
 const writes: Record<string, Write & { shows: () => unknown; expected: unknown }> = {
   "a comment": {
-    send: () => detail().createComment("ws", "A", "x", { comment_html: "<p>new</p>" }, confirmed),
+    send: () => detail().comment.createComment("ws", "A", "x", { comment_html: "<p>new</p>" }, confirmed),
     endpoint: ["POST", `${X}/comments`],
     status: 201,
     answer: () => issueCommentOf("new"),
@@ -165,7 +164,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: [["comment", "new"], [issueCommentOf("new")]],
   },
   "a link": {
-    send: () => detail().createLink("ws", "A", "x", { url: "https://example.test/" }),
+    send: () => detail().link.createLink("ws", "A", "x", { url: "https://example.test/" }),
     endpoint: ["POST", `${X}/links`],
     status: 201,
     answer: () => issueLinkOf("new"),
@@ -173,7 +172,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: ["link", "new"],
   },
   "a reaction": {
-    send: () => detail().createReaction("ws", "A", "x", "128078"),
+    send: () => detail().reaction.createReaction("ws", "A", "x", "128078"),
     endpoint: ["POST", `${X}/reactions`],
     status: 201,
     answer: () => ({ ...issueReactionOf("new"), reaction: "128078" }),
@@ -181,7 +180,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: { "128077": ["reaction"], "128078": ["new"] },
   },
   "a relation": {
-    send: () => detail().createRelation("ws", "A", "x", "blocking", ["new"]),
+    send: () => detail().relation.createRelation("ws", "A", "x", "blocking", ["new"]),
     endpoint: ["POST", `${X}/relations`],
     status: 201,
     answer: () => {
@@ -192,7 +191,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: [["related", "new"], "new"],
   },
   "a sub-work item added": {
-    send: () => detail().createSubIssues("ws", "A", "x", ["loose"]),
+    send: () => detail().subIssues.createSubIssues("ws", "A", "x", ["loose"]),
     endpoint: ["POST", `${X}/sub-issues`],
     status: 200,
     answer: () => {
@@ -204,7 +203,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: ["kept", "child", "loose"],
   },
   "a title": {
-    send: () => detail().updateIssue("ws", "A", "x", { name: "New title" }),
+    send: () => detail().issue.updateIssue("ws", "A", "x", { name: "New title" }),
     endpoint: ["PATCH", X],
     status: 200,
     answer: () => ({ ...opened, name: "New title", updated_at: LATER }),
@@ -281,7 +280,7 @@ it.each([
   await open();
   const moving = await requestedIssue(
     tab.nerve,
-    () => detail().updateSubIssue("ws", "A", "x", "child", { parent_id }),
+    () => detail().subIssues.updateSubIssue("ws", "A", "x", "child", { parent_id }),
     ["PATCH", "/api/v0/issues/child"]
   );
   await deletedIssue(tab, deleted);
@@ -313,10 +312,10 @@ it.each(Object.keys(writes))("%s is not confirmed once the caller lost his role 
 });
 
 it.each([
-  { what: "activity", read: () => detail().fetchActivities("ws", "A", "x"), row: issueActivityOf("new") },
-  { what: "comments", read: () => detail().fetchComments("ws", "A", "x"), row: issueCommentOf("new") },
-  { what: "links", read: () => detail().fetchLinks("ws", "A", "x"), row: issueLinkOf("new") },
-  { what: "reactions", read: () => detail().fetchReactions("ws", "A", "x"), row: issueReactionOf("new") },
+  { what: "activity", read: () => detail().activity.fetchActivities("ws", "A", "x"), row: issueActivityOf("new") },
+  { what: "comments", read: () => detail().comment.fetchComments("ws", "A", "x"), row: issueCommentOf("new") },
+  { what: "links", read: () => detail().link.fetchLinks("ws", "A", "x"), row: issueLinkOf("new") },
+  { what: "reactions", read: () => detail().reaction.fetchReactions("ws", "A", "x"), row: issueReactionOf("new") },
 ] as const)("a read of the $what out while another work item is deleted is taken as it comes", async (target) => {
   await open();
   const path = `${X}/${target.what === "activity" ? "activities" : target.what}`;
@@ -336,7 +335,7 @@ it.each([
   {
     what: "relations",
     path: `${X}/relations`,
-    read: () => detail().fetchRelations("ws", "A", "x"),
+    read: () => detail().relation.fetchRelations("ws", "A", "x"),
     before: { data: [relationTo(issueOf("stays")), relationTo(issueOf("gone"))] },
     after: { data: [relationTo(issueOf("stays"))] },
     shows: { relations: ["stays"] },
@@ -344,7 +343,7 @@ it.each([
   {
     what: "sub-work items",
     path: `${X}/sub-issues`,
-    read: () => detail().fetchSubIssues("ws", "A", "x"),
+    read: () => detail().subIssues.fetchSubIssues("ws", "A", "x"),
     before: { data: [kept, { ...issueOf("gone"), parent_id: "x" }] },
     after: { data: [kept] },
     shows: { children: ["kept"] },
@@ -381,8 +380,8 @@ it("deleting the work item itself ends all that its detail showed, and the reads
   const paths = [`${X}/comments`, `${X}/sub-issues`];
   parked = new Set(paths);
   const readings = [
-    track<unknown>(detail().fetchComments("ws", "A", "x")),
-    track<unknown>(detail().fetchSubIssues("ws", "A", "x")),
+    track<unknown>(detail().comment.fetchComments("ws", "A", "x")),
+    track<unknown>(detail().subIssues.fetchSubIssues("ws", "A", "x")),
   ];
   await until(() => tab.nerve.calls.length === 2, "the reads");
   await deletedIssue(tab, "x");
@@ -401,13 +400,13 @@ it.each(["before", "after"])(
   async (at) => {
     await open();
     parked.add(X);
-    const early = at === "before" ? track(detail().fetchIssue("ws", "A", "x")) : undefined;
+    const early = at === "before" ? track(detail().issue.fetchIssue("ws", "A", "x")) : undefined;
     if (early) await until(() => tab.nerve.to(X).length === 1, "the read held");
     const held = tab.nerve.to(X)[0];
     await deletedIssue(tab, "x");
     tab.nerve.respond = (call) => (call.path === X ? call.answer(problem(404, "issue.not_found")) : answerRead(call));
     held?.answer(json(200, opened));
-    const opening = early ?? track(detail().fetchIssue("ws", "A", "x"));
+    const opening = early ?? track(detail().issue.fetchIssue("ws", "A", "x"));
     await until(() => opening.settled, "the detail");
     expect(opening.error).toMatchObject({ status: 404, problem: { code: "issue.not_found" } });
     expect(requests()).toEqual([...(early ? [`GET ${X}`] : []), `DELETE ${X}`, `GET ${X}`]);
@@ -416,15 +415,15 @@ it.each(["before", "after"])(
 );
 
 it.each([
-  { by: "id", at: X, open: () => detail().fetchIssue("ws", "A", "x") },
+  { by: "id", at: X, open: () => detail().issue.fetchIssue("ws", "A", "x") },
   {
     by: "identifier",
     at: "/api/v0/workspaces/ws/issues/A-1",
-    open: () => detail().fetchIssueWithIdentifier("ws", "A-1"),
+    open: () => detail().issue.fetchIssueWithIdentifier("ws", "A-1"),
   },
-  { by: "id", at: `${X}/reactions`, open: () => detail().fetchIssue("ws", "A", "x") },
-  { by: "id", at: `${X}/comments`, open: () => detail().fetchIssue("ws", "A", "x") },
-  { by: "id", at: `${X}/sub-issues`, open: () => detail().fetchIssue("ws", "A", "x") },
+  { by: "id", at: `${X}/reactions`, open: () => detail().issue.fetchIssue("ws", "A", "x") },
+  { by: "id", at: `${X}/comments`, open: () => detail().issue.fetchIssue("ws", "A", "x") },
+  { by: "id", at: `${X}/sub-issues`, open: () => detail().issue.fetchIssue("ws", "A", "x") },
 ])("a detail opened by $by reads to its end though a deletion lands during $at", async (target) => {
   parked.add(target.at);
   const opening = track(target.open());
@@ -526,7 +525,7 @@ it("a sub-work item moved away elsewhere opens by its own address after its form
   nerveHolds["/api/v0/issues/under"] = { ...issueDetailOf("under"), updated_at: LATER };
   for (const part of ["activities", "comments", "reactions", "links", "relations", "sub-issues"])
     nerveHolds[`/api/v0/issues/under/${part}`] = { data: [], next_cursor: null };
-  const opening = track(detail().fetchIssue("ws", "A", "under"));
+  const opening = track(detail().issue.fetchIssue("ws", "A", "under"));
   await until(() => opening.settled, "the detail");
   expect(opening.error).toBeUndefined();
   expect(root().issues.getIssueDetailById("under")?.parent_id).toBeNull();
@@ -539,7 +538,7 @@ it("a relation to a work item hidden with its former parent is not counted, unti
     shown: shown().relations,
     count: detail().relation.getRelationCountByIssueId("x", { blocking: true }),
   });
-  await settle(detail().fetchRelations("ws", "A", "x"), "the relations");
+  await settle(detail().relation.fetchRelations("ws", "A", "x"), "the relations");
   expect(relations()).toEqual({ shown: ["related", "under"], count: 2 });
   await deletedIssue(tab, "other");
   expect(relations()).toEqual({ shown: ["related"], count: 1 });
@@ -553,7 +552,7 @@ it("only a read sent after the deletion brings it back, not one sent before nor 
   const early = root().captureRead();
   const renaming = await requestedIssue(
     tab.nerve,
-    () => detail().updateIssue("ws", "A", "under", { name: "Renamed" }),
+    () => detail().issue.updateIssue("ws", "A", "under", { name: "Renamed" }),
     ["PATCH", "/api/v0/issues/under"]
   );
   await deletedIssue(tab, "other");
@@ -573,7 +572,7 @@ it("a change confirmed while a sub-work item is hidden outlives an older read th
   await reads(list, [other, under]);
   const renaming = await requestedIssue(
     tab.nerve,
-    () => detail().updateIssue("ws", "A", "under", { name: "Renamed" }),
+    () => detail().issue.updateIssue("ws", "A", "under", { name: "Renamed" }),
     ["PATCH", "/api/v0/issues/under"]
   );
   await deletedIssue(tab, "other");
@@ -592,12 +591,13 @@ it.each(["the addition is out", "the parents are read again"])(
   async (moment) => {
     root().acceptListIssues([under], root().captureRead());
     nerveHolds["/api/v0/issues/other/activities"] = { data: [], next_cursor: null };
-    await settle(detail().fetchActivities("ws", "A", "other"), "the former parent's detail, open before");
+    await settle(detail().activity.fetchActivities("ws", "A", "other"), "the former parent's detail, open before");
     await open();
-    const adding = await requestedIssue(tab.nerve, () => detail().createSubIssues("ws", "A", "x", ["under"]), [
-      "POST",
-      `${X}/sub-issues`,
-    ]);
+    const adding = await requestedIssue(
+      tab.nerve,
+      () => detail().subIssues.createSubIssues("ws", "A", "x", ["under"]),
+      ["POST", `${X}/sub-issues`]
+    );
     if (moment === "the addition is out") await deletedIssue(tab, "other");
     else parked.add(X);
     const added = { ...moved, parent_id: "x" };
@@ -623,7 +623,7 @@ it.each([
   {
     write: "a sub-work item added",
     of: "its former parent",
-    send: () => detail().createSubIssues("ws", "A", "x", ["under"]),
+    send: () => detail().subIssues.createSubIssues("ws", "A", "x", ["under"]),
     endpoint: ["POST", `${X}/sub-issues`] as Endpoint,
     answer: { data: [{ ...moved, parent_id: "x" }] },
     follows: () => detail().subIssues,
@@ -631,7 +631,7 @@ it.each([
   {
     write: "a relation",
     of: "the other work item",
-    send: () => detail().createRelation("ws", "A", "x", "blocking", ["other"]),
+    send: () => detail().relation.createRelation("ws", "A", "x", "blocking", ["other"]),
     endpoint: ["POST", `${X}/relations`] as Endpoint,
     answer: { data: [relationTo(other)] },
     follows: () => detail().relation,
@@ -650,4 +650,26 @@ it.each([
   expect((await settle<unknown>(target.follows().retry("ws", "A", "x"), "the retry")).error).toBeUndefined();
   expect(target.follows().getError("x")).toBeUndefined();
   expect(root().verification.isUnsettled("other")).toBe(false);
+});
+
+it("the peek goes with its work item, from wherever that is deleted, and stays at any other", async () => {
+  const peekAt = (issueId: string) => detail().setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId });
+  peekAt("loose");
+  await deletedIssue(tab, "other");
+  expect(detail().peekIssue?.issueId).toBe("loose");
+  await deletedIssue(tab, "loose");
+  expect(detail().peekIssue).toBeUndefined();
+});
+
+it("the peek stays at a work item whose deletion nerve refuses", async () => {
+  detail().setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "loose" });
+  const { call, promise } = await requestedIssue(
+    tab.nerve,
+    () => root().writes.deleteIssue("loose", root().scope("ws", "A")),
+    ["DELETE", "/api/v0/issues/loose"]
+  );
+  const refused = expect(promise).rejects.toMatchObject({ status: 403 });
+  call.answer(problem(403, "forbidden"));
+  await refused;
+  expect(detail().peekIssue?.issueId).toBe("loose");
 });

@@ -15,7 +15,7 @@ import { ErrorBoundary } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
 import { useLeave } from "@/components/common/leave-guard";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
@@ -70,7 +70,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const editorRef = useRef<EditorRefApi>(null);
   // store hooks
   const detail = useIssueDetail();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId);
   const leave = useLeave();
   const selection = detail.peekIssue;
   const {
@@ -143,11 +143,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
 
   useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown(event));
 
-  const handleRestore = async () => {
-    await issueOperations.restore(workspaceSlug, projectId, issueId);
-    removeRoutePeekId();
-  };
-
   const peekOverviewIssueClassName = cn(
     !embedIssue
       ? "absolute z-[25] flex flex-col overflow-hidden rounded-sm border border-subtle bg-surface-1 transition-all duration-300"
@@ -162,6 +157,28 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const shouldUsePortal = !embedIssue;
 
   const portalContainer = document.getElementById("full-screen-portal");
+
+  const at = { workspaceSlug, projectId, issueId };
+  const body = (
+    <PeekOverviewIssueDetails
+      {...at}
+      editorRef={editorRef}
+      issueOperations={issueOperations}
+      disabled={disabled}
+      isArchived={archived}
+      setTitleStatus={setTitleStatus}
+      setDescriptionStatus={setDescriptionStatus}
+    />
+  );
+  const widgets = (
+    <div className="py-2">
+      <IssueDetailWidgets {...at} disabled={disabled || archived} />
+    </div>
+  );
+  const properties = (
+    <PeekOverviewProperties {...at} issueOperations={issueOperations} disabled={disabled || archived} />
+  );
+  const activity = <IssueActivity {...at} disabled={archived} />;
 
   const content = (
     <div className="w-full text-body-sm-regular">
@@ -198,7 +215,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                 toggleDeleteIssueModal={toggleDeleteIssueModal}
                 toggleArchiveIssueModal={toggleArchiveIssueModal}
                 toggleEditIssueModal={toggleEditIssueModal}
-                handleRestoreIssue={handleRestore}
+                issueOperations={issueOperations}
                 issueId={issueId}
                 workspaceSlug={workspaceSlug}
                 projectId={projectId}
@@ -209,90 +226,30 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               {/* content, a crash of which leaves the header, with its close */}
               <div className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
                 <ErrorBoundary>
-                  {["side-peek", "modal"].includes(peekMode) ? (
-                    <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
-                      <PeekOverviewIssueDetails
-                        editorRef={editorRef}
-                        workspaceSlug={workspaceSlug}
-                        projectId={projectId}
-                        issueId={issueId}
-                        issueOperations={issueOperations}
-                        disabled={disabled}
-                        isArchived={archived}
-                        setTitleStatus={setTitleStatus}
-                        setDescriptionStatus={setDescriptionStatus}
-                      />
-
-                      <div className="py-2">
-                        <IssueDetailWidgets
-                          workspaceSlug={workspaceSlug}
-                          projectId={projectId}
-                          issueId={issueId}
-                          disabled={disabled || archived}
-                        />
-                      </div>
-
-                      <PeekOverviewProperties
-                        workspaceSlug={workspaceSlug}
-                        projectId={projectId}
-                        issueId={issueId}
-                        issueOperations={issueOperations}
-                        disabled={disabled || archived}
-                      />
-
-                      <IssueActivity
-                        workspaceSlug={workspaceSlug}
-                        projectId={projectId}
-                        issueId={issueId}
-                        disabled={archived}
-                      />
-                    </div>
-                  ) : (
+                  {peekMode === "full-screen" ? (
                     <div className="vertical-scrollbar flex h-full w-full overflow-auto">
                       <div className="relative h-full w-full space-y-6 overflow-auto p-4 py-5">
                         <div className="space-y-3">
-                          <PeekOverviewIssueDetails
-                            editorRef={editorRef}
-                            workspaceSlug={workspaceSlug}
-                            projectId={projectId}
-                            issueId={issueId}
-                            issueOperations={issueOperations}
-                            disabled={disabled}
-                            isArchived={archived}
-                            setTitleStatus={setTitleStatus}
-                            setDescriptionStatus={setDescriptionStatus}
-                          />
-
-                          <div className="py-2">
-                            <IssueDetailWidgets
-                              workspaceSlug={workspaceSlug}
-                              projectId={projectId}
-                              issueId={issueId}
-                              disabled={disabled || archived}
-                            />
-                          </div>
-
-                          <IssueActivity
-                            workspaceSlug={workspaceSlug}
-                            projectId={projectId}
-                            issueId={issueId}
-                            disabled={archived}
-                          />
+                          {body}
+                          {widgets}
+                          {activity}
                         </div>
                       </div>
                       <div
-                        className={`vertical-scrollbar scrollbar-sm h-full !w-[400px] flex-shrink-0 overflow-hidden border-l border-subtle p-4 py-5 ${
-                          archived ? "pointer-events-none" : ""
-                        }`}
+                        className={cn(
+                          "vertical-scrollbar scrollbar-sm h-full !w-[400px] flex-shrink-0 overflow-hidden border-l border-subtle p-4 py-5",
+                          { "pointer-events-none": archived }
+                        )}
                       >
-                        <PeekOverviewProperties
-                          workspaceSlug={workspaceSlug}
-                          projectId={projectId}
-                          issueId={issueId}
-                          issueOperations={issueOperations}
-                          disabled={disabled || archived}
-                        />
+                        {properties}
                       </div>
+                    </div>
+                  ) : (
+                    <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
+                      {body}
+                      {widgets}
+                      {properties}
+                      {activity}
                     </div>
                   )}
                 </ErrorBoundary>

@@ -64,13 +64,7 @@ describe.each(["description", "comment"])("the plain images of a %s", (kind) => 
       onChange,
     };
     await act(async () =>
-      root.render(
-        kind === "comment" ? (
-          <LiteTextEditorWithRef {...props} />
-        ) : (
-          <RichTextEditorWithRef {...props} bubbleMenuEnabled={false} />
-        )
-      )
+      root.render(kind === "comment" ? <LiteTextEditorWithRef {...props} /> : <RichTextEditorWithRef {...props} />)
     );
     const { editor } = await vi.waitFor(() => {
       const field = host.querySelector<HTMLElement & { editor: Editor }>(".ProseMirror");

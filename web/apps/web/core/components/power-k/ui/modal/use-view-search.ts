@@ -6,7 +6,7 @@
 import type { Project, View } from "@nerve/api-client";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 // store
 import type { RootStore } from "@/store/root.store";
 

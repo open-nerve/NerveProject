@@ -18,7 +18,7 @@ import { IssueDetailHost } from "./detail-host";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parents" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "parents" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

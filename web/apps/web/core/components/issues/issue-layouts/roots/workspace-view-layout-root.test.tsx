@@ -13,7 +13,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import type { RootStore } from "@/store/root.store";
 import { WorkspaceViewLayoutRoot } from "./workspace-view-layout-root";
 
@@ -21,7 +21,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -74,15 +74,15 @@ async function shown() {
 }
 /** The priority control of the row of the work item id. */
 const priorityOf = (id: string) =>
-  [...(document.getElementById(`issue-${id}`)?.closest("tr")?.querySelectorAll("button") ?? [])].filter((button) =>
-    button.textContent?.startsWith("common.priority: ")
+  [...(document.querySelector(`[data-issue-id="${id}"]`)?.closest("tr")?.querySelectorAll("button") ?? [])].filter(
+    (button) => button.textContent?.startsWith("common.priority: ")
   );
 
 it("draws the workspace's work items as the spreadsheet, in the page's own preview host", async () => {
   await shown();
   expect(page.lists()).toHaveLength(1);
   expect(document.querySelector("table")).not.toBeNull();
-  expect(document.querySelectorAll('[id^="issue-in-"]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-issue-id^="in-"]').length).toBeGreaterThan(0);
   expect(bound.peek).toEqual({
     hostScope: JSON.stringify(["workspace-view", "ws", "all-issues"]),
     store: EIssuesStoreType.GLOBAL,
@@ -118,13 +118,13 @@ it("creates nothing from its table, and shows no cycle or modules column", async
 const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 it("stays while its list is read again, and says so by its line", async () => {
   await shown();
-  const row = document.getElementById("issue-in-a")!;
+  const row = document.querySelector('[data-issue-id="in-a"]')!;
   expect(saysReading()).toBe(false);
   await act(async () => {
     page.app.issue.markScopeListsStale(page.app.issue.scope("ws", "A"));
     await until(() => page.lists().length === 2, "the list, read again");
   });
-  expect([document.getElementById("issue-in-a") === row, saysReading()]).toEqual([true, true]);
+  expect([document.querySelector('[data-issue-id="in-a"]') === row, saysReading()]).toEqual([true, true]);
   await page.answerList([issueOf("in-a", "A"), issueOf("in-b", "B")]);
-  expect([document.getElementById("issue-in-a") === row, saysReading()]).toEqual([true, false]);
+  expect([document.querySelector('[data-issue-id="in-a"]') === row, saysReading()]).toEqual([true, false]);
 });

@@ -20,7 +20,7 @@ import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "peek" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "peek" }) }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),

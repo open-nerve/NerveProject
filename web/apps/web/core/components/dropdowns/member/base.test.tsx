@@ -23,8 +23,8 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
 
-/** Renders the lead's dropdown, as a caller that defers it or not, and gives it a tabIndex or not; gives its markup. */
-function render(renderByDefault?: boolean, tabIndex?: number) {
+/** Renders the lead's dropdown, given a tabIndex or not; gives its markup. */
+function render(tabIndex?: number) {
   emptyShown();
   return renderToStaticMarkup(
     <MemberDropdownBase
@@ -35,7 +35,6 @@ function render(renderByDefault?: boolean, tabIndex?: number) {
       onChange={() => {}}
       buttonVariant="border-with-text"
       placeholder="Lead"
-      renderByDefault={renderByDefault}
       tabIndex={tabIndex}
     />
   );
@@ -46,15 +45,7 @@ beforeEach(() => {
 });
 
 describe("MemberDropdownBase", () => {
-  it("keeps a single native select trigger even when its caller defers content", () => {
-    render(false);
-    const content = renderToStaticMarkup(shown.searchSelects[0]?.customButton);
-    expect(shown.searchSelects).toHaveLength(1);
-    expect(content).toContain(">Lead</span>");
-    expect(content).not.toContain("<button");
-  });
-
-  it("is a select with non-interactive trigger content for deferred and eager callers", () => {
+  it("is a select, its one native trigger's content no control", () => {
     const markup = render();
     const button = renderToStaticMarkup(shown.searchSelects[0]?.customButton);
     expect([
@@ -73,7 +64,7 @@ describe("MemberDropdownBase", () => {
   });
 
   it("gives the caller's tabIndex to the select's only native trigger", () => {
-    render(true, 3);
+    render(3);
     const button = renderToStaticMarkup(shown.searchSelects[0]?.customButton);
     expect([shown.searchSelects[0]?.tabIndex, button.includes("tabindex=")]).toEqual([3, false]);
   });

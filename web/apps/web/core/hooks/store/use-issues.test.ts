@@ -19,20 +19,17 @@ const store = vi.hoisted(() => ({
     projectViewIssuesFilter: { marker: "project's view preferences" },
     globalIssues: { marker: "workspace's view" },
     globalIssuesFilter: { marker: "workspace's view preferences" },
-    workspaceDraftIssues: { marker: "draft" },
   },
 }));
 vi.mock("react", () => ({ useContext: () => store }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: {} }));
 
 describe("issue store selection", () => {
-  it("keeps default, project, profile, archived and workspace draft selection", () => {
+  it("keeps default, project, profile and archived selection", () => {
     expect(useIssues(EIssuesStoreType.DEFAULT).issues).toEqual(store.issue.projectIssues);
     expect(useIssues(EIssuesStoreType.PROJECT).issues).toEqual(store.issue.projectIssues);
     expect(useIssues(EIssuesStoreType.PROFILE).issues).toEqual(store.issue.profileIssues);
     expect(useIssues(EIssuesStoreType.ARCHIVED).issues).toEqual(store.issue.archivedIssues);
-    expect(useIssues(EIssuesStoreType.WORKSPACE_DRAFT).issues).toEqual(store.issue.workspaceDraftIssues);
-    expect(useIssues(EIssuesStoreType.WORKSPACE_DRAFT)).not.toHaveProperty("issuesFilter");
   });
   it("selects the cycle page's own list and preferences, not the project page's", () => {
     const cycle = useIssues(EIssuesStoreType.CYCLE);

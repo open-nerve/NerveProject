@@ -10,7 +10,7 @@ import { Field, FieldError } from "@makeplane/propel/components/field";
 import { useTranslation } from "@nerve/i18n";
 import type { DateRange } from "@nerve/propel/calendar";
 // nerve imports
-import type { TDateRangeFilterFieldConfig, TFilterConditionNode, TFilterProperty } from "@nerve/types";
+import type { TDateRangeFilterFieldConfig, TFilterCondition, TFilterProperty } from "@nerve/types";
 import { cn, getDate, renderFormattedPayloadDate, toFilterArray } from "@nerve/utils";
 // components
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
@@ -19,7 +19,7 @@ import { COMMON_FILTER_ITEM_BORDER_CLASSNAME } from "../../shared";
 
 type TDateRangeFilterValueInputProps<P extends TFilterProperty> = {
   config: TDateRangeFilterFieldConfig;
-  condition: TFilterConditionNode<P, string>;
+  condition: TFilterCondition<P, string>;
   isDisabled?: boolean;
   onChange: (value: string[]) => void;
 };

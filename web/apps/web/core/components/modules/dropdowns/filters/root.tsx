@@ -6,13 +6,14 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 // nerve imports
+import { DATE_AFTER_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { toggledOptions } from "@nerve/utils";
 // components
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
-import { FilterDate } from "@/components/planning/filter-date";
+import { FilterOption, FilterSearch } from "@/components/common/filter-menu";
+import { FilterDate } from "@/components/common/filters/date";
+import { FilterMembers } from "@/components/common/filters/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
@@ -20,7 +21,6 @@ import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 // store
 import type { ModuleListKind } from "@/store/planning/module_filter.store";
 // local imports
-import { FilterMembers } from "./members";
 import { FilterStatus } from "./status";
 
 type Props = {
@@ -80,29 +80,11 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="bg-surface-1 p-2.5 pb-0">
-        <div className="flex items-center gap-1.5 rounded-sm border-[0.5px] border-subtle bg-surface-2 px-1.5 py-1 text-11">
-          <SearchOutline className="text-placeholder" width={12} height={12} aria-hidden="true" />
-          <input
-            type="text"
-            className="w-full bg-surface-2 outline-none placeholder:text-placeholder"
-            placeholder={t("common.filter_options.search")}
-            aria-label={t("common.filter_options.search")}
-            value={filtersSearchQuery}
-            onChange={(e) => setFiltersSearchQuery(e.target.value)}
-          />
-          {filtersSearchQuery !== "" && (
-            <button
-              type="button"
-              className="grid place-items-center"
-              aria-label={t("common.search.clear")}
-              onClick={() => setFiltersSearchQuery("")}
-            >
-              <CloseOutline className="text-tertiary" height={12} width={12} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+      <FilterSearch
+        label={t("common.filter_options.search")}
+        query={filtersSearchQuery}
+        onSearch={setFiltersSearchQuery}
+      />
       <div className="vertical-scrollbar scrollbar-sm h-full w-full divide-y divide-subtle-1 overflow-y-auto px-2.5">
         {list === "default" && <FavoritesOption workspaceSlug={workspaceSlug} projectId={projectId} />}
         {list === "default" && (
@@ -118,6 +100,7 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
         )}
         <div className="py-2">
           <FilterMembers
+            inOrderGiven
             title={t("lead")}
             appliedFilters={filters.lead}
             handleUpdate={(lead) => updateFilters(projectId, list, { lead: toggledOptions(filters.lead, [lead]) })}
@@ -127,6 +110,7 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
         </div>
         <div className="py-2">
           <FilterMembers
+            inOrderGiven
             title={t("members")}
             appliedFilters={filters.members}
             handleUpdate={(member) =>
@@ -138,6 +122,7 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
         </div>
         <div className="py-2">
           <FilterDate
+            presets={DATE_AFTER_FILTER_OPTIONS}
             title={t("start_date")}
             appliedFilters={filters.start_date}
             handleUpdate={(days) =>
@@ -148,6 +133,7 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
         </div>
         <div className="py-2">
           <FilterDate
+            presets={DATE_AFTER_FILTER_OPTIONS}
             title={t("due_date")}
             appliedFilters={filters.target_date}
             handleUpdate={(days) =>

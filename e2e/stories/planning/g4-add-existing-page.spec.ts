@@ -174,7 +174,7 @@ test("G4 (page): Sprint's empty page adds existing work items in its dialog, nam
   expect(added.status()).toBe(200);
   await expect(dialog).toHaveCount(0);
   expect(toU).toEqual([{ target_date: date, cycle_id: sprint.id }]);
-  await expect(day.locator(`[id="issue-${u.id}"]`)).toBeVisible();
+  await expect(day.locator(`[data-issue-id="${u.id}"]`)).toBeVisible();
   const uJoined = (await lastWrite(db, u.id)).at;
   await expectCycleRows(db, u.id, [{ target: "Sprint", added: uJoined, removed: null, adder: mem, by: mem }]);
   expect(await issueRead(api, w.token, u.id)).toMatchObject({ status: 200, issue: { target_date: date } });

@@ -26,12 +26,14 @@ let root: ReturnType<typeof createRoot>;
 const command = vi.fn();
 const onClose = vi.fn();
 const search = vi.fn<(query: string) => Promise<TMentionSection[]>>();
+const openSearch = vi.fn(() => search);
 const ref = createRef<CommandListInstance>();
 beforeEach(() => {
   vi.useFakeTimers();
   command.mockClear();
   onClose.mockClear();
   search.mockReset();
+  openSearch.mockClear();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -48,7 +50,7 @@ const render = (query: string) =>
         ref={ref}
         query={query}
         command={command}
-        searchCallback={search}
+        openSearch={openSearch}
         onClose={onClose}
         renderError={(_error, retry) => (
           <div role="alert">
@@ -75,6 +77,17 @@ it("keeps the newer results when an older query resolves last", async () => {
   await act(async () => old.resolve(section("Stale")));
   expect(host.textContent).toContain("Newest");
   expect(host.textContent).not.toContain("Stale");
+});
+it("asks one search, opened with the list, for all that is typed in it", async () => {
+  search.mockResolvedValue(section("Someone"));
+  for (const query of ["a", "al", "ali"]) {
+    // oxlint-disable-next-line no-await-in-loop -- Typed one after another.
+    await render(query);
+    // oxlint-disable-next-line no-await-in-loop
+    await delay();
+  }
+  expect(search.mock.calls).toEqual([["a"], ["al"], ["ali"]]);
+  expect(openSearch).toHaveBeenCalledTimes(1);
 });
 it("does not finish the new loading state while its query is still debouncing", async () => {
   const old = pending();
@@ -143,7 +156,7 @@ it("ends already rendered suggestions on host scope loss, including selection be
         ref={ref}
         query=""
         command={command}
-        searchCallback={search}
+        openSearch={openSearch}
         onClose={onClose}
         scope={scope}
       />

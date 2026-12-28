@@ -20,9 +20,9 @@ import {
   WorkItemsOutline,
 } from "@makeplane/propel/icons";
 // nerve types
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { ISvgIcons } from "@nerve/propel/icons";
-import type { IIssueDisplayProperties, TSpreadsheetColumn } from "@nerve/types";
-
+import type { TSpreadsheetColumn } from "@nerve/types";
 // components
 import {
   SpreadsheetAssigneeColumn,
@@ -40,44 +40,27 @@ import {
   SpreadsheetUpdatedOnColumn,
 } from "@/components/issues/issue-layouts/spreadsheet/columns";
 
-/**
- * This method returns the icon for Spreadsheet column headers
- * @param iconKey
- */
-export function SpreadSheetPropertyIcon(props: ISvgIcons & { iconKey: string }) {
-  const { iconKey, ...iconProps } = props;
-  const Icon = SpreadSheetPropertyIconMap[iconKey];
-  if (!Icon) return null;
-  return <Icon {...iconProps} />;
-}
-
-const SpreadSheetPropertyIconMap: Record<string, FC<ISvgIcons>> = {
-  MembersOutline: MembersOutline,
-  CalendarOutline: CalendarOutline,
-  DueDateOutline: DueDateOutline,
-  LabelsOutline: LabelsOutline,
-  ModuleOutline: ModuleOutline,
-  CyclesOutline: CyclesOutline,
-  PriorityOutline: PriorityOutline,
-  StartDateOutline: StartDateOutline,
-  StateOutline: StateOutline,
-  Link2: LinkOutline,
-  AttachOutline: AttachOutline,
-  WorkItemsOutline: WorkItemsOutline,
+type Column = {
+  /** The icon of the column's head. */
+  Icon: FC<ISvgIcons>;
+  Cell: TSpreadsheetColumn;
+  /** The cell waits for its change, and is told where it is refused; the others go on. */
+  waits?: true;
 };
-
-export const SPREADSHEET_COLUMNS: { [key in keyof IIssueDisplayProperties]: TSpreadsheetColumn } = {
-  assignee: SpreadsheetAssigneeColumn,
-  attachment_count: SpreadsheetAttachmentColumn,
-  created_on: SpreadsheetCreatedOnColumn,
-  due_date: SpreadsheetDueDateColumn,
-  labels: SpreadsheetLabelColumn,
-  modules: SpreadsheetModuleColumn,
-  cycle: SpreadsheetCycleColumn,
-  link: SpreadsheetLinkColumn,
-  priority: SpreadsheetPriorityColumn,
-  start_date: SpreadsheetStartDateColumn,
-  state: SpreadsheetStateColumn,
-  sub_issue_count: SpreadsheetSubIssueColumn,
-  updated_on: SpreadsheetUpdatedOnColumn,
+/** The table's columns, as they are drawn; their order, titles and sorts are SPREADSHEET_PROPERTY_DETAILS. */
+export const SPREADSHEET_COLUMNS: Record<SpreadsheetProperty, Column> = {
+  state: { Icon: StateOutline, Cell: SpreadsheetStateColumn },
+  priority: { Icon: PriorityOutline, Cell: SpreadsheetPriorityColumn },
+  assignee: { Icon: MembersOutline, Cell: SpreadsheetAssigneeColumn },
+  // the picker keeps what was typed in it if its change is refused
+  labels: { Icon: LabelsOutline, Cell: SpreadsheetLabelColumn, waits: true },
+  modules: { Icon: ModuleOutline, Cell: SpreadsheetModuleColumn },
+  cycle: { Icon: CyclesOutline, Cell: SpreadsheetCycleColumn },
+  start_date: { Icon: StartDateOutline, Cell: SpreadsheetStartDateColumn },
+  due_date: { Icon: DueDateOutline, Cell: SpreadsheetDueDateColumn },
+  created_on: { Icon: CalendarOutline, Cell: SpreadsheetCreatedOnColumn },
+  updated_on: { Icon: CalendarOutline, Cell: SpreadsheetUpdatedOnColumn },
+  link: { Icon: LinkOutline, Cell: SpreadsheetLinkColumn },
+  attachment_count: { Icon: AttachOutline, Cell: SpreadsheetAttachmentColumn },
+  sub_issue_count: { Icon: WorkItemsOutline, Cell: SpreadsheetSubIssueColumn },
 };

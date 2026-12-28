@@ -1,0 +1,130 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { SquarePlus } from "lucide-react";
+import { CreateFolderOutline, CyclesOutline, ModuleOutline, WorkItemsOutline } from "@makeplane/propel/icons";
+// nerve imports
+// components
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+// hooks
+import { useCommandPalette } from "@/hooks/store/use-command-palette";
+import { useProject } from "@/hooks/store/use-project";
+import { useUser } from "@/hooks/store/user";
+import { useWorkspace } from "@/hooks/store/use-workspace";
+import { useInstance } from "@/hooks/store/use-instance";
+
+/**
+ * Creation commands - Create any entity in the app, in the palette's order
+ */
+export const usePowerKCreationCommands = (): TPowerKCommandConfig[] => {
+  // store
+  const { config } = useInstance();
+  const {
+    permission: { can, canCreateProject, canCreateView, canWriteCycles, canWriteModules },
+  } = useUser();
+  const { knownProjectIds, getProjectById } = useProject();
+  const { getWorkspaceBySlug } = useWorkspace();
+  const {
+    toggleCreateIssueModal,
+    toggleCreateProjectModal,
+    toggleCreateCycleModal,
+    toggleCreateModuleModal,
+    toggleCreateViewModal,
+  } = useCommandPalette();
+  // derived values
+  const creatableProjects = (ctx: TPowerKContext) => {
+    const workspace = getWorkspaceBySlug(ctx.params.workspaceSlug ?? "");
+    if (!workspace) return [];
+    return knownProjectIds(workspace.id).filter((id) => {
+      const project = getProjectById(id);
+      return project?.workspace_id === workspace.id && !project.archived_at && can("issue.create", workspace.slug, id);
+    });
+  };
+  const canCreateWorkItem = (ctx: TPowerKContext) => creatableProjects(ctx).length > 0;
+  // whether the caller may make one of the address's project's, as the permission store has it: not by his role alone, but
+  // by the project's switch for them too, and never once it is archived
+  const inProject = (may: typeof canCreateView) => (ctx: TPowerKContext) =>
+    may(ctx.params.workspaceSlug ?? "", ctx.params.projectId);
+  const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;
+
+  return [
+    {
+      id: "create_work_item",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_work_item",
+      icon: WorkItemsOutline,
+      shortcut: "c",
+      keySequence: "ni",
+      action: (ctx) => {
+        const projects = creatableProjects(ctx);
+        if (projects.length) toggleCreateIssueModal(true, undefined, projects);
+      },
+      isEnabled: canCreateWorkItem,
+      isVisible: canCreateWorkItem,
+      closeOnSelect: true,
+    },
+    {
+      id: "create_view",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_view",
+      icon: WorkItemsOutline,
+      keySequence: "nv",
+      action: () => toggleCreateViewModal(true),
+      isEnabled: inProject(canCreateView),
+      isVisible: inProject(canCreateView),
+      closeOnSelect: true,
+    },
+    {
+      id: "create_cycle",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_cycle",
+      icon: CyclesOutline,
+      keySequence: "nc",
+      action: () => toggleCreateCycleModal(true),
+      isEnabled: inProject(canWriteCycles),
+      isVisible: inProject(canWriteCycles),
+      closeOnSelect: true,
+    },
+    {
+      id: "create_module",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_module",
+      icon: ModuleOutline,
+      keySequence: "nm",
+      action: () => toggleCreateModuleModal(true),
+      isEnabled: inProject(canWriteModules),
+      isVisible: inProject(canWriteModules),
+      closeOnSelect: true,
+    },
+    {
+      id: "create_project",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_project",
+      icon: CreateFolderOutline,
+      keySequence: "np",
+      action: () => toggleCreateProjectModal(true),
+      isEnabled: (ctx) => canCreateProject(ctx.params.workspaceSlug),
+      isVisible: (ctx) => canCreateProject(ctx.params.workspaceSlug),
+      closeOnSelect: true,
+    },
+    {
+      id: "create_workspace",
+      type: "action",
+      group: "create",
+      i18n_title: "power_k.creation_actions.create_workspace",
+      icon: SquarePlus,
+      action: (ctx) => ctx.navigate("/create-workspace"),
+      isEnabled: () => Boolean(!isWorkspaceCreationDisabled),
+      isVisible: () => Boolean(!isWorkspaceCreationDisabled),
+      closeOnSelect: true,
+    },
+  ];
+};

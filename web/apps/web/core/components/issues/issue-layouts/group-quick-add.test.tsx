@@ -13,7 +13,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
@@ -23,9 +23,10 @@ import { cycleOf, loadProjects, moduleOf, projectOf, stateOf } from "@/store/pro
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
+import { FakeRows } from "./fake-row-capabilities";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return bound.app;
@@ -130,11 +131,7 @@ const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
 const common = {
   orderBy: "sort_order" as const,
-  updateIssue: undefined,
-  quickActions: () => null,
-  displayProperties: undefined,
   collapsedGroups: { group_by: [], sub_group_by: [] },
-  canEditProperties: () => true,
   handleOnDrop: async () => {},
   showEmptyGroup: true,
   quickAddCallback: create,
@@ -155,11 +152,13 @@ const show = (layout: "list" | "board", grouping: Grouping) => {
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          {layout === "list" ? (
-            <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
-          ) : (
-            <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
-          )}
+          <FakeRows>
+            {layout === "list" ? (
+              <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
+            ) : (
+              <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
+            )}
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )
@@ -231,12 +230,14 @@ it("sends a board cell's cycle and module from its quick add, its column's and i
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          <KanBanSwimLanes
-            {...boardProps}
-            groups={tab.app.issue.projectIssues.groups!}
-            group_by="cycle"
-            sub_group_by="module"
-          />
+          <FakeRows>
+            <KanBanSwimLanes
+              {...boardProps}
+              groups={tab.app.issue.projectIssues.groups!}
+              group_by="cycle"
+              sub_group_by="module"
+            />
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )
@@ -292,12 +293,14 @@ it("offers a quick add in no cell of a board's lane or column nerve refuses", as
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          <KanBanSwimLanes
-            {...boardProps}
-            groups={tab.app.issue.projectIssues.groups!}
-            group_by="cycle"
-            sub_group_by="module"
-          />
+          <FakeRows>
+            <KanBanSwimLanes
+              {...boardProps}
+              groups={tab.app.issue.projectIssues.groups!}
+              group_by="cycle"
+              sub_group_by="module"
+            />
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )

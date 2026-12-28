@@ -16,7 +16,7 @@ import WorkspaceNotAuthorizedImg from "@/app/assets/auth/workspace-not-authorize
 // components
 import { PageHead } from "@/components/core/page-title";
 // layouts
-import DefaultLayout from "@/layouts/default-layout";
+import DefaultLayout from "@/components/common/default-layout";
 
 type Props = {
   section?: "settings" | "general";

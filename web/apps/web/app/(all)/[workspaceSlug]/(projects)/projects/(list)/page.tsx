@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { ProjectPageRoot } from "@/components/projects/page";
+import { ProjectPageRoot } from "@/components/project/page";
 
 function ProjectsPage() {
   return <ProjectPageRoot />;

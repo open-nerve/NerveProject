@@ -5,9 +5,8 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import { usePlatformOS } from "../../hooks/use-platform-os";
-import { cn } from "../../utils";
 import { ContextMenuItem } from "./item";
 
 export type TContextMenuItem = {
@@ -27,15 +26,31 @@ type ContextMenuProps = {
   parentRef: React.RefObject<HTMLElement | null>;
   items: TContextMenuItem[];
   portalContainer?: Element | null;
+  /** The menu's own look, beside or in place of every menu's. */
+  panelClassName?: string;
+  /** Whether a finger held on the parent opens it too: a list's rows, which a finger scrolls and drags, say not. */
+  longPress?: boolean;
+  /** Whether one that a pointer opens has the keyboard on none of its items, until an arrow comes to one. */
+  pointerMarksNone?: boolean;
 };
+
+/**
+ * How long a finger is held for a long press, how far it may stray meanwhile, in pixels, and for how long a press beside
+ * the menu it opened closes nothing: the finger is on what lies over the page by then, and browsers make a press there
+ * of its being lifted.
+ */
+const LONG_PRESS = { ms: 500, stray: 10, grace: 500 };
+
 function enabledItems(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
 }
-function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
+function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress, pointerMarksNone }: ContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const openedByKeyboard = useRef(false);
+  const graceUntil = useRef(0);
   const { isMobile } = usePlatformOS();
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -46,7 +61,8 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
     const parent = parentRef.current,
       panel = contextMenuRef.current;
     if (!parent || !panel) return;
-    const open = (x: number, y: number, target: EventTarget | null) => {
+    const open = (x: number, y: number, target: EventTarget | null, byKeyboard = false) => {
+      openedByKeyboard.current = byKeyboard;
       // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus.
       const trigger =
         target instanceof Element ? target.closest<HTMLElement>("a[href], button:not(:disabled), [tabindex]") : null;
@@ -63,31 +79,63 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
       setIsOpen(true);
     };
     const contextmenu = (event: MouseEvent) => {
-      if (isMobile) return;
+      if (isMobile && !longPress) return;
       event.preventDefault();
       event.stopPropagation();
       open(event.clientX, event.clientY, event.target);
+    };
+    // Safari says nothing of a long press: it has no contextmenu for a finger
+    let held: ReturnType<typeof setTimeout> | undefined;
+    let from = { x: 0, y: 0 };
+    const release = () => clearTimeout(held);
+    const touchstart = (event: TouchEvent) => {
+      release();
+      const [touch] = event.touches;
+      if (!touch || event.touches.length > 1) return;
+      from = { x: touch.clientX, y: touch.clientY };
+      held = setTimeout(() => {
+        graceUntil.current = Date.now() + LONG_PRESS.grace;
+        open(from.x, from.y, event.target);
+      }, LONG_PRESS.ms);
+    };
+    const touchmove = ({ touches: [touch] }: TouchEvent) => {
+      if (!touch || Math.hypot(touch.clientX - from.x, touch.clientY - from.y) > LONG_PRESS.stray) release();
     };
     const keyboard = (event: KeyboardEvent) => {
       if (isComposing(event) || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
       event.preventDefault();
       event.stopPropagation();
       const box = parent.getBoundingClientRect();
-      open(box.left, box.bottom, event.target);
+      open(box.left, box.bottom, event.target, true);
     };
     parent.addEventListener("contextmenu", contextmenu);
     parent.addEventListener("keydown", keyboard);
+    if (longPress) {
+      parent.addEventListener("touchstart", touchstart, { passive: true });
+      parent.addEventListener("touchmove", touchmove, { passive: true });
+      parent.addEventListener("touchend", release);
+      parent.addEventListener("touchcancel", release);
+    }
     return () => {
+      release();
       parent.removeEventListener("contextmenu", contextmenu);
       parent.removeEventListener("keydown", keyboard);
+      parent.removeEventListener("touchstart", touchstart);
+      parent.removeEventListener("touchmove", touchmove);
+      parent.removeEventListener("touchend", release);
+      parent.removeEventListener("touchcancel", release);
     };
-  }, [isMobile, parentRef]);
+  }, [isMobile, longPress, parentRef]);
   useLayoutEffect(() => {
-    if (isOpen && contextMenuRef.current) (enabledItems(contextMenuRef.current)[0] ?? contextMenuRef.current).focus();
-  }, [isOpen]);
+    const panel = contextMenuRef.current;
+    if (!isOpen || !panel) return;
+    const first = pointerMarksNone && !openedByKeyboard.current ? undefined : enabledItems(panel)[0];
+    (first ?? panel).focus();
+  }, [isOpen, pointerMarksNone]);
   useEffect(() => {
     if (!isOpen) return;
     const outside = (event: MouseEvent) => {
+      if (Date.now() < graceUntil.current) return;
       if (event.target instanceof Node && !contextMenuRef.current?.contains(event.target)) setIsOpen(false);
     };
     document.addEventListener("mousedown", outside, true);
@@ -107,7 +155,10 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
         ref={contextMenuRef}
         role="menu"
         tabIndex={-1}
-        className="vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5"
+        className={cn(
+          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5",
+          panelClassName
+        )}
         style={{ top: position.y, left: position.x }}
         data-context-menu="true"
         onKeyDown={(event) => {
@@ -132,7 +183,7 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
             event.key === "ArrowDown"
               ? (current + 1) % buttons.length
               : event.key === "ArrowUp"
-                ? (current - 1 + buttons.length) % buttons.length
+                ? (current <= 0 ? buttons.length : current) - 1
                 : event.key === "Home"
                   ? 0
                   : event.key === "End"

@@ -17,11 +17,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module, Project } from "@nerve/api-client";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
+import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -29,7 +30,6 @@ import { loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
-import { PowerKWorkItemContextBasedPages } from "./root";
 import type { useWorkItemWrites } from "./writes";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }
 vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: auth.state.loginId }),
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const react = await import("react");
   return { StoreContext: react.createContext(undefined), rootStore: undefined };
 });
@@ -46,43 +46,27 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 
-const PAGE = "update-work-item-module";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, view: Root;
 /** One SWR cache for the test, as the app keeps one across its pages. */
 let cache: Map<string, unknown>;
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
-/** The pages the palette was asked to open (its context's setActivePage). */
-const opened: (TPowerKPageType | null)[] = [];
-const ctx: TPowerKContext = {
+/** The commands whose page the palette was asked to open. */
+const opened: (string | undefined)[] = [];
+const ctx = contextOf({
   params: { workspaceSlug: "ws", workItem: "A-1" },
-  activeCommand: null,
   activeContext: "work-item",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: (page) => {
-    opened.push(page);
-  },
-};
+  setActiveCommand: (command) => void opened.push(command?.id),
+});
 const moduleCommand = () => commands.find((item) => item.id === "add_work_item_to_modules")!;
-/** A pick of the page, handed to the command that opened it, as the palette's host does (wrapper.tsx). */
-const select = (data: unknown) => {
-  const command = moduleCommand();
-  return command.type === "change-page" ? command.onSelect(data, ctx) : undefined;
-};
-const Palette = observer(function Palette({ page }: { page: TPowerKPageType | null }) {
+const Palette = observer(function Palette({ page }: { page: boolean }) {
   commands = usePowerKWorkItemContextBasedCommands();
   return (
     <Command shouldFilter={false}>
-      <Command.List>
-        <PowerKWorkItemContextBasedPages activePage={page} handleSelection={(data) => void select(data)} />
-      </Command.List>
+      <Command.List>{page && pageOfCommand(moduleCommand(), ctx)}</Command.List>
     </Command>
   );
 });
-type Address = { page: TPowerKPageType | null; workItem: string };
+type Address = { page: boolean; workItem: string };
 function View({ page, workItem }: Address) {
   const value = useMemo(() => ({ workspaceSlug: "ws", workItem }), [workItem]);
   return (
@@ -95,7 +79,7 @@ function View({ page, workItem }: Address) {
     </SWRConfig>
   );
 }
-const render = (page: TPowerKPageType | null = PAGE, workItem = "A-1") =>
+const render = (page = true, workItem = "A-1") =>
   act(async () => view.render(<View page={page} workItem={workItem} />));
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -201,15 +185,19 @@ it.each([
   await setup([], role, project);
   if (archived)
     tab.app.issue.issues.acceptRead({ ...issue, archived_at: "2026-10-30T00:00:00Z" }, tab.app.issue.captureRead());
-  await render(null);
+  await render(false);
   expect(moduleCommand().isVisible(ctx)).toBe(offered);
   expect(moduleCommand().isEnabled(ctx)).toBe(offered);
 });
 
 it("Shift+M opens its page through the palette's shortcuts, which M and Cmd+Shift+M do not", async () => {
   await setup();
-  await render(null);
-  expect(moduleCommand()).toMatchObject({ type: "change-page", page: PAGE, modifierShortcut: "shift+m" });
+  await render(false);
+  expect(moduleCommand()).toMatchObject({
+    type: "change-page",
+    i18n_placeholder: "power_k.page_placeholders.update_work_item_module",
+    modifierShortcut: "shift+m",
+  });
   expect(moduleCommand().shortcut).toBeUndefined();
   const keys = commands.flatMap((item) => [item.shortcut, item.keySequence, item.modifierShortcut]).filter(Boolean);
   expect(new Set(keys).size).toBe(keys.length);
@@ -229,7 +217,7 @@ it("Shift+M opens its page through the palette's shortcuts, which M and Cmd+Shif
     press({ key: "M", shiftKey: true, metaKey: true });
     expect(opened).toEqual([]);
     press({ key: "M", shiftKey: true });
-    expect(opened).toEqual([PAGE]);
+    expect(opened).toEqual(["add_work_item_to_modules"]);
     expect(palettes).toBe(1);
   } finally {
     document.removeEventListener("keydown", handler.handleKeyDown);
@@ -240,7 +228,7 @@ it("Shift+M opens its page through the palette's shortcuts, which M and Cmd+Shif
 it("reads the project's modules as its page opens, then offers each it may join, whatever its status", async () => {
   const { alpha, beta, gamma, delta } = modulesOfA();
   await setup([beta.id]);
-  await render(null);
+  await render(false);
   expect(lists()).toEqual([]);
   await render();
   expect(lists()).toHaveLength(1);
@@ -339,14 +327,14 @@ it("says why once the project's modules are turned off while its page is open, w
 
 it("an old work item's command cannot change the modules of the one now at its address", async () => {
   await setup();
-  await render(null);
+  await render(false);
   const old = moduleCommand();
   const other = { ...issueDetailOf("y"), sequence_id: 2 };
   await act(async () => tab.app.issue.issues.acceptRead(other, tab.app.issue.captureRead()));
-  await render(null, "A-2");
-  await render(null);
+  await render(false, "A-2");
+  await render(false);
   await act(async () => {
-    if (old.type === "change-page") void old.onSelect("m-A-Alpha", ctx);
+    void pickOn(old, "m-A-Alpha", ctx);
   });
   await settle();
   expect(patches()).toEqual([]);
@@ -357,7 +345,7 @@ it("a queued module change goes on in its turn, though the user is on another wo
   await pick("Alpha");
   await act(async () => until(() => patches().length === 1, "the first change"));
   await pick("Beta");
-  await render(null, "A-2");
+  await render(false, "A-2");
   await confirm(0, ["m-A-Alpha"]);
   await settle();
   expect(patches().map(({ path, body }) => [path, body])).toEqual([

@@ -19,7 +19,7 @@ import {
   notificationTab,
   pageOf,
 } from "@/store/notification/fake-notifications";
-import type { NotificationFilters } from "@/store/notification/filters";
+import type { NotificationFilters } from "@/lib/notification/filters";
 import type { INotificationStore } from "@/store/notification/notification.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 

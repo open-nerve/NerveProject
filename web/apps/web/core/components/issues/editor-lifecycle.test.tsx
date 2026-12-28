@@ -11,7 +11,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
@@ -19,7 +19,7 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "editors" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "editors" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -41,7 +41,7 @@ vi.mock("@/components/core/description-versions", () => ({
     <button onClick={() => void props.handleRestore("restored").catch(() => undefined)}>restore version</button>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;

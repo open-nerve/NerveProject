@@ -6,7 +6,7 @@
 
 import { Fragment } from "react";
 // components
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 import { Popover } from "./popover";
 // types
 import type { TPopoverMenu } from "./types";

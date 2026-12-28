@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -20,11 +20,12 @@ import { getGroupByColumns } from "./group-columns";
 import { IssuesHeader } from "../header";
 import { ProjectEmptyState } from "./empty-states/project-issues";
 import { ProjectArchivedEmptyState } from "./empty-states/archived-issues";
+import { FakeRows } from "./fake-row-capabilities";
 const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   route: { workspaceSlug: "ws", projectId: "B" as string | undefined },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -195,10 +196,6 @@ it.each(["list", "kanban"] as const)(
   async (layout) => {
     const common = {
       orderBy: "sort_order" as const,
-      updateIssue: undefined,
-      quickActions: () => null,
-      displayProperties: undefined,
-      canEditProperties: () => true,
       handleOnDrop: async () => {},
       collapsedGroups: { group_by: [], sub_group_by: [] },
       handleCollapsedGroups: () => {},
@@ -211,26 +208,28 @@ it.each(["list", "kanban"] as const)(
       renderer.render(
         <MemoryRouter>
           <StoreContext.Provider value={tab.app}>
-            {layout === "list" ? (
-              <ListGroup
-                {...common}
-                group={{ id: "", name: "All", payload: {} }}
-                group_by={null}
-                groupIssueIds={[]}
-                getGroupIndex={() => 0}
-                enableIssueQuickAdd
-                containerRef={{ current: null }}
-              />
-            ) : (
-              <KanBan
-                {...common}
-                groups={new Map()}
-                getGroupIssueCount={() => 0}
-                group_by="priority"
-                sub_group_by={undefined}
-                enableQuickIssueCreate
-              />
-            )}
+            <FakeRows>
+              {layout === "list" ? (
+                <ListGroup
+                  {...common}
+                  group={{ id: "", name: "All", payload: {} }}
+                  group_by={null}
+                  groupIssueIds={[]}
+                  getGroupIndex={() => 0}
+                  enableIssueQuickAdd
+                  containerRef={{ current: null }}
+                />
+              ) : (
+                <KanBan
+                  {...common}
+                  groups={new Map()}
+                  getGroupIssueCount={() => 0}
+                  group_by="priority"
+                  sub_group_by={undefined}
+                  enableQuickIssueCreate
+                />
+              )}
+            </FakeRows>
           </StoreContext.Provider>
         </MemoryRouter>
       )

@@ -27,7 +27,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
+import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useIntakeLanding } from "../landing";
 import { IntakePageStateProvider } from "../page-state";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";

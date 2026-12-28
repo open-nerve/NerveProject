@@ -9,7 +9,7 @@ import { CalendarMonthsDropdown, CalendarOptionsDropdown } from ".";
 // The names of the calendar's month picker and options, for one who does not see their icons, and the weekends' switch.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

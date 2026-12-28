@@ -31,7 +31,7 @@ const page = vi.hoisted(() => ({
 const shownDialog = vi.hoisted((): { of: IProjectMemberDetails | null } => ({ of: null }));
 /** The props the dialog was given, in the order rendered. */
 const dialogs = vi.hoisted((): ComponentProps<typeof ConfirmProjectMemberRemove>[] => []);
-vi.mock("@/components/projects/settings/useProjectColumns", () => ({
+vi.mock("@/components/project/settings/useProjectColumns", () => ({
   useProjectColumns: () => ({
     columns: [],
     removeMemberModal: shownDialog.of,

@@ -8,6 +8,7 @@ import React, { useContext, useState } from "react";
 import { observer } from "mobx-react";
 import { usePopper } from "react-popper";
 import { ChevronUpOutline, MoreVerticalOutline, TickOutline } from "@makeplane/propel/icons";
+// oxlint-disable-next-line no-restricted-imports -- to retire: a panel placed on its own terms
 import { Popover, Transition } from "@headlessui/react";
 // icons
 import { useTranslation } from "@nerve/i18n";

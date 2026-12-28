@@ -19,7 +19,7 @@ import { ArchivedIssueQuickActions } from "../quick-action-dropdowns/archived-is
 import { IssueListCommandHost } from "../command-host";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -187,8 +187,8 @@ it.each([true, false])(
 );
 it("ends the archive header confirmation on Back before a new read settles, and does not reopen it on Forward", async () => {
   await role(20);
-  await tab.app.issue.issueDetail.fetchIssue("ws", "A", "old");
-  await tab.app.issue.issueDetail.fetchIssue("ws", "A", "new");
+  await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", "old");
+  await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", "new");
   await mount();
   await openDelete();
   const normal = tab.nerve.respond;

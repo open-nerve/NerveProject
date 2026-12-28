@@ -2,16 +2,17 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 
-import { test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 
 import { createApi, type Api } from "./api";
 import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
+import { watchForRepeatedIds } from "./repeated-ids";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
 import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 interface WorkerFixtures {
   /** The worker's own database, a copy of the migrated template, with a pool for the assertions. */
@@ -66,6 +67,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // let those fire and report first.
     { scope: "worker", timeout: nerveFixtureTimeoutMs },
   ],
+  context: async ({ context }, use) => {
+    const repeatedIds = await watchForRepeatedIds(context);
+    await use(context);
+    expect(repeatedIds(), "DOM ids that two elements of a page had").toEqual([]);
+  },
   // page and request resolve relative URLs against the worker's nerve.
   baseURL: async ({ nerve }, use) => {
     await use(nerve.baseURL);

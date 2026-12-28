@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueDisplayFilterOptions } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json, noContent } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
@@ -25,7 +25,7 @@ vi.mock("react-router", () => ({ useParams: () => fixture.params }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "actions" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
   get rootStore() {
     return fixture.app;
@@ -185,7 +185,7 @@ it.each(displays)(
     await commands(async (actions) => {
       await listed(actions);
       const sent = tab.nerve.calls.length;
-      const updated = actions.updateFilters("A", EIssueFilterType.DISPLAY_FILTERS, change);
+      const updated = actions.updateFilters(EIssueFilterType.DISPLAY_FILTERS, change);
       if (relisted) {
         // its list's query changed: the list is read again, under the draft
         const again = await requestedIssue(tab.nerve, () => updated, LIST);

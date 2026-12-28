@@ -5,8 +5,6 @@
  */
 
 import type { Editor, Extensions } from "@tiptap/core";
-// components
-import { EditorContainer } from "@/components/editors";
 // constants
 import { DEFAULT_DISPLAY_CONFIG } from "@/constants/config";
 // hooks
@@ -14,6 +12,8 @@ import { getEditorClassNames } from "@/helpers/common";
 import { useEditor } from "@/hooks/use-editor";
 // types
 import type { IEditorProps } from "@/types";
+// local imports
+import { EditorContainer } from "./editor-container";
 import { EditorContentWrapper } from "./editor-content";
 
 type Props = IEditorProps & {
@@ -35,14 +35,11 @@ export function EditorWrapper(props: Props) {
     getEditorMetaData,
     id,
     initialValue,
-    isTouchDevice,
     images,
     label,
     forwardedRef,
     mentionHandler,
     onChange,
-    onEditorFocus,
-    onTransaction,
     handleEditorReady,
     autofocus,
     placeholder,
@@ -61,12 +58,9 @@ export function EditorWrapper(props: Props) {
     label,
     forwardedRef,
     getEditorMetaData,
-    isTouchDevice,
     initialValue,
     mentionHandler,
     onChange,
-    onEditorFocus,
-    onTransaction,
     handleEditorReady,
     autofocus,
     placeholder,
@@ -88,7 +82,6 @@ export function EditorWrapper(props: Props) {
       editor={editor}
       editorContainerClassName={editorContainerClassName}
       id={id}
-      isTouchDevice={!!isTouchDevice}
     >
       {children?.(editor)}
       <div className="flex flex-col">

@@ -6,7 +6,8 @@ import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
-import { IssueListService, type MemberIssueQuery, type ProjectIssueQuery } from "./issue-list.service";
+import { IssueListService } from "./issue-list.service";
+import type { MemberIssueQuery, ProjectIssueQuery } from "@/lib/issue-list/queries";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

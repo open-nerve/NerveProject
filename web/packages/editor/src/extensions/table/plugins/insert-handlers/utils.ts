@@ -9,6 +9,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import { addColumn, removeColumn, addRow, removeRow, TableMap } from "@tiptap/pm/tables";
 import type { TableRect } from "@tiptap/pm/tables";
 // local imports
+import type { Axis } from "../../table/utilities/helpers";
 import { isCellEmpty } from "../../table/utilities/helpers";
 import { inWholeTable } from "../table-editing";
 
@@ -27,117 +28,34 @@ export type TableInfo = {
   dragMarkerContainerElement?: HTMLElement;
 };
 
-export const createColumnInsertButton = (editor: Editor, tableInfo: TableInfo): HTMLElement => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "table-column-insert-button";
-
-  const icon = document.createElement("span");
-  icon.innerHTML = addSvg;
-  button.appendChild(icon);
-
-  let mouseDownX = 0;
-  let isDragging = false;
-  let dragStarted = false;
-  let lastActionX = 0;
-  const DRAG_THRESHOLD = 5; // pixels to start drag
-  const ACTION_THRESHOLD = 150; // pixels total distance to trigger action
-
-  const onMouseDown = (e: MouseEvent) => {
-    if (e.button !== 0) return; // Only left mouse button
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    mouseDownX = e.clientX;
-    lastActionX = e.clientX;
-    isDragging = false;
-    dragStarted = false;
-
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-  };
-
-  const onMouseMove = (e: MouseEvent) => {
-    const deltaX = e.clientX - mouseDownX;
-    const distance = Math.abs(deltaX);
-
-    // Start dragging if moved more than threshold
-    if (!isDragging && distance > DRAG_THRESHOLD) {
-      isDragging = true;
-      dragStarted = true;
-
-      // Visual feedback
-      button.classList.add("dragging");
-      document.body.style.userSelect = "none";
-    }
-
-    if (isDragging) {
-      const totalDistance = Math.abs(e.clientX - lastActionX);
-
-      // Only trigger action when total distance reaches threshold
-      if (totalDistance >= ACTION_THRESHOLD) {
-        // Determine direction based on current movement relative to last action point
-        const directionFromLastAction = e.clientX - lastActionX;
-
-        // Right direction - add columns
-        if (directionFromLastAction > 0) {
-          insertColumnAfterLast(editor, tableInfo);
-          lastActionX = e.clientX; // Reset action point
-        }
-        // Left direction - delete empty columns
-        else if (directionFromLastAction < 0) {
-          const deleted = removeLastColumn(editor, tableInfo);
-          if (deleted) {
-            lastActionX = e.clientX; // Reset action point
-          }
-        }
-      }
-    }
-  };
-
-  const onMouseUp = () => {
-    document.removeEventListener("mousemove", onMouseMove);
-    document.removeEventListener("mouseup", onMouseUp);
-
-    if (isDragging) {
-      // Clean up drag state
-      button.classList.remove("dragging");
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    } else if (!dragStarted) {
-      // Handle as click if no dragging occurred
-      insertColumnAfterLast(editor, tableInfo);
-    }
-
-    isDragging = false;
-    dragStarted = false;
-  };
-
-  button.addEventListener("mousedown", onMouseDown);
-
-  // Prevent context menu and text selection
-  button.addEventListener("contextmenu", (e) => e.preventDefault());
-  button.addEventListener("selectstart", (e) => e.preventDefault());
-
-  return button;
+/** What an insert button is of each kind, and how far it is dragged, in pixels, for each column or row. */
+const INSERT_BUTTONS: Record<Axis, { className: string; step: number }> = {
+  column: { className: "table-column-insert-button", step: 150 },
+  row: { className: "table-row-insert-button", step: 40 },
 };
 
-export const createRowInsertButton = (editor: Editor, tableInfo: TableInfo): HTMLElement => {
+/** How far the mouse goes, in pixels, before it drags the button. */
+const DRAG_THRESHOLD = 5;
+
+/**
+ * The button after the last column, or the last row, of a table: a click adds one, and so does each step that it is
+ * dragged ahead; each step back takes the last one out while that is empty.
+ */
+export const createInsertButton = (editor: Editor, tableInfo: TableInfo, axis: Axis): HTMLElement => {
+  const { className, step } = INSERT_BUTTONS[axis];
+  const mouseAt = ({ clientX, clientY }: MouseEvent) => (axis === "column" ? clientX : clientY);
+
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "table-row-insert-button";
+  button.className = className;
 
   const icon = document.createElement("span");
   icon.innerHTML = addSvg;
   button.appendChild(icon);
 
-  let mouseDownY = 0;
+  let start = 0;
+  let lastAction = 0;
   let isDragging = false;
-  let dragStarted = false;
-  let lastActionY = 0;
-  const DRAG_THRESHOLD = 5; // pixels to start drag
-  const ACTION_THRESHOLD = 40; // pixels total distance to trigger action
 
   const onMouseDown = (e: MouseEvent) => {
     if (e.button !== 0) return; // Only left mouse button
@@ -145,51 +63,27 @@ export const createRowInsertButton = (editor: Editor, tableInfo: TableInfo): HTM
     e.preventDefault();
     e.stopPropagation();
 
-    mouseDownY = e.clientY;
-    lastActionY = e.clientY;
+    start = mouseAt(e);
+    lastAction = start;
     isDragging = false;
-    dragStarted = false;
 
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("mouseup", onMouseUp);
   };
 
   const onMouseMove = (e: MouseEvent) => {
-    const deltaY = e.clientY - mouseDownY;
-    const distance = Math.abs(deltaY);
-
-    // Start dragging if moved more than threshold
-    if (!isDragging && distance > DRAG_THRESHOLD) {
+    const at = mouseAt(e);
+    if (!isDragging && Math.abs(at - start) > DRAG_THRESHOLD) {
       isDragging = true;
-      dragStarted = true;
 
       // Visual feedback
       button.classList.add("dragging");
       document.body.style.userSelect = "none";
     }
+    if (!isDragging || Math.abs(at - lastAction) < step) return;
 
-    if (isDragging) {
-      const totalDistance = Math.abs(e.clientY - lastActionY);
-
-      // Only trigger action when total distance reaches threshold
-      if (totalDistance >= ACTION_THRESHOLD) {
-        // Determine direction based on current movement relative to last action point
-        const directionFromLastAction = e.clientY - lastActionY;
-
-        // Down direction - add rows
-        if (directionFromLastAction > 0) {
-          insertRowAfterLast(editor, tableInfo);
-          lastActionY = e.clientY; // Reset action point
-        }
-        // Up direction - delete empty rows
-        else if (directionFromLastAction < 0) {
-          const deleted = removeLastRow(editor, tableInfo);
-          if (deleted) {
-            lastActionY = e.clientY; // Reset action point
-          }
-        }
-      }
-    }
+    const changed = at > lastAction ? insertAfterLast(editor, tableInfo, axis) : removeLast(editor, tableInfo, axis);
+    if (changed || at > lastAction) lastAction = at;
   };
 
   const onMouseUp = () => {
@@ -201,13 +95,11 @@ export const createRowInsertButton = (editor: Editor, tableInfo: TableInfo): HTM
       button.classList.remove("dragging");
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
-    } else if (!dragStarted) {
+    } else {
       // Handle as click if no dragging occurred
-      insertRowAfterLast(editor, tableInfo);
+      insertAfterLast(editor, tableInfo, axis);
     }
-
     isDragging = false;
-    dragStarted = false;
   };
 
   button.addEventListener("mousedown", onMouseDown);
@@ -250,44 +142,22 @@ const changeTable = (
   }, tablePos)(editor.state, editor.view.dispatch);
 };
 
-// Column functions
-const insertColumnAfterLast = (editor: Editor, tableInfo: TableInfo) =>
-  changeTable(editor, tableInfo, (tr, rect) => addColumn(tr, rect, rect.right));
+const insertAfterLast = (editor: Editor, tableInfo: TableInfo, axis: Axis): boolean =>
+  changeTable(editor, tableInfo, (tr, rect) =>
+    axis === "column" ? addColumn(tr, rect, rect.right) : addRow(tr, rect, rect.bottom)
+  );
 
-const removeLastColumn = (editor: Editor, tableInfo: TableInfo): boolean =>
+/** Takes the last column or row out, unless there is something in it, or no other. */
+const removeLast = (editor: Editor, tableInfo: TableInfo, axis: Axis): boolean =>
   changeTable(editor, tableInfo, (tr, rect) => {
-    const last = rect.right - 1;
-    // Don't delete if only one column left, or if it has something in it
-    if (last < 1 || !isColumnEmpty(rect, last)) return undefined;
-    removeColumn(tr, rect, last);
+    const { map, table } = rect;
+    const last = (axis === "column" ? map.width : map.height) - 1;
+    const cells =
+      axis === "column"
+        ? Array.from({ length: map.height }, (_, row) => map.map[row * map.width + last])
+        : map.map.slice(last * map.width);
+    if (last < 1 || !cells.every((cell) => isCellEmpty(table.nodeAt(cell)))) return undefined;
+    if (axis === "column") removeColumn(tr, rect, last);
+    else removeRow(tr, rect, last);
     return tr;
   });
-
-const isColumnEmpty = ({ map, table }: TableRect, column: number): boolean => {
-  // Check each cell in the column
-  for (let row = 0; row < map.height; row++) {
-    if (!isCellEmpty(table.nodeAt(map.map[row * map.width + column]))) return false;
-  }
-  return true;
-};
-
-// Row functions
-const insertRowAfterLast = (editor: Editor, tableInfo: TableInfo) =>
-  changeTable(editor, tableInfo, (tr, rect) => addRow(tr, rect, rect.bottom));
-
-const removeLastRow = (editor: Editor, tableInfo: TableInfo): boolean =>
-  changeTable(editor, tableInfo, (tr, rect) => {
-    const last = rect.bottom - 1;
-    // Don't delete if only one row left, or if it has something in it
-    if (last < 1 || !isRowEmpty(rect, last)) return undefined;
-    removeRow(tr, rect, last);
-    return tr;
-  });
-
-const isRowEmpty = ({ map, table }: TableRect, row: number): boolean => {
-  // Check each cell in the row
-  for (let column = 0; column < map.width; column++) {
-    if (!isCellEmpty(table.nodeAt(map.map[row * map.width + column]))) return false;
-  }
-  return true;
-};

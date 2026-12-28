@@ -4,5 +4,6 @@
  * See the LICENSE file for details.
  */
 
-export * from "./store";
-export * from "./utils";
+export * from "./rich-filters/filter";
+export * from "./work-item-filters/adapter";
+export * from "./work-item-filters/filter.store";

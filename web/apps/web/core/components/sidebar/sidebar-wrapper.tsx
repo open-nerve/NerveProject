@@ -12,7 +12,7 @@ import { ScrollArea } from "@nerve/propel/scrollarea";
 // components
 import { ProjectNavigationDialog } from "@/components/navigation/project-navigation-dialog";
 import { scrollsAsProjectsDrag } from "@/components/workspace/sidebar/project-drag-scroll";
-import { AppSidebarToggleButton } from "./sidebar-toggle-button";
+import { AppSidebarToggleButton } from "@/components/common/sidebar-toggle-button";
 import { IconButton } from "@nerve/propel/icon-button";
 
 type TSidebarWrapperProps = {

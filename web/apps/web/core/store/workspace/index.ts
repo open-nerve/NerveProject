@@ -10,6 +10,7 @@ import type { ApiClient, SlugAvailability, Workspace, WorkspaceCreate, Workspace
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { Reconciled, dropped, replaced, upserted } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { WorkspacesService } from "@/services/workspace/workspaces.service";
 // store
@@ -39,8 +40,8 @@ export interface IWorkspaceRootStore {
   // crud actions
   createWorkspace: (data: WorkspaceCreate) => Promise<Workspace>;
   updateWorkspace: (workspaceSlug: string, data: WorkspaceUpdate) => Promise<Workspace | undefined>;
-  deleteWorkspace: (workspace: Pick<Workspace, "id" | "slug">) => Promise<void>;
-  leaveWorkspace: (workspace: Pick<Workspace, "id" | "slug">) => Promise<void>;
+  deleteWorkspace: (workspace: WorkspaceRef) => Promise<void>;
+  leaveWorkspace: (workspace: WorkspaceRef) => Promise<void>;
   acceptInvitation: (invitationId: string, token: string) => Promise<Workspace>;
   declineInvitation: (invitationId: string, token: string) => Promise<void>;
   // sub-stores
@@ -168,7 +169,7 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
    * (its members, invitations and the caller's settings there); fails, changing nothing, when nerve refuses
    * @returns {Promise<void>}
    */
-  deleteWorkspace = (workspace: Pick<Workspace, "id" | "slug">): Promise<void> =>
+  deleteWorkspace = (workspace: WorkspaceRef): Promise<void> =>
     this.changes(async () => {
       await this.service.delete(workspace.slug);
       this.list.confirm(dropped(workspace.id));
@@ -179,7 +180,7 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
    * changing nothing, when nerve refuses (the only admin of the workspace or of one of its projects, 409)
    * @returns {Promise<void>}
    */
-  leaveWorkspace = (workspace: Pick<Workspace, "id" | "slug">): Promise<void> =>
+  leaveWorkspace = (workspace: WorkspaceRef): Promise<void> =>
     this.changes(async () => {
       await this.service.leave(workspace.slug);
       this.list.confirm(dropped(workspace.id));

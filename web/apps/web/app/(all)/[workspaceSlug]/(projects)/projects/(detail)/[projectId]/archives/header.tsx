@@ -60,7 +60,7 @@ export const ProjectArchivesHeader = observer(function ProjectArchivesHeader(pro
 
   // the project's archived work items as nerve counts them, grouped or not, while the current list is the project's
   // (P7c R10)
-  const issueCount = issues.pageTotal(projectId);
+  const issueCount = issues.pageTotal(workspaceSlug, projectId);
 
   const activeTabBreadcrumbDetail =
     PROJECT_ARCHIVES_BREADCRUMB_LIST[activeTab as keyof typeof PROJECT_ARCHIVES_BREADCRUMB_LIST];

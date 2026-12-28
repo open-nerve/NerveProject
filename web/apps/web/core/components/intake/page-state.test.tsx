@@ -4,8 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
-import { defaultFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
+import { defaultFilters } from "@/lib/intake/filters";
 import { IntakePageStateProvider, useIntakePageState } from "./page-state";
 
 // The intake page's state (P5a spec 2.6, R5): the filters and the order of the tab the address names (?currentTab, an

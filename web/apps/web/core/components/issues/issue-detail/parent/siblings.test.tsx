@@ -10,7 +10,7 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { IssueParentSiblings } from "./siblings";
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({
@@ -31,11 +31,15 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 
 const root = () => tab.app.issue;
-const show = () =>
+const show = (parentId = "whole") =>
   tab.render(
     <Menu>
       <Menu.Items static>
-        <IssueParentSiblings workspaceSlug="ws" currentIssue={{ ...issueDetailOf("one"), ...one }} parentId="whole" />
+        <IssueParentSiblings
+          workspaceSlug="ws"
+          currentIssue={{ ...issueDetailOf("one"), ...one }}
+          parentId={parentId}
+        />
       </Menu.Items>
     </Menu>
   );
@@ -74,4 +78,16 @@ it("says that it reads the others, never that there are none, when they are read
   expect(reads()).toHaveLength(2);
   await answer();
   expect(text()).toBe("A-8");
+});
+
+it("says that there are no others when the work item is the parent's only one", async () => {
+  root().issues.acceptRead({ ...issueDetailOf("small"), sub_issues_count: 1 }, root().captureRead());
+  await show("small");
+  await act(async () =>
+    tab.nerve
+      .to("/api/v0/issues/small/sub-issues")
+      .at(-1)!
+      .answer(json(200, { data: [{ ...one, parent_id: "small" }] }))
+  );
+  expect(text()).toBe("common.no_sibling_work_items");
 });

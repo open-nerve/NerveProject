@@ -11,15 +11,9 @@ import type {
   NotificationsMarked,
   NotificationUnreadCount,
   NotificationUpdate,
-  operations,
 } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
-
-/**
- * The query of a page of the caller's notifications, as nerve takes it: the tab, the type's senders, the three
- * booleans, the page size, and the cursor as nerve answered it (filters.ts listQuery).
- */
-export type NotificationListQuery = NonNullable<operations["listNotifications"]["parameters"]["query"]>;
+import type { NotificationListQuery } from "@/lib/notification/filters";
 
 /**
  * The caller's notifications (M7 design 3.10, P4 spec 2.1): each operation of nerve's, its answer as nerve gives it.

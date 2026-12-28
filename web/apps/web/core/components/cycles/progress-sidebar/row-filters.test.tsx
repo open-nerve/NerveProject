@@ -16,7 +16,7 @@ import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/c
 import { C1, LIST, PAGE, answerPreferences, cycleRoutesTab } from "../fake-cycle-routes";
 
 const fixture = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return fixture.app;
   },

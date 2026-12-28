@@ -2,7 +2,7 @@
 import type { UploadSession } from "@/store/asset/upload-session";
 import type { ProfileUploadTarget } from "@/store/asset/upload-policy";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 
 /** A view owns one target's upload, created after commit and released on close, target change or unmount. */

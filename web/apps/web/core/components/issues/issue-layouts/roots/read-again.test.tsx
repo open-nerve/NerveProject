@@ -20,7 +20,7 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -86,8 +86,10 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 
 const rows = () =>
-  [...document.querySelectorAll<HTMLElement>('[id^="issue-"]')].filter(({ id }) => /^issue-i-\d$/.test(id));
-const shown = () => rows().map((row) => row.id.replace("issue-", ""));
+  [...document.querySelectorAll<HTMLElement>("[data-issue-id]")].filter(({ dataset }) =>
+    /^i-\d$/.test(dataset.issueId!)
+  );
+const shown = () => rows().map((row) => row.dataset.issueId!);
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name));
 /** What opens and closes the group, or the lane, of that name. */
@@ -332,7 +334,7 @@ it.each(["list", "grouped list", "table"])(
     const withChild = page();
     expect([withChild.includes("Its child"), withChild.includes("common.loading")]).toEqual([true, false]);
     // as a preview of the row has them read
-    void tab.app.issue.issueDetail.fetchSubIssues("ws", "A", parent.id);
+    void tab.app.issue.issueDetail.subIssues.fetchSubIssues("ws", "A", parent.id);
     const again = await request(2);
     expect(page()).toBe(withChild);
     await act(async () => again.answer(json(200, { data: [child] })));

@@ -5,8 +5,8 @@
  */
 
 import { action, computed, observable, makeObservable } from "mobx";
-// lib
-import { storage } from "@/lib/local-storage";
+// nerve imports
+import { siteStorage } from "@nerve/hooks";
 
 const SIDEBAR_COLLAPSED_KEY = "app_sidebar_collapsed";
 
@@ -64,7 +64,7 @@ export class ThemeStore implements IThemeStore {
    * Take the user's choice for a wide window back from the storage, whatever the window's width is now
    */
   restoreSidebar = () => {
-    this.wideSidebarCollapsed = storage.get(SIDEBAR_COLLAPSED_KEY) === "true";
+    this.wideSidebarCollapsed = siteStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
   };
 
   /**
@@ -85,7 +85,7 @@ export class ThemeStore implements IThemeStore {
       this.narrowSidebarCollapsed = !this.narrowSidebarCollapsed;
     } else {
       this.wideSidebarCollapsed = !this.wideSidebarCollapsed;
-      storage.set(SIDEBAR_COLLAPSED_KEY, this.wideSidebarCollapsed.toString());
+      siteStorage.setItem(SIDEBAR_COLLAPSED_KEY, this.wideSidebarCollapsed.toString());
     }
   };
 

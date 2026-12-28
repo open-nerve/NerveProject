@@ -251,7 +251,7 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
   await quiet();
   await workItemLayoutButton(page, "Table").click();
   await sortBy("Most Least", "descending", down.slice(0, 2));
-  const cell = (issue: Issue) => table.locator("tr").filter({ has: page.locator(`td[id="issue-${issue.id}"]`) });
+  const cell = (issue: Issue) => table.locator("tr").filter({ has: page.locator(`td[data-issue-id="${issue.id}"]`) });
   await expect(cell(three)).toContainText("3 attachments");
   await expect(cell(one)).toContainText("1 attachment");
   // the first without attachments, in the order shown

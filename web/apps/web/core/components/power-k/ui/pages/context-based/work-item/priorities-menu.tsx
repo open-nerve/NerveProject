@@ -18,11 +18,11 @@ import { PowerKModalCommandItem } from "../../../modal/command-item";
 
 type Props = {
   handleSelect: (priority: TIssuePriorities) => void;
-  workItemDetails: Issue;
+  workItem: Issue;
 };
 
 export const PowerKWorkItemPrioritiesMenu = observer(function PowerKWorkItemPrioritiesMenu(props: Props) {
-  const { handleSelect, workItemDetails } = props;
+  const { handleSelect, workItem } = props;
   // nerve hooks
   const { t } = useTranslation();
 
@@ -33,7 +33,7 @@ export const PowerKWorkItemPrioritiesMenu = observer(function PowerKWorkItemPrio
           key={priority.key}
           iconNode={<PriorityIcon priority={priority.key} />}
           label={t(priority.key)}
-          isSelected={priority.key === workItemDetails.priority}
+          isSelected={priority.key === workItem.priority}
           onSelect={() => handleSelect(priority.key)}
         />
       ))}

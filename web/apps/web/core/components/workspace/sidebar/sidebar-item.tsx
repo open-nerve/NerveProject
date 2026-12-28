@@ -8,7 +8,6 @@ import { observer } from "mobx-react";
 import { Link, useMatch, useParams } from "react-router";
 // nerve imports
 import type { IWorkspaceSidebarNavigationItem } from "@nerve/constants";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { joinUrlPath } from "@nerve/utils";
 // components
@@ -18,6 +17,7 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // components
 import { getSidebarNavigationItemIcon } from "@/components/workspace/sidebar/helper";
+import { isOpenTo } from "@/lib/permissions";
 
 type Props = {
   item: IWorkspaceSidebarNavigationItem;
@@ -26,7 +26,7 @@ type Props = {
 export const SidebarItemBase = observer(function SidebarItemBase({ item }: Props) {
   const { t } = useTranslation();
   const { workspaceSlug } = useParams();
-  const { allowPermissions } = useUserPermissions();
+  const { getWorkspaceRoleByWorkspaceSlug } = useUserPermissions();
   const { data } = useUser();
 
   const { closeNarrowSidebar } = useAppTheme();
@@ -37,7 +37,7 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item }: Props
     item.key === "your_work" && data?.id ? joinUrlPath(slug, item.href, data?.id) : joinUrlPath(slug, item.href);
   const isActive = useMatch({ path: itemHref, end: item.end ?? false }) !== null;
 
-  if (!allowPermissions(item.access, EUserPermissionsLevel.WORKSPACE, slug)) return null;
+  if (!isOpenTo(item, getWorkspaceRoleByWorkspaceSlug(slug))) return null;
 
   const icon = getSidebarNavigationItemIcon(item.key);
 

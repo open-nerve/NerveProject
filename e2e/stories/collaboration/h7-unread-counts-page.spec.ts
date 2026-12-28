@@ -84,7 +84,7 @@ test("H7 (page): bob's inbox dot and the notifications page's tabs say his unrea
   const watch = await watchPage(page);
   const opened = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await expect(dotOf(inbox(page, 3))).toBeVisible();
   expect(opened().requests.filter((request) => request === countRead(slug))).toEqual([countRead(slug)]);
 

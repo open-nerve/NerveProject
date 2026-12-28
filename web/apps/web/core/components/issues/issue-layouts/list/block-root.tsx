@@ -13,7 +13,6 @@ import { observer } from "mobx-react";
 // nerve helpers
 import { useOutsideClickDetector } from "@nerve/hooks";
 // types
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // components
 import { DropIndicator } from "@nerve/ui";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
@@ -22,20 +21,18 @@ import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-lo
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // types
-import { HIGHLIGHT_CLASS, getIssueBlockId, isIssueNew } from "../utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
+import { getIssueBlockId, isIssueNew } from "../utils";
 import { IssueBlock } from "./block";
 import { useRowExpansion } from "../row-expansion";
 import { OrderedRows } from "../row-move";
 import { useRegisterIdentifierWidth } from "./identifier-width";
-import type { TRenderQuickActions } from "./list-view-types";
 
 type Props = {
   issueId: string;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
-  displayProperties: IIssueDisplayProperties | undefined;
   nestingLevel: number;
+  /** The DOM id of the row that this one is open under. */
+  parentBlockId?: string;
   spacingLeft?: number;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   groupId: string;
@@ -50,11 +47,8 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   const {
     issueId,
     groupId,
-    updateIssue,
-    quickActions,
-    canEditProperties,
-    displayProperties,
     nestingLevel,
+    parentBlockId,
     spacingLeft = 14,
     containerRef,
     isDragAllowed,
@@ -118,9 +112,10 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   if (!issue) return null;
 
   const subIssues = subIssuesStore.subIssuesByIssueId(issueId);
+  const blockId = getIssueBlockId(issueId, groupId, parentBlockId);
   return (
     // clear of the group's header and its quick add, which stay over the rows as they scroll
-    <div className="relative scroll-my-12" ref={issueBlockRef} id={getIssueBlockId(issueId, groupId)}>
+    <div className="relative scroll-my-12" ref={issueBlockRef} id={blockId}>
       <DropIndicator classNames="absolute top-0 z-[2]" isVisible={instruction === "DRAG_OVER"} />
       <RenderIfVisible
         key={`${issueId}`}
@@ -134,10 +129,6 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         <IssueBlock
           issueId={issueId}
           groupId={groupId}
-          updateIssue={updateIssue}
-          quickActions={quickActions}
-          canEditProperties={canEditProperties}
-          displayProperties={displayProperties}
           isExpanded={isExpanded}
           setExpanded={setExpanded}
           nestingLevel={nestingLevel}
@@ -155,11 +146,8 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
             <IssueBlockRoot
               key={`${subIssueId}`}
               issueId={subIssueId}
-              updateIssue={updateIssue}
-              quickActions={quickActions}
-              canEditProperties={canEditProperties}
-              displayProperties={displayProperties}
               nestingLevel={nestingLevel + 1}
+              parentBlockId={blockId}
               spacingLeft={spacingLeft + 12}
               containerRef={containerRef}
               groupId={groupId}

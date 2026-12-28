@@ -46,12 +46,12 @@ import {
 } from "./fake-leaving";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
+vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({
@@ -60,8 +60,8 @@ vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({
 vi.mock("@/components/workspace/content-wrapper", () => ({
   WorkspaceContentWrapper: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => null }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));

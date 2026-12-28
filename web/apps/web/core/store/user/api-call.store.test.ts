@@ -8,7 +8,8 @@ import type { ApiCall } from "@nerve/api-client";
 import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { inTurn } from "@/store/fake-queue";
-import { ALL_CALLS, ApiCallStore } from "@/store/user/api-call.store";
+import { ALL_CALLS } from "@/lib/all-calls";
+import { ApiCallStore } from "@/store/user/api-call.store";
 
 // The account's log of API calls as the stores of a session keep it (M8 P4 spec 2.8, R6, R7; v0 design 7.7), against
 // a fake nerve that answers each request when the test says: each filter's log apart, every credential's or one

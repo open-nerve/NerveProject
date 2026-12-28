@@ -109,9 +109,9 @@ async function shown(
   return { auth, link: `/${acme.slug}/projects/${web.id}/modules/${auth.id}` };
 }
 
-const NEW_TAB = "open_in_new_tab";
-const COPY = "copy_link";
-const NOT_CLOSED = "archive: project_module.archive.only_closed (disabled)";
+const NEW_TAB = "common.actions.open_in_new_tab";
+const COPY = "common.actions.copy_link";
+const NOT_CLOSED = "common.actions.archive: project_module.archive.only_closed (disabled)";
 const creator = (caller: Caller) => ({ ...caller, who: `${caller.who} who created it`, created: true });
 const other = (caller: Caller) => ({ ...caller, created: false });
 /** Where the module is: in the list or in the archive, its project's modules turned on or off. */
@@ -124,27 +124,72 @@ const states = {
 
 it.each([
   // a module not archived, of each status: archived once completed or cancelled alone
-  { ...other(its.admin), status: "backlog", state: "listed", items: ["edit", NEW_TAB, COPY, NOT_CLOSED, "delete"] },
-  { ...other(its.admin), status: "planned", state: "listed", items: ["edit", NEW_TAB, COPY, NOT_CLOSED, "delete"] },
-  { ...other(its.admin), status: "in-progress", state: "listed", items: ["edit", NEW_TAB, COPY, NOT_CLOSED, "delete"] },
-  { ...other(its.admin), status: "paused", state: "listed", items: ["edit", NEW_TAB, COPY, NOT_CLOSED, "delete"] },
-  { ...other(its.admin), status: "completed", state: "listed", items: ["edit", NEW_TAB, COPY, "archive", "delete"] },
-  { ...other(its.admin), status: "cancelled", state: "listed", items: ["edit", NEW_TAB, COPY, "archive", "delete"] },
+  {
+    ...other(its.admin),
+    status: "backlog",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED, "common.actions.delete"],
+  },
+  {
+    ...other(its.admin),
+    status: "planned",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED, "common.actions.delete"],
+  },
+  {
+    ...other(its.admin),
+    status: "in-progress",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED, "common.actions.delete"],
+  },
+  {
+    ...other(its.admin),
+    status: "paused",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED, "common.actions.delete"],
+  },
+  {
+    ...other(its.admin),
+    status: "completed",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.archive", "common.actions.delete"],
+  },
+  {
+    ...other(its.admin),
+    status: "cancelled",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.archive", "common.actions.delete"],
+  },
   // its admins delete it, and its creator while the project's admin or member; its other members do not
-  { ...creator(its.member), status: "completed", state: "listed", items: ["edit", NEW_TAB, COPY, "archive", "delete"] },
-  { ...other(its.member), status: "completed", state: "listed", items: ["edit", NEW_TAB, COPY, "archive"] },
-  { ...other(its.member), status: "in-progress", state: "listed", items: ["edit", NEW_TAB, COPY, NOT_CLOSED] },
+  {
+    ...creator(its.member),
+    status: "completed",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.archive", "common.actions.delete"],
+  },
+  {
+    ...other(its.member),
+    status: "completed",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.archive"],
+  },
+  {
+    ...other(its.member),
+    status: "in-progress",
+    state: "listed",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED],
+  },
   {
     ...other(its.memberAdmin),
     status: "planned",
     state: "listed",
-    items: ["edit", NEW_TAB, COPY, NOT_CLOSED, "delete"],
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_CLOSED, "common.actions.delete"],
   },
   { ...creator(its.guest), status: "completed", state: "listed", items: [NEW_TAB, COPY] },
   { ...other(its.outsider), status: "completed", state: "listed", items: [NEW_TAB, COPY] },
   // archived: restored by one who writes, deleted by none (R5)
-  { ...other(its.admin), status: "completed", state: "archived", items: [NEW_TAB, COPY, "restore"] },
-  { ...creator(its.member), status: "cancelled", state: "archived", items: [NEW_TAB, COPY, "restore"] },
+  { ...other(its.admin), status: "completed", state: "archived", items: [NEW_TAB, COPY, "common.actions.restore"] },
+  { ...creator(its.member), status: "cancelled", state: "archived", items: [NEW_TAB, COPY, "common.actions.restore"] },
   { ...other(its.guest), status: "completed", state: "archived", items: [NEW_TAB, COPY] },
   // nerve refuses every planning write of one it shows only his own work items, the workspace's admin too (OwnOnly)
   { ...creator(its.guestAdmin), status: "completed", state: "listed", items: [NEW_TAB, COPY] },
@@ -153,9 +198,14 @@ it.each([
     ...other(its.guestAdminSeesAll),
     status: "completed",
     state: "listed",
-    items: ["edit", NEW_TAB, COPY, "archive", "delete"],
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.archive", "common.actions.delete"],
   },
-  { ...other(its.guestAdminSeesAll), status: "completed", state: "archived", items: [NEW_TAB, COPY, "restore"] },
+  {
+    ...other(its.guestAdminSeesAll),
+    status: "completed",
+    state: "archived",
+    items: [NEW_TAB, COPY, "common.actions.restore"],
+  },
   // a creator deletes his module by his role in the project, not the workspace's
   { ...creator(its.guestSeesAll), status: "completed", state: "listed", items: [NEW_TAB, COPY] },
   // and nerve refuses every write of the project's modules while they are turned off
@@ -191,11 +241,11 @@ it("names its button by the module, a button with none inside it, and keeps its 
   expect(panel?.closest("[inert]")).toBeNull();
   // the right-click menu offers what the button's does
   expect(offered([...(panel?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])])).toEqual([
-    "edit",
+    "common.actions.edit",
     NEW_TAB,
     COPY,
-    "archive",
-    "delete",
+    "common.actions.archive",
+    "common.actions.delete",
   ]);
 });
 
@@ -225,6 +275,6 @@ it("says it could not copy the link when the browser does not let the page write
 it("opens its page's dialog that changes the module", async () => {
   const { auth } = await shown(its.member, "planned", {});
   expect(held.edit?.isOpen ?? false).toBe(false);
-  await choose(auth.id, "edit");
+  await choose(auth.id, "common.actions.edit");
   expect(held.edit).toMatchObject({ isOpen: true, moduleId: auth.id, projectId: auth.project_id });
 });

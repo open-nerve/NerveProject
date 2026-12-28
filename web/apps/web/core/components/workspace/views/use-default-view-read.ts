@@ -7,8 +7,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
 // lib
 import { SessionChangedError } from "@/lib/auth/token-manager";
-// store
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 
 /**
  * A default view's page's read of its preferences (M7/P6b spec 2.4, 2.8; re-97 I2): the display the browser keeps and

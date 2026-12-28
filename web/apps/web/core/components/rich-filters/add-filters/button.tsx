@@ -11,9 +11,8 @@ import { FilterOutline } from "@makeplane/propel/icons";
 // nerve imports
 import type { TButtonSize, TButtonVariant } from "@nerve/propel/button";
 import { getButtonStyling } from "@nerve/propel/button";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty, TSupportedOperators } from "@nerve/types";
-import { LOGICAL_OPERATOR } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
 import { AddFilterDropdown } from "./dropdown";
@@ -30,7 +29,7 @@ export type TAddFilterButtonProps<P extends TFilterProperty, E extends TExternal
     };
     isDisabled?: boolean;
   };
-  filter: IFilterInstance<P, E>;
+  filter: FilterInstance<P, E>;
   onFilterSelect?: (id: string) => void;
 };
 
@@ -50,7 +49,7 @@ export const AddFilterButton = observer(function AddFilterButton<P extends TFilt
   const FilterIcon = iconConfig.iconComponent || FilterOutline;
 
   const handleFilterSelect = (property: P, operator: TSupportedOperators) => {
-    filter.addCondition(LOGICAL_OPERATOR.AND, {
+    filter.addCondition({
       property,
       operator,
       value: undefined,

@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
@@ -14,7 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate } from "@nerve/utils";
 // helpers
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
-import type { TRenderQuickActions } from "../list/list-view-types";
+import { getIssueBlockId } from "../utils";
 import { CalendarIssueBlockRoot } from "./issue-block-root";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
 
@@ -24,21 +24,18 @@ type Props = {
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;
   issueIdList: string[];
-  quickActions: TRenderQuickActions;
   isDragDisabled?: boolean;
   enableQuickIssueCreate?: boolean;
   disableIssueCreation?: boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   readOnly?: boolean;
   isMobileView?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: Props) {
   const {
     date,
     issueIdList,
-    quickActions,
     loadMoreIssues,
     isDragDisabled = false,
     enableQuickIssueCreate,
@@ -46,7 +43,6 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     quickAddCallback,
     readOnly,
     isMobileView = false,
-    canEditProperties,
   } = props;
   const formattedDatePayload = renderFormattedPayloadDate(date);
   const quickAddPrefill = useMemo(() => ({ target_date: formattedDatePayload }), [formattedDatePayload]);
@@ -71,9 +67,9 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
         <div key={issueId} className="relative cursor-pointer p-1 px-2">
           <CalendarIssueBlockRoot
             issueId={issueId}
-            quickActions={quickActions}
+            // the day chosen, below on a small screen, is a day of the month's too
+            blockId={isMobileView ? undefined : getIssueBlockId(issueId, formattedDatePayload)}
             isDragDisabled={isDragDisabled || isMobileView}
-            canEditProperties={canEditProperties}
           />
         </div>
       ))}

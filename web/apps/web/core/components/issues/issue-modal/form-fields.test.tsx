@@ -6,11 +6,14 @@ import { json } from "@/lib/auth/fake-nerve";
 import { ApiError } from "@/lib/api-error";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueDetailOf } from "@/store/issue/fake-issues";
+import { translate } from "@/lib/fake-i18n";
+import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
+import { issueModalUse } from "./mode";
 import {
   close,
   confirmed,
   create,
+  formUI,
   host,
   mountExisting,
   mountForm,
@@ -125,3 +128,46 @@ it("a work item's name typed back after nerve refused another is no change, whic
   expect(close).toHaveBeenCalledOnce();
   expect(writes()).toHaveLength(1);
 });
+it.each([
+  { sent: true, name: "", said: "starts the next one blank" },
+  { sent: false, name: "Kept", said: "keeps what it holds" },
+])("once its command says that it was sent: $sent, the form $said", async ({ sent, name }) => {
+  await mountForm({
+    projectId: "A",
+    data: { name: "Kept", project_id: "A", description_html: "<p>Kept</p>" },
+    onSubmit: async () => sent,
+  });
+  await submit();
+  expect(host.querySelector<HTMLInputElement>("#name")!.value).toBe(name);
+});
+it("an edit that its list has no action for is not said to be made, and the form stays", async () => {
+  formUI.updates = false;
+  await mountExisting("issue");
+  await type("#name", "Other");
+  await submit();
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["error"]);
+  expect(host.querySelector<HTMLInputElement>("#name")!.value).toBe("Other");
+  expect(close).not.toHaveBeenCalled();
+  expect(writes()).toEqual([]);
+});
+const NEW = { mode: { kind: "create" }, other: "save_to_drafts" } as const;
+const DRAFT = {
+  mode: { kind: "draft-edit", draft: draftOf("d"), offersPublish: true },
+  other: "add_to_project",
+} as const;
+it.each([
+  { ...NEW, pending: "save", says: "saving" },
+  { ...NEW, pending: "save draft", says: "save" },
+  { ...DRAFT, pending: "save", says: "updating" },
+  { ...DRAFT, pending: "publish", says: "update" },
+] as const)(
+  "while the $pending of a form ($mode.kind) is out, none of its buttons can be pressed, and the save's says $says",
+  async ({ mode, other, pending, says }) => {
+    const { use } = issueModalUse(mode, translate);
+    await mountForm({ projectId: "A", pending, canSaveDraft: true, use });
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
+    const named = (name: string) => buttons.find((one) => one.textContent?.trim() === name)!;
+    expect(named(says).type).toBe("submit");
+    for (const name of ["discard", says, other]) expect(named(name).disabled).toBe(true);
+  }
+);

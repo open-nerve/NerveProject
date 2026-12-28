@@ -14,7 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftCreate, DraftUpdate, IssueCreate, IssueDraftPayload, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -30,7 +30,7 @@ import {
 } from "@/store/project/fake-projects";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { draftInput } from "@/services/issue/draft-input";
+import { draftInput } from "@/lib/draft-input";
 import { cycleField, form, moduleField, pick } from "../issue-layouts/roots/fake-planning-page";
 import { editor } from "../fake-body-images";
 import { CreateUpdateIssueModalBase } from "./base";
@@ -38,30 +38,31 @@ import { draftPayloadFields } from "./draft-form";
 import { fieldRefused, refusedAs } from "./fake-dialog";
 import { draftFilesTab } from "./fake-draft-files";
 import type { IssuesModalProps } from "./modal";
+import type { IssueModalMode } from "./mode";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-planning" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-planning" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.WORKSPACE_DRAFT }));
+vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
     createIssueAsGiven: (project: string, body: IssueCreate) =>
       (m.tab as Tab).app.issue.projectIssues.createIssue("ws", project, body),
   }),
 }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
@@ -178,12 +179,7 @@ const shown = (props: IssuesModalProps) =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
-          <CreateUpdateIssueModalBase
-            fetchIssueDetails={false}
-            storeType={EIssuesStoreType.WORKSPACE_DRAFT}
-            withDraftIssueWrapper={false}
-            {...props}
-          />
+          <CreateUpdateIssueModalBase {...props} />
         </SWRConfig>
       </StoreContext.Provider>
     )
@@ -191,14 +187,7 @@ const shown = (props: IssuesModalProps) =>
 /** Opens the stored draft's form as its row does, publishing it from there when publish says so. */
 async function opened(draft: Draft, publish = false) {
   const held = tab.app.issue.workspaceDraftIssues.getIssueById(draft.id, "ws");
-  await shown({
-    isOpen: true,
-    isDraft: true,
-    draft: held,
-    moveToIssue: publish,
-    onClose: tab.close,
-    onSubmit: tab.confirmed,
-  });
+  await shown({ kind: "draft-edit", isOpen: true, draft: held!, offersPublish: publish, onClose: tab.close });
   // a draft of no project shows no cycle's field
   await tab.waitFor(() => !!editor() && (!draft.project_id || cycleField() !== undefined), "the draft's form");
   await act(async () => vi.advanceTimersByTimeAsync(50));
@@ -261,13 +250,13 @@ it.each([
   { from: "a draft's form", draft: true },
   { from: "a new work item's form, saved to the drafts", draft: false },
 ])("saves a new draft from $from with no cycle as no key, its modules as an empty set", async ({ draft }) => {
-  await shown({
-    isOpen: true,
-    data: { project_id: tab.project.id },
-    onClose: tab.close,
-    ...(draft ? { isDraft: true, onSubmit: tab.confirmed } : { storeType: EIssuesStoreType.PROJECT }),
-  });
-  await tab.waitFor(() => !!editor() && cycleField() !== undefined, "the new form");
+  const mode: IssueModalMode = draft
+    ? { kind: "draft-create" }
+    : { kind: "create", data: { project_id: tab.project.id }, storeType: EIssuesStoreType.PROJECT };
+  await shown({ ...mode, isOpen: true, onClose: tab.close });
+  await tab.waitFor(() => !!editor(), "the new form");
+  if (draft) await tab.chooseProject(tab.project.id);
+  await tab.waitFor(() => cycleField() !== undefined, "its project's fields");
   await tab.waitFor(() => cycleField()?.querySelector('[role="status"]') == null, "the form's lists");
   await pick(cycleField, "Now");
   await pick(cycleField, "cycle.no_cycle");
@@ -395,7 +384,7 @@ it("keeps those of the first project picked, of the assignees and labels picked 
   await act(async () => {
     await Promise.all([tab.project, projectB].map(({ id }) => tab.app.label.fetchProjectLabels(id)));
   });
-  await shown({ isOpen: true, isDraft: true, onClose: tab.close, onSubmit: tab.confirmed });
+  await shown({ kind: "draft-create", isOpen: true, onClose: tab.close });
   await tab.waitFor(() => !!editor(), "the new draft's form");
   // a member's option is the initial of his picture, then his name
   await pick(assigneeField, "AAnn");
@@ -588,13 +577,15 @@ async function copiedToB(
     await tab.waitFor(() => sent().length > before && toasts.length > before, `${kind} ${before + 1}`);
     await act(async () => vi.advanceTimersByTimeAsync(50));
   };
-  await shown({
-    isOpen: true,
-    data: { ...draftPayloadFields(copied), project_id: project },
-    onClose: tab.close,
-    withDraftIssueWrapper: true,
-    ...(kind === "draft" ? { isDraft: true, draftSeed: copied } : { storeType: EIssuesStoreType.PROJECT }),
-  });
+  const mode: IssueModalMode =
+    kind === "draft"
+      ? { kind: "draft-copy", seed: copied, projectId: project }
+      : {
+          kind: "create",
+          data: { ...draftPayloadFields(copied), project_id: project },
+          storeType: EIssuesStoreType.PROJECT,
+        };
+  await shown({ ...mode, isOpen: true, onClose: tab.close });
   await tab.waitFor(() => !!editor() && (!project || cycleField()?.textContent === "common.cycle: Now"), "the form");
   await act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
   await tab.chooseProject(projectB.id);
@@ -712,6 +703,8 @@ it("keeps a copy's draft whose cycle nerve refuses to publish, the project's cyc
   const s1 = "44444444-4444-4444-8444-000000000001";
   tab.assets.set(s1, contentAssetOf(s1, tab.hosts.issue, "description"));
   await shown({
+    kind: "copy",
+    readsDescription: false,
     isOpen: true,
     data: {
       name: "Copy",
@@ -723,7 +716,6 @@ it("keeps a copy's draft whose cycle nerve refuses to publish, the project's cyc
     sourceIssueId: tab.issue.id,
     storeType: EIssuesStoreType.PROJECT,
     onClose: tab.close,
-    onSubmit: tab.confirmed,
   });
   await tab.waitFor(() => !!editor() && cycleField()?.textContent === "common.cycle: Now", "the copy's form");
   act(() => tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, cycle_view: false })));

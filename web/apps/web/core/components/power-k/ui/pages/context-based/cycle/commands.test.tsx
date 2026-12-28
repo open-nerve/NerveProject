@@ -3,7 +3,8 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { contextOf } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKCycleContextBasedActions } from "./commands";
@@ -34,17 +35,7 @@ vi.mock("@nerve/utils", async (original) => ({
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const ctx = {
-  params: held.params,
-  activeCommand: null,
-  activeContext: "cycle",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-} satisfies TPowerKContext;
+const ctx = contextOf({ params: held.params, activeContext: "cycle" });
 function Commands() {
   commands = usePowerKCycleContextBasedActions();
   return null;

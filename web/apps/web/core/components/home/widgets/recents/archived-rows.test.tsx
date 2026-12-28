@@ -22,7 +22,7 @@ import { RecentsWidget } from ".";
 // the store then gives, its row draws. Nothing before that list is answered, nothing for a project it lists (its
 // states are the catalog's), nothing for one the caller is no member of.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

@@ -6,8 +6,8 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import type { E_SORT_ORDER, TActivityFilters, EActivityFilterType } from "@nerve/constants";
-import { BASE_ACTIVITY_FILTER_TYPES, filterActivityOnSelectedFilters } from "@nerve/constants";
+import type { E_SORT_ORDER, TActivityFilters } from "@nerve/constants";
+import { BASE_ACTIVITY_FILTER_TYPES, EActivityFilterType } from "@nerve/constants";
 import type { TCommentsOperations } from "@nerve/types";
 // components
 import { CommentCard } from "@/components/comments/card/root";
@@ -64,7 +64,10 @@ export const IssueActivityCommentRoot = observer(function IssueActivityCommentRo
 
   if (activityAndComments.length <= 0) return readError;
 
-  const filteredActivityAndComments = filterActivityOnSelectedFilters(activityAndComments, selectedFilters);
+  const filteredActivityAndComments = activityAndComments.filter(
+    ({ activity_type }) =>
+      activity_type === EActivityFilterType.DEFAULT || selectedFilters.includes(activity_type as TActivityFilters)
+  );
 
   return (
     <div>

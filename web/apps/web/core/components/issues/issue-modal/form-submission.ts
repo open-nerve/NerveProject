@@ -1,4 +1,3 @@
-// oxlint-disable promise/always-return
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -6,19 +5,20 @@
  */
 
 import { pick } from "lodash-es";
-import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, PROJECT_FIELDS, SETS, fieldsLeft } from "./types";
 import type {
+  IssueFormCommand,
   IssueFormData,
   IssueFormField,
   IssueFormValues,
   IssueDescriptionLoadState,
   IssueFormSubmitOptions,
+  SubmitIssueForm,
 } from "./types";
 import { useState } from "react";
 import type { RefObject } from "react";
 import type { UseFormReturn } from "react-hook-form";
 // editor
-import { DEFAULT_WORK_ITEM_FORM_VALUES } from "@nerve/constants";
 import type { EditorRefApi } from "@nerve/editor";
 // i18n
 import { useTranslation } from "@nerve/i18n";
@@ -26,10 +26,10 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { IssueSetChanges } from "@nerve/types";
 // hooks
 import { getChangedIssuefields } from "@nerve/utils";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { setChange } from "@/lib/set-change";
+import type { IssueModalUse } from "./mode";
 
-const SETS = { labels: "label_ids", assignees: "assignee_ids", modules: "module_ids" } as const;
 type SetValues = Partial<Pick<IssueFormValues, (typeof SETS)[keyof typeof SETS]>>;
 /** The changes that make the sets now of those before; none of a set that is as it was. */
 const setChanges = (before: SetValues, now: SetValues): IssueSetChanges => {
@@ -48,41 +48,33 @@ const TAKEN: Readonly<Record<string, (typeof FIELDS)[number]>> = { "planning.cyc
 
 type FormSubmissionInput = {
   methods: UseFormReturn<IssueFormValues>;
+  use: Pick<IssueModalUse, "isDraft" | "isStored" | "subject" | "seed" | "offersPublish">;
   data: IssueFormData | undefined;
-  hasDraftSeed: boolean;
-  isDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   editorRef: RefObject<EditorRefApi | null>;
   isCreateMoreToggleEnabled: boolean;
-  onSubmit: (
-    values: Partial<IssueFormValues>,
-    is_draft_issue?: boolean,
-    options?: IssueFormSubmitOptions
-  ) => Promise<void>;
+  onSubmit: SubmitIssueForm;
   onPublish:
     | ((values: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) => Promise<void>)
     | undefined;
-  isPending: boolean;
+  pending: IssueFormCommand | undefined;
 };
 
 /** What the form sends when it saves or publishes, and nerve's refusal of it under the form's fields. */
 export function useFormSubmission({
   methods,
+  use: { isDraft, isStored, subject, seed, offersPublish },
   data,
-  hasDraftSeed,
-  isDraft,
   descriptionLoadState,
   editorRef,
   isCreateMoreToggleEnabled,
   onSubmit,
   onPublish,
-  isPending,
+  pending,
 }: FormSubmissionInput) {
   const { t } = useTranslation();
-  // states
-  const [isMoving, setIsMoving] = useState<boolean>(false);
   const {
-    formState: { isSubmitting, dirtyFields },
+    formState: { dirtyFields },
     reset,
     getValues,
     setError,
@@ -115,22 +107,22 @@ export function useFormSubmission({
   });
 
   const submissionData = (formData: Partial<IssueFormValues>) => {
-    if (!data?.id && !hasDraftSeed) return formData;
+    if (!isStored && !seed) return formData;
     // Seeded drafts retain wire fields that the display controls cannot resolve.
     // Only actual edits replace those fields; the command owner merges the seed.
     return {
       ...changed(formData),
       project_id: getValues("project_id"),
-      ...(data?.id ? { id: data.id } : {}),
+      ...(isStored ? { id: subject } : {}),
       // A draft is saved whole, its description as the form holds it; a work item's goes only once the user edited it,
       // as any field, so that one written elsewhere since the form opened stays.
-      ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
+      ...(isStored && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
   /** submissionData, sent now: of a stored draft, its fields are among those sent from then on. */
   const sending = (formData: Partial<IssueFormValues>) => {
     const values = submissionData(formData);
-    if (data?.id && isDraft) for (const field of ISSUE_FORM_FIELDS) if (Object.hasOwn(values, field)) sent.add(field);
+    if (isStored && isDraft) for (const field of ISSUE_FORM_FIELDS) if (Object.hasOwn(values, field)) sent.add(field);
     return values;
   };
 
@@ -146,41 +138,37 @@ export function useFormSubmission({
       return;
     }
 
-    await onSubmit(sending(formData), is_draft_issue, {
-      sets: data?.id && !isDraft ? setChanges(startSets, formData) : undefined,
+    const options = {
+      sets: isStored && !isDraft ? setChanges(startSets, formData) : undefined,
       onRefused: underFields,
-    })
-      .then(() => {
-        // the next one starts as the form was opened, but for what names something of a project the form has left
-        const values = {
-          ...DEFAULT_WORK_ITEM_FORM_VALUES,
-          ...(isCreateMoreToggleEnabled ? pick(data, ISSUE_FORM_FIELDS) : {}),
-          ...(leftProject() ? pick(DEFAULT_WORK_ITEM_FORM_VALUES, fieldsLeft(startProject)) : {}),
-          project_id: getValues("project_id"),
-        };
-        reset(values);
-        // the reset does not reach the editor, which holds a document of its own: it shows what the next one sends
-        editorRef.current?.setEditorValue(values.description_html);
-      })
-      .catch(() => undefined);
+    };
+    // refused, or not sent, the form stays with what it holds
+    if (!(await onSubmit(sending(formData), is_draft_issue, options).catch(() => false))) return;
+    // the next one starts as the form was opened, but for what names something of a project the form has left
+    const values = {
+      ...BLANK,
+      ...(isCreateMoreToggleEnabled ? pick(data, ISSUE_FORM_FIELDS) : {}),
+      ...(leftProject() ? pick(BLANK, fieldsLeft(startProject)) : {}),
+      project_id: getValues("project_id"),
+    };
+    reset(values);
+    // the reset does not reach the editor, which holds a document of its own: it shows what the next one sends
+    editorRef.current?.setEditorValue(values.description_html);
   };
 
   const handleMoveToProjects = async () => {
-    if (!data?.id || !onPublish || isMoving || isSubmitting || isPending || descriptionLoadState !== "ready") return;
+    if (!offersPublish || !onPublish || pending || descriptionLoadState !== "ready") return;
     if (!editorRef.current?.isEditorReadyToDiscard()) {
       setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
       return;
     }
-    setIsMoving(true);
     try {
       // nerve's refusal to publish names the cycle or a module under its field as a save's would (P7a spec 2.8, R17)
       await onPublish(sending(getValues()), { onRefused: underFields });
     } catch {
       /* The command owner displays the current refusal; retain the form. */
-    } finally {
-      setIsMoving(false);
     }
   };
 
-  return { isMoving, leftProject, submissionData, handleFormSubmit, handleMoveToProjects };
+  return { leftProject, submissionData, handleFormSubmit, handleMoveToProjects };
 }

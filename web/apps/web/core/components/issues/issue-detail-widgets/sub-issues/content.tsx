@@ -9,7 +9,6 @@ import type { Issue } from "@nerve/api-client";
 import { useState } from "react";
 import { observer } from "mobx-react";
 
-import { EIssuesStoreType } from "@nerve/types";
 // components
 import { DeleteIssueModal } from "@/components/issues/delete-issue-modal";
 // hooks
@@ -72,7 +71,6 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
       />
       {visible && (
         <SubIssuesListRoot
-          storeType={EIssuesStoreType.PROJECT}
           workspaceSlug={workspaceSlug}
           projectId={projectId}
           parentIssueId={parentIssueId}
@@ -97,7 +95,7 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
       )}
 
       {rowDialog?.kind === "update" && (
-        <CreateUpdateIssueModal isOpen onClose={closeRowDialog} data={rowDialog.issue} />
+        <CreateUpdateIssueModal kind="edit" isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
     </>
   );

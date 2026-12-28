@@ -14,7 +14,7 @@ import { Button } from "@nerve/propel/button";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
-import { useCyclePage } from "./actions-host";
+import { useCyclesPage } from "./cycles-page";
 
 type EntryProps = {
   workspaceSlug: string;
@@ -44,7 +44,7 @@ export const TransferIssuesButton = observer(function TransferIssuesButton(props
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { openDialog } = useCyclePage();
+  const { openDialog } = useCyclesPage();
   const count = useTransferable(row, workspaceSlug, projectId);
 
   if (count === 0) return null;
@@ -72,7 +72,7 @@ export const TransferIssues = observer(function TransferIssues(props: EntryProps
   const { t } = useTranslation();
   // store hooks
   const { getCycleRow } = useCycles();
-  const { openDialog } = useCyclePage();
+  const { openDialog } = useCyclesPage();
   const row = getCycleRow(cycleId);
   const count = useTransferable(row, workspaceSlug, projectId);
 

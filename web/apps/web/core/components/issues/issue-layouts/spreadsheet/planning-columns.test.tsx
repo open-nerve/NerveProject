@@ -25,7 +25,7 @@ import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/
 import { ProjectLayoutRoot } from "../roots/project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

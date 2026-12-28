@@ -44,6 +44,8 @@
     "unicorn/filename-case": "off",
     "unicorn/no-null": "off",
     "unicorn/prevent-abbreviations": "off",
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
+    "typescript/no-import-type-side-effects": "error",
     "no-restricted-globals": [
       "error",
       "addEventListener",
@@ -115,6 +117,19 @@
             "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
           },
           {
+            "name": "@headlessui/react",
+            "importNames": ["Dialog", "DialogPanel", "Listbox", "Menu", "Popover"],
+            "message": "@nerve/ui has it with the input methods, Escape and the focus seen to: ModalCore, CustomSelect, CustomMenu, Popover (v0 design 7.9)."
+          },
+          {
+            "name": "@makeplane/propel",
+            "message": "Import what is needed of it, by its own path (v0 design 7.9 says which)."
+          },
+          {
+            "name": "@nerve/propel/tooltip",
+            "message": "@makeplane/propel/components/tooltip is the one tooltip of new code (v0 design 7.9)."
+          },
+          {
             "name": "vitest",
             "message": "The app has no test runner: what imports vitest is a *.test.*, fake-* or *.fixture.ts file."
           }
@@ -132,6 +147,27 @@
           {
             "group": ["vitest/*"],
             "message": "The app has no test runner: what imports vitest is a test's file, or vitest.config.ts."
+          },
+          {
+            "group": [
+              "@makeplane/propel/base/*",
+              "@makeplane/propel/components/*",
+              "@makeplane/propel/elements/*",
+              "!@makeplane/propel/components/avatar",
+              "!@makeplane/propel/components/avatar-group",
+              "!@makeplane/propel/components/banner",
+              "!@makeplane/propel/components/checkbox",
+              "!@makeplane/propel/components/circular-progress",
+              "!@makeplane/propel/components/collapsible",
+              "!@makeplane/propel/components/field",
+              "!@makeplane/propel/components/input",
+              "!@makeplane/propel/components/linear-progress",
+              "!@makeplane/propel/components/pill",
+              "!@makeplane/propel/components/switch",
+              "!@makeplane/propel/components/text-area",
+              "!@makeplane/propel/components/tooltip"
+            ],
+            "message": "@nerve/ui or @nerve/propel has one of its kind; for a kind neither has, name it here and in v0 design 7.9."
           },
           {
             "group": ["@makeplane/propel/*/split-button", "@makeplane/propel/*/table"],
@@ -179,11 +215,11 @@
         "web/apps/web/core/lib/landing.ts",
         "web/apps/web/core/lib/session-key.test.ts",
         "web/apps/web/core/lib/session-key.ts",
-        "web/apps/web/core/lib/use-landing.test.ts",
-        "web/apps/web/core/lib/use-landing.ts",
+        "web/apps/web/core/layouts/wrappers/use-landing.test.ts",
+        "web/apps/web/core/layouts/wrappers/use-landing.ts",
         "web/apps/web/core/lib/use-session-swr.test.ts",
         "web/apps/web/core/lib/use-session-swr.ts",
-        "web/apps/web/core/lib/wrappers/authentication-wrapper.tsx",
+        "web/apps/web/core/layouts/wrappers/authentication-wrapper.tsx",
         "web/apps/web/core/lib/reconciled.ts",
         "web/apps/web/core/store/fake-root.ts",
         "web/apps/web/core/store/fake-queue.ts",
@@ -218,9 +254,9 @@
         "web/apps/web/core/components/navigation/tab-navigation-utils.ts",
         "web/apps/web/core/components/navigation/tab-navigation-utils.test.ts",
         "web/apps/web/core/lib/place-between.ts",
-        "web/apps/web/core/components/projects/use-archived-projects-fetch.ts",
-        "web/apps/web/core/components/projects/use-archived-projects-fetch.test.ts",
-        "web/apps/web/core/components/projects/page.tsx",
+        "web/apps/web/core/components/project/use-archived-projects-fetch.ts",
+        "web/apps/web/core/components/project/use-archived-projects-fetch.test.ts",
+        "web/apps/web/core/components/project/page.tsx",
         "web/apps/web/core/lib/auth/fake-tab.ts",
         "web/apps/web/core/lib/fake-refusal.ts",
         "web/apps/web/core/components/workspace/delete-workspace-modal.test.tsx",
@@ -235,7 +271,7 @@
         "web/apps/web/core/components/workspace/invitation-view.test.ts",
         "web/apps/web/core/components/workspace/use-invitation-answer.ts",
         "web/apps/web/core/components/workspace/use-invitation-answer.test.ts",
-        "web/apps/web/core/components/ui/empty-space.tsx",
+        "web/apps/web/app/(all)/workspace-invitations/choices.tsx",
         "web/apps/web/core/hooks/use-open-workspace.ts",
         "web/apps/web/core/hooks/use-open-workspace.test.ts",
         "web/apps/web/core/components/workspace/use-create-workspace.ts",
@@ -251,8 +287,8 @@
         "web/apps/web/core/hooks/use-workspaces-fetch.ts",
         "web/apps/web/core/hooks/use-refusal-toast.ts",
         "web/apps/web/core/hooks/use-refusal-toast.test.ts",
-        "web/apps/web/core/hooks/use-sign-out.ts",
-        "web/apps/web/core/hooks/use-sign-out.test.tsx",
+        "web/apps/web/core/components/common/use-sign-out.ts",
+        "web/apps/web/core/components/common/use-sign-out.test.tsx",
         "web/apps/web/emojibase.ts",
         "web/apps/web/emojibase.test.ts",
         "web/apps/web/core/components/dropdowns/member/base.test.tsx",
@@ -265,10 +301,10 @@
         "web/apps/web/core/components/project/project-refusal.test.ts",
         "web/apps/web/core/components/project/logo-props.ts",
         "web/apps/web/core/components/project/logo-props.test.ts",
-        "web/apps/web/core/components/projects/create/lead-candidates.ts",
-        "web/apps/web/core/components/projects/create/lead-candidates.test.ts",
-        "web/apps/web/core/components/projects/create/use-create-project.ts",
-        "web/apps/web/core/components/projects/create/use-create-project.test.ts",
+        "web/apps/web/core/components/project/create/lead-candidates.ts",
+        "web/apps/web/core/components/project/create/lead-candidates.test.ts",
+        "web/apps/web/core/components/project/create/use-create-project.ts",
+        "web/apps/web/core/components/project/create/use-create-project.test.ts",
         "web/packages/utils/src/project.test.ts",
         "web/apps/web/core/components/project/use-update-project-details.ts",
         "web/apps/web/core/components/project/use-update-project-details.test.ts",
@@ -279,7 +315,7 @@
         "web/apps/web/core/components/project/settings/use-project-membership-changes.ts",
         "web/apps/web/core/components/project/settings/use-project-membership-changes.test.ts",
         "web/apps/web/core/components/project/members-table.test.tsx",
-        "web/apps/web/core/components/projects/settings/useProjectColumns.test.tsx",
+        "web/apps/web/core/components/project/settings/useProjectColumns.test.tsx",
         "web/apps/web/core/components/project/project-roles.ts",
         "web/apps/web/core/components/project/project-roles.test.tsx",
         "web/apps/web/core/components/project/add-project-members-modal.test.tsx",

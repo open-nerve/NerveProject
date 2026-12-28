@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
+  confirmed,
   close,
   create,
   formUI,
@@ -194,6 +195,8 @@ it("saveToDraftsFromCreateKeepsFormOnRefusal: empty title bypasses publish valid
   expect(dialogs()).toHaveLength(0);
   expect(writes()).toHaveLength(2);
   expect(create).not.toHaveBeenCalled();
+  // the form's caller is told of a work item created, and none was
+  expect(confirmed).not.toHaveBeenCalled();
 });
 
 it("draft saving from a create form checks the actual editor readiness before sending", async () => {

@@ -3,7 +3,7 @@ import type { CellSelection } from "@tiptap/pm/tables";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEditor, destroyEditors } from "../../../../editor-test-fixture";
 import { findTable, selectColumn, selectRow } from "../../table/utilities/helpers";
-import { getMove, moveSelectedColumns, moveSelectedRows } from "./actions";
+import { getMove, moveSelected } from "./actions";
 
 afterEach(() => {
   destroyEditors();
@@ -68,7 +68,7 @@ describe("what is dragged to another place in a table with merged cells", () => 
     { from: 2, line: 0, left: ["b 2-3 w", "c x", "a 1 v", "d 4 y", "e 5 z"] },
   ])("takes row $from to line $line", async ({ from, line, left }) => {
     const { editor, place, tr, selection } = await select(ROWS, selectRow, from);
-    editor.view.dispatch(moveSelectedRows(editor, place, selection, line, tr));
+    editor.view.dispatch(moveSelected(editor, place, selection, "row", line, tr));
     expect(order(editor.getHTML())).toEqual(left);
   });
 
@@ -80,7 +80,7 @@ describe("what is dragged to another place in a table with merged cells", () => 
     { from: 2, line: 0, left: ["b c a d e", "2-3 1 4 5", "w x v y z"] },
   ])("takes column $from to line $line", async ({ from, line, left }) => {
     const { editor, place, tr, selection } = await select(COLUMNS, selectColumn, from);
-    editor.view.dispatch(moveSelectedColumns(editor, place, selection, line, tr));
+    editor.view.dispatch(moveSelected(editor, place, selection, "column", line, tr));
     expect(order(editor.getHTML())).toEqual(left);
   });
 });

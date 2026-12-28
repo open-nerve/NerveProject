@@ -91,13 +91,13 @@ test("S5: a peek's content crashes in the peek, which still closes, and another 
   const whole = await createIssue(api, token, project.id, { name: "Write notes" });
   await spoil(page, `/api/v0/issues/${broken.id}/activities`, "new_value");
   await page.goto(`/${slug}/projects/${project.id}/issues`);
-  await page.locator(`#issue-${broken.id}`).click();
+  await page.locator(`[data-issue-id="${broken.id}"]`).click();
   await expect(crashed(page.locator("body"))).toBeVisible();
-  await expect(page.locator(`#issue-${whole.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${whole.id}"]`)).toBeVisible();
   await page.getByRole("button", { name: "Close the peek view", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  await page.locator(`#issue-${whole.id}`).click();
+  await page.locator(`[data-issue-id="${whole.id}"]`).click();
   await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Write notes");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

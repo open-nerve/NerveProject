@@ -23,13 +23,13 @@ vi.mock("@/lib/auth/api-client", () => ({
   },
   publicClient: { GET: async () => ({ data: { data: [] }, response: new Response(null, { status: 200 }) }) },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof coverPage>>;
-const render = (project = tab.project(), isAdmin = true) =>
+const render = (project = tab.project()) =>
   tab.render(
     <Routes location={`/${tab.workspace.slug}/settings/projects/${project.id}`}>
       <Route
@@ -37,10 +37,10 @@ const render = (project = tab.project(), isAdmin = true) =>
         element={
           <>
             <div data-testid="settings">
-              <ProjectDetailsForm project={project} workspaceSlug={tab.workspace.slug} isAdmin={isAdmin} />
+              <ProjectDetailsForm project={project} workspaceSlug={tab.workspace.slug} />
             </div>
             <div data-testid="card">
-              <ProjectCard project={project} />
+              <ProjectCard project={project} openDialog={() => {}} />
             </div>
           </>
         }
@@ -127,7 +127,7 @@ it.each([
   { workspace: 20 as const, project: 20 as const, archived: true },
 ])("readonly or archived users see the cover without a write entry: $workspace/$project/$archived", async (role) => {
   await tab.roles(role.workspace, role.project, role.archived);
-  await render(tab.project(), role.workspace === 20);
+  await render();
   expect([...document.querySelectorAll("button")].some((b) => b.textContent === "image_upload.change_cover")).toBe(
     false
   );
@@ -183,7 +183,7 @@ it.each(["cover-03", "unknown"])(
     };
     await tab.directory([preset]);
     tab.nerve.calls.length = 0;
-    await render({ ...preset, cover_image_url: "/static/stale-prop" }, false);
+    await render({ ...preset, cover_image_url: "/static/stale-prop" });
     expect(card()?.querySelector('img[src="/static/stale-prop"]')).toBeNull();
     if (id === "cover-03") expect(card()?.querySelector("img")?.getAttribute("src")).toBe(projectCoverURL(id));
     expect(tab.nerve.calls.filter((c) => c.path.startsWith("/api/v0/projects/"))).toHaveLength(0);

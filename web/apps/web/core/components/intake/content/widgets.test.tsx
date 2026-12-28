@@ -6,7 +6,7 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake, IssueLink, Project } from "@nerve/api-client";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { issueLinkOf } from "@/store/issue/fake-issues";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
@@ -23,7 +23,7 @@ import { IntakeDetail } from "./detail";
 // content view, the attachments, the links and their modal are real; the detail's other parts are stand-ins.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

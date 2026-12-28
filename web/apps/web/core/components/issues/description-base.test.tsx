@@ -5,7 +5,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { ROLE } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -14,12 +14,12 @@ import { contentAssetOf, imageFile } from "@/store/asset/fake-assets";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
@@ -76,7 +76,7 @@ const unsaved = () => !window.dispatchEvent(new Event("beforeunload", { cancelab
 const priorityAnsweredWith = async (theirs: IssueUpdate) => {
   const accept = tab.control.patch;
   tab.control.patch = (call) => accept({ ...call, body: { ...(call.body as IssueUpdate), ...theirs } });
-  await act(async () => tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
+  await act(async () => tab.app.issue.issueDetail.issue.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
   tab.control.patch = accept;
 };
 /** The end of the work item as one to be changed: declined by the intake it waits in, else archived. */
@@ -186,7 +186,10 @@ it.each(["detail", "peek", "intake"] as const)(
 it("a description saved elsewhere on the page, as by the edit dialog, is shown in the detail's editor", async () => {
   await tab.render();
   await act(async () =>
-    tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { name: "Renamed", description_html: theirBody })
+    tab.app.issue.issueDetail.issue.updateIssue("ws", "A", tab.issue.id, {
+      name: "Renamed",
+      description_html: theirBody,
+    })
   );
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });
@@ -208,9 +211,9 @@ it.each([
   const { respond } = tab.nerve;
   tab.nerve.respond = undefined;
   // An administrator of the workspace is one of each of its projects.
-  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: EUserPermissions.GUEST }]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: ROLE.GUEST }]);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
-    { ...tab.project, member_role: EUserPermissions.GUEST, guest_view_all_features: true },
+    { ...tab.project, member_role: ROLE.GUEST, guest_view_all_features: true },
   ]);
   tab.nerve.respond = respond;
   await tab.setBody(tab.canonical().description_html + image);

@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import { EIconSize, STATE_GROUPS } from "@nerve/constants";
 import { BacklogGroupIcon } from "./backlog-group-icon";
 import { CancelledGroupIcon } from "./cancelled-group-icon";

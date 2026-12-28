@@ -12,8 +12,9 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { CycleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header";
-import { ModuleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
+import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -33,7 +34,7 @@ import {
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -90,9 +91,9 @@ async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODU
       page.mount(
         header(
           cycle ? (
-            <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={C1} />
+            <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />
           ) : (
-            <ModuleIssuesHeader workspaceSlug="ws" projectId="A" moduleId={M1} />
+            <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="A" entityId={M1} />
           )
         )
       ),
@@ -158,7 +159,7 @@ async function open(make: () => Promise<Opened>) {
 }
 
 /** The page's one work item, as its list shows it. */
-const row = () => document.querySelector('a[id="issue-first"]');
+const row = () => document.querySelector('a[data-issue-id="first"]');
 const all = ["list", "kanban", "calendar", "spreadsheet"];
 /** What of the page's work items its header offers. */
 const offered = () => ({

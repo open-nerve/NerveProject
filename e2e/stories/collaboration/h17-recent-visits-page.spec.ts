@@ -57,7 +57,7 @@ function rowMenu(page: Page, name: string): Locator {
 
 /** The row of the work item issue on the list of its project's work items. */
 function issueRow(page: Page, issue: Issue): Locator {
-  return page.locator(`#issue-${issue.id}`);
+  return page.locator(`[data-issue-id="${issue.id}"]`);
 }
 
 /** The title of the work item a page shows: its page's, or the peek's within scope. */

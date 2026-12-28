@@ -17,8 +17,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
-// store
-import { ALL_CALLS } from "@/store/user/api-call.store";
+import { ALL_CALLS } from "@/lib/all-calls";
 // local imports
 import { ApiCallRow } from "./call-row";
 import { ApiCallTokenFilter } from "./token-filter";

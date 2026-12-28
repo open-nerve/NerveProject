@@ -81,9 +81,9 @@ async function press(element: Element, key: string, composing = false) {
 
 const day = (n: string) => document.querySelector<HTMLButtonElement>(`[data-day="${n}"] button`)!;
 it.each(["Enter", " "])(
-  "a lazy date trigger opens by %s without pointer preparation, then Escape restores it",
+  "the date's trigger opens by %s without pointer preparation, then Escape restores it",
   async (key) => {
-    await render({ renderByDefault: false });
+    await render();
     expect(host.querySelector("button button")).toBeNull();
     expect(popup()).toBeNull();
     expect(trigger()).not.toBeNull();
@@ -312,12 +312,7 @@ it("the real API token form keeps tomorrow as its minimum and submits the custom
   await act(async () =>
     root.render(
       <ModalCore isOpen handleClose={() => undefined}>
-        <CreateApiTokenForm
-          handleClose={() => undefined}
-          neverExpires={false}
-          toggleNeverExpires={() => undefined}
-          onSubmit={submitted}
-        />
+        <CreateApiTokenForm handleClose={() => undefined} busy={false} onSubmit={submitted} />
       </ModalCore>
     )
   );

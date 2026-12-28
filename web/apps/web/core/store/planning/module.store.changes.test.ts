@@ -77,9 +77,9 @@ async function loadedModules() {
 
 /** Every value the store holds of web's modules: its two lists, each module's own read, Auth's progress and links. */
 const held = (store: ModuleStore) => ({
-  unarchived: store.unarchived.get(web.id),
-  archived: store.archived.get(web.id),
-  details: [auth, checkout, search, shelved].map((item) => store.details.get(item.id)),
+  unarchived: store.copies.unarchived.get(web.id),
+  archived: store.copies.archived.get(web.id),
+  details: [auth, checkout, search, shelved].map((item) => store.copies.details.get(item.id)),
   progress: store.progress.get(auth.id),
   links: store.links.get(auth.id),
 });
@@ -110,8 +110,8 @@ describe("ModuleStore, the changes", () => {
     const changing = await sent(nerve, () => store.update(auth.id, body), ["PATCH", at(auth)], json(200, changed));
     expect(nerve.calls[k]?.body).toEqual(body);
     expect(changing.value).toEqual(changed);
-    expect(store.unarchived.get(web.id)).toEqual([{ ...authRow, ...changed }, checkoutRow, searchRow]);
-    expect(store.details.get(auth.id)).toEqual(changed);
+    expect(store.copies.unarchived.get(web.id)).toEqual([{ ...authRow, ...changed }, checkoutRow, searchRow]);
+    expect(store.copies.details.get(auth.id)).toEqual(changed);
     expect(store.getModuleRow(auth.id)).toEqual({ ...authRow, ...changed });
     expect(store.getModuleProgress(auth.id)).toEqual(authProgress);
 
@@ -122,7 +122,7 @@ describe("ModuleStore, the changes", () => {
     const renamed: Module = { ...changed, name: "Sign-in 2", updated_at: LATEST };
     const rename = () => store.update(auth.id, { name: "Sign-in 2" });
     await sent(nerve, rename, ["PATCH", at(auth)], json(200, renamed));
-    expect(store.archived.get(web.id)).toEqual([{ ...between, ...renamed }, shelvedRow]);
+    expect(store.copies.archived.get(web.id)).toEqual([{ ...between, ...renamed }, shelvedRow]);
     expect(store.getModuleById(auth.id)).toEqual({ ...between, ...renamed });
   });
 
@@ -178,7 +178,7 @@ describe("ModuleStore, the changes", () => {
     ]);
     expect([adding.value, removing.value]).toEqual([added, removed]);
     expect(store.getModuleRow(auth.id)).toEqual({ ...authRow, ...removed });
-    expect(store.details.get(auth.id)).toEqual(removed);
+    expect(store.copies.details.get(auth.id)).toEqual(removed);
   });
 
   it("archives a closed module, which moves with its counts first into the archive, and unarchives it back", async () => {
@@ -188,7 +188,7 @@ describe("ModuleStore, the changes", () => {
     const archiving = await sent(nerve, shelve, ["POST", archive(checkout)], json(200, archived));
     expect(archiving.value).toEqual(archived);
     expect(store.getProjectModuleIds(web.id)).toEqual([auth.id, search.id]);
-    expect(store.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
+    expect(store.copies.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
     expect(store.getModuleRow(checkout.id)).toEqual({ ...checkoutRow, ...archived });
 
     // unarchived: first of the list again, its counts kept; and so one nerve gave in the archive
@@ -198,13 +198,23 @@ describe("ModuleStore, the changes", () => {
     expect(unarchiving.value).toEqual(restored);
     const shelvedBack: Module = { ...shelved, archived_at: null, updated_at: LATEST };
     await sent(nerve, () => store.unarchive(shelved.id), ["POST", unarchive(shelved)], json(200, shelvedBack));
-    expect(store.unarchived.get(web.id)).toEqual([
+    expect(store.copies.unarchived.get(web.id)).toEqual([
       { ...shelvedRow, ...shelvedBack },
       { ...checkoutRow, ...restored },
       authRow,
       searchRow,
     ]);
     expect(store.getArchivedModuleIds(web.id)).toEqual([]);
+  });
+
+  it("archives a module closed since its progress was read: its progress, which names no status, is as it was", async () => {
+    const { nerve, store } = await loadedModules();
+    const archived: Module = { ...auth, status: "completed", archived_at: LATER, updated_at: LATER };
+    await sent(nerve, () => store.archive(auth.id), ["POST", archive(auth)], json(200, archived));
+    expect([store.getModuleById(auth.id)?.status, store.getModuleProgress(auth.id)]).toEqual([
+      "completed",
+      authProgress,
+    ]);
   });
 
   it("archives again a module archived elsewhere, in its place; one of no row the store holds gets none", async () => {
@@ -218,7 +228,7 @@ describe("ModuleStore, the changes", () => {
     const holds: Module = { ...checkout, name: "Checkout v2", archived_at: LATER, updated_at: LATEST };
     await sent(nerve, () => store.archive(checkout.id), ["POST", archive(checkout)], json(200, holds));
     expect(store.getProjectModuleIds(web.id)).toEqual([auth.id, search.id]);
-    expect(store.archived.get(web.id)).toEqual([old, { ...elsewhere, ...holds }, shelvedRow]);
+    expect(store.copies.archived.get(web.id)).toEqual([old, { ...elsewhere, ...holds }, shelvedRow]);
 
     // ops's Infra, of which the store holds its read alone and ops's empty archive: its read shows nerve's answer
     const infra = moduleOf(ops, "Infra", { status: "completed" });
@@ -226,7 +236,7 @@ describe("ModuleStore, the changes", () => {
     await loadModule(nerve, store, infra);
     const infraArchived: Module = { ...infra, archived_at: LATER, updated_at: LATER };
     await sent(nerve, () => store.archive(infra.id), ["POST", archive(infra)], json(200, infraArchived));
-    expect(store.details.get(infra.id)).toEqual(infraArchived);
+    expect(store.copies.details.get(infra.id)).toEqual(infraArchived);
     expect(store.getArchivedModuleIds(ops.id)).toEqual([]);
   });
 
@@ -241,7 +251,7 @@ describe("ModuleStore, the changes", () => {
     expect(removing).toEqual({ settled: true, value: undefined });
     const gone = () => {
       expect(store.getProjectModuleIds(web.id)).toEqual([checkout.id, search.id]);
-      expect(store.details.get(auth.id)).toBeNull();
+      expect(store.copies.details.get(auth.id)).toBeNull();
       expect(store.getModuleById(auth.id)).toBeUndefined();
       expect(store.getModuleRow(auth.id)).toBeUndefined();
       expect(store.getModuleProgress(auth.id)).toBeUndefined();
@@ -260,6 +270,11 @@ describe("ModuleStore, the changes", () => {
     await sent(nerve, () => store.remove(shelved.id), ["DELETE", at(shelved)], noContent());
     expect(store.getArchivedModuleIds(web.id)).toEqual([]);
     expect(store.getModuleById(shelved.id)).toBeUndefined();
+
+    // deleted here, it stays so whatever a change of it is answered
+    const rename = () => store.update(auth.id, { name: "Late" });
+    await sent(nerve, rename, ["PATCH", at(auth)], json(200, { ...auth, name: "Late" }));
+    expect([store.copies.details.get(auth.id), store.getModuleById(auth.id)]).toEqual([null, undefined]);
   });
 
   it("adds a link first of its module's, and changes or removes one in its module's list as it is in its turn", async () => {
@@ -361,11 +376,11 @@ describe("ModuleStore, while a fetch is out", () => {
     nerve.calls[k + 3]?.answer(json(200, { data: [docs, notes] }));
     await until(() => [listing, archiving, reading, linking].every((fetch) => fetch.settled), "the fetches");
 
-    expect(store.unarchived.get(web.id)).toEqual([moduleRowOf(made), { ...authThen, ...renamed }, searchRow]);
-    expect(store.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
-    expect(store.details.get(auth.id)).toEqual(renamed);
+    expect(store.copies.unarchived.get(web.id)).toEqual([moduleRowOf(made), { ...authThen, ...renamed }, searchRow]);
+    expect(store.copies.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
+    expect(store.copies.details.get(auth.id)).toEqual(renamed);
     expect(store.getModuleLinks(auth.id)).toEqual([added, docs]);
-    expect(listing.value).toEqual(store.unarchived.get(web.id));
+    expect(listing.value).toEqual(store.copies.unarchived.get(web.id));
   });
 
   it("fetches the modules while a change is out: a fetch does not wait for it, and a refused change leaves its answer", async () => {
@@ -376,8 +391,8 @@ describe("ModuleStore, while a fetch is out", () => {
       { send: () => store.archive(checkout.id), request: ["POST", archive(checkout)] },
       { send: () => store.fetchModules(web.id), request: ["GET", list(web)], body: { data: relisted } }
     );
-    expect(store.unarchived.get(web.id)).toEqual(relisted);
-    expect(store.archived.get(web.id)).toEqual([shelvedRow]);
+    expect(store.copies.unarchived.get(web.id)).toEqual(relisted);
+    expect(store.copies.archived.get(web.id)).toEqual([shelvedRow]);
   });
 });
 

@@ -4,7 +4,7 @@
 // items it holds.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
@@ -12,19 +12,12 @@ import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIss
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   tab.nerve.respond = (call) => {
     if (call.path === "/api/v0/projects/A/issues") nerve.answer(call);
   };
@@ -73,9 +66,9 @@ async function archived(id: string) {
 
 it("a list still has the work item its group was read again with, once the one it had before is archived", async () => {
   const issues = await another({ group_by: "state_id" });
-  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
+  expect([issues.total, issues.pageTotal("ws", "A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
   await archived("a");
-  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
+  expect([issues.total, issues.pageTotal("ws", "A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
 });
 
 it("a board's column and lane count the cell that was read again", async () => {
@@ -289,9 +282,9 @@ describe("once the user has read on to the end", () => {
 
   it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
     const issues = await toItsEnd({ state_id: ["A"] });
-    expect([issues.total, issues.pageTotal("A")]).toEqual([4, 4]);
+    expect([issues.total, issues.pageTotal("ws", "A")]).toEqual([4, 4]);
     await archived(id);
-    expect([issues.total, issues.pageTotal("A")]).toEqual([3, 3]);
+    expect([issues.total, issues.pageTotal("ws", "A")]).toEqual([3, 3]);
     expect(issues.getIssueIds()).toHaveLength(3);
   });
 });
@@ -368,6 +361,9 @@ const flat = (issues: Awaited<ReturnType<typeof page>>) => () => [
   issues.getGroupIssueCount("L"),
   issues.getGroupIssueCount("M"),
 ];
+/** Asks for the next pages of both at once. */
+const both = (issues: Awaited<ReturnType<typeof page>>) => () =>
+  Promise.all(["L", "M"].map((key) => issues.fetchNextIssues("ws", "A", key)));
 describe.each([
   ["label_id", "label_ids"],
   ["assignee_id", "assignee_ids"],
@@ -403,6 +399,133 @@ describe.each([
     nerve.set(of("e", 40, ["L"]));
     await issues.fetchNextIssues("ws", "A", "L");
     expect(await settled(issues, flat(issues))).toEqual([5, 4, 1]);
+  });
+
+  /** nerve's list of a to d in L, d in the groups given, and of m in M. */
+  const inL = (d: string[]) =>
+    new FakeIssueLists([...["a", "b", "c"].map((id, n) => of(id, 10 * n, ["L"])), of("d", 30, d), of("m", 0, ["M"])]);
+  /** Someone else has a new work item come to L, and d in the groups given from now on. */
+  function swapped(d: string[], changes: Partial<Issue> = {}) {
+    nerve.set(of("d", 30, d, { ...at, ...changes }));
+    nerve.set(of("e", 40, ["L"]));
+  }
+  it.each([
+    { d: "stayed in M", was: ["L", "M"], is: ["M"], counts: [6, 4, 2], reads: 1 },
+    // more than its groups say: what M has gained is known once all is read again, L down to where it was
+    { d: "gone to M", was: ["L"], is: ["M"], counts: [6, 4, 2], reads: 3 },
+    { d: "been archived", was: ["L"], is: ["L"], changes: { archived_at: at.updated_at }, counts: [5, 4, 1], reads: 1 },
+    { d: "stayed in L", was: ["L"], is: ["L"], counts: [6, 5, 1], reads: 1 },
+  ])("has as many as nerve once one has come to L by its next page, and d has $d", async (one) => {
+    nerve = inL(one.was);
+    const issues = await page({ group_by: field }, 2);
+    const before = tab.nerve.calls.length;
+    swapped(one.is, one.changes);
+    await issues.fetchNextIssues("ws", "A", "L");
+    expect(await settled(issues, flat(issues))).toEqual(one.counts);
+    expect(tab.nerve.calls.length - before).toBe(one.reads);
+  });
+
+  describe("the pages of two of its groups out at once", () => {
+    /** The page of L and M, four in each and one of them in both, two a page: nerve counts at once, and answers later. */
+    async function outAtOnce() {
+      nerve = new FakeIssueLists([
+        ...["a", "b", "c"].map((id, n) => of(id, 10 * n, ["L"])),
+        ...["m", "n", "o"].map((id, n) => of(id, 10 * n, ["M"])),
+        of("s", 5, ["L", "M"]),
+      ]);
+      const issues = await page({ group_by: field }, 2);
+      expect(flat(issues)()).toEqual([7, 4, 4]);
+      const before = tab.nerve.calls.length;
+      return { issues, reads: () => tab.nerve.calls.length - before };
+    }
+    /** The next pages out, once asked for: that of L, then that of M. */
+    async function nextPages(ask: () => Promise<unknown>) {
+      const from = tab.nerve.calls.length;
+      const respond = tab.nerve.respond;
+      const out = () => tab.nerve.calls.slice(from).filter(({ query }) => query.cursor);
+      tab.nerve.respond = (call) => call.query.cursor || respond!(call);
+      const asked = track(ask());
+      await until(() => out().length === 2, "the next page of each");
+      tab.nerve.respond = respond;
+      expect(out().map(({ query }) => query.group_key)).toEqual(["L", "M"]);
+      return { asked, pages: out() };
+    }
+    /** nerve counts for the page of M; someone else changes a work item; it counts for that of L; and both come. */
+    async function crossed({ asked, pages }: Awaited<ReturnType<typeof nextPages>>, changed: Issue, last: "L" | "M") {
+      const [ofL, ofM] = pages;
+      const older = json(200, nerve.page(ofM!.query));
+      nerve.set(changed);
+      const newer = json(200, nerve.page(ofL!.query));
+      const answers = [() => ofL!.answer(newer), () => ofM!.answer(older)];
+      for (const answer of last === "M" ? answers : answers.toReversed()) {
+        answer();
+        // oxlint-disable-next-line no-await-in-loop -- One is in before the other is answered.
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      await until(() => asked.settled, "both in");
+      expect(asked.error).toBeUndefined();
+    }
+    const [come, gone] = [of("z", 99, ["N"], at), of("s", 5, ["L", "M"], { ...at, archived_at: at.updated_at })];
+
+    it.each([
+      ["one more", "M", come, [8, 4, 4]],
+      ["one more", "L", come, [8, 4, 4]],
+      ["one less", "M", gone, [6, 3, 3]],
+      ["one less", "L", gone, [6, 3, 3]],
+    ] as const)(
+      "has as many as nerve once there is %s between its counts for them, the page of %s in last",
+      async (_, last, changed, counts) => {
+        const { issues } = await outAtOnce();
+        await crossed(await nextPages(both(issues)), changed, last);
+        expect(await settled(issues, flat(issues))).toEqual(counts);
+      }
+    );
+
+    it("has as many as nerve once they were read so with the whole list again", async () => {
+      const { issues } = await outAtOnce();
+      await both(issues)();
+      await crossed(await nextPages(() => issues.currentList!.fetchFirst()), come, "M");
+      expect(await settled(issues, flat(issues))).toEqual([8, 4, 4]);
+    });
+
+    it("reads no more than them where nobody has changed anything, whichever is in first", async () => {
+      const { issues, reads } = await outAtOnce();
+      const { asked, pages } = await nextPages(both(issues));
+      for (const call of pages.toReversed()) nerve.answer(call);
+      await until(() => asked.settled, "both in");
+      expect([await settled(issues, flat(issues)), reads()]).toEqual([[7, 4, 4], 2]);
+    });
+  });
+
+  it("a board's lane and column of a cell that one has come to and one left by its next page have as many too", async () => {
+    nerve = inL(["L", "M"]);
+    const lanes = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    swapped(["M"]);
+    await lanes.fetchNextIssues("ws", "A", "L", "high");
+    expect(
+      await settled(lanes, () => [lanes.total, lanes.getGroupIssueCount(undefined, "high", true)]),
+      "the lane across its columns"
+    ).toEqual([6, 6]);
+    nerve = inL(["L", "M"]);
+    const columns = await page({ group_by: "state_id", sub_group_by: field }, 2);
+    swapped(["M"]);
+    await columns.fetchNextIssues("ws", "A", "A", "L");
+    expect(
+      await settled(columns, () => [columns.total, columns.getGroupIssueCount("A")]),
+      "the column across its lanes"
+    ).toEqual([6, 6]);
+  });
+
+  it("a board's lanes have as many as nerve once one has gone from a cell to the lane beside by its next page", async () => {
+    nerve = inL(["L"]);
+    // in both groups, for which they may hold more together than the list has
+    nerve.set(of("s", 50, ["L", "M"]));
+    const lanes = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    nerve.set(of("d", 30, ["L"], { ...at, priority: "low" }));
+    await lanes.fetchNextIssues("ws", "A", "L", "high");
+    expect(
+      await settled(lanes, () => ["high", "low"].map((lane) => lanes.getGroupIssueCount(undefined, lane, true)))
+    ).toEqual([5, 1]);
   });
 
   it("a board's lane and column that a work item may share have as many as nerve too", async () => {

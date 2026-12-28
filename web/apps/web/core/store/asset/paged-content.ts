@@ -14,7 +14,6 @@ export class PagedContent<T extends { id: string }> {
   private seen: ReadonlySet<string> = new Set();
   /** How many pages the user has gone through, one that a read of them all took the place of included. */
   private gone = 1;
-  private request = 0;
   private controller?: AbortController;
   private pendingMore?: Promise<void>;
   private ended = false;
@@ -64,15 +63,15 @@ export class PagedContent<T extends { id: string }> {
   /** Reads up to count pages, the first, or the one after from, and shows them once it has them all. */
   private async fetch(count: number, from?: string): Promise<void> {
     this.assertCurrent();
-    const request = ++this.request;
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
+    const { signal } = controller;
     runInAction(() => {
       this.loading = true;
       this.error = undefined;
     });
-    const current = () => this.current && request === this.request;
+    const current = () => this.current && !signal.aborted;
     let seen: ReadonlySet<string> = this.seen;
     const read = async () => {
       const cursors = new Set(from === undefined ? [] : [...this.seen, from]);
@@ -80,7 +79,7 @@ export class PagedContent<T extends { id: string }> {
       let next: string | null | undefined = from;
       for (let pages = 0; pages < count && next !== null; pages += 1) {
         // oxlint-disable-next-line no-await-in-loop -- nerve gives the cursor of a page with the one before it
-        const page = await this.readPage(next, controller.signal);
+        const page = await this.readPage(next, signal);
         if (!current()) throw new SessionChangedError();
         if (page.next_cursor !== null && (!page.next_cursor || cursors.has(page.next_cursor)))
           throw new Error("Attachment pagination repeated a cursor");
@@ -105,7 +104,7 @@ export class PagedContent<T extends { id: string }> {
       });
       throw error;
     } finally {
-      if (request === this.request) {
+      if (!signal.aborted) {
         this.controller = undefined;
         runInAction(() => {
           this.loading = false;
@@ -130,7 +129,6 @@ export class PagedContent<T extends { id: string }> {
       this.loading = false;
       this.error = undefined;
     });
-    ++this.request;
     this.controller?.abort();
     this.controller = undefined;
     this.pendingMore = undefined;

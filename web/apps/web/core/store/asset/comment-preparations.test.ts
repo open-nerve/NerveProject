@@ -5,7 +5,6 @@ import { contentAssetOf, contentAssetTab } from "./fake-assets";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 let tab: Awaited<ReturnType<typeof contentAssetTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -71,6 +70,17 @@ it.each(["bound", "other-host", "image", "pending"] as const)(
     expect(tab.nerve.calls.some((c) => c.method === "DELETE")).toBe(false);
   }
 );
+it("a read takes the place of the one out, which ends neither its waiting nor its files", async () => {
+  const { files } = resource(["saved"]);
+  const first = track(files.load());
+  await until(() => tab.nerve.calls.length === 1, "the first read");
+  const second = track(files.load());
+  await until(() => first.settled && tab.nerve.calls.length === 2, "the second read");
+  expect([first.error, files.error, files.loading]).toEqual([undefined, undefined, true]);
+  tab.nerve.calls[1]!.answer(json(200, asset("saved")));
+  await until(() => second.settled, "the second answer");
+  expect([files.payload(), files.loading]).toEqual([["saved"], false]);
+});
 it("a stale metadata answer cannot reinsert an explicitly removed selection", async () => {
   const { files } = resource(["saved"]);
   const reading = track(files.load());

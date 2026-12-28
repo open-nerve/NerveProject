@@ -4,12 +4,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { Input } from "@atlaskit/pragmatic-drag-and-drop/types";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExtendedProjectSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -35,7 +35,7 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
     return () => registered.drops.delete(args.element);
   },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
@@ -51,6 +51,13 @@ const twelve = Array.from({ length: 12 }, (_, i) =>
     sort_order: 10_000 * (i + 1),
   })
 );
+
+let go: NavigateFunction;
+/** Where the page is, under the sidebars' route, as the app's pages are. */
+function Address() {
+  go = useNavigate();
+  return null;
+}
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,9 +83,10 @@ beforeEach(async () => {
         <MemoryRouter initialEntries={["/acme/drafts"]}>
           <Routes>
             <Route
-              path="/:workspaceSlug/*"
+              path="/:workspaceSlug"
               element={
                 <>
+                  <Address />
                   <nav aria-label="the sidebar">
                     <SidebarProjectsList />
                   </nav>
@@ -87,7 +95,10 @@ beforeEach(async () => {
                   </nav>
                 </>
               }
-            />
+            >
+              <Route path="projects/:projectId/issues" />
+              <Route path="*" />
+            </Route>
           </Routes>
         </MemoryRouter>
       </StoreContext.Provider>
@@ -156,4 +167,11 @@ it("puts a project dropped under the last one the extended sidebar's search find
   await dropUnder(rowOf("the extended sidebar", 2), rowOf("the extended sidebar", 8));
   await find("");
   expect(shownIn("the extended sidebar")).toEqual([1, 3, 4, 5, 6, 7, 8, 2, 9, 10, 11, 12]);
+});
+
+it("drags the rows as they are once the page has gone to one project and then to another", async () => {
+  await act(async () => void go(`/acme/projects/${twelve[3]!.id}/issues`));
+  await act(async () => void go(`/acme/projects/${twelve[6]!.id}/issues`));
+  await dropUnder(rowOf("the sidebar", 3), rowOf("the sidebar", 10));
+  expect(shownIn("the sidebar")).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10, 3]);
 });

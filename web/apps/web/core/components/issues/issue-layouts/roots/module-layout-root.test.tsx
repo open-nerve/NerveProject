@@ -18,7 +18,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -68,7 +68,7 @@ function shown(): Layout | undefined {
   if (document.querySelector("table")) return "spreadsheet";
   if (document.querySelector("button[aria-pressed]")) return "calendar";
   if (document.querySelector(".horizontal-scrollbar")) return "kanban";
-  if (document.querySelector('a[id="issue-first"]')) return "list";
+  if (document.querySelector('a[data-issue-id="first"]')) return "list";
 }
 
 it.each(Object.keys(layouts) as Layout[])(

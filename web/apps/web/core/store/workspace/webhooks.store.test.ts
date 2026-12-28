@@ -135,6 +135,14 @@ describe("WebhooksStore", () => {
     expect(store.webhooksOf("acme")).toEqual([other]);
   });
 
+  it("shows no webhook of a workspace the caller has left, though its list still has it", async () => {
+    const { nerve, workspaceRoot, store } = await webhooksStore();
+    await load(nerve, store, [one]);
+    expect(store.webhookById(one.id)).toEqual(one);
+    await loadWorkspaces(nerve, workspaceRoot, [workspaceOf("beta", { role: 20 })]);
+    expect([store.webhooksOf("acme"), store.webhookById(one.id)]).toEqual([undefined, undefined]);
+  });
+
   it("shows, of a webhook in its workspace's list and in its own read, the copy nerve answered last", async () => {
     const { nerve, store } = await webhooksStore();
     const read = (webhook: Webhook) =>

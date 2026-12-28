@@ -8,7 +8,6 @@ import { issueStoreTab, issuePageOf, requestedIssue } from "../fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "profile" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 const data = new Map<string, string>();
 const localStorage = {
   getItem: (key: string) => data.get(key) ?? null,
@@ -43,11 +42,11 @@ it("profileViewsKeepIndependentSettings across target users and accounts", async
   const fresh = (await profileTab()).app.issue.profileIssuesFilter;
   await fresh.fetchFilters("ws", "target");
   await fresh.fetchFilters("ws", "other");
-  expect(fresh.getIssueFilters("target")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
-  expect(fresh.getIssueFilters("other")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
+  expect(fresh.getIssueFilters("target", "ws")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
+  expect(fresh.getIssueFilters("other", "ws")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   const other = (await profileTab("bob")).app.issue.profileIssuesFilter;
   await other.fetchFilters("ws", "target");
-  expect(other.getIssueFilters("target")?.richFilters).toEqual({});
+  expect(other.getIssueFilters("target", "ws")?.richFilters).toEqual({});
 });
 
 it.each(["attachment_count", "-attachment_count"] as const)(
@@ -55,13 +54,13 @@ it.each(["attachment_count", "-attachment_count"] as const)(
   async (order_by) => {
     const first = (await profileTab()).app.issue.profileIssuesFilter;
     await first.fetchFilters("ws", "target");
-    await first.updateFilters("ws", undefined, EIssueFilterType.DISPLAY_FILTERS, { order_by }, "target");
+    await first.updateFilters("ws", "target", EIssueFilterType.DISPLAY_FILTERS, { order_by });
     const tab = await profileTab();
     await tab.app.issue.profileIssuesFilter.fetchFilters("ws", "target");
-    expect(tab.app.issue.profileIssuesFilter.getIssueFilters("target")?.displayFilters?.order_by).toBe(order_by);
+    expect(tab.app.issue.profileIssuesFilter.getIssueFilters("target", "ws")?.displayFilters?.order_by).toBe(order_by);
     const list = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "assigned"),
+      () => tab.app.issue.profileIssues.fetchIssues("ws", { userID: "target", view: "assigned" }, { limit: 20 }),
       ["GET", "/api/v0/workspaces/ws/members/target/issues"]
     );
     expect(list.call.query.order_by).toBe(order_by);
@@ -72,23 +71,20 @@ it.each(["attachment_count", "-attachment_count"] as const)(
 it("shows attachment counts by default and keeps a hidden choice in a fresh member view", async () => {
   const first = (await profileTab()).app.issue.profileIssuesFilter;
   await first.fetchFilters("ws", "target");
-  expect(first.getIssueFilters("target")?.displayProperties?.attachment_count).toBe(true);
-  await first.updateFilters(
-    "ws",
-    undefined,
-    EIssueFilterType.DISPLAY_PROPERTIES,
-    { attachment_count: false },
-    "target"
-  );
+  expect(first.getIssueFilters("target", "ws")?.displayProperties?.attachment_count).toBe(true);
+  await first.updateFilters("ws", "target", EIssueFilterType.DISPLAY_PROPERTIES, { attachment_count: false });
   const fresh = (await profileTab()).app.issue.profileIssuesFilter;
   await fresh.fetchFilters("ws", "target");
-  expect(fresh.getIssueFilters("target")?.displayProperties).toMatchObject({ attachment_count: false, link: true });
+  expect(fresh.getIssueFilters("target", "ws")?.displayProperties).toMatchObject({
+    attachment_count: false,
+    link: true,
+  });
   const shown = (await profileTab()).app.issue.profileIssuesFilter;
   await shown.fetchFilters("ws", "target");
-  await shown.updateFilters("ws", undefined, EIssueFilterType.DISPLAY_PROPERTIES, { attachment_count: true }, "target");
+  await shown.updateFilters("ws", "target", EIssueFilterType.DISPLAY_PROPERTIES, { attachment_count: true });
   const again = (await profileTab()).app.issue.profileIssuesFilter;
   await again.fetchFilters("ws", "target");
-  expect(again.getIssueFilters("target")?.displayProperties?.attachment_count).toBe(true);
+  expect(again.getIssueFilters("target", "ws")?.displayProperties?.attachment_count).toBe(true);
 });
 it("cleans invalid stored fields while retaining a valid member project restriction", async () => {
   data.set(
@@ -109,7 +105,7 @@ it("cleans invalid stored fields while retaining a valid member project restrict
   );
   const store = (await profileTab()).app.issue.profileIssuesFilter;
   await store.fetchFilters("ws", "target");
-  expect(store.getIssueFilters("target")?.richFilters).toEqual({
+  expect(store.getIssueFilters("target", "ws")?.richFilters).toEqual({
     and: [{ project_id__in: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
   });
 });
@@ -136,7 +132,7 @@ it("stored project restriction reaches the real member query after invalid field
     await tab.app.issue.profileIssuesFilter.fetchFilters("ws", "target");
     const list = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "assigned"),
+      () => tab.app.issue.profileIssues.fetchIssues("ws", { userID: "target", view: "assigned" }, { limit: 20 }),
       ["GET", "/api/v0/workspaces/ws/members/target/issues"]
     );
     expect(list.call.query).toMatchObject({ project_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" });
@@ -174,7 +170,7 @@ it("defaults malformed display settings without discarding valid siblings", asyn
   );
   const store = (await profileTab()).app.issue.profileIssuesFilter;
   await store.fetchFilters("ws", "target");
-  expect(store.getIssueFilters("target")?.displayFilters).toMatchObject({
+  expect(store.getIssueFilters("target", "ws")?.displayFilters).toMatchObject({
     layout: "list",
     order_by: "sort_order",
     group_by: null,
@@ -183,7 +179,7 @@ it("defaults malformed display settings without discarding valid siblings", asyn
     sub_issue: false,
     calendar: { layout: "week", show_weekends: false },
   });
-  expect(store.getIssueFilters("target")?.displayProperties).toMatchObject({
+  expect(store.getIssueFilters("target", "ws")?.displayProperties).toMatchObject({
     priority: true,
     labels: true,
     assignee: false,
@@ -211,9 +207,9 @@ it("clears member-unsupported conditions on read and save while retaining projec
   const store = (await profileTab()).app.issue.profileIssuesFilter;
   await store.fetchFilters("ws", "target");
   const expected = { and: [{ priority__in: "high" }, { project_id__in: id }] };
-  expect(store.getIssueFilters("target")?.richFilters).toEqual(expected);
+  expect(store.getIssueFilters("target", "ws")?.richFilters).toEqual(expected);
   await store.updateFilterExpression("ws", "target", input);
-  expect(store.getIssueFilters("target")?.richFilters).toEqual(expected);
+  expect(store.getIssueFilters("target", "ws")?.richFilters).toEqual(expected);
   expect(JSON.parse(data.get("issue_local_filters")!)[0].filters.rich_filters).toEqual(expected);
 });
 
@@ -223,7 +219,7 @@ it("returns the list read refusal without resetting saved session settings when 
   await store.fetchFilters("ws", "target");
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "created"),
+    () => tab.app.issue.profileIssues.fetchIssues("ws", { userID: "target", view: "created" }, { limit: 20 }),
     ["GET", "/api/v0/workspaces/ws/members/target/issues"]
   );
   first.call.answer(json(200, issuePageOf([])));
@@ -233,15 +229,15 @@ it("returns the list read refusal without resetting saved session settings when 
   });
   const next = await requestedIssue(
     tab.nerve,
-    () => store.updateFilters("ws", undefined, EIssueFilterType.DISPLAY_FILTERS, { order_by: "-updated_at" }, "target"),
+    () => store.updateFilters("ws", "target", EIssueFilterType.DISPLAY_FILTERS, { order_by: "-updated_at" }),
     ["GET", "/api/v0/workspaces/ws/members/target/issues"]
   );
   const rejected = expect(next.promise).rejects.toMatchObject({ status: 503 });
   next.call.answer(problem(503, "unavailable"));
   await rejected;
-  expect(store.getIssueFilters("target")?.displayFilters?.order_by).toBe("-updated_at");
+  expect(store.getIssueFilters("target", "ws")?.displayFilters?.order_by).toBe("-updated_at");
   await store.fetchFilters("ws", "target");
-  expect(store.getIssueFilters("target")?.displayFilters?.order_by).toBe("-updated_at");
+  expect(store.getIssueFilters("target", "ws")?.displayFilters?.order_by).toBe("-updated_at");
 });
 
 it.each(["calendar", "spreadsheet"])(
@@ -271,7 +267,7 @@ it.each(["calendar", "spreadsheet"])(
     );
     const store = (await profileTab()).app.issue.profileIssuesFilter;
     await store.fetchFilters("ws", "target");
-    expect(store.getIssueFilters("target")?.displayFilters).toMatchObject({
+    expect(store.getIssueFilters("target", "ws")?.displayFilters).toMatchObject({
       layout: "list",
       group_by: "priority",
       sub_group_by: null,
@@ -279,7 +275,7 @@ it.each(["calendar", "spreadsheet"])(
       show_empty_groups: false,
       calendar: { layout: "week", show_weekends: false },
     });
-    expect(store.getIssueFilters("target")?.displayProperties?.state).toBe(false);
+    expect(store.getIssueFilters("target", "ws")?.displayProperties?.state).toBe(false);
   }
 );
 it("retains separate memory preferences for the same target across workspaces", async () => {
@@ -295,7 +291,7 @@ it("retains separate memory preferences for the same target across workspaces", 
   expect(store.getIssueFilters("target", "other")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "subscribed"),
+    () => tab.app.issue.profileIssues.fetchIssues("ws", { userID: "target", view: "subscribed" }, { limit: 20 }),
     ["GET", "/api/v0/workspaces/ws/members/target/issues"]
   );
   expect(first.call.query).toMatchObject({ priority: "high", relation: "subscribed" });
@@ -308,10 +304,10 @@ it("retains separate memory preferences for the same target across workspaces", 
 it("shows the cycle and the modules by default and keeps both hidden in a fresh member view", async () => {
   const first = (await profileTab()).app.issue.profileIssuesFilter;
   await first.fetchFilters("ws", "target");
-  expect(first.getIssueFilters("target")?.displayProperties).toMatchObject({ cycle: true, modules: true });
+  expect(first.getIssueFilters("target", "ws")?.displayProperties).toMatchObject({ cycle: true, modules: true });
   const hidden = { cycle: false, modules: false };
-  await first.updateFilters("ws", undefined, EIssueFilterType.DISPLAY_PROPERTIES, hidden, "target");
+  await first.updateFilters("ws", "target", EIssueFilterType.DISPLAY_PROPERTIES, hidden);
   const fresh = (await profileTab()).app.issue.profileIssuesFilter;
   await fresh.fetchFilters("ws", "target");
-  expect(fresh.getIssueFilters("target")?.displayProperties).toMatchObject({ ...hidden, link: true });
+  expect(fresh.getIssueFilters("target", "ws")?.displayProperties).toMatchObject({ ...hidden, link: true });
 });

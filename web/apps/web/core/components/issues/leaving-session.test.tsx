@@ -3,7 +3,7 @@
 // Signing out of a workspace with a work item open: what is on its way to nerve is waited for, and what only the user
 // can save is asked about first, by each of the three places that sign out. The menus, the palette's dialog, the layout
 // and the details are real (fake-leaving.tsx). How long a save is waited for, and what else may happen meanwhile:
-// ../../hooks/use-sign-out.test.tsx.
+// ../common/use-sign-out.test.tsx.
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -44,12 +44,12 @@ import {
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
+vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({
@@ -64,8 +64,8 @@ vi.mock("@/components/navigation/top-navigation-root", () => ({
   ),
 }));
 // The palette is on the pages below the layout, as these are.
-vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => <Palette /> }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/modals/global", () => ({ GlobalModals: () => <Palette /> }));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));

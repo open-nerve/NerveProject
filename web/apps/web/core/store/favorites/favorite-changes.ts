@@ -5,22 +5,20 @@
 
 import { observable, runInAction } from "mobx";
 // nerve imports
-import type { Favorite, FavoriteKind, FavoriteUpdate, Workspace } from "@nerve/api-client";
+import type { Favorite, FavoriteUpdate } from "@nerve/api-client";
 // lib
 import { problemCode } from "@/lib/api-error";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { Change, ReconciledByKey } from "@/lib/reconciled";
 import { replaced, upserted } from "@/lib/reconciled";
+import type { TargetKind } from "@/lib/favorites/favorite-tree";
+import { favoriteIn, targetKey } from "@/lib/favorites/favorite-tree";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import type { FavoritesService } from "@/services/favorites/favorites.service";
 // store
 import type { FavoriteDrop } from "./favorite-place";
 import { moveOf } from "./favorite-place";
-import type { TargetKind } from "./favorite-tree";
-import { favoriteIn } from "./favorite-tree";
-
-/** A workspace as the caller's list gives it: its id holds its favorites, its slug names it to nerve. */
-export type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 export interface IFavoriteChanges {
   // changes
@@ -40,8 +38,6 @@ export interface IFavoriteChanges {
 /** nerve's answer that the favorite is not there: deleted, or of a target the caller no longer sees. */
 const NOT_FOUND = "navigation.favorite_not_found";
 
-/** A target's key in isPending, which its star and its command wait on (use-favorite-toggle.ts). */
-export const targetKey = (kind: FavoriteKind, entityId: string | null) => `${kind}:${entityId}`;
 /** The key of a change's count: a key in its workspace. */
 const pendingKey = (workspaceId: string, key: string) => JSON.stringify([workspaceId, key]);
 

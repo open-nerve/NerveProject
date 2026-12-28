@@ -15,7 +15,7 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { Translated } from "@/components/common/translated";
 // hooks
 import { useUser } from "@/hooks/store/user";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 
 type Props = {
   isOpen: boolean;

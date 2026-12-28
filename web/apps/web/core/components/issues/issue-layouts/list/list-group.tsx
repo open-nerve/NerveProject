@@ -13,14 +13,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import type {
-  IGroupByColumn,
-  TIssueGroupByOptions,
-  TIssueOrderByOptions,
-  IIssueDisplayProperties,
-  TIssueKanbanFilters,
-  IssueChange,
-} from "@nerve/types";
+import type { IGroupByColumn, TIssueGroupByOptions, TIssueOrderByOptions, TIssueKanbanFilters } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
@@ -39,7 +32,6 @@ import { dropRefusal, getDestinationFromDropPayload, getSourceFromDropPayload } 
 import { OrderedRows } from "../row-move";
 import { IssueBlocksList } from "./blocks-list";
 import { HeaderGroupByCard } from "./headers/group-by-card";
-import type { TRenderQuickActions } from "./list-view-types";
 
 interface Props {
   groupIssueIds: string[] | undefined;
@@ -47,11 +39,7 @@ interface Props {
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;
   getGroupIndex: (groupId: string | undefined) => number;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  displayProperties: IIssueDisplayProperties | undefined;
   enableIssueQuickAdd: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   quickAddCallback?:
     | ((projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>)
@@ -71,11 +59,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     group_by,
     orderBy,
     getGroupIndex,
-    updateIssue,
-    quickActions,
-    displayProperties,
     enableIssueQuickAdd,
-    canEditProperties,
     containerRef,
     quickAddCallback,
     handleOnDrop,
@@ -99,7 +83,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     issue: { getIssueById },
   } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
 
   const [intersectionElement, setIntersectionElement] = useState<HTMLDivElement | null>(null);
 
@@ -243,16 +227,12 @@ export const ListGroup = observer(function ListGroup(props: Props) {
             <OrderedRows
               ordered={isDragAllowed && !canOverlayBeVisible}
               groupId={group.id}
-              issues={"currentList" in issues ? issues : undefined}
+              issues={issues}
               drop={handleOnDrop}
             >
               <IssueBlocksList
                 issueIds={groupIssueIds}
                 groupId={group.id}
-                updateIssue={updateIssue}
-                quickActions={quickActions}
-                displayProperties={displayProperties}
-                canEditProperties={canEditProperties}
                 containerRef={containerRef}
                 isDragAllowed={isDragAllowed}
                 canDropOverIssue={!canOverlayBeVisible}

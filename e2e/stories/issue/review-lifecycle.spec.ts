@@ -21,7 +21,7 @@ for (const status of [403, 404]) {
     await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${issue.sequence_id}`);
     await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
     await moveWithinApp(page, seed.path);
-    await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
     const path = `/api/v0/issues/${issue.id}`;
     const received = deferred();
     const released = deferred();
@@ -98,7 +98,7 @@ for (const reason of ["archive", "guest"] as const) {
       ).toBe(200);
     }
     const { watch } = await openIssueList(page, { ...seed, member, path });
-    await page.locator(`#issue-${issue.id}`).click();
+    await page.locator(`[data-issue-id="${issue.id}"]`).click();
     const peek = page.locator("#full-screen-portal");
     await ["Side Peek", "Modal", "Full Screen"].reduce(async (prior, layout) => {
       await prior;

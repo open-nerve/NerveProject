@@ -15,7 +15,7 @@ import { Loader } from "@nerve/ui";
 import emptyIssueDark from "@/app/assets/empty-state/search/issues-dark.webp?url";
 import emptyIssueLight from "@/app/assets/empty-state/search/issues-light.webp?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -66,7 +66,7 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: P
             issueId={workItem}
           />
         )}
-        <EmptyState
+        <NotFoundState
           image={resolvedTheme === "dark" ? emptyIssueDark : emptyIssueLight}
           title={error ? t("common.error.label") : t("issue.empty_state.issue_detail.title")}
           description={error ? undefined : t("issue.empty_state.issue_detail.description")}

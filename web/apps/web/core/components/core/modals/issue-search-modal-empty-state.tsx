@@ -14,7 +14,7 @@ import lightIssuesAsset from "@/app/assets/empty-state/search/issues-light.webp?
 import darkSearchAsset from "@/app/assets/empty-state/search/search-dark.webp?url";
 import lightSearchAsset from "@/app/assets/empty-state/search/search-light.webp?url";
 // components
-import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
+import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 
 interface EmptyStateProps {
   issueCount: number;

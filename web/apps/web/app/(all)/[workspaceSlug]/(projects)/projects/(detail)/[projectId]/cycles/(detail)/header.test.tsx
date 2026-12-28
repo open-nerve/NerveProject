@@ -23,10 +23,11 @@ import {
   cyclePreferencesOf,
   layouts,
 } from "@/components/issues/issue-layouts/roots/fake-planning-page";
-import { CycleIssuesHeader } from "./header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "./chrome";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -65,7 +66,7 @@ afterEach(async () => page.close());
 /** The page's header, of the route's cycle, keyed by it as the page's layout keys it. */
 const header = (cycleId = C1) => (
   <div data-header key={cycleId}>
-    <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={cycleId} />
+    <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={cycleId} />
   </div>
 );
 /** The count the header shows: a leaf of only digits. */
@@ -184,7 +185,7 @@ it("hides the list's controls and its count once the project's cycles are turned
   await act(async () =>
     page.app.projectRoot.project.confirmProject(page.project, (project) => ({ ...project, cycle_view: false }))
   );
-  expect(page.app.issue.cycleIssues.pageTotal({ projectID: "A", entityID: C1 })).toBe(7);
+  expect(page.app.issue.cycleIssues.pageTotal("ws", { projectID: "A", entityID: C1 })).toBe(7);
   expect(offered()).toEqual({ count: undefined, layouts: [], filters: false, display: false, create: false });
 });
 
@@ -199,7 +200,7 @@ it("offers no new work item of a cycle the tab holds of another project than the
   await page.render(
     <MemoryRouter>
       <div data-header>
-        <CycleIssuesHeader workspaceSlug="ws" projectId="B" cycleId={C1} />
+        <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="B" entityId={C1} />
       </div>
     </MemoryRouter>
   );
@@ -224,7 +225,7 @@ it("shows nothing of a cycle of another project than the route's, after its own 
   await page.render(
     <MemoryRouter>
       <div data-header>
-        <CycleIssuesHeader workspaceSlug="ws" projectId="B" cycleId={C1} />
+        <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="B" entityId={C1} />
       </div>
     </MemoryRouter>
   );

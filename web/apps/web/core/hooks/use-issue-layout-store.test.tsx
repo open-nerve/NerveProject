@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { EIssueFilterType } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -25,7 +25,7 @@ vi.mock("react-router", () => ({ useParams: () => fixture.params }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "actions" } }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
   get rootStore() {
     return fixture.app;
@@ -176,7 +176,7 @@ it("cycle actions list, create and keep preferences for the route's cycle, never
       progress()[0]!.answer(json(200, progressOf(next)));
       // The change is followed as the project page's (T8): the store's list being the cycle left's, not the page's,
       // the route cycle's list is read again with the pages it has.
-      const kept = actions.updateFilters("A", EIssueFilterType.KANBAN_FILTERS, {
+      const kept = actions.updateFilters(EIssueFilterType.KANBAN_FILTERS, {
         group_by: ["done"],
         sub_group_by: [],
       });
@@ -279,7 +279,7 @@ it.each(["restore", "delete", "collapse"] as const)(
         fixture.params = { workspaceSlug: "other", projectId: "B" };
         await render();
         if (operation === "collapse") {
-          await actions.updateFilters("B", EIssueFilterType.KANBAN_FILTERS, { group_by: ["done"], sub_group_by: [] });
+          await actions.updateFilters(EIssueFilterType.KANBAN_FILTERS, { group_by: ["done"], sub_group_by: [] });
           expect(filters.getIssueFilters("B", "other")?.kanbanFilters?.group_by).toEqual(["done"]);
           expect(JSON.stringify(filters.getIssueFilters("A", "ws"))).toBe(oldFilters);
           expect(tab.nerve.calls).toEqual([]);

@@ -4,41 +4,30 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-import { DATE_BEFORE_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import { CloseOutline } from "@makeplane/propel/icons";
+// lib
 import { dateFilterName } from "@/lib/date-filter-name";
+// local imports
+import { AppliedFilter } from "./applied-filter";
+
 type Props = {
-  editable: boolean | undefined;
-  handleRemove: (val: string) => void;
-  values: string[];
+  /** The days the list's menu offers by name (constants/filter.ts). */
+  presets: readonly { i18n_name: string; value: string }[];
+  values: readonly string[];
+  handleRemove: (value: string) => void;
+  className?: string;
 };
 
-export const AppliedDateFilters = observer(function AppliedDateFilters(props: Props) {
-  const { editable, handleRemove, values } = props;
+/** The days a list is filtered by. */
+export function AppliedDateFilters({ presets, values, handleRemove, className }: Props) {
   const translation = useTranslation();
-  const { t } = translation;
 
-  return (
-    <>
-      {values.map((date) => (
-        <div key={date} className="flex items-center gap-1 rounded-sm bg-layer-1 px-1.5 py-1 text-11">
-          <span className="normal-case">{dateFilterName(date, DATE_BEFORE_FILTER_OPTIONS, translation)}</span>
-          {editable && (
-            <button
-              type="button"
-              className="grid place-items-center text-tertiary hover:text-secondary"
-              aria-label={t("common.remove_item", {
-                name: dateFilterName(date, DATE_BEFORE_FILTER_OPTIONS, translation),
-              })}
-              onClick={() => handleRemove(date)}
-            >
-              <CloseOutline height={10} width={10} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ))}
-    </>
-  );
-});
+  return values.map((value) => (
+    <AppliedFilter
+      key={value}
+      name={dateFilterName(value, presets, translation)}
+      onRemove={() => handleRemove(value)}
+      className={className}
+    />
+  ));
+}

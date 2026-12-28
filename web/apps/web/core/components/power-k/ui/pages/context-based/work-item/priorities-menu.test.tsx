@@ -47,7 +47,7 @@ async function offers(search = "") {
       <Command shouldFilter={search !== ""} filter={powerKFilter}>
         <Command.Input value={search} />
         <Command.List>
-          <PowerKWorkItemPrioritiesMenu handleSelect={chosen} workItemDetails={issueDetailOf("x")} />
+          <PowerKWorkItemPrioritiesMenu handleSelect={chosen} workItem={issueDetailOf("x")} />
         </Command.List>
       </Command>
     )

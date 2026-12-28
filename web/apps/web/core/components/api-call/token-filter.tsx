@@ -7,8 +7,8 @@ import { useId } from "react";
 // nerve imports
 import type { ApiToken } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-// store
-import { ALL_CALLS } from "@/store/user/api-call.store";
+// lib
+import { ALL_CALLS } from "@/lib/all-calls";
 
 type Props = {
   /** The filter chosen: ALL_CALLS, or a token's id. */

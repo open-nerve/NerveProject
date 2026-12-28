@@ -8,8 +8,8 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectCreationForm } from "@/components/projects/create/use-create-project";
-import { getProjectFormValues } from "@/components/projects/create/utils";
+import type { ProjectCreationForm } from "@/components/project/create/use-create-project";
+import { getProjectFormValues } from "@/components/project/create/utils";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import ProjectCommonAttributes from "./common-attributes";
 

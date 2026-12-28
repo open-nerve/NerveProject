@@ -14,12 +14,12 @@ import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/[profileViewId]/page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

@@ -17,12 +17,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Project } from "@nerve/api-client";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
+import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { powerKFilter } from "@/components/power-k/ui/modal/filter";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -30,7 +31,6 @@ import { cycleOf, loadProjects } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
-import { PowerKWorkItemContextBasedPages } from "./root";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 const auth = vi.hoisted(() => ({ state: { loginId: "cycle-login" } }));
@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }
 vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: auth.state.loginId }),
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const react = await import("react");
   return { StoreContext: react.createContext(undefined), rootStore: undefined };
 });
@@ -46,45 +46,29 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 
-const PAGE = "update-work-item-cycle";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, view: Root;
 /** One SWR cache for the test, as the app keeps one across its pages. */
 let cache: Map<string, unknown>;
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
-/** The pages the palette was asked to open (its context's setActivePage). */
-const opened: (TPowerKPageType | null)[] = [];
-const ctx: TPowerKContext = {
+/** The commands whose page the palette was asked to open. */
+const opened: (string | undefined)[] = [];
+const ctx = contextOf({
   params: { workspaceSlug: "ws", workItem: "A-1" },
-  activeCommand: null,
   activeContext: "work-item",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: (page) => {
-    opened.push(page);
-  },
-};
+  setActiveCommand: (command) => void opened.push(command?.id),
+});
 const cycleCommand = () => commands.find((item) => item.id === "add_work_item_to_cycle")!;
-/** A pick of the page, handed to the command that opened it, as the palette's host does (wrapper.tsx). */
-const select = (data: unknown) => {
-  const command = cycleCommand();
-  return command.type === "change-page" ? command.onSelect(data, ctx) : undefined;
-};
 /** The palette's list under its search, filtered once there is one as the palette's hosts filter it. */
-const Palette = observer(function Palette({ page, search }: { page: TPowerKPageType | null; search: string }) {
+const Palette = observer(function Palette({ page, search }: { page: boolean; search: string }) {
   commands = usePowerKWorkItemContextBasedCommands();
   return (
     <Command shouldFilter={search !== ""} filter={powerKFilter}>
       <Command.Input value={search} />
-      <Command.List>
-        <PowerKWorkItemContextBasedPages activePage={page} handleSelection={(data) => void select(data)} />
-      </Command.List>
+      <Command.List>{page && pageOfCommand(cycleCommand(), ctx)}</Command.List>
     </Command>
   );
 });
-type Address = { page: TPowerKPageType | null; workItem: string; search: string };
+type Address = { page: boolean; workItem: string; search: string };
 function View({ page, workItem, search }: Address) {
   const value = useMemo(() => ({ workspaceSlug: "ws", workItem }), [workItem]);
   return (
@@ -97,7 +81,7 @@ function View({ page, workItem, search }: Address) {
     </SWRConfig>
   );
 }
-const render = (page: TPowerKPageType | null = PAGE, workItem = "A-1", search = "") =>
+const render = (page = true, workItem = "A-1", search = "") =>
   act(async () => view.render(<View page={page} workItem={workItem} search={search} />));
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -189,15 +173,19 @@ it.each([
   await setup(null, role, project);
   if (archived)
     tab.app.issue.issues.acceptRead({ ...issue, archived_at: "2026-10-30T00:00:00Z" }, tab.app.issue.captureRead());
-  await render(null);
+  await render(false);
   expect(cycleCommand().isVisible(ctx)).toBe(offered);
   expect(cycleCommand().isEnabled(ctx)).toBe(offered);
 });
 
 it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shift+C do not", async () => {
   await setup();
-  await render(null);
-  expect(cycleCommand()).toMatchObject({ type: "change-page", page: PAGE, modifierShortcut: "shift+c" });
+  await render(false);
+  expect(cycleCommand()).toMatchObject({
+    type: "change-page",
+    i18n_placeholder: "power_k.page_placeholders.update_work_item_cycle",
+    modifierShortcut: "shift+c",
+  });
   expect(cycleCommand().shortcut).toBeUndefined();
   const keys = commands.flatMap((item) => [item.shortcut, item.keySequence, item.modifierShortcut]).filter(Boolean);
   expect(new Set(keys).size).toBe(keys.length);
@@ -217,7 +205,7 @@ it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shif
     press({ key: "C", shiftKey: true, metaKey: true });
     expect(opened).toEqual([]);
     press({ key: "C", shiftKey: true });
-    expect(opened).toEqual([PAGE]);
+    expect(opened).toEqual(["add_work_item_to_cycle"]);
     expect(palettes).toBe(1);
   } finally {
     document.removeEventListener("keydown", handler.handleKeyDown);
@@ -228,7 +216,7 @@ it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shif
 it("reads the project's cycles as its page opens, then offers No cycle first and those it may join", async () => {
   const { done, sprint, next, draft } = cyclesOfA();
   await setup(sprint.id);
-  await render(null);
+  await render(false);
   expect(lists()).toEqual([]);
   await render();
   expect(lists()).toHaveLength(1);
@@ -319,7 +307,7 @@ it.each([
   const status = (at: number) => (ended && at === 0 ? "completed" : "current");
   listing(names.map((name, at) => cycleOf(tab.project, name, { id: `c-${at + 1}`, status: status(at) })));
   await setup(held);
-  await render(PAGE, "A-1", search);
+  await render(true, "A-1", search);
   await settle();
   expect(rows().map((row) => row.text)).toEqual([names[0], names[0]]);
   if (down) await key("ArrowDown");
@@ -342,14 +330,14 @@ it("says why once the project's cycles are turned off while its page is open, wa
 
 it("an old work item's command cannot change the cycle of the one now at its address", async () => {
   await setup();
-  await render(null);
+  await render(false);
   const old = cycleCommand();
   const other = { ...issueDetailOf("y"), sequence_id: 2 };
   await act(async () => tab.app.issue.issues.acceptRead(other, tab.app.issue.captureRead()));
-  await render(null, "A-2");
-  await render(null);
+  await render(false, "A-2");
+  await render(false);
   await act(async () => {
-    if (old.type === "change-page") void old.onSelect("c-A-Sprint", ctx);
+    void pickOn(old, "c-A-Sprint", ctx);
   });
   await settle();
   expect(patches()).toEqual([]);
@@ -364,7 +352,7 @@ it("a queued cycle change goes on in its turn, though the user is on another wor
   await pick("Sprint");
   await act(async () => until(() => patches().length === 1, "the first change"));
   await pick("Next");
-  await render(null, "A-2");
+  await render(false, "A-2");
   const answer = { ...issue, cycle_id: sprint.id, updated_at: "2026-10-30T01:00:00Z" };
   await act(async () => patches()[0]!.answer(json(200, answer)));
   await settle();

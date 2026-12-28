@@ -16,7 +16,7 @@ import { HomePeek } from "./home-peek";
 // are read, by the key the project's pages read them by, as no project's pages around the home read them (as the
 // notifications page's preview, P5b T9). The session's stores are real over a fake nerve, SWR real.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

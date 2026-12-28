@@ -14,26 +14,23 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
-import { useRefusedAdditions, useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedAdditions, useRefusedChange } from "@/hooks/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
 import { IssueSearchModalEmptyState } from "./issue-search-modal-empty-state";
+import type { Outcomes } from "@/lib/settle-each";
 
-/** The result of one selection command; only failed/unconfirmed IDs may be resubmitted. */
-export type SelectionSubmitResult = {
-  confirmedIds: readonly string[];
-  failures: readonly { id: string; error: unknown }[];
-};
 type Props = {
   workspaceSlug: string | undefined;
   projectId?: string;
   isOpen: boolean;
   handleClose: () => void;
   searchParams: Omit<IssueSearchQuery, "project_id" | "q">;
-  handleOnSubmit: (ids: readonly string[]) => Promise<SelectionSubmitResult>;
+  handleOnSubmit: (ids: readonly string[]) => Promise<Outcomes>;
   workspaceLevelToggle?: boolean;
   shouldHideIssue?: (issue: Issue) => boolean;
   /**
@@ -47,11 +44,7 @@ type Props = {
 type Choice = { id: string; proof: IssueReadToken };
 
 export const ExistingIssuesListModal = observer(function ExistingIssuesListModal(props: Props) {
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = props.workspaceSlug
-    ? root.rootStore.workspaceRoot.getWorkspaceBySlug(props.workspaceSlug)
-    : undefined;
-  const identity = root.permissionReads.identity(workspace?.id, props.projectId ? [props.projectId] : []);
+  const identity = usePermissionIdentity(props.workspaceSlug, props.projectId);
   const scope = JSON.stringify([props.workspaceSlug, props.projectId, props.searchParams, props.isOpen, identity]);
   return <ExistingIssuesScope key={scope} {...props} />;
 });
@@ -94,7 +87,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const search = useIssueSearch(root, workspaceSlug, query, isOpen);
   const workspaceID = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id : undefined;
   const projectIDs = query.project_id ? [query.project_id] : [];
-  const permission = root.permissionReads.identity(workspaceID, projectIDs);
+  const permission = usePermissionIdentity(workspaceSlug, query.project_id);
   const owner = useMemo(() => ({ root, permission, active: false, submitting: false }), [root, permission]);
   const [selection, setSelection] = useState<{ owner: typeof owner; choices: Choice[] }>({ owner, choices: [] });
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();

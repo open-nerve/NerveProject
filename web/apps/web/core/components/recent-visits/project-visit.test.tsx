@@ -10,7 +10,7 @@ import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { ProjectAccess } from "@/layouts/auth-layout/use-project-fetch";
 import { projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -22,7 +22,7 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[pr
 // once; a move among its pages nothing more; another project, by a link or by Back, its own; no entry the wrapper does
 // not show; a new session, the entry anew, by its own stores.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

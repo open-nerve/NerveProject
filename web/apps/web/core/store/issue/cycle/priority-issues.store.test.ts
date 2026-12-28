@@ -13,12 +13,6 @@ import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-iss
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const pageOf = (cycleID: string) => ({ projectID: "A", cycleID });
@@ -34,7 +28,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();

@@ -9,7 +9,6 @@ import type { IssueChange } from "@nerve/types";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 beforeEach(async () => {
@@ -63,7 +62,7 @@ it("confirms a write into the lists covering the scope it is given, whatever pro
 // A change's fields, the cycle too, go as given, each in its turn (P7a spec 2.2, R3; its sets: issue-write-sets.test).
 const senders: [string, (change: IssueChange) => Promise<unknown>][] = [
   ["a list's update", (change) => tab.app.issue.projectIssues.updateIssue("ws", "A", "x", change)],
-  ["the detail's update", (change) => tab.app.issue.issueDetail.updateIssue("ws", "A", "x", change)],
+  ["the detail's update", (change) => tab.app.issue.issueDetail.issue.updateIssue("ws", "A", "x", change)],
 ];
 const answerOf = (fields: Partial<IssueDetail>, n: number): IssueDetail => ({
   ...issueDetailOf("x"),

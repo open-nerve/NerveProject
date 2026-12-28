@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Combobox, Popover } from "@headlessui/react";
 import { ChevronDownOutline, InfoOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -11,9 +12,9 @@ import { createPortal } from "react-dom";
 import { usePopper } from "react-popper";
 // local imports
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
-import { isComposing } from "@nerve/utils";
-import { cn } from "../utils";
+import { cn, isComposing } from "@nerve/utils";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
 import type { ICustomSearchSelectProps } from "./helper";
@@ -46,7 +47,6 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     customButtonClassName = "",
     buttonClassName = "",
     className = "",
-    chevronClassName = "",
     customButton,
     placement,
     busy = false,
@@ -149,9 +149,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
               )}
             >
               {label}
-              {!noChevron && !disabled && (
-                <ChevronDownOutline className={cn("h-3 w-3 flex-shrink-0", chevronClassName)} aria-hidden="true" />
-              )}
+              {!noChevron && !disabled && <ChevronDownOutline className="h-3 w-3 flex-shrink-0" aria-hidden="true" />}
             </Popover.Button>
           )}
           {open && (

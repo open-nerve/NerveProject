@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import { observer } from "mobx-react";
 import { usePopper } from "react-popper";
+// oxlint-disable-next-line no-restricted-imports -- to retire: a panel placed on its own terms
 import { Popover, Transition } from "@headlessui/react";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";

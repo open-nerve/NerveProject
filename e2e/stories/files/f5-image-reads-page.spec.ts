@@ -63,7 +63,7 @@ async function avatarList(
   });
   const page = await signedInPage(await login(api, owner.email));
   await page.goto(`/${workspace.slug}/projects/${project.id}/issues`);
-  const row = page.locator(`#issue-${issue.id}`);
+  const row = page.locator(`[data-issue-id="${issue.id}"]`);
   await expect(row.locator(storedImage)).toHaveCount(2);
   // SWR joins a mount's read to one of the last two seconds: past them, a mount that reads is seen to.
   await page.waitForTimeout(2_500);
@@ -110,8 +110,15 @@ test("F5 (page): avatars stay while a mention reads the members again, and after
   await expect(page.locator('[id^="mention-item-"]').first()).toBeVisible();
   await expect(row.locator(storedImage)).toHaveCount(2);
 
+  // what is typed on is looked for among those read; the next mention reads them again
   const refused = await refuseReads(page, members);
   await page.keyboard.type("f");
+  await page.waitForTimeout(1_000);
+  expect(refused(), "reads of the members for what is typed on").toBe(0);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(page.locator('[id^="mention-item-"]')).toHaveCount(0);
+  await page.keyboard.type("@");
   await expect.poll(refused, { message: "nerve fails the next read of the members" }).toBeGreaterThan(0);
   await page.waitForTimeout(500);
   await expect(row.locator(storedImage)).toHaveCount(2);

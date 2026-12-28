@@ -4,6 +4,7 @@ import { ScopeLifetime, type AssetReadScope } from "./scope-lifetime";
 import type { ContentUse, ContentView } from "./content-view";
 import { contentTarget } from "./content-target";
 import type { UploadPolicy } from "./upload-session";
+import { allows } from "@/lib/permissions";
 
 export type ProfileUploadTarget =
   | { purpose: "USER_AVATAR" | "USER_COVER"; scope: { kind: "user" } }
@@ -12,34 +13,53 @@ export type ProfileUploadTarget =
 
 const raster = (file: File) => ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type);
 
+/** By whose permission an image is written there, and who may write it. */
+function profileRule(
+  root: RootStore,
+  scope: ProfileUploadTarget["scope"]
+): { scope: AssetReadScope; allowed: () => boolean } {
+  const workspaceOf = (id: string | undefined) => root.workspaceRoot.workspaces?.find((row) => row.id === id);
+  switch (scope.kind) {
+    case "user":
+      return { scope: {}, allowed: () => true };
+    case "workspace":
+      return {
+        scope: { workspaceID: scope.id, member: true },
+        allowed: () => allows("workspace.update", workspaceOf(scope.id)?.role),
+      };
+    case "new_project":
+      return {
+        scope: { workspaceID: scope.id, member: true },
+        allowed: () => allows("project.create", workspaceOf(scope.id)?.role),
+      };
+    case "project": {
+      const { getProjectById } = root.projectRoot.project;
+      const workspaceID = getProjectById(scope.id)?.workspace_id;
+      return {
+        scope: { workspaceID, projectID: scope.id, member: true },
+        allowed: () => {
+          const workspace = workspaceOf(workspaceID);
+          const project = getProjectById(scope.id);
+          return (
+            !!workspace &&
+            project?.workspace_id === workspace.id &&
+            !project.archived_at &&
+            root.user.permission.can("project.update", workspace.slug, scope.id)
+          );
+        },
+      };
+    }
+    default:
+      return scope satisfies never;
+  }
+}
+
 /** The profile adapter retains its existing scope lifetime and exact write rules. */
 export function profileUploadPolicy(root: RootStore, input: ProfileUploadTarget): UploadPolicy {
   const target = { ...input };
   target.scope = Object.freeze({ ...target.scope });
   Object.freeze(target);
-  const scope: AssetReadScope =
-    target.scope.kind === "user"
-      ? {}
-      : target.scope.kind === "project"
-        ? {
-            workspaceID: root.projectRoot.project.getProjectById(target.scope.id)?.workspace_id,
-            projectID: target.scope.id,
-            member: true,
-          }
-        : { workspaceID: target.scope.id, member: true };
-  const allowed = () => {
-    if (target.scope.kind === "user") return true;
-    const workspace = root.workspaceRoot.workspaces?.find((row) => row.id === scope.workspaceID);
-    if (!workspace) return false;
-    if (target.scope.kind === "workspace") return workspace.role === 20;
-    if (target.scope.kind === "new_project") return workspace.role === 15 || workspace.role === 20;
-    const project = root.projectRoot.project.getProjectById(scope.projectID);
-    return (
-      project?.workspace_id === workspace.id &&
-      !project.archived_at &&
-      root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, scope.projectID) === 20
-    );
-  };
+  const { scope, allowed } = profileRule(root, target.scope);
   let lifetime: ScopeLifetime | undefined;
   return {
     target,

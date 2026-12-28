@@ -8,16 +8,17 @@ import { observer } from "mobx-react";
 import { PillButton } from "@makeplane/propel/components/pill";
 import { CloseOutline } from "@makeplane/propel/icons";
 // nerve imports
+import { DATE_AFTER_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { ModuleFilters } from "@nerve/utils";
 // components
-import { AppliedDateFilters } from "@/components/planning/applied-date-filters";
+import { AppliedDateFilters } from "@/components/common/applied-filters/date";
+import { AppliedMembersFilters } from "@/components/common/applied-filters/members";
 // hooks
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 // store
 import type { ModuleListKind } from "@/store/planning/module_filter.store";
 // local imports
-import { AppliedMembersFilters } from "./members";
 import { AppliedStatusFilters } from "./status";
 
 type Props = {
@@ -73,6 +74,8 @@ export const ModuleAppliedFiltersList = observer(function ModuleAppliedFiltersLi
                 />
               ) : filter.kind === "members" ? (
                 <AppliedMembersFilters
+                  className="bg-layer-3"
+                  formerMember={t("distribution.former_member")}
                   values={filters[filter.key] ?? []}
                   handleRemove={(member) =>
                     updateFilters(projectId, list, {
@@ -82,6 +85,8 @@ export const ModuleAppliedFiltersList = observer(function ModuleAppliedFiltersLi
                 />
               ) : (
                 <AppliedDateFilters
+                  className="bg-layer-3"
+                  presets={DATE_AFTER_FILTER_OPTIONS}
                   values={filters[filter.key] ?? []}
                   handleRemove={(day) =>
                     updateFilters(projectId, list, { [filter.key]: filters[filter.key]?.filter((one) => one !== day) })

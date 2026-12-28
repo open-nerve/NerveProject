@@ -27,7 +27,7 @@ import { C1, M1, cyclePreferencesOf, layouts, modulePreferencesOf, planningPageT
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -69,7 +69,8 @@ const item = (name: string, sequence: number, fields: Partial<Issue> = {}): Issu
 /** The calendar's day: its tile, which its button for small screens (named by the day) is in. */
 const tileOf = (day: string) => document.querySelector(`button[aria-label="${day}"]`)?.parentElement ?? null;
 /** The cards the day shows. */
-const cardsOf = (day: string) => [...(tileOf(day)?.querySelectorAll('[id^="issue-"]') ?? [])].map((node) => node.id);
+const cardsOf = (day: string) =>
+  [...(tileOf(day)?.querySelectorAll<HTMLElement>("[data-issue-id]") ?? [])].map((node) => node.dataset.issueId);
 const dialog = () => document.querySelector('[role="dialog"]');
 /** The work items the dialog lists, by name. */
 const listed = () =>
@@ -173,7 +174,7 @@ it("gives each chosen one the day and the cycle in one change, two at most at on
   expect(dialog()).not.toBeNull();
   expect([chosen("u"), chosen("v"), chosen("w")]).toEqual([true, false, false]);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycle_completed" }]);
-  expect(cardsOf(DAY).toSorted(), "the day's cards, of those confirmed").toEqual(["issue-v", "issue-w"]);
+  expect(cardsOf(DAY).toSorted(), "the day's cards, of those confirmed").toEqual(["v", "w"]);
 });
 
 it("gives a chosen one the day and the module in one change", async () => {
@@ -188,7 +189,7 @@ it("gives a chosen one the day and the module in one change", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(dialog(), "the dialog, all confirmed").toBeNull();
   expect(page.nerve.to(moduleRequests.progress({ id: M1 }))).toHaveLength(1);
-  expect(cardsOf(DAY)).toEqual(["issue-u"]);
+  expect(cardsOf(DAY)).toEqual(["u"]);
 });
 
 it("searches and sends on the project's page the day alone, two at most at once", async () => {
@@ -227,7 +228,7 @@ it("keeps the dialog a day's add existing opens, and the day, once someone else 
   };
   void page.app.issue.issues.refreshAuthoritative("first");
   await act(async () => until(() => cardsOf("2026-12-31").length === 0, "the day without the work item"));
-  expect(cardsOf("2026-12-30")).toEqual(["issue-first"]);
+  expect(cardsOf("2026-12-30")).toEqual(["first"]);
   expect([tileOf(DAY), listed()], "the day, and its dialog").toEqual([tile, ["u"]]);
   await addAll();
   await until(() => writes().length === 1, "the write");

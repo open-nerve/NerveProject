@@ -7,20 +7,19 @@
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { ApiClient, Label, LabelCreate, LabelUpdate, Workspace } from "@nerve/api-client";
+import type { ApiClient, Label, LabelCreate, LabelUpdate } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
 import { ProjectCopies } from "@/lib/project-copies";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, replaced, upserted } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { LabelsService } from "@/services/project/labels.service";
 // store
 import type { RootStore } from "@/store/root.store";
 
-/** A workspace as the store fetches its label catalog: by its slug, kept under its id. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 /** A label at the top with the labels under it, in their project's order: labels have two levels (M3 design 3.16). */
 type LabelTree = Label & { children: Label[] };
 /** nerve's gap between a project's last label and a new one (M3 design 4.10). */

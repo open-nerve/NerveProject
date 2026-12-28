@@ -9,39 +9,34 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
-import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 // hooks
 import { FiltersRow } from "@/components/rich-filters/filters-row";
+import { mayReadList } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useLocalIssueFilterUpdate } from "@/hooks/use-local-issue-filter-update";
+import { useListPreferences } from "@/hooks/use-list-preferences";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { ArchivedIssueListLayout } from "../list/roots/archived-issue-root";
 
 export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot() {
   // router
   const { workspaceSlug, projectId } = useParams();
   // hooks
   const { issuesFilter } = useIssues(EIssuesStoreType.ARCHIVED);
-  const update = useLocalIssueFilterUpdate(workspaceSlug ?? "", projectId, projectId ?? "");
+  const { updateFilterExpression } = useListPreferences(EIssuesStoreType.ARCHIVED);
   // derived values
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId, workspaceSlug) : undefined;
 
-  const permission = useUserPermissions();
-  const role =
-    workspaceSlug && projectId
-      ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
-      : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = mayReadList(EIssuesStoreType.ARCHIVED, useUserPermissions(), { workspaceSlug, projectId });
   const { t } = useTranslation();
   const { error } = useSessionSWR(
     allowed ? ["ARCHIVED_ISSUE_FILTERS", workspaceSlug, projectId] : null,
@@ -56,11 +51,9 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
       <ProjectLevelWorkItemFiltersHOC
         entityType={EIssuesStoreType.ARCHIVED}
         entityId={projectId}
-        filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.archived_issues.filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.ARCHIVED].filters}
         initialWorkItemFilters={workItemFilters}
-        updateFilters={(expression) => {
-          void update(() => issuesFilter.updateFilterExpression(workspaceSlug, projectId, expression));
-        }}
+        updateFilters={updateFilterExpression}
         projectId={projectId}
         workspaceSlug={workspaceSlug}
       >
@@ -68,7 +61,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
           <>
             {archivedWorkItemsFilter && <FiltersRow filter={archivedWorkItemsFilter} />}
             <IssueListFrame>
-              <ArchivedIssueListLayout />
+              <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify(["archives", workspaceSlug, projectId])} />
           </>

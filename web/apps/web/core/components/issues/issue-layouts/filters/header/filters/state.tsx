@@ -4,15 +4,15 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
 import { sortBy } from "lodash-es";
 import { observer } from "mobx-react";
-import { useTranslation } from "@nerve/i18n";
-import { EIconSize } from "@nerve/constants";
-import { StateGroupIcon } from "@nerve/propel/icons";
 import type { State } from "@nerve/api-client";
+import { EIconSize } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
+import { StateGroupIcon } from "@nerve/propel/icons";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterSection } from "@/components/common/filter-menu";
+// hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 
 type Props = {
@@ -27,63 +27,26 @@ export const FilterState = observer(function FilterState(props: Props) {
   const { t } = useTranslation();
   const { getStatePercentageInGroup } = useProjectState();
 
-  const [itemsToRender, setItemsToRender] = useState(5);
-  const [previewEnabled, setPreviewEnabled] = useState(true);
-
-  const appliedFiltersCount = appliedFilters?.length ?? 0;
-
-  const sortedOptions = sortBy(
-    (states ?? []).filter((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase())),
-    [(s) => !(appliedFilters ?? []).includes(s.id)]
-  );
-
-  const handleViewToggle = () => {
-    if (itemsToRender === sortedOptions.length) setItemsToRender(5);
-    else setItemsToRender(sortedOptions.length);
-  };
-
   return (
-    <>
-      <FilterHeader
-        title={`${t("common.state")}${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
-        isPreviewEnabled={previewEnabled}
-        handleIsPreviewEnabled={() => setPreviewEnabled(!previewEnabled)}
-      />
-      {previewEnabled && (
-        <div>
-          {sortedOptions.length > 0 ? (
-            <>
-              {sortedOptions.slice(0, itemsToRender).map((state) => (
-                <FilterOption
-                  key={state.id}
-                  isChecked={!!appliedFilters?.includes(state.id)}
-                  onClick={() => handleUpdate(state.id)}
-                  icon={
-                    <StateGroupIcon
-                      stateGroup={state.group}
-                      color={state.color}
-                      size={EIconSize.MD}
-                      percentage={getStatePercentageInGroup(state.id)}
-                    />
-                  }
-                  title={state.name}
-                />
-              ))}
-              {sortedOptions.length > 5 && (
-                <button
-                  type="button"
-                  className="ml-8 text-11 font-medium text-accent-primary"
-                  onClick={handleViewToggle}
-                >
-                  {itemsToRender === sortedOptions.length ? t("common.view_less") : t("common.view_all")}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-          )}
-        </div>
-      )}
-    </>
+    <FilterSection
+      title={t("common.state")}
+      chosen={appliedFilters?.length ?? 0}
+      searchQuery={searchQuery}
+      abridged
+      options={sortBy(states ?? [], [({ id }) => !appliedFilters?.includes(id)]).map((state) => ({
+        key: state.id,
+        label: state.name,
+        icon: (
+          <StateGroupIcon
+            stateGroup={state.group}
+            color={state.color}
+            size={EIconSize.MD}
+            percentage={getStatePercentageInGroup(state.id)}
+          />
+        ),
+        checked: !!appliedFilters?.includes(state.id),
+        pick: () => handleUpdate(state.id),
+      }))}
+    />
   );
 });

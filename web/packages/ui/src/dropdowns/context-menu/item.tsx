@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 import type { TContextMenuItem } from "./root";
-import { cn } from "../../utils";
+import { cn } from "@nerve/utils";
 
 export function ContextMenuItem({ item, handleClose }: { item: TContextMenuItem; handleClose: () => void }) {
   return (

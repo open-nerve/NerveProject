@@ -49,15 +49,15 @@ test.describe("New York date boundaries", () => {
     );
     const watch = await openIssueDetail(page, seed, parent);
     const filters = page.getByRole("button", { name: "Filters", exact: true }).first();
-    await expect(page.locator(`#issue-${children[0]!.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[0]!.id}"]`)).toBeVisible();
     // The description's editor mounts late and moves the sub-items down (M6-M8-13); click below it once it is there.
     await descriptionEditorMounted(page, parent);
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`#issue-${children[0]!.id}`)).toHaveCount(0);
-    await expect(page.locator(`#issue-${children[1]!.id}`)).toBeVisible();
-    await expect(page.locator(`#issue-${children[2]!.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[0]!.id}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${children[1]!.id}"]`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[2]!.id}"]`)).toBeVisible();
     await c12Evidence(page, "B12", "review-new-york-relative-inclusion");
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
@@ -73,8 +73,8 @@ test.describe("New York date boundaries", () => {
     await c12Evidence(page, "B12", "review-before-beyond-hidden-end");
     await modal.getByRole("button", { name: "Apply", exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`#issue-${children[3]!.id}`)).toBeVisible();
-    await expect(page.locator(`#issue-${children[4]!.id}`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${children[3]!.id}"]`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[4]!.id}"]`)).toHaveCount(0);
     // Remove the custom before condition, then choose the corresponding after boundary.
     await filters.click();
     await page.getByText("Custom", { exact: true }).last().click();
@@ -86,9 +86,9 @@ test.describe("New York date boundaries", () => {
     await day.click();
     await modal.getByRole("button", { name: "Apply", exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`#issue-${children[2]!.id}`)).toHaveCount(0);
-    await expect(page.locator(`#issue-${children[3]!.id}`)).toBeVisible();
-    await expect(page.locator(`#issue-${children[4]!.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[2]!.id}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${children[3]!.id}"]`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${children[4]!.id}"]`)).toBeVisible();
     await c12Evidence(page, "B12", "review-after-inclusive-boundary");
     await page.clock.setFixedTime(new Date("2026-11-02T12:00:00-05:00"));
     await filters.click();
@@ -174,7 +174,7 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
   const { watch, queries } = await openIssueList(page, seed);
   // The URL can settle before lazy route modules finish loading. Reach the actual
   // row before routing disables the HTTP cache used by those module preloads.
-  await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
   const path = `/api/v0/me/projects/${seed.project.id}/preferences`;
   let refuse = true;
   await page.route(`**${path}`, async (route) => {
@@ -332,7 +332,7 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   await page.clock.install();
   const recorded = recordApi(page);
   const { watch } = await openIssueList(page, { ...seed, member });
-  const trigger = page.locator(`#issue-${issue.id}`);
+  const trigger = page.locator(`[data-issue-id="${issue.id}"]`);
   await expect(trigger).toBeVisible();
   const request = deferred();
   const release = await holdAnswer(page, "GET", `/api/v0/issues/${issue.id}`, 1, request.resolve);

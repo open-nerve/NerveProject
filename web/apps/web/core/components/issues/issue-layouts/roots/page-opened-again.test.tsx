@@ -18,7 +18,7 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -85,8 +85,10 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 
 const rows = () =>
-  [...document.querySelectorAll<HTMLElement>('[id^="issue-"]')].filter(({ id }) => /^issue-[A-Z]-\d$/.test(id));
-const shown = () => rows().map((row) => row.id.replace("issue-", ""));
+  [...document.querySelectorAll<HTMLElement>("[data-issue-id]")].filter(({ dataset }) =>
+    /^[A-Z]-\d$/.test(dataset.issueId!)
+  );
+const shown = () => rows().map((row) => row.dataset.issueId!);
 /** Whether the page says, by the line along its list, that it is being read again. */
 const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 const reads = () =>

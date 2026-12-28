@@ -8,7 +8,7 @@ import type { ProjectTab } from "@nerve/api-client";
 import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -18,7 +18,7 @@ import { ProjectHeader } from "./project-header";
 // tab he chose for it, as its row in his sidebar does (openingUrlOf), whatever the project he leaves opens on or has
 // turned on. The select, the sidebar, the router and the stores are real, over a fake nerve.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

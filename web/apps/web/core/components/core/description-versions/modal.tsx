@@ -16,6 +16,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { DescriptionVersionOption } from "./root";
 import { followInSession } from "@/lib/in-session";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 import { EModalPosition, EModalWidth, Loader, ModalCore, ModalTitle } from "@nerve/ui";
 import { calculateTimeAgo, cn } from "@nerve/utils";
 // components
@@ -60,11 +61,9 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
     error,
     retry,
   } = props;
-  const [pending, setPending] = useState(false);
-  const [copyPending, setCopyPending] = useState(false);
-  const copying = useRef(false);
+  const { sending: pending, isOut, send } = useSending();
+  const copy = useSending();
   const [refusal, setRefusal] = useState<unknown>();
-  const sending = useRef(false);
   const active = useRef(false);
   const message = useRefusalMessage();
   useLayoutEffect(() => {
@@ -74,26 +73,22 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
     };
   }, []);
   const close = () => {
-    if (!sending.current) handleClose();
+    if (!isOut()) handleClose();
   };
-  const restore = async () => {
-    if (sending.current || isRestoreDisabled || activeVersionDescription === undefined || !!error) return;
-    sending.current = true;
-    setPending(true);
+  const restore = () => {
+    if (isRestoreDisabled || activeVersionDescription === undefined || !!error) return;
     setRefusal(undefined);
-    await followInSession(() => handleRestore(activeVersionDescription), {
-      done: () => {
-        if (active.current) handleClose();
-      },
-      failed: (reason) => {
-        if (active.current) setRefusal(reason);
-      },
-    });
-    sending.current = false;
-    if (active.current) setPending(false);
+    void send(() =>
+      followInSession(() => handleRestore(activeVersionDescription), {
+        done: () => {
+          if (active.current) handleClose();
+        },
+        failed: setRefusal,
+      })
+    );
   };
   const retryRead = async () => {
-    if (!retry || sending.current) return;
+    if (!retry || isOut()) return;
     await followInSession(retry, { failed: () => undefined });
   };
   // refs
@@ -111,23 +106,10 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
   const { t, language } = useTranslation();
   const copyText = useCopyText();
 
-  const handleCopyMarkdown = async () => {
-    if (
-      sending.current ||
-      copying.current ||
-      activeVersionDescription === undefined ||
-      error ||
-      !editorRef.current?.isEditorReadyToDiscard()
-    )
-      return;
-    copying.current = true;
-    setCopyPending(true);
-    try {
-      await copyText(editorRef.current.getMarkDown(), t("description_versions.markdown_copied"));
-    } finally {
-      copying.current = false;
-      if (active.current) setCopyPending(false);
-    }
+  const handleCopyMarkdown = () => {
+    const editor = editorRef.current;
+    if (isOut() || activeVersionDescription === undefined || error || !editor?.isEditorReadyToDiscard()) return;
+    void copy.send(() => copyText(editor.getMarkDown(), t("description_versions.markdown_copied")));
   };
 
   if (!workspaceId) return null;
@@ -233,8 +215,8 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               type="button"
               variant="ghost"
               size="base"
-              onClick={() => void handleCopyMarkdown()}
-              disabled={pending || copyPending || activeVersionDescription === undefined || !!error}
+              onClick={handleCopyMarkdown}
+              disabled={pending || copy.sending || activeVersionDescription === undefined || !!error}
               icon={CopyOutline}
               aria-label={t("common.actions.copy_markdown")}
             />
@@ -248,7 +230,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
                 variant="primary"
                 size="lg"
                 disabled={pending || activeVersionDescription === undefined || !!error}
-                onClick={() => void restore()}
+                onClick={restore}
               >
                 {t("common.actions.restore")}
               </Button>

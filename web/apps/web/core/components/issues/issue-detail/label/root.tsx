@@ -7,12 +7,13 @@
 import { observer } from "mobx-react";
 import { useLabelChanges, type IssueLabelCreation } from "@/components/labels/use-label-changes";
 import { useDetailCommand } from "../use-issue-operations";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-// types
-import { LabelList, IssueLabelSelectRoot } from "./";
+// local imports
+import { LabelList } from "./label-list";
+import { IssueLabelSelectRoot } from "./select/root";
 
 export type TIssueLabel = {
   workspaceSlug: string;
@@ -36,7 +37,7 @@ export function IssueLabel(props: TIssueLabel) {
 }
 const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel) {
   const { workspaceSlug, projectId, issueId, disabled = false } = props;
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const { create } = useLabelChanges(capture);
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
   // hooks

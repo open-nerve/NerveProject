@@ -347,7 +347,7 @@ test("C9: a copied draft that was only opened and clicked into holds no unsaved 
   const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
   const { watch } = await openIssueList(page, seed);
   await moveWithinApp(page, `/${seed.slug}/drafts`);
-  await page.locator(`[id="issue-${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+  await page.locator(`[data-issue-id="${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
   const title = form.getByRole("textbox", { name: "Title", exact: true });
@@ -492,7 +492,7 @@ for (const control of [
             await expect(form).toHaveCount(0);
           }
           if (control === "peek") {
-            await page.locator(`#issue-${source.id}`).click();
+            await page.locator(`[data-issue-id="${source.id}"]`).click();
             await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
           }
           if (control === "relation") {

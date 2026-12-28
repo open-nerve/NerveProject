@@ -22,7 +22,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     // i18next-icu's ES build default-imports intl-messageformat, which has no exports map and a CommonJS "main": Node
-    // hands it the whole module.exports, and a text's {placeholders} stay unfilled. Vite unwraps that default.
-    server: { deps: { inline: ["i18next-icu"] } },
+    // hands it the whole module.exports, and a text's {placeholders} stay unfilled. Vite unwraps that default, and
+    // likewise that of tippy.js, which Tiptap's menus import.
+    server: { deps: { inline: [/@tiptap\//, "i18next-icu"] } },
   },
 });

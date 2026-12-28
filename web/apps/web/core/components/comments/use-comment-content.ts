@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useContext, useLayoutEffect, useState } from "react";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useContentUpload, useContentView } from "@/hooks/use-content-assets";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { ContentView } from "@/store/asset/content-view";

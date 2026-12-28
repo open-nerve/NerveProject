@@ -13,12 +13,6 @@ import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } fr
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 /** The page's module, another module, and an archived module of the project. */
 const MA = "019a0000-0000-7000-8000-0000000000d1";
 const MB = "019a0000-0000-7000-8000-0000000000d2";
@@ -29,7 +23,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   // The project page's own preferences differ, so a query that borrowed them would show it.
   runInAction(() => {
     tab.app.issue.projectIssuesFilter.filters.A = {
@@ -135,8 +128,8 @@ it("keeps one binding per module, so a late answer for the module left does not 
   one.call.answer(json(200, issuePageOf([inModules("a", MA)])));
   await one.promise;
   expect(ids()).toEqual(["b"]);
-  expect(store.isPreferenceQueryCurrent(pageOf(MB))).toBe(true);
-  expect(store.isPreferenceQueryCurrent(pageOf(MA))).toBe(false);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(MB))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(MA))).toBe(false);
   await answered(
     nerve,
     () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }),
@@ -151,7 +144,7 @@ it("keeps one binding per module, so a late answer for the module left does not 
 it("counts a module page's work items as nerve does, only while the current list is that page's", async () => {
   const { nerve } = tab;
   const store = tab.app.issue.moduleIssues;
-  expect(store.pageTotal(pageOf(MA)), "nothing read").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(MA)), "nothing read").toBeUndefined();
   await answered(
     nerve,
     () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }),
@@ -159,18 +152,18 @@ it("counts a module page's work items as nerve does, only while the current list
     { ...issuePageOf([inModules("a", MA)]), total: 7 },
     "the first module's list"
   );
-  expect(store.pageTotal(pageOf(MA)), "nerve's count, though it sent one row").toBe(7);
-  expect(store.pageTotal(pageOf(MB)), "another module's page").toBeUndefined();
-  expect(store.pageTotal({ projectID: "B", entityID: MA }), "the module under another project").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(MA)), "nerve's count, though it sent one row").toBe(7);
+  expect(store.pageTotal("ws", pageOf(MB)), "another module's page").toBeUndefined();
+  expect(store.pageTotal("ws", { projectID: "B", entityID: MA }), "the module under another project").toBeUndefined();
   const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MB), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
-  expect(store.pageTotal(pageOf(MA)), "the first module's, its list no longer current").toBeUndefined();
-  expect(store.pageTotal(pageOf(MB)), "the second module's, not answered yet").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(MA)), "the first module's, its list no longer current").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(MB)), "the second module's, not answered yet").toBeUndefined();
   two.call.answer(json(200, { ...issuePageOf([inModules("b", MB)]), total: 1 }));
   await two.promise;
-  expect(store.pageTotal(pageOf(MB))).toBe(1);
+  expect(store.pageTotal("ws", pageOf(MB))).toBe(1);
 });
 
 it("reads the next page only for the module page whose list is current", async () => {
@@ -202,7 +195,7 @@ it("knows when a confirmed change of the module page's preferences leaves its li
   await highFirst(MA);
   const store = app.issue.moduleIssues;
   await listed(MA, [inModules("a", MA)]);
-  expect(store.isPreferenceQueryCurrent(pageOf(MA))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(MA))).toBe(true);
   await answered(
     nerve,
     () => app.issue.moduleIssuesFilter.updateFilterExpression("ws", MA, { and: [{ priority__in: "urgent" }] }),
@@ -210,7 +203,7 @@ it("knows when a confirmed change of the module page's preferences leaves its li
     modulePreferencesOf({ filters: { priority: ["urgent"] } }),
     "filters"
   );
-  expect(store.isPreferenceQueryCurrent(pageOf(MA))).toBe(false);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(MA))).toBe(false);
   const again = await requestedIssue(nerve, () => store.fetchIssuesWithExistingPagination("ws", pageOf(MA)), [
     "GET",
     "/api/v0/projects/A/issues",
@@ -218,7 +211,7 @@ it("knows when a confirmed change of the module page's preferences leaves its li
   expect(again.call.query).toMatchObject({ priority: "urgent", limit: "20", module_id: MA });
   again.call.answer(json(200, issuePageOf([])));
   await again.promise;
-  expect(store.isPreferenceQueryCurrent(pageOf(MA))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(MA))).toBe(true);
 });
 
 it("creates in the module's project with the module joined to any modules given, in the one request", async () => {

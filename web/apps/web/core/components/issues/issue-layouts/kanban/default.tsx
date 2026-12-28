@@ -7,18 +7,11 @@
 import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
-import type {
-  IGroupByColumn,
-  IIssueDisplayProperties,
-  TIssueKanbanFilters,
-  TIssueGroupByOptions,
-  TIssueOrderByOptions,
-  IssueChange,
-} from "@nerve/types";
+import type { IGroupByColumn, TIssueKanbanFilters, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 // constants
 import { ContentWrapper } from "@nerve/ui";
 // components
@@ -28,12 +21,13 @@ import { KanbanColumnLoader } from "@/components/ui/loader/layouts/kanban-layout
 import { useKanbanView } from "@/hooks/store/use-kanban-view";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // parent components
-import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel, getApproximateCardHeight } from "../utils";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
+import { getApproximateCardHeight } from "./card-height";
 // components
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 export interface IKanBan {
   groups: ReadonlyMap<string, Group>;
@@ -42,20 +36,16 @@ export interface IKanBan {
     subGroupId: string | undefined,
     isSubGroupCumulative: boolean
   ) => number | undefined;
-  displayProperties: IIssueDisplayProperties | undefined;
   sub_group_by: TIssueGroupByOptions | undefined;
   group_by: TIssueGroupByOptions | undefined;
   orderBy: TIssueOrderByOptions | undefined;
   sub_group_id?: string;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
   collapsedGroups: TIssueKanbanFilters;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   enableQuickIssueCreate?: boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   disableIssueCreation?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   showEmptyGroup?: boolean;
@@ -66,28 +56,25 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   const {
     groups,
     getGroupIssueCount,
-    displayProperties,
     sub_group_by,
     group_by,
     sub_group_id,
-    updateIssue,
-    quickActions,
     collapsedGroups,
     handleCollapsedGroups,
     enableQuickIssueCreate,
     quickAddCallback,
     loadMoreIssues,
     disableIssueCreation,
-    canEditProperties,
     scrollableContainerRef,
     handleOnDrop,
     showEmptyGroup = true,
     orderBy,
     subGroupIndex = 0,
   } = props;
+  const { displayProperties } = useRowCapabilities();
   const { t } = useTranslation();
   // store hooks
-  const storeType = useIssueStoreType();
+  const storeType = listPageOf(useIssueStoreType());
   const { workspaceSlug, projectId } = useParams();
   const issueKanBanView = useKanbanView();
   // derived values
@@ -197,18 +184,14 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
                     column={subList}
                     lane={lane}
                     groups={groups}
-                    displayProperties={displayProperties}
                     sub_group_by={sub_group_by}
                     group_by={group_by}
                     orderBy={orderBy}
                     sub_group_id={sub_group_id}
                     isDragDisabled={isDragDisabled}
-                    updateIssue={updateIssue}
-                    quickActions={quickActions}
                     enableQuickIssueCreate={enableQuickIssueCreate}
                     quickAddCallback={quickAddCallback}
                     disableIssueCreation={disableIssueCreation}
-                    canEditProperties={canEditProperties}
                     scrollableContainerRef={scrollableContainerRef}
                     loadMoreIssues={loadMoreIssues}
                     handleOnDrop={handleOnDrop}

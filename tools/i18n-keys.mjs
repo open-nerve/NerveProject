@@ -6,7 +6,8 @@
 //   ("project_settings.states.groups.backlog"), wherever the code holds it: a whole key, or a prefix the code completes.
 //   nerve's problem codes ("<module>.<code>": the x-problem-codes of api/dist/openapi.yaml and api/storage-local.json, read as
 //   error-messages.test.ts reads them) are no keys, though a module may share a namespace's name ("issue"): such a
-//   string is not a read;
+//   string is not a read; nor is the name of an action of nerve's ("issue.update", a rule of its access module's table,
+//   by which core/lib/permissions.ts names what a caller may do);
 // - a template's start before its first ${…} (`greeting.${period}`): a prefix with keys under it.
 // A key built otherwise (t(variable), a template that starts with ${…}) is not seen. The sources: web/apps/web's app
 // and core, the constants, editor, propel and types packages; tests and their fakes aside. The keys are en's: check:sync
@@ -19,6 +20,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const LOCALE = "web/packages/i18n/src/locales/en";
 const CONTRACT = "api/dist/openapi.yaml";
 const STORAGE_CONTRACT = "api/storage-local.json";
+const RULES = "server/internal/modules/access/domain/rules.go";
 const SOURCES = [
   "web/apps/web/app",
   "web/apps/web/core",
@@ -92,8 +94,11 @@ function vocabulary(namespaces) {
   };
 }
 
-/** The keys (and template prefixes) a text reads, and those of them the vocabulary does not define. */
-function reads(text, vocab, codes) {
+/**
+ * The keys (and template prefixes) a text reads, and those of them the vocabulary does not define. names are nerve's
+ * own, which are no keys: its problem codes and its actions.
+ */
+function reads(text, vocab, names) {
   const read = new Set();
   const missing = new Set();
   const take = (pattern, defined, skipped = () => false) => {
@@ -104,11 +109,10 @@ function reads(text, vocab, codes) {
     }
   };
   for (const pattern of vocab.whole) take(pattern, (key) => vocab.keys.has(key));
-  // a problem code is no key
   take(
     vocab.literal,
     (key) => vocab.keys.has(key) || vocab.prefixes.has(key),
-    (key) => codes.has(key)
+    (key) => names.has(key)
   );
   take(vocab.template, (prefix) => vocab.prefixes.has(prefix));
   return { read, missing };
@@ -157,7 +161,9 @@ if (
 ) {
   fail(`invalid x-problem-codes in ${STORAGE_CONTRACT}`);
 }
-for (const code of storageCodes) codes.add(code);
+const actions = [...fs.readFileSync(path.join(ROOT, RULES), "utf8").matchAll(/^\t"([\w.]+)":\s*\{Level:/gm)];
+if (actions.length === 0) fail(`read no actions from ${RULES}`);
+const names = new Set([...codes, ...storageCodes, ...actions.map(([, action]) => action)]);
 
 const read = new Set();
 const undefinedKeys = [];
@@ -166,7 +172,7 @@ for (const source of SOURCES) {
     const base = path.basename(name);
     if (!/\.tsx?$/.test(base) || base.includes(".test.") || base.startsWith("fake-")) continue;
     const file = path.join(source, name);
-    const found = reads(fs.readFileSync(path.join(ROOT, file), "utf8"), vocab, codes);
+    const found = reads(fs.readFileSync(path.join(ROOT, file), "utf8"), vocab, names);
     for (const key of found.read) read.add(key);
     for (const key of found.missing) undefinedKeys.push(`${file}: ${key}`);
   }

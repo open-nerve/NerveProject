@@ -12,7 +12,7 @@ import { LinearProgress } from "@makeplane/propel/components/linear-progress";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { Card } from "@nerve/ui";
+import { Card } from "@nerve/propel/card";
 import { progressPercent } from "@nerve/utils";
 // components
 import { FavoriteStar } from "@/components/favorites/favorite-star";

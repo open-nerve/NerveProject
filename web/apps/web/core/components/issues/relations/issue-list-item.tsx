@@ -20,7 +20,7 @@ import { generateWorkItemLink } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
-import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
+import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
@@ -28,8 +28,8 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
 import { RelationIssueProperty } from "./properties";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   workspaceSlug: string;
@@ -48,8 +48,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   // store hooks
   const {
     issue: { getIssueById },
-    removeRelation,
-    relation: { getProjectId },
+    relation: { getProjectId, removeRelation },
   } = useIssueDetail();
   const project = useProject();
   const { canDeleteIssue } = useUserPermissions();
@@ -61,7 +60,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   const projectDetail = (issue && issue.project_id && project.getProjectById(issue.project_id)) || undefined;
   const projectId = issue?.project_id;
   const sourceProject = getProjectId(issueId);
-  const capture = useDetailScope(workspaceSlug, sourceProject, issueId);
+  const capture = usePermissionScope(workspaceSlug, sourceProject, issueId);
   const refusedChange = useRefusedChange();
 
   if (!issue || !projectId) return <></>;
@@ -110,7 +109,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   return (
     <div key={relationIssueId}>
       <ControlLink
-        id={`issue-${issue.id}`}
+        data-issue-id={issue.id}
         href={workItemLink}
         onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
         className="w-full cursor-pointer"

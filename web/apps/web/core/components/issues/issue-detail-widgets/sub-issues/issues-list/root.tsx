@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
+import { useCallback } from "react";
 import type { Issue } from "@nerve/api-client";
 import { observer } from "mobx-react";
 // nerve imports
@@ -12,13 +12,13 @@ import { FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { TSubIssueOperations } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
+// components
+import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 // hooks
-import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
-import { isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-
+// local imports
 import { SubIssuesListGroup } from "./list-group";
+
 type Props = {
   workspaceSlug: string;
   projectId: string;
@@ -28,7 +28,6 @@ type Props = {
   canEdit: boolean;
   openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
-  storeType: EIssuesStoreType;
 };
 
 export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Props) {
@@ -40,7 +39,6 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     canEdit,
     openRowDialog,
     subIssueOperations,
-    storeType = EIssuesStoreType.PROJECT,
     spacingLeft = 0,
   } = props;
   const { t } = useTranslation();
@@ -51,6 +49,23 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
       filters: { getSubIssueFilters, getGroupedSubWorkItems, getFilteredSubWorkItems, resetFilters },
     },
   } = useIssueDetail();
+
+  // what a work item of the list shows under it once it is expanded: a list of its own sub-work items, further in
+  const renderSubIssues = useCallback(
+    (issue: Issue) => (
+      <SubIssuesListRoot
+        workspaceSlug={workspaceSlug}
+        projectId={issue.project_id}
+        parentIssueId={issue.id}
+        rootIssueId={rootIssueId}
+        spacingLeft={spacingLeft + 22}
+        canEdit={canEdit}
+        openRowDialog={openRowDialog}
+        subIssueOperations={subIssueOperations}
+      />
+    ),
+    [workspaceSlug, rootIssueId, spacingLeft, canEdit, openRowDialog, subIssueOperations]
+  );
 
   // derived values
   const filters = getSubIssueFilters(rootIssueId);
@@ -67,7 +82,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     t,
     groupBy: group_by,
     includeNone: true,
-    isWorkspaceLevel: isWorkspaceLevel(storeType),
+    isWorkspaceLevel: false,
     groupIds: Object.keys(grouped),
     workspaceSlug,
     projectId,
@@ -76,17 +91,18 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   return (
     <div className="relative">
       {isRootLevel && filteredSubWorkItemsCount === 0 ? (
-        <SectionEmptyState
-          title={t("sub_work_item.empty_state.sub_list_filters.title")}
-          description={t("sub_work_item.empty_state.sub_list_filters.description")}
-          icon={<FilterOutline />}
-          customClassName="border-none"
-          actionElement={
-            <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
-              {t("common.clear_filters")}
-            </Button>
-          }
-        />
+        <div className="flex flex-col items-center justify-center gap-4 p-10">
+          <div className="flex flex-col items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-sm bg-layer-1">
+              <FilterOutline />
+            </div>
+            <span className="text-13 font-medium">{t("sub_work_item.empty_state.sub_list_filters.title")}</span>
+            <span className="text-11 text-tertiary">{t("sub_work_item.empty_state.sub_list_filters.description")}</span>
+          </div>
+          <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
+            {t("common.clear_filters")}
+          </Button>
+        </div>
       ) : (
         groups?.map((group) => (
           <SubIssuesListGroup
@@ -100,8 +116,8 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
             rootIssueId={rootIssueId}
             openRowDialog={openRowDialog}
             subIssueOperations={subIssueOperations}
-            storeType={storeType}
             spacingLeft={spacingLeft}
+            renderSubIssues={renderSubIssues}
           />
         ))
       )}

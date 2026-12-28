@@ -7,7 +7,6 @@ import { IssueListBinding } from "../helpers/issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = { ...issueDetailOf("parent"), sub_issues_count: 8 };
 const child = { ...issueDetailOf("child"), parent_id: "parent" };

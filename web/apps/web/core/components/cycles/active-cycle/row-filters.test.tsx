@@ -12,14 +12,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import { listIssue, issuePageOf } from "@/store/issue/fake-issues";
 import type { ProjectIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { C1, LIST, PAGE, answerOf, answerPreferences, arrived, cycleRoutesTab, where } from "../fake-cycle-routes";
 
 const fixture = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "one" } }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return fixture.app;
   },

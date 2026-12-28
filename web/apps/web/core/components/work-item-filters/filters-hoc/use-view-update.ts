@@ -7,12 +7,12 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { isEqual } from "lodash-es";
 // nerve imports
 import type { View, ViewUpdate } from "@nerve/api-client";
-import type { TUpdateViewOptions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+import type { TUpdateViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { deepCompareFilterExpressions } from "@nerve/utils";
+import { areSameConditions } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
@@ -21,7 +21,7 @@ import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-ite
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 
 /** The pages of a view, whose draft Update view saves: a project's view's, a workspace's own view's. */
 type ViewPageStore = EIssuesStoreType.PROJECT_VIEW | EIssuesStoreType.GLOBAL;
@@ -110,7 +110,7 @@ export function useViewUpdate(page: ViewPage): TUpdateViewOptions<TWorkItemFilte
         // the conditions nerve gave, where they are not the page's (equal ones keep their controls and the focus)
         const filter = getFilter(storeType, viewId);
         const answered = toFilterExpression(answer.filters);
-        if (filter && !deepCompareFilterExpressions(filter.expression, filter.adapter.toInternal(answered)))
+        if (filter && !areSameConditions(filter.allConditions, filter.adapter.toInternal(answered)))
           filter.resetExpression(answered);
       },
       failed: (error) => {

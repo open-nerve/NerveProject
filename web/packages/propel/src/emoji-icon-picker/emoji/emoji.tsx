@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 import { EmojiPicker, type SkinTone } from "frimousse";
 import { useTranslation } from "@nerve/i18n";
-import { cn } from "../../utils";
+import { cn } from "@nerve/utils";
 
 /**
  * Where the picker reads its data (frimousse's emojibaseUrl): nerve serves emojibase-data's emoji and messages

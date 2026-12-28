@@ -4,203 +4,26 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-// i18n
 import { useTranslation } from "@nerve/i18n";
-// ui icons
-import {
-  DueDateOutline,
-  LabelsOutline,
-  MembersOutline,
-  ParentOutline,
-  PriorityOutline,
-  StartDateOutline,
-  StateOutline,
-  UserOutline,
-} from "@makeplane/propel/icons";
-import { cn, getDate, renderFormattedPayloadDate } from "@nerve/utils";
-// components
-import { DateDropdown } from "@/components/dropdowns/date";
-import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
-import { PriorityDropdown } from "@/components/dropdowns/priority";
-import { StateDropdown } from "@/components/dropdowns/state/dropdown";
-import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
-// helpers
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useMember } from "@/hooks/store/use-member";
-import { useProjectState } from "@/hooks/store/use-project-state";
-import { setChange } from "@/lib/set-change";
-import { isDue } from "@/lib/today";
-import { inIntake } from "@/store/issue/intake/status";
-// components
-import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
+// local imports
+import { IssueProperties } from "../issue-detail/properties";
 import type { TIssueOperations } from "../issue-detail/use-issue-operations";
-import { IssueLabel } from "../issue-detail/label";
-import { IssuePlanningProperties } from "../issue-detail/planning-properties";
-import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
-interface IPeekOverviewProperties {
+type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
-  disabled: boolean;
   issueOperations: TIssueOperations;
-}
+  disabled: boolean;
+};
 
-export const PeekOverviewProperties = observer(function PeekOverviewProperties(props: IPeekOverviewProperties) {
-  const { workspaceSlug, projectId, issueId, issueOperations, disabled } = props;
+export function PeekOverviewProperties(props: Props) {
   const { t } = useTranslation();
-  // Terminal property events have no success follow-up; the operation reports native refusals.
-  const updateProperty = (...args: Parameters<TIssueOperations["update"]>) =>
-    issueOperations.update(...args).catch(() => undefined);
-  // store hooks
-  const {
-    issue: { getIssueById, getIssueDetailById },
-  } = useIssueDetail();
-  const changing = useSetChangesOut(issueId);
-  const { getStateById } = useProjectState();
-  const { getUserDetails } = useMember();
-  // derived values
-  const issue = getIssueById(issueId);
-  if (!issue) return <></>;
-  const createdByDetails = issue.created_by_id ? getUserDetails(issue.created_by_id) : undefined;
-  const stateDetails = getStateById(issue.state_id);
 
   return (
     <div>
       <h6 className="text-body-xs-medium">{t("common.properties")}</h6>
-      <div className={`mt-3 w-full space-y-3 ${disabled ? "opacity-60" : ""}`}>
-        {/* none for a work item in its project's intake, in the project's hidden Triage state (P5b spec R13) */}
-        {!inIntake(getIssueDetailById(issueId)) && (
-          <SidebarPropertyListItem icon={StateOutline} label={t("common.state")}>
-            <StateDropdown
-              value={issue?.state_id}
-              onChange={(val) => updateProperty(workspaceSlug, projectId, issueId, { state_id: val })}
-              projectId={projectId}
-              disabled={disabled}
-              buttonVariant="transparent-with-text"
-              className="group w-full grow"
-              buttonContainerClassName="w-full text-left h-7.5"
-              buttonClassName={`text-body-xs-medium ${issue?.state_id ? "" : "text-placeholder"}`}
-              dropdownArrow
-              dropdownArrowClassName="h-3.5 w-3.5 hidden group-hover:inline"
-            />
-          </SidebarPropertyListItem>
-        )}
-
-        <SidebarPropertyListItem icon={MembersOutline} label={t("common.assignees")}>
-          <MemberDropdown
-            value={issue?.assignee_ids ?? undefined}
-            changing={changing}
-            onChange={(val) =>
-              updateProperty(workspaceSlug, projectId, issueId, {
-                assignees: setChange(issue.assignee_ids, val),
-              })
-            }
-            disabled={disabled}
-            projectId={projectId}
-            placeholder={t("issue.add.assignee")}
-            multiple
-            buttonVariant={issue?.assignee_ids?.length > 1 ? "transparent-without-text" : "transparent-with-text"}
-            className="group w-full grow"
-            buttonContainerClassName="w-full text-left h-7.5"
-            buttonClassName={`text-body-xs-medium justify-between ${issue?.assignee_ids?.length > 0 ? "" : "text-placeholder"}`}
-            hideIcon={issue.assignee_ids?.length === 0}
-            dropdownArrow
-            dropdownArrowClassName="h-3.5 w-3.5 hidden group-hover:inline"
-          />
-        </SidebarPropertyListItem>
-
-        <SidebarPropertyListItem icon={PriorityOutline} label={t("common.priority")}>
-          <PriorityDropdown
-            value={issue?.priority}
-            onChange={(val) => updateProperty(workspaceSlug, projectId, issueId, { priority: val })}
-            disabled={disabled}
-            buttonVariant="transparent-with-text"
-            className="h-7.5 w-full grow rounded-sm"
-            buttonContainerClassName="w-full text-left h-7.5"
-            buttonClassName={`text-body-xs-medium whitespace-nowrap [&_svg]:size-3.5 ${!issue?.priority || issue?.priority === "none" ? "text-placeholder" : ""}`}
-          />
-        </SidebarPropertyListItem>
-
-        {createdByDetails && (
-          <SidebarPropertyListItem icon={UserOutline} label={t("common.created_by")} childrenClassName="px-2">
-            <ButtonAvatars userIds={createdByDetails.id} />
-            <span className="grow truncate text-body-xs-medium leading-5 text-secondary">
-              {createdByDetails.display_name}
-            </span>
-          </SidebarPropertyListItem>
-        )}
-
-        <SidebarPropertyListItem icon={StartDateOutline} label={t("common.order_by.start_date")}>
-          <DateDropdown
-            value={issue.start_date}
-            onChange={(val) =>
-              updateProperty(workspaceSlug, projectId, issueId, {
-                start_date: val ? renderFormattedPayloadDate(val) : null,
-              })
-            }
-            placeholder={t("issue.add.start_date")}
-            buttonVariant="transparent-with-text"
-            maxDate={getDate(issue.target_date)}
-            disabled={disabled}
-            className="group w-full grow"
-            buttonContainerClassName="w-full text-left h-7.5"
-            buttonClassName={`text-body-xs-medium ${issue?.start_date ? "" : "text-placeholder"}`}
-            hideIcon
-            clearIconClassName="h-3 w-3 hidden group-hover:inline"
-          />
-        </SidebarPropertyListItem>
-
-        <SidebarPropertyListItem icon={DueDateOutline} label={t("common.order_by.due_date")}>
-          <div className="flex w-full items-center gap-2">
-            <DateDropdown
-              value={issue.target_date}
-              onChange={(val) =>
-                updateProperty(workspaceSlug, projectId, issueId, {
-                  target_date: val ? renderFormattedPayloadDate(val) : null,
-                })
-              }
-              placeholder={t("issue.add.due_date")}
-              buttonVariant="transparent-with-text"
-              minDate={getDate(issue.start_date)}
-              disabled={disabled}
-              className="group w-full grow"
-              buttonContainerClassName="w-full text-left h-7.5"
-              buttonClassName={cn("text-body-xs-medium", {
-                "text-placeholder": !issue.target_date,
-                "text-danger-primary": isDue(issue.target_date, stateDetails?.group),
-              })}
-              hideIcon
-              clearIconClassName="h-3 w-3 hidden group-hover:inline text-primary"
-            />
-          </div>
-        </SidebarPropertyListItem>
-
-        <IssuePlanningProperties
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          issueId={issueId}
-          issueOperations={issueOperations}
-          disabled={disabled}
-        />
-
-        <SidebarPropertyListItem icon={ParentOutline} label={t("common.parent")}>
-          <IssueParentSelectRoot
-            className="h-7.5 w-full grow"
-            disabled={disabled}
-            issueId={issueId}
-            issueOperations={issueOperations}
-            projectId={projectId}
-            workspaceSlug={workspaceSlug}
-          />
-        </SidebarPropertyListItem>
-
-        <SidebarPropertyListItem icon={LabelsOutline} label={t("common.labels")}>
-          <IssueLabel workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} disabled={disabled} />
-        </SidebarPropertyListItem>
-      </div>
+      <IssueProperties look="peek" {...props} />
     </div>
   );
-});
+}

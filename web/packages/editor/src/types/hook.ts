@@ -4,20 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import type { Content } from "@tiptap/core";
+import type { Content, Extensions } from "@tiptap/core";
 // local imports
 import type { IEditorProps } from "./editor";
 
 type TCoreHookProps = Pick<
   IEditorProps,
-  | "disabledExtensions"
-  | "editorClassName"
-  | "editorProps"
-  | "extensions"
-  | "getEditorMetaData"
-  | "handleEditorReady"
-  | "isTouchDevice"
-  | "onEditorFocus"
+  "disabledExtensions" | "editorClassName" | "editorProps" | "getEditorMetaData" | "handleEditorReady"
 >;
 
 export type TEditorHookProps = TCoreHookProps &
@@ -29,12 +22,13 @@ export type TEditorHookProps = TCoreHookProps &
     | "label"
     | "mentionHandler"
     | "onChange"
-    | "onTransaction"
     | "placeholder"
     | "showPlaceholderOnEmpty"
     | "tabIndex"
   > & {
     editable: boolean;
     enableHistory: boolean;
+    /** What this kind of editor has beside what every one does. */
+    extensions?: Extensions;
     initialValue?: Content;
   };

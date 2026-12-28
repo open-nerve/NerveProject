@@ -22,7 +22,7 @@ import type { IntakeIssueContentProperties } from "./issue-properties";
 // disabled; the stores, the caller's role (the permission store's) and the versions' component are real.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));

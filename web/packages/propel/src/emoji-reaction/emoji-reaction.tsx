@@ -9,7 +9,7 @@ import { useTranslation } from "@nerve/i18n";
 import { AnimatedCounter } from "../animated-counter";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "../tooltip";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 import { IconButton } from "../icon-button";
 
 export interface EmojiReactionType {

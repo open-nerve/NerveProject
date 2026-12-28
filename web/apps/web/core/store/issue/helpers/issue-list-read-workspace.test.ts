@@ -6,7 +6,8 @@
 // membership of the workspace, as a member's list does. The stores and HTTP are real.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
-import type { WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import type { Role } from "@/lib/permissions";
+import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
@@ -15,7 +16,6 @@ import { allowsRole, type IssueListScope } from "./issue-list-read";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -40,7 +40,7 @@ const createdAt = (id: string, hour: number, project = "A") => ({
   created_at: `2026-10-28T0${hour}:00:00Z`,
 });
 
-it.each([
+it.each<[Role | undefined, boolean[]]>([
   [undefined, [false, false, false, false]],
   [5, [true, false, false, true]],
   [15, [true, true, true, true]],

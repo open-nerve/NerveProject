@@ -11,12 +11,12 @@ import type { Module, Progress } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Loader } from "@nerve/ui";
 // components
+import { usePlanningChange } from "@/components/planning/use-planning-change";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 // local imports
 import { ModuleDates } from "../module-dates";
-import { useModuleChange } from "../use-module-change";
 
 type Props = {
   module: Module;
@@ -29,7 +29,7 @@ type Props = {
 
 /**
  * The details of a module's progress sidebar (P6a spec 2.6): its days, its lead and its members, which the caller
- * changes there while editable, each by itself (useModuleChange); and its work items, the completed of those not
+ * changes there while editable, each by itself (usePlanningChange); and its work items, the completed of those not
  * cancelled (progressPercent's counts, M6 design 3.5), as nerve's progress counts them.
  */
 export const ModuleSidebarDetails = observer(function ModuleSidebarDetails(props: Props) {
@@ -89,7 +89,7 @@ const ModuleLead = observer(function ModuleLead({ module, projectId, editable }:
   // hooks
   const { t } = useTranslation();
   const { update } = useModules();
-  const { busy, send } = useModuleChange();
+  const { busy, send } = usePlanningChange("modules");
 
   return (
     <MemberDropdown
@@ -120,7 +120,7 @@ const ModuleMembers = observer(function ModuleMembers({
 }: Control & { projectId: string }) {
   // hooks
   const { changeMembers } = useModules();
-  const { busy, send } = useModuleChange();
+  const { busy, send } = usePlanningChange("modules");
   const members = module.member_ids;
 
   return (

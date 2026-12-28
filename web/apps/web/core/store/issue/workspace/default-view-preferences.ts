@@ -1,8 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueListDisplayProperties } from "@nerve/api-client";
-import { isListOrder, type WorkspacePageFilters } from "@/lib/issue-filters";
-import { storage } from "@/lib/local-storage";
-import { WORKSPACE_VIEW_CONTENT } from "@/store/views/view-content";
+import { siteStorage } from "@nerve/hooks";
+import { isListOrder } from "@/lib/issue-list/display-words";
+import type { WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
+import { WORKSPACE_VIEW_CONTENT } from "@/lib/views/view-content";
 import type { PagePreferences, PagePreferencesService } from "../helpers/page-preferences-filter.store";
 
 type Preferences = PagePreferences<WorkspacePageFilters>;
@@ -22,7 +23,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** The browser's entry, whole; none when it holds nothing, or nothing readable. */
 function stored(): Record<string, unknown> {
   try {
-    const raw = storage.get(KEY);
+    const raw = siteStorage.getItem(KEY);
     const value: unknown = raw ? JSON.parse(raw) : {};
     return isRecord(value) ? value : {};
   } catch {
@@ -105,6 +106,6 @@ export class DefaultViewPreferences implements PagePreferencesService<WorkspaceP
   private keep(account: string, id: string, display: Display): void {
     const entry = stored();
     const entries = isRecord(entry[account]) ? entry[account] : {};
-    storage.set(KEY, JSON.stringify({ ...entry, [account]: { ...entries, [id]: display } }));
+    siteStorage.setItem(KEY, JSON.stringify({ ...entry, [account]: { ...entries, [id]: display } }));
   }
 }

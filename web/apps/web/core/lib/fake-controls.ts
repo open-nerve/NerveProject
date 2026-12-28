@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// A stand-in for the UI kit's controls a page renders (@nerve/ui's selects, modals and context menu, propel's input,
-// button, switch, menu and tooltip), for the tests of those pages: a test file mocks each such module with this one,
+// A stand-in for the UI kit's controls a page renders (@nerve/ui's selects, modals, menu and context menu, propel's
+// input, button, switch and tooltip), for the tests of those pages: a test file mocks each such module with this one,
 // for instance vi.mock("@nerve/ui", () => import("@/lib/fake-controls")), renders the page on the server, and reads in
 // `shown` the props each control was given. A control renders nothing, but ModalCore its children (its form is the
 // page's), ModalTitle its heading, a menu its items, as it shows them once open, and a tooltip its label beside what it
@@ -46,7 +46,7 @@ type Alert = {
 };
 /** A context menu: its items, each by its key, with whether it shows. */
 type ContextItems = { items: { key: string; shouldRender?: boolean }[] };
-/** An item of propel's menu: the element it renders as (a link, say), its title, and what a click on it does. */
+/** An item of a menu: the link it is, if one, its title, and what a click on it does. */
 type MenuEntry = { children?: ReactNode; render?: ReactElement; title?: string; onClick?: () => void };
 
 /** The props each control was given, in the order rendered; a test empties them before each case (emptyShown). */
@@ -129,11 +129,11 @@ export function ContextMenu(props: ContextItems) {
   return null;
 }
 
-/** propel's menu, open: its items. */
-export function Menu({ children }: { children?: ReactNode }) {
+/** A menu, open: its items. */
+export function CustomMenu({ children }: { children?: ReactNode }) {
   return children;
 }
-Menu.MenuItem = function MenuItem(props: MenuEntry) {
+CustomMenu.MenuItem = function MenuItem(props: MenuEntry) {
   shown.menuItems.push(props);
   return props.children;
 };

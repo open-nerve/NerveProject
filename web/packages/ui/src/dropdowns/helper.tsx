@@ -9,30 +9,30 @@ import type { ICustomSearchSelectOption } from "@nerve/types";
 
 interface IDropdownProps {
   customButtonClassName?: string;
-  customButtonTabIndex?: number;
   buttonClassName?: string;
   className?: string;
   customButton?: React.ReactNode;
   /** A change made by it is on its way: it takes no other until that is over, and keeps the focus (busyButtonProps). */
   busy?: boolean;
   disabled?: boolean;
-  input?: boolean;
   label?: string | React.ReactNode;
   maxHeight?: "sm" | "rg" | "md" | "lg" | "2xl";
   noChevron?: boolean;
-  chevronClassName?: string;
-  onOpen?: () => void;
   optionsClassName?: string;
   placement?: Placement;
+  /** The button's place in the Tab order. */
   tabIndex?: number;
-  defaultOpen?: boolean;
+}
+
+/** A select's button as tall as the inputs beside it in a form. */
+interface IInputSizedProps {
+  input?: boolean;
 }
 
 export interface ICustomMenuDropdownProps extends IDropdownProps {
   children: React.ReactNode;
   ellipsis?: boolean;
   noBorder?: boolean;
-  verticalEllipsis?: boolean;
   /** Called each time the menu's button opens the menu, by the pointer or the keyboard. */
   menuButtonOnClick?: () => void;
   menuItemsClassName?: string;
@@ -52,14 +52,17 @@ export interface ISelectFieldProps {
   invalid?: boolean;
 }
 
-export interface ICustomSelectProps<T> extends IDropdownProps, ISelectFieldProps {
+export interface ICustomSelectProps<T> extends IDropdownProps, IInputSizedProps, ISelectFieldProps {
   children: React.ReactNode;
   value: T | null;
   onChange: (value: T) => void;
 }
 
-interface CustomSearchSelectProps<T extends string | number> extends ISelectFieldProps {
+interface CustomSearchSelectProps<T extends string | number> extends IInputSizedProps, ISelectFieldProps {
+  /** Whether the list starts open. */
+  defaultOpen?: boolean;
   footerOption?: React.ReactNode;
+  onOpen?: () => void;
   onClose?: () => void;
   searchPlaceholder?: string;
   noResultsMessage?: string;
@@ -87,12 +90,19 @@ export type ICustomSearchSelectProps<T extends string | number> = IDropdownProps
   CustomSearchSelectProps<T> &
   (SingleValueProps<T> | MultipleValuesProps<T>);
 
-export interface ICustomMenuItemProps {
+export type ICustomMenuItemProps = {
   children: React.ReactNode;
-  disabled?: boolean;
-  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
-}
+  /** The item's hint under the pointer, and its name when its content has none (an icon alone). */
+  title?: string;
+} & (
+  | { render?: undefined; disabled?: boolean; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void }
+  /**
+   * The link the item is, in place of a button: Enter on the item follows it as a click does, and the browser opens it
+   * elsewhere as any link.
+   */
+  | { render: React.ReactElement<Record<string, unknown>>; disabled?: undefined; onClick?: undefined }
+);
 
 export interface ICustomSelectItemProps<T> {
   children: React.ReactNode;

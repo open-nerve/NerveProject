@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { TFilterValue } from "../expression";
+import type { TFilterValue } from "../condition";
 import type { TSupportedOperators } from "../operators";
 import type { TBaseFilterFieldConfig, IFilterOption } from "./shared";
 

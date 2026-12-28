@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module, Project } from "@nerve/api-client";
+import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleOf, loadProject, moduleOf, projectOf, stateOf } from "@/store/project/fake-projects";
@@ -24,7 +25,6 @@ const ui = vi.hoisted(() => ({
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "search" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "search" }) }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
@@ -33,21 +33,11 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 let projects: Project[], holdDirectory: boolean;
-const context = (): TPowerKContext => ({
-  params: ui.params,
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: ui.navigate,
-  closePalette: ui.close,
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-});
+const context = (): TPowerKContext => contextOf({ params: ui.params, navigate: ui.navigate, closePalette: ui.close });
 const render = (
   searchTerm = "",
   isWorkspaceLevel = false,
-  activePage: "update-theme" | null = null,
+  activeCommand: TPowerKContext["activeCommand"] = null,
   beside?: ReactNode
 ) =>
   act(async () => {
@@ -58,8 +48,7 @@ const render = (
           <Command.List>
             <PowerKModalSearchMenu
               isOpen={ui.open}
-              activePage={activePage}
-              context={context()}
+              context={{ ...context(), activeCommand }}
               isWorkspaceLevel={isWorkspaceLevel}
               searchTerm={searchTerm}
               updateSearchTerm={() => {}}
@@ -136,7 +125,7 @@ it("no query, a closed palette and property pages never request issues; the dire
   await tick(500);
   expect(searches()).toHaveLength(2);
   expect(directory()).toHaveLength(1);
-  await render("dark", false, "update-theme");
+  await render("dark", false, pageCommandOf("update_interface_theme"));
   await tick(500);
   expect(searches()).toHaveLength(2);
 });

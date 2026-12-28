@@ -23,7 +23,7 @@ import { PageHead } from "@/components/core/page-title";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 // local imports
 import { useWorkspaceFetch } from "./use-workspace-fetch";
 

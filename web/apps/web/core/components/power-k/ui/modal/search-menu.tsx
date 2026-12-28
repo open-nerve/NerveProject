@@ -6,14 +6,13 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKModalNoSearchResultsCommand } from "./no-results-command";
 import { PowerKModalSearchResults } from "./search-results";
 import { usePlanningSearch } from "./use-planning-search";
 import { useViewSearch } from "./use-view-search";
 
 type Props = {
-  activePage: TPowerKPageType | null;
   context: TPowerKContext;
   isWorkspaceLevel: boolean;
   searchTerm: string;
@@ -22,7 +21,7 @@ type Props = {
 };
 
 export const PowerKModalSearchMenu = observer(function PowerKModalSearchMenu(props: Props) {
-  const { activePage, context, isWorkspaceLevel, searchTerm, updateSearchTerm, isOpen } = props;
+  const { context, isWorkspaceLevel, searchTerm, updateSearchTerm, isOpen } = props;
   const { rootIssueStore: root } = useIssueDetail();
   const { t } = useTranslation();
   const refusalMessage = useRefusalMessage();
@@ -30,7 +29,7 @@ export const PowerKModalSearchMenu = observer(function PowerKModalSearchMenu(pro
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
   const directory = root.rootStore.projectRoot.project;
   const open = root.active && isOpen && !!workspace;
-  const searching = open && !activePage && searchTerm.trim().length > 0;
+  const searching = open && !context.activeCommand && searchTerm.trim().length > 0;
   const catalog = useSessionSWR(open && workspace ? ["PROJECTS", workspace.id, workspace.slug] : null, (id, slug) =>
     directory.fetchProjects({ id, slug })
   );

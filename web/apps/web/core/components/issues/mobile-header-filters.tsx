@@ -8,22 +8,21 @@ import { observer } from "mobx-react";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EIssueLayoutTypes } from "@nerve/types";
+import type { TListPageType } from "@nerve/types";
 // local imports
-import { DisplayFiltersSelection, FiltersDropdown, MobileLayoutSelection } from "./issue-layouts/filters";
-import type { PageDisplayStoreType } from "./use-page-display";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection, MobileLayoutSelection } from "./issue-layouts/filters";
+import { smallScreenLayoutsOf } from "@/lib/issue-list/page-layouts";
 import { usePageDisplay } from "./use-page-display";
 
 type Props = {
   /** The list page whose own preferences the row shows and changes: the project's, a cycle's or a module's. */
-  storeType: PageDisplayStoreType;
+  storeType: TListPageType;
   /** The page's id, as the route gives it: the project's, the cycle's or the module's. */
   entityId: string;
   /** Stops the layouts and the display (a view's page's Update view out, P6a spec 2.7, R29); off unless given. */
   disabled?: boolean;
 };
-const LAYOUTS = [EIssueLayoutTypes.LIST, EIssueLayoutTypes.KANBAN, EIssueLayoutTypes.CALENDAR];
-
 /**
  * The small screen's row of a list page's header (P7c spec 2.7, R8), by the page's store type: the page's layouts, the
  * list, the board and the calendar, whose trigger shows the page's, and the page's display, as the header's controls at
@@ -38,7 +37,12 @@ export const MobileHeaderFilters = observer(function MobileHeaderFilters({ store
 
   return (
     <div className="z-[13] flex justify-evenly border-b border-subtle bg-surface-1 py-2 md:hidden">
-      <MobileLayoutSelection layouts={LAYOUTS} onChange={changeLayout} activeLayout={layout} disabled={disabled} />
+      <MobileLayoutSelection
+        layouts={smallScreenLayoutsOf(storeType)}
+        onChange={changeLayout}
+        activeLayout={layout}
+        disabled={disabled}
+      />
       <div className="flex flex-grow items-center justify-center border-l border-subtle text-13 text-secondary">
         <FiltersDropdown
           title={t("common.display")}

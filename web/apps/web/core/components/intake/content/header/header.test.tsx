@@ -24,7 +24,7 @@ import { useIntakeActions } from "./use-intake-actions";
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), actions: undefined as IntakeActions | undefined }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/utils", async (original) => ({

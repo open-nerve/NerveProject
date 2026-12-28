@@ -4,14 +4,13 @@ import type { Placement } from "@popperjs/core";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserProjectRoles } from "@nerve/types";
 import { cn } from "@nerve/utils";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useLabelChanges } from "@/components/labels/use-label-changes";
-import { DirectoryReadError, useDirectoryRead } from "../../issue-detail-widgets/directory-read";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueLabels } from "../../use-issue-labels";
 import { WorkItemLabelSelectBase } from "../../select/base";
 
@@ -31,7 +30,6 @@ export interface ILabelDropdownProps {
   optionsClassName?: string;
   placement?: Placement;
   maxRender?: number;
-  renderByDefault?: boolean;
   fullWidth?: boolean;
   fullHeight?: boolean;
   label: React.ReactNode;
@@ -63,16 +61,15 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
   const { workspaceSlug } = useParams();
   const { fetchProjectLabels, getLabelById } = useLabel();
   const labels = useIssueLabels(workspaceSlug, projectId);
-  const { allowPermissions } = useUserPermissions();
-  const capture = useDetailScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
+  const { can } = useUserPermissions();
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
   const { create } = useLabelChanges(capture);
   const read = useDirectoryRead(
     workspaceSlug,
     projectId ?? undefined,
     projectId ? () => fetchProjectLabels(projectId) : undefined
   );
-  const canCreate =
-    !!projectId && allowPermissions([EUserProjectRoles.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const canCreate = !!projectId && can("label.create", workspaceSlug, projectId);
   return (
     <WorkItemLabelSelectBase
       grouped={false}

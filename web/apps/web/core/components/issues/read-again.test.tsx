@@ -18,7 +18,7 @@ import { bodyImagesTab } from "./fake-body-images";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -26,7 +26,7 @@ vi.mock("@/lib/store-context", async () => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
@@ -54,7 +54,7 @@ async function open(kind: (typeof KINDS)[number]) {
   if (kind === "intake") await tab.toIntake();
   // The page's route reads all it shows; the peek and the intake read that themselves.
   if (kind === "detail")
-    await act(async () => void (await tab.app.issue.issueDetail.fetchIssue("ws", "A", tab.issue.id)));
+    await act(async () => void (await tab.app.issue.issueDetail.issue.fetchIssue("ws", "A", tab.issue.id)));
   await tab.render(kind);
   await waitForPickerDOM(() => !!document.getElementById(`comment-${tab.comment.id}`), "the comments");
   await settled();

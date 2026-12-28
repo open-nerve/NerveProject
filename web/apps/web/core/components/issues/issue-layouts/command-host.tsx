@@ -7,15 +7,20 @@ import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EIssuesStoreType } from "@nerve/types";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { copyName } from "@/lib/copy-name";
 import { ArchiveIssueModal } from "../archive-issue-modal";
 import { DeleteIssueModal } from "../delete-issue-modal";
 import { useDetailCommand } from "../issue-detail/use-issue-operations";
 import { CreateUpdateIssueModal } from "../issue-modal/modal";
+import type { IssueModalMode } from "../issue-modal/mode";
+import { ISSUE_FORM_FIELDS } from "../issue-modal/types";
 import type { IssueFormData } from "../issue-modal/types";
 import { AddExistingDialog, type AddExistingRequest } from "./add-existing-dialog";
 
@@ -23,25 +28,9 @@ type RequestConfirmation = (issue: Issue, submit: () => Promise<void>) => void;
 type RequestCommand = (issue: Issue, submit: () => Promise<void>) => Promise<void>;
 /** A removal from the page's cycle or module, with what the page says once nerve confirms it (an i18n key). */
 type RequestRemoval = (issue: Issue, submit: () => Promise<void>, success: string) => Promise<void>;
-/**
- * The pages whose list a dialog the host holds writes through: a row's edit and copy, the project's, a cycle's (re-66
- * L4), a module's (P6b spec 2.7) or a project's view's (P6a spec 2.5); a group's new work item, each page whose groups
- * offer one (its store's viewFlags.enableIssueCreation): those and a person's page (P7a spec 2.7, re-72 F4).
- */
-const DIALOG_STORES = [
-  EIssuesStoreType.PROJECT,
-  EIssuesStoreType.CYCLE,
-  EIssuesStoreType.MODULE,
-  EIssuesStoreType.PROJECT_VIEW,
-  EIssuesStoreType.PROFILE,
-] as const;
-type DialogStore = (typeof DIALOG_STORES)[number];
-/** Whether the page of the store type is one whose list's dialogs the host holds. */
-export const isDialogStore = (type: EIssuesStoreType): type is DialogStore =>
-  (DIALOG_STORES as readonly EIssuesStoreType[]).includes(type);
-type RequestDialog = (kind: "edit" | "copy", issue: Issue, storeType: DialogStore) => void;
+type RequestDialog = (kind: "edit" | "copy", issue: Issue) => void;
 /** A group's new work item, with what the group gives it (its payload). */
-type RequestCreate = (data: IssueFormData, storeType: DialogStore) => void;
+type RequestCreate = (data: IssueFormData) => void;
 /** Existing work items of the route's project, added to the page as the entry asks. */
 type RequestAddExisting = (request: AddExistingRequest) => void;
 const CommandsContext = createContext<
@@ -87,20 +76,7 @@ export const useAddExistingRequest = () => useContext(CommandsContext)?.addExist
  * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
 export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]): IssueFormData =>
-  pick({ ...issue, name: copyName(issue.name, t) }, [
-    "name",
-    "project_id",
-    "state_id",
-    "description_html",
-    "parent_id",
-    "priority",
-    "assignee_ids",
-    "label_ids",
-    "start_date",
-    "target_date",
-    "cycle_id",
-    "module_ids",
-  ]);
+  pick({ ...issue, name: copyName(issue.name, t) }, ISSUE_FORM_FIELDS);
 
 /**
  * The layout owns row command feedback and row dialogs even when a confirmation, or what a check of the work item found,
@@ -110,6 +86,8 @@ export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]):
 export const IssueListCommandHost = observer(function IssueListCommandHost({ children }: { children: ReactNode }) {
   const { rootIssueStore: root } = useIssueDetail();
   const { workspaceSlug, projectId } = useParams();
+  // the page whose list the dialogs of its groups write through
+  const storeType = listPageOf(useIssueStoreType());
   const location = useLocation();
   const runCommand = useDetailCommand(workspaceSlug ?? "", projectId, location.key);
   const { t } = useTranslation();
@@ -118,29 +96,27 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
     owner: typeof owner;
     issue: Issue;
     submit: () => Promise<void>;
-    permission: string;
+    /** Whether the permission it was asked for under is still the caller's (PermissionReads.since). */
+    permitted: () => boolean;
     kind: "archive" | "delete";
   }>();
   const [dialog, setDialog] = useState<{
     owner: typeof owner;
-    data: IssueFormData;
-    sourceIssueId: string | undefined;
-    storeType: DialogStore;
-    /** The projects of the permission that holds it: its work item's; or a new one's (requestCreate). */
-    projects: string[];
-    permission: string;
+    /** What it is of, and the page it writes through. */
+    mode: Extract<IssueModalMode, { kind: "create" | "edit" | "copy" }>;
+    /** As a confirmation's: in its work item's project, or where a new one's may be (requestCreate). */
+    permitted: () => boolean;
   }>();
   const [adding, setAdding] = useState<{
     owner: typeof owner;
     request: AddExistingRequest;
-    projects: string[];
-    permission: string;
+    permitted: () => boolean;
   }>();
   // the actions that add existing work items, the host's: a batch goes on, and the page follows it (its progress read
   // again once), after its dialog is closed (P6b T10: a follow-up hangs on what lives as long as the page)
-  const addIssuesToView = useIssuesActions(adding?.request.storeType)?.addIssuesToView;
+  const { addIssuesToView } = useIssuesActions(storeType);
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
-  const permission = workspace && root.permissionReads.identity(workspace.id, projectId ? [projectId] : [], true);
+  const permission = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   const requestConfirmation = useCallback(
     (kind: "archive" | "delete", issue: Issue, submit: () => Promise<void>) => {
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
@@ -149,42 +125,42 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
         issue,
         submit,
         kind,
-        permission: root.permissionReads.identity(workspace.id, [issue.project_id], true),
+        permitted: root.permissionReads.since(workspace.id, [issue.project_id], true),
       });
     },
     [root, workspace, owner]
   );
   const requestDialog = useCallback<RequestDialog>(
-    (kind, issue, storeType) => {
+    (kind, issue) => {
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
+      // a row of a page of many projects is written as its own project's page writes it
+      const page = { storeType: isWorkspaceLevel(storeType) ? EIssuesStoreType.PROJECT : storeType };
       setDialog({
         owner,
-        data: kind === "edit" ? issue : copyOf(issue, t),
-        sourceIssueId: kind === "copy" ? issue.id : undefined,
-        storeType,
-        projects: [issue.project_id],
-        permission: root.permissionReads.identity(workspace.id, [issue.project_id], true),
+        mode:
+          kind === "edit"
+            ? { kind, data: issue, ...page }
+            : { kind, sourceIssueId: issue.id, data: copyOf(issue, t), readsDescription: true, ...page },
+        permitted: root.permissionReads.since(workspace.id, [issue.project_id], true),
       });
     },
-    [root, workspace, owner, t]
+    [root, workspace, owner, storeType, t]
   );
   const requestCreate = useCallback<RequestCreate>(
-    (data, storeType) => {
+    (data) => {
       if (!root.active || !workspace) return;
       // the group's project when grouped by project, else the route's; on a page of no project (a person's), none:
       // the caller's workspace and its projects hold it
       const project = data.project_id ?? projectId;
-      const projects = project ? [project] : [];
       setDialog({
         owner,
-        data,
-        sourceIssueId: undefined,
-        storeType,
-        projects,
-        permission: root.permissionReads.identity(workspace.id, projects, true),
+        // a new work item of a cycle's or a module's page joins the page's cycle or module, so it stays in its
+        // project (P5b spec 2.5, P6b spec 2.6)
+        mode: { kind: "create", data, storeType, isProjectFixed: isPlanningPageStoreType(storeType) },
+        permitted: root.permissionReads.since(workspace.id, project ? [project] : [], true),
       });
     },
-    [root, workspace, owner, projectId]
+    [root, workspace, owner, projectId, storeType]
   );
   const requestAddExisting = useCallback<RequestAddExisting>(
     (addition) => {
@@ -192,8 +168,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       setAdding({
         owner,
         request: addition,
-        projects: [projectId],
-        permission: root.permissionReads.identity(workspace.id, [projectId], true),
+        permitted: root.permissionReads.since(workspace.id, [projectId], true),
       });
     },
     [root, workspace, owner, projectId]
@@ -241,12 +216,9 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
     [runRowCommand, t]
   );
   // a confirmation or a dialog of another route, or of a permission since changed, has ended
-  const holds = (held: { owner: typeof owner; permission: string }, projects: readonly string[]) =>
-    held.owner === owner &&
-    root.active &&
-    !!workspace &&
-    held.permission === root.permissionReads.identity(workspace.id, projects, true);
-  const current = request && holds(request, [request.issue.project_id]);
+  const holds = (held: { owner: typeof owner; permitted: () => boolean }) =>
+    held.owner === owner && root.active && !!workspace && held.permitted();
+  const current = request && holds(request);
   const commands = useMemo(
     () => ({
       archive: (issue: Issue, submit: () => Promise<void>) => requestConfirmation("archive", issue, submit),
@@ -278,20 +250,12 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
           onSubmit={request.submit}
         />
       )}
-      {dialog && holds(dialog, dialog.projects) && (
-        <CreateUpdateIssueModal
-          isOpen
-          onClose={() => setDialog(undefined)}
-          data={dialog.data}
-          sourceIssueId={dialog.sourceIssueId}
-          storeType={dialog.storeType}
-          // a new work item of a cycle's or a module's page joins the page's cycle or module, so it stays in its
-          // project (P5b spec 2.5, P6b spec 2.6); an edit's and a copy's form keep theirs anyway
-          isProjectSelectionDisabled={isPlanningPageStoreType(dialog.storeType)}
-        />
+      {dialog && holds(dialog) && (
+        <CreateUpdateIssueModal {...dialog.mode} isOpen onClose={() => setDialog(undefined)} />
       )}
-      {adding && holds(adding, adding.projects) && addIssuesToView && (
+      {adding && holds(adding) && addIssuesToView && (
         <AddExistingDialog
+          storeType={storeType}
           request={adding.request}
           submit={(ids) => addIssuesToView(ids, adding.request.extra)}
           onClose={() => setAdding(undefined)}

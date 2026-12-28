@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { signedIn } from "@/lib/auth/fake-tab";
@@ -74,7 +74,7 @@ afterEach(async () => {
 async function at(page: "list" | "own") {
   const roadmap = workspaceViewOf(workspaceOf("acme"), "Roadmap", "u-ann");
   const mine = workspaceViewOf(workspaceOf("acme"), "Mine", ME);
-  const { acme, nerve, views, permissions } = await workspaceViewsTab(EUserWorkspaceRoles.ADMIN, [roadmap, mine]);
+  const { acme, nerve, views, permissions } = await workspaceViewsTab(ROLE.ADMIN, [roadmap, mine]);
   Object.assign(held, { views, permissions });
   const list = `/${acme.slug}/workspace-views`;
   const path = page === "own" ? `${list}/${roadmap.id}` : list;
@@ -95,7 +95,7 @@ const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) 
 };
 /** The deletion's dialog of Roadmap, opened by its menu and confirmed: nerve has the deletion. */
 const deleting = async (nerve: FakeNerve, roadmap: View) => {
-  await choose(roadmap.id, "delete");
+  await choose(roadmap.id, "common.actions.delete");
   await press("delete");
   expect(nerve.to(viewRequests.at(roadmap)).map(({ method }) => method)).toEqual(["DELETE"]);
 };
@@ -107,7 +107,7 @@ it.each([
   "deletes the workspace's view from its $page page by the workspace's words, saying so once nerve has; then $after",
   async ({ page }) => {
     const { nerve, roadmap, mine, list } = await at(page);
-    await choose(roadmap.id, "delete");
+    await choose(roadmap.id, "common.actions.delete");
     expect(title()).toBe("workspace_views.delete_view.title");
     expect(dialog()?.textContent).toContain("workspace_views.delete_view.content");
     await press("delete");
@@ -144,7 +144,7 @@ it.each([
 
 it("opens the page's dialog that changes the workspace's view from its row's Edit, saying so by the workspace's words", async () => {
   const { nerve, mine } = await at("list");
-  await choose(mine.id, "edit");
+  await choose(mine.id, "common.actions.edit");
   await fill("name", "Mine v2");
   await submit();
   expect(nerve.to(viewRequests.at(mine)).map(({ method, body }) => [method, body])).toEqual([

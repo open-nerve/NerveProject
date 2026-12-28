@@ -11,9 +11,10 @@ import { Transition } from "@headlessui/react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
-import { cn, EHeaderVariant, Header, Loader } from "@nerve/ui";
+import { EHeaderVariant, Header, Loader } from "@nerve/ui";
+import { cn } from "@nerve/utils";
 // local imports
 import { AddFilterButton } from "./add-filters/button";
 import { FilterItem } from "./filter-item/root";
@@ -24,7 +25,7 @@ type TFiltersRowProps<K extends TFilterProperty, E extends TExternalFilter> = {
    * (gone meanwhile), Clear all and Save view stop; Update view says itself out, as ever. Off unless given.
    */
   disabled?: boolean;
-  filter: IFilterInstance<K, E>;
+  filter: FilterInstance<K, E>;
 };
 
 /**
@@ -62,8 +63,7 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
   // derived values
   const { areConfigsReady } = filter.configManager;
   const hasAnyConditions = filter.allConditions.length > 0;
-  const hasAvailableOperations =
-    areConfigsReady && (filter.canClearFilters || filter.canSaveView || filter.canUpdateView);
+  const hasAvailableOperations = areConfigsReady && (hasAnyConditions || filter.canSaveView || filter.canUpdateView);
 
   const handleUpdate = useCallback(
     async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -109,14 +109,14 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
 
   const rightContent = areConfigsReady && (
     <>
-      <ElementTransition show={filter.canClearFilters}>
+      <ElementTransition show={hasAnyConditions}>
         <Button
           variant="secondary"
           className={COMMON_OPERATION_BUTTON_CLASSNAME}
           onClick={filter.clearFilters}
           disabled={disabled}
         >
-          {filter.clearFilterOptions?.label ?? t("common.clear_all")}
+          {t("common.clear_all")}
         </Button>
       </ElementTransition>
       <ElementTransition show={filter.canSaveView}>

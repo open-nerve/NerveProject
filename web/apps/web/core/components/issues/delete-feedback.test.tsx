@@ -25,7 +25,7 @@ import { openIssuePeek } from "./peek-overview/selection";
 
 const session = vi.hoisted(() => ({ loginId: "one" }));
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -182,6 +182,19 @@ it.each(places)("says a work item was deleted from $from, and ends its dialog", 
   expect(dialog()).toBeNull();
   expect(document.body.textContent).not.toContain(place.deleted === "child" ? "Child" : "Parent");
   expect(router.state.location.pathname).toBe(place.lands);
+});
+
+it("leaves nothing of the preview a work item was deleted from, not its empty panel either", async () => {
+  await places[1]!.open();
+  const page = document.body.firstElementChild!;
+  expect(page.innerHTML).not.toBe("");
+  const sent = await deletion(places[1]!.menu, places[1]!.entry);
+  await act(async () => {
+    sent.answer(noContent());
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(page.innerHTML).toBe("");
+  expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
 });
 
 it.each(places)("says nothing of it deleted from $from once the tab is another account's", async (place) => {

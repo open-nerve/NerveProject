@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { Header, Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
-import { AppSidebarToggleButton } from "@/components/sidebar/sidebar-toggle-button";
+import { AppSidebarToggleButton } from "@/components/common/sidebar-toggle-button";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";

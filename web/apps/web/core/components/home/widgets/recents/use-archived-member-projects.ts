@@ -5,7 +5,7 @@
 
 import type { RecentVisit } from "@nerve/api-client";
 // components
-import { useArchivedProjectsFetch } from "@/components/projects/use-archived-projects-fetch";
+import { useArchivedProjectsFetch } from "@/components/project/use-archived-projects-fetch";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";

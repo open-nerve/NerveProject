@@ -138,7 +138,7 @@ it.each([
   async ({ page, stays }) => {
     const { auth, project } = await at(page, planned);
     const before = address();
-    await choose(auth.id, "delete");
+    await choose(auth.id, "common.actions.delete");
     expect(title()).toBe("project_module.delete.title");
     expect(dialog()?.textContent).toContain("project_module.delete.body Auth");
     expect(positive()).toEqual([]);
@@ -158,7 +158,7 @@ it.each([
   { what: "archive", fields: completed, item: "archive", sent: "archive" },
 ] as const)("lets nothing close the dialog while its $what is out", async ({ fields, item, sent }) => {
   const { auth } = await at("modules", fields);
-  await choose(auth.id, item);
+  await choose(auth.id, `common.actions.${item}`);
   await press(item);
   expect(held.modules[sent]).toHaveBeenCalledOnce();
   await escape();
@@ -184,7 +184,7 @@ it.each([
   },
 ] as const)("keeps the dialog when nerve refuses its $what, saying why, never success", async (refused) => {
   const { auth, project } = await at("modules/<id>", refused.fields);
-  await choose(auth.id, refused.item);
+  await choose(auth.id, `common.actions.${refused.item}`);
   await press(refused.item);
   await held.modules.refuse(refused.error);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: refused.why }]);
@@ -205,7 +205,7 @@ it.each([
   "archives a closed module from $page, named by its title, closing, saying so and going to the list once nerve has",
   async ({ page, fields }) => {
     const { auth, project } = await at(page, fields);
-    await choose(auth.id, "archive");
+    await choose(auth.id, "common.actions.archive");
     expect(title()).toBe("project_module.archive.title Auth");
     expect(dialog()?.textContent).toContain("project_module.archive.body");
     expect(positive()).toEqual([]);
@@ -225,7 +225,7 @@ it.each(["archives/modules?peekModule=<id>", "modules/<id>"])(
   "restores an archived module from %s, saying so once nerve has, and goes to the archive (its preview closed)",
   async (page) => {
     const { auth, project } = await at(page, { ...completed, archived_at: ARCHIVED });
-    await choose(auth.id, "restore");
+    await choose(auth.id, "common.actions.restore");
     expect(held.modules.unarchive.mock.calls).toEqual([[auth.id]]);
     expect(toasts).toEqual([]);
     await held.modules.answer();
@@ -238,14 +238,14 @@ it.each(["archives/modules?peekModule=<id>", "modules/<id>"])(
 
 it("restores the module once while its restore is out, though asked again by its button's menu and its right-click menu", async () => {
   const { auth, project } = await at("archives/modules", { ...completed, archived_at: ARCHIVED });
-  await choose(auth.id, "restore");
+  await choose(auth.id, "common.actions.restore");
   // asked again while nerve has not answered: by the button's menu, then by the row's right-click menu
-  await choose(auth.id, "restore");
+  await choose(auth.id, "common.actions.restore");
   await act(async () => row(auth.id)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
   await settle();
   const again = [
     ...(row(auth.id)?.querySelectorAll<HTMLButtonElement>('[data-context-menu="true"] [role="menuitem"]') ?? []),
-  ].find((item) => item.querySelector("h5")?.textContent === "restore");
+  ].find((item) => item.querySelector("h5")?.textContent === "common.actions.restore");
   await act(async () => again?.click());
   await settle();
   expect(held.modules.unarchive.mock.calls).toEqual([[auth.id]]);
@@ -256,15 +256,15 @@ it("restores the module once while its restore is out, though asked again by its
 
 it("restores the module again once nerve has refused its restore", async () => {
   const { auth } = await at("archives/modules", { ...completed, archived_at: ARCHIVED });
-  await choose(auth.id, "restore");
+  await choose(auth.id, "common.actions.restore");
   await held.modules.refuse(refusal(409, "planning.modules_disabled"));
-  await choose(auth.id, "restore");
+  await choose(auth.id, "common.actions.restore");
   expect(held.modules.unarchive.mock.calls).toEqual([[auth.id], [auth.id]]);
 });
 
 it("says nerve's refusal of a restore, never success, and stays", async () => {
   const { auth, project } = await at("modules/<id>", { ...completed, archived_at: ARCHIVED });
-  await choose(auth.id, "restore");
+  await choose(auth.id, "common.actions.restore");
   await held.modules.refuse(refusal(409, "planning.modules_disabled"));
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_modules_disabled" }]);
   expect(address()).toBe(`${project}/modules/${auth.id}`);
@@ -272,21 +272,29 @@ it("says nerve's refusal of a restore, never success, and stays", async () => {
 
 it("disables the module's restore in its button's menu and its right-click menu while it is out, and gives it back once nerve has refused it", async () => {
   const { auth } = await at("archives/modules", { ...completed, archived_at: ARCHIVED });
-  await choose(auth.id, "restore");
-  expect(itemOf(await openRightClickMenu(auth.id), "restore")?.disabled).toBe(true);
+  await choose(auth.id, "common.actions.restore");
+  expect(itemOf(await openRightClickMenu(auth.id), "common.actions.restore")?.disabled).toBe(true);
   await escape();
-  expect(offered(await openMenu(auth.id))).toEqual(["open_in_new_tab", "copy_link", "restore (disabled)"]);
+  expect(offered(await openMenu(auth.id))).toEqual([
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.restore (disabled)",
+  ]);
   await escape();
   await held.modules.refuse(refusal(409, "planning.modules_disabled"));
-  expect(itemOf(await openRightClickMenu(auth.id), "restore")?.disabled).toBe(false);
+  expect(itemOf(await openRightClickMenu(auth.id), "common.actions.restore")?.disabled).toBe(false);
   await escape();
-  expect(offered(await openMenu(auth.id))).toEqual(["open_in_new_tab", "copy_link", "restore"]);
+  expect(offered(await openMenu(auth.id))).toEqual([
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.restore",
+  ]);
 });
 
 it("sends the module's restore once though its right-click menu and its button's menu both ask in one turn, neither yet showing it out", async () => {
   const { auth } = await at("archives/modules", { ...completed, archived_at: ARCHIVED });
-  const byRightClick = itemOf(await openRightClickMenu(auth.id), "restore");
-  const byButton = itemOf(await openMenu(auth.id), "restore");
+  const byRightClick = itemOf(await openRightClickMenu(auth.id), "common.actions.restore");
+  const byButton = itemOf(await openMenu(auth.id), "common.actions.restore");
   expect([byRightClick?.isConnected, byRightClick?.disabled, byButton?.isConnected, byButton?.disabled]).toEqual([
     true,
     false,
@@ -328,7 +336,7 @@ it.each(lateSettlings)(
   "follows nothing of a $change $settles once a Back has left its page: nerve's answer reaches the store alone",
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { auth } = await at("modules/<id>", fields);
-    await choose(auth.id, item);
+    await choose(auth.id, `common.actions.${item}`);
     if (confirm) await press(item);
     expect(held.modules[sent]).toHaveBeenCalledOnce();
     await leave();
@@ -343,7 +351,7 @@ it.each(lateSettlings)(
   "follows nothing of a $change $settles after another tab moved this one to another account",
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { auth, project } = await at("modules/<id>", fields);
-    await choose(auth.id, item);
+    await choose(auth.id, `common.actions.${item}`);
     if (confirm) await press(item);
     expect(held.modules[sent]).toHaveBeenCalledOnce();
     switchAccount();

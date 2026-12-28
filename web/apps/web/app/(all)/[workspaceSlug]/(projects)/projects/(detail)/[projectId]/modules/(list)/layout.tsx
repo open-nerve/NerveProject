@@ -7,7 +7,7 @@
 import { Outlet } from "react-router";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ModuleActionsHost } from "@/components/modules/actions-host";
 import { ModulesListHeader } from "./header";
 import { ModulesListMobileHeader } from "./mobile-header";
@@ -21,9 +21,9 @@ export default function ProjectModulesListLayout({ params }: Route.ComponentProp
         header={<ModulesListHeader workspaceSlug={params.workspaceSlug} projectId={params.projectId} />}
         mobileHeader={<ModulesListMobileHeader workspaceSlug={params.workspaceSlug} projectId={params.projectId} />}
       />
-      <ContentWrapper>
+      <PageScrollArea>
         <Outlet />
-      </ContentWrapper>
+      </PageScrollArea>
     </ModuleActionsHost>
   );
 }

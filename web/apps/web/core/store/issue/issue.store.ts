@@ -2,9 +2,9 @@
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { makeObservable, observable, runInAction } from "mobx";
 import { ReconciledByKey } from "@/lib/reconciled";
-import { compareIssueTime } from "@/lib/issue-order";
-import type { ConfirmedIssueChange } from "@/lib/paged-groups";
-import { inIntake } from "./intake/status";
+import { compareIssueTime } from "@/lib/issue-list/issue-order";
+import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
+import { inIntake } from "@/lib/intake/status";
 import type { IssueReadToken, IssueRootStore, ListPageRead } from "./root.store";
 
 type Entity = Issue | IssueDetail | null;
@@ -94,7 +94,11 @@ export class IssueStore {
       // Publish content and its proof atomically; a rejected older answer keeps both.
       if (change.after && selected !== held) this.permissionProof.set(change.id, permission);
     });
-    if (change.after === null) this.root.verification.deleted(change.id);
+    if (change.after !== null) return;
+    this.root.verification.deleted(change.id);
+    // The peek at it has nothing left to show, wherever it was deleted from.
+    const { issueDetail } = this.root;
+    if (issueDetail.getIsIssuePeeked(change.id)) issueDetail.setPeekIssue(undefined);
   }
   /**
    * An ancestor of the item was deleted, by the parents this tab holds, which another's move may have outdated: it is

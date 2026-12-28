@@ -4,31 +4,20 @@
  * See the LICENSE file for details.
  */
 
-import { useRef } from "react";
-import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { observer } from "mobx-react";
-// nerve imports
-import type { EditorRefApi } from "@nerve/editor";
-import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 // components
-import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
-import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
-import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
+import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useUser } from "@/hooks/store/user";
-// services
 // local imports
 import { IssueDetailWidgets } from "../issue-detail-widgets";
 import { NameDescriptionUpdateStatus } from "../issue-update-status";
 import { PeekOverviewProperties } from "../peek-overview/properties";
-import { IssueTitleInput } from "../title-input";
 import { IssueActivity } from "./issue-activity";
-import { descriptionSaves } from "./description-saves";
+import { IssueBody } from "./issue-body";
+import { IssueIdentifier } from "./issue-identifier";
 import { IssueParentDetail } from "./parent";
-import { IssueReaction } from "./reactions";
 import type { TIssueOperations } from "./use-issue-operations";
-// services init
 
 type Props = {
   workspaceSlug: string;
@@ -43,19 +32,14 @@ type Props = {
 
 export const IssueMainContent = observer(function IssueMainContent(props: Props) {
   const { workspaceSlug, projectId, issueId, issueOperations, isEditable, isArchived, showProperties } = props;
-  // refs
-  const editorRef = useRef<EditorRefApi>(null);
-  const descriptionInputRef = useRef<DescriptionInputHandle>(null);
   // states
   const { status: isSubmitting, setTitleStatus, setDescriptionStatus } = useIssueSaveStatus();
   // hooks
-  const { data: currentUser } = useUser();
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;
-  const { images } = useIssueImages(workspaceSlug, projectId, issueId);
 
   if (!issue || !issue.project_id) return <></>;
 
@@ -80,51 +64,18 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
           </div>
         </div>
 
-        <IssueTitleInput
+        <IssueBody
           workspaceSlug={workspaceSlug}
-          projectId={issue.project_id}
-          issueId={issue.id}
-          setIsSubmitting={setTitleStatus}
+          projectId={projectId}
+          issue={issue}
           issueOperations={issueOperations}
-          disabled={isArchived || !isEditable}
-          value={issue.name}
+          editable={isEditable && !isArchived}
+          reactable={!isArchived}
+          setTitleStatus={setTitleStatus}
+          setDescriptionStatus={setDescriptionStatus}
+          descriptionClassName="-ml-6 border-none p-0! pl-6!"
+          reactionsClassName="flex-shrink-0"
         />
-
-        <DescriptionInput
-          autosaveRef={descriptionInputRef}
-          images={images}
-          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
-          issueSequenceId={issue.sequence_id}
-          containerClassName="-ml-6 border-none p-0! pl-6!"
-          disabled={isArchived || !isEditable}
-          editorRef={editorRef}
-          entityId={issue.id}
-          initialValue={issue.description_html}
-          key={issue.id}
-          projectId={issue.project_id}
-          setIsSubmitting={setDescriptionStatus}
-          workspaceSlug={workspaceSlug}
-        />
-
-        <div className="flex items-center justify-between gap-2">
-          {currentUser && (
-            <IssueReaction
-              className="flex-shrink-0"
-              workspaceSlug={workspaceSlug}
-              projectId={projectId}
-              issueId={issueId}
-              currentUser={currentUser}
-              disabled={isArchived}
-            />
-          )}
-          <IssueDescriptionVersions
-            workspaceSlug={workspaceSlug}
-            projectId={issue.project_id}
-            issueId={issueId}
-            restoreDescription={(confirm) => descriptionInputRef.current!.restore(confirm)}
-            isRestoreDisabled={!isEditable || isArchived}
-          />
-        </div>
       </div>
 
       <IssueDetailWidgets

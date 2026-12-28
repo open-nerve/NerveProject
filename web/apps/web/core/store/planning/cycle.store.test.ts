@@ -135,6 +135,15 @@ describe("CycleStore, the reads", () => {
     await loadArchivedCycles(nerve, store, [archivedRow]);
     expect(store.getCycleById(current.id)).toEqual(archivedRow);
     expect(store.getCycleRow(current.id)).toEqual(archivedRow);
+    // its read answered after both lists: its fields are the read's, its counts those of the list answered last
+    const shelvedNow: Cycle = { ...current, name: "Sprint 2c", archived_at: LATER };
+    await loadCycle(nerve, store, shelvedNow);
+    expect(store.getCycleRow(current.id)).toEqual({ ...archivedRow, ...shelvedNow });
+    // and so once the other list is, which has it again
+    const backRow = rowOf(current, { total_issues: 8 });
+    await loadCycles(nerve, store, [backRow]);
+    await loadCycle(nerve, store, current);
+    expect(store.getCycleRow(current.id)).toEqual(backRow);
   });
 
   it("names the project's cycle in progress: the first whose status nerve answered current; null for none", async () => {

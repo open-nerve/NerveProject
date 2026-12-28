@@ -10,12 +10,13 @@ import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import type { Issue } from "@nerve/api-client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
 import { stateOf } from "@/store/project/fake-projects";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
+import { FakeRows } from "../fake-row-capabilities";
 import { KanBan } from "./default";
 import { KanBanSwimLanes } from "./swimlanes";
 
@@ -26,7 +27,7 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return fixture.app;
@@ -119,26 +120,24 @@ const Host = observer(function Host() {
   return (
     <>
       <IssueListRetry {...refresh} />
-      <Component
-        groups={issues.groups!}
-        getGroupIssueCount={issues.getGroupIssueCount}
-        displayProperties={{}}
-        group_by={groupBy}
-        sub_group_by={subgroupBy}
-        orderBy="sort_order"
-        updateIssue={undefined}
-        quickActions={quickActions}
-        collapsedGroups={{ group_by: [], sub_group_by: [] }}
-        handleCollapsedGroups={() => {}}
-        loadMoreIssues={(group, subgroup) => {
-          void issues.fetchNextIssues("ws", "A", group, subgroup).catch(() => {});
-        }}
-        enableQuickIssueCreate={false}
-        showEmptyGroup
-        disableIssueCreation
-        canEditProperties={() => true}
-        handleOnDrop={onDrop}
-      />
+      <FakeRows quickActions={quickActions}>
+        <Component
+          groups={issues.groups!}
+          getGroupIssueCount={issues.getGroupIssueCount}
+          group_by={groupBy}
+          sub_group_by={subgroupBy}
+          orderBy="sort_order"
+          collapsedGroups={{ group_by: [], sub_group_by: [] }}
+          handleCollapsedGroups={() => {}}
+          loadMoreIssues={(group, subgroup) => {
+            void issues.fetchNextIssues("ws", "A", group, subgroup).catch(() => {});
+          }}
+          enableQuickIssueCreate={false}
+          showEmptyGroup
+          disableIssueCreation
+          handleOnDrop={onDrop}
+        />
+      </FakeRows>
     </>
   );
 });

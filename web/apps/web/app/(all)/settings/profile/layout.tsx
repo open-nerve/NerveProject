@@ -9,7 +9,7 @@ import { Outlet } from "react-router";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { ProjectsAppPowerKProvider } from "@/components/power-k/projects-app-provider";
 // lib
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 export default function ProfileSettingsLayout() {
   return (

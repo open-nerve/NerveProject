@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { DATE_BEFORE_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { PillButton } from "@makeplane/propel/components/pill";
 import { CloseOutline } from "@makeplane/propel/icons";
@@ -53,9 +54,13 @@ export function ViewAppliedFiltersList(props: Props) {
         >
           <span className="text-11 text-tertiary">{t(i18n_title)}</span>
           {key === "created_at" ? (
-            <AppliedDateFilters editable handleRemove={(value) => remove(key, value)} values={filters[key]} />
+            <AppliedDateFilters
+              presets={DATE_BEFORE_FILTER_OPTIONS}
+              handleRemove={(value) => remove(key, value)}
+              values={filters[key]}
+            />
           ) : (
-            <AppliedMembersFilters editable handleRemove={(value) => remove(key, value)} values={filters[key]} />
+            <AppliedMembersFilters handleRemove={(value) => remove(key, value)} values={filters[key]} />
           )}
           <button
             type="button"

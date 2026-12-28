@@ -8,7 +8,7 @@ import React, { useMemo } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 // nerve imports
-import type { SingleOrArray, TFilterProperty, TMultiSelectFilterFieldConfig, TFilterConditionNode } from "@nerve/types";
+import type { SingleOrArray, TFilterProperty, TMultiSelectFilterFieldConfig, TFilterCondition } from "@nerve/types";
 import { CustomSearchSelect } from "@nerve/ui";
 import { toFilterArray, getFilterValueLength } from "@nerve/utils";
 // local imports
@@ -18,7 +18,7 @@ import { useFilterSelectOptions } from "./use-filter-select-options";
 
 type TMultiSelectFilterValueInputProps<P extends TFilterProperty> = {
   config: TMultiSelectFilterFieldConfig<string>;
-  condition: TFilterConditionNode<P, string>;
+  condition: TFilterCondition<P, string>;
   isDisabled?: boolean;
   onChange: (values: SingleOrArray<string>) => void;
 };

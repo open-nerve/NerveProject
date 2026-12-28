@@ -18,7 +18,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { startOfToday } from "@/lib/today";
 // local imports
-import { useViewsPage } from "./actions-host";
+import { useViewsPage } from "./views-page";
 import { useViewsPageState } from "./page-state";
 import { ViewListItem } from "./view-list-item";
 import { viewsShown } from "./view-list-order";

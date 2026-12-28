@@ -12,7 +12,8 @@ import type {
   Draft,
 } from "@nerve/api-client";
 import { expect } from "vitest";
-import { rowParts, type Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
+import { rowParts } from "@/lib/issue-list/paged-groups.counters";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { setAfter } from "@/lib/set-change";
@@ -119,8 +120,8 @@ export async function requestedIssue<T>(nerve: FakeNerve, request: () => Promise
 
 /** Shared pure list fixtures; no transport or second entity cache. */
 export const listContext = (
-  query: import("@/services/issue/issue-list.service").ProjectIssueQuery = {}
-): import("@/lib/paged-groups").ListContext => ({
+  query: import("@/lib/issue-list/queries").ProjectIssueQuery = {}
+): import("@/lib/issue-list/paged-groups").ListContext => ({
   scope: "project",
   projectID: "A",
   query: { order_by: "sort_order", ...query },
@@ -129,9 +130,10 @@ export const listContext = (
 });
 let pageSource = 0;
 export const pageMeta = (
-  part: import("@/lib/paged-groups").PagePart | null = null,
-  lower: import("@/lib/paged-groups").Boundary | null = null
-): import("@/lib/paged-groups").PageReadMeta => ({
+  part: import("@/lib/issue-list/paged-groups.refs").PagePart | null = null,
+  lower: import("@/lib/issue-list/paged-groups").Boundary | null = null
+): import("@/lib/issue-list/paged-groups").PageReadMeta => ({
+  askedAfter: pageSource,
   sourceID: ++pageSource,
   part,
   first: lower === null,
@@ -150,10 +152,10 @@ export const listRow = (
   id: string,
   key: number,
   updatedAt = "2026-10-28T00:00:00Z"
-): import("@/lib/paged-groups").Row => ({ id, key, updatedAt });
+): import("@/lib/issue-list/paged-groups").Row => ({ id, key, updatedAt });
 export const listGroup = (
   total: number,
-  rows: import("@/lib/paged-groups").Row[] = [],
+  rows: import("@/lib/issue-list/paged-groups").Row[] = [],
   complete = false,
   edge = 10
 ): Group => ({
@@ -253,8 +255,8 @@ export const draftOf = (id: string, workspaceId = "id-ws"): Draft => ({
 
 /** A workspace list's pure context (M7/P6b spec 2.3): workspace ws's flat list, as the caller reads it. */
 export const workspaceListContext = (
-  query: import("@/services/issue/issue-list.service").WorkspaceIssueQuery = {}
-): import("@/lib/paged-groups").ListContext => ({
+  query: import("@/lib/issue-list/queries").WorkspaceIssueQuery = {}
+): import("@/lib/issue-list/paged-groups").ListContext => ({
   scope: "workspace",
   workspaceSlug: "ws",
   workspaceID: "id-ws",

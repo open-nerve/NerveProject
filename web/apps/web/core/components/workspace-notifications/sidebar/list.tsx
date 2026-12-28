@@ -22,7 +22,7 @@ import { useNotificationPageState } from "../page-state";
 import { useNotificationList } from "../use-notification-list";
 import { NotificationEmptyState } from "./empty-state";
 import { NotificationsLoader } from "./loader";
-import { useLeavingFocus } from "./use-leaving-focus";
+import { useCardFocus } from "./use-card-focus";
 
 /** The list's own element, which the focus has once no card is left: its ring inside its edge, as the cards' have. */
 const REGION = "focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong";
@@ -34,7 +34,7 @@ const REGION = "focus-visible:outline-1 focus-visible:-outline-offset-1 focus-vi
  * while nerve gives a cursor, even over a page of no rows (its rows archived or snoozed away, re-93 m6), out of use
  * while it reads the next page, a toast saying why nerve could not. As a card that holds the focus leaves it (its own
  * archive or snooze), the focus goes to the next card, else the previous, else the list itself, focusable from script
- * whatever it shows (useLeavingFocus), and marked (data-notification-list) for the preview's landing as it leaves its
+ * whatever it shows (useCardFocus), and marked (data-notification-list) for the preview's landing as it leaves its
  * notification (useNotificationLanding). No region is named "Notifications": that is the toasts' (the e2e's toast).
  */
 export const NotificationList = observer(function NotificationList() {
@@ -44,7 +44,7 @@ export const NotificationList = observer(function NotificationList() {
   const { fetchMore } = useNotifications();
   const refusalToast = useRefusalToast();
   const [loadingMore, setLoadingMore] = useState(false);
-  const { region, focusIn, focusOut } = useLeavingFocus(page?.data.map((notification) => notification.id) ?? []);
+  const { region, focusIn, focusOut } = useCardFocus(page?.data.map((notification) => notification.id) ?? []);
 
   if (!workspace) return null;
   if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;

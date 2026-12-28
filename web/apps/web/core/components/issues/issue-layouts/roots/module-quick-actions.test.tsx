@@ -37,7 +37,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   session: { loginId: "one" },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -63,7 +63,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => null,
 }));
@@ -104,7 +104,7 @@ async function shown(pageFields: Parameters<typeof planningPageTab>[1] = {}, lay
 const offered = () =>
   [...document.querySelectorAll('[data-context-menu="true"] [role="menuitem"]')].map((node) => node.textContent);
 const REMOVE = "issue.remove.module.label";
-const row = () => document.querySelector('[id^="issue-first"]');
+const row = () => document.querySelector('[data-issue-id^="first"]');
 const writesOf = (id: string) => page.nerve.to(`/api/v0/issues/${id}`).filter((call) => call.method === "PATCH");
 const progressReads = (id = M1) => page.nerve.to(moduleRequests.progress({ id }));
 /** The module's work item "first" as nerve answers a write or a read of it, with fields. */

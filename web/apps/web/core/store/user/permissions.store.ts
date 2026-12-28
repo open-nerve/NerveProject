@@ -7,27 +7,36 @@
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type { Issue, WorkspaceRole } from "@nerve/api-client";
-import type { TUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { EUserWorkspaceRoles } from "@nerve/types";
 // lib
+import {
+  allows,
+  isAdmin,
+  isGuest,
+  levelOf,
+  type Action,
+  type ProjectAction,
+  type Role,
+  type WorkspaceAction,
+} from "@/lib/permissions";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 // store
 import type { RootStore } from "@/store/root.store";
 
+/** The rules by which nerve decides the writes of a project's cycles and of its modules. */
+const PLANNING = {
+  cycles: { write: "cycle.write", delete: "cycle.delete" },
+  modules: { write: "module.write", delete: "module.delete" },
+} as const satisfies Record<PlanningDomain, Record<"write" | "delete", ProjectAction>>;
+
 export interface IUserPermissionStore {
   getWorkspaceRoleByWorkspaceSlug: (workspaceSlug: string) => WorkspaceRole | undefined;
-  getProjectRoleByWorkspaceSlugAndProjectId: (
-    workspaceSlug: string,
-    projectId?: string
-  ) => EUserPermissions | undefined;
-  allowPermissions: (
-    roles: WorkspaceRole[],
-    level: TUserPermissionsLevel,
-    workspaceSlug?: string,
-    projectId?: string
-  ) => boolean;
+  getProjectRoleByWorkspaceSlugAndProjectId: (workspaceSlug: string, projectId?: string) => Role | undefined;
+  /** Whether nerve's rule of action allows the caller, in the workspace named or in its project (lib/permissions.ts). */
+  can: {
+    (action: WorkspaceAction, workspaceSlug: string | undefined): boolean;
+    (action: ProjectAction, workspaceSlug: string | undefined, projectId: string | undefined): boolean;
+  };
   canCreateProject: (workspaceSlug: string | undefined) => boolean;
   canWriteCycles: (workspaceSlug: string, projectId: string | undefined) => boolean;
   canDeleteCycle: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
@@ -63,51 +72,42 @@ export class UserPermissionStore implements IUserPermissionStore {
    * member_role null to one who only sees it), and then the admin's for a workspace admin, as nerve decides (3.4)
    * @param { string } workspaceSlug
    * @param { string } projectId
-   * @returns { EUserPermissions | undefined }
+   * @returns { Role | undefined }
    */
   getProjectRoleByWorkspaceSlugAndProjectId = computedFn(
-    (workspaceSlug: string, projectId?: string): EUserPermissions | undefined => {
+    (workspaceSlug: string, projectId?: string): Role | undefined => {
       const workspace = this.store.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
       const project = this.store.projectRoot.project.getProjectById(projectId);
       if (!workspace || project?.workspace_id !== workspace.id || project.member_role === null) return undefined;
-      return workspace.role === EUserWorkspaceRoles.ADMIN ? EUserPermissions.ADMIN : project.member_role;
+      return isAdmin(workspace.role) ? workspace.role : project.member_role;
     }
   );
 
   /**
-   * @description Whether the caller has one of the roles, in the workspace or in the project: of those the address names,
-   * for one not given
-   * @param { WorkspaceRole[] } roles
-   * @param { TUserPermissionsLevel } level
+   * @description Whether nerve's rule of action allows the caller, by his role in the workspace named, or in the project
+   * for an action of a project; nothing in none named (the page names them from its route, never from the address the
+   * router store holds)
+   * @param { Action } action
    * @param { string } workspaceSlug
    * @param { string } projectId
    * @returns { boolean }
    */
-  allowPermissions = (
-    roles: WorkspaceRole[],
-    level: TUserPermissionsLevel,
-    workspaceSlug: string | undefined = this.store.router.workspaceSlug,
-    projectId: string | undefined = this.store.router.projectId
-  ): boolean => {
+  can = (action: Action, workspaceSlug: string | undefined, projectId?: string): boolean => {
     if (!workspaceSlug) return false;
     const role =
-      level === EUserPermissionsLevel.WORKSPACE
+      levelOf(action) === "workspace"
         ? this.getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
         : this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-    return role !== undefined && roles.includes(role);
+    return allows(action, role);
   };
 
   /**
    * @description Whether the caller may create a project in the workspace named: its admins and members, not its
-   * guests, as nerve's project.create rule decides (access/domain/rules.go); none in no workspace named (the page
-   * names it from its route, never from the address the router store holds)
+   * guests, as nerve's project.create decides
    * @param { string | undefined } workspaceSlug
    * @returns { boolean }
    */
-  canCreateProject = (workspaceSlug: string | undefined): boolean => {
-    const role = workspaceSlug === undefined ? undefined : this.getWorkspaceRoleByWorkspaceSlug(workspaceSlug);
-    return role === EUserWorkspaceRoles.ADMIN || role === EUserWorkspaceRoles.MEMBER;
-  };
+  canCreateProject = (workspaceSlug: string | undefined): boolean => this.can("project.create", workspaceSlug);
 
   /**
    * @description Whether the caller may write the cycles of the project of the workspace named (make one, change,
@@ -171,7 +171,7 @@ export class UserPermissionStore implements IUserPermissionStore {
   canCreateView = (workspaceSlug: string, projectId: string | undefined): boolean => {
     const project = this.store.projectRoot.project.getProjectById(projectId);
     const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-    return viewEntryOn(project, role) && role !== EUserPermissions.GUEST && !project?.archived_at;
+    return viewEntryOn(project, role) && allows("view.create", role) && !project?.archived_at;
   };
 
   /**
@@ -184,10 +184,8 @@ export class UserPermissionStore implements IUserPermissionStore {
    * @param { Issue } issue
    * @returns { boolean }
    */
-  canWriteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean => {
-    const role = this.writingRole(workspaceSlug, issue);
-    return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
-  };
+  canWriteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean =>
+    allows("issue.update", this.writingRole(workspaceSlug, issue));
 
   /**
    * @description Whether the caller may delete the work item, of a project of the workspace named, as nerve's
@@ -198,22 +196,18 @@ export class UserPermissionStore implements IUserPermissionStore {
    * @param { Issue } issue
    * @returns { boolean }
    */
-  canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean => {
-    const role = this.writingRole(workspaceSlug, issue);
-    return (
-      role === EUserPermissions.ADMIN ||
-      (role === EUserPermissions.MEMBER && issue.created_by_id === this.store.user.data?.id)
+  canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean =>
+    allows(
+      "issue.delete",
+      this.writingRole(workspaceSlug, issue),
+      this.store.user.data !== undefined && issue.created_by_id === this.store.user.data.id
     );
-  };
 
   /**
    * The caller's role in the work item's project, of the workspace named, by which nerve decides a write of the work
    * item; none once the project is archived, for nerve then refuses every one (409 project.archived), whatever the role.
    */
-  private writingRole(
-    workspaceSlug: string | undefined,
-    { project_id }: Pick<Issue, "project_id">
-  ): EUserPermissions | undefined {
+  private writingRole(workspaceSlug: string | undefined, { project_id }: Pick<Issue, "project_id">): Role | undefined {
     if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(project_id)?.archived_at)
       return undefined;
     return this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project_id);
@@ -221,11 +215,7 @@ export class UserPermissionStore implements IUserPermissionStore {
 
   /** Whether the caller may write the project's cycles or modules (canWriteCycles, canWriteModules). */
   private canWritePlanning(workspaceSlug: string, projectId: string | undefined, domain: PlanningDomain): boolean {
-    const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-    return (
-      (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER) &&
-      !this.planningWritesRefused(projectId, domain)
-    );
+    return this.can(PLANNING[domain].write, workspaceSlug, projectId) && !this.planningWritesRefused(projectId, domain);
   }
 
   /** Whether the caller may delete a cycle or a module of the project (canDeleteCycle, canDeleteModule). */
@@ -236,10 +226,7 @@ export class UserPermissionStore implements IUserPermissionStore {
     domain: PlanningDomain
   ): boolean {
     const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-    if (role === undefined || this.planningWritesRefused(projectId, domain)) return false;
-    const projectRole = this.store.projectRoot.project.getProjectById(projectId)?.member_role;
-    const creatorRole = projectRole === EUserPermissions.ADMIN || projectRole === EUserPermissions.MEMBER;
-    return role === EUserPermissions.ADMIN || (createdByCaller && creatorRole);
+    return allows(PLANNING[domain].delete, role, createdByCaller) && !this.planningWritesRefused(projectId, domain);
   }
 
   /**
@@ -253,6 +240,6 @@ export class UserPermissionStore implements IUserPermissionStore {
   private planningWritesRefused(projectId: string | undefined, domain: PlanningDomain): boolean {
     const project = this.store.projectRoot.project.getProjectById(projectId);
     if (!project || project.archived_at || !planningOn(project, domain)) return true;
-    return project.member_role === EUserPermissions.GUEST && !project.guest_view_all_features;
+    return isGuest(project.member_role) && !project.guest_view_all_features;
   }
 }

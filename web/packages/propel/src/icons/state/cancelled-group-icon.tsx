@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import type { IGroupIcon } from "./helper";
 
 export function CancelledGroupIcon({ className = "", color, height = "20", width = "20", ...rest }: IGroupIcon) {

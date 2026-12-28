@@ -21,7 +21,7 @@ import { BaseListRoot } from "./list/base-list-root";
 import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -140,7 +140,7 @@ it("the list groups by and shows the properties of the cycle page's preferences"
   await act(async () =>
     read.answer(json(200, { total: 1, groups: [{ key: "urgent", total: 1, data: [first], next_cursor: null }] }))
   );
-  expect(document.querySelector('a[id^="issue-first"]')).not.toBeNull();
+  expect(document.querySelector('a[data-issue-id^="first"]')).not.toBeNull();
   expect(document.body.textContent).not.toContain("A-9");
 });
 
@@ -175,7 +175,7 @@ it("the calendar shows the cycle page's week, weekends and card properties", asy
   ]);
   expect(document.querySelector(".min-h-\\[5rem\\]")).toBeNull();
   expect(button("Dec 2026 - Jan 2027")?.disabled).toBe(true);
-  expect(document.querySelectorAll('a[id="issue-first"]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('a[data-issue-id="first"]').length).toBeGreaterThan(0);
   expect(document.body.textContent).not.toContain("A-9");
   await act(async () =>
     document.querySelector<HTMLButtonElement>('button[aria-label="issue.calendar.next_period"]')!.click()

@@ -4,18 +4,20 @@
  * See the LICENSE file for details.
  */
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect } from "react";
 import { observer } from "mobx-react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { SWRResponse } from "swr";
 import { Outlet, useNavigate } from "react-router";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { intakeAddress } from "@/components/intake/address";
 import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useSession } from "@/lib/auth/use-session";
+import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 import { ProjectWorkItemDetailsHeader } from "./header";
 import type { Route } from "./+types/layout";
 
@@ -29,10 +31,8 @@ const ProjectIssueDetailsLayout = observer(function ProjectIssueDetailsLayout({
   params,
 }: Pick<Route.ComponentProps, "params">) {
   const { workspaceSlug, workItem } = params;
-  const { rootIssueStore } = useIssueDetail();
   const { loginId } = useSession();
-  const workspaceID = rootIssueStore.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-  const identity = rootIssueStore.permissionReads.identity(workspaceID, [], true);
+  const identity = usePermissionIdentity(workspaceSlug, undefined, { member: true });
   // Every entry into a route is a visit of its own, Back and Forward included.
   return (
     <IssueRouteVisit
@@ -62,24 +62,17 @@ const IssueRouteVisit = observer(function IssueRouteVisit({
   identity: string;
 }) {
   const navigate = useNavigate();
-  const { fetchIssueWithIdentifier } = useIssueDetail();
-  const { data, error, isValidating, mutate } = useSessionSWR(
+  const {
+    issue: { fetchIssueWithIdentifier },
+  } = useIssueDetail();
+  const read = useSessionSWR(
     ["issue-by-identifier", workspaceSlug, workItem, identity],
     (slug, identifier) => fetchIssueWithIdentifier(slug, identifier),
-    { dedupingInterval: 0, revalidateOnMount: false, revalidateOnReconnect: false }
+    { dedupingInterval: 0, ...OWN_READ }
   );
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    let visiting = true;
-    // mutate reads the key anew, never joining an earlier visit's request, and settles once SWR holds its answer.
-    void mutate().finally(() => {
-      if (visiting) setAnswered(true);
-    });
-    return () => {
-      visiting = false;
-    };
-  }, [mutate]);
-  const pending = !answered || isValidating;
+  const { data, error, mutate } = read;
+  const { answered, settled } = useOwnRead(read);
+  const pending = !settled;
   // The visit's work item, recorded as the visit's own lookup first shows it outside the intake: a read made again while
   // it is shown (mutate) records nothing more (M7/P7 spec 2.8, R11).
   useRecordVisit("issue", answered && !error && data && !inIntake(data) ? data.id : undefined);
@@ -100,9 +93,9 @@ const IssueRouteVisit = observer(function IssueRouteVisit({
         issueId={pending || error ? undefined : data?.id}
         projectId={pending || error ? undefined : (data?.project_id ?? undefined)}
       />
-      <ContentWrapper className="overflow-hidden">
+      <PageScrollArea className="overflow-hidden">
         <Outlet context={{ data, error, mutate, pending } satisfies IssueRouteRead} />
-      </ContentWrapper>
+      </PageScrollArea>
     </Fragment>
   );
 });

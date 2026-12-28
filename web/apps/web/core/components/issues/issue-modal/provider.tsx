@@ -6,10 +6,10 @@
 
 import React from "react";
 import { observer } from "mobx-react";
-// components
-import { IssueModalContext } from "@/components/issues/issue-modal/context";
 // hooks
-import { useUser } from "@/hooks/store/user/user-user";
+import { useUser } from "@/hooks/store/user/use-user";
+// local imports
+import { IssueModalContext } from "./context";
 
 type TIssueModalProviderProps = {
   allowedProjectIds?: string[];

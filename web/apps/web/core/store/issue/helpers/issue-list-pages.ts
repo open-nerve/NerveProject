@@ -1,18 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
-import { mayShare } from "@/lib/issue-membership";
+import { mayShare } from "@/lib/issue-list/issue-membership";
 import type { Send } from "@/lib/reconciled";
-import {
-  groupAt,
-  mergePages,
-  pagePartKey,
-  wasToHave,
-  type Group,
-  type PageAnswer,
-  type PagePart,
-  type PagedGroups,
-} from "@/lib/paged-groups";
+import { mergePages, wasToHave, type Group, type PageAnswer, type PagedGroups } from "@/lib/issue-list/paged-groups";
+import { groupAt } from "@/lib/issue-list/paged-groups.counters";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
+import { makeUpTheList } from "@/lib/issue-list/paged-groups.totals";
 import type { IssueListBinding } from "./issue-list-binding";
 import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 
@@ -42,7 +36,8 @@ export class IssueListPages {
   private starts = 0;
   /** The parts whose next page is asked for, from the asking until the page is in or has failed. */
   private readonly continuing = observable.map<string, symbol>();
-  private source = 0;
+  /** The number of the last page of the list to come (PageReadMeta.sourceID). */
+  private readonly sources = { last: 0 };
   constructor(private readonly list: IssueListBinding) {}
   /** Nothing sent so far is waited for: the caller's permissions have changed, or the store keeps the list no longer. */
   forget(): void {
@@ -52,7 +47,7 @@ export class IssueListPages {
     });
   }
   private read(request: ReadRequest): Promise<PageAnswer> {
-    return readPage(this.list, request, () => ++this.source);
+    return readPage(this.list, request, this.sources);
   }
   /** Reads part, or the whole list, from its start. */
   async first(part: PagePart | null): Promise<PagedGroups | undefined> {
@@ -203,10 +198,12 @@ export class IssueListPages {
       const value = await list.reconciled.fetchPart(key, read, this.merge);
       if (value === undefined) return this.starts > starts || list.deletedSince(sent) ? send() : undefined;
       const group = groupAt(value, part);
-      // Somebody else has changed the part: what it holds together with others was counted before that.
-      const recounted = mayShare(list.scope.query) && group?.total !== counted;
+      const { query } = list.scope;
+      // Somebody else has changed the cell, whose column and lane were counted before that, or a part that is not read.
+      const isBehind =
+        mayShare(query) && ((part.subgroup !== undefined && group?.total !== counted) || !makeUpTheList(value, query));
       // Read again from its start, which ends there whatever that brings (toWhereItWas).
-      if (recounted || !addsUp(group)) list.markStale(part);
+      if (isBehind || !addsUp(group)) list.markStale(part);
       return value;
     };
     try {

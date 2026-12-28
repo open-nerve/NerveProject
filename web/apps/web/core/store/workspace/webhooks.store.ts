@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { maxBy } from "lodash-es";
 import { action, makeObservable } from "mobx";
 // nerve imports
 import type {
@@ -16,8 +15,10 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 // lib
+import { newestCopy, rowsOf } from "@/lib/newest-copy";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { ReconciledByKey, dropped, followedPage, prepended, replaced } from "@/lib/reconciled";
+import { ReconciledByKey, dropped, fetchNextPage, prepended, replaced } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { WebhooksService } from "@/services/webhooks.service";
 
@@ -34,7 +35,7 @@ export interface IWebhooksStore {
   webhookById: (webhookId: string) => Webhook | undefined;
   /** Whether nerve deleted the webhook as this store asked it to (its own read is null then). */
   deletedHere: (webhookId: string) => boolean;
-  fetchWebhooks: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Webhook[] | undefined>;
+  fetchWebhooks: (workspace: WorkspaceRef) => Promise<Webhook[] | undefined>;
   fetchWebhook: (webhookId: string) => Promise<Webhook | null | undefined>;
   createWebhook: (workspaceSlug: string, data: WebhookCreate) => Promise<CreatedWebhook>;
   updateWebhook: (webhookId: string, change: WebhookUpdate) => Promise<Webhook>;
@@ -101,16 +102,10 @@ export class WebhooksStore implements IWebhooksStore {
   webhooksOf = (workspaceSlug: string): Webhook[] | undefined =>
     this.lists.get(this.callers.getWorkspaceBySlug(workspaceSlug)?.id);
 
-  /** Of the copies the store has of the webhook, its own read and its workspace's list, the one answered last. */
+  /** Of the copies the store has of the webhook, its own read and a list of the caller's workspaces, the newest. */
   webhookById = (webhookId: string): Webhook | undefined => {
-    const copies: { webhook: Webhook; answeredAt: number }[] = [];
-    const read = this.reads.get(webhookId);
-    if (read) copies.push({ webhook: read, answeredAt: this.reads.answeredAt(webhookId) });
-    for (const { id } of this.callers.workspaces ?? []) {
-      const listed = this.lists.get(id)?.find((webhook) => webhook.id === webhookId);
-      if (listed) copies.push({ webhook: listed, answeredAt: this.lists.answeredAt(id) });
-    }
-    return maxBy(copies, "answeredAt")?.webhook;
+    const workspaceIds = (this.callers.workspaces ?? []).map(({ id }) => id);
+    return newestCopy(webhookId, this.reads, rowsOf(this.lists, webhookId, workspaceIds))?.entity;
   };
 
   deletedHere = (webhookId: string): boolean => this.reads.get(webhookId) === null;
@@ -120,7 +115,7 @@ export class WebhooksStore implements IWebhooksStore {
    * it shows, or undefined for a fetch a newer one overtook or a change of session cut (Reconciled.fetch)
    * @returns {Promise<Webhook[] | undefined>}
    */
-  fetchWebhooks = (workspace: Pick<Workspace, "id" | "slug">): Promise<Webhook[] | undefined> =>
+  fetchWebhooks = (workspace: WorkspaceRef): Promise<Webhook[] | undefined> =>
     this.lists.fetch(workspace.id, () => this.service.list(workspace.slug));
 
   /**
@@ -195,21 +190,14 @@ export class WebhooksStore implements IWebhooksStore {
     this.deliveries.fetch(webhookId, () => this.service.listDeliveries(webhookId));
 
   /**
-   * @description reads the page of a webhook's delivery log after the held one, in its turn (olderPages), by the cursor
-   * nerve answered last, read as the read goes out; adds it if the held log still ends there as nerve answers (a
-   * refresh answered meanwhile ends elsewhere). Asks nerve nothing past the last page or of a log not fetched; gives
-   * the log, or undefined as fetchDeliveries
+   * @description reads the page of a webhook's delivery log after the held one (fetchNextPage), in its turn
+   * (olderPages): by the cursor nerve answered last, read as the read goes out
    * @returns {Promise<WebhookDeliveryPage | undefined>}
    */
   fetchMoreDeliveries = (webhookId: string): Promise<WebhookDeliveryPage | undefined> =>
-    this.olderPages(() => {
-      const cursor = this.deliveries.get(webhookId)?.next_cursor;
-      if (!cursor) return Promise.resolve(undefined);
-      const read = () => this.service.listDeliveries(webhookId, cursor);
-      const merge = (held: WebhookDeliveryPage, next: WebhookDeliveryPage) =>
-        held.next_cursor === cursor ? followedPage(held, next) : held;
-      return this.deliveries.fetchPart(webhookId, cursor, read, merge);
-    });
+    this.olderPages(() =>
+      fetchNextPage(this.deliveries, webhookId, (cursor) => this.service.listDeliveries(webhookId, cursor))
+    );
 
   /**
    * @description sends a webhook a test delivery, a change in its turn, which takes nothing over and changes nothing

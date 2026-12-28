@@ -24,7 +24,7 @@ const bound = vi.hoisted(() => ({
   drags: new Map<Element, Drag>(),
   scrolls: new Set<Element>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -202,12 +202,12 @@ it("a failed first list read exposes a GET retry outside the loading gate", asyn
   await act(async () => retry!.click());
   await until(() => lists().length === 2, "first page retry");
   await act(async () => lists()[1]!.answer(json(200, list("list"))));
-  expect(document.querySelector('a[id="issue-parent"]')).not.toBeNull();
+  expect(document.querySelector('a[data-issue-id="parent"]')).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it("spreadsheet child refusal has an accessible expansion control and a read-only retry", async () => {
   await mount("spreadsheet");
-  const expand = document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!;
+  const expand = document.querySelector<HTMLButtonElement>('[data-issue-id="parent"] button.grid')!;
   expect(expand).not.toBeNull();
   await act(async () => expand.click());
   const children = () => tab.nerve.to("/api/v0/issues/parent/sub-issues");
@@ -231,7 +231,7 @@ it.each([
   const { layout } = expanded;
   const children: readonly string[] = expanded.children;
   await mount(layout);
-  const row = document.querySelector("#issue-parent");
+  const row = document.querySelector('[data-issue-id="parent"]');
   tab.nerve.respond = (call) => {
     if (call.path.endsWith("/states"))
       call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
@@ -243,15 +243,17 @@ it.each([
     if (call.path === "/api/v0/issues/parent") call.answer(json(200, { ...issueDetailOf("parent"), ...now }));
     if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout, false, now)));
   };
-  await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-issue-id="parent"] button.grid')!.click());
   await act(async () =>
     until(
       () => tab.app.issue.issueDetail.subIssues.subIssuesByIssueId("parent")?.length === children.length,
       "confirmed children"
     )
   );
-  expect(children.map((id) => document.querySelector(`#issue-${id}`) !== null)).toEqual(children.map(() => true));
-  expect(document.querySelector("#issue-parent")).toBe(row);
+  expect(children.map((id) => document.querySelector(`[data-issue-id="${id}"]`) !== null)).toEqual(
+    children.map(() => true)
+  );
+  expect(document.querySelector('[data-issue-id="parent"]')).toBe(row);
   expect(tab.app.issue.issues.getIssueById("parent")?.sub_issues_count).toBe(children.length);
   expect(tab.nerve.to("/api/v0/issues/parent")).toHaveLength(children.length === 1 ? 0 : 1);
 });
@@ -269,15 +271,15 @@ it.each(["list", "spreadsheet"] as const)(
         call.answer(json(200, { ...issueDetailOf("parent"), sub_issues_count: 1 }));
       if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout)));
     };
-    await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
-    await act(async () => until(() => !!document.querySelector("#issue-child"), "expanded child"));
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-issue-id="parent"] button.grid')!.click());
+    await act(async () => until(() => !!document.querySelector('[data-issue-id="child"]'), "expanded child"));
     await act(async () => {
       await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
       await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
     });
-    await act(async () => until(() => !!document.querySelector("#issue-parent"), "fresh parent"));
-    expect(document.querySelector("#issue-child")).toBeNull();
-    expect(document.querySelector("#issue-parent button.grid")?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => until(() => !!document.querySelector('[data-issue-id="parent"]'), "fresh parent"));
+    expect(document.querySelector('[data-issue-id="child"]')).toBeNull();
+    expect(document.querySelector('[data-issue-id="parent"] button.grid')?.getAttribute("aria-expanded")).toBe("false");
   }
 );
 it.each([true, false])("late drag deletion after host unmount says how it went (success=%s)", async (success) => {
@@ -454,7 +456,7 @@ it("with the empty groups hidden, reads anew the cells of a column which they al
   await act(async () => lists()[1]!.answer(json(200, { total: 1, data: [z], next_cursor: null })));
   await change("x", { priority: "high", state_id: "done" }, 30);
   await change("y", { priority: "high", state_id: "done" }, 30);
-  expect(document.querySelector("#issue-z")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="z"]')).not.toBeNull();
 
   await read({ priority: "high" }, 31);
   expect(asked().slice(2)).toEqual([

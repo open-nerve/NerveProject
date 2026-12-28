@@ -23,12 +23,11 @@ import type { IssueFormHandle, IssueFormProps } from "./form";
 
 interface DraftIssueProps extends Omit<IssueFormProps, "handleRef"> {
   isOpen: boolean;
-  promptToSaveDraft: boolean;
   isBusy: () => boolean;
 }
 
 export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftIssueProps) {
-  const { data, onClose, descriptionLoadState = "ready", isOpen, promptToSaveDraft, isBusy, editorRef } = props;
+  const { use, onClose, descriptionLoadState = "ready", isOpen, canSaveDraft, isBusy, editorRef } = props;
   const { t } = useTranslation();
   // states
   const [issueDiscardModal, setIssueDiscardModal] = useState(false);
@@ -56,8 +55,8 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
       setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
       return;
     }
-    // If the user is updating an existing work item, we don't need to show the discard modal
-    const unsaved = data?.id || !promptToSaveDraft ? undefined : form.current?.unsaved();
+    // What nerve has is not asked about: only a new one would be lost, unless it is kept as a draft.
+    const unsaved = use.isStored || !canSaveDraft ? undefined : form.current?.unsaved();
     if (unsaved && !isEmpty(sanitizeChanges(unsaved))) setIssueDiscardModal(true);
     else {
       onClose();
@@ -92,6 +91,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
         handleClose={() => setIssueDiscardModal(false)}
         onSaveDraft={handleCreateDraftIssue}
         canSave={descriptionLoadState === "ready"}
+        isSaving={!!props.pending}
         onDiscard={() => {
           if (isBusy()) return;
           setIssueDiscardModal(false);

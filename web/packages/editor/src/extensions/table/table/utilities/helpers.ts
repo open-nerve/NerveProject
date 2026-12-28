@@ -5,7 +5,6 @@
  */
 
 import { findParentNode } from "@tiptap/core";
-import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Selection, Transaction } from "@tiptap/pm/state";
 import { CellSelection, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
@@ -183,25 +182,3 @@ export const selectRow = (table: TableNodeLocation, index: number, tr: Transacti
  */
 export const getTableCellWidgetDecorationPos = (table: TableNodeLocation, map: TableMap, index: number): number =>
   table.start + map.map[index] + 1;
-
-/**
- * @description Get the height of the table in pixels.
- * @param {TableNodeLocation} table - The table node location.
- * @param {Editor} editor - The editor instance.
- * @returns {number} The height of the table in pixels.
- */
-export const getTableHeightPx = (table: TableNodeLocation, editor: Editor): number => {
-  const dom = editor.view.domAtPos(table.start);
-  return dom.node.parentElement?.offsetHeight ?? 0;
-};
-
-/**
- * @description Get the width of the table in pixels.
- * @param {TableNodeLocation} table - The table node location.
- * @param {Editor} editor - The editor instance.
- * @returns {number} The width of the table in pixels.
- */
-export const getTableWidthPx = (table: TableNodeLocation, editor: Editor): number => {
-  const dom = editor.view.domAtPos(table.start);
-  return dom.node.parentElement?.offsetWidth ?? 0;
-};

@@ -9,7 +9,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { issueDetailOf, issueLinkOf, issueStoreTab, requestedIssue } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const link = issueLinkOf("link-93");
 const source = { ...issueDetailOf("x"), link_count: 7 };

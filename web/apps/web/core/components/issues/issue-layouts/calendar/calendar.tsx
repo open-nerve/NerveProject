@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { useEffect, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
@@ -19,14 +19,14 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate, renderLongDate, cn } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useSize from "@/hooks/use-window-size";
+import { startOfToday } from "@/lib/today";
 // store
 import type { ICalendarStore } from "@/store/issue/issue_calendar_view.store";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import type { TRenderQuickActions } from "../list/list-view-types";
-import type { CalendarStoreType } from "./base-calendar-root";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { CalendarHeader } from "./header";
 import { CalendarIssueBlocks } from "./issue-blocks";
@@ -44,7 +44,6 @@ type Props = {
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
-  quickActions: TRenderQuickActions;
   handleDragAndDrop: (
     issueId: string | undefined,
     issueProjectId: string | undefined,
@@ -52,7 +51,6 @@ type Props = {
     destinationDate: string | undefined
   ) => Promise<void>;
   readOnly?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarChart = observer(function CalendarChart(props: Props) {
@@ -64,20 +62,20 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     issueCalendarView,
     loadMoreIssues,
     handleDragAndDrop,
-    quickActions,
     quickAddCallback,
     getPaginationData,
     getGroupIssueCount,
-    canEditProperties,
     readOnly = false,
   } = props;
   const { language } = useTranslation();
   // states
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // the day chosen; today until one is
+  const [chosenDate, setChosenDate] = useState<Date>();
+  const selectedDate = chosenDate ?? startOfToday();
   //refs
   const [scrollableContainer, setScrollableContainer] = useState<HTMLDivElement | null>(null);
   // store hooks: the quick add of the page's own list
-  const storeType = useIssueStoreType() as CalendarStoreType;
+  const storeType = listPageOf(useIssueStoreType());
   const {
     issues: { viewFlags },
   } = useIssues(storeType);
@@ -85,8 +83,6 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
   const [windowWidth] = useSize();
 
   const { enableIssueCreation, enableQuickAdd } = viewFlags || {};
-
-  const calendarPayload = issueCalendarView.calendarPayload;
 
   const allWeeksOfActiveMonth = issueCalendarView.allWeeksOfActiveMonth;
 
@@ -105,7 +101,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     );
   }, [scrollableContainer]);
 
-  if (!calendarPayload || !formattedDatePayload)
+  if (!formattedDatePayload)
     return (
       <div className="grid h-full w-full place-items-center">
         <Spinner />
@@ -118,7 +114,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     <>
       <div className="flex h-full w-full flex-col overflow-hidden">
         <CalendarHeader
-          setSelectedDate={setSelectedDate}
+          onToday={() => setChosenDate(undefined)}
           calendarLayout={layout}
           showWeekends={showWeekends}
           updateCalendar={updateCalendar}
@@ -139,7 +135,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                     Object.entries(allWeeksOfActiveMonth).map(([weekKey, week]: [string, ICalendarWeek]) => (
                       <CalendarWeekDays
                         selectedDate={selectedDate}
-                        setSelectedDate={setSelectedDate}
+                        setSelectedDate={setChosenDate}
                         handleDragAndDrop={handleDragAndDrop}
                         calendarLayout={layout}
                         showWeekends={showWeekends}
@@ -151,10 +147,8 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                         getGroupIssueCount={getGroupIssueCount}
                         enableQuickIssueCreate={enableQuickAdd}
                         disableIssueCreation={!enableIssueCreation}
-                        quickActions={quickActions}
                         quickAddCallback={quickAddCallback}
                         readOnly={readOnly}
-                        canEditProperties={canEditProperties}
                       />
                     ))}
                 </div>
@@ -162,7 +156,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
               {layout === "week" && (
                 <CalendarWeekDays
                   selectedDate={selectedDate}
-                  setSelectedDate={setSelectedDate}
+                  setSelectedDate={setChosenDate}
                   handleDragAndDrop={handleDragAndDrop}
                   calendarLayout={layout}
                   showWeekends={showWeekends}
@@ -173,10 +167,8 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                   getGroupIssueCount={getGroupIssueCount}
                   enableQuickIssueCreate={enableQuickAdd}
                   disableIssueCreation={!enableIssueCreation}
-                  quickActions={quickActions}
                   quickAddCallback={quickAddCallback}
                   readOnly={readOnly}
-                  canEditProperties={canEditProperties}
                 />
               )}
             </div>
@@ -190,12 +182,10 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                 loadMoreIssues={loadMoreIssues}
                 getPaginationData={getPaginationData}
                 getGroupIssueCount={getGroupIssueCount}
-                quickActions={quickActions}
                 enableQuickIssueCreate={enableQuickAdd}
                 disableIssueCreation={!enableIssueCreation}
                 quickAddCallback={quickAddCallback}
                 readOnly={readOnly}
-                canEditProperties={canEditProperties}
                 isDragDisabled
                 isMobileView
               />

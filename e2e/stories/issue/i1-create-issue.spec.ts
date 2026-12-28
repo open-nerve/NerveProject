@@ -154,7 +154,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     target_date: `${year}-11-20`,
   });
   await expect(form).toHaveCount(0);
-  const row = page.locator(`[id="issue-${issue.id}"]`);
+  const row = page.locator(`[data-issue-id="${issue.id}"]`);
   await expect(row).toContainText("WEB-1");
   await expect(row).toContainText("Created through the form");
   await expectIssueCreated(db, issue.id, {

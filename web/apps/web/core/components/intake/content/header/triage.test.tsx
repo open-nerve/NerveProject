@@ -45,7 +45,7 @@ import {
 // error. The page's session is the fixture's (fake-intake-page.tsx).
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -57,7 +57,7 @@ vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p>{props.title}</p>,
 }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/store/user/user-user-profile", () => ({
+vi.mock("@/hooks/store/user/use-user-profile", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
 }));
 vi.mock("@/components/issues/issue-detail/use-issue-operations", async (original) => ({

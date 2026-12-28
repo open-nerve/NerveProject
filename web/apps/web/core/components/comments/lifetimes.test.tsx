@@ -11,7 +11,7 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { commentFilesTab } from "./fake-comment-files";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

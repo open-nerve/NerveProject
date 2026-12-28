@@ -19,7 +19,7 @@ const page = vi.hoisted(() => ({
   /** Whoever shows a text, to be told of another language. */
   readers: new Set<() => void>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return page.app;
   },

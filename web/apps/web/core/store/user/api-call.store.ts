@@ -7,17 +7,12 @@ import { action, makeObservable } from "mobx";
 // nerve imports
 import type { ApiCallPage, ApiClient } from "@nerve/api-client";
 // lib
+import { ALL_CALLS } from "@/lib/all-calls";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { ReconciledByKey, followedPage } from "@/lib/reconciled";
+import { ReconciledByKey, fetchNextPage } from "@/lib/reconciled";
 // services
 import type { ApiCallQuery } from "@/services/api-call.service";
 import { ApiCallService } from "@/services/api-call.service";
-
-/**
- * The filter of the log of every credential of the caller's, sessions and tokens alike; any other filter is the id of
- * a token of his (ApiToken.id), whose calls alone it shows (M8 P4 spec 2.8, R6).
- */
-export const ALL_CALLS = "all";
 
 /** What nerve is asked for a filter's log: a token's by its id, every credential's by none; the page after cursor. */
 function queryOf(filter: string, cursor?: string): ApiCallQuery {
@@ -68,19 +63,10 @@ export class ApiCallStore implements IApiCallStore {
     this.logs.fetch(filter, () => this.service.list(queryOf(filter)));
 
   /**
-   * @description reads the page of a filter's log after the held one, in its turn (olderPages), by the cursor nerve
-   * answered last, read as the read goes out; adds it if the held log still ends there as nerve answers (a refresh
-   * answered meanwhile ends elsewhere). Asks nerve nothing past the last page or of a log not fetched; gives the log,
-   * or undefined as fetchCalls
+   * @description reads the page of a filter's log after the held one (fetchNextPage), in its turn (olderPages): by the
+   * cursor nerve answered last, read as the read goes out
    * @returns {Promise<ApiCallPage | undefined>}
    */
   fetchMoreCalls = (filter: string): Promise<ApiCallPage | undefined> =>
-    this.olderPages(() => {
-      const cursor = this.logs.get(filter)?.next_cursor;
-      if (!cursor) return Promise.resolve(undefined);
-      const read = () => this.service.list(queryOf(filter, cursor));
-      const merge = (held: ApiCallPage, next: ApiCallPage) =>
-        held.next_cursor === cursor ? followedPage(held, next) : held;
-      return this.logs.fetchPart(filter, cursor, read, merge);
-    });
+    this.olderPages(() => fetchNextPage(this.logs, filter, (cursor) => this.service.list(queryOf(filter, cursor))));
 }

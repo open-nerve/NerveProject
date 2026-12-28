@@ -27,14 +27,14 @@ vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: "issue-modal-session" }),
 }));
 const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return binding.app;
   },
   StoreContext: (await import("react")).createContext<unknown>(undefined),
 }));
 const { RootStore } = await import("@/store/root.store");
-const { StoreContext } = await import("@/lib/store-context");
+const { StoreContext } = await import("@/hooks/store/store-context");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
 const ws = workspaceOf("ws");
@@ -70,7 +70,9 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({ useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }) }));
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
+  useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }),
+}));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app.projectRoot.project }));
@@ -98,7 +100,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: React.PropsWithChildren) => <h3>{children}</h3>,
@@ -158,18 +160,15 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
 });
-async function render(
-  source = "source",
-  isOpen = true,
-  withDraftIssueWrapper = false,
-  parentId: string | undefined = undefined
-) {
+async function render(source = "source", isOpen = true, parentId: string | undefined = undefined) {
   const props: IssuesModalProps = {
+    kind: "copy",
+    readsDescription: true,
+    storeType: EIssuesStoreType.PROJECT,
     data: { name: "Cloned", project_id: project.id, state_id: a.id, parent_id: parentId },
     sourceIssueId: source,
     isOpen,
     onClose: ui.close,
-    withDraftIssueWrapper,
   };
   await act(async () =>
     root.render(
@@ -240,7 +239,7 @@ it.each(["given", "refused", "on its way"])(
       native.mockImplementation((call) => {
         if (call.path !== "/api/v0/issues/parent") fallback(call);
       });
-    await render("source", true, false, "parent");
+    await render("source", true, "parent");
     expect(reads().toSorted()).toEqual(["/api/v0/issues/parent", "/api/v0/issues/source"]);
     expect(container.textContent?.includes("The parent")).toBe(read === "given");
     expect(container.querySelector("[role=alert]")).toBeNull();
@@ -305,25 +304,6 @@ it("a response without actual HTML is an error rather than a successful empty cl
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
 });
-it("a work item given to edit without its description, and not read, is an error rather than an empty description", async () => {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <CreateUpdateIssueModalBase
-          data={{ id: "listed", name: "Listed", project_id: project.id }}
-          fetchIssueDetails={false}
-          isOpen
-          onClose={ui.close}
-        />
-      </StoreContext.Provider>
-    )
-  );
-  expect(container.querySelector("[role=alert]")).not.toBeNull();
-  expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
-  await title("Renamed");
-  await submit();
-  expect(ui.update).not.toHaveBeenCalled();
-});
 it("a real empty HTML detail remains a valid editable description", async () => {
   sourceHtml = "";
   await render();
@@ -337,7 +317,7 @@ it.each(["<p>source</p>", ""])(
   async (html) => {
     sourceHtml = html;
     refused.add("source");
-    await render("source", true, true);
+    await render("source");
     await title("Keep for retry");
     const discard = [...container.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
     await act(async () => discard.click());

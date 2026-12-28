@@ -33,8 +33,8 @@ export const useIntersectionObserver = (
         }
       };
     }
-    // When i am passing callback as a dependency, it is causing infinite loop,
-    // Please make sure you fix this eslint lint disable error with caution
+    // containerRef.current: a ref does not say when its element comes, which is after the first render.
+    // callback: each new one observes afresh, so a caller passes one that stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootMargin, callback, elementRef, containerRef.current]);
 };

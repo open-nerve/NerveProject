@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import type { IIssueDisplayFilterOptions, TIssueExtraOptions } from "@nerve/types";
 // components
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterOption } from "@/components/common/filter-menu";
 
 // constants
 const ISSUE_EXTRA_OPTIONS: {

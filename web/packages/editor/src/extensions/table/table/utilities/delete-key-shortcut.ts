@@ -94,27 +94,12 @@ const getSelectedCellCoords = (selection: CellSelection, tableInfo: TableInfo): 
 };
 
 const findCellCoordinate = (cellStart: number, tableInfo: TableInfo): CellCoord | null => {
-  // Primary method: use indexOf
   const cellIndex = tableInfo.map.map.indexOf(cellStart);
-
-  if (cellIndex !== -1) {
-    return {
-      row: Math.floor(cellIndex / tableInfo.totalColumns),
-      col: cellIndex % tableInfo.totalColumns,
-    };
-  }
-
-  // Fallback: manual search
-  for (let i = 0; i < tableInfo.map.map.length; i++) {
-    if (tableInfo.map.map[i] === cellStart) {
-      return {
-        row: Math.floor(i / tableInfo.totalColumns),
-        col: i % tableInfo.totalColumns,
-      };
-    }
-  }
-
-  return null;
+  if (cellIndex === -1) return null;
+  return {
+    row: Math.floor(cellIndex / tableInfo.totalColumns),
+    col: cellIndex % tableInfo.totalColumns,
+  };
 };
 
 const checkCellsHaveContent = (selection: CellSelection): boolean => {

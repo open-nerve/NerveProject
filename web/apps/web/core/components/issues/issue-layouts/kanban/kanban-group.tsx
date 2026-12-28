@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -17,13 +17,7 @@ import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 //types
-import type {
-  IGroupByColumn,
-  IIssueDisplayProperties,
-  TIssueGroupByOptions,
-  TIssueOrderByOptions,
-  IssueChange,
-} from "@nerve/types";
+import type { IGroupByColumn, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { cn } from "@nerve/utils";
 import type { GroupDropLocation } from "@/components/issues/issue-layouts/group-drop";
@@ -41,7 +35,6 @@ import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
 // local imports
 import { GroupDragOverlay } from "../group-drag-overlay";
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { KanbanQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
 import { OrderedRows } from "../row-move";
 import { KanbanIssueBlocksList } from "./blocks-list";
@@ -51,18 +44,14 @@ interface IKanbanGroup {
   /** The column of the sub-grouping whose lane the board is in, of a board's lanes. */
   lane: IGroupByColumn | undefined;
   groups: ReadonlyMap<string, Group>;
-  displayProperties: IIssueDisplayProperties | undefined;
   sub_group_by: TIssueGroupByOptions | undefined;
   group_by: TIssueGroupByOptions | undefined;
   sub_group_id?: string;
   isDragDisabled: boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
   enableQuickIssueCreate?: boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   disableIssueCreation?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   orderBy: TIssueOrderByOptions | undefined;
@@ -76,12 +65,8 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     group_by,
     orderBy,
     sub_group_by,
-    displayProperties,
     groups,
     isDragDisabled,
-    updateIssue,
-    quickActions,
-    canEditProperties,
     loadMoreIssues,
     enableQuickIssueCreate,
     disableIssueCreation,
@@ -105,7 +90,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     issue: { getIssueById },
   } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
 
   const [intersectionElement, setIntersectionElement] = useState<HTMLSpanElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
@@ -237,17 +222,13 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
         ordered={canDragIssuesInCurrentGrouping && !canOverlayBeVisible}
         groupId={groupId}
         subGroupId={sub_group_id}
-        issues={"currentList" in issues ? issues : undefined}
+        issues={issues}
         drop={handleOnDrop}
       >
         <KanbanIssueBlocksList
           sub_group_id={sub_group_id}
           groupId={groupId}
           issueIds={issueIds || []}
-          displayProperties={displayProperties}
-          updateIssue={updateIssue}
-          quickActions={quickActions}
-          canEditProperties={canEditProperties}
           scrollableContainerRef={scrollableContainerRef}
           canDropOverIssue={!canOverlayBeVisible}
           canDragIssuesInCurrentGrouping={canDragIssuesInCurrentGrouping}

@@ -9,13 +9,14 @@ import type { ApiClient, Favorite } from "@nerve/api-client";
 // lib
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey } from "@/lib/reconciled";
+import type { FavoriteBranch, TargetKind } from "@/lib/favorites/favorite-tree";
+import { favoriteIn, favoriteTree } from "@/lib/favorites/favorite-tree";
 // services
 import { FavoritesService } from "@/services/favorites/favorites.service";
 // store
-import type { IFavoriteChanges, WorkspaceRef } from "./favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
+import type { IFavoriteChanges } from "./favorite-changes";
 import { FavoriteChanges } from "./favorite-changes";
-import type { FavoriteBranch, TargetKind } from "./favorite-tree";
-import { favoriteIn, favoriteTree } from "./favorite-tree";
 
 /** What a target shows as nerve confirmed it changed: its name, and a project's or a view's icon. */
 type TargetShown = Pick<Favorite, "name"> | Pick<Favorite, "name" | "logo_props">;

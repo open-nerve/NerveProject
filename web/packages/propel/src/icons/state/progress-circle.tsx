@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 interface ProgressCircleProps {
   center: number;
   radius: number;

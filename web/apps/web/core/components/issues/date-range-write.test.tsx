@@ -12,7 +12,7 @@ import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { SubIssuesListItemProperties } from "./issue-detail-widgets/sub-issues/issues-list/properties";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "range" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

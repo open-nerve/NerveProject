@@ -12,7 +12,7 @@ import type { IIssueDisplayFilterOptions, TIssueGroupByOptions } from "@nerve/ty
 // hooks
 import { useRouteListWords } from "@/hooks/use-route-list-words";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   displayFilters: IIssueDisplayFilterOptions | undefined;

@@ -15,6 +15,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { PlanningDomain } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
+import type { SessionFetchName } from "@/lib/use-session-swr";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -22,7 +23,6 @@ import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { usePlanningNames } from "./use-planning-names";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "names" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "names" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
@@ -55,7 +55,7 @@ type Domain = {
   /** The path of the project's list, archived (archived=true) or not. */
   path: () => string;
   /** The keys the project's wrapper reads its list by, and its archive's page its archive (use-project-fetch.ts). */
-  keys: readonly [list: string, archive: string];
+  keys: readonly [list: SessionFetchName, archive: SessionFetchName];
   /** The store's fetches of the project's list and of its archive. */
   fetches: readonly [list: (projectId: string) => Promise<unknown>, archive: (projectId: string) => Promise<unknown>];
   /** The value's name as the store has it. */

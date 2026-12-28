@@ -1,4 +1,5 @@
 import type { Issue } from "@nerve/api-client";
+import type { TProfileViews } from "@nerve/types";
 
 import type { CustomMenu } from "@nerve/ui";
 
@@ -21,6 +22,13 @@ export interface IQuickActionProps {
   readOnly?: boolean;
   placements?: TQuickActionPlacement;
 }
+
+/** What a layout of a list page takes of the page: LIST_PAGE_PARTS' row, and the view of a person's page. */
+export type ListLayoutProps = {
+  QuickActions: React.ComponentType<IQuickActionProps>;
+  readOnly?: boolean;
+  viewId?: TProfileViews;
+};
 
 export type TRenderQuickActions = ({
   issue,

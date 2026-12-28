@@ -8,7 +8,6 @@ import React, { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useParams, useLocation, Link } from "react-router";
 import type { ProjectTab } from "@nerve/api-client";
-import { EUserPermissionsLevel, EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TabNavigationList, TabNavigationItem } from "@nerve/propel/tab-navigation";
 // hooks
@@ -26,13 +25,12 @@ import { useProjectActions } from "./use-project-actions";
 import { useResponsiveTabLayout } from "./use-responsive-tab-layout";
 import { useTabPreferences } from "./use-tab-preferences";
 import { useNavigationItems } from "./use-navigation-items";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 // Local type definition for navigation items with app-specific fields
 export type TNavigationItem = {
   href: string;
   icon: React.ElementType;
-  access: EUserPermissions[];
-  shouldRender: boolean;
   i18n_key: string;
   key: ProjectTab;
 };
@@ -51,7 +49,7 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
 
   // Store hooks
   const { getProjectById } = useProject();
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const {
     issue: { getIssueIdByIdentifier, getIssueById },
   } = useIssueDetail();
@@ -101,12 +99,7 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
   if (!project) return null;
 
   // Permission checks
-  const isAuthorized = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    project?.id
-  );
+  const isAuthorized = isMemberOrAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id));
 
   return (
     <>

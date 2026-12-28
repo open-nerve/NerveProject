@@ -6,7 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { TPowerKContext } from "@/lib/power-k/types";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { its, type Caller } from "@/store/user/fake-permissions";
@@ -77,17 +77,7 @@ function ListPageRead({ projectId }: { projectId: string }) {
 async function opened(caller: Caller, fields: Partial<Project> = {}, beside = false) {
   held.tab = await viewsTab(caller, fields);
   const { acme, web } = held.tab;
-  const context: TPowerKContext = {
-    params: { workspaceSlug: acme.slug, projectId: web.id },
-    activeCommand: null,
-    activeContext: null,
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  const context = contextOf({ params: { workspaceSlug: acme.slug, projectId: web.id } });
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => new Map() }}>
@@ -146,7 +136,7 @@ it("says the project has no views when nerve lists none", async () => {
 });
 
 // While the gate is closed the page reads nothing and says why at once, waiting for nothing: the views turned off, in
-// the words the views list says it in (ViewsDisabled); no role in the project, as nerve answers its reads.
+// the words the views list says it in (FeatureOff); no role in the project, as nerve answers its reads.
 it.each([
   ["its views are turned off", its.member, { issue_views_view: false }, "disabled_project.empty_state.view.title"],
   ["the caller is not its member", its.outsider, {}, "errors.project_not_found"],

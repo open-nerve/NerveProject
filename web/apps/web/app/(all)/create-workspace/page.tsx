@@ -20,7 +20,7 @@ import { useUser } from "@/hooks/store/user";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useOpenWorkspace } from "@/hooks/use-open-workspace";
 // wrappers
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 const CreateWorkspacePage = observer(function CreateWorkspacePage() {
   const { t } = useTranslation();

@@ -8,7 +8,7 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { tokenManager } from "@/lib/auth/api-client";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { RouterStore } from "@/store/router.store";
 import { InstanceStore } from "@/store/instance.store";
@@ -20,7 +20,8 @@ import { ModuleActionsHost } from "@/components/modules/actions-host";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import ModulePage from "./modules/(detail)/[moduleId]/page";
-import { ModuleIssuesHeader } from "./modules/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { MODULE_PAGE } from "./modules/(detail)/chrome";
 
 // the route's params, a module's page's naming its module
 const route = vi.hoisted(() => ({ params: { workspaceSlug: "ws", projectId: "p-proj" } as Record<string, string> }));
@@ -83,7 +84,7 @@ it("module details and its own loader, then the module's work items under the pa
         <StoreContext.Provider value={store}>
           <SWRConfig value={{ provider: () => new Map() }}>
             <ModuleActionsHost workspaceSlug="ws" projectId="p-proj">
-              <ModuleIssuesHeader {...params} />
+              <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="p-proj" entityId="m" />
               <ModulePage {...({ params } as ComponentProps<typeof ModulePage>)} />
             </ModuleActionsHost>
           </SWRConfig>

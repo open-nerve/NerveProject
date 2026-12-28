@@ -1,7 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useMemo } from "react";
 import scrollIntoView from "smooth-scroll-into-view-if-needed";
-import { HIGHLIGHT_CLASS } from "@/components/issues/issue-layouts/utils";
+
+/** The class of what was just dropped, or opened, until the pointer is pressed elsewhere. */
+export const HIGHLIGHT_CLASS = "highlight";
 
 /** A host owns the delayed feedback and every animation frame, including smooth scrolling after confirmation. */
 export function useDropHighlight(scope: string) {

@@ -13,11 +13,10 @@ import { useTranslation } from "@nerve/i18n";
 // types
 import type { GroupJoinRefusal, TIssueGroupByOptions } from "@nerve/types";
 // components
-import { isDialogStore, useCreateDialogRequest } from "@/components/issues/issue-layouts/command-host";
+import { useCreateDialogRequest } from "@/components/issues/issue-layouts/command-host";
 import { GroupAddExisting } from "@/components/issues/issue-layouts/group-add-existing";
 import { useGroupName } from "@/components/issues/issue-layouts/group-columns";
 // hooks
-import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 
 interface IHeaderGroupByCard {
   groupID: string;
@@ -49,7 +48,6 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
     isExpanded,
     handleCollapsedGroups,
   } = props;
-  const storeType = useIssueStoreType();
   const requestCreate = useCreateDialogRequest();
   const { t } = useTranslation();
   const { label, caption } = useGroupName(title, archived);
@@ -92,9 +90,8 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
             onClick={() => {
               // the layout's command host holds the dialog: the group goes with its last work item, whoever takes
               // that off the list (P7a spec 2.7, R16)
-              if (!requestCreate || !isDialogStore(storeType))
-                throw new Error("A group's new work item requires an IssueListCommandHost");
-              requestCreate(issuePayload, storeType);
+              if (!requestCreate) throw new Error("A group's new work item requires an IssueListCommandHost");
+              requestCreate(issuePayload);
             }}
           >
             <AddOutline width={14} />

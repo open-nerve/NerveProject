@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useCurrentUserFetch } from "./use-current-user-fetch";
 import { useWorkspacesFetch } from "./use-workspaces-fetch";
 import { useProjectRead } from "./use-project-read";

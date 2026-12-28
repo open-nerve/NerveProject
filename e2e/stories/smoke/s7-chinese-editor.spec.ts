@@ -336,6 +336,8 @@ test("S7 (page): the language changed under an open editor changes what it says,
   await comment.click();
   await page.keyboard.type("AC");
   await page.keyboard.press("ArrowLeft");
+  // The browser tells the editor that the caret has moved a moment later: only then may the focus leave.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const field = await comment.elementHandle();
 
   await openCommands(page);

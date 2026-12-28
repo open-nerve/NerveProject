@@ -4,18 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { observable, action, computed, makeObservable, runInAction } from "mobx";
+import { observable, action, makeObservable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { TCreateModalStoreTypes } from "@nerve/constants";
-import type { TProfileSettingsTabs } from "@nerve/types";
+import type { TListPageType, TProfileSettingsTabs } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-// lib
-import { rootStore } from "@/lib/store-context";
 
 export interface ICommandPaletteStore {
-  // computed
-  isAnyModalOpen: boolean;
   // observables
   isCreateProjectModalOpen: boolean;
   isCreateCycleModalOpen: boolean;
@@ -23,7 +18,7 @@ export interface ICommandPaletteStore {
   isCreateViewModalOpen: boolean;
   isCreateIssueModalOpen: boolean;
   isDeleteIssueModalOpen: boolean;
-  createIssueStoreType: TCreateModalStoreTypes;
+  createIssueStoreType: TListPageType;
   createWorkItemAllowedProjectIds: string[] | undefined;
   profileSettingsModal: {
     activeTab: TProfileSettingsTabs;
@@ -35,7 +30,7 @@ export interface ICommandPaletteStore {
   toggleCreateProjectModal: (value?: boolean) => void;
   toggleCreateCycleModal: (value?: boolean) => void;
   toggleCreateViewModal: (value?: boolean) => void;
-  toggleCreateIssueModal: (value?: boolean, storeType?: TCreateModalStoreTypes, allowedProjectIds?: string[]) => void;
+  toggleCreateIssueModal: (value?: boolean, storeType?: TListPageType, allowedProjectIds?: string[]) => void;
   toggleCreateModuleModal: (value?: boolean) => void;
   toggleDeleteIssueModal: (value?: boolean) => void;
   toggleProjectListOpen: (projectId: string, value?: boolean) => void;
@@ -50,7 +45,7 @@ export class CommandPaletteStore implements ICommandPaletteStore {
   isCreateViewModalOpen: boolean = false;
   isCreateIssueModalOpen: boolean = false;
   isDeleteIssueModalOpen: boolean = false;
-  createIssueStoreType: TCreateModalStoreTypes = EIssuesStoreType.PROJECT;
+  createIssueStoreType: TListPageType = EIssuesStoreType.PROJECT;
   createWorkItemAllowedProjectIds: ICommandPaletteStore["createWorkItemAllowedProjectIds"] = undefined;
   profileSettingsModal: ICommandPaletteStore["profileSettingsModal"] = {
     activeTab: "general",
@@ -80,21 +75,9 @@ export class CommandPaletteStore implements ICommandPaletteStore {
       toggleDeleteIssueModal: action,
       toggleProjectListOpen: action,
       toggleProfileSettingsModal: action,
-      isAnyModalOpen: computed,
     });
   }
 
-  get isAnyModalOpen(): boolean {
-    return Boolean(
-      this.isCreateIssueModalOpen ||
-      this.isCreateCycleModalOpen ||
-      this.isCreateProjectModalOpen ||
-      this.isCreateModuleModalOpen ||
-      this.isCreateViewModalOpen ||
-      rootStore.powerK.isShortcutsListModalOpen ||
-      this.isDeleteIssueModalOpen
-    );
-  }
   // computedFn
   getIsProjectListOpen = computedFn((projectId: string) => this.projectListOpenMap[projectId] ?? false);
 
@@ -153,7 +136,7 @@ export class CommandPaletteStore implements ICommandPaletteStore {
    * @param storeType
    * @returns
    */
-  toggleCreateIssueModal = (value?: boolean, storeType?: TCreateModalStoreTypes, allowedProjectIds?: string[]) => {
+  toggleCreateIssueModal = (value?: boolean, storeType?: TListPageType, allowedProjectIds?: string[]) => {
     if (value !== undefined) {
       this.isCreateIssueModalOpen = value;
       this.createIssueStoreType = storeType || EIssuesStoreType.PROJECT;

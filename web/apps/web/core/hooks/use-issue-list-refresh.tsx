@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
-import type { PagePart } from "@/lib/paged-groups";
+import type { PagePart } from "@/lib/issue-list/paged-groups.refs";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 
 /** The stale parts of a layout's list, read again (useStaleParts); a toast says why nerve refused one. */

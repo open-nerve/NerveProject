@@ -16,7 +16,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { loadModule, moduleProgressOf, moduleRequests } from "@/store/planning/fake-modules";
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
@@ -34,7 +34,7 @@ const fixture = vi.hoisted(() => ({
   storeType: undefined as EIssuesStoreType.MODULE | EIssuesStoreType.CYCLE | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),
@@ -199,7 +199,7 @@ it("lists, creates and keeps preferences for the route's module, never the route
   progressReads(M2)[0]!.answer(json(200, moduleProgressOf()));
   // The change is followed as the project page's: the store's list being the module left's, not the page's, the route
   // module's list is read again with the pages it has.
-  const kept = fixture.actions!.updateFilters("A", EIssueFilterType.KANBAN_FILTERS, {
+  const kept = fixture.actions!.updateFilters(EIssueFilterType.KANBAN_FILTERS, {
     group_by: ["done"],
     sub_group_by: [],
   });

@@ -188,7 +188,7 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
   const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Filter parent" });
   await createIssue(api, seed.member.token, seed.project.id, { name: "Filter child", parent_id: parent.id });
   const { watch } = await openIssueList(page, seed);
-  await page.locator(`#issue-${parent.id}`).click();
+  await page.locator(`[data-issue-id="${parent.id}"]`).click();
   const peek = page.locator("#full-screen-portal");
   await expect(peek.getByText("Filter child", { exact: true })).toBeVisible();
   const toolbar = peek.getByRole("button", { name: "Display", exact: true }).locator("../..");

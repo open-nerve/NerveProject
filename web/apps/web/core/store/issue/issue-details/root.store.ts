@@ -4,36 +4,22 @@
  * See the LICENSE file for details.
  */
 
-import type {
-  IssueLinkCreate,
-  IssueLinkUpdate,
-  IssueComment,
-  IssueCommentCreate,
-  IssueCommentUpdate,
-} from "@nerve/api-client";
 import { action, makeObservable, observable } from "mobx";
 // types
-import type { TIssueRelationTypes, TWorkItemWidgets, IssueChange } from "@nerve/types";
+import type { TWorkItemWidgets } from "@nerve/types";
 // local imports
 import { DescriptionVersionsStore } from "./description-versions.store";
 import { IssueActivityStore } from "./activity.store";
-import type { IIssueActivityStore, IIssueActivityStoreActions } from "./activity.store";
 import type { IIssueRootStore } from "../root.store";
 import { IssueCommentStore } from "./comment.store";
-import type { IIssueCommentStore, IIssueCommentStoreActions } from "./comment.store";
 import { IssueCommentReactionStore } from "./comment_reaction.store";
-import type { IIssueCommentReactionStore, IIssueCommentReactionStoreActions } from "./comment_reaction.store";
 import { IssueStore } from "./issue.store";
-import type { IIssueStore, IIssueStoreActions } from "./issue.store";
+import type { IIssueStore } from "./issue.store";
 import { IssueLinkStore } from "./link.store";
-import type { IIssueLinkStore, IIssueLinkStoreActions } from "./link.store";
 import { IssueReactionStore } from "./reaction.store";
-import type { IIssueReactionStore, IIssueReactionStoreActions } from "./reaction.store";
 import { IssueRelationStore } from "./relation.store";
-import type { IIssueRelationStore, IIssueRelationStoreActions } from "./relation.store";
 import { IssueSubscriptionStore } from "./subscription.store";
 import { IssueSubIssuesStore } from "./sub_issues.store";
-import type { IIssueSubIssuesStore, IIssueSubIssuesStoreActions } from "./sub_issues.store";
 
 export type TPeekIssue = {
   workspaceSlug: string;
@@ -43,16 +29,7 @@ export type TPeekIssue = {
   isArchived?: boolean;
 };
 
-export interface IIssueDetail
-  extends
-    IIssueStoreActions,
-    IIssueReactionStoreActions,
-    IIssueLinkStoreActions,
-    IIssueSubIssuesStoreActions,
-    IIssueRelationStoreActions,
-    IIssueActivityStoreActions,
-    IIssueCommentStoreActions,
-    IIssueCommentReactionStoreActions {
+export interface IIssueDetail {
   refreshAfterChange: (ws: string, project: string, id: string) => Promise<void>;
   // observables
   peekIssue: TPeekIssue | undefined;
@@ -67,15 +44,15 @@ export interface IIssueDetail
   // store
   rootIssueStore: IIssueRootStore;
   issue: IIssueStore;
-  reaction: IIssueReactionStore;
+  reaction: IssueReactionStore;
   subscription: IssueSubscriptionStore;
-  activity: IIssueActivityStore;
+  activity: IssueActivityStore;
   versions: DescriptionVersionsStore;
-  comment: IIssueCommentStore;
-  commentReaction: IIssueCommentReactionStore;
-  subIssues: IIssueSubIssuesStore;
-  link: IIssueLinkStore;
-  relation: IIssueRelationStore;
+  comment: IssueCommentStore;
+  commentReaction: IssueCommentReactionStore;
+  subIssues: IssueSubIssuesStore;
+  link: IssueLinkStore;
+  relation: IssueRelationStore;
 }
 
 export class IssueDetail implements IIssueDetail {
@@ -85,15 +62,15 @@ export class IssueDetail implements IIssueDetail {
   // store
   rootIssueStore: IIssueRootStore;
   issue: IIssueStore;
-  reaction: IIssueReactionStore;
+  reaction: IssueReactionStore;
   subscription: IssueSubscriptionStore;
-  subIssues: IIssueSubIssuesStore;
-  link: IIssueLinkStore;
-  relation: IIssueRelationStore;
-  activity: IIssueActivityStore;
+  subIssues: IssueSubIssuesStore;
+  link: IssueLinkStore;
+  relation: IssueRelationStore;
+  activity: IssueActivityStore;
   versions: DescriptionVersionsStore;
-  comment: IIssueCommentStore;
-  commentReaction: IIssueCommentReactionStore;
+  comment: IssueCommentStore;
+  commentReaction: IssueCommentReactionStore;
 
   constructor(rootStore: IIssueRootStore) {
     makeObservable(this, {
@@ -136,124 +113,11 @@ export class IssueDetail implements IIssueDetail {
     else this.openWidgets = [state, ...this.openWidgets];
   };
 
-  // issue
-  fetchIssue = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.issue.fetchIssue(workspaceSlug, projectId, issueId);
-  fetchIssueWithIdentifier = async (workspaceSlug: string, identifier: string) =>
-    this.issue.fetchIssueWithIdentifier(workspaceSlug, identifier);
-  updateIssue = async (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) =>
-    this.issue.updateIssue(workspaceSlug, projectId, issueId, change);
-  removeIssue = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.issue.removeIssue(workspaceSlug, projectId, issueId);
-  archiveIssue = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.issue.archiveIssue(workspaceSlug, projectId, issueId);
+  /** Reads again what a change of the work item adds to: its history and its comments. */
   refreshAfterChange = async (ws: string, project: string, id: string): Promise<void> => {
     await Promise.all([
       this.activity.refreshAfterChange(ws, project, id),
       this.comment.refreshAfterChange(ws, project, id),
     ]);
   };
-  // reactions
-  fetchReactions = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.reaction.fetchReactions(workspaceSlug, projectId, issueId);
-  createReaction = async (workspaceSlug: string, projectId: string, issueId: string, reaction: string) =>
-    this.reaction.createReaction(workspaceSlug, projectId, issueId, reaction);
-  removeReaction = async (workspaceSlug: string, projectId: string, issueId: string, reaction: string) =>
-    this.reaction.removeReaction(workspaceSlug, projectId, issueId, reaction);
-
-  // link
-  fetchLinks = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.link.fetchLinks(workspaceSlug, projectId, issueId);
-  createLink = async (workspaceSlug: string, projectId: string, issueId: string, data: IssueLinkCreate) =>
-    this.link.createLink(workspaceSlug, projectId, issueId, data);
-  updateLink = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    linkId: string,
-    data: IssueLinkUpdate
-  ) => this.link.updateLink(workspaceSlug, projectId, issueId, linkId, data);
-  removeLink = async (workspaceSlug: string, projectId: string, issueId: string, linkId: string) =>
-    this.link.removeLink(workspaceSlug, projectId, issueId, linkId);
-
-  // sub issues
-  fetchSubIssues = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.subIssues.fetchSubIssues(workspaceSlug, projectId, issueId);
-  createSubIssues = async (workspaceSlug: string, projectId: string, parentIssueId: string, data: string[]) =>
-    this.subIssues.createSubIssues(workspaceSlug, projectId, parentIssueId, data);
-  updateSubIssue = async (
-    workspaceSlug: string,
-    projectId: string,
-    parentIssueId: string,
-    issueId: string,
-    change: IssueChange
-  ) => this.subIssues.updateSubIssue(workspaceSlug, projectId, parentIssueId, issueId, change);
-  removeSubIssue = async (workspaceSlug: string, projectId: string, parentIssueId: string, issueId: string) =>
-    this.subIssues.removeSubIssue(workspaceSlug, projectId, parentIssueId, issueId);
-  deleteSubIssue = async (workspaceSlug: string, projectId: string, parentIssueId: string, issueId: string) =>
-    this.subIssues.deleteSubIssue(workspaceSlug, projectId, parentIssueId, issueId);
-
-  // relations
-  fetchRelations = async (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.relation.fetchRelations(workspaceSlug, projectId, issueId);
-  createRelation = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    relationType: TIssueRelationTypes,
-    issues: string[]
-  ) => this.relation.createRelation(workspaceSlug, projectId, issueId, relationType, issues);
-  removeRelation = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    relationType: TIssueRelationTypes,
-    relatedIssue: string
-  ) => this.relation.removeRelation(workspaceSlug, projectId, issueId, relationType, relatedIssue);
-
-  // activity
-  fetchActivities = async (workspaceSlug: string, projectId: string, issueId: string, incremental = false) =>
-    this.activity.fetchActivities(workspaceSlug, projectId, issueId, incremental);
-
-  // comment
-  fetchComments = async (workspaceSlug: string, projectId: string, issueId: string, incremental = false) =>
-    this.comment.fetchComments(workspaceSlug, projectId, issueId, incremental);
-  createComment = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    data: IssueCommentCreate,
-    onConfirmed?: (answer: IssueComment) => void
-  ) => this.comment.createComment(workspaceSlug, projectId, issueId, data, onConfirmed);
-  updateComment = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    commentId: string,
-    data: IssueCommentUpdate,
-    onConfirmed?: (answer: IssueComment) => void
-  ) => this.comment.updateComment(workspaceSlug, projectId, issueId, commentId, data, onConfirmed);
-  removeComment = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    commentId: string,
-    onConfirmed?: () => void
-  ) => this.comment.removeComment(workspaceSlug, projectId, issueId, commentId, onConfirmed);
-
-  // comment reactions are owned by their comments, never a second fetched collection.
-  createCommentReaction = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    commentId: string,
-    reaction: string
-  ) => this.commentReaction.createCommentReaction(workspaceSlug, projectId, issueId, commentId, reaction);
-  removeCommentReaction = async (
-    workspaceSlug: string,
-    projectId: string,
-    issueId: string,
-    commentId: string,
-    reaction: string
-  ) => this.commentReaction.removeCommentReaction(workspaceSlug, projectId, issueId, commentId, reaction);
 }

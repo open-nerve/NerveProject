@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { press } from "@/components/workspace-notifications/sidebar/fake-header-menus";
-import { listQuery } from "@/store/issue/intake/filters";
+import { listQuery } from "@/lib/intake/filters";
 import { changeFilters, filterState, renderFilterPart } from "./fake-filter-state";
 import { IntakeOrderBy } from "./order-by";
 

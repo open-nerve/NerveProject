@@ -402,7 +402,7 @@ test("I18 (page): Back and reopening the same query retire the previous project 
     await updateIssue(api, seed.member.token, old.id, { name: "Removed title" });
     const current = await createIssue(api, seed.member.token, seed.project.id, { name: "Current needle" });
     await moveWithinApp(page, `/${seed.slug}/projects/${beta.id}/issues`);
-    await expect(page.locator(`#issue-${betaIssue.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${betaIssue.id}"]`)).toBeVisible();
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);

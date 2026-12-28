@@ -163,7 +163,7 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await page.locator(`#issue-${fix.id}`).click();
+  await page.locator(`[data-issue-id="${fix.id}"]`).click();
   const peek = page.locator("#full-screen-portal");
   await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
   const read = `/api/v0/issues/${fix.id}`;

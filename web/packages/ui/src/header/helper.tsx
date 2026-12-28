@@ -25,8 +25,7 @@ const minHeights: IHeaderProperties = {
   [EHeaderVariant.SECONDARY]: "min-h-[52px]",
   [EHeaderVariant.TERNARY]: "",
 };
-export const getHeaderStyle = (variant: THeaderVariant, setMinHeight: boolean, showOnMobile: boolean) => {
-  const height = setMinHeight ? minHeights[variant] : "";
+export const getHeaderStyle = (variant: THeaderVariant, showOnMobile: boolean) => {
   const display = variant === EHeaderVariant.SECONDARY ? (showOnMobile ? "flex" : "hidden md:flex") : "";
-  return " @container " + headerStyle[variant] + " " + height + " " + display;
+  return " @container " + headerStyle[variant] + " " + minHeights[variant] + " " + display;
 };

@@ -20,7 +20,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parent" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -112,6 +112,17 @@ it("a candidate can still be chosen once another work item is deleted", async ()
   await act(async () => deletedIssue(tab, "other"));
   await choose();
   expect(change).toHaveBeenCalledExactlyOnceWith(issueOf("Candidate"));
+});
+it("clearing the search chooses nothing, and leaves the search as pressable as it was", async () => {
+  await opened();
+  await answer();
+  const changed = vi.fn();
+  const watch = new MutationObserver(changed);
+  watch.observe(document.querySelector('[role="combobox"]')!, { attributeFilter: ["disabled"] });
+  await searchSelection("Next");
+  await searchSelection("");
+  watch.disconnect();
+  expect([changed.mock.calls, change.mock.calls]).toEqual([[], []]);
 });
 it("waits for a Promise consumer, excludes duplicate selection and pending Escape, and retains a refusal", async () => {
   await opened();

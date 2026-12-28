@@ -1,5 +1,5 @@
 {
-  "description": "Whom each action is allowed to, as nerve decides it from the caller's roles alone (20 admin, 15 member, 5 guest): the web's access-rules.test.ts says which of its own checks are held to it. Written by make gen-go from the rule table, never by hand. workspace: the roles in the workspace. project: the pairs [role in the workspace, role in the project] of its members, nobody else being allowed; project_creator: the same for who created the target, where that counts. project_visible: allowed to whoever sees the project.",
+  "description": "Whom each action is allowed to, as nerve decides it from the caller's roles alone (20 admin, 15 member, 5 guest): the web's access-rules.test.ts holds to it the web's own table of the actions its pages ask of, and says which actions it holds nothing to. Written by make gen-go from the rule table, never by hand. workspace: the roles in the workspace. project: the pairs [role in the workspace, role in the project] of its members, nobody else being allowed; project_creator: the same for who created the target, where that counts. project_visible: allowed to whoever sees the project.",
   "workspace": {
     "favorite.read": [20, 15],
     "favorite.write": [20, 15],

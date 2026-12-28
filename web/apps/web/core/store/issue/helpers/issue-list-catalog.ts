@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { computed, makeObservable } from "mobx";
 import type { Issue, Label, MemberUser, State } from "@nerve/api-client";
-import type { IssueCatalog } from "@/lib/issue-order";
+import type { IssueCatalog } from "@/lib/issue-list/issue-order";
 import { nextPlanningList, type PlanningList } from "@/lib/planning-directory";
 import type { IPlanningStore } from "@/store/planning";
 import type { IIssueRootStore } from "../root.store";

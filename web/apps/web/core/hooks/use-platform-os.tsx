@@ -4,35 +4,9 @@
  * See the LICENSE file for details.
  */
 
-type PlatformOS = {
-  isMobile: boolean;
-  platform: string;
-};
-
-const detectPlatformOS = (): PlatformOS => {
-  if (typeof window === "undefined") {
-    return { isMobile: false, platform: "" };
-  }
-
-  const userAgent = window.navigator.userAgent;
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(userAgent);
-  let platform = "";
-
-  if (!isMobile) {
-    if (userAgent.indexOf("Win") !== -1) {
-      platform = "Windows";
-    } else if (userAgent.indexOf("Mac") !== -1) {
-      platform = "MacOS";
-    } else if (userAgent.indexOf("Linux") !== -1) {
-      platform = "Linux";
-    } else {
-      platform = "Unknown";
-    }
-  }
-  return { isMobile, platform };
-};
-
-// device/OS can't change mid-session, so detect once at module load and return a stable reference
-const PLATFORM_OS: PlatformOS = Object.freeze(detectPlatformOS());
+// the device can't change mid-session, so detect it once at module load and return a stable reference
+const PLATFORM_OS = Object.freeze({
+  isMobile: typeof window !== "undefined" && /iPhone|iPad|iPod|Android/i.test(window.navigator.userAgent),
+});
 
 export const usePlatformOS = () => PLATFORM_OS;

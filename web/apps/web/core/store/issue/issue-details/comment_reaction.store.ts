@@ -1,11 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IIssueDetail } from "./root.store";
 
-export type IIssueCommentReactionStore = IssueCommentReactionStore;
-export type IIssueCommentReactionStoreActions = Pick<
-  IssueCommentReactionStore,
-  "createCommentReaction" | "removeCommentReaction"
->;
 /** Presentation selectors only: the comment owns all reaction DTOs and confirmations. */
 export class IssueCommentReactionStore {
   constructor(private readonly detail: IIssueDetail) {}
@@ -21,8 +16,8 @@ export class IssueCommentReactionStore {
     this.rows(id, commentId)?.find((row) => row.id === reactionId);
   commentReactionsByUser = (id: string, commentId: string, userId: string) =>
     (this.rows(id, commentId) ?? []).filter((row) => row.actor_id === userId);
-  createCommentReaction = (ws: string, project: string, id: string, commentId: string, reaction: string) =>
+  createCommentReaction = async (ws: string, project: string, id: string, commentId: string, reaction: string) =>
     this.detail.comment.createReaction(ws, project, id, commentId, reaction);
-  removeCommentReaction = (ws: string, project: string, id: string, commentId: string, reaction: string) =>
+  removeCommentReaction = async (ws: string, project: string, id: string, commentId: string, reaction: string) =>
     this.detail.comment.removeReaction(ws, project, id, commentId, reaction);
 }

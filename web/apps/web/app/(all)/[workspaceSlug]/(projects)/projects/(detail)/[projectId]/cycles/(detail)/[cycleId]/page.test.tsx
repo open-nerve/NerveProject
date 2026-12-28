@@ -306,7 +306,7 @@ async function chooseInHeader(title: string) {
 
 it("mounts the page of another cycle afresh, its host with it: the dialog of the cycle before ends", async () => {
   const { alpha, beta, web } = await opened(its.admin, "Alpha");
-  await chooseInHeader("edit");
+  await chooseInHeader("common.actions.edit");
   expect(held.edit).toMatchObject({ isOpen: true, cycleId: alpha.id });
   await act(async () => held.switcher?.onChange?.(beta.id));
   await settle();
