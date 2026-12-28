@@ -268,7 +268,7 @@ func newPlanningRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) mod
 }
 
 // seedCycles writes two cycles of project by by, directly: a dated one with
-// its owner, current around the database's day, so that no run of the freeze
+// its owner, current around today, so that no run of the freeze
 // job ends it under a test that compares its row (M6 P4 spec 2.5), and an
 // archived one without dates, so a deletion of the project
 // reaches archived cycles too; and by's display settings of the dated one's
@@ -276,13 +276,9 @@ func newPlanningRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) mod
 // fixtures (M6 P1 spec 2.4, P3b spec 2.5).
 func seedCycles(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 	t.Helper()
-	sprint := uuid.NewV7()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO cycles (id, workspace_id, project_id, name, start_date, end_date, owned_by_id, archived_at, created_by_id, updated_by_id)
-		SELECT $1::uuid, workspace_id, id, 'Sprint', current_date - 7, current_date + 6, $2::uuid, NULL::timestamptz, $2::uuid, $2::uuid FROM projects WHERE id = $3
-		UNION ALL SELECT $4::uuid, workspace_id, id, 'Done', NULL::date, NULL::date, NULL::uuid, now(), $2::uuid, $2::uuid FROM projects WHERE id = $3`,
-		sprint, by, project, uuid.NewV7()); err != nil || tag.RowsAffected() != 2 {
-		t.Fatalf("seeding the cycles of %s: %d rows, %v; want 2", project, tag.RowsAffected(), err)
-	}
+	sprint, workspace, bys, now := uuid.NewV7(), projectsWorkspace(t, pool, project), columns{"created_by_id": by, "updated_by_id": by}, time.Now()
+	insertCycle(t, pool, sprint, workspace, project, "Sprint", bys, columns{"owned_by_id": by, "start_date": now.AddDate(0, 0, -7), "end_date": now.AddDate(0, 0, 6)})
+	insertCycle(t, pool, uuid.NewV7(), workspace, project, "Done", bys, columns{"archived_at": now})
 	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO cycle_user_properties (id, workspace_id, project_id, cycle_id, user_id, filters, created_by_id, updated_by_id)
 		SELECT $1::uuid, workspace_id, project_id, id, $2::uuid, '{"priority":["urgent"]}', $2::uuid, $2::uuid FROM cycles WHERE id = $3`,
 		uuid.NewV7(), by, sprint); err != nil || tag.RowsAffected() != 1 {
@@ -298,13 +294,12 @@ func seedCycles(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 func seedModules(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 	t.Helper()
 	module := uuid.NewV7()
+	insertModule(t, pool, module, projectsWorkspace(t, pool, project), project, "Platform", columns{"start_date": "2026-11-02", "target_date": "2026-11-30",
+		"status": "in-progress", "lead_id": by, "created_by_id": by, "updated_by_id": by})
 	for _, stmt := range []struct {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO modules (id, workspace_id, project_id, name, start_date, target_date, status, lead_id, created_by_id, updated_by_id)
-			SELECT $1::uuid, workspace_id, id, 'Platform', DATE '2026-11-02', DATE '2026-11-30', 'in-progress', $2::uuid, $2::uuid, $2::uuid FROM projects WHERE id = $3`,
-			[]any{module, by, project}},
 		{`INSERT INTO module_members (id, workspace_id, project_id, module_id, member_id, created_by_id, updated_by_id)
 			SELECT $1::uuid, workspace_id, project_id, id, $2::uuid, $2::uuid, $2::uuid FROM modules WHERE id = $3`, []any{uuid.NewV7(), by, module}},
 		{`INSERT INTO module_links (id, workspace_id, project_id, module_id, title, url, created_by_id, updated_by_id)

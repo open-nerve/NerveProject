@@ -98,12 +98,9 @@ func twoProjectsWith(t *testing.T, configure func(*config.Config)) (contract *ap
 // writes exist.
 func seedLabels(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 	t.Helper()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO labels (id, workspace_id, project_id, parent_id, name, created_by_id, updated_by_id)
-		SELECT $1::uuid, workspace_id, id, NULL::uuid, 'Bug', $2::uuid, $2::uuid FROM projects WHERE id = $3
-		UNION ALL SELECT $4::uuid, workspace_id, id, $1::uuid, 'UI', $2::uuid, $2::uuid FROM projects WHERE id = $3`,
-		uuid.NewV7(), by, project, uuid.NewV7()); err != nil || tag.RowsAffected() != 2 {
-		t.Fatalf("seeding the labels of %s: %d rows, %v; want 2", project, tag.RowsAffected(), err)
-	}
+	bug, workspace, bys := uuid.NewV7(), projectsWorkspace(t, pool, project), columns{"created_by_id": by, "updated_by_id": by}
+	insertLabel(t, pool, bug, workspace, project, "Bug", bys)
+	insertLabel(t, pool, uuid.NewV7(), workspace, project, "UI", bys, columns{"parent_id": bug})
 }
 
 // seedIssues writes a work item of project in its default state, by by,
@@ -127,8 +124,6 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 			SELECT $1, p.workspace_id, p.id, s.id, 'Seeded', p.last_issue_sequence, $3, $3
 			FROM projects p JOIN states s ON s.project_id = p.id AND s."default" AND s.deleted_at IS NULL WHERE p.id = $2`,
 			[]any{issue, project, by}},
-		{`INSERT INTO issue_assignees (id, workspace_id, project_id, issue_id, assignee_id, created_by_id, updated_by_id)
-			SELECT $1, workspace_id, project_id, id, $3, $3, $3 FROM issues WHERE id = $2`, []any{uuid.NewV7(), issue, by}},
 		{`INSERT INTO issue_labels (id, workspace_id, project_id, issue_id, label_id, created_by_id, updated_by_id)
 			SELECT $1, i.workspace_id, i.project_id, i.id, l.id, $3, $3 FROM issues i JOIN labels l ON l.project_id = i.project_id AND l.name = 'Bug'
 			WHERE i.id = $2`, []any{uuid.NewV7(), issue, by}},
@@ -136,8 +131,6 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 		{`INSERT INTO issues (id, workspace_id, project_id, state_id, name, sequence_id, created_by_id, updated_by_id)
 			SELECT $1, workspace_id, project_id, state_id, 'Blocker', (SELECT last_issue_sequence FROM projects WHERE id = $2), $3, $3
 			FROM issues WHERE id = $4`, []any{blocker, project, by, issue}},
-		{`INSERT INTO issue_subscribers (id, workspace_id, project_id, issue_id, subscriber_id, created_by_id, updated_by_id)
-			SELECT $1, workspace_id, project_id, id, $3, $3, $3 FROM issues WHERE id = $2`, []any{uuid.NewV7(), issue, by}},
 		{`INSERT INTO issue_activities (id, workspace_id, project_id, issue_id, comment, actor_id, created_by_id, updated_by_id)
 			SELECT $1, workspace_id, project_id, id, 'created the work item', $3, $3, $3 FROM issues WHERE id = $2`, []any{uuid.NewV7(), issue, by}},
 	} {
@@ -145,6 +138,9 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 			t.Fatalf("seeding the work items of %s: %s: %d rows, %v; want 1", project, stmt.sql, tag.RowsAffected(), err)
 		}
 	}
+	p, bys := placeOf(t, pool, issue), columns{"created_by_id": by, "updated_by_id": by}
+	insertIssueAssignee(t, pool, p, by, bys)
+	insertIssueSubscriber(t, pool, p, by, bys)
 	relate(t, pool, issue, blocker, "blocked_by", by)
 	seedMemberships(t, pool, issue, by)
 	seedIntake(t, pool, issue, by)

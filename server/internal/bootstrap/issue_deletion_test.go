@@ -43,11 +43,7 @@ func underWorkItem(t testing.TB, pool *pgxpool.Pool, parent uuid.UUID, items ...
 // of the issue module's writes exist.
 func relate(t testing.TB, pool *pgxpool.Pool, from, to uuid.UUID, kind string, by uuid.UUID) {
 	t.Helper()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO issue_relations (id, workspace_id, project_id, issue_id, related_issue_id,
-		relation_type, created_by_id, updated_by_id) SELECT $1, workspace_id, project_id, id, $3, $4, $5, $5 FROM issues WHERE id = $2`,
-		uuid.NewV7(), from, to, kind, by); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("relating %s to %s: %d rows, %v; want 1", from, to, tag.RowsAffected(), err)
-	}
+	insertIssueRelation(t, pool, placeOf(t, pool, from), to, kind, columns{"created_by_id": by, "updated_by_id": by})
 }
 
 // deletedWorkItem is a work item that the caller of token, account, makes

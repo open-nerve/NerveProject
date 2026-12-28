@@ -58,12 +58,11 @@ func (k transferCells) prepare(t *testing.T, c caller, s seeded, url string) {
 	pool := openPool(t, url)
 	defer pool.Close()
 	ctx, key := pgtest.Soon(t), projectOf(c)
+	insertCycle(t, pool, matrixNext, projectsWorkspace(t, pool, s.project(key)), s.project(key), "Next")
 	for _, step := range []struct {
 		sql  string
 		args []any
 	}{
-		{"INSERT INTO cycles (id, workspace_id, project_id, name) SELECT $1, workspace_id, id, 'Next' FROM projects WHERE id = $2",
-			[]any{matrixNext, s.project(key)}},
 		{`INSERT INTO cycle_issues (id, workspace_id, project_id, cycle_id, issue_id)
 			SELECT gen_random_uuid(), workspace_id, project_id, $2, id FROM issues WHERE project_id = $1 AND deleted_at IS NULL`,
 			[]any{s.project(key), s.cycle(key, cycleOf(c))}},
