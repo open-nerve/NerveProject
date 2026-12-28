@@ -1,6 +1,7 @@
 package sharedtest
 
 import (
+	"encoding/json"
 	"net/netip"
 	"reflect"
 	"testing"
@@ -45,6 +46,36 @@ func ChangesCoverEveryField[T any](t *testing.T, changes func(before, after T) [
 	for name := range excluded {
 		t.Errorf("%s has no field %s to exclude", typ.Name(), name)
 	}
+}
+
+// EveryFieldCrosses fails t when a field of A is lost on the way to B and
+// back, or one of B on the way to A: out and in are an adapter's own words for
+// the same value, as the wire has it and as the domain does. Each is tried on
+// a value whose every field is other than its zero (differing), so that a
+// field added to a type and left out of a conversion, which compiles, fails.
+func EveryFieldCrosses[A, B any](t *testing.T, out func(A) B, in func(B) A) {
+	t.Helper()
+	crosses(t, out, in)
+	crosses(t, in, out)
+}
+
+func crosses[A, B any](t *testing.T, there func(A) B, back func(B) A) {
+	t.Helper()
+	var from A
+	reflect.ValueOf(&from).Elem().Set(differing(t, reflect.TypeFor[A]()))
+	if to := back(there(from)); !reflect.DeepEqual(from, to) {
+		t.Errorf("%s became %s on the way through %s", asJSON(t, from), asJSON(t, to), reflect.TypeFor[B]())
+	}
+}
+
+// asJSON is v for a message: the pointers in it by what they point to.
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	text, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
 }
 
 // differing is a value of typ other than its zero: a value pointed to, a
