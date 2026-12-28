@@ -149,7 +149,7 @@ it.each([404, 403, 500, "retired"] as const)(
     const archiveValue = structuredClone(toJS(archive.value));
     const otherValue = structuredClone(toJS(other.value));
     const at = tab.nerve.calls.length;
-    if (status === "retired") root.retire();
+    if (status === "retired") tab.app.dispose();
     verify.answer(status === "retired" ? json(200, after) : problem(status, "refused"));
     await vi.advanceTimersByTimeAsync(10);
     expect(root.issues.getIssueById("x")).toBeUndefined();

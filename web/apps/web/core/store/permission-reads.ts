@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, reaction } from "mobx";
-import type { RootStore } from "@/store/root.store";
 import { isGuest } from "@/lib/permissions";
+import type { RootStore } from "./root.store";
 
 type Fact = {
   workspaceID: string;
@@ -12,7 +12,10 @@ type Fact = {
 const key = (workspaceID: string, kind: Fact["kind"], projectID?: string) =>
   JSON.stringify([workspaceID, kind, projectID ?? null]);
 
-/** One root's visibility/permission generations, never an authorization grant or an entity cache. */
+/** What of the caller's permissions changed: in the workspace, in one project of it, or his own role in it alone. */
+export type PermissionChanged = (workspaceID: string, projectID?: string, memberOnly?: boolean) => void;
+
+/** One session's visibility/permission generations, never an authorization grant or an entity cache. */
 export class PermissionReads {
   private serial = 0;
   private readonly watermarks = observable.map<string, number>();
@@ -21,7 +24,7 @@ export class PermissionReads {
   private readonly disposeObservation: () => void;
   constructor(
     private readonly stores: RootStore,
-    private readonly changed: (workspaceID: string, projectID?: string, memberOnly?: boolean) => void
+    private readonly changed: PermissionChanged
   ) {
     this.disposeObservation = reaction(
       () => this.snapshot(),

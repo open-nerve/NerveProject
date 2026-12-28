@@ -75,3 +75,10 @@ it("StrictMode reacquisition does not revive a captured followup from its first 
   expect(snapshots[0]!()).toBe(false);
   expect(snapshots[1]!()).toBe(true);
 });
+
+it("the session's end invalidates outstanding followups, and none begins after it", async () => {
+  await draw(<Host id="one" />, state.tab!.app);
+  const old = capture.one!();
+  state.tab!.app.dispose();
+  expect([old(), capture.one!()()]).toEqual([false, false]);
+});

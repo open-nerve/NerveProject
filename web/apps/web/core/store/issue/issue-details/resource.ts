@@ -16,16 +16,14 @@ export type DetailScope = Readonly<{
 }>;
 /** Taken anew each time the read is sent. */
 export type DetailRead = { token: IssueReadToken; isCurrent: (projects?: readonly string[]) => boolean };
-export interface DetailRegistration {
-  affects(workspaceID: string, projectID?: string, memberOnly?: boolean): boolean;
-  invalidate(): void;
-  dispose(): void;
-}
+
+/** A resource as the issue root holds it, whatever its value. */
+export type HeldResource = Pick<DetailResource<unknown>, "scope" | "loading" | "affects" | "invalidate" | "dispose">;
 
 type Proven<V> = { value: V; token: IssueReadToken; projects: readonly string[]; lifetime: number };
 
-/** A resource owns its DTO only; permissions, invalidation and session lifetime belong to the issue root. */
-export class DetailResource<V> implements DetailRegistration {
+/** A resource owns its DTO only; permissions, invalidation and session lifetime come to it by the issue root. */
+export class DetailResource<V> {
   private readonly held = new Reconciled<Proven<V>>();
   private readonly unregister: () => void;
   private disposed = false;

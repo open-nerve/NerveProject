@@ -86,7 +86,7 @@ it.each([5, 15, 20] as const)("only workspace members/admins access personal dra
 it.each(["permission", "retire"])("old drafts remain hidden after %s", async (boundary) => {
   await loaded();
   const sent = await requestedIssue(tab.nerve, read, ["GET", path]);
-  if (boundary === "retire") tab.app.issue.retire();
+  if (boundary === "retire") tab.app.dispose();
   else {
     await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
     expect(store().getDrafts("ws")).toBeUndefined();

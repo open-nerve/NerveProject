@@ -70,7 +70,7 @@ export class ImageSource {
       : this.root.workspaceRoot.workspaces?.find((w) => w.id === source.workspaceID);
   }
   get allowed(): boolean {
-    if (!this.root.issue.active) return false;
+    if (!this.root.session.active) return false;
     const { source, workspace } = this;
     switch (source.kind) {
       case "self":
@@ -137,7 +137,7 @@ export class ImageSource {
   currentAt(serial: number): boolean {
     if (!this.allowed) return false;
     const source = this.source;
-    const permissions = this.root.issue.permissionReads;
+    const permissions = this.root.session.permissionReads;
     switch (source.kind) {
       case "self":
         return true;

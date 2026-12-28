@@ -4,7 +4,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueStoreTab } from "./fake-issue-tab";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 
 const dispose: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
@@ -26,12 +26,8 @@ it.each([null, 15, 5] as const)(
     await loadProject(nerve, app.projectRoot.project, visible);
     const token = app.issue.captureRead();
     let invalidations = 0;
-    app.issue.registerResource({
-      affects: (ws, id) => ws === workspace.id && id === project.id,
-      invalidate: () => {
-        ++invalidations;
-      },
-      dispose() {},
+    app.session.watchPermissions((ws, id) => {
+      if (ws === workspace.id && id === project.id) ++invalidations;
     });
     expect(app.issue.isReadCurrent(token, [project.id], workspace.id)).toBe(true);
     const delayed = track(app.projectRoot.project.fetchProject(project.id));
@@ -91,7 +87,7 @@ it("since tells of a permission lost, though it came back, and of the role in th
   const { app, nerve, workspace, project } = await fixture();
   const peer = projectOf("peer", workspace.id);
   await loadProjects(nerve, app.projectRoot.project, workspace, [project, peer]);
-  const reads = app.issue.permissionReads;
+  const reads = app.session.permissionReads;
   const ask = () => [
     reads.since(workspace.id, [project.id]),
     reads.since(workspace.id, []),

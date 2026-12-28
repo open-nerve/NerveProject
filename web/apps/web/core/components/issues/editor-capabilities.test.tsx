@@ -18,7 +18,10 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDescriptionEditor } from "./issue-modal/components/description-editor";
 import type { IssueFormValues } from "./issue-modal/types";
 
-vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/store/user", async (original) => ({
+  ...(await original<typeof import("@/hooks/store/user")>()),
+  useUser: () => ({ data: undefined }),
+}));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));

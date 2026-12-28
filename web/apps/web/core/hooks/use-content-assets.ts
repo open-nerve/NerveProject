@@ -15,7 +15,7 @@ export function useContentView(host: ContentHost | undefined): ContentView | und
     if (host && previous?.root === root && previous.identity === identity && previous.view.current) return;
     previous?.view.dispose();
     held.current = undefined;
-    if (host && root.issue.active) {
+    if (host && root.session.active) {
       const view = root.asset.openContent(host);
       held.current = { root, identity, view };
       if (view.current) redraw((value) => value + 1);

@@ -204,7 +204,7 @@ it("closing or retiring the root immediately hides loaded rows", async () => {
   await settle(500);
   await answer();
   expect(options()).toHaveLength(1);
-  await act(async () => tab.app.issue.retire());
+  await act(async () => tab.app.dispose());
   expect(options()).toEqual([]);
 });
 

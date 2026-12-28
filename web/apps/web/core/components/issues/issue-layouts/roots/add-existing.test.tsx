@@ -298,7 +298,7 @@ describe("what nerve does not add once the dialog is closed", () => {
     async (change) => {
       await answer(0, busy());
       if (change === "another session has started") signedIn("another");
-      else if (change === "the session has ended") await act(async () => page.app.issue.retire());
+      else if (change === "the session has ended") await act(async () => page.app.dispose());
       else
         await act(async () =>
           page.app.projectRoot.project.confirmProject(page.project, (project) => ({ ...project, member_role: 20 }))

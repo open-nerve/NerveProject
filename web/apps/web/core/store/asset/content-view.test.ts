@@ -319,3 +319,11 @@ it("nothing of the files is opened, read or sent once the session is over", asyn
     await expect(send).rejects.toBeInstanceOf(SessionChangedError);
   expect(tab.nerve.calls).toHaveLength(0);
 });
+
+it("a role that changes cuts off at once what is under way for the work item", async () => {
+  const tab = await fixture();
+  const view = tab.app.asset.openContent(tab.hosts.issue);
+  expect([view.current, view.signal.aborted]).toEqual([true, false]);
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 15 }]);
+  expect([view.current, view.signal.aborted]).toEqual([false, true]);
+});

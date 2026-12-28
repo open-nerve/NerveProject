@@ -452,8 +452,8 @@ function slide() {
   const finished = new Promise<void>((resolve) => (done = resolve));
   return { done, finished };
 }
-// The widget alone, so that all that is registered with the work items' store is what it holds: its view of the work
-// item, and the files read through that. The panel slides for as long as the test has it, as it does on a page.
+// The widget alone, so that all that is registered with the stores is what it holds: its view of the work item, with the
+// session, and the files read through that, with the work items' store. The panel slides for as long as the test has it, as it does on a page.
 describe("what the widget holds", () => {
   /** What was registered so far, and how often each was let go of. */
   let taken: { let_go: number }[];
@@ -470,17 +470,21 @@ describe("what the widget holds", () => {
     ]);
     taken = [];
     modals = new IssueDetailModals(() => undefined);
-    const { issue } = tab.app;
-    const register = issue.registerResource.bind(issue);
-    vi.spyOn(issue, "registerResource").mockImplementation((resource) => {
-      const held = { let_go: 0 };
-      taken.push(held);
-      const letGo = register(resource);
-      return () => {
-        held.let_go += 1;
-        letGo();
+    const { issue, session } = tab.app;
+    const counted =
+      <T,>(take: (what: T) => () => void) =>
+      (what: T) => {
+        const each = { let_go: 0 };
+        taken.push(each);
+        const letGo = take(what);
+        return () => {
+          each.let_go += 1;
+          letGo();
+        };
       };
-    });
+    const [watch, register] = [session.watchPermissions.bind(session), issue.registerResource.bind(issue)];
+    vi.spyOn(session, "watchPermissions").mockImplementation(counted(watch));
+    vi.spyOn(issue, "registerResource").mockImplementation(counted(register));
   });
   const show = (issueId = tab.issue.id) =>
     draw(

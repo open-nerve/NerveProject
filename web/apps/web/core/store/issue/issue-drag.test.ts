@@ -63,7 +63,7 @@ it("waitingDropDoesNotCrossSession", async () => {
     ["PATCH", "/api/v0/issues/x"]
   );
   const waiting = track(root.writes.updateIssue("y", () => ({ sort_order: 60 }), { group: "" }, root.scope("ws", "A")));
-  root.retire();
+  tab.app.dispose();
   first.call.answer(json(200, { ...issueDetailOf("x"), sort_order: 50, name: "late answer" }));
   await until(() => waiting.settled, "retired queue");
   expect(waiting.error).toBeDefined();

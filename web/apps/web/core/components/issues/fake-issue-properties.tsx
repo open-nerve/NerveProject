@@ -1,8 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
 import { ROLE } from "@nerve/constants";
+import { StoreContext } from "@/hooks/store/store-context";
 import { type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -19,18 +20,10 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   useNavigate: () => vi.fn(),
 }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-}));
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 export let host: HTMLDivElement;
-export let renderer: ReturnType<typeof createRoot>;
+/** Draws in the stores of the tab. */
+export let renderer: Pick<Root, "render" | "unmount">;
 export const changed: Mock<(ids: string[]) => void | Promise<void>> = vi.fn();
 export const choices = [
   { name: "modal", view: (project = "A") => <IssueLabelSelect projectId={project} value={[]} onChange={changed} /> },
@@ -68,7 +61,11 @@ beforeEach(async () => {
   };
   host = document.createElement("div");
   document.body.append(host);
-  renderer = createRoot(host);
+  const root = createRoot(host);
+  renderer = {
+    render: (page) => root.render(<StoreContext.Provider value={tab.app}>{page}</StoreContext.Provider>),
+    unmount: () => root.unmount(),
+  };
 });
 afterEach(async () => {
   await act(async () => renderer.unmount());

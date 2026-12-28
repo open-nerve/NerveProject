@@ -16,6 +16,7 @@ import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-o
 import { usePeekIssueRead } from "@/components/issues/peek-overview/use-peek-issue-read";
 import { issueOf } from "@/store/issue/fake-issues";
 import type { TPeekIssue } from "@/store/issue/issue-details/root.store";
+import type { RootStore } from "@/store/root.store";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationsRoot } from "./root";
@@ -113,7 +114,6 @@ const sessionOf = () => observable({ identity: "permissions-1" });
 
 function storeOf() {
   const peek = observable.box<TPeekIssue | undefined>(undefined, { deep: false });
-  const workspaceRoot = { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) };
   return {
     get peekIssue() {
       return peek.get();
@@ -123,19 +123,25 @@ function storeOf() {
       runInAction(() => peek.set(next));
     },
     rootIssueStore: {
-      active: true,
-      rootStore: { workspaceRoot, user: { permission: { getProjectRoleByWorkspaceSlugAndProjectId: () => 15 } } },
-      permissionReads: {
-        identity: () => fixture.session.identity,
-        since: () => {
-          const now = fixture.session.identity;
-          return () => fixture.session.identity === now;
-        },
-      },
       issues: { getIssueDetailById: (id: string) => canonical.get(id) },
     },
   };
 }
+
+/** The stores, as far as they tell of the session and of the caller's permission. */
+const app = {
+  session: {
+    active: true,
+    permissionReads: {
+      identity: () => fixture.session.identity,
+      since: () => {
+        const now = fixture.session.identity;
+        return () => fixture.session.identity === now;
+      },
+    },
+  },
+  workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) },
+} as unknown as RootStore;
 
 /** The list's stand-in: its region and a card for each notification, whose first button selects it. */
 const CARDS: NotificationSelection[] = [
@@ -178,7 +184,8 @@ beforeEach(async () => {
         <List />
         <NotificationsRoot />
       </NotificationPageStateProvider>
-    </SWRConfig>
+    </SWRConfig>,
+    app
   );
 });
 
@@ -398,7 +405,8 @@ it("the embed's close asks before input held in the preview is lost (leave-guard
           <View input={input} endsWith={isPreview} />
         </NotificationPageStateProvider>
       </GuardedPage>
-    </SWRConfig>
+    </SWRConfig>,
+    app
   );
   await open("n-pending");
   await answered("i-x", intakeOf("pending"));
