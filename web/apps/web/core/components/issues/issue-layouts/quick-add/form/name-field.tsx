@@ -6,8 +6,9 @@ import type { TQuickAddIssueForm } from "../root";
 export function QuickAddNameField({
   register,
   error,
+  pending,
   className,
-}: Pick<TQuickAddIssueForm, "register" | "error"> & { className: string }) {
+}: Pick<TQuickAddIssueForm, "register" | "error" | "pending"> & { className: string }) {
   const { t } = useTranslation();
   const { ref, ...registration } = register("name", {
     validate: (value) => !!value.trim() || t("issue.title.required"),
@@ -18,6 +19,7 @@ export function QuickAddNameField({
         <FieldControl
           {...registration}
           type="text"
+          readOnly={pending}
           autoComplete="off"
           aria-label={t("issue.title.label")}
           placeholder={t("issue.title.label")}

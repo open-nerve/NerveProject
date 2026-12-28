@@ -101,7 +101,7 @@ function submit() {
 }
 async function expectPending(value: string) {
   expect(input().value).toBe(value);
-  expect(input().matches(":disabled")).toBe(true);
+  expect(input().readOnly).toBe(true);
   expect(host.querySelector('[role="status"]')?.textContent).toBe("issue.adding");
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -186,7 +186,7 @@ it.each(Object.values(EIssueLayoutTypes))(
     await expectPending("First");
     await answer(0, "R1");
     expect(input().value).toBe("");
-    expect(input().matches(":disabled")).toBe(false);
+    expect(input().readOnly).toBe(false);
     expect(host.querySelector('[role="status"]')).toBeNull();
   }
 );
@@ -208,7 +208,7 @@ it.each(["reject", "undefined"])("%s retains input for retry", async (failure) =
       await observed.submissions[0];
     });
   expect(input().value).toBe("First");
-  expect(input().matches(":disabled")).toBe(false);
+  expect(input().readOnly).toBe(false);
   await act(async () => submit());
   await requestCount(failure === "reject" ? 2 : 1);
   await act(async () => {
