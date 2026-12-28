@@ -84,6 +84,30 @@ func TestStartTriesAgainUntilTheClientStarts(t *testing.T) {
 	}
 }
 
+// River does not start in a database that the check refuses, and starts once it
+// passes: each attempt asks it again.
+func TestRiverStartsOnlyOnceTheCheckPasses(t *testing.T) {
+	fake := &fakeClient{attempts: make(chan struct{}, 10)}
+	var logs logBuffer
+	asked := 0
+	r := newRunner(fake, Config{ShutdownTimeout: time.Second, Logger: newLogger(&logs), Check: func(context.Context) error {
+		if asked++; asked < 3 {
+			return errors.New("the database is newer")
+		}
+		return nil
+	}})
+	r.firstRetry, r.lastRetry = 10*time.Millisecond, 10*time.Millisecond
+	start(t, r, context.Background())
+	logs.waitFor(t, `msg="jobs started"`, 5*time.Second)
+	if err := stop(t, r, context.Background(), time.Second); err != nil {
+		t.Fatalf("Stop() = %v", err)
+	}
+	refused := strings.Count(logs.String(), `msg="jobs did not start; trying again" error="the database is newer"`)
+	if asked != 3 || refused != 2 || len(fake.starts) != 1 {
+		t.Errorf("the check was asked %d times, refused %d, and River started %d times; want 3, 2 and 1", asked, refused, len(fake.starts))
+	}
+}
+
 // leakWatcher records, as each attempt to start begins, how many of the
 // earlier attempts' contexts are still live.
 type leakWatcher struct {
