@@ -522,7 +522,10 @@ it("download failures and cancellation never open a new tab or report success", 
     });
   });
   await click("Download image");
-  expect(tab.host.querySelector<HTMLButtonElement>('button[aria-label="Downloading image"]')!.disabled).toBe(true);
+  // it says so, and takes no other click for one that starts it again
+  expect(tab.host.querySelector('button[aria-label="Downloading image"]')!.getAttribute("aria-disabled")).toBe("true");
+  await click("Downloading image");
+  expect(download).toHaveBeenCalledTimes(2);
   await act(async () => {
     Array.from(tab.host.querySelectorAll("button"))
       .find((button) => button.textContent === "Cancel")!

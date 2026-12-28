@@ -26,6 +26,7 @@ import { cn, isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 import { findTable, isCellSelection, selectColumn, selectRow } from "@/extensions/table/table/utilities/helpers";
 import type { Axis } from "@/extensions/table/table/utilities/helpers";
 // local imports
@@ -221,6 +222,7 @@ export function TableDragHandle(props: TableDragHandleProps) {
           {...getReferenceProps()}
           aria-label={t(label)}
           type="button"
+          tabIndex={CONTROL_TAB_INDEX}
           onMouseDown={handleMouseDown}
           className={cn(
             "rounded-sm border border-strong-1 bg-layer-1 transition-all duration-200 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-accent-strong",

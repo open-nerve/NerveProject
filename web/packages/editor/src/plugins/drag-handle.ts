@@ -13,6 +13,7 @@ import { onLanguageChange, translate } from "@nerve/i18n";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { CONTROL_TAB_INDEX, handleControlKey, selectedBlockPosition } from "@/extensions/block-controls";
 import type { SideMenuHandleOptions, SideMenuPluginProps } from "@/extensions";
 
 const verticalEllipsisIcon =
@@ -32,6 +33,8 @@ const generalSelectors = [
 ].join(", ");
 
 const maxScrollSpeed = 20;
+// what the outline of the handle needs around it, in pixels
+const FOCUS_OUTLINE = 4;
 const acceleration = 0.5;
 
 const scrollParentCache = new WeakMap();
@@ -44,6 +47,7 @@ const createDragHandleElement = (): HTMLElement => {
   const dragHandleElement = document.createElement("button");
   dragHandleElement.type = "button";
   dragHandleElement.draggable = true;
+  dragHandleElement.tabIndex = CONTROL_TAB_INDEX;
   dragHandleElement.dataset.dragHandle = "";
   dragHandleElement.classList.value =
     "editor-drag-handle hidden sm:flex items-center size-5 aspect-square rounded-xs cursor-grab focus-visible:outline-2 focus-visible:outline-accent-primary hover:bg-layer-1-hover active:bg-layer-1 active:cursor-grabbing transition-[background-color,_opacity] duration-200 ease-linear";
@@ -136,18 +140,6 @@ const nodePosAtDOMForBlockQuotes = (node: Element, view: EditorView) => {
   })?.inside;
 };
 
-// A keyboard click has no pointer coordinates. Resolve the block from the editor's own selection.
-const selectedBlockPosition = (view: EditorView) => {
-  const { selection } = view.state;
-  if (selection instanceof NodeSelection) return selection.from;
-  const { $from } = selection;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const name = $from.node(depth).type.name;
-    if (name === CORE_EXTENSIONS.LIST_ITEM || name === CORE_EXTENSIONS.TASK_ITEM) return $from.before(depth);
-  }
-  return $from.depth > 0 ? $from.before($from.depth) : null;
-};
-
 export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOptions => {
   let listType = "";
   let isDragging = false;
@@ -195,8 +187,9 @@ export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOp
 
   const handleClick = (event: MouseEvent, view: EditorView) => {
     if (!view.editable) return;
+    // A keyboard click has no pointer coordinates: the block is that of the editor's own selection.
     if (event.type === "click" && event.detail === 0) {
-      const pos = selectedBlockPosition(view);
+      const pos = selectedBlockPosition(view.state.selection);
       if (pos !== null) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
       return;
     }
@@ -242,15 +235,18 @@ export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOp
     dragHandleElement.addEventListener("dragend", (e) => handleDragEnd(e, view));
     dragHandleElement.addEventListener("click", (e) => handleClick(e, view));
     dragHandleElement.addEventListener("contextmenu", (e) => handleClick(e, view));
+    dragHandleElement.addEventListener("keydown", (e) => handleControlKey(view, e));
     dragHandleElement.addEventListener("focus", () => {
       // Pointer focus must leave the hovered handle in place until click/drag selects that block.
       if (!view.editable || !sideMenu || !dragHandleElement?.matches(":focus-visible")) return;
-      const pos = selectedBlockPosition(view);
+      const pos = selectedBlockPosition(view.state.selection);
       const node = pos === null ? null : view.nodeDOM(pos);
       if (!(node instanceof Element)) return;
       const rect = node.getBoundingClientRect();
+      // beside the start of the block, or of what is in sight of one that starts above that
+      const { top } = getScrollParent(view.dom).getBoundingClientRect();
       sideMenu.style.left = `${rect.left - options.dragHandleWidth}px`;
-      sideMenu.style.top = `${rect.top}px`;
+      sideMenu.style.top = `${Math.max(rect.top, Math.max(top, 0) + FOCUS_OUTLINE)}px`;
       sideMenu.classList.remove("side-menu-hidden");
       showDragHandle();
     });

@@ -158,6 +158,9 @@
     "footer": {
       "workspace_level": "工作区级别"
     },
+    "editor_actions": {
+      "go_to_block_controls": "转到当前内容块的按钮"
+    },
     "group_titles": {
       "contextual": "上下文",
       "navigation": "导航",
@@ -167,7 +170,8 @@
       "account": "账号",
       "miscellaneous": "其他",
       "preferences": "偏好设置",
-      "help": "帮助"
+      "help": "帮助",
+      "editor": "编辑器"
     },
     "then": "然后",
     "clear_context": "清除上下文（Backspace）"

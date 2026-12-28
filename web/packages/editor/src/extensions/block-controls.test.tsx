@@ -1,0 +1,537 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { Editor } from "@tiptap/core";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RichTextEditorWithRef } from "@/components/editors";
+import { ADA, bare, getEditorMetaData, tableRows } from "../editor-test-fixture";
+import { fakeEditorImages, SOURCE_IMAGE } from "../fake-editor-images";
+
+// The Tab key leaves a text that is edited in one press, whatever controls the blocks in it have. Alt-F10 goes to those of
+// the block with the caret, and what each does can be done by the keyboard alone.
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const noExtensionsDisabled: never[] = [];
+const mentionHandler = {
+  getMentionedEntityDetails: () => ({ display_name: ADA.display_name }),
+  renderComponent: ({ tabIndex }: { tabIndex?: number }) => (
+    <a href={ADA.url} tabIndex={tabIndex}>
+      @Ada
+    </a>
+  ),
+};
+
+let host: HTMLElement;
+let root: Root;
+let images: ReturnType<typeof fakeEditorImages>;
+beforeEach(() => {
+  images = fakeEditorImages();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const open = async (content: string, editable = true, dragDropEnabled = true) => {
+  await act(async () =>
+    root.render(
+      <RichTextEditorWithRef
+        id="controls"
+        editable={editable}
+        disabledExtensions={noExtensionsDisabled}
+        dragDropEnabled={dragDropEnabled}
+        label="Text"
+        images={images.images}
+        getEditorMetaData={getEditorMetaData}
+        initialValue={content}
+        mentionHandler={mentionHandler}
+      />
+    )
+  );
+  // the tables get their buttons one task later
+  await act(async () => new Promise((resolve) => setTimeout(resolve)));
+  return host.querySelector<HTMLElement & { editor: Editor }>(".ProseMirror")!.editor;
+};
+
+/** Puts the caret behind the first letter of a text, in an editor that has the focus. */
+const caretIn = async ({ state, view }: Editor, text: string) => {
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === text) at = pos + 1;
+  });
+  await act(async () => {
+    view.focus();
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at)));
+  });
+};
+
+const select = ({ state, view }: Editor, name: string) =>
+  act(async () => {
+    let at = -1;
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === name) at = pos;
+    });
+    view.focus();
+    view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, at)));
+  });
+
+const PRESSED: Partial<Record<string, string>> = { Enter: "button, a", " ": "button, input" };
+
+/** Presses keys on what has the focus, one after the other. A browser clicks on a control by some of them. */
+const press = async (...keys: string[]) => {
+  let isLeft = true;
+  for (const pressed of keys) {
+    const [key, held] = [pressed.split("+").at(-1)!, pressed.split("+").slice(0, -1)];
+    const target = document.activeElement as HTMLElement;
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await act(async () => {
+      const init = {
+        key,
+        bubbles: true,
+        cancelable: true,
+        altKey: held.includes("Alt"),
+        shiftKey: held.includes("Shift"),
+      };
+      isLeft = target.dispatchEvent(new KeyboardEvent("keydown", init));
+      if (isLeft && PRESSED[key] && target.matches(PRESSED[key])) target.click();
+    });
+    // TipTap gives the text the focus one frame later
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  }
+  return isLeft;
+};
+
+/** What has the focus: "the text", or the name of a control. */
+const focused = () => {
+  const { activeElement } = document;
+  if (activeElement === host.querySelector(".ProseMirror")) return "the text";
+  if (activeElement === document.body) return "nothing";
+  return activeElement?.getAttribute("aria-label") ?? activeElement?.textContent;
+};
+
+/** The controls that a key goes through, from the one that has the focus until that has it again. */
+const walk = async (key: string) => {
+  const names = [focused()];
+  do {
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await press(key);
+    names.push(focused());
+  } while (names.at(-1) !== names[0] && names.length < 20);
+  return names.slice(0, -1);
+};
+
+const IMAGE = `<image-component src="${SOURCE_IMAGE}"></image-component>`;
+const task = (says: string, more = "") =>
+  `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${says}</p>${more}</li></ul>`;
+const callout = (content: string) => `<div data-block-type="callout-component">${content}</div>`;
+const CODE = "<pre><code>code</code></pre>";
+const TABLE =
+  "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td><td><p>c</p></td></tr>" +
+  "<tr><td><p>d</p></td><td><p>e</p></td><td><p>f</p></td></tr></tbody></table>";
+const PERSON = `<p><mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component>person</p>`;
+const EVERY_KIND = [
+  task("task"),
+  callout("<p>note</p>"),
+  CODE,
+  TABLE,
+  IMAGE,
+  "<image-component></image-component>",
+  PERSON,
+];
+
+describe("the Tab key", () => {
+  /** What it stops at in the editor, apart from the text itself. */
+  const stops = () =>
+    [...host.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+      .filter((element) => element.tabIndex >= 0 && !element.matches(":disabled, [hidden], .ProseMirror"))
+      .map((element) => element.getAttribute("aria-label") ?? element.textContent)
+      // which is behind the text
+      .filter((name) => name !== "Continue writing");
+
+  it("stops at no control in a text that is edited, whatever is opened there", async () => {
+    const editor = await open(EVERY_KIND.join(""));
+    await caretIn(editor, "e");
+    // else there would be none to look at
+    expect(host.querySelectorAll('[tabindex="-2"]').length).toBeGreaterThan(12);
+    expect(stops()).toEqual([]);
+    await caretIn(editor, "note");
+    await press("Alt+F10", "Tab", "Enter");
+    expect(host.querySelector('[aria-label^="Background color"]')).not.toBeNull();
+    await act(async () => host.querySelector<HTMLElement>('[aria-label="Align image"]')!.click());
+    expect(host.querySelector('[aria-label="Align center"]')).not.toBeNull();
+    expect(stops()).toEqual([]);
+  });
+
+  it("stops at an upload that failed, and at an image that cannot be read, in a text that is only read", async () => {
+    images.publish({ phase: "error", i18n_message: "content_files.image.unavailable" });
+    await open(IMAGE);
+    expect(stops()).toEqual([]);
+    await open(IMAGE, false);
+    expect(stops()).toEqual(["Retry"]);
+  });
+
+  it("stops at what a reader can use", async () => {
+    await open(EVERY_KIND.join(""), false);
+    expect(stops()).toEqual([
+      "Task item checkbox for task",
+      "Copy code",
+      "Download image",
+      "View image in full screen",
+      "@Ada",
+    ]);
+  });
+});
+
+describe("Alt-F10", () => {
+  const ACTIONS = "Block actions";
+  const TABLE_CONTROLS = ["Table row options", "Table column options", "Insert columns", "Insert rows"];
+  it.each([
+    { kind: "a paragraph", content: "<p>x</p>", caret: "x", controls: [] },
+    { kind: "a task", content: task("x"), caret: "x", controls: ["Task item checkbox for x"] },
+    { kind: "a callout", content: callout("<p>x</p>"), caret: "x", controls: ["Callout icon", "Color"] },
+    { kind: "code", content: "<pre><code>x</code></pre>", caret: "x", controls: ["Copy code"] },
+    { kind: "a cell in the middle", content: TABLE, caret: "e", controls: TABLE_CONTROLS },
+    { kind: "a text with a person", content: PERSON, caret: "person", controls: ["@Ada"] },
+    {
+      kind: "a task in a task in a callout, the innermost first",
+      content: callout(task("outer", task("inner"))),
+      caret: "inner",
+      controls: ["Task item checkbox for inner", "Task item checkbox for outerinner", "Callout icon", "Color"],
+    },
+    {
+      kind: "code in a callout",
+      content: callout(`<p>a</p><pre><code>x</code></pre>`),
+      caret: "x",
+      controls: ["Copy code", "Callout icon", "Color"],
+    },
+  ])("goes to the controls of $kind, and both ways through them", async ({ content, caret, controls }) => {
+    const editor = await open(`${EVERY_KIND.join("")}${content}`);
+    await caretIn(editor, caret);
+    const before = editor.state.selection;
+    const all = [...controls, ACTIONS];
+    expect(await press("Alt+F10")).toBe(false);
+    expect(await walk("Tab")).toEqual(all);
+    expect(await walk("ArrowRight")).toEqual(all);
+    expect(await walk("ArrowDown")).toEqual(all);
+    const back = [all[0], ...all.slice(1).toReversed()];
+    expect(await walk("Shift+Tab")).toEqual(back);
+    expect(await walk("ArrowLeft")).toEqual(back);
+    expect(await walk("ArrowUp")).toEqual(back);
+    await press("Tab", "Escape");
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.eq(before)).toBe(true);
+  });
+
+  it("goes to the handles of the row and the column that the caret is in", async () => {
+    await caretIn(await open(TABLE), "f");
+    await press("Alt+F10");
+    expect(document.activeElement!.closest("tr")).toBe(host.querySelectorAll("tr")[1]);
+    await press("Tab");
+    expect(document.activeElement!.closest("td")).toBe(host.querySelectorAll("td")[2]);
+  });
+
+  it("goes to the controls of a selected image", async () => {
+    const editor = await open(`<p>x</p>${IMAGE}`);
+    await select(editor, "imageComponent");
+    await press("Alt+F10");
+    expect(await walk("Tab")).toEqual([
+      "Download image",
+      "Align image",
+      "View image in full screen",
+      "Resize image",
+      ACTIONS,
+    ]);
+  });
+
+  it("does nothing with all of the text selected, which is no block", async () => {
+    const editor = await open(callout("<p>x</p>"));
+    await caretIn(editor, "x");
+    await act(async () => void editor.commands.selectAll());
+    await press("Alt+F10");
+    expect(focused()).toBe("the text");
+  });
+
+  it("does nothing where the block has no control, and none for a reader", async () => {
+    const editor = await open("<p>x</p>", true, false);
+    await caretIn(editor, "x");
+    await press("Alt+F10");
+    expect(focused()).toBe("the text");
+    const read = await open(task("x"), false);
+    read.view.dom.tabIndex = 0;
+    read.view.dom.focus();
+    await press("Alt+F10");
+    expect(focused()).toBe("the text");
+  });
+});
+
+describe("by the keyboard alone", () => {
+  /** Goes to the controls of the block with a text, and through them to the one of a name. */
+  const goTo = async (content: string, caret: string, name: string) => {
+    const editor = await open(content);
+    await caretIn(editor, caret);
+    await press("Alt+F10");
+    while (focused() !== name) {
+      const before = focused();
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await press("Tab");
+      if (focused() === before) throw new Error(`No ${name} behind ${before}`);
+    }
+    return { editor, before: editor.state.selection };
+  };
+  /** Goes on to the button of a name in what has been opened, which has a Tab order of its own. */
+  const choose = async (name: string) => {
+    const button = [...document.querySelectorAll<HTMLElement>("body > div button")].find(
+      (one) => !host.contains(one) && (one.getAttribute("aria-label") ?? one.textContent) === name
+    )!;
+    await act(async () => button.focus());
+    await press("Enter");
+  };
+
+  it("a task is done, with the caret where it was in it", async () => {
+    const { editor, before } = await goTo(task("says"), "says", "Task item checkbox for says");
+    await press("Enter", "x");
+    expect(editor.getHTML(), "neither breaks its line").toContain('data-checked="false"');
+    expect(editor.state.doc.textContent).toBe("says");
+    await press(" ");
+    expect(editor.getHTML()).toContain('data-checked="true"');
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.eq(before)).toBe(true);
+  });
+
+  it("a callout gets another color, or none is chosen", async () => {
+    const { editor, before } = await goTo(callout("<p>n</p>"), "n", "Color");
+    await press("Enter", "Tab");
+    const choice = focused();
+    expect(choice).toMatch(/^Background color/);
+    await press("Escape");
+    expect(focused()).toBe("Color");
+    expect(host.querySelector(`[aria-label="${choice}"]`)).toBeNull();
+    await press("Enter", "Tab", "Enter");
+    expect(editor.getHTML()).toMatch(/data-background="\w+"/);
+    // the choice is gone, and with it what had the focus
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.eq(before)).toBe(true);
+  });
+
+  it("the icons of a callout open, can be gone through, and close", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    await goTo(callout("<p>n</p>"), "n", "Callout icon");
+    await press("Enter");
+    expect(document.activeElement!.closest('[data-slot="popover-content"]')).not.toBeNull();
+    // The list of emojis listens on the document for the keys that go through it. A letter is the search's alone.
+    const heard: string[] = [];
+    const hear = ({ key }: KeyboardEvent) => void heard.push(key);
+    document.addEventListener("keydown", hear);
+    for (const key of ["ArrowDown", "ArrowRight", "Enter", "x"])
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    document.removeEventListener("keydown", hear);
+    expect(heard).toEqual(["ArrowDown", "ArrowRight", "Enter"]);
+    await press("Escape");
+    expect(focused()).toBe("Callout icon");
+  });
+
+  it("the first row of a table becomes its header", async () => {
+    const { editor } = await goTo(TABLE, "b", "Table row options");
+    await press("Enter");
+    await choose("Header row");
+    expect(editor.getHTML().match(/<th/g)).toHaveLength(3);
+    expect(focused()).toBe("the text");
+  });
+
+  it("a row gets a background", async () => {
+    const { editor } = await goTo(TABLE, "e", "Table row options");
+    await press("Enter");
+    await choose("Gray");
+    expect(editor.getHTML().match(/background="gray"/g)).toHaveLength(3);
+    expect(focused()).toBe("the text");
+  });
+
+  it.each([
+    {
+      handle: "Table row options",
+      item: "Insert above",
+      rows: ["a b c", "_ _ _", "d e f"],
+    },
+    {
+      handle: "Table row options",
+      item: "Insert below",
+      rows: ["a b c", "d e f", "_ _ _"],
+    },
+    {
+      handle: "Table column options",
+      item: "Insert left",
+      rows: ["a _ b c", "d _ e f"],
+    },
+    {
+      handle: "Table column options",
+      item: "Insert right",
+      rows: ["a b _ c", "d e _ f"],
+    },
+  ])("$item goes into the middle of a table", async ({ handle, item, rows }) => {
+    const { editor } = await goTo(TABLE, "e", handle);
+    await press("Enter");
+    await choose(item);
+    expect(tableRows(editor)).toEqual(rows);
+    expect(focused()).toBe("the text");
+  });
+
+  it.each([
+    {
+      button: "Insert rows",
+      rows: ["a b c", "d e f", "_ _ _", "_ _ _"],
+    },
+    {
+      button: "Insert columns",
+      rows: ["a b c _ _", "d e f _ _"],
+    },
+  ])("$button adds one at the end for each press", async ({ button, rows }) => {
+    const { editor, before } = await goTo(TABLE, "a", button);
+    await press("Enter", " ");
+    expect(tableRows(editor)).toEqual(rows);
+    expect(focused()).toBe(button);
+    await press("Escape");
+    expect(editor.state.selection.eq(before)).toBe(true);
+  });
+
+  it("a menu of a table closes at Escape, and another leads back to the caret", async () => {
+    const { editor, before } = await goTo(TABLE, "e", "Table row options");
+    await press("Enter");
+    expect(editor.state.selection.eq(before)).toBe(false);
+    await press("Escape");
+    expect(focused()).toBe("Table row options");
+    await press("Escape");
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.eq(before)).toBe(true);
+  });
+
+  it("a block is doubled, or taken away", async () => {
+    const { editor, before } = await goTo("<p>x</p><p>y</p>", "x", "Block actions");
+    await press("Enter");
+    expect(focused()).toBe("Delete");
+    await press("Escape");
+    expect(focused()).toBe("Block actions");
+    await press("Escape");
+    expect(editor.state.selection.eq(before)).toBe(true);
+    await press("Alt+F10", "Enter");
+    await choose("Duplicate");
+    expect(bare(editor.getHTML())).toBe("<p>x</p><p>x</p><p>y</p>");
+    expect(focused()).toBe("the text");
+    await caretIn(editor, "y");
+    await press("Alt+F10", "Enter", "Enter");
+    expect(bare(editor.getHTML())).toBe("<p>x</p><p>x</p>");
+    expect(focused()).toBe("the text");
+  });
+
+  describe("an image", () => {
+    const goToImage = async (name: string) => {
+      const editor = await open(`<p>x</p>${IMAGE}<p>y</p>`);
+      await select(editor, "imageComponent");
+      await press("Alt+F10");
+      while (focused() !== name)
+        // oxlint-disable-next-line no-await-in-loop -- one after the other
+        await press("Tab");
+      return editor;
+    };
+    const isSelected = ({ state: { selection } }: Editor) =>
+      selection instanceof NodeSelection && selection.node.type.name === "imageComponent";
+
+    it("is put in the middle, and stays selected", async () => {
+      const editor = await goToImage("Align image");
+      await press("Enter", "Tab", "Escape");
+      expect(focused()).toBe("Align image");
+      await press("Enter", "Tab", "Tab", "Enter");
+      expect(editor.getHTML()).toContain('alignment="center"');
+      expect(focused()).toBe("the text");
+      expect(isSelected(editor)).toBe(true);
+    });
+
+    it("gets wider and narrower by the arrows, and then the way goes on", async () => {
+      const editor = await goToImage("Resize image");
+      const image = host.querySelector("img")!;
+      Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
+      await act(async () => image.dispatchEvent(new Event("load")));
+      const width = () => parseFloat(/width="(\d+)px"/.exec(editor.getHTML())![1]!);
+      await press("ArrowRight");
+      const wider = width();
+      await press("ArrowLeft");
+      expect(width()).toBe(wider - 10);
+      expect(focused()).toBe("Resize image");
+      await press("ArrowDown");
+      expect(focused()).toBe("Block actions");
+      await press("Shift+Tab", "Escape");
+      expect(isSelected(editor)).toBe(true);
+    });
+
+    it("is shown in full screen, and closed", async () => {
+      const editor = await goToImage("View image in full screen");
+      await press("Enter");
+      // its first button closes it
+      const close = document.querySelector<HTMLElement>('[role="dialog"] button')!;
+      await act(async () => close.click());
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(focused()).toBe("View image in full screen");
+      expect(isSelected(editor)).toBe(true);
+    });
+
+    it("is downloaded once for all presses, and the focus of a way to give that up goes back to the text", async () => {
+      let finish!: () => void;
+      const download = vi.mocked(images.images.download);
+      download.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const editor = await goToImage("Download image");
+      await press("Enter", "Enter");
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(focused()).toBe("Downloading image");
+      await press("Tab");
+      expect(focused()).toBe("Cancel");
+      await act(async () => finish());
+      expect(focused()).toBe("the text");
+      expect(isSelected(editor)).toBe(true);
+    });
+  });
+});
+
+it("a control that goes while the focus is elsewhere on the page takes nobody back to the text", async () => {
+  const editor = await open(callout("<p>n</p>"));
+  await caretIn(editor, "n");
+  await press("Alt+F10");
+  const elsewhere = document.body.appendChild(document.createElement("button"));
+  await act(async () => elsewhere.focus());
+  await act(async () => editor.commands.setContent("<p>new</p>"));
+  expect(document.activeElement).toBe(elsewhere);
+});
+
+const send = (init: KeyboardEventInit) =>
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+it("lets the keys of a control go on where they are held with others, or finish what an IME composes", async () => {
+  await caretIn(await open(callout("<p>n</p>")), "n");
+  await press("Alt+F10");
+  const heard = vi.fn();
+  document.addEventListener("keydown", heard);
+  for (const init of [
+    { key: "Escape", isComposing: true },
+    { key: "ArrowLeft", metaKey: true },
+    { key: "Tab", ctrlKey: true },
+  ])
+    expect(send(init)).toBe(true);
+  expect(heard).toHaveBeenCalledTimes(3);
+  expect(focused()).toBe("Callout icon");
+  // while the page or the dialog around hears of none that the controls take
+  expect(send({ key: "Escape" })).toBe(false);
+  expect(heard).toHaveBeenCalledTimes(3);
+  document.removeEventListener("keydown", heard);
+});

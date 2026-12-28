@@ -21,10 +21,11 @@ type Props = {
   workspaceID: string;
   workspaceSlug: string;
   projectId: string | undefined;
+  tabIndex: number | undefined;
 };
 
 export const EditorUserMention = observer(function EditorUserMention(props: Props) {
-  const { id, workspaceID, workspaceSlug, projectId } = props;
+  const { id, workspaceID, workspaceSlug, projectId, tabIndex } = props;
   // store hooks
   const { data: currentUser } = useUser();
   const { t } = useTranslation();
@@ -55,8 +56,10 @@ export const EditorUserMention = observer(function EditorUserMention(props: Prop
       )}
     >
       <Popover delay={100} openOnHover>
-        <Popover.Button>
-          <Link to={profileLink}>@{userDetails?.display_name}</Link>
+        <Popover.Button tabIndex={tabIndex}>
+          <Link to={profileLink} tabIndex={tabIndex}>
+            @{userDetails?.display_name}
+          </Link>
         </Popover.Button>
         <Popover.Panel side="bottom" align="start">
           <div className="w-60 rounded-lg border-[0.5px] border-strong bg-surface-1 p-3 shadow-raised-200">

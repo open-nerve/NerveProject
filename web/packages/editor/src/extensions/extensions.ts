@@ -12,6 +12,7 @@ import { Underline } from "@tiptap/extension-underline";
 import type { IEditorProps } from "@/types";
 // local imports
 import { AttributeTypesExtension } from "./attribute-types";
+import { BlockControlsExtension } from "./block-controls";
 import { CustomCalloutExtension } from "./callout";
 import { CustomCodeBlockExtension } from "./code";
 import { CustomCodeInlineExtension } from "./code-inline";
@@ -94,6 +95,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CompositionExtension,
     PanelMarksExtension,
     PastedItemsExtension,
+    BlockControlsExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,

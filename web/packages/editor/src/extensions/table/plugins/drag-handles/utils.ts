@@ -5,8 +5,10 @@
  */
 
 import type { Editor } from "@tiptap/core";
+import type { ResolvedPos } from "@tiptap/pm/model";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
+import type { EditorView } from "@tiptap/pm/view";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // extensions
@@ -16,6 +18,21 @@ import type { Axis, TableNodeLocation } from "@/extensions/table/table/utilities
 import { updateTransactionMeta } from "../drag-state";
 import { inWholeTable } from "../table-editing";
 import type { getMove } from "./actions";
+
+/** The handles of the row and of the column that a position is in, of the table at a depth. */
+export const handlesAt = (view: EditorView, $pos: ResolvedPos, depth: number): HTMLElement[] => {
+  const cell = depth + 2;
+  if ($pos.depth < cell) return [];
+  const map = TableMap.get($pos.node(depth));
+  const start = $pos.start(depth);
+  const { top, left } = map.findCell($pos.before(cell) - start);
+  const handleOf = (first: number, axis: string) => {
+    const element = view.nodeDOM(start + map.map[first]);
+    if (!(element instanceof HTMLElement)) return [];
+    return Array.from(element.querySelectorAll<HTMLElement>(`:scope > div > .table-${axis}-handle-container > button`));
+  };
+  return [...handleOf(top * map.width, "row"), ...handleOf(left, "col")];
+};
 
 /**
  * Selects the row or the column of a handle, which needs a table that has all of its cells. One that needs too many

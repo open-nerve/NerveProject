@@ -6,6 +6,7 @@
 import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 import { isComposing } from "@nerve/utils";
 import { ImageLink } from "@/extensions/image/image-link";
 import { ensurePixelString, getImageFrameClass, getKnownImageSize } from "../utils";
@@ -142,8 +143,10 @@ export function CustomImageBlock({
         {editor.isEditable && (
           <button
             type="button"
+            tabIndex={CONTROL_TAB_INDEX}
             aria-label={t("editor.image.resize")}
-            className="absolute right-0 bottom-0 size-4 rounded-full bg-accent-primary focus-visible:outline-2"
+            aria-keyshortcuts="ArrowLeft ArrowRight"
+            className="absolute right-0 bottom-0 size-4 rounded-full bg-accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
             onMouseDown={(event) => {
               event.preventDefault();
               event.stopPropagation();

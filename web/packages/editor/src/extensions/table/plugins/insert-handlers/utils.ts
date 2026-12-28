@@ -8,6 +8,8 @@ import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { addColumn, removeColumn, addRow, removeRow, TableMap } from "@tiptap/pm/tables";
 import type { TableRect } from "@tiptap/pm/tables";
+// extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 // local imports
 import type { Axis } from "../../table/utilities/helpers";
 import { isCellEmpty } from "../../table/utilities/helpers";
@@ -48,6 +50,7 @@ export const createInsertButton = (editor: Editor, tableInfo: TableInfo, axis: A
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
+  button.tabIndex = CONTROL_TAB_INDEX;
 
   const icon = document.createElement("span");
   icon.innerHTML = addSvg;
@@ -103,6 +106,10 @@ export const createInsertButton = (editor: Editor, tableInfo: TableInfo, axis: A
   };
 
   button.addEventListener("mousedown", onMouseDown);
+  // A click of the mouse is told by its up. One of a key has none.
+  button.addEventListener("click", (e) => {
+    if (e.detail === 0) insertAfterLast(editor, tableInfo, axis);
+  });
 
   // Prevent context menu and text selection
   button.addEventListener("contextmenu", (e) => e.preventDefault());

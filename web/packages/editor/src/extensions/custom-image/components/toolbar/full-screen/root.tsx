@@ -11,6 +11,8 @@ import type { Editor } from "@tiptap/core";
 import { useTranslation } from "@nerve/i18n";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
+// extensions
+import { controlTabIndex } from "@/extensions/block-controls";
 // local imports
 import { ImageFullScreenModal } from "./modal";
 
@@ -59,6 +61,7 @@ export function ImageFullScreenActionRoot(props: Props) {
       <Tooltip tooltipContent={t("editor.image.full_screen")}>
         <button
           type="button"
+          tabIndex={controlTabIndex(editor.isEditable)}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

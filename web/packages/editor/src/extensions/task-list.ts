@@ -4,6 +4,8 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { NodeView } from "@tiptap/pm/view";
 import { onLanguageChange, translate } from "@nerve/i18n";
+// local imports
+import { CONTROL_TAB_INDEX, isOnControl } from "./block-controls";
 
 // TipTap's task list, which also opens the one that Markdown renders to: a plain list, whose tasks are the items that
 // start with a checkbox. API clients store that HTML and web pages are copied as it, some with classes of their own and
@@ -91,17 +93,18 @@ export const CustomTaskItemExtension = TaskItem.extend({
     return (props) => {
       const view = draw(props) as Required<Pick<NodeView, "dom" | "contentDOM" | "update">>;
       const checkbox = (view.dom as HTMLElement).querySelector("input")!;
+      if (props.editor.isEditable) checkbox.tabIndex = CONTROL_TAB_INDEX;
       let { node } = props;
       const name = () => {
         checkbox.ariaLabel = taskName(node.textContent);
       };
       name();
       // TipTap gives the editor the focus as the box changes, with the caret where it last was. That is the start of the
-      // text, as long as it was nowhere: it goes to what the task says.
+      // text, as long as it was nowhere: it goes to what the task says. By the keyboard, it is in that already.
       checkbox.addEventListener("click", () => {
         const { editor, getPos } = props;
         const pos = getPos();
-        if (pos === undefined || !editor.isEditable || editor.view.hasFocus()) return;
+        if (pos === undefined || !editor.isEditable || editor.view.hasFocus() || isOnControl(editor.state)) return;
         editor.commands.setTextSelection(pos + node.child(0).nodeSize);
       });
       return {
