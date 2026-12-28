@@ -4,21 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { isEmpty } from "lodash-es";
-
-/**
- * @description Returns valid keys from object whose value is not falsy
- * @param {any} obj Object to check
- * @returns {string[]} Array of valid keys
- * @example
- * getValidKeysFromObject({a: 1, b: 0, c: null}) // returns ['a']
- */
-export const getValidKeysFromObject = (obj: any) => {
-  if (!obj || isEmpty(obj) || typeof obj !== "object" || Array.isArray(obj)) return [];
-
-  return Object.keys(obj).filter((key) => !!obj[key]);
-};
-
 /**
  * @description Sorts dropdown options with selected items appearing first
  * @param {T[]} options Array of dropdown options with value property
