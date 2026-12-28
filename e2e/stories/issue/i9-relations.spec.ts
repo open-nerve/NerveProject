@@ -21,7 +21,7 @@ import {
 } from "../../fixtures/issues";
 import { descriptionBox } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
-import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { newAccount, newBrowser, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
@@ -166,9 +166,8 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   await expect(issueRow(page, source.id)).toBeVisible();
   await expectListPageQuiet(page, watch);
 
-  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const { page: otherPage, close } = await newBrowser(browser, new URL(page.url()).origin);
   try {
-    const otherPage = await context.newPage();
     const otherWatch = await openIssueDetail(otherPage, { ...seed, project: ops, member: peer }, cross);
     await expect(descriptionBox(otherPage, cross.id).locator("[contenteditable]")).toBeVisible();
     const relationsButton = otherPage.getByRole("button", { name: "Relations 1", exact: true });
@@ -192,7 +191,7 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
     await expect(row).toHaveCount(0);
     await expectListPageQuiet(otherPage, otherWatch);
   } finally {
-    await context.close();
+    await close();
   }
   await expectRelations(
     db,

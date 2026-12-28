@@ -1,5 +1,3 @@
-import type { Browser, Page } from "@playwright/test";
-
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
@@ -8,16 +6,10 @@ import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { bearer, emailFor, login, password, recordOf, register } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { onboard } from "../../fixtures/cycle-progress-pages";
-import { newAccount } from "../../fixtures/people";
+import { newAccount, newBrowser } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // A3, signing in (M2 design 2), with next_path (3.18).
-
-/** A page in a browser context of its own: signed out, whatever the other pages did. */
-async function freshPage(browser: Browser, baseURL: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL });
-  return context.newPage();
-}
 
 test("A3 (page): signing in comes back to the page asked for, and only to a page of this site", async ({
   browser,
@@ -37,7 +29,7 @@ test("A3 (page): signing in comes back to the page asked for, and only to a page
   // Signed out, a page behind the sign-in goes to the sign-in page; the page comes back after it, with
   // its query and fragment.
   const asked = "/settings/profile/general?tab=x#y";
-  const page = await freshPage(browser, nerve.baseURL);
+  const { page, close } = await newBrowser(browser, nerve.baseURL);
   await page.goto(asked);
   await expectArrival(page, signInPath(asked));
   expect(signInPath(asked)).toBe("/?next_path=%2Fsettings%2Fprofile%2Fgeneral%3Ftab%3Dx%23y");
@@ -50,14 +42,14 @@ test("A3 (page): signing in comes back to the page asked for, and only to a page
     userAgent,
     ip: "127.0.0.1",
   });
-  await page.context().close();
+  await close();
 
   // A next_path that could lead elsewhere is dropped: the landing instead, which for an account with no
   // workspace is /create-workspace (M3 design 3.14). Neither the landing nor that page asks an older API as
   // it mounts (M2 design 3.1): the landing asks nerve for the account's workspaces.
   await Promise.all(
     ["//evil.example", "/\\evil.example", "javascript:alert(1)", "/\t/evil.example"].map(async (nextPath) => {
-      const other = await freshPage(browser, nerve.baseURL);
+      const { page: other, close: closeOther } = await newBrowser(browser, nerve.baseURL);
       const watch = await watchPage(other);
       await other.goto(`/?next_path=${encodeURIComponent(nextPath)}`);
       expect(await submitSignIn(other, email, password), nextPath).toBe(200);
@@ -66,7 +58,7 @@ test("A3 (page): signing in comes back to the page asked for, and only to a page
       expect(watch.oldApiRequests, nextPath).toEqual([]);
       expect(watch.apiFailures, nextPath).toEqual([]);
       expect(watch.pageErrors, nextPath).toEqual([]);
-      await other.context().close();
+      await closeOther();
     })
   );
 });

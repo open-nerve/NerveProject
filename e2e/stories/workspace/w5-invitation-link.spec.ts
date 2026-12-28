@@ -13,7 +13,7 @@ import {
 import { submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { retryButton } from "../../fixtures/locators/controls";
-import { registerOnboarded } from "../../fixtures/people";
+import { newBrowser, registerOnboarded } from "../../fixtures/people";
 import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
@@ -187,8 +187,7 @@ test("W5 (page): the invitee signs in from the link and accepts", async ({ api, 
   await invite(api, admin.access_token, third, [{ email: carolEmail, role: 15 }]);
   const toThird = await invitationTo(api, admin.access_token, third, carolEmail);
 
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
+  const { page, close } = await newBrowser(browser, baseURL ?? "");
   const watch = await watchPage(page);
   const recorded = recordApi(page);
   await page.goto(invitationLinkOf(toAcme));
@@ -273,7 +272,7 @@ test("W5 (page): the invitee signs in from the link and accepts", async ({ api, 
       "Failed to load resource: the server responded with a status of 404 (Not Found)",
     ],
   });
-  await context.close();
+  await close();
 });
 
 // Another address's invitation, once nerve refuses the answer, says it was sent to another address, offers no answer

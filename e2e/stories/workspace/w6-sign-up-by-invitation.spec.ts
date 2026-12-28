@@ -5,7 +5,7 @@ import { expectInvitations, expectMembership, lastWorkspaceOf } from "../../fixt
 import { bearer, emailFor, password, registeredPAT, type RegisterInvitation } from "../../fixtures/auth";
 import { fillSignUp, formAlert, submitSignIn, submitSignUp } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { registerOnboarded } from "../../fixtures/people";
+import { newBrowser, registerOnboarded } from "../../fixtures/people";
 import { readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
@@ -134,7 +134,7 @@ test("W6 (page): with sign-up off, the invitation's link lets its address sign u
   db,
   nerveWith,
 }, testInfo) => {
-  const { slug, acme, carolEmail, toCarol, context, page, watch, recorded } =
+  const { slug, acme, carolEmail, toCarol, close, page, watch, recorded } =
     await test.step("The workspace and the invitation are the closed nerve's, as in W6's API version", async () => {
       const closed = await nerveWith({ NERVE_AUTH__SIGNUP_ENABLED: "false" });
       const closedApi = createApi(closed.baseURL);
@@ -147,11 +147,10 @@ test("W6 (page): with sign-up off, the invitation's link lets its address sign u
       if (!toCarol) {
         throw new Error("the invitation was not created");
       }
-      const context = await browser.newContext({ baseURL: closed.baseURL });
-      const page = await context.newPage();
+      const { page, close } = await newBrowser(browser, closed.baseURL);
       const watch = await watchPage(page);
       const recorded = recordApi(page);
-      return { slug, acme, carolEmail, toCarol, context, page, watch, recorded };
+      return { slug, acme, carolEmail, toCarol, close, page, watch, recorded };
     });
 
   await test.step("Without a link, M2's sign-up page: nerve says sign-up is closed", async () => {
@@ -204,7 +203,7 @@ test("W6 (page): with sign-up off, the invitation's link lets its address sign u
     await expectQuietConsole(page, watch, {
       errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
     });
-    await context.close();
+    await close();
   });
 });
 
@@ -222,8 +221,7 @@ test("W6 (page): with sign-up on, one who has an account goes from the sign-in p
   if (!toDave) {
     throw new Error("the invitation was not created");
   }
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
+  const { page, close } = await newBrowser(browser, baseURL ?? "");
   await page.goto(authPathOf("/", toDave));
   await page.getByRole("link", { name: "Sign up", exact: true }).click();
   await expectArrival(page, authPathOf("/sign-up", toDave));
@@ -234,5 +232,5 @@ test("W6 (page): with sign-up on, one who has an account goes from the sign-in p
   await expect(page.getByText(/^Join\s+A\s+Acme$/)).toBeVisible();
   expect(await submitSignIn(page, daveEmail, password)).toBe(200);
   await expectArrival(page, invitationLinkOf(toDave));
-  await context.close();
+  await close();
 });

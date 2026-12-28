@@ -7,7 +7,7 @@ import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
-import { watchForRepeatedIds } from "./repeated-ids";
+import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
 import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 
@@ -69,7 +69,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   context: async ({ context }, use) => {
     const repeatedIds = await watchForRepeatedIds(context);
     await use(context);
-    expect(repeatedIds(), "DOM ids that two elements of a page had").toEqual([]);
+    expect(await repeatedIds(), repeatedIdsMessage).toEqual([]);
   },
   // page and request resolve relative URLs against the worker's nerve.
   baseURL: async ({ nerve }, use) => {

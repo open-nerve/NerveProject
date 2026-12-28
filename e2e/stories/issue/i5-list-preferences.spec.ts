@@ -12,7 +12,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { accountId, emailFor, signInContext } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
@@ -26,7 +26,7 @@ import { createIssue, listIssues, type IssueQuery } from "../../fixtures/issues"
 import { retryButton } from "../../fixtures/locators/controls";
 import { issueBlock } from "../../fixtures/locators/issue-list";
 import { addFilterButton, groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
-import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { anotherBrowser, newAccount, registerOnboarded } from "../../fixtures/people";
 import { answerTo, bodiesSentTo, sentTo } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -336,10 +336,8 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   expect(await readProjectPreferences(api, b.token, project.id)).toEqual(bBefore);
   expect(await readProjectPreferences(api, a.token, otherProject.id)).toEqual(otherBefore);
   // A separate real session sees all five rows; A's saved filter must not apply to B.
-  const context = await browser.newContext({ baseURL: nerve.baseURL });
+  const { page: bPage, close } = await anotherBrowser(browser, nerve.baseURL, bTokens);
   try {
-    await signInContext(context, nerve.baseURL, bTokens);
-    const bPage = await context.newPage();
     const bWatch = await watchPage(bPage);
     await bPage.goto(seed.path);
     await Promise.all(
@@ -348,7 +346,7 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
     await expect(removeFilterButtons(bPage)).toHaveCount(0);
     await expectListPageQuiet(bPage, bWatch);
   } finally {
-    await context.close();
+    await close();
   }
   await page.goto(`/${slug}/projects/${otherProject.id}/issues`);
   await expect(addFilterButton(page)).toBeVisible();

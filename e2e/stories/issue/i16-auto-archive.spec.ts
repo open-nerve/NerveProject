@@ -6,7 +6,7 @@ import { activityPage, createIssue, issueRead, listIssues, updateIssue } from ".
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { issueRow } from "../../fixtures/locators/issue-list";
-import { newAccount } from "../../fixtures/people";
+import { newAccount, newBrowser } from "../../fixtures/people";
 import { answerTo } from "../../fixtures/requests";
 import { listStates } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
@@ -204,14 +204,13 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   });
   const active = await createIssue(before.api, seed.member.token, seed.project.id, { name: "Old active" });
   const changed = await createIssue(before.api, seed.member.token, seed.project.id, { name: "Completed recently" });
-  const firstContext = await browser.newContext({ baseURL: before.nerve.baseURL });
+  const { page: first, close: closeFirst } = await newBrowser(browser, before.nerve.baseURL);
   try {
-    const first = await firstContext.newPage();
     const { watch } = await openIssueList(first, seed);
     await expect(issueRow(first, old.id)).toBeVisible();
     await expectListPageQuiet(first, watch);
   } finally {
-    await firstContext.close();
+    await closeFirst();
   }
   const advanced = await world.advance("744h");
   expect(before.nerve.exitCode).toBe(0);
@@ -245,9 +244,8 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   expect(
     (await listIssues(advanced.api, tokens.access_token, seed.project.id)).data?.map((row) => row.id).toSorted()
   ).toEqual([active.id, changed.id, recent.id].toSorted());
-  const context = await browser.newContext({ baseURL: advanced.nerve.baseURL });
+  const { page, close } = await newBrowser(browser, advanced.nerve.baseURL);
   try {
-    const page = await context.newPage();
     const archives = `/${seed.slug}/projects/${seed.project.id}/archives/issues`;
     const { watch } = await openIssueList(page, { ...seed, path: archives });
     await expect(issueRow(page, old.id)).toBeVisible();
@@ -301,6 +299,6 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     await info.attach("restored-timeline", { body: await page.screenshot(), contentType: "image/png" });
     await expectListPageQuiet(page, watch);
   } finally {
-    await context.close();
+    await close();
   }
 });

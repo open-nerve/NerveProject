@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, type TestInfo } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, type TestInfo } from "@playwright/test";
 
 import type { Api } from "./api";
 import {
@@ -15,6 +15,7 @@ import {
 } from "./auth";
 import { submitSignIn } from "./auth-pages";
 import { expectQuietConsole, type PageWatch, watchPage } from "./browser";
+import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 
 // The people of a story: their accounts, and the browsers they sign in with.
 
@@ -66,37 +67,58 @@ export async function namedPerson(api: Api, testInfo: TestInfo, label: string): 
   return one;
 }
 
+/** A browser of its own beside the test's page. */
+interface OwnBrowser {
+  context: BrowserContext;
+  page: Page;
+  /** Closes the browser, once no page of it had an id twice, as the test's own page is checked (watchForRepeatedIds). */
+  close: () => Promise<void>;
+}
+
+/** A page of a browser of its own at the nerve of baseURL, signed out, on the clock of timezoneId when given. */
+export async function newBrowser(browser: Browser, baseURL: string, timezoneId?: string): Promise<OwnBrowser> {
+  const context = await browser.newContext({ baseURL, timezoneId });
+  const repeatedIds = await watchForRepeatedIds(context);
+  return {
+    context,
+    page: await context.newPage(),
+    close: async () => {
+      const repeated = await repeatedIds();
+      await context.close();
+      expect(repeated, repeatedIdsMessage).toEqual([]);
+    },
+  };
+}
+
 /**
- * A page of a browser of its own, signed in with tokens at the nerve of baseURL: another person's, beside the test's
- * page, on the clock of timezoneId when given (the machine's otherwise). Its context closes when the test's function
- * returned by it is called.
+ * A page of a browser of its own (newBrowser), signed in with tokens at the nerve of baseURL: another person's, beside
+ * the test's page, on the clock of timezoneId when given (the machine's otherwise).
  */
 export async function anotherBrowser(
   browser: Browser,
   baseURL: string,
   tokens: AuthTokens,
   timezoneId?: string
-): Promise<{ page: Page; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL, timezoneId });
-  await signInContext(context, baseURL, tokens);
-  return { page: await context.newPage(), close: () => context.close() };
+): Promise<OwnBrowser> {
+  const other = await newBrowser(browser, baseURL, timezoneId);
+  await signInContext(other.context, baseURL, tokens);
+  return other;
 }
 
 /**
- * Signs the account of email in through the sign-in form, in a browser of its own at the nerve of baseURL, watched
- * from its first page: resolves once nerve has let it in. Its context closes when the function returned is called.
+ * Signs the account of email in through the sign-in form, in a browser of its own (newBrowser) at the nerve of baseURL,
+ * watched from its first page: resolves once nerve has let it in.
  */
 export async function signInAnew(
   browser: Browser,
   baseURL: string,
   email: string
-): Promise<{ page: Page; watch: PageWatch; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  const watch = await watchPage(page);
-  await page.goto("/");
-  expect(await submitSignIn(page, email, password), `the sign-in of ${email}`).toBe(200);
-  return { page, watch, close: () => context.close() };
+): Promise<OwnBrowser & { watch: PageWatch }> {
+  const own = await newBrowser(browser, baseURL);
+  const watch = await watchPage(own.page);
+  await own.page.goto("/");
+  expect(await submitSignIn(own.page, email, password), `the sign-in of ${email}`).toBe(200);
+  return { ...own, watch };
 }
 
 /**
