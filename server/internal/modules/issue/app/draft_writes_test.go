@@ -48,11 +48,8 @@ func TestDraftCRUD(t *testing.T) {
 		if err != nil || w.s.deleted.ID != w.s.row.ID || w.s.deleted.By != alice || !w.s.deleted.At.Equal(clockNow) {
 			t.Fatalf("delete=%+v err=%v", w.s.deleted, err)
 		}
-		for _, call := range w.log.calls {
-			if call == line("Enter", web, "outside tx") {
-				t.Fatal("delete entered gate")
-			}
-		}
+		sharedtest.WantWrites(t, w.log.calls, "Begin", line("LockDraft", w.s.row.ID), "Now", "DeleteDraft", "DeleteDraftAssets")
+		sharedtest.WantNone(t, w.log.calls, "Enter")
 	})
 	for _, op := range []string{"create", "update"} {
 		t.Run("NUL before reads "+op, func(t *testing.T) {

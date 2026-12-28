@@ -108,10 +108,10 @@ func TestDescriptionVersionVisibility(t *testing.T) {
 			} else if err != nil || v.HTML != "<p>Saved</p>" {
 				t.Fatal(v, err)
 			}
-			for _, call := range w.log.calls {
-				if call == "Begin" {
-					t.Fatal("get entered transaction")
-				}
+			sharedtest.WantNone(t, w.log.calls, "Begin")
+			if tt.found {
+				sharedtest.WantOrder(t, w.log.calls, line("GetDescriptionVersion", carol, "outside tx"), line("GetIssue", id, "outside tx"),
+					line("Authorize", alice, domain.ActionReadDescriptionVersion, acme, web, "outside tx"))
 			}
 		})
 	}
