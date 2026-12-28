@@ -58,33 +58,35 @@ func logged(logs *strings.Builder) string {
 // its lock itself, so its calls are compared whole.
 func TestExecuteCreatesTheWorkspaceWithTheCallerAsAdmin(t *testing.T) {
 	for _, user := range []app.AccountState{alice, bob} {
-		uc, f := newCreate(true)
-		size := "11-50"
+		t.Run(user.Email, func(t *testing.T) {
+			uc, f := newCreate(true)
+			size := "11-50"
 
-		got, err := uc.Execute(as(user), domain.NewWorkspace{Name: "Acme", Slug: "acme", OrganizationSize: &size})
+			got, err := uc.Execute(as(user), domain.NewWorkspace{Name: "Acme", Slug: "acme", OrganizationSize: &size})
 
-		if err != nil {
-			t.Fatalf("%s: Execute() = %v", user.Email, err)
-		}
-		at := clockNow.Format(time.RFC3339Nano)
-		want := []string{
-			"Begin", "ShareAccount " + user.ID.String(),
-			"CreateWorkspace " + got.ID.String() + ` "Acme" acme 11-50 UTC by ` + user.ID.String() + " at " + at,
-			"CreateMember " + user.ID.String() + " in " + got.ID.String() + " as 20 by " + user.ID.String() + " at " + at,
-		}
-		if !slices.Equal(f.log.calls, want) {
-			t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
-		}
-		if got.ID == uuid.Nil() || got.Name != "Acme" || got.Slug != "acme" || *got.OrganizationSize != "11-50" || got.Timezone != "UTC" ||
-			got.Role != shared.RoleAdmin || got.TotalMembers != 1 || !got.CreatedAt.Equal(now) || !got.UpdatedAt.Equal(now) {
-			t.Errorf("%s: Execute() = %+v, want acme as stored, with the caller its admin and only member", user.Email, got)
-		}
-		if m := f.workspaces.members; len(m) != 1 || m[0].ID == uuid.Nil() || m[0].ID == got.ID {
-			t.Errorf("%s: members = %+v, want one with its own id", user.Email, m)
-		}
-		if line, want := logged(f.logs), createdLog(got.ID, user, "api"); line != want {
-			t.Errorf("%s: log = %q, want %q", user.Email, line, want)
-		}
+			if err != nil {
+				t.Fatalf("Execute() = %v", err)
+			}
+			at := clockNow.Format(time.RFC3339Nano)
+			want := []string{
+				"Begin", "ShareAccount " + user.ID.String(),
+				"CreateWorkspace " + got.ID.String() + ` "Acme" acme 11-50 UTC by ` + user.ID.String() + " at " + at,
+				"CreateMember " + user.ID.String() + " in " + got.ID.String() + " as 20 by " + user.ID.String() + " at " + at,
+			}
+			if !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
+			}
+			if got.ID == uuid.Nil() || got.Name != "Acme" || got.Slug != "acme" || *got.OrganizationSize != "11-50" || got.Timezone != "UTC" ||
+				got.Role != shared.RoleAdmin || got.TotalMembers != 1 || !got.CreatedAt.Equal(now) || !got.UpdatedAt.Equal(now) {
+				t.Errorf("Execute() = %+v, want acme as stored, with the caller its admin and only member", got)
+			}
+			if m := f.workspaces.members; len(m) != 1 || m[0].ID == uuid.Nil() || m[0].ID == got.ID {
+				t.Errorf("members = %+v, want one with its own id", m)
+			}
+			if line, want := logged(f.logs), createdLog(got.ID, user, "api"); line != want {
+				t.Errorf("log = %q, want %q", line, want)
+			}
+		})
 	}
 }
 
@@ -135,16 +137,18 @@ func TestExecuteRefusesInvalidValuesBeforeTheTransaction(t *testing.T) {
 // and writes nothing (M3 design 3.6 convention 6).
 func TestExecuteRefusesAnAccountNoLongerActive(t *testing.T) {
 	gone := app.AccountState{ID: uuid.NewV7()}
-	for _, user := range []app.AccountState{carol, gone} {
-		uc, f := newCreate(true)
-		_, err := uc.Execute(as(user), domain.NewWorkspace{Name: "Acme", Slug: "acme"})
-		if !errors.Is(err, shared.Unauthenticated()) {
-			t.Errorf("%s: Execute() = %v, want 401 unauthorized", user.ID, err)
-		}
-		lockPath.WantGotTo(t, f.log.calls, "Begin", "ShareAccount "+user.ID.String())
-		if f.logs.Len() != 0 {
-			t.Errorf("%s: log = %q, want nothing", user.ID, f.logs)
-		}
+	for name, user := range map[string]app.AccountState{"deactivated": carol, "deleted": gone} {
+		t.Run(name, func(t *testing.T) {
+			uc, f := newCreate(true)
+			_, err := uc.Execute(as(user), domain.NewWorkspace{Name: "Acme", Slug: "acme"})
+			if !errors.Is(err, shared.Unauthenticated()) {
+				t.Errorf("Execute() = %v, want 401 unauthorized", err)
+			}
+			lockPath.WantGotTo(t, f.log.calls, "Begin", "ShareAccount "+user.ID.String())
+			if f.logs.Len() != 0 {
+				t.Errorf("log = %q, want nothing", f.logs)
+			}
+		})
 	}
 }
 
@@ -205,26 +209,28 @@ func TestExecuteWithoutACaller(t *testing.T) {
 // address, normalized, whatever workspace.creation_enabled says (M3 design
 // 3.11).
 func TestExecuteForAdminCreatesForTheAccountOfTheAddress(t *testing.T) {
-	for _, enabled := range []bool{true, false} {
-		uc, f := newCreate(enabled)
+	for name, enabled := range map[string]bool{"creation enabled": true, "creation disabled": false} {
+		t.Run(name, func(t *testing.T) {
+			uc, f := newCreate(enabled)
 
-		got, err := uc.ExecuteForAdmin(context.Background(), "  Bob@Corp.COM ", domain.NewWorkspace{Name: "Acme", Slug: "acme"})
+			got, err := uc.ExecuteForAdmin(context.Background(), "  Bob@Corp.COM ", domain.NewWorkspace{Name: "Acme", Slug: "acme"})
 
-		if err != nil || got.Role != shared.RoleAdmin || got.TotalMembers != 1 {
-			t.Fatalf("enabled %v: ExecuteForAdmin() = %+v, %v", enabled, got, err)
-		}
-		at := clockNow.Format(time.RFC3339Nano)
-		want := []string{
-			"Begin", "ShareAccountByEmail bob@corp.com",
-			"CreateWorkspace " + got.ID.String() + ` "Acme" acme <nil> UTC by ` + bob.ID.String() + " at " + at,
-			"CreateMember " + bob.ID.String() + " in " + got.ID.String() + " as 20 by " + bob.ID.String() + " at " + at,
-		}
-		if !slices.Equal(f.log.calls, want) {
-			t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
-		}
-		if line, want := logged(f.logs), createdLog(got.ID, bob, "cli"); line != want {
-			t.Errorf("enabled %v: log = %q, want %q", enabled, line, want)
-		}
+			if err != nil || got.Role != shared.RoleAdmin || got.TotalMembers != 1 {
+				t.Fatalf("ExecuteForAdmin() = %+v, %v", got, err)
+			}
+			at := clockNow.Format(time.RFC3339Nano)
+			want := []string{
+				"Begin", "ShareAccountByEmail bob@corp.com",
+				"CreateWorkspace " + got.ID.String() + ` "Acme" acme <nil> UTC by ` + bob.ID.String() + " at " + at,
+				"CreateMember " + bob.ID.String() + " in " + got.ID.String() + " as 20 by " + bob.ID.String() + " at " + at,
+			}
+			if !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
+			}
+			if line, want := logged(f.logs), createdLog(got.ID, bob, "cli"); line != want {
+				t.Errorf("log = %q, want %q", line, want)
+			}
+		})
 	}
 }
 

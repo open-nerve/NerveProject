@@ -95,31 +95,33 @@ func TestDeleteWorkspaceLocksThenDecidesThenCascades(t *testing.T) {
 		user app.AccountState
 		w    domain.Workspace
 	}{{alice, acme}, {bob, beta}} {
-		uc, f := newDelete()
-		if err := uc.Execute(as(tt.user), tt.w.Slug); err != nil {
-			t.Errorf("%s, %s: Execute() = %v", tt.user.Email, tt.w.Slug, err)
-		}
-		want := slices.Concat(lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionDelete), deletionLocks(tt.w),
-			cascadeCalls(tt.user, tt.w))
-		if f.tx.Calls != 1 {
-			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, want...)
-		if len(f.events) != 1 {
-			t.Fatal("missing workspace event", f.events)
-		}
-		e := f.events[0]
-		changes := make([]shared.Change, 0, len(lockedProjects))
-		for _, id := range lockedProjects {
-			changes = append(changes, shared.Change{Field: "project", OldID: &id})
-		}
-		if e.ID == (uuid.UUID{}) || e.Type != "workspace.deleted" || e.Entity != (shared.EntityRef{Kind: "workspace", ID: tt.w.ID}) || e.WorkspaceID != tt.w.ID || e.ProjectID != (uuid.UUID{}) || e.ActorID == nil || *e.ActorID != tt.user.ID || !e.OccurredAt.Equal(now) || !reflect.DeepEqual(e.Changes, changes) {
-			t.Fatalf("event=%+v", e)
-		}
-		wantLog := `level=INFO msg="workspace deleted" workspace_id=` + tt.w.ID.String() + " user_id=" + tt.user.ID.String() + "\n"
-		if _, got, _ := strings.Cut(f.logs.String(), " "); got != wantLog {
-			t.Errorf("%s, %s: log %q, want %q", tt.user.Email, tt.w.Slug, got, wantLog)
-		}
+		t.Run(tt.w.Slug, func(t *testing.T) {
+			uc, f := newDelete()
+			if err := uc.Execute(as(tt.user), tt.w.Slug); err != nil {
+				t.Errorf("Execute() = %v", err)
+			}
+			want := slices.Concat(lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionDelete), deletionLocks(tt.w),
+				cascadeCalls(tt.user, tt.w))
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, want...)
+			if len(f.events) != 1 {
+				t.Fatal("missing workspace event", f.events)
+			}
+			e := f.events[0]
+			changes := make([]shared.Change, 0, len(lockedProjects))
+			for _, id := range lockedProjects {
+				changes = append(changes, shared.Change{Field: "project", OldID: &id})
+			}
+			if e.ID == (uuid.UUID{}) || e.Type != "workspace.deleted" || e.Entity != (shared.EntityRef{Kind: "workspace", ID: tt.w.ID}) || e.WorkspaceID != tt.w.ID || e.ProjectID != (uuid.UUID{}) || e.ActorID == nil || *e.ActorID != tt.user.ID || !e.OccurredAt.Equal(now) || !reflect.DeepEqual(e.Changes, changes) {
+				t.Fatalf("event=%+v", e)
+			}
+			wantLog := `level=INFO msg="workspace deleted" workspace_id=` + tt.w.ID.String() + " user_id=" + tt.user.ID.String() + "\n"
+			if _, got, _ := strings.Cut(f.logs.String(), " "); got != wantLog {
+				t.Errorf("log %q, want %q", got, wantLog)
+			}
+		})
 	}
 }
 

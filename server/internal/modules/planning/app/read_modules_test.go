@@ -81,19 +81,21 @@ func TestListModules(t *testing.T) {
 		list     string
 		want     []uuid.UUID
 	}{{false, "ListModules", []uuid.UUID{lockModule, second}}, {true, "ListModules archived", []uuid.UUID{old}}} {
-		w.calls = nil
-		got, err := w.listModules(lockProject, tt.archived)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.wantRead(t, domain.ActionModuleRead, tt.list, "StateGroups", "ModuleCounts")
-		var ids []uuid.UUID
-		for _, m := range got {
-			ids = append(ids, m.ID)
-		}
-		if !slices.Equal(ids, tt.want) {
-			t.Errorf("archived=%t: modules %v, want %v", tt.archived, ids, tt.want)
-		}
+		t.Run(tt.list, func(t *testing.T) {
+			w.calls = nil
+			got, err := w.listModules(lockProject, tt.archived)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.wantRead(t, domain.ActionModuleRead, tt.list, "StateGroups", "ModuleCounts")
+			var ids []uuid.UUID
+			for _, m := range got {
+				ids = append(ids, m.ID)
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("modules %v, want %v", ids, tt.want)
+			}
+		})
 	}
 	empty := uuid.NewV7()
 	w.facts[empty] = ProjectFacts{WorkspaceID: lockWorkspace}

@@ -28,19 +28,21 @@ func TestUpdateWorkspaceInvitationLocksThenDecidesThenWrites(t *testing.T) {
 		inv  domain.Invitation
 		role shared.Role
 	}{{alice, carolToAcme, shared.RoleGuest}, {alice, carolToAcme, shared.RoleAdmin}, {bob, erinToBeta, shared.RoleMember}} {
-		f := newInvitations()
-		got, err := f.update().Execute(as(tt.user), tt.inv.ID, tt.role)
-		want := tt.inv
-		want.Role = tt.role
-		if err != nil || !sameInvitations([]domain.InvitationWithToken{got}, []domain.InvitationWithToken{withToken(f.mac, want)}) {
-			t.Errorf("%s to %d: Execute() = %+v, %v; want %+v", tt.inv.Email, tt.role, got, err, withToken(f.mac, want))
-		}
-		wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationUpdate),
-			fmt.Sprintf("UpdateInvitationRole %s to %d by %s at %s", tt.inv.ID, tt.role, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if f.tx.Calls != 1 {
-			t.Errorf("%s to %d: %d transactions, want one", tt.inv.Email, tt.role, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		t.Run(fmt.Sprintf("%s to %d", tt.inv.Email, tt.role), func(t *testing.T) {
+			f := newInvitations()
+			got, err := f.update().Execute(as(tt.user), tt.inv.ID, tt.role)
+			want := tt.inv
+			want.Role = tt.role
+			if err != nil || !sameInvitations([]domain.InvitationWithToken{got}, []domain.InvitationWithToken{withToken(f.mac, want)}) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, withToken(f.mac, want))
+			}
+			wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationUpdate),
+				fmt.Sprintf("UpdateInvitationRole %s to %d by %s at %s", tt.inv.ID, tt.role, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		})
 	}
 }
 

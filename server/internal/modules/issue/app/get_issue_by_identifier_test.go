@@ -92,13 +92,15 @@ func identified(number int, id uuid.UUID) []string {
 // ops's, and so is iş-7 once web's identifier is İŞ (M4 design 3.7).
 func TestGetIssueByIdentifierReadsTheWorkItem(t *testing.T) {
 	for _, tt := range []struct{ identifier, stored string }{{"WEB-7", "WEB"}, {"web-7", "WEB"}, {"wEb-7", "WEB"}, {"iş-7", "İŞ"}} {
-		uc, b, id := newGetByIdentifier()
-		b.projects.projects[1].Identifier = tt.stored
-		got, err := uc.Execute(as(alice), "acme", tt.identifier)
-		if want := readIssue(id); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("Execute(%s) = %+v, %v; want %+v", tt.identifier, got, err, want)
-		}
-		sharedtest.WantOrder(t, b.log.calls, append(identified(7, id), counted(id))...)
+		t.Run(tt.identifier, func(t *testing.T) {
+			uc, b, id := newGetByIdentifier()
+			b.projects.projects[1].Identifier = tt.stored
+			got, err := uc.Execute(as(alice), "acme", tt.identifier)
+			if want := readIssue(id); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("Execute(%s) = %+v, %v; want %+v", tt.identifier, got, err, want)
+			}
+			sharedtest.WantOrder(t, b.log.calls, append(identified(7, id), counted(id))...)
+		})
 	}
 }
 

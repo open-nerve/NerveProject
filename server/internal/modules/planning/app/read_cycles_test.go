@@ -92,22 +92,24 @@ func TestListCycles(t *testing.T) {
 		want     []uuid.UUID
 		status   domain.Status
 	}{{false, "ListCycles", []uuid.UUID{lockCycle}, domain.StatusCurrent}, {true, "ListCycles archived", []uuid.UUID{other}, domain.StatusCompleted}} {
-		w.calls = nil
-		got, err := w.list(lockProject, tt.archived)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.wantRead(t, domain.ActionCycleRead, tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
-		var ids []uuid.UUID
-		for _, c := range got {
-			ids = append(ids, c.ID)
-			if c.Status != tt.status {
-				t.Errorf("archived=%t: %s is %s, want %s", tt.archived, c.ID, c.Status, tt.status)
+		t.Run(tt.list, func(t *testing.T) {
+			w.calls = nil
+			got, err := w.list(lockProject, tt.archived)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		if !slices.Equal(ids, tt.want) {
-			t.Errorf("archived=%t: cycles %v, want %v", tt.archived, ids, tt.want)
-		}
+			w.wantRead(t, domain.ActionCycleRead, tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
+			var ids []uuid.UUID
+			for _, c := range got {
+				ids = append(ids, c.ID)
+				if c.Status != tt.status {
+					t.Errorf("%s is %s, want %s", c.ID, c.Status, tt.status)
+				}
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("cycles %v, want %v", ids, tt.want)
+			}
+		})
 	}
 	// A project without cycles lists none, as an empty list.
 	empty := uuid.NewV7()

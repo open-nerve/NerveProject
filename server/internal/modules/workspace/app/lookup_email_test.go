@@ -36,13 +36,15 @@ var adminAccountLookups = map[string]func(t *testing.T, email string, held ...ap
 // M3).
 func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 	for name, run := range adminAccountLookups {
-		for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
-			calls, err := run(t, email)
-			if !errors.Is(err, domain.ErrAccountNotFound) {
-				t.Errorf("%s %q = %v, want workspace.account_not_found", name, email, err)
+		t.Run(name, func(t *testing.T) {
+			for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
+				calls, err := run(t, email)
+				if !errors.Is(err, domain.ErrAccountNotFound) {
+					t.Errorf("%q = %v, want workspace.account_not_found", email, err)
+				}
+				lockPath.WantGotTo(t, calls, "Begin")
 			}
-			lockPath.WantGotTo(t, calls, "Begin")
-		}
+		})
 	}
 }
 
@@ -52,10 +54,12 @@ func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 func TestAdminCommandsLookAUnicodeAddressUp(t *testing.T) {
 	dora := app.AccountState{ID: uuid.NewV7(), Email: "ab@bücher.de", Active: true}
 	for name, run := range adminAccountLookups {
-		calls, err := run(t, " AB@bücher.de ", dora)
-		if errors.Is(err, domain.ErrAccountNotFound) {
-			t.Errorf("%s = %v, want the account found", name, err)
-		}
-		sharedtest.WantOrder(t, calls, "Begin", "ShareAccountByEmail ab@bücher.de")
+		t.Run(name, func(t *testing.T) {
+			calls, err := run(t, " AB@bücher.de ", dora)
+			if errors.Is(err, domain.ErrAccountNotFound) {
+				t.Errorf("%v, want the account found", err)
+			}
+			sharedtest.WantOrder(t, calls, "Begin", "ShareAccountByEmail ab@bücher.de")
+		})
 	}
 }

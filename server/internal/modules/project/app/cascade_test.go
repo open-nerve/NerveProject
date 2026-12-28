@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,13 +44,15 @@ func TestDeleteWorkspaceProjects(t *testing.T) {
 		tests = append(tests, run{name, errDisk, steps[:i+1]})
 	}
 	for _, tt := range tests {
-		f := newWrites()
-		f.store.errs = map[string]error{tt.fail: errDisk}
-		inTx := sharedtest.TxContext(context.Background())
-		err := app.NewCascade(f.store, &fakeLocker{}, &fakeDemoter{}, &fakeEnder{}).DeleteWorkspaceProjects(inTx, workspace, by, clockNow)
-		if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
-			t.Errorf("failing %q: DeleteWorkspaceProjects() = %v, the steps\n%q\nwant %v,\n%q", tt.fail, err, f.log.calls, tt.wantErr, tt.want)
-		}
+		t.Run(cmp.Or(tt.fail, "nothing")+" fails", func(t *testing.T) {
+			f := newWrites()
+			f.store.errs = map[string]error{tt.fail: errDisk}
+			inTx := sharedtest.TxContext(context.Background())
+			err := app.NewCascade(f.store, &fakeLocker{}, &fakeDemoter{}, &fakeEnder{}).DeleteWorkspaceProjects(inTx, workspace, by, clockNow)
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
+				t.Errorf("DeleteWorkspaceProjects() = %v, the steps\n%q\nwant %v,\n%q", err, f.log.calls, tt.wantErr, tt.want)
+			}
+		})
 	}
 }
 

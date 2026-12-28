@@ -64,24 +64,26 @@ func TestCreateWorkspaceInvitationsLocksDecidesChecksThenInserts(t *testing.T) {
 		{bob, beta, []domain.NewInvitation{{Email: "carol@corp.com", Role: shared.RoleAdmin}}, []uuid.UUID{bob.ID},
 			"carol@corp.com as 20", []domain.NewInvitation{{Email: "carol@corp.com", Role: shared.RoleAdmin}}},
 	} {
-		f := newInvitations()
-		got, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(tt.user), tt.w.Slug, tt.batch)
-		if err != nil || len(got) != len(tt.want) {
-			t.Fatalf("%s invites to %s: %+v, %v; want %d invitations", tt.user.Email, tt.w.Slug, got, err, len(tt.want))
-		}
-		for i, inv := range got {
-			want := domain.InvitationWithToken{Invitation: domain.Invitation{ID: inv.ID, WorkspaceID: tt.w.ID, Email: tt.want[i].Email,
-				Role: tt.want[i].Role, CreatedAt: now, CreatedByID: &tt.user.ID}, Token: tokenOf(f.mac, inv.ID)}
-			if !sameInvitations([]domain.InvitationWithToken{inv}, []domain.InvitationWithToken{want}) || inv.ID == uuid.Nil() {
-				t.Errorf("%s invites to %s: invitation %d = %+v, want %+v", tt.user.Email, tt.w.Slug, i, inv, want)
+		t.Run(tt.user.Email+" to "+tt.w.Slug, func(t *testing.T) {
+			f := newInvitations()
+			got, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(tt.user), tt.w.Slug, tt.batch)
+			if err != nil || len(got) != len(tt.want) {
+				t.Fatalf("Execute() = %+v, %v; want %d invitations", got, err, len(tt.want))
 			}
-		}
-		wantCalls := append(creating(tt.user, tt.w, tt.active...),
-			fmt.Sprintf("CreateInvitations %s in %s by %s at %s", tt.insert, tt.w.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if f.tx.Calls != 1 {
-			t.Errorf("%s invites to %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+			for i, inv := range got {
+				want := domain.InvitationWithToken{Invitation: domain.Invitation{ID: inv.ID, WorkspaceID: tt.w.ID, Email: tt.want[i].Email,
+					Role: tt.want[i].Role, CreatedAt: now, CreatedByID: &tt.user.ID}, Token: tokenOf(f.mac, inv.ID)}
+				if !sameInvitations([]domain.InvitationWithToken{inv}, []domain.InvitationWithToken{want}) || inv.ID == uuid.Nil() {
+					t.Errorf("invitation %d = %+v, want %+v", i, inv, want)
+				}
+			}
+			wantCalls := append(creating(tt.user, tt.w, tt.active...),
+				fmt.Sprintf("CreateInvitations %s in %s by %s at %s", tt.insert, tt.w.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		})
 	}
 }
 

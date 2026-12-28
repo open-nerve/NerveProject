@@ -47,22 +47,25 @@ func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *sharedtest.Auth
 // answer is the list.
 func TestListProjects(t *testing.T) {
 	for _, tt := range []struct {
+		name     string
 		user     uuid.UUID
 		archived bool
 		v        domain.Visibility
 	}{
-		{alice, false, domain.Visibility{Public: true}},
-		{bob, true, domain.Visibility{All: true, Public: true}},
-		{carol, false, domain.Visibility{}},
+		{"alice", alice, false, domain.Visibility{Public: true}},
+		{"bob, the archived", bob, true, domain.Visibility{All: true, Public: true}},
+		{"carol", carol, false, domain.Visibility{}},
 	} {
-		uc, workspaces, _, _ := newList()
-		got, err := uc.Execute(as(tt.user), "acme", tt.archived)
-		if err != nil || len(got) != 1 || got[0].Name != "Web" {
-			t.Errorf("Execute() as %s = %+v, %v; want the list", tt.user, got, err)
-		}
-		sharedtest.WantWrites(t, workspaces.log.calls, append(checkedCaller(tt.user), "WorkspaceBySlug acme",
-			fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
-			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))...)
+		t.Run(tt.name, func(t *testing.T) {
+			uc, workspaces, _, _ := newList()
+			got, err := uc.Execute(as(tt.user), "acme", tt.archived)
+			if err != nil || len(got) != 1 || got[0].Name != "Web" {
+				t.Errorf("Execute() = %+v, %v; want the list", got, err)
+			}
+			sharedtest.WantWrites(t, workspaces.log.calls, append(checkedCaller(tt.user), "WorkspaceBySlug acme",
+				fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
+				fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))...)
+		})
 	}
 }
 

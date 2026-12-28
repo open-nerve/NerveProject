@@ -82,13 +82,15 @@ func TestDeactivateByEmailWhenAWriteFails(t *testing.T) {
 			"nothing logged", err, f.tx.Returned, f.log.calls, f.logs.String(), boom, before)
 	}
 	for _, want := range membershipsErrors {
-		f := newAdminFixture()
-		_, err := f.deactivate(&fakeMemberships{log: f.log, err: want}).Execute(context.Background(), "alice@corp.com")
-		if !errors.Is(err, want) || firstProblem(err) != firstProblem(want) || f.tx.Returned != err || f.logs.Len() != 0 ||
-			!slices.Equal(f.log.calls, deactivateByEmailCalls) {
-			t.Errorf("Execute() with the memberships failing = %v, its transaction's function returned %v, calls %q, logs %s; "+
-				"want %v as itself, the same, after %q, and nothing logged", err, f.tx.Returned, f.log.calls, f.logs.String(), want,
-				deactivateByEmailCalls)
-		}
+		t.Run(want.Error(), func(t *testing.T) {
+			f := newAdminFixture()
+			_, err := f.deactivate(&fakeMemberships{log: f.log, err: want}).Execute(context.Background(), "alice@corp.com")
+			if !errors.Is(err, want) || firstProblem(err) != firstProblem(want) || f.tx.Returned != err || f.logs.Len() != 0 ||
+				!slices.Equal(f.log.calls, deactivateByEmailCalls) {
+				t.Errorf("Execute() with the memberships failing = %v, its transaction's function returned %v, calls %q, logs %s; "+
+					"want %v as itself, the same, after %q, and nothing logged", err, f.tx.Returned, f.log.calls, f.logs.String(), want,
+					deactivateByEmailCalls)
+			}
+		})
 	}
 }

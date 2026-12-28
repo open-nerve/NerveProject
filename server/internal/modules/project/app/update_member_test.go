@@ -46,13 +46,15 @@ func TestUpdateProjectMember(t *testing.T) {
 		{"gina makes frank a member", gina, frank, shared.RoleMember},
 		{"gina makes alice an admin", gina, alice, shared.RoleAdmin},
 	} {
-		uc, f := newUpdateMember()
-		id, calls := f.memberOf(webID, tt.user), roleChanged(f, tt.caller, tt.user, tt.role)
-		m, err := uc.Execute(as(tt.caller), id, tt.role)
-		if want := (domain.Member{ID: id, ProjectID: webID, MemberID: tt.user, Role: tt.role, CreatedAt: memberSince}); err != nil || m != want {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, m, err, want)
-		}
-		sharedtest.WantWrites(t, f.log.calls, calls...)
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newUpdateMember()
+			id, calls := f.memberOf(webID, tt.user), roleChanged(f, tt.caller, tt.user, tt.role)
+			m, err := uc.Execute(as(tt.caller), id, tt.role)
+			if want := (domain.Member{ID: id, ProjectID: webID, MemberID: tt.user, Role: tt.role, CreatedAt: memberSince}); err != nil || m != want {
+				t.Errorf("Execute() = %+v, %v; want %+v", m, err, want)
+			}
+			sharedtest.WantWrites(t, f.log.calls, calls...)
+		})
 	}
 }
 

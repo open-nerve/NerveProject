@@ -209,27 +209,30 @@ func TestFanoutComparesARelationsWorkspaceAlone(t *testing.T) {
 // the fan-out, which writes nothing.
 func TestFanoutNumbersTheChangesAsSmallints(t *testing.T) {
 	for _, tt := range []struct {
+		name   string
 		before int
 		fails  bool
-	}{{32767, false}, {32768, true}} {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{bob}
-		f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
-		e := fanoutEvent("issue.updated", shared.EntityRef{Kind: "issue", ID: workItem}, &alice)
-		e.Changes = append(make([]shared.Change, tt.before), shared.Change{Field: "name", Old: str("Fix it"), New: str("Fix it now")})
-		for i := range tt.before {
-			e.Changes[i] = shared.Change{Field: "sort_order"}
-		}
-		err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e)
-		if tt.fails {
-			if err == nil || !strings.Contains(err.Error(), "32768") || len(f.inserted) != 0 {
-				t.Fatalf("position %d: %v, %v; want a failure naming it and nothing written", tt.before, err, f.inserted)
+	}{{"the last a smallint holds", 32767, false}, {"one past it", 32768, true}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{bob}
+			f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
+			e := fanoutEvent("issue.updated", shared.EntityRef{Kind: "issue", ID: workItem}, &alice)
+			e.Changes = append(make([]shared.Change, tt.before), shared.Change{Field: "name", Old: str("Fix it"), New: str("Fix it now")})
+			for i := range tt.before {
+				e.Changes[i] = shared.Change{Field: "sort_order"}
 			}
-			continue
-		}
-		if err != nil || len(f.inserted) != 1 || f.inserted[0].Rows[0].ChangeSeq != 32767 {
-			t.Fatalf("position %d: %v, %+v; want it sent", tt.before, err, f.inserted)
-		}
+			err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e)
+			if tt.fails {
+				if err == nil || !strings.Contains(err.Error(), "32768") || len(f.inserted) != 0 {
+					t.Fatalf("position %d: %v, %v; want a failure naming it and nothing written", tt.before, err, f.inserted)
+				}
+				return
+			}
+			if err != nil || len(f.inserted) != 1 || f.inserted[0].Rows[0].ChangeSeq != 32767 {
+				t.Fatalf("position %d: %v, %+v; want it sent", tt.before, err, f.inserted)
+			}
+		})
 	}
 }
 
@@ -283,14 +286,17 @@ func TestFanoutOfACommentDeletedSinceKeepsNoExcerpt(t *testing.T) {
 func TestFanoutFailsAtAPortsFailure(t *testing.T) {
 	read := commentedCalls()
 	for n, line := range read {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{alice, bob}
-		f.decisions = map[uuid.UUID]domain.Decision{alice: {Allowed: true}, carol: {Allowed: true}}
-		f.text = str("Look at this")
-		f.fail = strings.Fields(line)[0]
-		if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); !errors.Is(err, f.failure) || !slices.Equal(f.calls, read[:n+1]) || len(f.inserted) != 0 {
-			t.Errorf("%s failing: %v, calls %v; want its failure and no call after it", f.fail, err, f.calls)
-		}
+		port := strings.Fields(line)[0]
+		t.Run(port, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{alice, bob}
+			f.decisions = map[uuid.UUID]domain.Decision{alice: {Allowed: true}, carol: {Allowed: true}}
+			f.text = str("Look at this")
+			f.fail = port
+			if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); !errors.Is(err, f.failure) || !slices.Equal(f.calls, read[:n+1]) || len(f.inserted) != 0 {
+				t.Errorf("%v, calls %v; want its failure and no call after it", err, f.calls)
+			}
+		})
 	}
 	f := newFanoutPorts()
 	ports := &unreadIssue{f}

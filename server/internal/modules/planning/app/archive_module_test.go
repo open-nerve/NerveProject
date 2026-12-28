@@ -60,18 +60,20 @@ func (w *moduleArchives) execute(archive bool) (domain.Module, error) {
 // stored.
 func TestArchiveModule(t *testing.T) {
 	for _, status := range []domain.ModuleStatus{domain.ModuleCompleted, domain.ModuleCancelled} {
-		w := archiveWorld(status, false)
-		got, err := w.execute(true)
-		if err != nil {
-			t.Fatalf("%s: %v", status, err)
-		}
-		sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "SetModuleArchived true", "Publish planning.module_archived")...)
-		stored := w.modules[lockModule]
-		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = &w.clock.At, w.clock.At, &lockEditor
-		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) {
-			t.Fatalf("%s: stored %+v, answered %+v\nwant %+v", status, w.stored, got, stored)
-		}
-		wantArchive(t, w.events.published, "planning.module_archived", shared.EntityRef{Kind: "module", ID: lockModule}, *w.stored[0].ArchivedAt)
+		t.Run(string(status), func(t *testing.T) {
+			w := archiveWorld(status, false)
+			got, err := w.execute(true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "SetModuleArchived true", "Publish planning.module_archived")...)
+			stored := w.modules[lockModule]
+			stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = &w.clock.At, w.clock.At, &lockEditor
+			if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) {
+				t.Fatalf("stored %+v, answered %+v\nwant %+v", w.stored, got, stored)
+			}
+			wantArchive(t, w.events.published, "planning.module_archived", shared.EntityRef{Kind: "module", ID: lockModule}, *w.stored[0].ArchivedAt)
+		})
 	}
 }
 
@@ -80,23 +82,27 @@ func TestArchiveModule(t *testing.T) {
 // as the lock read them and read no clock nor write nor publish anything (M6 P2 spec R3; P3c spec 2.6).
 func TestArchiveModuleRefusesAndRepeats(t *testing.T) {
 	for _, status := range []domain.ModuleStatus{domain.ModuleBacklog, domain.ModulePlanned, domain.ModuleInProgress, domain.ModulePaused} {
-		w := archiveWorld(status, false)
-		if _, err := w.execute(true); !errors.Is(err, domain.ErrModuleNotClosed) || len(w.stored) != 0 || slices.Contains(w.calls, "Now") ||
-			!slices.Contains(w.calls, "Authorize module.write") || len(w.events.published) != 0 {
-			t.Errorf("%s archived: %v, stored %v, calls %q; want planning.module_not_closed after the decision", status, err, w.stored, w.calls)
-		}
+		t.Run(string(status)+" archived", func(t *testing.T) {
+			w := archiveWorld(status, false)
+			if _, err := w.execute(true); !errors.Is(err, domain.ErrModuleNotClosed) || len(w.stored) != 0 || slices.Contains(w.calls, "Now") ||
+				!slices.Contains(w.calls, "Authorize module.write") || len(w.events.published) != 0 {
+				t.Errorf("%v, stored %v, calls %q; want planning.module_not_closed after the decision", err, w.stored, w.calls)
+			}
+		})
 	}
 	for _, tt := range []struct {
 		status  domain.ModuleStatus
 		archive bool
 	}{{domain.ModuleCompleted, true}, {domain.ModulePlanned, false}, {domain.ModuleCancelled, false}} {
-		w := archiveWorld(tt.status, tt.archive)
-		got, err := w.execute(tt.archive)
-		if err != nil || len(w.stored) != 0 || slices.Contains(w.calls, "Now") || !reflect.DeepEqual(got, w.modules[lockModule]) ||
-			len(w.events.published) != 0 {
-			t.Errorf("%s archive=%t again: %+v, %v, stored %v, calls %q, published %v", tt.status, tt.archive, got, err, w.stored, w.calls,
-				w.events.published)
-		}
+		t.Run(fmt.Sprintf("%s archive=%t again", tt.status, tt.archive), func(t *testing.T) {
+			w := archiveWorld(tt.status, tt.archive)
+			got, err := w.execute(tt.archive)
+			if err != nil || len(w.stored) != 0 || slices.Contains(w.calls, "Now") || !reflect.DeepEqual(got, w.modules[lockModule]) ||
+				len(w.events.published) != 0 {
+				t.Errorf("%+v, %v, stored %v, calls %q, published %v", got, err, w.stored, w.calls,
+					w.events.published)
+			}
+		})
 	}
 }
 
@@ -104,17 +110,19 @@ func TestArchiveModuleRefusesAndRepeats(t *testing.T) {
 // the lock; then the unarchive is published in the write's transaction, by the caller at that moment (M8 P2a spec 2.5).
 func TestUnarchiveModule(t *testing.T) {
 	for _, status := range []domain.ModuleStatus{domain.ModuleCompleted, domain.ModuleCancelled, domain.ModulePlanned} {
-		w := archiveWorld(status, true)
-		got, err := w.execute(false)
-		if err != nil {
-			t.Fatalf("%s: %v", status, err)
-		}
-		stored := w.modules[lockModule]
-		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = nil, w.clock.At, &lockEditor
-		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) ||
-			!slices.Contains(w.calls, "SetModuleArchived false") {
-			t.Fatalf("%s: stored %+v, answered %+v, calls %q\nwant %+v", status, w.stored, got, w.calls, stored)
-		}
-		wantArchive(t, w.events.published, "planning.module_unarchived", shared.EntityRef{Kind: "module", ID: lockModule}, w.stored[0].UpdatedAt)
+		t.Run(string(status), func(t *testing.T) {
+			w := archiveWorld(status, true)
+			got, err := w.execute(false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stored := w.modules[lockModule]
+			stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = nil, w.clock.At, &lockEditor
+			if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) ||
+				!slices.Contains(w.calls, "SetModuleArchived false") {
+				t.Fatalf("stored %+v, answered %+v, calls %q\nwant %+v", w.stored, got, w.calls, stored)
+			}
+			wantArchive(t, w.events.published, "planning.module_unarchived", shared.EntityRef{Kind: "module", ID: lockModule}, w.stored[0].UpdatedAt)
+		})
 	}
 }

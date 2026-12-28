@@ -41,38 +41,41 @@ func newUpdate() (*app.UpdateWorkspace, *updateFixture) {
 func TestUpdateWorkspaceLocksThenDecidesThenWrites(t *testing.T) {
 	size := "11-50"
 	tests := []struct {
+		name string
 		user app.AccountState
 		w    domain.Workspace
 		p    domain.WorkspacePatch
 		call string
 	}{
-		{alice, acme, domain.WorkspacePatch{Name: ptr("Acme Inc"), OrganizationSize: &size, Timezone: ptr("Asia/Shanghai")},
+		{"its name, size and time zone", alice, acme, domain.WorkspacePatch{Name: ptr("Acme Inc"), OrganizationSize: &size, Timezone: ptr("Asia/Shanghai")},
 			`name="Acme Inc" size="11-50" timezone="Asia/Shanghai"`},
-		{bob, beta, domain.WorkspacePatch{Timezone: ptr("Europe/Paris")}, `name=<nil> size=<nil> timezone="Europe/Paris"`},
-		{alice, acme, domain.WorkspacePatch{}, `name=<nil> size=<nil> timezone=<nil>`},
+		{"its time zone", bob, beta, domain.WorkspacePatch{Timezone: ptr("Europe/Paris")}, `name=<nil> size=<nil> timezone="Europe/Paris"`},
+		{"nothing", alice, acme, domain.WorkspacePatch{}, `name=<nil> size=<nil> timezone=<nil>`},
 	}
 	for _, tt := range tests {
-		uc, f := newUpdate()
-		got, err := uc.Execute(as(tt.user), tt.w.Slug, tt.p)
-		want := tt.w
-		if tt.p.Name != nil {
-			want.Name = *tt.p.Name
-		}
-		if tt.p.OrganizationSize != nil {
-			want.OrganizationSize = tt.p.OrganizationSize
-		}
-		if tt.p.Timezone != nil {
-			want.Timezone = *tt.p.Timezone
-		}
-		want.Role, want.UpdatedAt = shared.RoleAdmin, now
-		if err != nil || got != want {
-			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
-		}
-		if f.tx.Calls != 1 {
-			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, append(afterHisCredential(tt.user, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate)),
-			"WorkspaceBySlug "+tt.w.Slug, "UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))...)
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newUpdate()
+			got, err := uc.Execute(as(tt.user), tt.w.Slug, tt.p)
+			want := tt.w
+			if tt.p.Name != nil {
+				want.Name = *tt.p.Name
+			}
+			if tt.p.OrganizationSize != nil {
+				want.OrganizationSize = tt.p.OrganizationSize
+			}
+			if tt.p.Timezone != nil {
+				want.Timezone = *tt.p.Timezone
+			}
+			want.Role, want.UpdatedAt = shared.RoleAdmin, now
+			if err != nil || got != want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, append(afterHisCredential(tt.user, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate)),
+				"WorkspaceBySlug "+tt.w.Slug, "UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))...)
+		})
 	}
 }
 

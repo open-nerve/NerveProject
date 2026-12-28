@@ -75,22 +75,24 @@ func TestAcceptWorkspaceInvitation(t *testing.T) {
 			[]string{created(frank, acme, shared.RoleGuest)}},
 	}
 	for _, tt := range tests {
-		f := responding(tt.inv)
-		got, err := f.accept().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-		want := tt.w
-		want.Role = tt.role
-		if err != nil || got != want {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
-		wantCalls := slices.Concat(afterHisCredential(tt.user, answering(tt.user, tt.inv, "LockWorkspace")), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
-			tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
-		if f.tx.Calls != 1 {
-			t.Errorf("%s: %d transactions, want one", tt.name, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
-		if slices.ContainsFunc(f.invitations.invitations, func(inv domain.Invitation) bool { return inv.ID == tt.inv.ID }) {
-			t.Errorf("%s: the invitation is still there", tt.name)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := responding(tt.inv)
+			got, err := f.accept().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
+			want := tt.w
+			want.Role = tt.role
+			if err != nil || got != want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			wantCalls := slices.Concat(afterHisCredential(tt.user, answering(tt.user, tt.inv, "LockWorkspace")), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
+				tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+			if slices.ContainsFunc(f.invitations.invitations, func(inv domain.Invitation) bool { return inv.ID == tt.inv.ID }) {
+				t.Error("the invitation is still there")
+			}
+		})
 	}
 }
 

@@ -85,20 +85,22 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 		{"beta's guest", bob, beta, fmt.Sprint([]uuid.UUID{bob.ID}), []domain.Member{withUser(bobInBeta, false)}},
 	}
 	for _, tt := range tests {
-		f := newMembers()
-		got, err := f.uc.Execute(as(tt.user), tt.w.Slug)
-		if err != nil || !sameMembers(got, tt.want) {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
-		want := []string{
-			"Begin", callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
-			"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
-			"ListMembers " + tt.w.ID.String(),
-			"PublicProfiles " + tt.ids,
-		}
-		if !slices.Equal(f.log.calls, want) { // each read once, whatever the members
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			got, err := f.uc.Execute(as(tt.user), tt.w.Slug)
+			if err != nil || !sameMembers(got, tt.want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			want := []string{
+				"Begin", callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
+				"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
+				"ListMembers " + tt.w.ID.String(),
+				"PublicProfiles " + tt.ids,
+			}
+			if !slices.Equal(f.log.calls, want) { // each read once, whatever the members
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }
 

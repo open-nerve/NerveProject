@@ -66,30 +66,33 @@ func sameInvitations(a, b []domain.InvitationWithToken) bool {
 // wrong.
 func TestListWorkspaceInvitationsListsEachWithItsToken(t *testing.T) {
 	for _, tt := range []struct {
+		name     string
 		user     app.AccountState
 		w        domain.Workspace
 		reversed bool // the store holds and answers its invitations in the reverse order
 		want     []domain.Invitation
-	}{{alice, acme, false, []domain.Invitation{carolToAcme, daveToAcme}}, {alice, acme, true, []domain.Invitation{daveToAcme, carolToAcme}},
-		{bob, beta, false, []domain.Invitation{erinToBeta}}} {
-		f := newInvitations()
-		if tt.reversed {
-			slices.Reverse(f.invitations.invitations)
-		}
-		got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.w.Slug)
-		var want []domain.InvitationWithToken
-		for _, inv := range tt.want {
-			want = append(want, withToken(f.mac, inv))
-		}
-		if err != nil || !sameInvitations(got, want) {
-			t.Errorf("%s lists %s: %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
-		}
-		wantCalls := []string{"WorkspaceBySlug " + tt.w.Slug + " outside tx",
-			"Authorize " + tt.user.ID.String() + " workspace_invitation.list on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
-			"ListInvitations " + tt.w.ID.String() + " outside tx"}
-		if !slices.Equal(f.log.calls, wantCalls) {
-			t.Errorf("%s lists %s: calls = %q, want %q", tt.user.Email, tt.w.Slug, f.log.calls, wantCalls)
-		}
+	}{{"acme's", alice, acme, false, []domain.Invitation{carolToAcme, daveToAcme}}, {"acme's, stored in the reverse order", alice, acme, true, []domain.Invitation{daveToAcme, carolToAcme}},
+		{"beta's", bob, beta, false, []domain.Invitation{erinToBeta}}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.reversed {
+				slices.Reverse(f.invitations.invitations)
+			}
+			got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.w.Slug)
+			var want []domain.InvitationWithToken
+			for _, inv := range tt.want {
+				want = append(want, withToken(f.mac, inv))
+			}
+			if err != nil || !sameInvitations(got, want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			wantCalls := []string{"WorkspaceBySlug " + tt.w.Slug + " outside tx",
+				"Authorize " + tt.user.ID.String() + " workspace_invitation.list on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
+				"ListInvitations " + tt.w.ID.String() + " outside tx"}
+			if !slices.Equal(f.log.calls, wantCalls) {
+				t.Errorf("calls = %q, want %q", f.log.calls, wantCalls)
+			}
+		})
 	}
 }
 

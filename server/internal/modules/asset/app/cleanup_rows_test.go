@@ -23,11 +23,13 @@ func TestASweepKeepsOnlyWhatAnAdapterSays(t *testing.T) {
 		{&fs.PathError{Op: "unlinkat", Path: "/srv/nerve/objects/o-1", Err: fs.ErrPermission}, "a storage failure of type *fs.PathError, not in its adapter's words"},
 		{context.DeadlineExceeded, context.DeadlineExceeded.Error()},
 	} {
-		var r SweepResult
-		r.passOver(tt.err)
-		r.passOver(errors.New("a later one"))
-		if r.Failure != tt.want || r.Failed != 2 {
-			t.Errorf("passing over %v keeps %q of %d; want %q of 2", tt.err, r.Failure, r.Failed, tt.want)
-		}
+		t.Run(tt.want, func(t *testing.T) {
+			var r SweepResult
+			r.passOver(tt.err)
+			r.passOver(errors.New("a later one"))
+			if r.Failure != tt.want || r.Failed != 2 {
+				t.Errorf("passing over %v keeps %q of %d; want %q of 2", tt.err, r.Failure, r.Failed, tt.want)
+			}
+		})
 	}
 }

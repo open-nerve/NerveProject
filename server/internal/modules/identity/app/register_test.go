@@ -154,23 +154,26 @@ func TestRegisterWhileSignupIsOff(t *testing.T) {
 func TestRegisterAsksThePolicyAboutTheAddressAndTheInvitation(t *testing.T) {
 	invitation := &app.SignupInvitation{ID: uuid.NewV7(), Token: "nrv_inv_AAAAAAAAAAAAAAAAAAAAAA"}
 	for _, tt := range []struct {
+		name       string
 		invitation *app.SignupInvitation
 		allow      bool
-	}{{nil, true}, {invitation, true}, {invitation, false}} {
-		var asked []string
-		f := newRegister(fixedPolicy{allow: tt.allow, asked: &asked})
-		in := input
-		in.Invitation = tt.invitation
+	}{{"no invitation", nil, true}, {"an invitation", invitation, true}, {"an invitation, refused", invitation, false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked []string
+			f := newRegister(fixedPolicy{allow: tt.allow, asked: &asked})
+			in := input
+			in.Invitation = tt.invitation
 
-		_, err := f.uc.Execute(context.Background(), in)
+			_, err := f.uc.Execute(context.Background(), in)
 
-		if want := []string{fmt.Sprintf("alice@corp.com %+v", tt.invitation)}; !slices.Equal(asked, want) {
-			t.Errorf("the policy was asked %q, want %q", asked, want)
-		}
-		registered := err == nil && len(f.store.users) == 1 && f.store.users[0].Email == "alice@corp.com"
-		if tt.allow != registered || (!tt.allow && (!errors.Is(err, domain.ErrSignupDisabled) || f.hasher.calls != 0)) {
-			t.Errorf("allowed %v with %+v: Execute() = %v, users %d, hashes %d", tt.allow, tt.invitation, err, len(f.store.users), f.hasher.calls)
-		}
+			if want := []string{fmt.Sprintf("alice@corp.com %+v", tt.invitation)}; !slices.Equal(asked, want) {
+				t.Errorf("the policy was asked %q, want %q", asked, want)
+			}
+			registered := err == nil && len(f.store.users) == 1 && f.store.users[0].Email == "alice@corp.com"
+			if tt.allow != registered || (!tt.allow && (!errors.Is(err, domain.ErrSignupDisabled) || f.hasher.calls != 0)) {
+				t.Errorf("allowed %v with %+v: Execute() = %v, users %d, hashes %d", tt.allow, tt.invitation, err, len(f.store.users), f.hasher.calls)
+			}
+		})
 	}
 }
 

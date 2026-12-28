@@ -56,18 +56,20 @@ func TestGetWorkspacePreferencesReadsTheCallersOwn(t *testing.T) {
 		{bob, beta, domain.DefaultPreferences()},
 	}
 	for _, tt := range tests {
-		f := newPrefs()
-		got, err := f.get.Execute(as(tt.user), tt.w.Slug)
-		if err != nil || got != tt.want {
-			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, tt.want)
-		}
-		want := []string{
-			"WorkspaceBySlug " + tt.w.Slug + " outside tx",
-			"Authorize " + tt.user.ID.String() + " workspace_preferences.read on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
-			"Preferences " + tt.w.ID.String() + " " + tt.user.ID.String() + " outside tx",
-		}
-		sharedtest.WantWrites(t, f.log.calls, want...)
-		sharedtest.WantNone(t, f.log.calls, "Begin")
+		t.Run(tt.user.Email+" in "+tt.w.Slug, func(t *testing.T) {
+			f := newPrefs()
+			got, err := f.get.Execute(as(tt.user), tt.w.Slug)
+			if err != nil || got != tt.want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			want := []string{
+				"WorkspaceBySlug " + tt.w.Slug + " outside tx",
+				"Authorize " + tt.user.ID.String() + " workspace_preferences.read on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
+				"Preferences " + tt.w.ID.String() + " " + tt.user.ID.String() + " outside tx",
+			}
+			sharedtest.WantWrites(t, f.log.calls, want...)
+			sharedtest.WantNone(t, f.log.calls, "Begin")
+		})
 	}
 }
 
@@ -129,17 +131,19 @@ func TestUpdateWorkspacePreferencesLocksThenDecidesThenWrites(t *testing.T) {
 		{bob, beta, domain.PreferencesPatch{}, `mode=<nil> limit=<nil>`, domain.DefaultPreferences()},
 	}
 	for _, tt := range tests {
-		f := newPrefs()
-		got, err := f.update.Execute(as(tt.user), tt.w.Slug, tt.p)
-		if err != nil || got != tt.want {
-			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, tt.want)
-		}
-		want := append(lockedDecision(tt.user, tt.w, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate),
-			"UpsertPreferences "+tt.w.ID.String()+" "+tt.user.ID.String()+" "+tt.call+" at "+clockNow.Format(time.RFC3339Nano))
-		if f.tx.Calls != 1 {
-			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, want...)
+		t.Run(tt.user.Email+" in "+tt.w.Slug, func(t *testing.T) {
+			f := newPrefs()
+			got, err := f.update.Execute(as(tt.user), tt.w.Slug, tt.p)
+			if err != nil || got != tt.want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			want := append(lockedDecision(tt.user, tt.w, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate),
+				"UpsertPreferences "+tt.w.ID.String()+" "+tt.user.ID.String()+" "+tt.call+" at "+clockNow.Format(time.RFC3339Nano))
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, want...)
+		})
 	}
 	f := newPrefs()
 	for range 2 {

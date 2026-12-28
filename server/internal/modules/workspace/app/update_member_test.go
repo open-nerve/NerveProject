@@ -39,20 +39,22 @@ func TestUpdateWorkspaceMemberLocksThenDecidesThenWrites(t *testing.T) {
 		{shared.RoleMember, nil},
 		{shared.RoleAdmin, nil},
 	} {
-		uc, f, tx := newUpdateMember()
-		got, err := uc.Execute(as(alice), bobInAcme.ID, tt.role)
-		want := bobInAcme
-		want.Role = tt.role
-		if err != nil || !sameMembers([]domain.Member{got}, []domain.Member{withUser(want, true)}) {
-			t.Errorf("to %d: Execute() = %+v, %v; want %+v", tt.role, got, err, withUser(want, true))
-		}
-		wantCalls := slices.Concat(afterHisCredential(alice, lockedMember(alice, bobInAcme, domain.ActionMemberUpdate)),
-			[]string{fmt.Sprintf("UpdateMemberRole %s to %d by %s at %s", bobInAcme.ID, tt.role, alice.ID, at)}, tt.cascade,
-			[]string{fmt.Sprintf("PublicProfiles %v", []uuid.UUID{bob.ID})})
-		if tx.Calls != 1 {
-			t.Errorf("to %d: %d transactions, want one", tt.role, tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		t.Run(fmt.Sprintf("to %d", tt.role), func(t *testing.T) {
+			uc, f, tx := newUpdateMember()
+			got, err := uc.Execute(as(alice), bobInAcme.ID, tt.role)
+			want := bobInAcme
+			want.Role = tt.role
+			if err != nil || !sameMembers([]domain.Member{got}, []domain.Member{withUser(want, true)}) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, withUser(want, true))
+			}
+			wantCalls := slices.Concat(afterHisCredential(alice, lockedMember(alice, bobInAcme, domain.ActionMemberUpdate)),
+				[]string{fmt.Sprintf("UpdateMemberRole %s to %d by %s at %s", bobInAcme.ID, tt.role, alice.ID, at)}, tt.cascade,
+				[]string{fmt.Sprintf("PublicProfiles %v", []uuid.UUID{bob.ID})})
+			if tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		})
 	}
 }
 
@@ -61,14 +63,16 @@ func TestUpdateWorkspaceMemberLocksThenDecidesThenWrites(t *testing.T) {
 // gives today) gets none.
 func TestUpdateWorkspaceMemberShowsTheAddressByTheCallersRole(t *testing.T) {
 	for role, seen := range map[shared.Role]bool{shared.RoleAdmin: true, shared.RoleMember: true, shared.RoleGuest: false} {
-		uc, f, _ := newUpdateMember()
-		f.auth.Grants[sharedtest.Who{alice.ID, acme.ID}] = shared.Grant{WorkspaceRole: role}
-		got, err := uc.Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
-		want := bobInAcme
-		want.Role = shared.RoleGuest
-		if err != nil || !sameMembers([]domain.Member{got}, []domain.Member{withUser(want, seen)}) {
-			t.Errorf("granted as %d: Execute() = %+v, %v; want %+v", role, got, err, withUser(want, seen))
-		}
+		t.Run(fmt.Sprintf("granted as %d", role), func(t *testing.T) {
+			uc, f, _ := newUpdateMember()
+			f.auth.Grants[sharedtest.Who{alice.ID, acme.ID}] = shared.Grant{WorkspaceRole: role}
+			got, err := uc.Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
+			want := bobInAcme
+			want.Role = shared.RoleGuest
+			if err != nil || !sameMembers([]domain.Member{got}, []domain.Member{withUser(want, seen)}) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, withUser(want, seen))
+			}
+		})
 	}
 }
 
@@ -144,7 +148,7 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 			if !errors.Is(err, tt.want) || got != (domain.Member{}) {
 				t.Errorf("Execute() = %+v, %v; want no member and %v", got, err, tt.want)
 			}
-			answeredAs(t, tt.name, err, tt.want)
+			answeredAs(t, err, tt.want)
 			if tx.Calls != 1 {
 				t.Errorf("%d transactions, want one", tx.Calls)
 			}

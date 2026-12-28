@@ -84,28 +84,30 @@ func TestProjectWritesPublish(t *testing.T) {
 				return newWritten(err, f, opsID)
 			}},
 	} {
-		for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
-			got := tt.write(refusal)
-			publication := fmt.Sprintf("Publish %s %s by %s at %s", tt.kind, got.project, tt.by, written.Format(timeFormat))
-			sharedtest.WantOrder(t, got.calls, append(slices.Clone(tt.before), publication)...)
-			if refusal != nil {
-				i := slices.Index(got.calls, publication)
-				if !errors.Is(got.err, refusal) || !slices.Equal(got.calls[i+1:], tt.left) {
-					t.Errorf("%s: %v, calls after the publication %q; want the publication's error, then %q", tt.name, got.err, got.calls[i+1:], tt.left)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
+				got := tt.write(refusal)
+				publication := fmt.Sprintf("Publish %s %s by %s at %s", tt.kind, got.project, tt.by, written.Format(timeFormat))
+				sharedtest.WantOrder(t, got.calls, append(slices.Clone(tt.before), publication)...)
+				if refusal != nil {
+					i := slices.Index(got.calls, publication)
+					if !errors.Is(got.err, refusal) || !slices.Equal(got.calls[i+1:], tt.left) {
+						t.Errorf("%v, calls after the publication %q; want the publication's error, then %q", got.err, got.calls[i+1:], tt.left)
+					}
+					continue
 				}
-				continue
+				sharedtest.WantOrder(t, got.calls, publication, tt.after)
+				if got.err != nil || len(got.published) != 1 {
+					t.Fatalf("%v, published %+v; want the one event", got.err, got.published)
+				}
+				e, by := got.published[0], tt.by
+				want := shared.Event{ID: e.ID, Type: tt.kind, OccurredAt: e.OccurredAt, WorkspaceID: acme.ID, ProjectID: got.project, ActorID: &by,
+					Entity: shared.EntityRef{Kind: "project", ID: got.project}, Changes: tt.changes}
+				if e.ID == uuid.Nil() || !e.OccurredAt.Equal(written) || !got.stamped.Equal(written) || !reflect.DeepEqual(e, want) {
+					t.Errorf("published %+v\nwant %+v at %v, the second reading, which the write stamped (%v)", e, want, written, got.stamped)
+				}
 			}
-			sharedtest.WantOrder(t, got.calls, publication, tt.after)
-			if got.err != nil || len(got.published) != 1 {
-				t.Fatalf("%s: %v, published %+v; want the one event", tt.name, got.err, got.published)
-			}
-			e, by := got.published[0], tt.by
-			want := shared.Event{ID: e.ID, Type: tt.kind, OccurredAt: e.OccurredAt, WorkspaceID: acme.ID, ProjectID: got.project, ActorID: &by,
-				Entity: shared.EntityRef{Kind: "project", ID: got.project}, Changes: tt.changes}
-			if e.ID == uuid.Nil() || !e.OccurredAt.Equal(written) || !got.stamped.Equal(written) || !reflect.DeepEqual(e, want) {
-				t.Errorf("%s: published %+v\nwant %+v at %v, the second reading, which the write stamped (%v)", tt.name, e, want, written, got.stamped)
-			}
-		}
+		})
 	}
 }
 

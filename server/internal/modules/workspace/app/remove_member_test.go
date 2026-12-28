@@ -202,7 +202,7 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 			if !errors.Is(err, tt.want) || !tx.Answered(err) {
 				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.Returned, tt.want)
 			}
-			answeredAs(t, tt.name, err, tt.want)
+			answeredAs(t, err, tt.want)
 			if tx.Calls != 1 {
 				t.Errorf("%d transactions, want one", tx.Calls)
 			}

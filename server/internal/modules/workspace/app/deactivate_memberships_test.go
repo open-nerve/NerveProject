@@ -66,19 +66,21 @@ func TestDeactivateMembershipsEndsEveryMembership(t *testing.T) {
 		user       app.AccountState
 		workspaces []uuid.UUID
 	}{{bob, []uuid.UUID{acme.ID, beta.ID}}, {carol, nil}} {
-		f := newMembers()
-		tx := &sharedtest.Tx{Log: &f.log.calls}
+		t.Run(tt.user.Email, func(t *testing.T) {
+			f := newMembers()
+			tx := &sharedtest.Tx{Log: &f.log.calls}
 
-		err := deactivating(f, tx, tt.user)
+			err := deactivating(f, tx, tt.user)
 
-		if want := deactivationCalls(tt.user, tt.workspaces...); err != nil || !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: DeactivateMemberships() = %v, calls\n%q\nwant nil,\n%q", tt.user.Email, err, f.log.calls, want)
-		}
-		for _, w := range tt.workspaces {
-			if m, found, err := f.workspaces.MemberOf(context.Background(), w, tt.user.ID); err != nil || !found || m.IsActive {
-				t.Errorf("%s's membership of %s after the deactivation: %+v, %v, %v; want it ended", tt.user.Email, w, m, found, err)
+			if want := deactivationCalls(tt.user, tt.workspaces...); err != nil || !slices.Equal(f.log.calls, want) {
+				t.Errorf("DeactivateMemberships() = %v, calls\n%q\nwant nil,\n%q", err, f.log.calls, want)
 			}
-		}
+			for _, w := range tt.workspaces {
+				if m, found, err := f.workspaces.MemberOf(context.Background(), w, tt.user.ID); err != nil || !found || m.IsActive {
+					t.Errorf("the membership of %s after the deactivation: %+v, %v, %v; want it ended", w, m, found, err)
+				}
+			}
+		})
 	}
 }
 
@@ -96,7 +98,7 @@ func TestDeactivateMembershipsRefusesTheOnlyAdmin(t *testing.T) {
 	if !errors.Is(err, domain.ErrSoleAdmin) {
 		t.Errorf("DeactivateMemberships() = %v; want %v", err, domain.ErrSoleAdmin)
 	}
-	answeredAs(t, "the only admin", err, domain.ErrSoleAdmin)
+	answeredAs(t, err, domain.ErrSoleAdmin)
 	if want := sharedtest.Through(deactivationCalls(alice, acme.ID), "SoleAdmin"); !slices.Equal(f.log.calls, want) {
 		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
 	}
@@ -127,18 +129,20 @@ func TestDeactivateMembershipsFailsAtEachStep(t *testing.T) {
 		{"the only admin of a project", func(f *membersFixture) { f.projects.errs = map[string]error{"EndMemberships": projectSoleAdmin} },
 			projectSoleAdmin, "EndMemberships"},
 	} {
-		f := newMembers()
-		tx := &sharedtest.Tx{Log: &f.log.calls}
-		tt.set(f)
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			tx := &sharedtest.Tx{Log: &f.log.calls}
+			tt.set(f)
 
-		err := deactivating(f, tx, bob)
+			err := deactivating(f, tx, bob)
 
-		if !errors.Is(err, tt.want) {
-			t.Errorf("%s failing: DeactivateMemberships() = %v; want %v", tt.name, err, tt.want)
-		}
-		answeredAs(t, tt.name, err, tt.want)
-		if want := sharedtest.Through(calls, tt.at); !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s failing: calls\n%q\nwant\n%q", tt.name, f.log.calls, want)
-		}
+			if !errors.Is(err, tt.want) {
+				t.Errorf("DeactivateMemberships() = %v; want %v", err, tt.want)
+			}
+			answeredAs(t, err, tt.want)
+			if want := sharedtest.Through(calls, tt.at); !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
+			}
+		})
 	}
 }

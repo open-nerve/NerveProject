@@ -49,21 +49,24 @@ func left(user, project uuid.UUID, admin bool) []string {
 // web; bob and frank, its admins, each leave while the other stays.
 func TestLeaveProject(t *testing.T) {
 	for _, tt := range []struct {
+		name  string
 		user  uuid.UUID
 		admin bool
-	}{{alice, false}, {carol, false}, {ivy, false}, {gina, false}, {bob, true}, {frank, true}} {
-		uc, f := newLeave()
-		before := maps.Clone(f.store.projects[webID].members)
-		if err := uc.Execute(as(tt.user), webID); err != nil {
-			t.Errorf("Execute() by %s = %v", tt.user, err)
-		}
-		sharedtest.WantWrites(t, f.log.calls, left(tt.user, webID, tt.admin)...)
-		ended := before[tt.user]
-		ended.Active = false
-		before[tt.user] = ended
-		if got := f.store.projects[webID].members; !maps.Equal(got, before) {
-			t.Errorf("the memberships after %s left: %v; want %v, his ended alone", tt.user, got, before)
-		}
+	}{{"alice", alice, false}, {"carol", carol, false}, {"ivy", ivy, false}, {"gina", gina, false}, {"bob, an admin", bob, true}, {"frank, an admin", frank, true}} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newLeave()
+			before := maps.Clone(f.store.projects[webID].members)
+			if err := uc.Execute(as(tt.user), webID); err != nil {
+				t.Errorf("Execute() = %v", err)
+			}
+			sharedtest.WantWrites(t, f.log.calls, left(tt.user, webID, tt.admin)...)
+			ended := before[tt.user]
+			ended.Active = false
+			before[tt.user] = ended
+			if got := f.store.projects[webID].members; !maps.Equal(got, before) {
+				t.Errorf("the memberships afterwards: %v; want %v, his ended alone", got, before)
+			}
+		})
 	}
 }
 

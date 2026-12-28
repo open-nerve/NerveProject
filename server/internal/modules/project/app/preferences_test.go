@@ -78,15 +78,18 @@ func read(user, project uuid.UUID) []string {
 // while he has none; it opens no transaction and writes nothing.
 func TestGetProjectPreferences(t *testing.T) {
 	for _, tt := range []struct {
+		name string
 		user uuid.UUID
 		want domain.Preferences
-	}{{bob, bobsTabs}, {carol, domain.DefaultPreferences()}} {
-		f := newPreferences()
-		got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(as(tt.user), webID)
-		if err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("Execute() for %s = %+v, %v; want %+v", tt.user, got, err, tt.want)
-		}
-		sharedtest.WantWrites(t, f.log.calls, read(tt.user, webID)...)
+	}{{"bob, who saved his", bob, bobsTabs}, {"carol, who saved none", carol, domain.DefaultPreferences()}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newPreferences()
+			got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(as(tt.user), webID)
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			sharedtest.WantWrites(t, f.log.calls, read(tt.user, webID)...)
+		})
 	}
 }
 

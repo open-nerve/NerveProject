@@ -38,18 +38,20 @@ func TestAReadCountsTheSubItemsTheCallerSees(t *testing.T) {
 		want  int
 	}{{"an admin", shared.Grant{ProjectRole: shared.RoleAdmin}, 3}, {"a guest who sees his own", ownOnly, 1},
 		{"a guest who sees every work item", everyItem, 3}} {
-		get, w, id := newGet()
-		w.issues.issue.By, w.issues.counts, w.auth.grants = alice, counts(id), []shared.Grant{tt.grant}
-		got, err := get.Execute(as(alice), id)
-		if err != nil || got.SubIssuesCount != tt.want || w.log.calls[len(w.log.calls)-1] != counted(id) {
-			t.Errorf("%s: getIssue = %+v, %v after %q; want %d sub-items, counted last", tt.name, got, err, w.log.calls, tt.want)
-		}
-		byIdentifier, b, bid := newGetByIdentifier()
-		b.issues.issue.By, b.issues.counts, b.auth.grants = alice, counts(bid), []shared.Grant{{}, tt.grant}
-		got, err = byIdentifier.Execute(as(alice), "acme", "WEB-7")
-		if err != nil || got.SubIssuesCount != tt.want || b.log.calls[len(b.log.calls)-1] != counted(bid) {
-			t.Errorf("%s: getIssueByIdentifier = %+v, %v after %q; want %d sub-items, counted last", tt.name, got, err, b.log.calls, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			get, w, id := newGet()
+			w.issues.issue.By, w.issues.counts, w.auth.grants = alice, counts(id), []shared.Grant{tt.grant}
+			got, err := get.Execute(as(alice), id)
+			if err != nil || got.SubIssuesCount != tt.want || w.log.calls[len(w.log.calls)-1] != counted(id) {
+				t.Errorf("getIssue = %+v, %v after %q; want %d sub-items, counted last", got, err, w.log.calls, tt.want)
+			}
+			byIdentifier, b, bid := newGetByIdentifier()
+			b.issues.issue.By, b.issues.counts, b.auth.grants = alice, counts(bid), []shared.Grant{{}, tt.grant}
+			got, err = byIdentifier.Execute(as(alice), "acme", "WEB-7")
+			if err != nil || got.SubIssuesCount != tt.want || b.log.calls[len(b.log.calls)-1] != counted(bid) {
+				t.Errorf("getIssueByIdentifier = %+v, %v after %q; want %d sub-items, counted last", got, err, b.log.calls, tt.want)
+			}
+		})
 	}
 }
 
@@ -77,21 +79,23 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 		{"not found, to a guest who sees her own", ownOnly, nil, nil, true},
 		{"carol's, to a guest who sees every work item", everyItem, &carol, &parent, false},
 	} {
-		get, w, id := newGet()
-		w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants = alice, &parent, []shared.Grant{tt.grant}
-		if tt.by != nil {
-			w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: tt.by}}}
-		}
-		got, err := get.Execute(as(alice), id)
-		if err != nil || !reflect.DeepEqual(got.ParentID, tt.want) {
-			t.Errorf("%s: Execute() = %v, %v; want the parent %v", tt.name, got.ParentID, err, tt.want)
-		}
-		if tt.reads {
-			sharedtest.WantOrder(t, w.log.calls, counted(id), read)
-			sharedtest.WantStoppedAt(t, w.log.calls, read) // read once
-		} else {
-			sharedtest.WantNone(t, w.log.calls, "IssueRefRows")
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			get, w, id := newGet()
+			w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants = alice, &parent, []shared.Grant{tt.grant}
+			if tt.by != nil {
+				w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: tt.by}}}
+			}
+			got, err := get.Execute(as(alice), id)
+			if err != nil || !reflect.DeepEqual(got.ParentID, tt.want) {
+				t.Errorf("Execute() = %v, %v; want the parent %v", got.ParentID, err, tt.want)
+			}
+			if tt.reads {
+				sharedtest.WantOrder(t, w.log.calls, counted(id), read)
+				sharedtest.WantStoppedAt(t, w.log.calls, read) // read once
+			} else {
+				sharedtest.WantNone(t, w.log.calls, "IssueRefRows")
+			}
+		})
 	}
 
 	_, w, id := newUpdate()

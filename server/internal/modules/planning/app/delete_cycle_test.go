@@ -38,21 +38,23 @@ func TestDeleteCycle(t *testing.T) {
 		completedSprint(w)
 	}
 	for name, change := range map[string]func(*lockWorld){"current": nil, "completed and archived": archived} {
-		w := sprintWorld(t)
-		if change != nil {
-			change(w)
-		}
-		uc := NewDeleteCycle(DeleteCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
-		if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleDelete, "Now", "DeleteCycle true true true",
-			"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted")...)
-		for _, target := range w.targets {
-			if target.CreatorID != lockCreator {
-				t.Fatalf("%s: target %+v, want its creator", name, target)
+		t.Run(name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if change != nil {
+				change(w)
 			}
-		}
+			uc := NewDeleteCycle(DeleteCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
+			if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); err != nil {
+				t.Fatal(err)
+			}
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleDelete, "Now", "DeleteCycle true true true",
+				"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted")...)
+			for _, target := range w.targets {
+				if target.CreatorID != lockCreator {
+					t.Fatalf("target %+v, want its creator", target)
+				}
+			}
+		})
 	}
 }
 

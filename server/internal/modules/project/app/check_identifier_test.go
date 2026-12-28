@@ -61,12 +61,14 @@ func TestCheckProjectIdentifier(t *testing.T) {
 		{"ABCDEFGHIJK", false, decided},
 	}
 	for _, tt := range tests {
-		uc, workspaces, _, _ := newCheck()
-		got, err := uc.Execute(as(alice), "acme", tt.identifier)
-		if err != nil || got != tt.want {
-			t.Errorf("Execute(%q) = %v, %v; want %v", tt.identifier, got, err, tt.want)
-		}
-		sharedtest.WantStoppedAt(t, workspaces.log.calls, tt.steps...)
+		t.Run(tt.identifier, func(t *testing.T) {
+			uc, workspaces, _, _ := newCheck()
+			got, err := uc.Execute(as(alice), "acme", tt.identifier)
+			if err != nil || got != tt.want {
+				t.Errorf("Execute(%q) = %v, %v; want %v", tt.identifier, got, err, tt.want)
+			}
+			sharedtest.WantStoppedAt(t, workspaces.log.calls, tt.steps...)
+		})
 	}
 }
 

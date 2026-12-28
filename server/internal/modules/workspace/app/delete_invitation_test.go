@@ -34,17 +34,19 @@ func TestDeleteWorkspaceInvitationLocksThenDecidesThenDeletes(t *testing.T) {
 		{alice, daveToAcme, []domain.Invitation{carolToAcme, erinToBeta}},
 		{bob, erinToBeta, []domain.Invitation{carolToAcme, daveToAcme}},
 	} {
-		f := newInvitations()
-		err := f.delete().Execute(as(tt.user), tt.inv.ID)
-		wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationDelete),
-			fmt.Sprintf("DeleteInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if err != nil || f.tx.Calls != 1 {
-			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.Calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
-		if !slices.EqualFunc(f.invitations.invitations, tt.left, func(a, b domain.Invitation) bool { return a.ID == b.ID }) {
-			t.Errorf("%s: left %+v, want %+v", tt.inv.Email, f.invitations.invitations, tt.left)
-		}
+		t.Run(tt.inv.Email, func(t *testing.T) {
+			f := newInvitations()
+			err := f.delete().Execute(as(tt.user), tt.inv.ID)
+			wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationDelete),
+				fmt.Sprintf("DeleteInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
+			if err != nil || f.tx.Calls != 1 {
+				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+			if !slices.EqualFunc(f.invitations.invitations, tt.left, func(a, b domain.Invitation) bool { return a.ID == b.ID }) {
+				t.Errorf("left %+v, want %+v", f.invitations.invitations, tt.left)
+			}
+		})
 	}
 }
 

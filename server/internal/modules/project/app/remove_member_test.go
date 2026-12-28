@@ -34,16 +34,21 @@ func removed(caller, user uuid.UUID) []string {
 // another admin (3.5 refuses only a higher role); gina, the workspace's
 // admin and a project member, removes alice, a member, and ivy, a guest.
 func TestRemoveProjectMember(t *testing.T) {
-	for _, tt := range []struct{ caller, user uuid.UUID }{{bob, alice}, {bob, carol}, {bob, frank}, {gina, alice}, {gina, ivy}} {
-		uc, f := newRemoveMember()
-		before := f.store.projects[webID].members[tt.user]
-		if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil {
-			t.Errorf("Execute() by %s of %s = %v", tt.caller, tt.user, err)
-		}
-		sharedtest.WantWrites(t, f.log.calls, removed(tt.caller, tt.user)...)
-		if m := f.store.projects[webID].members[tt.user]; m.Active || m.Role != before.Role || m.ID != before.ID {
-			t.Errorf("the membership after the removal: %+v; want %+v ended", m, before)
-		}
+	for _, tt := range []struct {
+		name         string
+		caller, user uuid.UUID
+	}{{"alice by bob", bob, alice}, {"carol by bob", bob, carol}, {"frank by bob", bob, frank}, {"alice by gina", gina, alice}, {"ivy by gina", gina, ivy}} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newRemoveMember()
+			before := f.store.projects[webID].members[tt.user]
+			if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil {
+				t.Errorf("Execute() = %v", err)
+			}
+			sharedtest.WantWrites(t, f.log.calls, removed(tt.caller, tt.user)...)
+			if m := f.store.projects[webID].members[tt.user]; m.Active || m.Role != before.Role || m.ID != before.ID {
+				t.Errorf("the membership after the removal: %+v; want %+v ended", m, before)
+			}
+		})
 	}
 }
 

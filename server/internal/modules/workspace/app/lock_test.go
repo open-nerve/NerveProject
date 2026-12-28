@@ -126,7 +126,7 @@ func wantStoppedOnPath(t *testing.T, f *lockFakes, err, want error, path []strin
 	if !errors.Is(err, want) || !f.tx.Answered(err) {
 		t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, f.tx.Returned, want)
 	}
-	answeredAs(t, t.Name(), err, want)
+	answeredAs(t, err, want)
 	if !slices.Equal(f.log.calls, path) {
 		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, path)
 	}

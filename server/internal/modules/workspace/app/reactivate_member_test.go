@@ -159,7 +159,7 @@ func TestReactivateMemberRefusals(t *testing.T) {
 				t.Errorf("%s: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come out "+
 					"of the transaction as itself", tt.name, err, f.tx.Returned, f.tx.CommitErr)
 			}
-			answeredAs(t, tt.name, err, tt.want)
+			answeredAs(t, err, tt.want)
 			if !slices.Equal(f.log.calls, tt.calls) || f.tx.Calls != 1 || f.logs.Len() != 0 {
 				t.Errorf("calls = %q in %d transactions, logs %q; want %q in one, no log", f.log.calls, f.tx.Calls, f.logs, tt.calls)
 			}

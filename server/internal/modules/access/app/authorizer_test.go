@@ -77,34 +77,37 @@ func TestAuthorizeReadsTheCallersRoleInTheTargetsWorkspace(t *testing.T) {
 	projects := &fakeProjects{}
 	auth := app.NewAuthorizer(roles, projects)
 	tests := []struct {
+		name            string
 		user, workspace uuid.UUID
 		want            shared.Role // 0: not visible
 	}{
-		{a, w1, shared.RoleAdmin},
-		{a, w2, shared.RoleGuest},
-		{b, w1, shared.RoleMember},
-		{b, w2, 0},
+		{"a in w1", a, w1, shared.RoleAdmin},
+		{"a in w2", a, w2, shared.RoleGuest},
+		{"b in w1", b, w1, shared.RoleMember},
+		{"b in w2", b, w2, 0},
 	}
 	for _, tt := range tests {
-		roles.calls = nil
-		ctx := context.WithValue(context.Background(), ctxKey{}, "tx")
-		grant, err := auth.Authorize(ctx, shared.Actor{UserID: tt.user}, "workspace.read", shared.Target{WorkspaceID: tt.workspace})
-		want := tt.workspace.String() + " " + tt.user.String() + " tx"
-		if len(roles.calls) != 1 || roles.calls[0] != want {
-			t.Errorf("ActiveRole calls = %q, want [%q]", roles.calls, want)
-		}
-		if len(projects.calls) != 0 {
-			t.Errorf("a workspace-level target read the projects %q, want none", projects.calls)
-		}
-		if tt.want == 0 {
-			if !errors.Is(err, shared.ErrNotVisible) {
-				t.Errorf("user %s in %s: Authorize() = %+v, %v; want ErrNotVisible", tt.user, tt.workspace, grant, err)
+		t.Run(tt.name, func(t *testing.T) {
+			roles.calls = nil
+			ctx := context.WithValue(context.Background(), ctxKey{}, "tx")
+			grant, err := auth.Authorize(ctx, shared.Actor{UserID: tt.user}, "workspace.read", shared.Target{WorkspaceID: tt.workspace})
+			want := tt.workspace.String() + " " + tt.user.String() + " tx"
+			if len(roles.calls) != 1 || roles.calls[0] != want {
+				t.Errorf("ActiveRole calls = %q, want [%q]", roles.calls, want)
 			}
-			continue
-		}
-		if err != nil || grant != (shared.Grant{WorkspaceRole: tt.want}) {
-			t.Errorf("user %s in %s: Authorize() = %+v, %v; want role %d", tt.user, tt.workspace, grant, err, tt.want)
-		}
+			if len(projects.calls) != 0 {
+				t.Errorf("a workspace-level target read the projects %q, want none", projects.calls)
+			}
+			if tt.want == 0 {
+				if !errors.Is(err, shared.ErrNotVisible) {
+					t.Errorf("Authorize() = %+v, %v; want ErrNotVisible", grant, err)
+				}
+				return
+			}
+			if err != nil || grant != (shared.Grant{WorkspaceRole: tt.want}) {
+				t.Errorf("Authorize() = %+v, %v; want role %d", grant, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -184,31 +187,34 @@ func TestAuthorizeReadsTheTargetsProject(t *testing.T) {
 	}}
 	auth := app.NewAuthorizer(roles, projects)
 	tests := []struct {
+		name          string
 		user, project uuid.UUID
 		want          *shared.Grant // nil: not visible
 	}{
-		{a, p1, &shared.Grant{WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleGuest, OwnOnly: true}},
-		{b, p1, &shared.Grant{WorkspaceRole: shared.RoleAdmin}},
-		{a, p3, &shared.Grant{WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleGuest}},
-		{a, p2, nil},
-		{a, gone, nil},
+		{"a guest of the project", a, p1, &shared.Grant{WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleGuest, OwnOnly: true}},
+		{"an admin not in it", b, p1, &shared.Grant{WorkspaceRole: shared.RoleAdmin}},
+		{"a guest who sees every work item", a, p3, &shared.Grant{WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleGuest}},
+		{"a project of another workspace", a, p2, nil},
+		{"no such project", a, gone, nil},
 	}
 	for _, tt := range tests {
-		projects.calls = nil
-		ctx := context.WithValue(context.Background(), ctxKey{}, "tx")
-		grant, err := auth.Authorize(ctx, shared.Actor{UserID: tt.user}, "project.read", shared.Target{WorkspaceID: w1, ProjectID: tt.project})
-		if want := tt.project.String() + " " + tt.user.String() + " tx"; len(projects.calls) != 1 || projects.calls[0] != want {
-			t.Errorf("ProjectFacts calls = %q, want [%q]", projects.calls, want)
-		}
-		if tt.want == nil {
-			if !errors.Is(err, shared.ErrNotVisible) {
-				t.Errorf("user %s, project %s: Authorize() = %+v, %v; want ErrNotVisible", tt.user, tt.project, grant, err)
+		t.Run(tt.name, func(t *testing.T) {
+			projects.calls = nil
+			ctx := context.WithValue(context.Background(), ctxKey{}, "tx")
+			grant, err := auth.Authorize(ctx, shared.Actor{UserID: tt.user}, "project.read", shared.Target{WorkspaceID: w1, ProjectID: tt.project})
+			if want := tt.project.String() + " " + tt.user.String() + " tx"; len(projects.calls) != 1 || projects.calls[0] != want {
+				t.Errorf("ProjectFacts calls = %q, want [%q]", projects.calls, want)
 			}
-			continue
-		}
-		if err != nil || grant != *tt.want {
-			t.Errorf("user %s, project %s: Authorize() = %+v, %v; want %+v", tt.user, tt.project, grant, err, *tt.want)
-		}
+			if tt.want == nil {
+				if !errors.Is(err, shared.ErrNotVisible) {
+					t.Errorf("Authorize() = %+v, %v; want ErrNotVisible", grant, err)
+				}
+				return
+			}
+			if err != nil || grant != *tt.want {
+				t.Errorf("Authorize() = %+v, %v; want %+v", grant, err, *tt.want)
+			}
+		})
 	}
 }
 

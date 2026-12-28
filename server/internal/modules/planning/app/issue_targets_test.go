@@ -80,21 +80,23 @@ func (w *targetWorld) issueTargets() *IssueTargets { return NewIssueTargets(w, w
 func TestIssueTargetsAnswerTheTogglesAndTheTargets(t *testing.T) {
 	c1, c2, m1 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for _, on := range []struct{ cycles, modules bool }{{true, false}, {false, true}} {
-		w := newTargetWorld()
-		w.facts[targetProject] = ProjectFacts{Timezone: "UTC", CycleView: on.cycles, ModuleView: on.modules}
-		w.cycleTargets = []IssueTarget{{ID: c1, Name: "Sprint 1"}, {ID: c2, Name: "Sprint 2", Archived: true}}
-		w.moduleTargets = []IssueTarget{{ID: m1, Name: "Core"}}
-		got, err := w.issueTargets().Targets(context.Background(), targetProject, []uuid.UUID{c1, c2}, []uuid.UUID{m1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := IssueTargetFacts{CyclesEnabled: on.cycles, ModulesEnabled: on.modules, Cycles: w.cycleTargets, Modules: w.moduleTargets}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("Targets() = %+v\nwant %+v", got, want)
-		}
-		if want := []string{"Facts", "CycleTargets true 2", "ModuleTargets true 1"}; !slices.Equal(w.calls, want) {
-			t.Errorf("calls %q, want %q", w.calls, want)
-		}
+		t.Run(fmt.Sprintf("cycles %t, modules %t", on.cycles, on.modules), func(t *testing.T) {
+			w := newTargetWorld()
+			w.facts[targetProject] = ProjectFacts{Timezone: "UTC", CycleView: on.cycles, ModuleView: on.modules}
+			w.cycleTargets = []IssueTarget{{ID: c1, Name: "Sprint 1"}, {ID: c2, Name: "Sprint 2", Archived: true}}
+			w.moduleTargets = []IssueTarget{{ID: m1, Name: "Core"}}
+			got, err := w.issueTargets().Targets(context.Background(), targetProject, []uuid.UUID{c1, c2}, []uuid.UUID{m1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := IssueTargetFacts{CyclesEnabled: on.cycles, ModulesEnabled: on.modules, Cycles: w.cycleTargets, Modules: w.moduleTargets}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("Targets() = %+v\nwant %+v", got, want)
+			}
+			if want := []string{"Facts", "CycleTargets true 2", "ModuleTargets true 1"}; !slices.Equal(w.calls, want) {
+				t.Errorf("calls %q, want %q", w.calls, want)
+			}
+		})
 	}
 }
 

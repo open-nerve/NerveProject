@@ -39,16 +39,15 @@ func (l *callLog) clock() sharedtest.Clock { return sharedtest.Clock{At: clockNo
 
 // answeredAs fails the test unless the problem the API answers for err,
 // the first *shared.Error in its chain, is want, a refusal of the contract;
-// or, when want is a failure, no *shared.Error, there is none: a 500. name
-// names the case.
-func answeredAs(t *testing.T, name string, err, want error) {
+// or, when want is a failure, no *shared.Error, there is none: a 500.
+func answeredAs(t *testing.T, err, want error) {
 	t.Helper()
 	var se, refusal *shared.Error
 	switch {
 	case !errors.As(want, &refusal) && errors.As(err, &se):
-		t.Errorf("%s: Execute() = %v, which is also %s", name, err, se.Code)
+		t.Errorf("Execute() = %v, which is also %s", err, se.Code)
 	case refusal != nil && (!errors.As(err, &se) || !se.Is(want)):
-		t.Errorf("%s: Execute() = %v, answered as another problem; want %v", name, err, want)
+		t.Errorf("Execute() = %v, answered as another problem; want %v", err, want)
 	}
 }
 
