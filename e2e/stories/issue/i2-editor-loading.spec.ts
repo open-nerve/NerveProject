@@ -20,6 +20,11 @@ import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { editorChunks, holdEditorImplementation } from "../../fixtures/editor-chunks";
 
+/** A cell and a row of a table, as the editor stores them. */
+const cell = (text: string, tag = "td", spans = 1) =>
+  `<${tag} colspan="${spans}" rowspan="1" colwidth="${Array(spans).fill(150).join()}">${text}</${tag}>`;
+const row = (...cells: string[]) => `<tr>${cells.join("")}</tr>`;
+
 test("C10 (page): what is under a description and in the comments stays where it is as the editor finishes loading, and an open list follows its button", async ({
   api,
   page,
@@ -28,10 +33,7 @@ test("C10 (page): what is under a description and in the comments stays where it
   try {
     const seed = await issueListProject(api, info);
     const line = "One line of the text, long enough to say something. ";
-    // as the editor stores it: three columns, one cell far taller than those beside it, and one of two columns
-    const cell = (text: string, tag = "td", spans = 1) =>
-      `<${tag} colspan="${spans}" rowspan="1" colwidth="${Array(spans).fill(150).join()}">${text}</${tag}>`;
-    const row = (...cells: string[]) => `<tr>${cells.join("")}</tr>`;
+    // three columns, one cell far taller than those beside it, and one of two columns
     const table = `<table><tbody>${[
       row(...["Name", "State", "Notes"].map((name) => cell(`<p>${name}</p>`, "th"))),
       row(cell("<p>a</p>"), cell("<p>b</p>"), cell(`<p>${line}</p><p>${line}</p>`)),
