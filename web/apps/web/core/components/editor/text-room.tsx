@@ -135,8 +135,9 @@ type Props = {
 export function TextRoom({ html, className, fontSize = "large-font" }: Props) {
   const blocks = useMemo(() => readText(html), [html]);
   return (
-    <div aria-hidden className={cn("editor-container line-spacing-regular invisible", fontSize, className)}>
-      {drawn("div", { className: "tiptap ProseMirror prose-brand max-w-full prose" }, blocks)}
+    <div aria-hidden className={cn("editor-container line-spacing-regular invisible w-full", fontSize, className)}>
+      {/* a space after a full last line takes one of its own: the editor says so in styles that come with it */}
+      {drawn("div", { className: "tiptap ProseMirror prose-brand max-w-full prose whitespace-break-spaces!" }, blocks)}
     </div>
   );
 }

@@ -44,7 +44,7 @@ test("C10 (page): what is under a description and in the comments stays where it
     const others =
       `<table><thead><tr><th>Name</th><th>Text</th></tr></thead><tbody><tr><td>${line.repeat(4)}</td><td>b</td></tr></tbody></table>` +
       `<ul><li>one<ul><li>two<ul><li>three</li></ul></li></ul></li></ul><p>a<br>b<br>c</p><blockquote>${line}</blockquote><hr>` +
-      `<ul data-type="taskList"><li data-type="taskItem"><p>do</p></li><li data-type="taskItem"><p>done</p></li></ul>` +
+      `<ul data-type="taskList"><li data-type="taskItem"><p>do</p></li><li data-type="taskItem"><p>${line.repeat(4)}</p></li></ul>` +
       `<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>note</p></div>`;
     const parent = await createIssue(api, seed.member.token, seed.project.id, {
       name: "Loading parent",
