@@ -136,3 +136,12 @@ it("shows a tab in the room more took, once the one tab he hid there is turned o
   await act(async () => void app.projectRoot.project.confirmProject(web, (held) => ({ ...held, cycle_view: false })));
   expect(shown()).toEqual({ tabs: ["issues", "modules", "views", "intake"], more: false });
 });
+
+it("keeps the copies it measures the tabs by from the keyboard and from a screen reader", async () => {
+  await open(widthOf(5) - 1, []);
+  const links = [...host.querySelectorAll("a")];
+  const reachable = links.filter((link) => !link.closest("[inert]"));
+  expect(reachable.map((link) => link.getAttribute("href")!.split("/").at(-1))).toEqual(shown().tabs);
+  // every tab but one is shown, and measured by a copy too
+  expect(links).toHaveLength(4 + 5);
+});
