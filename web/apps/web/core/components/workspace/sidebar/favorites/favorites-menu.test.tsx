@@ -22,6 +22,7 @@ import {
   toggle,
   unmount,
 } from "./fake-favorites-sidebar";
+import { isSeen, look } from "@/lib/fake-look";
 
 // The sidebar's favorites section (M7/P7 spec 2.3, R5–R8): one toggle, named Favorites, says whether it is open, which
 // the browser keeps (closed at first); a new folder is offered where the pointer or the focus is in the section. Its
@@ -121,8 +122,9 @@ it("offers a new folder where the pointer or the focus is in the section, which 
   await mount(AppSidebar);
   await answerRead(0, listed);
   const create = buttonNamed("aria_labels.projects_sidebar.create_favorites_folder")!;
-  expect(create.className).toMatch(/group-hover\/favorites:opacity-100/);
-  expect(create.className).toMatch(/group-focus-within\/favorites:opacity-100/);
+  expect([isSeen(create), isSeen(create, { over: toggle()! })]).toEqual([false, true]);
+  await act(async () => toggle()!.focus());
+  expect(isSeen(create)).toBe(true);
   await press(create);
   expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
   const line = shown().querySelector<HTMLInputElement>(
@@ -213,6 +215,11 @@ it("gives the focus back to the new folder as its line closes, by Escape and onc
 
 it("gives the focus back to the folder's menu once nerve renamed it, the row drawn as with its menu closed", async () => {
   await opened();
+  const ground = (name: string) => look(buttonNamed(name)!.parentElement!, "background-color");
+  const closed = ground("Later");
+  await press(buttonNamed("common.item_options Later"));
+  expect(ground("Later"), "with its menu open").not.toBe(closed);
+  await escape();
   await choose("common.item_options Later", "favorite_folder.rename");
   expect(document.activeElement).toBe(line());
   await named("Someday");
@@ -222,11 +229,9 @@ it("gives the focus back to the folder's menu once nerve renamed it, the row dra
   expect(line()).toBeNull();
   const options = buttonNamed("common.item_options Someday");
   expect(document.activeElement).toBe(options);
-  // no menu open: the row's background is not the open menu's, its options shown by the pointer or the focus alone
-  const row = buttonNamed("Someday")?.parentElement;
-  const menuShown = options?.closest('[data-main-menu="true"]');
-  expect([row?.classList.contains("bg-surface-2"), menuShown?.classList.contains("opacity-100")]).toEqual([
-    false,
-    false,
-  ]);
+  // no menu open: its options shown by the pointer or the focus alone
+  expect(ground("Someday")).toBe(closed);
+  expect(isSeen(options!)).toBe(true);
+  await act(async () => options!.blur());
+  expect([isSeen(options!), isSeen(options!, { over: options! })]).toEqual([false, true]);
 });

@@ -350,5 +350,6 @@ function changes(write: ReturnType<typeof useWorkItemWrites>, held: Issue) {
 }
 
 it("the command's write takes the modules as one addition or removal, never as a whole set", () => {
-  expect(changes).toBeTypeOf("function");
+  // the compiler is the judge: an @ts-expect-error over what does compile fails the type check
+  void changes;
 });

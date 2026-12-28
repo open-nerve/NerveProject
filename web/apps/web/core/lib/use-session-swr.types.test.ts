@@ -5,7 +5,7 @@
 // through the types, and the runtime drops it (use-session-swr.test.ts): the two layers together keep the rule.
 // make lint-web's type check holds each @ts-expect-error, which sits right above its call: two overloads that fail at
 // different arguments are reported at the call.
-import { expect, it } from "vitest";
+import { it } from "vitest";
 import type { SessionFetch } from "./use-session-swr";
 import { useSessionSWR } from "./use-session-swr";
 
@@ -28,5 +28,6 @@ function useReads(fetcher: () => Promise<number>, fetch: SessionFetch) {
 }
 
 it("lets the two counts alone ask to be fetched again as the tab regains focus", () => {
-  expect(useReads).toBeTypeOf("function");
+  // the compiler is the judge: an @ts-expect-error over what does compile fails the type check
+  void useReads;
 });

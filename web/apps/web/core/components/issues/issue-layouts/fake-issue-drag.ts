@@ -18,13 +18,12 @@ export function cardOf(id: string, within: ParentNode = document): Element {
 export const dayOf = (date: string) =>
   document.querySelector(`button[aria-label="${date}"]`)!.closest<HTMLElement>("[data-drop-target-for-element]")!;
 
-/** Where a board has a card dropped to delete its work item, and whether it shows itself. */
+/** Where a board has a card dropped to delete its work item: the words that say so, and what takes the card. */
 export function deleteZone() {
-  const banner = [...document.querySelectorAll("div")].find(
+  const words = [...document.querySelectorAll("div")].find(
     (each) => each.childElementCount === 0 && each.textContent === "issue.drag.drop_to_delete"
   )!;
-  const zone = banner.closest("[data-drop-target-for-element]")!;
-  return { zone, isShown: () => banner.classList.contains("opacity-100") };
+  return { words, zone: words.closest("[data-drop-target-for-element]")! };
 }
 
 /** A group's key, or a board's cell's: its column's and its lane's. */

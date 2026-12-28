@@ -24,6 +24,7 @@ import {
 import { RelationIssueListItem } from "./relations/issue-list-item";
 import { cardOf, deleteZone } from "./issue-layouts/fake-issue-drag";
 import { dragBy } from "@/lib/fake-drag";
+import { isSeen, takesPointer } from "@/lib/fake-look";
 
 // Who is offered the deletion of a work item: its project's admins, and the member who created it, as nerve allows it;
 // another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged. And who is
@@ -233,7 +234,9 @@ it.each([
   );
   await act(async () => vi.advanceTimersByTimeAsync(100));
 
-  const { zone, isShown } = deleteZone();
+  const { words, zone } = deleteZone();
+  // while it is not, what is under it takes the pointer
+  const isShown = () => isSeen(words) && takesPointer(zone);
   expect(isShown()).toBe(false);
   const offered = async (id: string) => {
     const drag = await dragBy(cardOf(id));

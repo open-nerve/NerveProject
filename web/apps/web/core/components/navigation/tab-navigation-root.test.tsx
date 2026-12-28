@@ -12,6 +12,7 @@ import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-pro
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { TabNavigationRoot } from "./tab-navigation-root";
+import { isSeen } from "@/lib/fake-look";
 
 // How many of a project's tabs its header shows: as many as fit with "more" beside them, whenever "more" is shown, for
 // the tabs that do not fit or for those the caller put there (hide_in_more_menu), which are reached by it alone. The
@@ -63,9 +64,9 @@ async function open(width: number, hidden: ProjectTab[]) {
     </StoreContext.Provider>
   );
 }
-/** The tabs shown beside "more", if it is shown: those not of the copies the bar measures, which are transparent. */
+/** The tabs shown beside "more", if it is shown: not the copies the bar measures, which no one sees. */
 function shown() {
-  const links = [...host.querySelectorAll("a")].filter((link) => !link.closest(".opacity-0"));
+  const links = [...host.querySelectorAll("a")].filter((link) => isSeen(link));
   const more = host.querySelector('[aria-label="tab_navigation.more_tabs"]');
   return { tabs: links.map((link) => link.getAttribute("href")!.split("/").at(-1)), more: more !== null };
 }

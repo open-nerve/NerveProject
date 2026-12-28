@@ -99,5 +99,6 @@ function given() {
 }
 
 it("takes a key of the palette's texts for its empty text, not a text", () => {
-  expect(given).toBeTypeOf("function");
+  // the compiler is the judge: an @ts-expect-error over what does compile fails the type check
+  void given;
 });

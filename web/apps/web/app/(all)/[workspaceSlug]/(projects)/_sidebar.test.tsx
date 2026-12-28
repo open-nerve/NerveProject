@@ -27,6 +27,7 @@ import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import SettingsLayout from "../(settings)/layout";
 import WorkspaceLayout from "./layout";
+import { look } from "@/lib/fake-look";
 
 // The app's sidebar by the window's width, whatever the device. On a wide window it stands beside the page, as the user
 // has it, which the storage keeps. On a narrow one it lies over the page, a scrim between them: it is closed until opened
@@ -209,14 +210,23 @@ async function openSearch() {
   await press(search);
   await act(async () => search.focus());
 }
-const topNavigation = () => host.querySelector('[class*="z-[27]"]')!;
+/** The top navigation: what holds the search and the three menus. */
+function topNavigation() {
+  let at = host.querySelector('input[aria-label="power_k.search_commands"]')!;
+  while (at.querySelectorAll("button[aria-haspopup=menu]").length < 3) at = at.parentElement!;
+  return at;
+}
 /** Opens the top navigation's menu at a place among its three. */
 const openTopMenu = (at: number) =>
   click(topNavigation().querySelectorAll<HTMLElement>("button[aria-haspopup=menu]")[at]!);
-/** What raises the top navigation above the scrim: the first in it of what its class looks for. */
-function raisedBy() {
-  const [, mark] = /(?:^| )has-\[(\S+)\]:z-\[29\]/.exec(topNavigation().className)!;
-  return topNavigation().querySelector(mark!);
+/** Which lies over which, the lowest first: of two as high, the later on the page. */
+function layers() {
+  // by a mark of the top navigation's own, not by one the search's list happens to make inside
+  const bar = topNavigation().cloneNode(true) as Element;
+  bar.querySelector("[cmdk-root]")?.remove();
+  const at = { bar, scrim: scrim(), sidebar: host.querySelector("#main-sidebar")! };
+  const height = (name: keyof typeof at) => Number(look(at[name], "z-index", { width: NARROW }));
+  return (["bar", "scrim", "sidebar"] as const).toSorted((one, other) => height(one) - height(other));
 }
 /** The other workspace's entry in the top navigation's menu, which it opens. */
 async function betaInTheMenu() {
@@ -545,15 +555,13 @@ it.each([
   async ({ show }) => {
     await open(NARROW);
     await toggle();
-    expect(raisedBy()).toBeNull();
+    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
     await show();
     await settled();
-    expect(raisedBy()).not.toBeNull();
-    // by a mark of the top navigation's own, not by one the search's list happens to make inside
-    expect(raisedBy()!.closest("[cmdk-root]")).toBeNull();
+    expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
     await escape();
     expect(shown()).toMatchObject({ sidebar: true });
-    expect(raisedBy()).toBeNull();
+    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
   }
 );
 

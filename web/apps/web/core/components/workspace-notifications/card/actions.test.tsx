@@ -12,6 +12,7 @@ import type { Notification } from "@nerve/api-client";
 import { answer, cardOf, cards, changeState, listRead, noteOf, pageState, renderList } from "../fake-notification-list";
 import { press } from "../sidebar/fake-header-menus";
 import { signedIn } from "@/lib/auth/fake-tab";
+import { isSeen, look, takesPointer, type Seen } from "@/lib/fake-look";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
@@ -99,12 +100,15 @@ describe("NotificationActions", () => {
       expect(button.tabIndex).toBe(0);
       // shown, and pressed by a pointer, as the card is hovered, as it holds the focus, and where nothing hovers;
       // nothing hides it from the keyboard until then (Tab reaches it)
-      const classes: string[] = [];
-      for (let at: Element | null = button; at && at !== card; at = at.parentElement) classes.push(...at.classList);
-      expect(classes).not.toContain("hidden");
-      expect(classes).toEqual(expect.arrayContaining(["opacity-0", "pointer-events-none"]));
-      for (const when of ["group-hover", "group-focus-within", "[@media(hover:none)]"])
-        expect(classes).toEqual(expect.arrayContaining([`${when}:opacity-100`, `${when}:pointer-events-auto`]));
+      const offered = (seen?: Seen) => [isSeen(button, seen), takesPointer(button, seen)];
+      expect(offered()).toEqual([false, false]);
+      const around = [button, button.parentElement!, button.parentElement!.parentElement!];
+      expect(around.flatMap((each) => [look(each, "display"), look(each, "visibility")])).not.toContain("none");
+      expect(offered({ over: card.querySelector("button")! })).toEqual([true, true]);
+      expect(offered({ pointer: false })).toEqual([true, true]);
+      act(() => button.focus());
+      expect(offered()).toEqual([true, true]);
+      act(() => button.blur());
     }
   });
 

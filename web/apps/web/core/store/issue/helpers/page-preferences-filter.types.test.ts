@@ -47,7 +47,8 @@ function held(filters: ProjectIssueFilters): [CyclePageFilters, ModulePageFilter
 }
 
 it("types each page's filters without its own key, for its base, its converter and its service", () => {
-  expect(pages).toBeTypeOf("function");
+  // the compiler is the judge: an @ts-expect-error over what does compile fails the type check
+  void pages;
   const filters: ProjectIssueFilters = { cycle_id: ["none"], module_id: ["none"], priority: ["high"] };
   expect(held(filters)).toEqual([filters, filters]);
   expect([toCycleFilters({ cycle_id__in: "none" }), toModuleFilters({ module_id__in: "none" })]).toEqual([{}, {}]);

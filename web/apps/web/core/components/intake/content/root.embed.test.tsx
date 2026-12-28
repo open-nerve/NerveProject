@@ -26,6 +26,7 @@ import {
 } from "../fake-intake-page";
 import { IntakeContentRoot } from "./root";
 import type { IntakeSelectionPort } from "./selection-port";
+import { isSeen } from "@/lib/fake-look";
 
 // The detail region of a work item of a project's intake embedded in the notifications page's preview (P5b spec 2.5,
 // R17, R30): its port the embed's, no intake page around it. Its headers draw no navigation (no previous, next or list
@@ -157,7 +158,12 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
     expect(named("intake_issue.a11y.next")).toEqual([]);
     expect(named("intake_issue.a11y.list_toggle")).toEqual([]);
     const closes = [...detailRegion()!.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]')];
-    expect(closes.map((button) => !!button.closest(".lg\\:hidden"))).toEqual([false, true]);
+    // one on a wide screen, the other on a narrow one
+    const seenAt = (width: number) => closes.map((button) => isSeen(button, { width }));
+    expect([seenAt(1280), seenAt(800)]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
     await act(async () => closes[0]!.click());
     expect(port.close).toHaveBeenCalledOnce();
     expect(port.leave).not.toHaveBeenCalled();

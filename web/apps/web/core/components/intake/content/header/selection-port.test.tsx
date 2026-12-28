@@ -28,6 +28,7 @@ import type { IntakeActions } from "./intake-actions";
 import { IntakeMobileHeader } from "./mobile";
 import { IntakeHeader } from "./root";
 import { useIntakeActions } from "./use-intake-actions";
+import { isSeen } from "@/lib/fake-look";
 
 // The selection's port (P5b spec 2.5, R18): the detail region of a work item of a project's intake, its headers and
 // its action model read the selection through what shows it gives them, never the intake page's state: the action
@@ -183,10 +184,9 @@ describe("the selection's port (R18)", () => {
       </IntakePageStateProvider>
     );
     const drawn = [...page.host.querySelectorAll<HTMLElement>("[data-navigation]")];
-    expect(drawn.map((element) => [element.dataset.navigation, !!element.closest(".lg\\:hidden")])).toEqual([
-      ["wide", false],
-      ["narrow", true],
-    ]);
+    const seenAt = (width: number) =>
+      drawn.filter((element) => isSeen(element, { width })).map((element) => element.dataset.navigation);
+    expect([seenAt(1280), seenAt(800)]).toEqual([["wide"], ["narrow"]]);
     // none of the page's own: its list and its steps are the page's to give
     expect(page.host.querySelector('button[aria-label="intake_issue.a11y.previous"]')).toBeNull();
     expect(page.host.querySelector('button[aria-label="intake_issue.a11y.list_toggle"]')).toBeNull();
@@ -201,7 +201,7 @@ describe("the selection's port (R18)", () => {
     expect(named("intake_issue.a11y.next")).toHaveLength(2);
     const [toggle, ...others] = named("intake_issue.a11y.list_toggle");
     expect(others).toEqual([]);
-    expect(toggle?.closest(".lg\\:hidden")).not.toBeNull();
+    expect([isSeen(toggle!, { width: 1280 }), isSeen(toggle!, { width: 800 })]).toEqual([false, true]);
     // the list beside the detail, shown; the toggle hides it on a narrow screen, and says so
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
     expect(page.host.querySelector('[class~="-translate-x-full"]')).toBeNull();

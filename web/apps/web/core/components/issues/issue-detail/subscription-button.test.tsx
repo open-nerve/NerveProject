@@ -20,6 +20,7 @@ import { IssueDetailQuickActions } from "./issue-detail-quick-actions";
 import { IssueSubscriptionButton } from "./subscription-button";
 import { useIssueOperations } from "./use-issue-operations";
 import { signedIn } from "@/lib/auth/fake-tab";
+import { isSeen, look } from "@/lib/fake-look";
 
 // Subscribe and unsubscribe in a work item's detail header and its peek's (P4 spec 2.6, R13, R14): shown to whoever
 // has a role in its project, a guest too, while its detail is held and neither it nor its project is archived; saying
@@ -108,10 +109,12 @@ describe("IssueSubscriptionButton", () => {
     await render();
     const [subscribe] = buttonSaying("common.actions.subscribe");
     expect(subscribe).toBeDefined();
-    for (const part of [subscribe!, ...subscribe!.querySelectorAll("*")])
-      expect(
-        [...part.classList].filter((name) => name === "hidden" || name.endsWith(":hidden") || name === "sr-only")
-      ).toEqual([]);
+    const parts = [subscribe!, ...subscribe!.querySelectorAll("*")];
+    for (const width of [390, 800, 1280]) {
+      expect(parts.filter((part) => !isSeen(part, { width }))).toEqual([]);
+      // nor cut down to a point for a screen reader alone
+      expect(parts.map((part) => look(part, "clip-path", { width }))).not.toContain("inset(50%)");
+    }
     await act(async () =>
       tab.app.issue.issues.acceptRead(detail({ is_subscribed: true }), tab.app.issue.captureRead())
     );
