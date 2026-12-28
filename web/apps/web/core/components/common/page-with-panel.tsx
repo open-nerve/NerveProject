@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * A page's body with a panel at its right: a cycle's or a module's progress. On a narrow window the panel lies over the
+ * A page's body with a panel at its right: a cycle's or a module's progress, a person's card. On a narrow window the panel lies over the
  * body, as the app's sidebar does over a page (_sidebar.tsx): the body is no one's to reach, the panel takes the focus as
  * it opens and gives it back as it closes, and a press beside it, or Escape, closes it and nothing else.
  */

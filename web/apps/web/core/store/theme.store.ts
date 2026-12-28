@@ -18,10 +18,9 @@ export interface IThemeStore {
   readonly sidebarCollapsed: boolean;
   /** Whether the app's sidebar lies over the page now: open, on a narrow window. */
   readonly isSidebarOverPage: boolean;
-  /** Whether a page's panel (a cycle's or a module's progress) is open over it, on a narrow window. */
+  /** Whether a page's panel (a cycle's or a module's progress, a person's card) is open over it, on a narrow window. */
   isNarrowPanelOpen: boolean;
   isExtendedProjectSidebarOpened: boolean | undefined;
-  profileSidebarCollapsed: boolean | undefined;
   // actions
   restoreSidebar: () => void;
   setWindowNarrow: (isNarrow: boolean) => void;
@@ -29,7 +28,6 @@ export interface IThemeStore {
   closeNarrowSidebar: () => void;
   toggleNarrowPanel: (isOpen?: boolean) => void;
   toggleExtendedProjectSidebar: (collapsed?: boolean) => void;
-  toggleProfileSidebar: (collapsed?: boolean) => void;
 }
 
 export class ThemeStore implements IThemeStore {
@@ -40,7 +38,6 @@ export class ThemeStore implements IThemeStore {
   private narrowSidebarCollapsed: boolean = true;
   isNarrowPanelOpen: boolean = false;
   isExtendedProjectSidebarOpened: boolean | undefined = undefined;
-  profileSidebarCollapsed: boolean | undefined = undefined;
 
   constructor() {
     makeObservable<ThemeStore, "wideSidebarCollapsed" | "narrowSidebarCollapsed">(this, {
@@ -50,7 +47,6 @@ export class ThemeStore implements IThemeStore {
       narrowSidebarCollapsed: observable.ref,
       isNarrowPanelOpen: observable.ref,
       isExtendedProjectSidebarOpened: observable.ref,
-      profileSidebarCollapsed: observable.ref,
       // computed
       sidebarCollapsed: computed,
       isSidebarOverPage: computed,
@@ -61,7 +57,6 @@ export class ThemeStore implements IThemeStore {
       closeNarrowSidebar: action,
       toggleNarrowPanel: action,
       toggleExtendedProjectSidebar: action,
-      toggleProfileSidebar: action,
     });
   }
 
@@ -129,18 +124,6 @@ export class ThemeStore implements IThemeStore {
       this.isExtendedProjectSidebarOpened = !this.isExtendedProjectSidebarOpened;
     } else {
       this.isExtendedProjectSidebarOpened = collapsed;
-    }
-  };
-
-  /**
-   * Toggle the profile sidebar collapsed state
-   * @param collapsed
-   */
-  toggleProfileSidebar = (collapsed?: boolean) => {
-    if (collapsed === undefined) {
-      this.profileSidebarCollapsed = !this.profileSidebarCollapsed;
-    } else {
-      this.profileSidebarCollapsed = collapsed;
     }
   };
 }

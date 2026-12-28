@@ -4,13 +4,14 @@ import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
 import { tabKey, tabStops } from "../../fixtures/keys";
 import { createIssue } from "../../fixtures/issues";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { modalDialog } from "../../fixtures/dialogs";
 import { cyclesPath } from "../../fixtures/cycle-pages";
 import { createModule } from "../../fixtures/modules";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
-import { registerOnboarded } from "../../fixtures/people";
+import { namedPerson, registerOnboarded } from "../../fixtures/people";
 import { cycleListWorld } from "../../fixtures/planning-list-pages";
 import { dayFromToday } from "../../fixtures/days";
 import { expect, test } from "../../fixtures/test";
@@ -21,6 +22,8 @@ import { expect, test } from "../../fixtures/test";
 
 const NARROW = { width: 700, height: 800 };
 const WIDE = { width: 1280, height: 800 };
+
+const outOfReach = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
 
 test("S8 (page): on a narrow window the sidebar over the page takes the focus, and the page under it has none until it closes", async ({
   api,
@@ -110,7 +113,7 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
       await page.keyboard.press("Enter");
       const panel = page.getByRole("region", { name, exact: true });
       await expect(panel).toBeFocused();
-      expect(await row.evaluate((element) => element.closest("[inert]") !== null)).toBe(true);
+      expect(await outOfReach(row)).toBe(true);
       await page.keyboard.press(tabKey(browserName));
       await expect(panel.getByRole("button", { name: "Close", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
@@ -157,6 +160,65 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
     expect(await covered()).toBe(false);
     await expect(more).toBeFocused();
   });
+});
+
+test("S8 (page): on a narrow window a person's card takes the focus from the page it covers, and on a wide one it is beside it", async ({
+  api,
+  browserName,
+  signedInPage,
+}, testInfo) => {
+  const user = await namedPerson(api, testInfo, "wide");
+  const slug = slugFor(testInfo, "w");
+  await createWorkspace(api, user.token, { name: "Acme", slug });
+  const project = await createProject(api, user.token, slug, { name: "Web", identifier: "WEB" });
+  const plan = await createIssue(api, user.token, project.id, { name: "Plan", assignee_ids: [user.id] });
+  const page = await signedInPage(user.tokens);
+  await page.setViewportSize(NARROW);
+  await page.goto(`/${slug}/profile/${user.id}/assigned`);
+  const row = issueRow(page, plan.id);
+  await expect(row).toBeVisible();
+  const card = page.getByRole("region", { name: "Wide", exact: true });
+  const details = page.getByRole("button", { name: "Toggle details", exact: true });
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  // closed, it is not there: none of its controls is Tab's to reach
+  await expect(edit).toHaveCount(0);
+
+  await details.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toHaveAttribute("aria-expanded", "true");
+  await expect(card).toBeFocused();
+  expect(await outOfReach(row)).toBe(true);
+  await page.keyboard.press(tabKey(browserName));
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(details).toBeFocused();
+  // a press beside it closes it, and is none on the page under it
+  await details.click();
+  await expect(card).toBeVisible();
+  await page.getByRole("button", { name: "Close details", exact: true }).click({ position: { x: 20, y: 200 } });
+  await expect(card).toHaveCount(0);
+  await row.click({ trial: true });
+
+  await details.click();
+  await expect(card).toBeVisible();
+  await page.setViewportSize(WIDE);
+  await expect(card).toHaveCount(0);
+  await expect(edit).toBeVisible();
+  await row.click({ trial: true });
+  await page.setViewportSize(NARROW);
+  await expect(edit).toHaveCount(0);
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+
+  // the header stays in reach over it, and the card goes with the page it lay over
+  await details.click();
+  await expect(card).toBeVisible();
+  await page.getByRole("button", { name: "Assigned", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Created", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/${slug}/profile/${user.id}/created$`));
+  await expect(card).toHaveCount(0);
+  await row.click({ trial: true });
 });
 
 // Whatever is open in what covers the page, or over it, as that goes: once both are gone, the page is within reach again,
@@ -314,7 +376,6 @@ for (const { way, widens = false, go } of WAYS)
     await go(page, sidebar, slug);
     await expect(page.getByRole("menu").or(page.getByRole("listbox")).or(modalDialog(page))).toHaveCount(0);
 
-    const outOfReach = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
     await expect.poll(() => outOfReach(row)).toBe(false);
     await row.click();
     const peek = peekView(page);

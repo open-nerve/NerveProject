@@ -277,7 +277,7 @@ it("closed by the user on a wide window, is kept closed, and stays so as the win
   expect(localStorage.getItem(KEPT)).toBe("false");
 });
 
-it("is all that is kept of the sidebars, but its width once it is dragged: not whether its list of projects, the extended one or a profile's is open", async () => {
+it("is all that is kept of the sidebars, but its width once it is dragged: not whether its list of projects or the extended one is open", async () => {
   await open(WIDE);
   const list = () => saying("projects", "button");
   const isListOpen = () => list().getAttribute("aria-expanded");
@@ -290,17 +290,11 @@ it("is all that is kept of the sidebars, but its width once it is dragged: not w
   expect(seen).toEqual(["true", "false", "true"]);
   await toggle();
   const { theme } = app;
-  const toggleBoth = async () => {
-    await act(async () => {
-      theme.toggleExtendedProjectSidebar();
-      theme.toggleProfileSidebar();
-    });
-    return [theme.isExtendedProjectSidebarOpened, theme.profileSidebarCollapsed];
+  const toggleExtended = async () => {
+    await act(async () => theme.toggleExtendedProjectSidebar());
+    return theme.isExtendedProjectSidebarOpened;
   };
-  expect([await toggleBoth(), await toggleBoth()]).toEqual([
-    [true, true],
-    [false, false],
-  ]);
+  expect([await toggleExtended(), await toggleExtended()]).toEqual([true, false]);
   expect(Object.keys(localStorage)).toEqual([KEPT]);
 });
 
