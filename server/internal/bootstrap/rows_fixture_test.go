@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -109,4 +110,76 @@ func insertWebhook(t testing.TB, db rowWriter, id, workspace, owner uuid.UUID, u
 	now := time.Now()
 	insertRow(t, db, "webhooks", columns{"id": id, "workspace_id": workspace, "url": url, "secret_ciphertext": slices.Repeat([]byte{1}, 80),
 		"secret_key_id": slices.Repeat([]byte{0xab}, 16), "owner_id": owner, "created_by_id": owner, "updated_by_id": owner, "created_at": now, "updated_at": now}, more)
+}
+
+// insertDraft writes an empty draft of owner's in workspace, of no project.
+func insertDraft(t testing.TB, db rowWriter, id, workspace, owner uuid.UUID, more ...columns) {
+	t.Helper()
+	insertRow(t, db, "draft_issues", columns{"id": id, "workspace_id": workspace, "created_by_id": owner}, more)
+}
+
+// insertFavorite writes a favorite of owner's in workspace, of kind, made and
+// last changed by him now; what it is of, or a folder's name, is more's.
+func insertFavorite(t testing.TB, db rowWriter, id, workspace, owner uuid.UUID, kind string, more ...columns) {
+	t.Helper()
+	now := time.Now()
+	insertRow(t, db, "user_favorites", columns{"id": id, "workspace_id": workspace, "user_id": owner, "entity_type": kind, "sequence": 65535,
+		"created_by_id": owner, "updated_by_id": owner, "created_at": now, "updated_at": now}, more)
+}
+
+// notedIssue is the work item a notification is of, as its row keeps it:
+// where it is, who made it, nil when that is not known, and its snapshot.
+type notedIssue struct {
+	workspace, project, issue uuid.UUID
+	creator                   *uuid.UUID
+	snapshot                  map[string]any
+}
+
+// readNotedIssue is the work item issue as its notifications keep it.
+func readNotedIssue(t testing.TB, pool *pgxpool.Pool, issue uuid.UUID) notedIssue {
+	t.Helper()
+	of := notedIssue{issue: issue}
+	if err := pool.QueryRow(pgtest.Soon(t), `SELECT i.workspace_id, i.project_id, i.created_by_id, jsonb_build_object('id', i.id, 'name', i.name,
+			'sequence_id', i.sequence_id, 'identifier', p.identifier, 'state_name', s.name, 'state_group', s."group")
+		FROM issues i JOIN projects p ON p.id = i.project_id JOIN states s ON s.id = i.state_id WHERE i.id = $1`, issue).
+		Scan(&of.workspace, &of.project, &of.creator, &of.snapshot); err != nil {
+		t.Fatalf("the work item %s of a notification: %v", issue, err)
+	}
+	return of
+}
+
+// insertNotification writes an unread notification of the work item of for
+// receiver, of now, nerve's own to a subscriber: an automatic archive's.
+func insertNotification(t testing.TB, db rowWriter, id, receiver uuid.UUID, of notedIssue, more ...columns) {
+	t.Helper()
+	now := time.Now()
+	insertRow(t, db, "notifications", columns{"id": id, "workspace_id": of.workspace, "project_id": of.project, "receiver_id": receiver, "issue_id": of.issue,
+		"issue_created_by_id": of.creator, "sender": "subscribed", "event_id": uuid.NewV7(), "change_seq": 0, "created_at": now, "updated_at": now,
+		"data": map[string]any{"issue": of.snapshot, "change": map[string]any{"field": "archived_at", "verb": "updated", "new_value": "archive"}}}, more)
+}
+
+// deletedAs are the columns of a row that went with its parent, the row id of
+// table, when it is deleted: at its instant and by its deleter, as the
+// parent's deletion deletes the rows under it. None while it is not.
+func deletedAs(t testing.TB, pool *pgxpool.Pool, table string, id uuid.UUID) columns {
+	t.Helper()
+	var at *time.Time
+	var by *uuid.UUID
+	if err := pool.QueryRow(pgtest.Soon(t), "SELECT deleted_at, updated_by_id FROM "+table+" WHERE id = $1", id).Scan(&at, &by); err != nil {
+		t.Fatalf("the deletion of %s of %s: %v", id, table, err)
+	}
+	if at == nil {
+		return columns{}
+	}
+	return columns{"created_at": at, "updated_at": at, "deleted_at": at, "updated_by_id": by}
+}
+
+// projectsWorkspace is the workspace of project.
+func projectsWorkspace(t testing.TB, pool *pgxpool.Pool, project uuid.UUID) uuid.UUID {
+	t.Helper()
+	var workspace uuid.UUID
+	if err := pool.QueryRow(pgtest.Soon(t), "SELECT workspace_id FROM projects WHERE id = $1", project).Scan(&workspace); err != nil {
+		t.Fatalf("the workspace of the project %s: %v", project, err)
+	}
+	return workspace
 }

@@ -40,9 +40,7 @@ func TestSearchTrigramRuntimeRole(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].ID != issue || rows[0].Similarity != 1 {
 		t.Fatalf("runtime full static search = %+v, %v", rows, err)
 	}
-	if _, err := roles.server.Exec(ctx, `INSERT INTO draft_issues(id,workspace_id,created_by_id) VALUES($1,$2,$3)`, draft, workspace, user); err != nil {
-		t.Fatal("runtime draft INSERT:", err)
-	}
+	insertDraft(t, roles.server, draft, workspace, user) // as the runtime role, which may
 	if _, err := roles.server.Exec(ctx, `UPDATE draft_issues SET payload='{"name":"Search"}' WHERE id=$1`, draft); err != nil {
 		t.Fatal("runtime draft UPDATE:", err)
 	}

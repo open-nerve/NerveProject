@@ -60,20 +60,11 @@ func seedFavorites(t *testing.T, pool *pgxpool.Pool, project, owner uuid.UUID) {
 	if favorite.Compare(folder) > 0 {
 		favorite, folder = folder, favorite
 	}
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO user_favorites (id, workspace_id, project_id, user_id, entity_type, entity_identifier, name,
-			parent_id, sequence, created_by_id, updated_by_id, created_at, updated_at, deleted_at)
-		SELECT $1::uuid, p.workspace_id, p.id, $4::uuid, 'project', p.id, NULL, NULL::uuid, 65535, $4::uuid,
-			CASE WHEN p.deleted_at IS NULL THEN $4::uuid ELSE p.updated_by_id END, coalesce(p.deleted_at, now()), coalesce(p.deleted_at, now()), p.deleted_at
-		FROM projects AS p WHERE p.id = $5
-		UNION ALL SELECT $2::uuid, w.id, NULL, $4::uuid, 'folder', NULL, 'Pinned ' || p.identifier, NULL::uuid, 75535, $4::uuid,
-			CASE WHEN w.deleted_at IS NULL THEN $4::uuid ELSE w.updated_by_id END, coalesce(w.deleted_at, now()), coalesce(w.deleted_at, now()), w.deleted_at
-		FROM projects AS p JOIN workspaces AS w ON w.id = p.workspace_id WHERE p.id = $5
-		UNION ALL SELECT $3::uuid, w.id, NULL, $4::uuid, 'view', gen_random_uuid(), NULL, $2::uuid, 85535, $4::uuid,
-			CASE WHEN w.deleted_at IS NULL THEN $4::uuid ELSE w.updated_by_id END, coalesce(w.deleted_at, now()), coalesce(w.deleted_at, now()), w.deleted_at
-		FROM projects AS p JOIN workspaces AS w ON w.id = p.workspace_id WHERE p.id = $5`,
-		uuid.NewV7(), folder, favorite, owner, project); err != nil || tag.RowsAffected() != 3 {
-		t.Fatalf("seeding the favorites of %s and its workspace: %d rows, %v; want 3", project, tag.RowsAffected(), err)
-	}
+	workspace := projectsWorkspace(t, pool, project)
+	withProject, withWorkspace := deletedAs(t, pool, "projects", project), deletedAs(t, pool, "workspaces", workspace)
+	insertFavorite(t, pool, uuid.NewV7(), workspace, owner, "project", columns{"project_id": project, "entity_identifier": project}, withProject)
+	insertFavorite(t, pool, folder, workspace, owner, "folder", columns{"name": "Pinned " + project.String(), "sequence": 75535}, withWorkspace)
+	insertFavorite(t, pool, favorite, workspace, owner, "view", columns{"entity_identifier": uuid.NewV7(), "parent_id": folder, "sequence": 85535}, withWorkspace)
 }
 
 // seedRecentVisits writes, directly, two recent visits of owner (M7 P3d
@@ -105,12 +96,10 @@ func seedRecentVisits(t *testing.T, pool *pgxpool.Pool, project, owner uuid.UUID
 // favorites refuses it.
 func seedProjectFavorite(t *testing.T, pool *pgxpool.Pool, project, owner uuid.UUID) {
 	t.Helper()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO user_favorites (id, workspace_id, project_id, user_id, entity_type, entity_identifier, sequence,
-			created_by_id, updated_by_id, created_at, updated_at)
-		SELECT $1::uuid, p.workspace_id, p.id, $2::uuid, 'project', p.id, 65535, $2::uuid, $2::uuid, now(), now()
-		FROM projects AS p WHERE p.id = $3 AND p.deleted_at IS NULL`, uuid.NewV7(), owner, project); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("seeding the favorite of %s again: %d rows, %v; want 1", project, tag.RowsAffected(), err)
+	if len(deletedAs(t, pool, "projects", project)) != 0 {
+		t.Fatalf("seeding the favorite of %s again: it is deleted; want it undeleted", project)
 	}
+	insertFavorite(t, pool, uuid.NewV7(), projectsWorkspace(t, pool, project), owner, "project", columns{"project_id": project, "entity_identifier": project})
 }
 
 // holdNavigationDeletion holds a row lock on one of the project's live

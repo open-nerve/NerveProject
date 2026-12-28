@@ -30,17 +30,11 @@ func seedAssetPurgeTree(t *testing.T, pool *pgxpool.Pool, user uuid.UUID) assetP
 	insertProject(t, pool, r.project, r.workspace, "TREE")
 	insertState(t, pool, r.state, r.workspace, r.project, "Todo")
 	insertIssue(t, pool, r.issue, issuePlace{r.workspace, r.project, r.state}, 1, "Tree")
-	for _, q := range []struct {
-		sql  string
-		args []any
-	}{
-		{"INSERT INTO issue_comments(id,workspace_id,project_id,issue_id,actor_id) VALUES($1,$2,$3,$4,$5)", []any{r.comment, r.workspace, r.project, r.issue, user}},
-		{"INSERT INTO draft_issues(id,workspace_id,project_id,created_by_id) VALUES($1,$2,$3,$4)", []any{r.draft, r.workspace, r.project, user}},
-	} {
-		if _, err := pool.Exec(t.Context(), q.sql, q.args...); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := pool.Exec(t.Context(), "INSERT INTO issue_comments(id,workspace_id,project_id,issue_id,actor_id) VALUES($1,$2,$3,$4,$5)",
+		r.comment, r.workspace, r.project, r.issue, user); err != nil {
+		t.Fatal(err)
 	}
+	insertDraft(t, pool, r.draft, r.workspace, user, columns{"project_id": r.project})
 	return r
 }
 

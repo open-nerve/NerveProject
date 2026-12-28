@@ -34,15 +34,7 @@ import (
 // and purge guards write the notification module's rows as fixtures.
 func seedNotification(t *testing.T, pool *pgxpool.Pool, item, receiver uuid.UUID) {
 	t.Helper()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO notifications (id, workspace_id, project_id, receiver_id, issue_id, issue_created_by_id, sender, data,
-			event_id, change_seq, updated_by_id, created_at, updated_at, deleted_at)
-		SELECT $1, workspace_id, project_id, $2, id, created_by_id, 'subscribed',
-			jsonb_build_object('issue', jsonb_build_object('id', id, 'name', name, 'sequence_id', sequence_id),
-				'change', jsonb_build_object('field', 'archived_at', 'verb', 'updated', 'new_value', 'archive')),
-			$3, 0, CASE WHEN deleted_at IS NOT NULL THEN updated_by_id END, coalesce(deleted_at, now()), coalesce(deleted_at, now()), deleted_at
-		FROM issues WHERE id = $4`, uuid.NewV7(), receiver, uuid.NewV7(), item); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("seeding a notification of %s: %d rows, %v; want 1", item, tag.RowsAffected(), err)
-	}
+	insertNotification(t, pool, uuid.NewV7(), receiver, readNotedIssue(t, pool, item), deletedAs(t, pool, "issues", item))
 }
 
 // seedItemNotification is seedNotification of the project's work item

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -139,12 +140,9 @@ func seedIssueLinks(t testing.TB, pool *pgxpool.Pool, issue, by uuid.UUID) {
 // a project alone, the workspace's deletion would pass by way of its projects'.
 func seedIssueDrafts(t testing.TB, pool *pgxpool.Pool, project, by uuid.UUID) {
 	t.Helper()
-	for _, loose := range []bool{false, true} {
-		for _, gone := range []bool{false, true} {
-			if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO draft_issues(id,workspace_id,project_id,created_by_id,updated_by_id,deleted_at)
-    SELECT $1,workspace_id,CASE WHEN $4 THEN NULL ELSE id END,$3,$3,CASE WHEN $5 THEN now()-interval '1 hour' END FROM projects WHERE id=$2`, uuid.NewV7(), project, by, loose, gone); err != nil || tag.RowsAffected() != 1 {
-				t.Fatalf("seed drafts of %s: %d rows, %v; want 1", project, tag.RowsAffected(), err)
-			}
-		}
+	workspace := projectsWorkspace(t, pool, project)
+	for _, of := range []*uuid.UUID{&project, nil} {
+		insertDraft(t, pool, uuid.NewV7(), workspace, by, columns{"project_id": of, "updated_by_id": by})
+		insertDraft(t, pool, uuid.NewV7(), workspace, by, columns{"project_id": of, "updated_by_id": by, "deleted_at": time.Now().Add(-time.Hour)})
 	}
 }

@@ -258,9 +258,7 @@ func TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects(t *testing.T) {
 		if n == 2 {
 			w = kept
 		}
-		if _, err := roles.owner.Exec(pgtest.Soon(t), `INSERT INTO draft_issues(id,workspace_id,created_by_id,updated_by_id) VALUES($1,$2,$3,$3)`, id, w, creatorID); err != nil {
-			t.Fatal(err)
-		}
+		insertDraft(t, roles.owner, id, w, creatorID, columns{"updated_by_id": creatorID})
 	}
 	var keptBefore string
 	if err := roles.owner.QueryRow(pgtest.Soon(t), "SELECT r::text FROM draft_issues r WHERE id=$1", ids[2]).Scan(&keptBefore); err != nil {
