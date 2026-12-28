@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueCommentCreate } from "@nerve/api-client";
 import { click, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { problem, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
 import {
   asked,
@@ -173,6 +173,25 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await stay();
     expect(editing()!.textContent).toContain("Mine ");
     await click("common.cancel", card()!);
+    await settle(400);
+    await go(-1);
+    expect([asked(), at(), sent()]).toEqual([false, BEFORE, []]);
+  });
+
+  it("asks nothing about an edit left as it was, though the editor writes what nerve stores in other words", async () => {
+    const stored = { ...tab.comment, comment_html: "<p>It&#39;s &#34;here&#34;</p>" };
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) =>
+      call.method === "GET" && call.path === `/api/v0/issues/${tab.issue.id}/comments`
+        ? call.answer(json(200, { data: [stored], next_cursor: null }))
+        : respond(call);
+    await tab.readComments([stored]);
+    await open(kind);
+    await untilComments();
+    await edit();
+    expect(editing()!.textContent).toBe(`It's "here"`);
+    await write(editing()!, "x");
+    await erase(editing()!, 1);
     await settle(400);
     await go(-1);
     expect([asked(), at(), sent()]).toEqual([false, BEFORE, []]);
