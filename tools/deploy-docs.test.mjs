@@ -160,7 +160,10 @@ const WORLD = {
     `## 本版没有运行过的\n${SKIPPED}## 许可证与第三方`,
     "`[不是链接](LICENSE)`"
   ),
-  [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`, `## 本版没有运行过的\n${SKIPPED}`),
+  [N2]: lines(
+    `# Nerve v0.2.0\n## 这是什么\n[README](${TAG})\n## 支持的部署\n## 安装与升级\n## 备份与恢复\n## 已知限制`,
+    `## 本版没有运行过的\n${SKIPPED}## 许可证与第三方`
+  ),
 };
 
 const D4_IMAGE = (version, wanted) => `D4 services.nerve.image is ${image(version)}, not ${image(wanted)}`;
@@ -355,19 +358,34 @@ const SAMPLES = [
     "0.1.0-dev",
     "0.3.0-dev",
   ]),
-  fail("D4 no section of what was not run", "D4 has no ## 本版没有运行过的", [N, "## 本版没有运行过的\n", ""]),
+  fail("D4 a heading left out (t12-mut-heading)", "D4 has no ## 已知限制", [N, "## 已知限制\n", ""]),
+  fail("D4 a heading twice", "D4 ## 已知限制 twice", after(N, "## 许可证与第三方\n", "## 已知限制\n")),
+  fail("D4 a heading not of the seven", "D4 ## 亮点 is not one of the seven", after(N, "## 这是什么\n", "## 亮点\n")),
   fail(
-    "D4 the next version's notes without it",
-    "D4 has no ## 本版没有运行过的",
+    "D4 two headings swapped",
+    "D4 ## 支持的部署 comes after ## 安装与升级",
+    swap(N, "## 支持的部署", "## 安装与升级")
+  ),
+  fail(
+    "D4 the next version's notes without a heading",
+    "D4 has no ## 已知限制",
     [M, "0.1.0-dev", "0.2.0-dev"],
     [K, image("0.1.0"), image("0.2.0")],
-    [N2, "## 本版没有运行过的\n", ""]
+    [N2, "## 已知限制\n", ""]
+  ),
+  fail(
+    "D4 the next version's notes without an unrun name",
+    D4_UNNAMED("systemd-unit"),
+    [M, "0.1.0-dev", "0.2.0-dev"],
+    [K, image("0.1.0"), image("0.2.0")],
+    [N2, SKIPPED, ""]
   ),
   pass(
-    "D4 a version that is out does not name what README has since",
+    "D4 a version that is out keeps the notes it had",
     [M, "0.1.0-dev", "0.2.0-dev"],
     [K, image("0.1.0"), image("0.2.0")],
-    [N, SKIPPED, ""]
+    [N, SKIPPED, ""],
+    [N, "## 已知限制\n", ""]
   ),
   fail(
     "D4 a relative link (t12-mut-relative)",
