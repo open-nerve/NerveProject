@@ -181,7 +181,7 @@ make          # 查看所有命令
    chmod 600 nerve-jwt.pem
    sudo chown 65532:65532 nerve-jwt.pem
    ```
-3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址与建角色的语句）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
+3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
    ```bash
    printf 'NERVE_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
    chmod 600 .env
@@ -398,10 +398,10 @@ rm compose.override.yaml && docker compose up -d --wait
   - 普通 JSON 接口的请求体和期限保持原值；原始文件传输按文件大小、最低速率、空闲期限和最大时长单独约束，见 [M5/P1 spec](docs/v0/M5-files/specs/P1-local-storage.md#25-期限并发和配置)。上传与读取（显示图片、下载）各有自己的并发名额和按客户端 IP 的限流，互不占用：上传是 `files.max_concurrent_uploads` 与 `files.upload_rate`，名额满了立即答 503；读取是 `files.max_concurrent_reads` 与宽得多的 `files.read_rate`，名额满了先等几秒，仍等不到才答 503。一个客户端（按 IP 认，与限流相同）至多占每种名额的一半，所以一个写坏的客户端占不满全部；地址多的人仍能占满，这时在前面的代理上按地址限连接数。同一个出口 IP 后面的人共用一份限流和这一半的名额；前面有反向代理却没有配 `server.trusted_proxies` 时，所有人算作一个客户端，也只用得到一半。页面上有图片加载失败时看日志：有 `bucket` 是 `file_read` 的 `rate limited`，调大 `files.read_rate`；有 `this client's read slots`，调大 `files.max_concurrent_reads`。
 - **S3 存储**（可选）：`files.driver=s3`，填 `files.s3.endpoint`、`region`、`bucket`、实例独占且以 `/` 结尾的 `prefix`；凭据只经 `NERVE_FILES__S3__*` 环境变量或 `*_file` 路径给出，YAML 里写秘密会被拒绝。桶必须从未开启过版本控制（启动时核对），需要按 [deploy/s3](deploy/s3/README.md) 配置最低权限与 CORS。IPv6 字面量的 endpoint 被拒绝（CSP 无法表达）。真实验证过的提供方只有 SeaweedFS 4.52。
 - **设 `NERVE_ENV=prod`**。不设时 nerve 按 dev 的默认值运行：注册默认开放；没有配置签名密钥时用临时密钥，重启后已签发的访问令牌全部失效。nerve 不是 prod、却监听在本机回环地址之外时，启动日志会记一条 WARN 提醒。
-- **换数据库口令（示例 compose）**：口令只在第一次初始化时写进库，只改 `.env` 会得到 `password authentication failed`。先改库里的，再改 `.env` 的 `NERVE_DB_PASSWORD`，然后 `docker compose up -d --wait`；口令只用字母与数字，它要写进连接地址：
+- **换数据库口令（示例 compose）**：口令只在第一次初始化时写进库，只改 `.env` 会得到 `password authentication failed`。先改库里的（提示输入两次，不回显，也不进日志与 shell 的历史），再改 `.env` 的 `NERVE_DB_PASSWORD`，然后 `docker compose up -d --wait`；口令只用字母与数字，它要写进连接地址：
 
   ```bash
-  docker compose exec db psql -U postgres -c "ALTER ROLE nerve PASSWORD '<新口令>'"
+  docker compose exec db psql -U postgres -c '\password nerve'
   ```
 
 - **磁盘**：会一直长的是两个卷，数据库（`nerve_db-data`）与文件（`nerve_files`），`docker system df -v` 列出各有多大；单个程序的是 PostgreSQL 的数据目录与 `files.local.root`。日志有上限（下面“日志”一条），备份另占地方：文件的一份，加上压缩过的库。

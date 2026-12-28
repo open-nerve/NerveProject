@@ -13,6 +13,14 @@ import { composeTest as test } from "../../fixtures/compose";
 
 /** compose.yaml waits a minute for a slow first start, then for five probes 10 s apart: too long to see it fail twice. */
 const sooner = "services:\n  db:\n    healthcheck:\n      start_period: 10s\n      interval: 1s\n";
+/** A script that initdb runs before compose.yaml's, and that takes the name of its role: its statement then fails. */
+const taken = `${sooner}    configs:
+      - source: taken
+        target: /docker-entrypoint-initdb.d/a.sql
+configs:
+  taken:
+    content: CREATE ROLE nerve;
+`;
 
 test("compose after a failed first start (release): every docker compose up fails, the cause put right too, until README's docker compose down -v", async ({
   installed,
@@ -22,15 +30,20 @@ test("compose after a failed first start (release): every docker compose up fail
   const good = readFileSync(env, "utf8");
   const up = () => compose(["up", "-d", "--wait"], undefined, 200_000);
 
-  // 1: a password README rules out, as its quote ends the string in the statement that makes the role
+  // 1: the statement that makes nerve's role fails, for the role's sake alone, though the password has a quote; the log,
+  // which people paste whole to ask for help, does not have it
   await compose(["down", "-v"], undefined, 120_000);
-  writeFileSync(override, sooner);
-  writeFileSync(env, good.replace("NERVE_DB_PASSWORD=", "NERVE_DB_PASSWORD=it's"));
+  writeFileSync(override, taken);
+  writeFileSync(env, good.replace(/^NERVE_DB_PASSWORD=.*$/m, "NERVE_DB_PASSWORD=it's0secret0"));
   await expect(up(), "the first docker compose up").rejects.toThrow(/db-1 (?:is unhealthy|exited)/);
+  const first = await compose(["logs", "db"]);
+  expect(first, "the database's log").toContain('ERROR:  role "nerve" already exists');
+  expect(first, "the database's log").not.toContain("0secret0");
 
-  // 2: the password put right: the role and the database are still not there, and the probes do not fill the log
+  // 2: the cause put right: the database is still not there, and the probes do not fill the log
+  writeFileSync(override, sooner);
   writeFileSync(env, good);
-  await expect(up(), "docker compose up with the password put right").rejects.toThrow(/db-1 is unhealthy/);
+  await expect(up(), "docker compose up with the cause put right").rejects.toThrow(/db-1 is unhealthy/);
   expect(await compose(["logs", "db"]), "the database's log").not.toContain('"nerve" does not exist');
 
   // 3: README's way out, on compose.yaml as it is

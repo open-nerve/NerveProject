@@ -3,8 +3,8 @@
 # - 签名密钥（Ed25519 私钥，PKCS#8 PEM）：openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
 #   镜像以 nonroot（uid 65532）运行，挂进去的文件保留主机上的属主与权限：挂入之前
 #   chown 65532:65532 nerve-jwt.pem，并保持 chmod 600（不然 nerve 读不了，拒绝启动）。
-# - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址与建角色的语句，
-#   只用字母与数字，免得 @、/、: 与引号要转义，例如 openssl rand -hex 24 的输出。
+# - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址，
+#   只用字母与数字，免得 @、/、: 要转义，例如 openssl rand -hex 24 的输出。
 # - 镜像：NERVE_IMAGE，默认下面的版本，每开一版改一次。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
 name: nerve
 
@@ -45,6 +45,8 @@ services:
       # 要用它时 docker compose exec db psql -U postgres（在容器里经套接字连，不问口令）
       POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+      # 只有第一次初始化时读它：文件末尾建角色 nerve 的那一步
+      NERVE_DB_PASSWORD: ${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}
     configs:
       # 镜像只在第一次初始化（卷还是空的）时执行它。中途失败或被打断过也算初始化过：要重来，先 docker compose down -v
       # （README“安装（示例 compose）”第 4 步）
@@ -106,10 +108,15 @@ secrets:
     file: ./nerve-jwt.pem
 
 configs:
-  # migrate 与 nerve 连库的角色：库 nerve 的所有者，不是超级用户。迁移要装的扩展 pg_trgm，所有者就能装
+  # migrate 与 nerve 连库的角色：库 nerve 的所有者，不是超级用户。迁移要装的扩展 pg_trgm，所有者就能装。
+  # 口令由 psql 从环境里读、照 SQL 的写法转义，不由 compose 拼进语句：带引号的不会让语句出错；这一句万一因别的事出错，
+  # 数据库也不把它的原文写进日志（docker compose logs db 常被整段贴出去求助）
   nerve-database:
     content: |
-      CREATE ROLE nerve LOGIN PASSWORD '${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}';
+      \getenv password NERVE_DB_PASSWORD
+      SET log_min_error_statement = panic;
+      CREATE ROLE nerve LOGIN PASSWORD :'password';
+      RESET log_min_error_statement;
       CREATE DATABASE nerve OWNER nerve;
 
 volumes:
