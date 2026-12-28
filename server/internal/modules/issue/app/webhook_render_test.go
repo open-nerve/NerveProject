@@ -264,20 +264,22 @@ func TestAWebhookRenderOfACommentDecidesByItsWorkItem(t *testing.T) {
 
 // A failing read or decision is the render's error, which the delivery retries, never an answer; and so is a row
 // that a full read does not find after the row read it undeleted, which one read-only snapshot never shows (M8 P2c
-// spec R6, re-106 m6).
+// spec R6, re-106 m6). With the error goes whether he had been judged to read it by then: only of such a delivery
+// is he told that it failed (M8 design 3.7).
 func TestAWebhookRenderFailsRatherThanGuess(t *testing.T) {
 	for _, c := range []struct {
 		name, fail string
 		comment    bool
 		missing    bool
+		unjudged   bool
 	}{
-		{name: "work item's row", fail: "WebhookIssueRow"},
-		{name: "work item's decision", fail: "Authorize"},
+		{name: "work item's row", fail: "WebhookIssueRow", unjudged: true},
+		{name: "work item's decision", fail: "Authorize", unjudged: true},
 		{name: "work item in full", fail: "GetIssue"},
 		{name: "work item's attachments", fail: "CountIssueAttachments"},
 		{name: "work item gone between the reads", missing: true},
-		{name: "comment's row", fail: "WebhookCommentRow", comment: true},
-		{name: "comment's decision", fail: "Authorize", comment: true},
+		{name: "comment's row", fail: "WebhookCommentRow", comment: true, unjudged: true},
+		{name: "comment's decision", fail: "Authorize", comment: true, unjudged: true},
 		{name: "comment in full", fail: "GetComment", comment: true},
 		{name: "comment's reactions", fail: "CommentReactions", comment: true},
 		{name: "comment gone between the reads", comment: true, missing: true},
@@ -299,8 +301,8 @@ func TestAWebhookRenderFailsRatherThanGuess(t *testing.T) {
 				got, err = w.render().Issue(context.Background(), renderOwner, renderItem)
 				seen = got.Seen
 			}
-			if err == nil || seen == shared.RenderVisible {
-				t.Fatalf("render = %d, %v; want an error", seen, err)
+			if err == nil || (seen == shared.RenderHidden) != c.unjudged {
+				t.Fatalf("render = %d, %v; want an error, hidden %t", seen, err, c.unjudged)
 			}
 		})
 	}

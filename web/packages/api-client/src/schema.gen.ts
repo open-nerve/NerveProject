@@ -3052,7 +3052,7 @@ export interface paths {
         };
         /**
          * List a webhook's delivery log
-         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row, but for a delivery that nerve gave up (error_kind internal) after it had found that the owner reads what the event is about; one given up before that shows in the instance's log alone. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;

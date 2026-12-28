@@ -154,10 +154,12 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 // The tenth error of a step on a row ends it (M8 P2d spec §2.7 step 5, R12): the delivery is given up, its log row,
 // the webhook's owner's, saying so and after how many tries, in the transaction that ends the row, before it; and an
 // ERROR line naming the webhook, the delivery and the error; the step answers DrainMore. The log row has the event
-// and the attempt that came to nothing, no headers and no body, and never the resource.
+// and the attempt that came to nothing, no headers and no body, and never the resource. It is bob's, who was judged to
+// read the resource, although alice took the webhook over meanwhile.
 func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	w := newDrainWorld(1)
-	w.rows[0].Errors, w.rows[0].Attempts, w.renderErr = 9, 2, func(domain.Resource) error { return errDrainFailed }
+	w.rows[0].Errors, w.rows[0].Attempts = 9, 2
+	w.renderErr = func(domain.Resource) error { w.hook.OwnerID = alice; return errDrainFailed }
 	row := w.rows[0].HeadRow
 	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 || len(w.logs) != 1 {
 		t.Fatalf("Work = %v, %v, rows %d, logged %d; want DrainMore, the row ended, a log row", outcome, err, len(w.rows), len(w.logs))
@@ -167,19 +169,88 @@ func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	if !reflect.DeepEqual(w.logs[0], want) {
 		t.Errorf("logged %+v; want %+v", w.logs[0], want)
 	}
-	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "HoldsChain", "HookForDelivery", "InsertLog bob", "Finish r1", "Commit write")
+	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "HoldsChain", "InsertLog bob", "Finish r1", "Commit write")
 	if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], row.ID.String()) || !strings.Contains(lines[0], hook.String()) ||
 		!strings.Contains(lines[0], "failed") {
 		t.Errorf("ERROR lines %q; want one naming the webhook, the delivery and the error", lines)
 	}
 }
 
-// A delivery whose log row cannot be written is not given up at its tenth error: the error is recorded on the row,
+// Only of a delivery whose resource its owner was judged to read, in the turn that failed, does he get a log row when
+// it is given up (M8 design 3.6, 3.7): a row of any other would tell him that something happened where he cannot see.
+// The others end at their tenth error too, with the ERROR line alone.
+func TestADeliveryGivenUpIsToldOnlyOfWhatItsOwnerReads(t *testing.T) {
+	refuseRequests := func(l app.DeliveryLog) error {
+		if l.RequestHeaders != nil {
+			return errDrainFailed
+		}
+		return nil
+	}
+	for _, tt := range []struct {
+		name string
+		set  func(w *drainWorld)
+		told bool
+	}{
+		{"his role not read", func(w *drainWorld) { w.refuse[bob] = errDrainFailed }, false},
+		{"the resource not judged", func(w *drainWorld) {
+			w.rendering, w.renderErr = shared.Rendering{}, func(domain.Resource) error { return errDrainFailed }
+		}, false},
+		{"a resource he does not read not ended", func(w *drainWorld) {
+			w.rendering, w.unfinished = shared.Rendering{Seen: shared.RenderHidden}, []error{errDrainFailed}
+		}, false},
+		{"a resource he reads not rendered", func(w *drainWorld) {
+			w.renderErr = func(domain.Resource) error { return errDrainFailed }
+		}, true},
+		{"a deleted one he read not rendered", func(w *drainWorld) {
+			w.rendering, w.renderErr = shared.Rendering{Seen: shared.RenderGone}, func(domain.Resource) error { return errDrainFailed }
+		}, true},
+		{"its request not logged", func(w *drainWorld) { w.refuseLog = refuseRequests }, true},
+		{"a test delivery not logged", func(w *drainWorld) {
+			w.rows = nil
+			w.addPing().Errors, w.refuseLog = 9, refuseRequests
+		}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(1)
+			w.rows[0].Errors = 9
+			tt.set(w)
+			if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 {
+				t.Fatalf("Work = %v, %v, rows %d; want DrainMore, the row ended", outcome, err, len(w.rows))
+			}
+			if told := len(w.logs) == 1 && w.logs[0].ErrorKind == app.ErrorInternal; told != tt.told || !told && len(w.logs) != 0 {
+				t.Errorf("logged %+v; want a row of the delivery given up: %t", w.logs, tt.told)
+			}
+			if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], errDrainFailed.Error()) {
+				t.Errorf("ERROR lines %q; want one, saying why", lines)
+			}
+		})
+	}
+}
+
+// A request that went out and cannot be logged goes out again with each step, so that ends at the tenth error, its
+// log row refused too: the receiver gets the delivery ten times, not thirteen.
+func TestARequestThatIsNeverLoggedGoesOutTenTimes(t *testing.T) {
+	w := newDrainWorld(1)
+	refused := errors.New("the log row refused")
+	w.refuseLog = func(app.DeliveryLog) error { return refused }
+	for step := 1; len(w.rows) > 0; step++ {
+		if _, err := w.work(t); err != nil || step > 20 {
+			t.Fatalf("step %d: %v, %d sent; want the row ended", step, err, len(w.sent))
+		}
+		w.runtime = w.runtime.Add(time.Minute)
+	}
+	if lines := errorLines(w); len(w.sent) != 10 || len(w.logs) != 0 || len(lines) != 1 || !strings.Contains(lines[0], refused.Error()) {
+		t.Errorf("sent %d, logged %d, ERROR lines %q; want ten, none, and one saying why", len(w.sent), len(w.logs), lines)
+	}
+}
+
+// A delivery not sent whose log row cannot be written is not given up at its tenth error: the error is recorded on the row,
 // which waits a minute and has the step tried again. Once the log row can be written it ends with it, saying after how
 // many tries; while it never can, the thirteenth error ends the row all the same, with the ERROR line alone, which
 // says why; so nothing is tried for ever. A step that comes to work meanwhile delivers it.
 func TestADeliveryWhoseLogRowIsRefusedIsTriedThreeTimesMore(t *testing.T) {
 	refused := errors.New("the log row refused")
+	refuse := func(app.DeliveryLog) error { return refused }
 	for _, tt := range []struct {
 		name  string
 		mend  func(w *drainWorld) // before the third step
@@ -188,16 +259,16 @@ func TestADeliveryWhoseLogRowIsRefusedIsTriedThreeTimesMore(t *testing.T) {
 		lines int
 	}{
 		{"for good", func(*drainWorld) {}, 4, func(w *drainWorld) bool { return len(w.logs) == 0 && len(w.sent) == 0 }, 1},
-		{"twice", func(w *drainWorld) { w.logErr = nil }, 3, func(w *drainWorld) bool {
+		{"twice", func(w *drainWorld) { w.refuseLog = nil }, 3, func(w *drainWorld) bool {
 			return len(w.logs) == 1 && w.logs[0].ErrorKind == app.ErrorInternal && w.logs[0].GivenUpAfter == 12 && len(w.sent) == 0
 		}, 1},
 		{"twice, the step working then", func(w *drainWorld) {
-			w.logErr, w.renderErr = nil, func(domain.Resource) error { return nil }
+			w.refuseLog, w.renderErr = nil, func(domain.Resource) error { return nil }
 		}, 3, func(w *drainWorld) bool { return len(w.logs) == 1 && w.logs[0].ErrorKind == "" && len(w.sent) == 1 }, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newDrainWorld(1)
-			w.rows[0].Errors, w.logErr, w.renderErr = 9, refused, func(domain.Resource) error { return errDrainFailed }
+			w.rows[0].Errors, w.refuseLog, w.renderErr = 9, refuse, func(domain.Resource) error { return errDrainFailed }
 			for step := 1; step <= tt.steps; step++ {
 				if step == 3 {
 					tt.mend(w)

@@ -11,8 +11,9 @@ import (
 )
 
 // The drain's bounds (M8 P2d spec §2.7, R8, R12): a step ends at most endBatch of a chain's rows at once; a row's
-// stepErrorLimit-th error of a step ends it with a log row, or, while the log row cannot be written, a later one,
-// the unloggedLimit-th without it; after an error a row waits 2^errors seconds, at most stepBackoffCap.
+// stepErrorLimit-th error of a step ends it, or, when it has a log row to leave that cannot be written, and sent
+// nothing, a later one, the unloggedLimit-th without it (stepFailed); after an error a row waits 2^errors seconds, at
+// most stepBackoffCap.
 const (
 	endBatch       = 1000
 	stepErrorLimit = 10
@@ -166,7 +167,7 @@ func (u *Drain) turn(ctx context.Context, c Chain) (pass, error) {
 	case err != nil && !v.taken:
 		return pass{}, err
 	case err != nil:
-		return u.stepFailed(ctx, c, v.head, err, nil)
+		return u.stepFailed(ctx, c, v, err, nil)
 	case v.poison != nil:
 		u.d.Logger.ErrorContext(ctx, "webhook delivery ended: its pending row does not read", "webhook", c.WebhookID, "delivery", v.head.ID,
 			"error", v.poison)
@@ -174,87 +175,89 @@ func (u *Drain) turn(ctx context.Context, c Chain) (pass, error) {
 	case v.done || !v.deliver:
 		return pass{done: v.done}, nil
 	}
-	data, deliver, err := u.render(ctx, c, v)
+	data, reads, err := u.render(ctx, c, v)
+	v.reads = reads
 	switch {
 	case err != nil:
-		return u.stepFailed(ctx, c, v.head, err, nil)
-	case !deliver:
+		return u.stepFailed(ctx, c, v, err, nil)
+	case !reads:
 		if err := u.d.Store.Finish(ctx, v.head.ID); err != nil {
-			return u.stepFailed(ctx, c, v.head, err, nil)
+			return u.stepFailed(ctx, c, v, err, nil)
 		}
 		return pass{}, nil
 	}
 	s, err := u.send(ctx, v, data)
 	if err != nil {
-		return u.stepFailed(ctx, c, v.head, err, nil)
+		return u.stepFailed(ctx, c, v, err, nil)
 	}
 	stale, err := u.record(ctx, c, v, s)
 	if err != nil {
-		return u.stepFailed(ctx, c, v.head, err, &s)
+		return u.stepFailed(ctx, c, v, err, &s)
 	}
 	return pass{done: stale, sent: &s}, nil
 }
 
-// stepFailed records err, a step's error after the row head was taken, on the row, in a short write transaction of
+// stepFailed records err, a step's error after the row v.head was taken, on the row, in a short write transaction of
 // its own (M8 P2d spec §2.7 step 5, R12): an error more, the row due again after 2^errors seconds, at most a minute.
-// From its stepErrorLimit-th the delivery is given up (giveUp), with an ERROR line; when that fails, its log row
-// refused say, it is not given up: the error is recorded as any other and the step tried again, until at the
-// unloggedLimit-th the row ends with the ERROR line alone. Nothing is counted, failing_since stays, and the chain
-// goes on: the step yields. Only when the record fails too is err the caller's, River's, with why it did. sent is the
-// request the turn sent, nil for none.
-func (u *Drain) stepFailed(ctx context.Context, c Chain, head HeadRow, err error, sent *posting) (pass, error) {
-	if errs := head.Errors + 1; errs >= stepErrorLimit {
-		stale, unlogged := u.giveUp(ctx, c, head, errs)
+// From its stepErrorLimit-th the delivery is given up, with an ERROR line. When its owner was judged to read its
+// resource (v.reads) he is told, by a log row (giveUp); otherwise the row just ends, for the log would tell him that
+// something happened where he may not see (M8 design 3.6, 3.7). A log row that cannot be written gives the step more
+// tries, each error recorded as any other, until at the unloggedLimit-th the row ends with the ERROR line alone; but
+// none when the request went out in this turn, for the receiver would get it again. Nothing is counted, failing_since
+// stays, and the chain goes on: the step yields. Only when the record fails too is err the caller's, River's, with why
+// it did. sent is the request the turn sent, nil for none.
+func (u *Drain) stepFailed(ctx context.Context, c Chain, v verdict, err error, sent *posting) (pass, error) {
+	limit := unloggedLimit
+	if !v.reads || sent != nil {
+		limit = stepErrorLimit
+	}
+	if errs := v.head.Errors + 1; v.reads && errs >= stepErrorLimit {
+		stale, unlogged := u.giveUp(ctx, c, v, errs)
 		switch {
 		case unlogged != nil:
-			err = fmt.Errorf("%w; logging that delivery %s is given up failed too: %w", err, head.ID, unlogged)
+			err = fmt.Errorf("%w; logging that delivery %s is given up failed too: %w", err, v.head.ID, unlogged)
 		case stale:
 			return pass{done: true, sent: sent}, nil
 		default:
-			u.givenUp(ctx, c, head, errs, err)
+			u.givenUp(ctx, c, v.head, errs, err)
 			return pass{yield: true, sent: sent}, nil
 		}
 	}
 	var errs int
 	recorded := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		n, err := u.d.Store.RecordStepError(ctx, head.ID, u.d.RuntimeNow().Add(stepBackoff(head.Errors+1)))
-		if errs = n; err != nil || n < unloggedLimit {
+		n, err := u.d.Store.RecordStepError(ctx, v.head.ID, u.d.RuntimeNow().Add(stepBackoff(v.head.Errors+1)))
+		if errs = n; err != nil || n < limit {
 			return err
 		}
-		return u.d.Store.Finish(ctx, head.ID)
+		return u.d.Store.Finish(ctx, v.head.ID)
 	})
 	if recorded != nil {
-		return pass{sent: sent}, fmt.Errorf("%w; recording that on delivery %s failed too: %w", err, head.ID, recorded)
+		return pass{sent: sent}, fmt.Errorf("%w; recording that on delivery %s failed too: %w", err, v.head.ID, recorded)
 	}
-	if errs >= unloggedLimit {
-		u.givenUp(ctx, c, head, errs, err)
+	if errs >= limit {
+		u.givenUp(ctx, c, v.head, errs, err)
 	} else {
-		u.d.Logger.WarnContext(ctx, "webhook delivery: a step failed on it", "webhook", c.WebhookID, "delivery", head.ID, "errors", errs, "error", err)
+		u.d.Logger.WarnContext(ctx, "webhook delivery: a step failed on it", "webhook", c.WebhookID, "delivery", v.head.ID, "errors", errs, "error", err)
 	}
 	return pass{yield: true, sent: sent}, nil
 }
 
-// giveUp ends the row head after its errs-th error of a step, in one short write transaction with the log row that
-// tells the webhook's owner so (ErrorInternal): neither without the other. The owner and the URL are the webhook's
-// now, as the recheck itself may be what failed. The row names the event as a request's does, never its resource,
-// which nerve may not have come to see that he reads. A token no longer the webhook's, its row purged too, is stale:
-// nothing is written.
-func (u *Drain) giveUp(ctx context.Context, c Chain, head HeadRow, errs int) (stale bool, err error) {
+// giveUp ends the row v.head after its errs-th error of a step, in one short write transaction with the log row that
+// says so (ErrorInternal): neither without the other. The log row is the owner's who was judged to read the resource,
+// as a request's is (record), and names the event, never the resource. A token no longer the webhook's, its row purged
+// too, is stale: nothing is written.
+func (u *Drain) giveUp(ctx context.Context, c Chain, v verdict, errs int) (stale bool, err error) {
 	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		held, err := u.d.Store.HoldsChain(ctx, c.WebhookID, c.ChainID)
 		if stale = !held; err != nil || stale {
 			return err
 		}
-		h, found, err := u.d.Store.HookForDelivery(ctx, c.WebhookID)
-		if stale = !found; err != nil || stale {
-			return err
-		}
-		if err := u.d.Store.InsertLog(ctx, DeliveryLog{ID: u.d.NewID(), WebhookID: c.WebhookID, OwnerID: h.OwnerID, DeliveryID: head.ID,
-			EventID: head.EventID, EventType: head.EventType, Attempt: head.Attempts + 1, RequestURL: h.URL, ErrorKind: ErrorInternal,
+		if err := u.d.Store.InsertLog(ctx, DeliveryLog{ID: u.d.NewID(), WebhookID: c.WebhookID, OwnerID: v.to.owner, DeliveryID: v.head.ID,
+			EventID: v.event.ID, EventType: v.event.Type, Attempt: v.head.Attempts + 1, RequestURL: v.to.url, ErrorKind: ErrorInternal,
 			GivenUpAfter: errs, CreatedAt: u.d.Clock.Now()}); err != nil {
 			return err
 		}
-		return u.d.Store.Finish(ctx, head.ID)
+		return u.d.Store.Finish(ctx, v.head.ID)
 	})
 	return stale, err
 }

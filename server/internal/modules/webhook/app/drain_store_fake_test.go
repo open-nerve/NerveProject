@@ -57,10 +57,13 @@ type drainStore struct {
 	wake  *time.Time
 	rows  []*drainRow
 	added int
-	// The failures of HookForDelivery, InsertLog and RecordStepError. beatHeld makes Beat answer held whatever the
+	// The failures of HookForDelivery and RecordStepError; refuseLog's answer is InsertLog's, nil refuses none, and
+	// unfinished are the failures of the next calls of Finish. beatHeld makes Beat answer held whatever the
 	// token, as when the chain is reclaimed right after it.
-	hookErr, logErr, stepErr error
-	beatHeld                 bool
+	hookErr, stepErr error
+	refuseLog        func(l app.DeliveryLog) error
+	unfinished       []error
+	beatHeld         bool
 	// onDisable runs before DisableForOwner or DisableForSecret judges; atFence in EndIfIdle, after its lock.
 	onDisable, atFence func()
 	// What the drain did: the reasons it turned the webhook off for, its failures counted, its log rows, the delays of
@@ -162,6 +165,11 @@ func (s *drainStore) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now func
 
 func (s *drainStore) Finish(ctx context.Context, id uuid.UUID) error {
 	s.note(ctx, "Finish %s", s.names[id])
+	if len(s.unfinished) > 0 {
+		err := s.unfinished[0]
+		s.unfinished = s.unfinished[1:]
+		return err
+	}
 	s.rows = slices.DeleteFunc(s.rows, func(r *drainRow) bool { return r.ID == id })
 	return nil
 }
@@ -249,8 +257,11 @@ func (s *drainStore) ClearFailures(ctx context.Context, _ uuid.UUID) error {
 
 func (s *drainStore) InsertLog(ctx context.Context, l app.DeliveryLog) error {
 	s.note(ctx, "InsertLog %s", s.names[l.OwnerID])
-	if s.logErr == nil {
-		s.logs = append(s.logs, l)
+	if s.refuseLog != nil {
+		if err := s.refuseLog(l); err != nil {
+			return err
+		}
 	}
-	return s.logErr
+	s.logs = append(s.logs, l)
+	return nil
 }

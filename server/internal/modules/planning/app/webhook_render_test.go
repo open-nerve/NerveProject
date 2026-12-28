@@ -206,20 +206,22 @@ func TestAVisibleCycleOrModuleIsRenderedAsTheReadAPI(t *testing.T) {
 
 // A failing read or decision is the render's error, which the delivery retries, never an answer; and so is a row,
 // or a project's facts, that a full read does not find after the row read it undeleted, which one read-only snapshot
-// never shows (M8 P2c spec R6, re-106 m6).
+// never shows (M8 P2c spec R6, re-106 m6). With the error goes whether he had been judged to read it by then: only of
+// such a delivery is he told that it failed (M8 design 3.7).
 func TestAWebhookRenderOfPlanningFailsRatherThanGuess(t *testing.T) {
 	for _, c := range []struct {
 		name, fail, kind string
 		missing          string
+		unjudged         bool
 	}{
-		{name: "cycle's row", fail: "WebhookCycleRow", kind: "cycle"},
-		{name: "cycle's decision", fail: "Authorize", kind: "cycle"},
+		{name: "cycle's row", fail: "WebhookCycleRow", kind: "cycle", unjudged: true},
+		{name: "cycle's decision", fail: "Authorize", kind: "cycle", unjudged: true},
 		{name: "cycle in full", fail: "GetCycle", kind: "cycle"},
 		{name: "cycle's project", fail: "Facts", kind: "cycle"},
 		{name: "cycle gone between the reads", missing: "cycle", kind: "cycle"},
 		{name: "project gone between the reads", missing: "facts", kind: "cycle"},
-		{name: "module's row", fail: "WebhookModuleRow", kind: "module"},
-		{name: "module's decision", fail: "Authorize", kind: "module"},
+		{name: "module's row", fail: "WebhookModuleRow", kind: "module", unjudged: true},
+		{name: "module's decision", fail: "Authorize", kind: "module", unjudged: true},
 		{name: "module in full", fail: "GetModule", kind: "module"},
 		{name: "module gone between the reads", missing: "module", kind: "module"},
 	} {
@@ -246,8 +248,8 @@ func TestAWebhookRenderOfPlanningFailsRatherThanGuess(t *testing.T) {
 				got, err = p.render().Module(context.Background(), renderOwner, renderMod)
 				seen = got.Seen
 			}
-			if err == nil || seen == shared.RenderVisible {
-				t.Fatalf("render = %d, %v; want an error", seen, err)
+			if err == nil || (seen == shared.RenderHidden) != c.unjudged {
+				t.Fatalf("render = %d, %v; want an error, hidden %t", seen, err, c.unjudged)
 			}
 		})
 	}

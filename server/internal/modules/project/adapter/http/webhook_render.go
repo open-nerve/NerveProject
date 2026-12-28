@@ -35,7 +35,7 @@ func (w WebhookRenderer) RenderProject(ctx context.Context, reader, id uuid.UUID
 	}
 	data, err := json.Marshal(webhookProject(r.Project))
 	if err != nil {
-		return shared.Rendering{}, fmt.Errorf("marshal a webhook's data: %w", err)
+		return shared.Rendering{Seen: shared.RenderVisible}, fmt.Errorf("marshal a webhook's data: %w", err)
 	}
 	return shared.Rendering{Seen: shared.RenderVisible, JSON: data}, nil
 }
