@@ -147,6 +147,7 @@ it("a person's retry asks once however often it is pressed; refused, its button 
   });
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
   expect(nerve().calls).toHaveLength(3);
+  expect(retryButton().getAttribute("aria-disabled")).toBe("true");
   await act(async () => requiredCall(2).answer(problem(503, "server_busy")));
   await act(async () => retryButton().click());
   await count(4);

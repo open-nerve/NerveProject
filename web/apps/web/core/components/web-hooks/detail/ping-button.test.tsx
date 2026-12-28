@@ -58,6 +58,7 @@ async function pressed(webhook: Webhook) {
   await settle();
   await press(ping());
   expect(ui.ping.mock.calls).toEqual([[webhook.id]]);
+  expect(ping().getAttribute("aria-disabled")).toBe("true");
 }
 /** Pressed again, it sends another, the one before being over. */
 async function pressedAgain() {

@@ -23,7 +23,7 @@
 @source not inline("[&>*+*]:{border-s-0,rounded-s-none,rounded-s-[2px]}");
 @source not inline("group-last/body-row:border-b-0");
 
-/* A button out of use: disabled, or loading, which propel's buttons say without the native disabled (press-props.ts). */
+/* A button out of use: disabled, or loading, which propel's buttons say without the native disabled (PlainButton). */
 @custom-variant off (&:is(:disabled, [data-loading]));
 
 * {

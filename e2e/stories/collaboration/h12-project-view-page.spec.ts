@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
-import { menuEntries } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
@@ -251,6 +251,30 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
     ]);
     await expectQuietConsole(page, watch, { errors });
   });
+});
+
+// The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page.
+test("H12 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await viewWorld(api, testInfo);
+  const name = "Everything the autumn release still needs before it can go out";
+  const view = await w.view(w.alice, { name });
+  const page = await signedInPage(w.alice.tokens);
+  for (const [width, height] of [
+    [1280, 720],
+    // the narrowest that has every control of the header, beside the open sidebar of the projects
+    [768, 1024],
+    [390, 844],
+  ] as const) {
+    await test.step(`${width} wide`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto(viewPath(w.slug, w.web.id, view.id));
+      await expect(itemMenu(page, name)).toBeInViewport({ ratio: 1 });
+      expect(await menuEntries(page, name)).toContain("Edit");
+    });
+  }
 });
 
 // Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says

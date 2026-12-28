@@ -92,6 +92,18 @@ describe("the project's members page", () => {
     expect(rowOf("me").textContent).toContain(ROLE[20]);
   });
 
+  it("says to a member each one's role alone: he changes none", async () => {
+    await opened(its.member);
+    for (const [name, role] of [
+      ["gus", 5],
+      ["me", 15],
+      ["max", 20],
+    ] as const) {
+      expect(roleButton(name)).toBeUndefined();
+      expect(rowOf(name).textContent).toContain(ROLE[role]);
+    }
+  });
+
   it("offers the workspace's admin who is the project's member, for its admin, every role and no removal", async () => {
     await opened(its.memberAdmin);
     expect(await offered("max")).toEqual({ roles: roles(5, 15, 20), does: [] });

@@ -34,8 +34,8 @@ export const PlainButton = React.forwardRef(function PlainButton(
   props: Props,
   ref: React.ForwardedRef<HTMLButtonElement>
 ) {
-  const { type = "button", loading = false, disabled = false, onClick, onFocus, ...rest } = props;
-  /** The button since it took the focus: what had it before, and whether it has been loading. */
+  const { type = "button", loading = false, disabled = false, onClick, onFocus, onBlur, ...rest } = props;
+  /** The button while it has the focus: what had it before, and whether it has been loading. */
   const focused = React.useRef<{ button: HTMLButtonElement; before: EventTarget | null; asked: boolean }>(undefined);
 
   React.useLayoutEffect(() => {
@@ -59,8 +59,15 @@ export const PlainButton = React.forwardRef(function PlainButton(
       type={type}
       {...rest}
       onFocus={(event) => {
-        focused.current = { button: event.currentTarget, before: event.relatedTarget, asked: false };
+        // come back to, the window gives it the focus from nothing: what had it before the window was left still counts
+        const before = event.relatedTarget ?? focused.current?.before ?? null;
+        focused.current = { button: event.currentTarget, before, asked: loading };
         onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        // a window that is left takes the focus from it too, but it stays the document's active element
+        if (event.currentTarget !== document.activeElement) focused.current = undefined;
+        onBlur?.(event);
       }}
       {...(loading ? { "aria-disabled": true, "data-loading": "", onClick: nothing } : { disabled, onClick })}
     />
