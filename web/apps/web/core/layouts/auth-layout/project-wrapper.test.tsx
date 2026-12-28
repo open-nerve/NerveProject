@@ -1,128 +1,102 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { refusal } from "@/lib/fake-refusal";
+import { json, problem } from "@/lib/auth/fake-nerve";
+import { all, button, host, names, press } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf } from "@/store/project/fake-projects";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { projectMemberOf } from "@/store/project/fake-projects";
+import { its } from "@/store/user/fake-permissions";
 import { ProjectAuthWrapper } from "./project-wrapper";
 import type { ProjectAccess } from "./use-project-fetch";
 
-// What the project wrapper shows for each decision of useProjectFetch (M3 design 3.19, 7.6): the wrapper renders on
-// the server with that decision, and stand-ins for the page of an unreachable nerve and for the empty state of the
-// join, archived and not-found screens, which keep the props they were given, for the router and for the toasts. Its
-// session is fake-tab.ts's.
+// What the project wrapper shows for each decision of useProjectFetch (M3 design 3.19, 7.6), which the test makes: the
+// wrapper, what it draws and the stores are real. The caller is acme's member who sees the project web, no member of it.
 
-type Unavailable = { onRetry: () => void; autoRetry: boolean };
-type Screen = { title: string; description: string; actions?: { label: string; onClick: () => void }[] };
-const shown = vi.hoisted(() => {
-  const access: { current: ProjectAccess } = { current: { kind: "loading" } };
-  const unavailable: Unavailable[] = [];
-  const screens: Screen[] = [];
-  const joinProject = vi.fn((_projectId: string): Promise<unknown> => Promise.resolve());
-  const navigate = vi.fn();
-  return { access, unavailable, screens, joinProject, navigate };
+const decided = vi.hoisted(() => ({ access: undefined as unknown as ProjectAccess }));
+vi.mock("./use-project-fetch", () => ({ useProjectFetch: () => decided.access }));
+
+let tab: PageTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await pageTab(its.outsider);
 });
-vi.mock("./use-project-fetch", () => ({ useProjectFetch: () => shown.access.current }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ joinProject: shown.joinProject }) }));
-vi.mock("@/components/account/session-unavailable", () => ({
-  SessionUnavailable: (props: Unavailable) => {
-    shown.unavailable.push(props);
-    return "nerve cannot be reached";
-  },
-}));
-vi.mock("@nerve/propel/empty-state", () => ({
-  EmptyStateDetailed: (props: Screen) => {
-    shown.screens.push(props);
-    return props.title;
-  },
-}));
-vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }), useNavigate: () => shown.navigate }));
-
-const member = projectOf("WEB", "w-acme");
-const seen = projectOf("WEB", "w-acme", { member_role: null });
-const archived = projectOf("WEB", "w-acme", { archived_at: "2026-10-02T09:00:00Z" });
-
-/** Renders the wrapper of the project WEB, its page a paragraph, with the decision access: gives the markup. */
-function render(access: ProjectAccess): string {
-  shown.access.current = access;
-  return renderToStaticMarkup(
-    <ProjectAuthWrapper projectId={member.id}>
-      <p>the pages of the project</p>
+const PAGES = "the pages of the project";
+/** Draws the wrapper of web, its page a paragraph, with the decision access. */
+async function shown(access: ProjectAccess) {
+  decided.access = access;
+  await tab.show(
+    <ProjectAuthWrapper projectId={tab.web.id}>
+      <p>{PAGES}</p>
     </ProjectAuthWrapper>
   );
 }
-
-beforeEach(() => {
-  shown.unavailable.length = 0;
-  shown.screens.length = 0;
-  shown.joinProject.mockClear();
-  shown.navigate.mockClear();
-});
+/** The screen it shows instead of the pages: its words, then its buttons. */
+const screen = () => [...[...host.querySelectorAll("h3, h3 + p")].map((said) => said.textContent), ...names("button")];
+const JOIN = "project_empty_state.no_access.cta_primary";
 
 describe("ProjectAuthWrapper", () => {
-  it("shows nothing while nerve's read of the project has not answered", () => {
-    expect(render({ kind: "loading" })).toBe("");
-    expect([shown.unavailable, shown.screens]).toEqual([[], []]);
+  it("shows nothing while nerve's read of the project has not answered", async () => {
+    await shown({ kind: "loading" });
+    expect(host.textContent).toBe("");
   });
 
-  it("shows that nerve cannot be reached, retried when the page asks by the read's retry", () => {
+  it("shows that nerve cannot be reached, retried when the page asks by the read's retry", async () => {
     const retry = vi.fn();
-    expect(render({ kind: "unavailable", retry })).toBe("nerve cannot be reached");
-    expect(shown.unavailable).toEqual([{ onRetry: retry, autoRetry: false }]);
-  });
-
-  it("shows the join screen to one who sees the project and is no member, whose button joins it", () => {
-    expect(render({ kind: "not-member", project: seen })).toContain("project_empty_state.no_access.title");
-    expect(shown.screens).toMatchObject([
-      {
-        title: "project_empty_state.no_access.title",
-        description: "project_empty_state.no_access.join_description",
-        actions: [{ label: "project_empty_state.no_access.cta_primary" }],
-      },
+    await shown({ kind: "unavailable", retry });
+    expect(all("alert").map((alert) => alert.querySelector("h1")?.textContent)).toEqual([
+      "auth.session_unavailable.title",
     ]);
-    shown.screens[0]?.actions?.[0]?.onClick();
-    expect(shown.joinProject.mock.calls).toEqual([[member.id]]);
+    // it says so, and does not try again by itself
+    expect(host.textContent).toContain("auth.session_unavailable.description");
+    expect(host.textContent).not.toContain("auth.session_unavailable.description_auto_retry");
+    await press("auth.session_unavailable.retry");
+    expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("shows nerve's reason when it refuses the join", async () => {
-    shown.joinProject.mockImplementationOnce(() => Promise.reject(refusal(403, "forbidden")));
-    render({ kind: "not-member", project: seen });
-    shown.screens[0]?.actions?.[0]?.onClick();
-    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+  it("shows the join screen to one who sees the project and is no member, whose button joins it, once", async () => {
+    await shown({ kind: "not-member", project: tab.web });
+    expect(screen()).toEqual([
+      "project_empty_state.no_access.title",
+      "project_empty_state.no_access.join_description",
+      JOIN,
+    ]);
+    const join = button(JOIN);
+    await press(join);
+    expect(join.getAttribute("aria-disabled")).toBe("true");
+    await press(join);
+    expect(tab.sent()).toEqual([["POST", `/api/v0/projects/${tab.web.id}/join`, undefined]]);
+    await tab.answer(json(200, projectMemberOf(tab.web, "me", 15)));
+    expect(toasts).toEqual([]);
+  });
+
+  it("shows nerve's reason when it refuses the join, which may be asked again", async () => {
+    await shown({ kind: "not-member", project: tab.web });
+    await press(JOIN);
+    await tab.answer(problem(403, "forbidden"));
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
+    expect(button(JOIN).hasAttribute("aria-disabled")).toBe(false);
   });
 
-  it("shows that the project is not found, with nothing to do, when it is not found to him", () => {
-    expect(render({ kind: "not-found" })).toContain("project_empty_state.invalid_project.title");
-    expect(shown.screens).toMatchObject([
-      {
-        title: "project_empty_state.invalid_project.title",
-        description: "project_empty_state.invalid_project.description",
-      },
+  it("shows that the project is not found, with nothing to do, when it is not found to him", async () => {
+    await shown({ kind: "not-found" });
+    expect(screen()).toEqual([
+      "project_empty_state.invalid_project.title",
+      "project_empty_state.invalid_project.description",
     ]);
-    expect(shown.screens[0]?.actions).toBeUndefined();
   });
 
-  it("shows that the project is archived, whose button opens the archived projects, to a member or anyone", () => {
-    expect(render({ kind: "archived", project: archived })).toContain("project_empty_state.archived.title");
-    expect(shown.screens).toMatchObject([
-      {
-        title: "project_empty_state.archived.title",
-        description: "project_empty_state.archived.description",
-        actions: [{ label: "project_empty_state.archived.cta_primary" }],
-      },
-    ]);
-    shown.screens[0]?.actions?.[0]?.onClick();
-    expect(shown.navigate.mock.calls).toEqual([["/acme/projects/archives"]]);
-    expect(shown.joinProject).not.toHaveBeenCalled();
+  it("shows that the project is archived, whose button opens the archived projects, to a member or anyone", async () => {
+    await shown({ kind: "archived", project: { ...tab.web, archived_at: "2026-10-02T09:00:00Z" } });
+    const OPEN = "project_empty_state.archived.cta_primary";
+    expect(screen()).toEqual(["project_empty_state.archived.title", "project_empty_state.archived.description", OPEN]);
+    await press(OPEN);
+    expect([tab.address(), tab.sent()]).toEqual(["/acme/projects/archives", []]);
   });
 
-  it("renders the project's pages to its member", () => {
-    expect(render({ kind: "member", project: member, reads: {} })).toBe("<p>the pages of the project</p>");
-    expect([shown.unavailable, shown.screens]).toEqual([[], []]);
+  it("renders the project's pages to its member", async () => {
+    await shown({ kind: "member", project: tab.web, reads: {} });
+    expect(host.textContent).toBe(PAGES);
   });
 });

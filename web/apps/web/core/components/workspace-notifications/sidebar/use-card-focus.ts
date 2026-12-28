@@ -12,7 +12,7 @@ type CardFocus = {
   /** The element of the list there whatever it shows, cards or none: the focus's place once no card is left. */
   region: RefObject<HTMLDivElement | null>;
   /** Says the card of the notification id names holds the focus: its element's onFocus. */
-  focusIn: (id: string, element: EventTarget) => void;
+  focusIn: (id: string) => void;
   /**
    * Says an element of a card lost the focus to to (null: to nothing): a card's element's onBlur. Lost to something, no
    * card holds it; lost to nothing, the card holds it still.

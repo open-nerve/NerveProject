@@ -84,28 +84,35 @@ it.each(Object.values(EIssueLayoutTypes))(
     expect(described(input())).toBe("");
   }
 );
-it("server field refusal is described before focus; success resets and focuses only after pending ends", async () => {
+it("server field refusal is described before focus; success resets, the focus where its user has it", async () => {
   await mount();
   await type(input(), "Sent name");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 1, "create");
+  expect(document.activeElement, "while nerve makes it").toBe(input());
   const events = await focusEvents();
   await answer(
     json(422, { status: 422, code: "validation_failed", errors: [{ field: "name", code: "too_long", message: "" }] })
   );
   expect(events).toEqual([{ invalid: "true", description: "errors.field.too_long" }]);
   expect(input().value).toBe("Sent name");
-  expect(input().matches(":disabled")).toBe(false);
+  expect(input().readOnly).toBe(false);
   expect(toasts).toHaveLength(0);
   await type(input(), "Short");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 2, "retry");
-  await act(async () => away.focus());
   await answer(json(201, { ...issueDetailOf("created"), name: "Short" }));
   expect(input().value).toBe("");
   expect(document.activeElement).toBe(input());
-  expect(input().matches(":disabled")).toBe(false);
+  expect(input().readOnly).toBe(false);
   expect(toasts.map((t) => t.type)).toEqual(["success"]);
+  await type(input(), "Next");
+  await act(async () => submit());
+  await until(() => tab.nerve.calls.length === 3, "next");
+  await act(async () => away.focus());
+  await answer(json(201, { ...issueDetailOf("next"), name: "Next" }));
+  expect(input().value).toBe("");
+  expect(document.activeElement).toBe(away);
 });
 it("permission refusal uses the problem message without a false name error", async () => {
   await mount();
@@ -115,6 +122,7 @@ it("permission refusal uses the problem message without a false name error", asy
   await answer(problem(403, "forbidden"));
   expect(input().getAttribute("aria-invalid")).not.toBe("true");
   expect(input().value).toBe("Keep me");
+  expect(document.activeElement).toBe(input());
   expect(toasts.map((t) => t.message)).toEqual(["errors.forbidden"]);
 });
 it.each([{ isComposing: true }, { isComposing: false, keyCode: 229 }])(

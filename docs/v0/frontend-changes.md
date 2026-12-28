@@ -50,7 +50,7 @@
 
 | 位置 | 改动 | 原因 |
 |---|---|---|
-| 各包 `package.json` 的 `check:lint`；新增 `tools/lint-cap.mjs`；`turbo.json` | `oxlint --max-warnings=N .` 改为 `node …/tools/lint-cap.mjs N`，警告数必须等于上限；`check:lint` 的输入加上这个脚本。上限：web 777、editor 75、utils 34、ui 31、propel 29、hooks 4、constants 2、types 1、i18n 1，其余为 0 | "只降不升"由检查强制（M1 设计 7.1） |
+| 各包 `package.json` 的 `check:lint`；新增 `tools/lint-cap.mjs`；`turbo.json` | `oxlint --max-warnings=N .` 改为 `node …/tools/lint-cap.mjs N`，警告数必须等于上限；`check:lint` 的输入加上这个脚本。上限：web 777、editor 75、utils 34、ui 31、propel 29、hooks 4、constants 2、types 1、i18n 1，其余为 0 | "只降不升"由检查强制（M1 设计 7.1）；2026-12-29 去掉：警告清完，都升成错误，见 3.17 |
 | 新增 `tools/keywords.mjs`、`tools/keywords.json`；`Makefile` 的 `lint-web`；`knip.jsonc` | 关键词守卫：`make lint-web` 先运行它，P1 的 12 条规则看住本表删掉的东西 | 删掉的东西不再长回来（M1 设计 7.4） |
 | 仓库根目录 `package.json` 的 `check:lint`、`check:format`；`turbo.json` 的根任务 `//#check:lint`、`//#check:format` | `make lint-web` 也检查 `tools/` 下的脚本：oxlint 不允许警告，oxfmt 检查格式 | 门禁本身也要受门禁检查（P1 spec 第 3 节第 13 项） |
 | `turbo.json`、各包 `package.json` 的脚本；`Makefile`、`.github/workflows/ci.yml` | 删掉没有调用方的任务 `build-storybook`、`check`、`clean`、`fix`、`fix:lint`、`start`，以及各包的 `clean`、`fix:lint`、`sync:check`、`storybook`、`build-storybook`、`postcss` 和 web 的 `preview`、`start`；api-client、e2e 补上 `fix:format`；`test` 任务保留，新增 `make test-web`（持续集成原先的 `web` 任务运行它；M8/P1b 起分为两个 `web` 作业，各运行 `make test-web-shard`，各包的单测在第 2 个）；i18n 加 `test` 脚本和 `vitest`；新增任务 `check:sync` | 只保留 Makefile、持续集成或 README 用到的入口；前端单元测试进入持续集成（M1 设计 7.5、8） |
@@ -810,6 +810,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 按钮与测试：
 
 - **按下之后在等的按钮不丢焦点**（`@nerve/propel` 的 `PlainButton`，`Button` 与 `IconButton` 由它画出）：`loading` 说 `aria-disabled`，按了不起作用，不再是原生的 `disabled`；等完了、没有别的可按而停用时，焦点还给按它之前的那一栏。变灰的样式挂在变体 `off` 上。`CustomMenu`、`CustomSelect` 等的时候传 `busy`。测试里有焦点的控件被原生停用就红。
+- **一按就不见的按钮把焦点交出去**（`core/lib/focus.ts` 的 `handFocus`）：四种列表页的“没有匹配的结果”收成一个组件（`issue-layouts/empty-states/no-match.tsx`），“清除所有筛选条件”把焦点交给列表的外框；工作项链接的“重试”交给链接列表。归档页的按钮与另外三处同名。
+- **行内新建**等着时标题只读，不停用，焦点留着；做成之后不抢焦点。
 - 收藏、视图、周期、模块的 store 的容器收成私有，读只经公开的读法。图表的图例不再收点击；`PopoverMenu` 的 `keyExtractor` 只收条目。
 - **一页一个主区**（`core/components/common/page-main.tsx`），守卫 `main-landmark`。
 - **投递记录**：nerve 没能完成而放弃的投递有一行，写明试了几次、不再试；还没确认你看得到就出错的没有这一行，页头的说明里写着。
