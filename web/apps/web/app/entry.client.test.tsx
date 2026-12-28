@@ -12,7 +12,8 @@ import { accountOf } from "@/store/member/fake-users";
 
 vi.unmock("@nerve/i18n");
 vi.unmock("@/lib/auth/api-client");
-vi.mock("react-dom/client", () => ({ hydrateRoot: () => {} }));
+const drawn = vi.hoisted(() => vi.fn());
+vi.mock("react-dom/client", () => ({ hydrateRoot: drawn }));
 vi.mock("react-router/dom", () => ({ HydratedRouter: () => null }));
 
 const AUTH_KEY = "nerve.auth";
@@ -88,8 +89,12 @@ it("follows another tab's sign-in from the start, with stores of its own", async
   expect([tokenManager.state.loginId, stores.length]).toEqual([Y, 2]);
 });
 
-it("takes over what the page nerve served says of its own start, before React draws it (app/unstarted.tsx)", async () => {
+it("takes over what the page nerve served says of its own start, once React has (app/unstarted.tsx)", async () => {
   const watch = (window.__nerveStart = new AbortController());
+  // React may fail to start as well, with nothing of the app there to say so
+  let watched: boolean | undefined;
+  drawn.mockImplementationOnce(() => void (watched = !watch.signal.aborted));
   await start();
   await vi.waitFor(() => expect(watch.signal.aborted).toBe(true));
+  expect(watched, "still watched as React starts").toBe(true);
 });

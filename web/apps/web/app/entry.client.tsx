@@ -51,7 +51,6 @@ if (import.meta.env.PROD) {
 void initPromise
   .catch(() => {})
   .then(() => {
-    window.__nerveStart?.abort();
     startTransition(() => {
       hydrateRoot(
         document,
@@ -59,6 +58,8 @@ void initPromise
           <HydratedRouter />
         </StrictMode>
       );
+      // From here on what fails is the app's to say. It draws after this, over the page as nerve gave it.
+      window.__nerveStart?.abort();
     });
     return;
   });
