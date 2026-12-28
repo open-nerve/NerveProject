@@ -185,13 +185,15 @@ GET   /api/v0/issues/{issue_id}/comments
 - **集合型的列表不分页**：页面要整个集合、大小由管理员的操作决定的列表（工作区、成员、邀请、项目、项目成员、状态、标签）一次返回全部，响应仍是 `{ "data": [...] }` 封套，没有 `limit`、`cursor`、`next_cursor`；每个列表写明顺序，同值时按 `id`（M3 设计 3.12）。一个工作项的子工作项、关联、链接、表情同样是集合型：它们的大小由人对这一个工作项的操作决定，页面要整个集合（M4 设计 3.16）。以后要给其中一个分页，是接口的改动，调用方同时改。第一个是 M3/P1 的 `listWorkspaces`，工作项一侧的第一个是 M4/P3 的 `listSubIssues`。
 - **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssuePage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。`listWorkspaceIssues` 只答平面页（分组参数 422，M7 设计 §3.7）；三种形状为：
   ```text
-  平面/组格续页 {total,data:Issue[],next_cursor}
+  平面          {total,data:Issue[],next_cursor}
+  一组的续页    {total,list_total,data:Issue[],next_cursor}
+  一格的续页    {total,list_total,group_total,subgroup_total,data:Issue[],next_cursor}
   分组          {total,groups:[{key,total,data:Issue[],next_cursor}]}
   泳道          {total,groups:[{key,total,subgroups:[{key,total,data,next_cursor}]}],
                       subgroup_totals:[{key,total}]}
   ```
   - 没有的分支省略，空数组为 `[]`，末页游标为 `null`；整体、组、泳道、格的 `total` 分别是该层去重的工作项数，不能相加格计数充当泳道总数。只返回非空组，`limit` 是每组/格条数，多标签/负责人行的数组仍完整。
-  - `group_by=state_id&sub_group_by=priority` 返回组内 `subgroups`。组续页保留原筛选、`group_by`、`order_by`，另加 `group_key` 和该组游标；泳道还保留 `sub_group_by` 并加 `sub_group_key`。返回平面封套，`total` 为该组/格总数；`label_id=A&group_by=label_id&group_key=C` 仍是 A AND C。
+  - `group_by=state_id&sub_group_by=priority` 返回组内 `subgroups`。组续页保留原筛选、`group_by`、`order_by`，另加 `group_key` 和该组游标；泳道还保留 `sub_group_by` 并加 `sub_group_key`。返回平面封套，`total` 为该组/格总数，旁边是它所在各处的总数：整张的 `list_total`，一格另有那一组跨各泳道的 `group_total`、那一道跨各组的 `subgroup_total`；这一组、这一格是空的时候照样给；`label_id=A&group_by=label_id&group_key=C` 仍是 A AND C。
   - 未知 `order_by`、`group_by`、`sub_group_by`、不合格组键及缺少续页所需组/格键均 422；有子分组时只支持格续页。键组合和错误优先级见 [P5 spec §2.4](M4-issue-core/specs/P5-issue-list.md#24-分组与响应)。
   - 列表鉴权、目录、三条静态 SQL、隐藏父项及空游标页补 `total` 都在同一独立 READ ONLY / REPEATABLE READ 快照内。目录里只有状态每次都读（按状态组筛选），标签、负责人与显示名、附件数、迭代名、模块名只在按它排序时读，分组不需要它们（2026-12-27 起）。每次请求重新鉴权，不承诺两次请求共用快照。
   - 工作项默认 `order_by=-created_at`，当前支持27码（P5原19码，P8新增正反向 `link_count`，M5 新增正反向 `attachment_count`，M6/P3b 新增正反向 `cycle_name`、`module_name`）；载荷为 `[order,key,id]`，键按排序定型、同键以同方向 `id` 稳序。时间保留微秒、名字按仅折 ASCII 大写后的 Unicode 码点序、两方向 null 均末尾。canonical 封套仍复用 shared；姓名或子项数跨请求变化可使行移动。精确键/游标和后续前端共用样例见 [P5 spec §2.5](M4-issue-core/specs/P5-issue-list.md#25-排序与游标)。
@@ -748,7 +750,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 一条行命令 | `quick-action-dropdowns/menu-commands.ts` 的 `MenuCommands`（哪几份菜单有它） | `components/common/menu-commands.ts` 的 `COMMANDS`（字与图标，迭代、模块、视图与草稿的菜单也从这里取）；有它的每份菜单里写上什么时候给、做什么，次序就是写的次序 |
 
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
-- **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；几组的页可以同时在路上，回来的先后不等于 nerve 数的先后：一页在路上时另一页到了，两边的数又不同，也整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
+- **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`），一格的那一页还带着它那一列、那一道的（`group_total`、`subgroup_total`），翻一格的下一页时数目变了，照答里的改，不重读。那一页说不清它们算没算进一次修改时，整张重读；几组的页可以同时在路上，回来的先后不等于 nerve 数的先后：一页在路上时另一页到了，两边的数又不同，也整张重读；它与各组、各泳道加不到一起，或者一列、一道与它的各格加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
 - **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
 - **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着有没有重复的 `id`：故事自带的上下文与另开的浏览器（第二个人的页面、重新登录、局域网的那一页，都经 `e2e/fixtures/people.ts` 的 `newBrowser`）里每个页面开着时一直看，关掉之前再看一眼；拨住时钟的页面只有最后那一眼，中途画了又收起的要自己核。自己 `browser.newContext` 的不看。
 - **工作项弹窗的用法**各有名字，写在 `issue-modal/mode.ts` 的 `IssueModalMode`：新建、编辑、收集箱转正、复制，草稿的新建、编辑（可以带发布）、复制。每种只收它用得到的，凑不出不合法的组合。弹窗按用法做什么（改手上的还是新建一个、描述读不读、项目能不能改、标题与按钮）只由同一文件的 `issueModalUse` 说，弹窗与表单里不从“有没有 id”之类再推一遍。加一种，先写进类型，`issueModalUse` 没有说全就编译不过。

@@ -2,7 +2,7 @@
 import type { Group, PagedGroups } from "./paged-groups";
 import type { GroupsDraft } from "./paged-groups.draft";
 import { pageEvidence, type CounterEvidence, type RowEvidence } from "./paged-groups.evidence";
-import { counterKey, type CounterRef, type PagePart } from "./paged-groups.refs";
+import { counterKey, readsAll, type CounterRef, type PagePart } from "./paged-groups.refs";
 
 /** The group, or the cell of a lane, that part names. */
 export function groupAt(value: PagedGroups, part: PagePart): Group | undefined {
@@ -81,9 +81,7 @@ export function counterRows(value: PagedGroups, ref: CounterRef): RowEvidence {
   const groups = counterParts(value, ref).map((part) => groupAt(value, part));
   return Object.freeze({
     rows: Object.freeze(groups.flatMap((group) => group?.rows ?? [])),
-    // A page of one part has the whole list's count too, and no row of the others.
-    complete:
-      !(value.read?.part && ref.kind === "outer") && groups.every((group) => !group || group.nextCursor === null),
+    complete: readsAll(value.read?.part ?? null, ref) && groups.every((group) => !group || group.nextCursor === null),
   });
 }
 /**

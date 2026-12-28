@@ -161,9 +161,11 @@ func issueEventCount(t *testing.T, w issueWorld) int {
 }
 
 type issueListHTTP struct {
-	Total     int64  `json:"total"`
-	ListTotal *int64 `json:"list_total"`
-	Data      []struct {
+	Total         int64  `json:"total"`
+	ListTotal     *int64 `json:"list_total"`
+	GroupTotal    *int64 `json:"group_total"`
+	SubgroupTotal *int64 `json:"subgroup_total"`
+	Data          []struct {
 		ID              uuid.UUID
 		ParentID        *uuid.UUID  `json:"parent_id"`
 		SubIssuesCount  int         `json:"sub_issues_count"`
@@ -191,6 +193,10 @@ func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueLi
 		if page.ListTotal != nil {
 			// a group's or a cell's page (checkListPages)
 			keys = append(keys, "list_total")
+		}
+		if page.GroupTotal != nil {
+			// a cell's alone
+			keys = append(keys, "group_total", "subgroup_total")
 		}
 		obj := listKeys(t, []byte(answer), keys...)
 		checkListRows(t, obj)
