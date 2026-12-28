@@ -47,15 +47,6 @@ import {
 
 type View = components["schemas"]["View"];
 
-/** The words a story's change of a view's page saves, in nerve's words: its filters and its display as given. */
-function saved(filters: View["filters"], order = "-created_at") {
-  return {
-    filters,
-    display_filters: { ...workspaceViewContent.display_filters, order_by: order },
-    display_properties: workspaceViewContent.display_properties,
-  };
-}
-
 /** What a workspace view's page says of a view that does not exist to its viewer (R29). */
 function notFound(page: Page) {
   return page.getByText("View does not exist", { exact: true });
@@ -151,7 +142,11 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
     await expect(toast(page, "View updated successfully.")).toBeVisible();
     await expect(rowButton(page, "Update view")).toHaveCount(0);
     await expectPageControls(page, true, 2);
-    const body = saved({ priority: ["urgent"], label_id: [w.bug.id] }, "-priority");
+    // What the page changed of the view, and no more.
+    const body = {
+      filters: { priority: ["urgent"], label_id: [w.bug.id] },
+      display_filters: { ...workspaceViewContent.display_filters, order_by: "-priority" },
+    };
     expect(update.body).toEqual(body);
     const updated = (await answer.json()) as View;
     expect(updated).toEqual({ ...hot, ...body, updated_at: updated.updated_at });
@@ -185,7 +180,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
     await expectPageControls(page, true, 1);
     await expect(rowButton(page, "Update view")).toBeVisible();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
-    expect(refused.body).toEqual(saved({ priority: ["urgent"] }, "-priority"));
+    expect(refused.body).toEqual({ filters: { priority: ["urgent"] } });
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`404 PATCH ${change}`], [], []]);
     await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
   });
@@ -221,7 +216,6 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
   expect(patches[0]).toEqual({
     filters: { priority: ["urgent"] },
     display_filters: { ...plain.display_filters, order_by: "-priority" },
-    display_properties: plain.display_properties,
   });
   await expect(toast(page, "View updated successfully.")).toBeVisible();
   await dismissToasts(page);
@@ -254,7 +248,8 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
       name: "Mine urgent",
       description: "",
       logo_props: {},
-      ...saved({ priority: ["urgent"], assignee_id: ["me"] }),
+      filters: { priority: ["urgent"], assignee_id: ["me"] },
+      ...workspaceViewContent,
     },
   ]);
   await expect(toast(page, "View created successfully.")).toBeVisible();

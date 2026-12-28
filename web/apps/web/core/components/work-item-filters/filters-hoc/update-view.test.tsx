@@ -63,11 +63,7 @@ it("saves the page's change as the view once nerve answers: the view, the draft 
   const lists = page.lists().length;
   await clickUpdate();
   await until(() => page.patches().length === 1, "the change of the view");
-  expect(page.patches()[0]!.body).toEqual({
-    filters: {},
-    display_filters: draft.display_filters,
-    display_properties: draft.display_properties,
-  });
+  expect(page.patches()[0]!.body).toEqual({ filters: {} });
   expect(updateButton()?.textContent, "while nerve answers").toBe("common.filter_options.confirming");
   expect(updateButton()?.disabled).toBe(true);
   // nerve keeps urgent work items, and shows no empty groups

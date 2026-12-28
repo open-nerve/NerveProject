@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// Update view's body is reckoned whole from the page's draft as the change's turn comes (M7/P6b spec 2.9, R10, O1),
-// never from the expression the filters row gave when it was clicked: a change of the draft made while an earlier change
+// Update view's body is reckoned from the page's draft as the change's turn comes (M7/P6b spec 2.9, R10, O1), what of it
+// the page changed and no more, so that another tab's change of the rest stays; never from the expression the filters row gave when it was clicked: a change of the draft made while an earlier change
 // of the view is out is what is sent, on a project's view's page and on a workspace's own view's page alike, and nerve's
 // answer is then the filters' expression and baseline. The two edges (re-97 m3): a turn that comes once the page has
 // left sends the draft as it was before it left (its preferences are kept: discard leaves them), saying nothing; with no
@@ -10,6 +10,7 @@
 import { act, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { View, ViewFilters } from "@nerve/api-client";
+import { EIssueFilterType } from "@nerve/constants";
 import type { IWorkItemFilterInstance, TUpdateViewOptions } from "@nerve/shared-state";
 import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
@@ -82,11 +83,7 @@ it("sends a project's view's draft as Update view's turn comes, not the expressi
   const update = await updatedAfterAChangeOfDraft(page.app, page.view, page.patches, drafts);
   const draft = page.draft()!;
   expect(draft.filters, "the draft changed meanwhile").toEqual(URGENT);
-  expect(update.body).toEqual({
-    filters: URGENT,
-    display_filters: draft.display_filters,
-    display_properties: draft.display_properties,
-  });
+  expect(update.body).toEqual({ filters: URGENT });
   await act(async () => update.answer(json(200, { ...page.view, name: "Renamed", filters: URGENT })));
   await settle();
   expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "project_views.action.update.success" }]);
@@ -103,11 +100,7 @@ it("sends a workspace's own view's draft as Update view's turn comes, not the ex
   const update = await updatedAfterAChangeOfDraft(page.app, page.view, page.patches, drafts);
   const draft = page.draft()!;
   expect(draft.filters, "the draft changed meanwhile").toEqual(URGENT);
-  expect(update.body).toEqual({
-    filters: URGENT,
-    display_filters: draft.display_filters,
-    display_properties: draft.display_properties,
-  });
+  expect(update.body).toEqual({ filters: URGENT });
   await act(async () => update.answer(json(200, { ...page.view, name: "Renamed", filters: URGENT })));
   await settle();
   expect(toasts).toEqual([
@@ -115,6 +108,44 @@ it("sends a workspace's own view's draft as Update view's turn comes, not the ex
   ]);
   expect(bothAre(page.filter(), URGENT), "the expression and its baseline are nerve's answer").toBe(true);
 });
+
+/** Shows no empty groups on the page, as its display's control does. */
+const hideEmptyGroups = (drafts: IPagePreferencesFilter, view: View) =>
+  act(async () => drafts.updateFilters("ws", view.id, EIssueFilterType.DISPLAY_FILTERS, { show_empty_groups: false }));
+
+it.each([
+  ["a project's view", viewSavingTab, (app: RootStore) => app.issue.projectViewIssuesFilter],
+  ["a workspace's view", workspaceSavingTab, (app: RootStore) => app.issue.globalIssuesFilter],
+] as const)(
+  "sends what the page of %s changed alone, so that another tab's change of the rest stays",
+  async (_, tab, drafts) => {
+    const page = await tab();
+    close = page.close;
+    await page.open();
+    // the other tab, open since as long, changed the display and saved it: nerve has it, this page does not
+    const theirs = { ...page.view, display_filters: { ...page.view.display_filters, order_by: "-priority" as const } };
+    await page.dropPriority();
+    await clickUpdate();
+    await until(() => page.patches().length === 1, "this page's change");
+    expect(page.patches()[0]!.body).toEqual({ filters: {} });
+    await act(async () => page.patches()[0]!.answer(json(200, { ...theirs, filters: {} })));
+    await settle();
+    expect(page.draft(), "nerve's answer, with both changes").toMatchObject({
+      filters: {},
+      display_filters: { order_by: "-priority" },
+    });
+    // the row's button says Confirming for a moment more, against flickering
+    await settle(300);
+    // the display alone next: the filters are not sent again
+    await hideEmptyGroups(drafts(page.app), page.view);
+    await until(() => updateButton() !== undefined, "Update view");
+    await clickUpdate();
+    await until(() => page.patches().length === 2, "the display's change");
+    expect(page.patches()[1]!.body).toEqual({
+      display_filters: { ...theirs.display_filters, show_empty_groups: false },
+    });
+  }
+);
 
 it("sends the draft as it was before the page left when Update view's turn comes after, and says nothing (re-97 m3)", async () => {
   const page = await workspaceSavingTab();
@@ -132,11 +163,7 @@ it("sends the draft as it was before the page left when Update view's turn comes
   await act(async () => page.patches()[0]!.answer(json(200, { ...page.view, name: "Renamed" })));
   await act(async () => void (await renamed));
   await until(() => page.patches().length === 2, "Update view's change");
-  expect(page.patches()[1]!.body).toEqual({
-    filters: before.filters,
-    display_filters: before.display_filters,
-    display_properties: before.display_properties,
-  });
+  expect(page.patches()[1]!.body).toEqual({ filters: before.filters });
   const answer = { ...page.view, name: "Renamed", filters: before.filters };
   await act(async () => page.patches()[1]!.answer(json(200, answer)));
   await settle();

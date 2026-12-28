@@ -12,6 +12,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
+import { EIssueFilterType } from "@nerve/constants";
 import { areSameConditions } from "@nerve/utils";
 import { settle } from "@/lib/fake-dom";
 import { WorkspaceViewLayoutRoot } from "@/components/issues/issue-layouts/roots/workspace-view-layout-root";
@@ -105,11 +106,7 @@ it("saves the page's change once nerve answers: says so, the view, the draft and
   const draft = page.draft()!;
   await clickUpdate();
   await until(() => page.patches().length === 1, "the change of the view");
-  expect(page.patches()[0]!.body).toEqual({
-    filters: {},
-    display_filters: draft.display_filters,
-    display_properties: draft.display_properties,
-  });
+  expect(page.patches()[0]!.body).toEqual({ filters: {} });
   expect(updateButton()?.textContent, "while nerve answers").toBe("common.filter_options.confirming");
   const answer: View = {
     ...page.view,
@@ -177,9 +174,15 @@ it("saves a view held as a list back as a list, the page drawing it as the sprea
   expect(page.view.display_filters.layout, "First, as nerve holds it").toBe("list");
   await page.open();
   expect(document.querySelector("table thead"), "drawn as the spreadsheet").not.toBeNull();
-  await page.dropPriority();
-  expect(updateButton()?.textContent, "Update view").toBe("common.filter_options.update_view");
+  await act(async () =>
+    page.app.issue.globalIssuesFilter.updateFilters("ws", page.view.id, EIssueFilterType.DISPLAY_FILTERS, {
+      sub_issue: false,
+    })
+  );
+  await until(() => updateButton() !== undefined, "Update view");
   await clickUpdate();
   await until(() => page.patches().length === 1, "the change of the view");
-  expect(page.patches()[0]!.body).toMatchObject({ display_filters: { layout: "list" } });
+  expect(page.patches()[0]!.body).toEqual({
+    display_filters: { ...page.view.display_filters, layout: "list", sub_issue: false },
+  });
 });
