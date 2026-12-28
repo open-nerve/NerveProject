@@ -203,7 +203,7 @@ M7 让五件协作功能经真实接口工作：站内通知（关注工作项�
 | `POST /projects/{id}/intake-issues`、`GET /projects/{id}/intake-issues` | 提交；列表（`status`、优先级、标签、负责人、创建者、建立与更新日期，排序为建立、更新时间与编号，游标） |
 | `PATCH /intake-issues/{id}`、`DELETE /intake-issues/{id}`、`POST /intake-issues/{id}/triage` | 改内容、删除、分诊（`{status, snoozed_till?, duplicate_to_id?}`）；`{id}` 是工作项 id（Plane 相同） |
 | `GET /workspaces/{slug}/intake-counts` | 集合型 `{project_id, pending}` |
-| `GET /workspaces/{slug}/issues` | 工作区跨项目列表（`IssueListPage`） |
+| `GET /workspaces/{slug}/issues` | 工作区跨项目列表（`IssuePage`） |
 | `GET /workspaces/{slug}/labels` | 工作区标签目录（P6b，负责人 2026-11-27 批）：调用者是有效成员的未归档项目的标签，集合型，照 `listWorkspaceStates`（`api/modules/project.yaml`） |
 | `GET/POST /projects/{id}/views`、`GET/POST /workspaces/{slug}/views`、`GET/PATCH/DELETE /views/{id}` | 视图；列表集合型 |
 | `GET/POST /workspaces/{slug}/favorites`、`PATCH/DELETE /favorites/{favorite_id}` | 收藏（P3c）：建新 201、已有 200；改只接受 `parent_id`、`sequence`、文件夹的 `name` |

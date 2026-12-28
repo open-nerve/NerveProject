@@ -5,7 +5,7 @@ import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Issue, IssueListOrder, IssueListPage, ProjectPreferences } from "@nerve/api-client";
+import type { Issue, IssueListOrder, IssuePage, ProjectPreferences } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -50,7 +50,7 @@ const cells = () =>
   [...host.querySelectorAll("tbody > tr")].map((tr) => tr.querySelector("td:nth-child(2)")?.textContent);
 const names = () =>
   [...host.querySelectorAll("tbody > tr > td:first-child .line-clamp-1 .truncate")].map((node) => node.textContent);
-function pageOf(layout: Layout, data: Issue[], next: string | null = null, total = data.length): IssueListPage {
+function pageOf(layout: Layout, data: Issue[], next: string | null = null, total = data.length): IssuePage {
   return layout === "kanban"
     ? { total, groups: [{ key: "high", total, data, next_cursor: next }] }
     : { total, data, next_cursor: next };
@@ -77,7 +77,7 @@ async function render(children: ReactNode) {
 }
 async function mount(
   layout: Layout,
-  page: IssueListPage,
+  page: IssuePage,
   { order = "-attachment_count", shown = true }: { order?: IssueListOrder; shown?: boolean } = {}
 ) {
   const prefs = preferencesOf();

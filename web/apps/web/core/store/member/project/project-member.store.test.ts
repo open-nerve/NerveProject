@@ -5,7 +5,7 @@
 import { seedAccount } from "@/store/user/fake-account";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
+import type { AddProjectMembersRequest, ProjectMember } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
@@ -42,7 +42,7 @@ const dee = projectMemberOf(web, "dee");
 /** Bob's membership as nerve answers his change to a guest: its created_at, which only nerve gives, is not the list's. */
 const demoted: ProjectMember = { ...projectMemberOf(web, "bob", 5), created_at: "2026-10-03T09:00:00Z" };
 /** Dee, a member of the workspace, added to web. */
-const adding: ProjectMembersAdd = { members: [{ member_id: "u-dee", role: 15 }] };
+const adding: AddProjectMembersRequest = { members: [{ member_id: "u-dee", role: 15 }] };
 const membership = (name: string) => `/api/v0/project-members/pm-${web.id}-${name}`;
 
 /** The store of a tab at web's address, whose caller is ann, and whose projects nerve listed: acme's and beta's. */

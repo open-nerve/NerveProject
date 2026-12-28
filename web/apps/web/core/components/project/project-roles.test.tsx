@@ -5,7 +5,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMembersAdd, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import type { AddProjectMembersRequest, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { emptyShown, chooseIn, shown, submitModalForm } from "@/lib/fake-controls";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberDetailsOf, projectOf } from "@/store/project/fake-projects";
@@ -29,7 +29,7 @@ import { AccountTypeColumn } from "./settings/member-columns";
 const web = projectOf("WEB", "w-acme");
 const ann = membershipOf("ann");
 const store = vi.hoisted(() => ({
-  bulkAddMembersToProject: vi.fn((_projectId: string, _data: ProjectMembersAdd) => Promise.resolve([])),
+  bulkAddMembersToProject: vi.fn((_projectId: string, _data: AddProjectMembersRequest) => Promise.resolve([])),
   updateMemberRole: vi.fn((_projectId: string, _userId: string, _role: ProjectRole) => Promise.resolve()),
 }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));

@@ -2,7 +2,7 @@
 import type {
   Issue,
   IssueDetail,
-  IssueListPage,
+  IssuePage,
   IssueLink,
   IssueUpdate,
   IssueComment,
@@ -67,7 +67,7 @@ export function updatedBy(issue: IssueDetail, body: unknown): IssueDetail {
 }
 
 /** A flat server page; opaque continuation tokens are copied, never interpreted. */
-export const issuePageOf = (data: Issue[], nextCursor: string | null = null): IssueListPage => ({
+export const issuePageOf = (data: Issue[], nextCursor: string | null = null): IssuePage => ({
   total: data.length,
   data,
   next_cursor: nextCursor,

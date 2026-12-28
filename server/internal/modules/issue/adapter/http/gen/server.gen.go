@@ -180,6 +180,12 @@ func (e ListMemberIssuesParamsRelation) Valid() bool {
 	}
 }
 
+// AddSubIssuesRequest defines model for AddSubIssuesRequest.
+type AddSubIssuesRequest struct {
+	// SubIssueIds 1–100 work items of the project, each named once, to put under the work item.
+	SubIssueIds []uuid.UUID `json:"sub_issue_ids"`
+}
+
 // Attachment A file attached to a work item, a comment or a draft.
 type Attachment struct {
 	ContentType string                       `json:"content_type"`
@@ -410,18 +416,6 @@ type IntakeIssueUpdate struct {
 
 // IntakeStatus An intake row's status: pending, waiting for a triage; snoozed, till a time, then pending again; accepted, out of the intake into the project's work; declined; duplicate, of another work item. accepted, declined and duplicate are final.
 type IntakeStatus string
-
-// IntakeTriage A triage of a work item of a project's intake.
-type IntakeTriage struct {
-	// DuplicateToID For duplicate, and for it alone: the work item it duplicates, another of the project's, archived or not, that the caller sees and that is not in the project's intake.
-	DuplicateToID *uuid.UUID `json:"duplicate_to_id,omitempty"`
-
-	// SnoozedTill For snoozed, and for it alone: till when, after the moment of the request; the work item is pending again from then.
-	SnoozedTill *time.Time `json:"snoozed_till,omitempty"`
-
-	// Status An intake row's status: pending, waiting for a triage; snoozed, till a time, then pending again; accepted, out of the intake into the project's work; declined; duplicate, of another work item. accepted, declined and duplicate are final.
-	Status IntakeStatus `json:"status"`
-}
 
 // Issue A work item of a project, as a list shows it.
 type Issue struct {
@@ -741,20 +735,6 @@ type IssueListGroup struct {
 	Total      int64                                      `json:"total"`
 }
 
-// IssueListPage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
-type IssueListPage struct {
-	Data   *[]Issue          `json:"data,omitempty"`
-	Groups *[]IssueListGroup `json:"groups,omitempty"`
-
-	// ListTotal How many work items the whole list has, each counted once however many groups it is in.
-	ListTotal *int64 `json:"list_total,omitempty"`
-
-	// NextCursor The cursor of the next page; null on the last page.
-	NextCursor     nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
-	SubgroupTotals *[]IssueListTotal                          `json:"subgroup_totals,omitempty"`
-	Total          int64                                      `json:"total"`
-}
-
 // IssueListSubgroup The work items of one lane of a group, its first page.
 type IssueListSubgroup struct {
 	Data []Issue `json:"data"`
@@ -772,6 +752,20 @@ type IssueListTotal struct {
 	// Key The lane's key (IssueListSubgroup.key).
 	Key   string `json:"key"`
 	Total int64  `json:"total"`
+}
+
+// IssuePage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
+type IssuePage struct {
+	Data   *[]Issue          `json:"data,omitempty"`
+	Groups *[]IssueListGroup `json:"groups,omitempty"`
+
+	// ListTotal How many work items the whole list has, each counted once however many groups it is in.
+	ListTotal *int64 `json:"list_total,omitempty"`
+
+	// NextCursor The cursor of the next page; null on the last page.
+	NextCursor     nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
+	SubgroupTotals *[]IssueListTotal                          `json:"subgroup_totals,omitempty"`
+	Total          int64                                      `json:"total"`
 }
 
 // IssueReaction defines model for IssueReaction.
@@ -880,10 +874,16 @@ type ReactionCreate struct {
 	Reaction string `json:"reaction"`
 }
 
-// SubIssuesAdd defines model for SubIssuesAdd.
-type SubIssuesAdd struct {
-	// SubIssueIds 1–100 work items of the project, each named once, to put under the work item.
-	SubIssueIds []uuid.UUID `json:"sub_issue_ids"`
+// TriageIntakeIssueRequest A triage of a work item of a project's intake.
+type TriageIntakeIssueRequest struct {
+	// DuplicateToID For duplicate, and for it alone: the work item it duplicates, another of the project's, archived or not, that the caller sees and that is not in the project's intake.
+	DuplicateToID *uuid.UUID `json:"duplicate_to_id,omitempty"`
+
+	// SnoozedTill For snoozed, and for it alone: till when, after the moment of the request; the work item is pending again from then.
+	SnoozedTill *time.Time `json:"snoozed_till,omitempty"`
+
+	// Status An intake row's status: pending, waiting for a triage; snoozed, till a time, then pending again; accepted, out of the intake into the project's work; declined; duplicate, of another work item. accepted, declined and duplicate are final.
+	Status IntakeStatus `json:"status"`
 }
 
 // WebhookIssue A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader.
@@ -1105,10 +1105,10 @@ type ListIssuesParams struct {
 	// Archived Lists the archived work items alone when true, and none of them when false.
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
-	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
+	// GroupBy Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page.
 	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
-	// SubGroupBy Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes.
+	// SubGroupBy Splits each group by a second field, not group_by's, into lanes (IssuePage's subgroup_totals); it needs group_by. Left out, no lanes.
 	SubGroupBy *externalRef0.IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
@@ -1248,7 +1248,7 @@ type ListMemberIssuesParams struct {
 	// SubIssue Whether work items under another one are listed too.
 	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
-	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
+	// GroupBy Groups the work items by this field: the answer has groups (IssuePage) instead of one flat page; left out, one flat page.
 	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
@@ -1274,7 +1274,7 @@ type UpdateDraftJSONRequestBody = DraftUpdate
 type UpdateIntakeIssueJSONRequestBody = IntakeIssueUpdate
 
 // TriageIntakeIssueJSONRequestBody defines body for TriageIntakeIssue for application/json ContentType.
-type TriageIntakeIssueJSONRequestBody = IntakeTriage
+type TriageIntakeIssueJSONRequestBody = TriageIntakeIssueRequest
 
 // UpdateIssueCommentJSONRequestBody defines body for UpdateIssueComment for application/json ContentType.
 type UpdateIssueCommentJSONRequestBody = IssueCommentUpdate
@@ -1301,7 +1301,7 @@ type AddIssueReactionJSONRequestBody = ReactionCreate
 type CreateIssueRelationsJSONRequestBody = IssueRelationsCreate
 
 // AddSubIssuesJSONRequestBody defines body for AddSubIssues for application/json ContentType.
-type AddSubIssuesJSONRequestBody = SubIssuesAdd
+type AddSubIssuesJSONRequestBody = AddSubIssuesRequest
 
 // SubmitIntakeIssueJSONRequestBody defines body for SubmitIntakeIssue for application/json ContentType.
 type SubmitIntakeIssueJSONRequestBody = IntakeIssueCreate
@@ -5852,7 +5852,7 @@ type ListIssuesResponseObject interface {
 	VisitListIssuesResponse(w http.ResponseWriter) error
 }
 
-type ListIssues200JSONResponse IssueListPage
+type ListIssues200JSONResponse IssuePage
 
 func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
 
@@ -6133,7 +6133,7 @@ type ListWorkspaceIssuesResponseObject interface {
 	VisitListWorkspaceIssuesResponse(w http.ResponseWriter) error
 }
 
-type ListWorkspaceIssues200JSONResponse IssueListPage
+type ListWorkspaceIssues200JSONResponse IssuePage
 
 func (response ListWorkspaceIssues200JSONResponse) VisitListWorkspaceIssuesResponse(w http.ResponseWriter) error {
 
@@ -6228,7 +6228,7 @@ type ListMemberIssuesResponseObject interface {
 	VisitListMemberIssuesResponse(w http.ResponseWriter) error
 }
 
-type ListMemberIssues200JSONResponse IssueListPage
+type ListMemberIssues200JSONResponse IssuePage
 
 func (response ListMemberIssues200JSONResponse) VisitListMemberIssuesResponse(w http.ResponseWriter) error {
 

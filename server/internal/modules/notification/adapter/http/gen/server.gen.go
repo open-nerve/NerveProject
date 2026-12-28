@@ -137,6 +137,16 @@ func (e NotificationVerb) Valid() bool {
 	}
 }
 
+// MarkAllNotificationsReadRequest Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed.
+type MarkAllNotificationsReadRequest struct {
+	Archived *bool `json:"archived,omitempty"`
+	Snoozed  *bool `json:"snoozed,omitempty"`
+
+	// Tab A tab of the caller's notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).
+	Tab  *NotificationTab    `json:"tab,omitempty"`
+	Type *[]NotificationType `json:"type,omitempty"`
+}
+
 // Notification One of the caller's notifications, of one change of a work item: why they were notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own.
 type Notification struct {
 	// ArchivedAt When it was archived; null while it is not.
@@ -236,16 +246,6 @@ type NotificationIssueRef struct {
 	SequenceID int `json:"sequence_id"`
 }
 
-// NotificationMarkAllRead Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed.
-type NotificationMarkAllRead struct {
-	Archived *bool `json:"archived,omitempty"`
-	Snoozed  *bool `json:"snoozed,omitempty"`
-
-	// Tab A tab of the caller's notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).
-	Tab  *NotificationTab    `json:"tab,omitempty"`
-	Type *[]NotificationType `json:"type,omitempty"`
-}
-
 // NotificationPage defines model for NotificationPage.
 type NotificationPage struct {
 	Data []Notification `json:"data"`
@@ -327,7 +327,7 @@ type ListNotificationsParams struct {
 type UpdateNotificationJSONRequestBody = NotificationUpdate
 
 // MarkAllNotificationsReadJSONRequestBody defines body for MarkAllNotificationsRead for application/json ContentType.
-type MarkAllNotificationsReadJSONRequestBody = NotificationMarkAllRead
+type MarkAllNotificationsReadJSONRequestBody = MarkAllNotificationsReadRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {

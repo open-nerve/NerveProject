@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Issue, IssueListPage } from "@nerve/api-client";
+import type { Issue, IssuePage } from "@nerve/api-client";
 import { expect, it } from "vitest";
 import { listContext, listIssue } from "@/store/issue/fake-issues";
 import {
@@ -155,7 +155,7 @@ class Nerve {
     return { key, total: all.length, data: rest.slice(0, limit), next_cursor: rest.length > limit ? "more" : null };
   }
   /** What nerve answers a read of the part from after there, or of the whole list. */
-  answer(part: PagePart | null, after: Boundary | null, limit: number): IssueListPage {
+  answer(part: PagePart | null, after: Boundary | null, limit: number): IssuePage {
     const { group_by, sub_group_by } = this.query;
     if (!group_by) return this.page({}, limit, after);
     if (part) return { ...this.page(part, limit, after), list_total: this.rows().length };
@@ -169,7 +169,7 @@ class Nerve {
     const lanes = sub_group_by
       ? this.among(sub_group_by).map((subgroup) => ({ key: subgroup, total: this.rows({ subgroup }).length }))
       : undefined;
-    return { total: this.rows().length, groups, ...(lanes && { subgroup_totals: lanes }) } as IssueListPage;
+    return { total: this.rows().length, groups, ...(lanes && { subgroup_totals: lanes }) } as IssuePage;
   }
 }
 
@@ -191,7 +191,7 @@ type Read = {
   since: ConfirmedIssueChange[];
   /** The last read answered as it was sent. */
   askedAfter: number;
-  page?: IssueListPage;
+  page?: IssuePage;
   /** Whether someone else has changed something since nerve answered it. */
   overtaken?: boolean;
 };
@@ -402,7 +402,7 @@ class Story {
     else this.known.delete(change.id);
     if (change.drop && !this.list.stale) this.checkDropped(change);
   }
-  private receive(read: Read, page: IssueListPage): void {
+  private receive(read: Read, page: IssuePage): void {
     const { part, first, lower, since, askedAfter } = read;
     this.reads = this.reads.filter((one) => one !== read);
     const held = this.list as PagedGroups | undefined;
@@ -558,7 +558,7 @@ class Story {
     }
   }
   /** What a read says is of its part alone; no place that the list has had is gone; none is stale that need not be. */
-  private checkRead(before: PagedGroups, after: PagedGroups, { part, first, since }: Read, page: IssueListPage): void {
+  private checkRead(before: PagedGroups, after: PagedGroups, { part, first, since }: Read, page: IssuePage): void {
     const grouped = this.nerve.query.group_by !== undefined;
     for (const other of rowParts(before)) {
       const group = groupAt(after, other);
@@ -634,7 +634,7 @@ class Story {
 }
 const isStale = (list: PagedGroups) => !!list.stale || rowParts(list).some((part) => groupAt(list, part)?.stale);
 const samePart = (one: PagePart, other: PagePart) => pagePartKey(one) === pagePartKey(other);
-const rowsOf = (page: IssueListPage): Issue[] =>
+const rowsOf = (page: IssuePage): Issue[] =>
   (page.groups ?? [page]).flatMap((group) =>
     "subgroups" in group && group.subgroups ? group.subgroups.flatMap((cell) => cell.data) : (group.data ?? [])
   );

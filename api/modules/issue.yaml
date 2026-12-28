@@ -345,7 +345,7 @@ paths:
         invalid_format on its place, such as start_date[1]. With group_by the
         answer has groups, each with its first page. To read on in one, send the
         same query again with its key as group_key and its next_cursor as
-        cursor: the answer is then one flat page (IssueListPage).
+        cursor: the answer is then one flat page (IssuePage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found, workspace.member_not_found, forbidden]
       parameters:
@@ -428,7 +428,7 @@ paths:
           in: query
           description: >-
             Groups the work items by this field: the answer has groups
-            (IssueListPage) instead of one flat page; left out, one flat page.
+            (IssuePage) instead of one flat page; left out, one flat page.
           schema:
             $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: order_by
@@ -452,7 +452,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/workspaces/{slug}/issues:
@@ -610,7 +610,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/projects/{project_id}/issues:
@@ -635,7 +635,7 @@ paths:
         group has lanes, each with its first page. To read on in one, send the
         same query again with its key as group_key, a lane's as sub_group_key
         too, and its next_cursor as cursor: the answer is then one flat page
-        (IssueListPage).
+        (IssuePage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden]
       parameters:
@@ -776,14 +776,14 @@ paths:
           in: query
           description: >-
             Groups the work items by this field: the answer has groups
-            (IssueListPage) instead of one flat page; left out, one flat page.
+            (IssuePage) instead of one flat page; left out, one flat page.
           schema:
             $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: sub_group_by
           in: query
           description: >-
             Splits each group by a second field, not group_by's, into lanes
-            (IssueListPage's subgroup_totals); it needs group_by. Left out, no
+            (IssuePage's subgroup_totals); it needs group_by. Left out, no
             lanes.
           schema:
             $ref: '../common.yaml#/components/schemas/IssueListGroupField'
@@ -817,7 +817,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueListPage'
+                $ref: '#/components/schemas/IssuePage'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1110,7 +1110,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IntakeTriage'
+              $ref: '#/components/schemas/TriageIntakeIssueRequest'
       responses:
         '200':
           description: The work item, triaged.
@@ -1546,7 +1546,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubIssuesAdd'
+              $ref: '#/components/schemas/AddSubIssuesRequest'
       responses:
         '200':
           description: The work items that moved under it, in the order of their ids; none when each was under it already.
@@ -2650,7 +2650,7 @@ components:
           description: The day it is due, as YYYY-MM-DD; left out for none.
           type: string
           format: date
-    IntakeTriage:
+    TriageIntakeIssueRequest:
       description: A triage of a work item of a project's intake.
       type: object
       additionalProperties: false
@@ -3013,7 +3013,7 @@ components:
         updated_at:
           type: string
           format: date-time
-    IssueListPage:
+    IssuePage:
       description: >-
         Work items as the lists answer them. One flat page has total, data and
         next_cursor; that of one group or lane (group_key), whose total is of
@@ -3108,7 +3108,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Issue'
-    SubIssuesAdd:
+    AddSubIssuesRequest:
       type: object
       additionalProperties: false
       required: [sub_issue_ids]

@@ -142,7 +142,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NotificationMarkAllRead'
+              $ref: '#/components/schemas/MarkAllNotificationsReadRequest'
       responses:
         '200':
           description: How many notifications it marked.
@@ -455,7 +455,7 @@ components:
         mentions:
           type: integer
           format: int64
-    NotificationMarkAllRead:
+    MarkAllNotificationsReadRequest:
       description: >-
         Which unread notifications to mark read, as listNotifications'
         filters of the same names select them: tab, all when left out; type,

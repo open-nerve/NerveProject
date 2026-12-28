@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueListPage } from "@nerve/api-client";
+import type { IssuePage } from "@nerve/api-client";
 import { button, draw, find, host, takeDown } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -35,7 +35,7 @@ const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const first = listIssue("first", 10, { label_ids: [a, c], sequence_id: 9 });
 const second = listIssue("second", 20, { label_ids: [a, c], sequence_id: 10000 });
 const other = listIssue("other-group", 30, { label_ids: [a] });
-const grouped = (): IssueListPage => ({
+const grouped = (): IssuePage => ({
   total: 3,
   groups: [
     { key: a, total: 3, data: [first, other], next_cursor: "A:more" },
@@ -66,7 +66,7 @@ afterEach(async () => {
   await takeDown();
   tab.app.dispose();
 });
-async function mount(page: IssueListPage, groupedView = true, empty = false) {
+async function mount(page: IssuePage, groupedView = true, empty = false) {
   const prefs = preferencesOf({ filters: { label_id: [a] } });
   prefs.display_filters.group_by = groupedView ? "label_id" : null;
   prefs.display_filters.order_by = "sort_order";

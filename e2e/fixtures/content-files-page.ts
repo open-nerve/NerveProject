@@ -19,7 +19,7 @@ import { bodiesSentTo } from "./requests";
 import { filePixel, readFile } from "./storage";
 
 export type Prepared = components["schemas"]["PreparedAsset"];
-type NewAsset = components["schemas"]["NewAsset"];
+type AssetCreate = components["schemas"]["AssetCreate"];
 export type ContentFile = { name: string; type: string; bytes: Buffer };
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -182,8 +182,8 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
   /** The ordinal-th browser transfer: prepare, then one raw PUT of exactly these bytes, then one confirmation. */
   const transfer = async (
     ordinal: number,
-    purpose: NewAsset["purpose"],
-    scope: NewAsset["scope"],
+    purpose: AssetCreate["purpose"],
+    scope: AssetCreate["scope"],
     file: ContentFile
   ) => {
     await expect.poll(() => calls("POST", "/api/v0/assets").length).toBeGreaterThan(ordinal);

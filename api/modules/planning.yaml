@@ -288,7 +288,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CycleTransfer'
+              $ref: '#/components/schemas/TransferCycleIssuesRequest'
       responses:
         '200':
           description: How many work items moved.
@@ -1839,7 +1839,7 @@ components:
           format: int64
           minimum: 0
     # 转移（M6/P4 spec 2.3、2.6、R7、R8）
-    CycleTransfer:
+    TransferCycleIssuesRequest:
       description: Where a transfer moves a completed cycle's unfinished work items.
       type: object
       additionalProperties: false

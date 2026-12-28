@@ -3,7 +3,7 @@
 import React, { act } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { DraftCreate, DraftUpdate, DuplicateAsset, IssueCreate } from "@nerve/api-client";
+import type { DraftCreate, DraftUpdate, DuplicateAssetRequest, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { click, allNamed } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -419,7 +419,7 @@ it.each(["work item", "draft"] as const)(
     expect(duplicates().map((call) => call.path)).toEqual(
       [s1, s2, s1, s2].map((source) => `/api/v0/assets/${source}/duplicate`)
     );
-    const targets = duplicates().map((call) => (call.body as DuplicateAsset).scope.id!);
+    const targets = duplicates().map((call) => (call.body as DuplicateAssetRequest).scope.id!);
     expect(targets[2]).not.toBe(targets[0]);
     const saves = tab.calls("PATCH", /\/api\/v0\/drafts\/[^/]+$/);
     expect(saves.map((call) => call.path)).toEqual(

@@ -11,7 +11,7 @@ export type Notification = components["schemas"]["Notification"];
 type NotificationPage = components["schemas"]["NotificationPage"];
 type NotificationQuery = NonNullable<operations["listNotifications"]["parameters"]["query"]>;
 type NotificationUpdate = components["schemas"]["NotificationUpdate"];
-type NotificationMarkAllRead = components["schemas"]["NotificationMarkAllRead"];
+type MarkAllNotificationsReadRequest = components["schemas"]["MarkAllNotificationsReadRequest"];
 
 /**
  * The answer of GET /api/v0/workspaces/{slug}/notifications by the caller of token: its status, the page, or the
@@ -99,7 +99,12 @@ export async function notificationUpdated(api: Api, token: string, notificationI
  * The answer of POST /api/v0/workspaces/{slug}/notifications/mark-all-read by the caller of token: its status and how
  * many it marked, or the problem's code and fields.
  */
-export async function allNotificationsMarked(api: Api, token: string, slug: string, body: NotificationMarkAllRead) {
+export async function allNotificationsMarked(
+  api: Api,
+  token: string,
+  slug: string,
+  body: MarkAllNotificationsReadRequest
+) {
   const { data, error, response } = await api.POST("/api/v0/workspaces/{slug}/notifications/mark-all-read", {
     params: { path: { slug } },
     body,

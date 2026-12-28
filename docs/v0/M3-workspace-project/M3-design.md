@@ -883,8 +883,8 @@ labels
 | `PATCH /api/v0/workspace-invitations/{invitation_id}` | `updateWorkspaceInvitation` | bearer | `WorkspaceInvitationUpdate {role}` | 200 `WorkspaceInvitation` | 404 `workspace.invitation_not_found`；403 F；422 V；409 `workspace.invitation_responded` |
 | `DELETE /api/v0/workspace-invitations/{invitation_id}` | `deleteWorkspaceInvitation` | bearer | — | 204 | 404；403 F |
 | `GET /api/v0/workspace-invitations/{invitation_id}` | `getWorkspaceInvitation` | 公开 | 查询参数 `token`（必填） | 200 `InvitationPreview` | 404 `workspace.invitation_not_found` |
-| `POST /api/v0/workspace-invitations/{invitation_id}/accept` | `acceptWorkspaceInvitation` | bearer | `InvitationResponse {token}` | 200 `Workspace`（已是有效成员时 `role` 是他不变的角色，3.8） | 404；403 `workspace.invitation_email_mismatch`；409 `workspace.invitation_responded` |
-| `POST /api/v0/workspace-invitations/{invitation_id}/decline` | `declineWorkspaceInvitation` | bearer | `InvitationResponse {token}` | 204 | 同上 |
+| `POST /api/v0/workspace-invitations/{invitation_id}/accept` | `acceptWorkspaceInvitation` | bearer | `InvitationTokenRequest {token}` | 200 `Workspace`（已是有效成员时 `role` 是他不变的角色，3.8） | 404；403 `workspace.invitation_email_mismatch`；409 `workspace.invitation_responded` |
+| `POST /api/v0/workspace-invitations/{invitation_id}/decline` | `declineWorkspaceInvitation` | bearer | `InvitationTokenRequest {token}` | 204 | 同上 |
 | `GET /api/v0/me/workspaces/{slug}/preferences` | `getWorkspacePreferences` | bearer | — | 200 `WorkspacePreferences` | 404 |
 | `PATCH /api/v0/me/workspaces/{slug}/preferences` | `updateWorkspacePreferences` | bearer | `WorkspacePreferencesUpdate` | 200 `WorkspacePreferences` | 404；422 V |
 
@@ -901,7 +901,7 @@ labels
 | `POST /api/v0/projects/{project_id}/archive` | `archiveProject` | bearer | — | 200 `Project` | 404；403 F |
 | `POST /api/v0/projects/{project_id}/unarchive` | `unarchiveProject` | bearer | — | 200 `Project` | 404；403 F |
 | `GET /api/v0/projects/{project_id}/members` | `listProjectMembers` | bearer | — | 200 `ProjectMemberList` | 404；403 F |
-| `POST /api/v0/projects/{project_id}/members` | `addProjectMembers` | bearer | `ProjectMembersAdd {members: [{member_id, role}]}`（1–100） | 201 `ProjectMemberList` | 404；403 F；422 V（`members[i].member_id` 的 `not_allowed`、`duplicate`，`members[i].role` 的 `not_allowed`） |
+| `POST /api/v0/projects/{project_id}/members` | `addProjectMembers` | bearer | `AddProjectMembersRequest {members: [{member_id, role}]}`（1–100） | 201 `ProjectMemberList` | 404；403 F；422 V（`members[i].member_id` 的 `not_allowed`、`duplicate`，`members[i].role` 的 `not_allowed`） |
 | `PATCH /api/v0/project-members/{project_member_id}` | `updateProjectMember` | bearer | `ProjectMemberUpdate {role}` | 200 `ProjectMember` | 404 `project.member_not_found`；403 F；409 `project.own_membership`；403 `project.role_too_high`；422 V |
 | `DELETE /api/v0/project-members/{project_member_id}` | `removeProjectMember` | bearer | — | 204 | 404；403 F；409 `project.own_membership`；403 `project.role_too_high` |
 | `POST /api/v0/projects/{project_id}/join` | `joinProject` | bearer | — | 200 `Project` | 404；403 F |
@@ -926,7 +926,7 @@ labels
 **路径的说明**：
 - 按总体设计 3.2：列表和创建挂在父资源下（`/workspaces/{slug}/…`、`/projects/{id}/…`），单个资源用短路径（`/workspace-members/{id}`、`/states/{id}`），业务动作用 `POST /资源/{id}/动作名`（`archive`、`unarchive`、`join`、`leave`、`accept`、`decline`、`mark-default`）。
 - 工作区用 slug 寻址（与前端的地址一致，Plane 也是），其余资源用 uuid。
-- 成员关系的路径参数叫 `workspace_member_id`、`project_member_id`：它们是成员关系行的 id；`member_id` 在别处（`ProjectMember.member_id`、`ProjectMembersAdd`）都指账户的 id，不混用。
+- 成员关系的路径参数叫 `workspace_member_id`、`project_member_id`：它们是成员关系行的 id；`member_id` 在别处（`ProjectMember.member_id`、`AddProjectMembersRequest`）都指账户的 id，不混用。
 - 调用者自己的显示设置放在 `/me/…` 下，路径属于 `workspace`、`project` 的模块文件（M2 设计 3.12："`/me/recent-visits` 属于它自己的模块"）。
 - slug 可用性的路径是 `/workspace-slugs/{slug}`，不是 `/workspaces/{slug}/…`：不是成员时 `/workspaces/{slug}` 答 404，两者不混。
 - 没有 Plane 的 `workspace-members/me`、`project-members/me`、`project-roles`：调用者的角色在 `Workspace.role` 和 `Project.member_role` 里（Plane 的列表也带着它们），前端的权限 store 从这两处取。
@@ -1212,7 +1212,7 @@ modules/access/
 | `IWorkspaceMemberInvitation`、`IWorkspaceBulkInviteFormData` | `WorkspaceInvitation`、`WorkspaceInvitationsCreate`、`InvitationPreview` | `invite_link` 由页面用 `id` 和 `token` 拼出；`InvitationPreview` 没有邮箱 |
 | `IWorkspaceUserPropertiesResponse` 的导航部分 | `WorkspacePreferences` | 筛选部分属于 M4、M7 |
 | `IProject`、`TProject` | `Project` | 关联字段带 `_id`；`intake_count`、`cover_image`、`is_favorite` 没有了（3.1、3.2）；`inbox_view` 改名为 `intake_view`（Plane 的 `inbox_view` 是 `intake_view` 的只读别名，`plane/apps/api/plane/app/serializers/project.py:32`），使用方改读 `intake_view` |
-| `TProjectMembership`、`IProjectBulkAddFormData` | `ProjectMember`、`ProjectMembersAdd` | 显示人名时从工作区成员按 `member_id` 取 |
+| `TProjectMembership`、`IProjectBulkAddFormData` | `ProjectMember`、`AddProjectMembersRequest` | 显示人名时从工作区成员按 `member_id` 取 |
 | `IProjectUserPropertiesResponse` 的导航和顺序、`TProjectNavigationPreferences`、`IProjectMemberNavigationPreferences` | `ProjectPreferences` | 筛选部分属于 M4 |
 | `IState` | `State` | `order` 由 store 算（3.17） |
 | `IIssueLabel`（`IIssueLabelTree` 由 store 从它算出） | `Label` | `parent` → `parent_id` |

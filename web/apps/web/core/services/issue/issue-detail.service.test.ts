@@ -8,7 +8,7 @@ import type {
   IssueRelationList,
   IssueRelationsCreate,
   Problem,
-  SubIssuesAdd,
+  AddSubIssuesRequest,
 } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, noContent, type Endpoint } from "@/lib/auth/fake-nerve";
@@ -20,7 +20,7 @@ import { IssueDetailService } from "./issue-detail.service";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const children: SubIssuesAdd = { sub_issue_ids: ["child-z", "child-a"] };
+const children: AddSubIssuesRequest = { sub_issue_ids: ["child-z", "child-a"] };
 const relations: IssueRelationsCreate = { relation_type: "blocked_by", issue_ids: ["target-z", "target-a"] };
 const create: IssueLinkCreate = { url: "https://example.com/path", title: null };
 const patch: IssueLinkUpdate = { title: "" };
@@ -126,7 +126,7 @@ const operations: {
 ];
 
 it("accepts the generated closed request bodies", () => {
-  expectTypeOf<Parameters<IssueDetailService["addSubIssues"]>[1]>().toEqualTypeOf<SubIssuesAdd>();
+  expectTypeOf<Parameters<IssueDetailService["addSubIssues"]>[1]>().toEqualTypeOf<AddSubIssuesRequest>();
   expectTypeOf<Parameters<IssueDetailService["createRelations"]>[1]>().toEqualTypeOf<IssueRelationsCreate>();
   expectTypeOf<Parameters<IssueDetailService["createLink"]>[1]>().toEqualTypeOf<IssueLinkCreate>();
   expectTypeOf<Parameters<IssueDetailService["updateLink"]>[1]>().toEqualTypeOf<IssueLinkUpdate>();
