@@ -117,6 +117,49 @@ func TestUpdateIssueWritesTheChangesAndTheirRows(t *testing.T) {
 	}))
 }
 
+// Every field a patch may give reaches the row and the activity: a patch that
+// gives them all, each other than the work item's, leaves no field of the row as
+// it was, and none of domain.Update unsaid. One that is lost on the way, not
+// compared (domain.ChangesOf) or not written, is an answer of 200 to a change
+// that is not made.
+func TestUpdateIssueWritesEveryFieldAPatchGives(t *testing.T) {
+	_, w, id := newUpdate()
+	parent, low := uuid.NewV7(), domain.PriorityLow
+	w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, ProjectID: web, SequenceID: 9}}}
+	before := reflect.ValueOf(*w.issues.issue)
+	patch := domain.IssuePatch{Name: name("Mend"), DescriptionHTML: name("<p>After</p>"), StateID: &done.ID, Priority: &low, SortOrder: evptr(0.5),
+		SetStartDate: true, StartDate: october(17), SetTargetDate: true, TargetDate: october(19), SetParentID: true, ParentID: &parent,
+		SetCycleID: true, CycleID: &cycleNow.ID, AssigneeIDs: set(carol), LabelIDs: set(ui), ModuleIDs: set(moduleAuth.ID)}
+	instead := []string{"AddAssigneeIDs", "RemoveAssigneeIDs", "AddLabelIDs", "RemoveLabelIDs", "AddModuleIDs", "RemoveModuleIDs"}
+	for field, v := range reflect.ValueOf(patch).Fields() {
+		if v.IsZero() != slices.Contains(instead, field.Name) {
+			t.Errorf("the patch gives %s = %v; give it every field, but those in place of a whole set", field.Name, v)
+		}
+	}
+	planning := planningOf(w)
+	planning.modules = []app.PlanningTarget{moduleAuth}
+	if _, err := joinUpdate(w, planning, discardEvents{}).Execute(as(alice), id, patch); err != nil {
+		t.Fatal(err)
+	}
+	for field, v := range reflect.ValueOf(*w.issues.changed).Fields() {
+		if field.Name != "ID" && reflect.DeepEqual(v.Interface(), before.FieldByName(field.Name).Interface()) {
+			t.Errorf("%s is written as it was, %v", field.Name, v)
+		}
+	}
+	activity := map[string]string{"Name": "name", "Description": "description", "Parent": "parent", "Priority": "priority", "State": "state",
+		"StartDate": "start_date", "TargetDate": "target_date", "LabelsAdded": "labels", "LabelsRemoved": "labels", "AssigneesAdded": "assignees",
+		"AssigneesRemoved": "assignees", "Cycle": "cycles", "ModulesAdded": "modules", "ModulesRemoved": "modules"}
+	for field := range reflect.TypeFor[domain.Update]().Fields() {
+		if !slices.ContainsFunc(w.issues.activities, func(r app.ActivityRow) bool { return *r.Activity.Field == activity[field.Name] }) {
+			t.Errorf("no activity says that %s changed", field.Name)
+		}
+	}
+	if w.issues.cycle == nil || !slices.Equal(w.issues.assignees, []uuid.UUID{carol}) || !slices.Equal(w.issues.labels, []uuid.UUID{ui}) ||
+		!slices.Equal(w.issues.modules, []uuid.UUID{moduleAuth.ID}) {
+		t.Errorf("the cycle %v, the assignees %v, the labels %v and the modules %v; want those given", w.issues.cycle, w.issues.assignees, w.issues.labels, w.issues.modules)
+	}
+}
+
 // A patch that changes nothing, given empty or with each field as it is:
 // its sets in another order, its start and target dates given as the work
 // item has them, none. The precheck, the lock and the decisions run as for

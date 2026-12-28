@@ -466,6 +466,24 @@ modules/issue/
 2. **约定放 `shared`**：发布方与订阅方都要认的事件（名字、载荷的形状，构造与解码各一个函数，两边用同一对）、从一个模块原样转手到另一个模块的值、各模块必须判得一样的纯规则。
 3. **端口各模块自己留一份**：自己要别人的什么，由用的一方在 `app` 里声明小接口与它的值，`bootstrap` 转换对上；两个模块的值长得一样，不是合并的理由。名字与类型都对得上的直接赋值，不为改名写转发。
 
+**加一个模块、加一个字段要改哪里**：同一件事要写在几处的，靠编译器或一条测试把几处钉在一起，漏了哪一处就报哪一处。下面照改的先后列，括号里是漏了的时候谁报；加了新的一处平行清单，就同时加上守着它的测试，并改这里。
+
+加一个模块：
+1. 接口描述 `api/modules/<模块>.yaml`，每条路径列进 `api/openapi.yaml`（`TestRootListsEveryModulePath`、`TestEveryOperationIsTaggedWithItsModule`），`make gen`。
+2. 迁移，与 `server/sqlc.yaml` 里它自己的一项（`TestSQLCSchemaScope`）。软删的表列进模块的 `Purger`（`TestPurgeCatalogCoversTablesAndIncomingKeys`）；挂在项目、工作区、工作项下面的表随它们删除（`TestDeletingAProjectLeavesNoUndeletedRowUnderIt` 等三条照数据库的外键找表）。**没有外键、只存一个 id 的表，没有测试会找到它**：这种表要自己写删除的用例。
+3. 目录 `domain`、`app`、`adapter` 与模块根（架构测试）；适配器的测试经 `apitest.Main` 跑（`TestEveryModuleRunsItsHTTPTestsThroughMain`）。
+4. 动作在模块的 `Actions()`，规则在 `access`（`TestEveryModuleDeclaresItsActionsOrHasNone`、`TestEveryActionHasARuleAndEveryRuleAnAction`），每个操作列进权限矩阵（`TestThePermissionMatrixCoversEveryOperation`）。
+5. 组合根：`modules`、`served` 与 `Provide` 的结果各加一项，都按位置写（编译器）；`Deps` 的字段给全（`TestDepsLiteralsGiveEveryField`）；模块交出来的订阅、任务、清理、事件类型都要有人用（`TestBootstrapTakesWhatEachModuleOffers`），路由与公开操作和契约一样（`TestAPIRoutesAreTheContractsOperations`、`TestPublicOperationsAreTheContractsPublicOperations`）。
+6. 它发布的事件，Webhook 与通知各自收下或写明不收（`TestEveryEventIsTakenOrLeftOutOnPurpose`）。
+
+给已有的东西加一个字段（以工作项的一个标量字段为例，它要改的地方最多）：
+1. 契约里它出现的每个形状：列表的一行、详情、收集箱的一行、Webhook 的一份、草稿的内容（`TestShapesAreTheShapesTheyRepeat`、`TestIssueShape`、`TestWebhookContractShapesAreTheReadShapesLessTheReadersFields`）；请求体里的字段要有处理函数读它（`TestHandlersReadEveryFieldOfABody`）。
+2. 迁移，与写它、读它的每条 SQL。读工作项的几条各列各的列：先加 `domain` 的字段，每处映射就都来要这一列。
+3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。
+4. 修改的一条路：`IssuePatch` 到 `Changes` 到写下的行与动态（`TestUpdateIssueWritesEveryFieldAPatchGives`、`TestChangesNone`）；收集箱里也能改的，加进 `IntakeIssueUpdate`（`TestAnIntakeEditIsThePatchOfItsFields`），访客缺省改不了它（`TestContentIsTheNameAndTheDescriptionAlone`）。
+5. 事件：新建时的一条（`TestIssueCreatedEventSaysEveryFieldOfTheRow`），改动时 Webhook 怎么写、通知发不发（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`、`TestEveryFieldOfAnUpdateNotifiesOrIsLeftOutOnPurpose`）。
+6. **没有测试会提醒的**，要自己想一遍：值的校验（`CheckNewIssue`、`CheckIssuePatch`）；要不要能筛选、分组、排序、进搜索（`listvocab.go`、列表的语句、保存的视图与各页的筛选键）；列表的显示设置里要不要有它的一栏；`docs/v0/plane-diff.md` 与前端。
+
 **明确不做的事（避免过度设计）**：
 - 不做 CQRS 和事件溯源，不引入依赖注入框架（接线是手写的构造函数调用）。
 - 仓储只是 sqlc 之上的薄封装。
