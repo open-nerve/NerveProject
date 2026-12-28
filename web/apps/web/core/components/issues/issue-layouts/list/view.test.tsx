@@ -115,7 +115,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
     limit: "50",
     cursor: "C:more",
   });
-  expect(more!.disabled).toBe(true);
+  expect(more!.ariaDisabled).toBe("true");
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
   expect(toasts).toEqual([]);

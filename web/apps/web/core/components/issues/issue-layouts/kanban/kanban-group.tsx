@@ -32,7 +32,10 @@ import { KanbanIssueBlockLoader } from "@/components/ui/loader/layouts/kanban-la
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
+// lib
+import { toFirstNew } from "@/lib/focus";
 // local imports
 import { GroupDragOverlay } from "../group-drag-overlay";
 import { KanbanQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
@@ -102,6 +105,11 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
   }, [loadMoreIssues, groupId, sub_group_id]);
 
   const isPaginating = getIssueLoader(groupId, sub_group_id) === "pagination";
+  const nextPage = useNextPage({
+    reading: isPaginating,
+    load: loadMoreIssuesInThisGroup,
+    onward: toFirstNew(() => columnRef.current?.querySelectorAll('[id^="issue_"]'), "[data-row-link]"),
+  });
 
   useIntersectionObserver(
     containerRef,
@@ -232,10 +240,9 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
           {shouldLoadMore && (
             <button
               type="button"
-              disabled={isPaginating}
+              {...nextPage}
               aria-busy={isPaginating}
-              className="w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline disabled:cursor-wait"
-              onClick={loadMoreIssuesInThisGroup}
+              className="w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline aria-disabled:cursor-wait"
             >
               {t("common.load_more")} &darr;
             </button>

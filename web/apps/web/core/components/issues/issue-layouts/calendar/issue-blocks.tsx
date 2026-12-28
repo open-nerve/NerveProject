@@ -6,7 +6,7 @@
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import type { Group } from "@/lib/issue-list/paged-groups";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 
@@ -14,6 +14,8 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate } from "@nerve/utils";
 // helpers
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { useNextPage } from "@/hooks/use-next-page";
+import { toFirstNew } from "@/lib/focus";
 import { getIssueBlockId } from "../utils";
 import { CalendarIssueBlockRoot } from "./issue-block-root";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
@@ -52,27 +54,36 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     issues: { getGroupIssueCount, getPaginationData, getIssueLoader },
   } = useIssuesStore();
 
+  const isPaginating = getIssueLoader(formattedDatePayload) === "pagination";
+  const rows = useRef<HTMLDivElement>(null);
+  const nextPage = useNextPage({
+    reading: isPaginating,
+    load: () => formattedDatePayload && loadMoreIssues(formattedDatePayload),
+    onward: toFirstNew(() => rows.current?.children, "[data-row-link]"),
+  });
+
   if (!formattedDatePayload) return null;
 
   const dayIssueCount = getGroupIssueCount(formattedDatePayload, undefined, false);
   const nextCursor = getPaginationData(formattedDatePayload, undefined)?.nextCursor;
-  const isPaginating = getIssueLoader(formattedDatePayload) === "pagination";
 
   const shouldLoadMore =
     nextCursor === undefined && dayIssueCount !== undefined ? issueIdList?.length < dayIssueCount : !!nextCursor;
 
   return (
     <>
-      {issueIdList?.map((issueId) => (
-        <div key={issueId} className="relative cursor-pointer p-1 px-2">
-          <CalendarIssueBlockRoot
-            issueId={issueId}
-            // the day chosen, below on a small screen, is a day of the month's too
-            blockId={isMobileView ? undefined : getIssueBlockId(issueId, formattedDatePayload)}
-            isDragDisabled={isDragDisabled || isMobileView}
-          />
-        </div>
-      ))}
+      <div ref={rows}>
+        {issueIdList?.map((issueId) => (
+          <div key={issueId} className="relative cursor-pointer p-1 px-2">
+            <CalendarIssueBlockRoot
+              issueId={issueId}
+              // the day chosen, below on a small screen, is a day of the month's too
+              blockId={isMobileView ? undefined : getIssueBlockId(issueId, formattedDatePayload)}
+              isDragDisabled={isDragDisabled || isMobileView}
+            />
+          </div>
+        ))}
+      </div>
 
       {isPaginating && (
         <div className="p-1 px-2">
@@ -86,12 +97,12 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
         </div>
       )}
 
-      {shouldLoadMore && !isPaginating && (
+      {shouldLoadMore && (
         <div className="flex items-center px-2.5 py-1">
           <button
             type="button"
-            className="w-min rounded-sm px-1.5 py-1 text-11 font-medium whitespace-nowrap text-accent-primary hover:bg-layer-1 hover:text-accent-secondary"
-            onClick={() => loadMoreIssues(formattedDatePayload)}
+            {...nextPage}
+            className="w-min rounded-sm px-1.5 py-1 text-11 font-medium whitespace-nowrap text-accent-primary hover:bg-layer-1 hover:text-accent-secondary aria-disabled:cursor-wait"
           >
             {t("common.load_more")}
           </button>

@@ -23,7 +23,10 @@ import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-lo
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
+// lib
+import { toFirstNew } from "@/lib/focus";
 // local imports
 import { GroupDragOverlay } from "../group-drag-overlay";
 import { ListQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
@@ -103,13 +106,17 @@ export const ListGroup = observer(function ListGroup(props: Props) {
       ? groupIssueIds.length < groupIssueCount
       : !!nextCursor;
 
+  const nextPage = useNextPage({
+    reading: isPaginating,
+    load: () => loadMoreIssues(group.id),
+    onward: toFirstNew(() => groupRef.current?.querySelectorAll('[id^="issue_"]'), "[data-row-link]"),
+  });
   const loadMore = (
     <button
       type="button"
-      disabled={isPaginating}
+      {...nextPage}
       aria-busy={isPaginating}
-      className="relative flex h-11 w-full items-center gap-3 border border-transparent border-t-subtle-1 bg-surface-1 p-3 pl-8 text-left text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline disabled:cursor-wait"
-      onClick={() => loadMoreIssues(group.id)}
+      className="relative flex h-11 w-full items-center gap-3 border border-transparent border-t-subtle-1 bg-surface-1 p-3 pl-8 text-left text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline aria-disabled:cursor-wait"
     >
       {t("common.load_more")} &darr;
     </button>

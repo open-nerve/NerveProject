@@ -3,7 +3,9 @@
 import { act } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
-import { click, draw, host } from "@/lib/fake-dom";
+import { heldChange } from "@/lib/auth/fake-tab";
+import { button, click, draw, host } from "@/lib/fake-dom";
+import { refusal } from "@/lib/fake-refusal";
 import { DescriptionVersionsRoot } from "./root";
 vi.mock("./dropdown", () => ({
   DescriptionVersionsDropdown: ({
@@ -66,7 +68,7 @@ beforeEach(() => {
   reads.length = 0;
   cache = new Map();
 });
-function render(scopeKey = "one") {
+function render(scopeKey = "one", loadMore?: () => Promise<unknown>) {
   return draw(
     <SWRConfig value={{ provider: () => cache }}>
       <DescriptionVersionsRoot
@@ -81,6 +83,7 @@ function render(scopeKey = "one") {
           isRestoreDisabled: false,
         }}
         retryList={async () => {}}
+        loadMore={loadMore}
         readDescription={readDescription}
         handleRestore={async () => {}}
       />
@@ -97,6 +100,24 @@ it("historyRefusalStaysOpenAndLateReadCannotReplaceSelection: a late old descrip
   expect(host.querySelector("[data-html]")?.textContent).toBe("new selection");
   await act(async () => reads[0]!.resolve("late old HTML"));
   expect(host.querySelector("[data-html]")?.textContent).toBe("new selection");
+});
+it("goes to the versions' menu from the button of their next page once it is in, and stays on it where it is not", async () => {
+  const pages = [heldChange<void>(), heldChange<void>()];
+  let asked = 0;
+  await render("one", () => pages[asked++]!.sent);
+  const more = button("common.load_more");
+  await act(async () => more.focus());
+  await click(more);
+  await click(more);
+  expect([asked, more.disabled, more.ariaDisabled]).toEqual([1, false, "true"]);
+  await act(async () => pages[0]!.refuse(refusal(503, "server_busy")));
+  expect([host.querySelector('[role="alert"]')?.textContent, document.activeElement]).toEqual([
+    "errors.server_busy common.retry",
+    more,
+  ]);
+  await click(more);
+  await act(async () => pages[1]!.answer());
+  expect(document.activeElement).toBe(host.querySelector('[data-version="a"]'));
 });
 it("close clears selection immediately and an old close timer cannot clear a reopened version", async () => {
   await render();

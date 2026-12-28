@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { cn } from "@nerve/utils";
@@ -7,6 +7,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { followInSession } from "@/lib/in-session";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useSending } from "@/hooks/use-sending";
 import { DescriptionVersionsDropdown } from "./dropdown";
 import { DescriptionVersionsModal } from "./modal";
@@ -80,6 +81,14 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
       setReadError(undefined);
       return followInSession(read, { failed: setReadError });
     });
+  const region = useRef<HTMLDivElement>(null);
+  const nextPage = useNextPage({
+    reading: pending,
+    load: () => void (loadMore && readList(loadMore)),
+    // the versions are in the menu, closed: to its button, the first here, but where they could not be read
+    onward: () => () =>
+      region.current?.querySelector('[role="alert"]') ? null : region.current?.querySelector("button"),
+  });
   return (
     <>
       {activeId && (
@@ -104,7 +113,7 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
           retry={() => mutate()}
         />
       )}
-      <div className={cn(className)}>
+      <div ref={region} className={cn(className)}>
         <DescriptionVersionsDropdown
           workspaceID={workspaceID}
           disabled={!versions?.length}
@@ -121,7 +130,7 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
           </div>
         )}
         {loadMore && (
-          <button type="button" disabled={pending} onClick={() => void readList(loadMore)}>
+          <button type="button" {...nextPage} className="aria-disabled:cursor-default aria-disabled:text-disabled">
             {t("common.load_more")}
           </button>
         )}

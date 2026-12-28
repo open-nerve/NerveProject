@@ -16,6 +16,7 @@ import { IntakeSidebarLoader } from "@/components/ui/loader/layouts/project-inta
 import { useIntake } from "@/hooks/store/use-intake";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 // lib
+import { toFirstNew } from "@/lib/focus";
 import { followInSession } from "@/lib/in-session";
 import { customized } from "@/lib/intake/filters";
 // local imports
@@ -90,6 +91,7 @@ export const IntakeList = observer(function IntakeList(props: Props) {
     });
   }, [page, fetchMore, projectId, filters]);
   useIntersectionObserver(container, end, readMore, "20%");
+  const toNewRow = toFirstNew(() => container.current?.querySelectorAll("li"), "a");
 
   const empty = EMPTY[customized(filters) ? "filtered" : filters.tab];
   return (
@@ -126,7 +128,7 @@ export const IntakeList = observer(function IntakeList(props: Props) {
             <div ref={setEnd} className={cursor ? "px-2 py-4" : undefined}>
               {cursor &&
                 (failure?.page === held ? (
-                  <FirstRead reads={[{ error: failure.error, mutate: readMore }]} />
+                  <FirstRead reads={[{ error: failure.error, mutate: readMore }]} onward={toNewRow} />
                 ) : (
                   <Loader className="mx-auto w-full space-y-4">
                     <Loader.Item height="64px" width="w-100" />

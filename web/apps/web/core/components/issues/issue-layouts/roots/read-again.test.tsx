@@ -253,10 +253,10 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect([saysReading(), withheld()]).toEqual([true, []]);
     expect(placeholders()).toBe(before.placeholders);
     const more = startingWith("common.load_more")!;
-    expect(more.disabled).toBe(false);
+    expect(more.ariaDisabled).toBe("false");
     // asked for now, the next page is read once that read is in
     await act(async () => more.click());
-    expect(startingWith("common.load_more")?.disabled ?? "in the place of the button, a row being read").toBeTruthy();
+    expect(startingWith("common.load_more")?.ariaDisabled).toBe("true");
     hold = false;
     await act(async () => {
       lists.answer(again);
@@ -268,7 +268,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
 });
 
 it.each(Object.keys(LAYOUTS))(
-  "the project's page as a %s says nothing by its line as its list is first read, or read on: the layout shows that",
+  "the project's page as a %s says nothing by its line as its list is first read, or read on: the layout shows that, and gives what came the focus",
   async (layout) => {
     hold = true;
     await render(layout, "sort_order");
@@ -278,13 +278,19 @@ it.each(Object.keys(LAYOUTS))(
       lists.answer(first);
       await until(() => rows().length > 0, "the first page");
     });
-    await act(async () => startingWith("common.load_more")!.click());
+    const more = startingWith("common.load_more")!;
+    await act(async () => {
+      more.focus();
+      more.click();
+    });
     const next = await request(2);
     expect([rows().length, saysReading(), withheld()]).toEqual([3, false, []]);
+    expect([document.activeElement, more.disabled], "its button, in use still").toEqual([more, false]);
     await act(async () => {
       lists.answer(next);
       await until(() => rows().length === 5, "the next page");
     });
+    expect(document.activeElement, "the first that came").toBe(rows()[3]!.querySelector("[data-row-link]"));
   }
 );
 

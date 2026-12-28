@@ -154,6 +154,8 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: /^Last edited by/ });
+  // the versions are in the menu, whose button has the focus then
+  await expect(trigger).toBeFocused();
   await trigger.press("Enter");
   await expect(page.getByRole("menuitem")).toHaveCount(3);
   await page.getByRole("menuitem").last().press("Enter");

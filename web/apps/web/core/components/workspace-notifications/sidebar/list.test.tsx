@@ -7,7 +7,7 @@ import { toasts } from "@/lib/fake-toast";
 import { pageOf } from "@/store/notification/fake-notifications";
 import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { signedIn } from "@/lib/auth/fake-tab";
-import { button, find, host, settle } from "@/lib/fake-dom";
+import { button, find, host, press, settle } from "@/lib/fake-dom";
 
 // The notifications page's list (P4 spec 2.4, 2.6, R7, R21): the first page of the route's workspace's notifications
 // its filters select, by the session's SWR keyed by them (useNotificationList), so that a change of filters reads the
@@ -125,14 +125,17 @@ describe("NotificationList", () => {
     await answer(await listRead(nerve(), 0), pageOf([one], "c-1"));
     expect(loadMore()?.tagName).toBe("BUTTON");
     expect(loadMore()?.getAttribute("type")).toBe("button");
-    await act(async () => loadMore()?.click());
+    await press(loadMore());
     const next = await listRead(nerve(), 1);
     expect(next.query).toMatchObject({ tab: "all", cursor: "c-1", limit: "100" });
     expect(loadMore()?.textContent).toBe("common.loading");
-    expect(loadMore()?.hasAttribute("disabled")).toBe(true);
+    expect([loadMore()?.ariaDisabled, document.activeElement]).toEqual(["true", loadMore()]);
     await answer(next, pageOf([two]));
     expect(cards(host)).toEqual(["WEB-1 One", "WEB-2 Two"]);
     expect(loadMore()).toBeUndefined();
+    expect(document.activeElement, "the first card that came").toBe(
+      host.querySelectorAll("li")[1]?.querySelector("button")
+    );
   });
 
   it("says why nerve could not read the next page, and offers load more again", async () => {
@@ -143,7 +146,7 @@ describe("NotificationList", () => {
     await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(loadMore()?.textContent).toBe("common.load_more");
-    expect(loadMore()?.hasAttribute("disabled")).toBe(false);
+    expect(loadMore()?.ariaDisabled).toBe("false");
     expect(cards(host)).toEqual(["WEB-1 One"]);
   });
 

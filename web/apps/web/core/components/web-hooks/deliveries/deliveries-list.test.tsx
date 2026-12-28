@@ -173,6 +173,7 @@ it("lists the first page, the newest first, and the older records after it; once
   await answer(logReads, json(200, { data: [deliveryOf(0)], next_cursor: null }), 1);
   expect(rows().map((row) => row[2])).toEqual([`${D}.attempt 2`, `${D}.attempt 1`, `${D}.attempt 0`]);
   expect(find("button", `${D}.older`)).toBeUndefined();
+  expect(document.activeElement, "the first that came").toBe(toggles()[2]);
 });
 
 it.each([
@@ -192,7 +193,7 @@ it("never reads a page twice: pressed again while a page is out, it asks once th
     older.click();
   });
   await settle();
-  expect([logReads().map((call) => call.query), older.disabled]).toEqual([[{}, { cursor: "c-1" }], true]);
+  expect([logReads().map((call) => call.query), older.ariaDisabled]).toEqual([[{}, { cursor: "c-1" }], "true"]);
   await answer(logReads, json(200, { data: [deliveryOf(2)], next_cursor: "c-2" }), 1);
   await answer(logReads, json(200, { data: [deliveryOf(1)], next_cursor: null }), 2);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }, { cursor: "c-2" }]);

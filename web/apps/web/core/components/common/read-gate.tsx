@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 // lib
+import type { Onward } from "@/lib/focus";
 import { failureOf, type PageRead } from "@/lib/page-read";
 // local imports
 import { ReadFailure } from "./read-failure";
@@ -14,19 +15,22 @@ type FirstReadProps = {
   loader?: ReactNode;
   /** Whether a retry is offered; not in a menu, whose keyboard reaches its entries alone. */
   retry?: boolean;
+  /** Where the focus goes from the retry of a list's next page (RetryRead). */
+  onward?: Onward;
 };
 
 /**
  * What a page shows where it holds nothing yet: a loader while its reads are out, and once one failed why, never a
  * loader that does not end; with a retry, but where nerve refused it, which another try does not change.
  */
-export function FirstRead({ reads, loader = null, retry = true }: FirstReadProps) {
+export function FirstRead({ reads, loader = null, retry = true, onward }: FirstReadProps) {
   const failure = failureOf(reads);
   if (!failure) return loader;
-  return <ReadFailure error={failure.error} onRetry={retry && !failure.denied ? failure.retry : undefined} />;
+  const onRetry = retry && !failure.denied ? failure.retry : undefined;
+  return <ReadFailure error={failure.error} onRetry={onRetry} onward={onward} />;
 }
 
-type Props<T> = FirstReadProps & {
+type Props<T> = Omit<FirstReadProps, "onward"> & {
   /** What it shows, as the stores hold it; undefined, or null, until a read has given it. */
   held: T | null | undefined;
   /** Whether it is made of all its reads: without what one of them has never given, it is not shown. */

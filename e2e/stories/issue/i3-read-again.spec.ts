@@ -27,7 +27,7 @@ import {
   type MemberProject,
   type Recorded,
 } from "../../fixtures/read-again";
-import { holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
+import { busyOnce, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 /** Has the member's page list the project by state in layout, in the order its work items were made. */
@@ -47,12 +47,17 @@ async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanb
   });
 }
 
-/** Has group, of the list or the board, show the work items of its next page too, which its button asks for. */
+/**
+ * Has group, of the list or the board, show the work items of its next page too, which its button asks for: the focus
+ * goes from it to the first that came.
+ */
 async function readOn(page: Page, group: Locator, ids: readonly string[]) {
+  const held = await group.locator('[id^="issue_"]').count();
   // By the keyboard, as the group's quick add may lie over the button.
   await group.getByRole("button", { name: "Load more" }).focus();
   await page.keyboard.press("Enter");
   await expectListOrder(group, ids);
+  await expect(issueLink(group, ids[held]!)).toBeFocused();
 }
 
 /** In the peek, opened from the work item's link and then closed, the member adds an emoji to the owner's. */
@@ -68,22 +73,6 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue) {
   });
   await closePeekButton(peek).press("Enter");
   await expect(link).toBeFocused();
-}
-
-/** Has nerve answer the page's next read of the project's work items that it is busy; gives how a failed read is said. */
-async function busyOnce(page: Page, seed: MemberProject) {
-  const list = `/api/v0/projects/${seed.project.id}/issues`;
-  await page.route(
-    (url) => url.pathname === list,
-    (route) =>
-      route.fulfill({
-        status: 503,
-        contentType: "application/problem+json",
-        body: JSON.stringify({ type: "about:blank", title: "Service Unavailable", status: 503, code: "server_busy" }),
-      }),
-    { times: 1 }
-  );
-  return `503 GET ${list}`;
 }
 
 // A list read on to its second page, which fails at first, and scrolled to its middle, a row's sub-work items open,
@@ -110,7 +99,7 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   const { watch, queries } = await openIssueList(page, seed);
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, ids.slice(0, 50));
-  const failed = await busyOnce(page, seed);
+  const failed = await busyOnce(page, `/api/v0/projects/${project.id}/issues`);
   await todo.getByRole("button", { name: "Load more" }).press("Enter");
   const line = page.getByRole("alert");
   await expect(line).toContainText("may be incomplete or out of date");

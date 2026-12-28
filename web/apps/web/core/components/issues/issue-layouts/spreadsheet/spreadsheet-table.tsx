@@ -16,7 +16,10 @@ import { SpreadsheetIssueRowLoader } from "@/components/ui/loader/layouts/spread
 // hooks
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useTableKeyboardNavigation } from "@/hooks/use-table-keyboard-navigation";
+// lib
+import { toFirstNew } from "@/lib/focus";
 // local imports
 import { SpreadsheetIssueRow } from "./issue-row";
 import { SpreadsheetHeader } from "./spreadsheet-header";
@@ -89,6 +92,12 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
   }, [handleScroll, containerRef]);
 
   const isPaginating = getIssueLoader("") === "pagination";
+  const body = useRef<HTMLTableSectionElement>(null);
+  const nextPage = useNextPage({
+    reading: isPaginating,
+    load: loadMoreIssues,
+    onward: toFirstNew(() => body.current?.rows, "[data-row-link]"),
+  });
 
   useIntersectionObserver(
     containerRef,
@@ -112,7 +121,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
         handleDisplayFilterUpdate={handleDisplayFilterUpdate}
         spreadsheetColumnsList={spreadsheetColumnsList}
       />
-      <tbody>
+      <tbody ref={body}>
         {issueIds.map((id) => (
           <SpreadsheetIssueRow
             key={id}
@@ -131,10 +140,9 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
             <td colSpan={columnCount + 1}>
               <button
                 type="button"
-                disabled={isPaginating}
+                {...nextPage}
                 aria-busy={isPaginating}
-                className="w-full px-3 py-2 text-left text-13 text-accent-primary disabled:cursor-wait"
-                onClick={loadMoreIssues}
+                className="w-full px-3 py-2 text-left text-13 text-accent-primary aria-disabled:cursor-wait"
               >
                 {t("common.load_more")}
               </button>

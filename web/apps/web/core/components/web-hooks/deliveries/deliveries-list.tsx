@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 // nerve imports
@@ -16,9 +16,11 @@ import { SettingsHeading } from "@/components/settings/heading";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useUser } from "@/hooks/store/user";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
+import { toFirstNew } from "@/lib/focus";
 import { followInSession } from "@/lib/in-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
@@ -55,18 +57,24 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
   );
   // the reads of older pages out: a press while one is out queues behind it (fetchMoreDeliveries)
   const [olderOut, setOlderOut] = useState(0);
+  const older = async () => {
+    setOlderOut((n) => n + 1);
+    await followInSession(() => fetchMoreDeliveries(webhookId), { failed: refusalToast });
+    setOlderOut((n) => n - 1);
+  };
+
+  const rows = useRef<HTMLUListElement>(null);
+  const nextPage = useNextPage({
+    reading: olderOut > 0,
+    load: () => void older(),
+    onward: toFirstNew(() => rows.current?.children, "button"),
+  });
 
   if (!workspace || route.status !== "found")
     return <RouteWebhookFallback route={route} workspaceSlug={workspace?.slug} />;
 
   const { webhook } = route;
   const page = deliveriesOf(webhook.id);
-  const older = async () => {
-    setOlderOut((n) => n + 1);
-    await followInSession(() => fetchMoreDeliveries(webhook.id), { failed: refusalToast });
-    setOlderOut((n) => n - 1);
-  };
-
   return (
     <div className="w-full space-y-4">
       <Link to={`/${workspace.slug}/settings/webhooks/${webhook.id}`} className="text-13 text-accent-primary">
@@ -101,14 +109,18 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
               <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.deliveries.empty")}</p>
             )}
             {held.data.length > 0 && (
-              <ul>
+              <ul ref={rows}>
                 {held.data.map((delivery) => (
                   <DeliveryRow key={delivery.id} delivery={delivery} />
                 ))}
               </ul>
             )}
             {held.next_cursor !== null && (
-              <Button variant="secondary" disabled={olderOut > 0} onClick={() => void older()}>
+              <Button
+                variant="secondary"
+                {...nextPage}
+                className="aria-disabled:cursor-default aria-disabled:text-disabled"
+              >
                 {t("workspace_settings.settings.webhooks.deliveries.older")}
               </Button>
             )}

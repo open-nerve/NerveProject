@@ -309,8 +309,8 @@ describe("IntakeSidebar's list", () => {
     expect(failure()?.textContent).toContain("common.reading_again");
     await answer(again, pageOf([two], null, 2));
     expect(failure()).toBeNull();
-    // the keyboard goes on from the list's end, not from the page's start
-    expect(document.activeElement?.previousElementSibling).toBe(rows()[0]!.closest("ul"));
+    // a screen reader says the first that came, and the keyboard goes on from it
+    expect(document.activeElement).toBe(rows()[1]);
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
   });
 

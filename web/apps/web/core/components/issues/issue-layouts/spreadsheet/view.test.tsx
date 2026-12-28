@@ -98,7 +98,7 @@ it("real table continuation retains order and cursor, deduplicates, detaches on 
   });
   await until(() => lists().length === 2, "continuation");
   expect(document.activeElement).toBe(more);
-  expect(more!.disabled).toBe(true);
+  expect(more!.ariaDisabled).toBe("true");
   expect(lists()[1]!.query).toEqual({
     order_by: "sub_issues_count",
     sub_issue: "true",

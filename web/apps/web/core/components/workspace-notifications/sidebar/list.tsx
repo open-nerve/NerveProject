@@ -13,8 +13,10 @@ import { cn } from "@nerve/utils";
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useNotifications } from "@/hooks/store/use-notifications";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
+import { toFirstNew } from "@/lib/focus";
 import { followInSession } from "@/lib/in-session";
 // local imports
 import { NotificationItem } from "../card/item";
@@ -46,12 +48,19 @@ export const NotificationList = observer(function NotificationList() {
   const [loadingMore, setLoadingMore] = useState(false);
   const { region, focusIn, focusOut } = useCardFocus(page?.data.map((notification) => notification.id) ?? []);
 
-  if (!workspace) return null;
   const loadMore = async () => {
+    if (!workspace) return;
     setLoadingMore(true);
     await followInSession(() => fetchMore(workspace, filters), { failed: refusalToast });
     setLoadingMore(false);
   };
+  const nextPage = useNextPage({
+    reading: loadingMore,
+    load: () => void loadMore(),
+    onward: toFirstNew(() => region.current?.querySelectorAll("li"), "button"),
+  });
+
+  if (!workspace) return null;
 
   return (
     <ReadGate reads={[read]} held={page} loader={<NotificationsLoader />}>
@@ -81,7 +90,12 @@ export const NotificationList = observer(function NotificationList() {
             </ul>
             {held.next_cursor !== null && (
               <div className="flex justify-center py-4">
-                <Button variant="ghost" size="sm" disabled={loadingMore} onClick={() => void loadMore()}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  {...nextPage}
+                  className="aria-disabled:cursor-default aria-disabled:text-disabled"
+                >
                   {loadingMore ? t("common.loading") : t("common.load_more")}
                 </Button>
               </div>

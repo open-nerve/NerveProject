@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -13,8 +13,10 @@ import { LogoSpinner } from "@/components/common/logo-spinner";
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useApiCalls, useApiTokens } from "@/hooks/store/user";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
+import { toFirstNew } from "@/lib/focus";
 import { followInSession } from "@/lib/in-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { ALL_CALLS } from "@/lib/all-calls";
@@ -60,6 +62,13 @@ export const ApiCallList = observer(function ApiCallList() {
     setOlderOut((n) => n - 1);
   };
 
+  const rows = useRef<HTMLTableSectionElement>(null);
+  const nextPage = useNextPage({
+    reading: olderOut > 0,
+    load: () => void older(),
+    onward: toFirstNew(() => rows.current?.rows),
+  });
+
   return (
     <div className="w-full space-y-4">
       <ApiCallTokenFilter value={filter} tokens={tokens} onChange={setFilter} />
@@ -93,7 +102,7 @@ export const ApiCallList = observer(function ApiCallList() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={rows}>
                     {page.data.map((call) => (
                       <ApiCallRow key={call.id} call={call} tokens={tokens} />
                     ))}
@@ -102,7 +111,11 @@ export const ApiCallList = observer(function ApiCallList() {
               </div>
             )}
             {page.next_cursor !== null && (
-              <Button variant="secondary" disabled={olderOut > 0} onClick={() => void older()}>
+              <Button
+                variant="secondary"
+                {...nextPage}
+                className="aria-disabled:cursor-default aria-disabled:text-disabled"
+              >
                 {t("account_settings.api_calls.older")}
               </Button>
             )}
