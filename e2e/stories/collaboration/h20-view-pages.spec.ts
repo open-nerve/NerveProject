@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { anotherTabSignsIn } from "../../fixtures/auth";
@@ -6,7 +6,8 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { deferred } from "../../fixtures/deferred";
 import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { closedByEscape, focusInDialog, hiddenWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
-import { expectLanded, focusedName, tabTo } from "../../fixtures/intake-focus";
+import { noteFocus } from "../../fixtures/intake-create";
+import { expectLanded, tabTo } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { tabKey, tabStops } from "../../fixtures/keys";
@@ -68,11 +69,6 @@ async function switchByKeyboard(
   await expect(search).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id")) ?? "");
   await readsSettled(recorded);
   await page.keyboard.press("Enter");
-}
-
-/** Records where page's focus is (focusedName) as the test's, under step: each engine's, read in its report. */
-async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
-  testInfo.annotations.push({ type: "focus", description: `${step}: ${await focusedName(page)}` });
 }
 
 test("H20 (page): Web's views read late change nothing on Ops' views", async ({ api, signedInPage }, testInfo) => {

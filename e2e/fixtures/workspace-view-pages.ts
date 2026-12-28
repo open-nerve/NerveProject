@@ -12,7 +12,6 @@ import {
   createProject,
   type Api,
 } from "./api";
-import { focusedName } from "./intake-focus";
 import { demoteToGuest } from "./intake-pages";
 import { createIssue, issueSubscribed } from "./issues";
 import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
@@ -203,11 +202,6 @@ export const TABLE_PROPERTIES = [
   "Created on",
   "Updated on",
 ];
-
-/** Notes where page's focus is (focusedName, its first 60 characters) under step: each engine's, read in its report. */
-async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
-  testInfo.annotations.push({ type: "focus", description: `${step}: ${(await focusedName(page)).slice(0, 60)}` });
-}
 
 /** The button of the header's switcher, named by the view the page shows. */
 export function switcher(page: Page, name: string): Locator {
