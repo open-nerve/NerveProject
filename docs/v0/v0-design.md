@@ -740,7 +740,8 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
 - **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
 - **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。这一条只写在 `@nerve/propel` 的 `PlainButton`（`button/plain-button.tsx`）：`Button` 与 `IconButton` 由它画出，自己有样子的按钮直接用它。等完了、没有别的可按而停用的（保存过、还没有再改的表单），它把焦点还给按它之前有焦点的那一栏；那一栏不在了，给表单里第一个接得住的，再不然给所在的弹窗；页面自己给了焦点的照页面的，触屏上不还（会弹出键盘）。`CustomMenu`、`CustomSelect` 等的时候传 `busy`，键盘也打不开。测试里谁在有焦点的时候被原生停用，那条测试就红（8.1 节的环境）。
-- **消息不压住弹窗的按钮**：消息平常从右下角出来；有弹窗开着时从上边正中出来，因为弹窗的按钮都在角上，保存失败时要再按的正是底部那一个。弹窗由 `ModalCore` 在页面的根上记 `data-dialog-open`，`toast` 按它选边，各处不用管。
+- **消息不压住弹窗的按钮**：消息平常从右下角出来；有弹窗开着时从上边正中出来，因为弹窗的按钮都在角上，保存失败时要再按的正是底部那一个。弹窗开着时看见过的，弹窗关了也留在原处，直到走完；随弹窗关上才来的在右下角。整摞换边只在弹窗打开的那一刻，别的时候换会落到指针底下，或盖住刚打开的菜单。弹窗由 `ModalCore` 在页面的根上记 `data-dialog-open`，选边在 `toast` 的 `useEdge` 一处，各处不用管。
+- **指针从消息上面划过，消息才停下来等人看**；消息自己来到不动的指针底下，不算，照样按时走。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。

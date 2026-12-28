@@ -62,9 +62,7 @@ export function Toast(props: ToastProps) {
   return (
     <BaseToast.Provider toastManager={toastManager}>
       <BaseToast.Portal>
-        <BaseToast.Viewport data-theme={props.theme} aria-label={props.label}>
-          <ToastList closeLabel={props.closeLabel} />
-        </BaseToast.Viewport>
+        <ToastRegion {...props} />
       </BaseToast.Portal>
     </BaseToast.Provider>
   );
@@ -109,9 +107,55 @@ const TOAST_DATA = {
   },
 };
 
-function ToastList({ closeLabel }: Pick<ToastProps, "closeLabel">) {
+/**
+ * Keeps the edge of the page that the toasts come from: its foot, or, over an open dialog (data-dialog-open), its top. A
+ * dialog's buttons are in its corners, the foot's to be pressed again as a save fails. Toasts that have been seen over it
+ * stay as it closes, and what comes until they are gone joins them: thrown across the page they would come under the
+ * pointer, or over the menu just opened. What comes with the closing is at the foot.
+ */
+function useEdge(count: number) {
+  const region = React.useRef<HTMLDivElement>(null);
+  const seen = React.useRef(false);
+  React.useLayoutEffect(() => {
+    const page = document.documentElement;
+    let frame = 0;
+    // as the page is about to be drawn: a toast and the closing of its dialog may come one after the other before that
+    const settle = () => {
+      const stays = seen.current && count > 0 && region.current?.hasAttribute("data-from-top");
+      region.current?.toggleAttribute("data-from-top", stays || page.hasAttribute("data-dialog-open"));
+      seen.current = count > 0;
+    };
+    const settleNext = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(settle);
+    };
+    settleNext();
+    const dialogs = new MutationObserver(settleNext);
+    dialogs.observe(page, { attributeFilter: ["data-dialog-open"] });
+    return () => {
+      cancelAnimationFrame(frame);
+      dialogs.disconnect();
+    };
+  }, [count]);
+  return region;
+}
+
+function ToastRegion({ theme, label, closeLabel }: ToastProps) {
   const { toasts } = BaseToast.useToastManager();
-  return toasts.map((toast) => <ToastRender key={toast.id} id={toast.id} toast={toast} closeLabel={closeLabel} />);
+  return (
+    <BaseToast.Viewport
+      ref={useEdge(toasts.length)}
+      data-theme={theme}
+      aria-label={label}
+      // A pointer holds the toasts by moving over them. The browser says that it enters one that comes under it, too: they
+      // would stay for as long as it rests.
+      onMouseEnter={(event) => event.preventBaseUIHandler()}
+    >
+      {toasts.map((toast) => (
+        <ToastRender key={toast.id} id={toast.id} toast={toast} closeLabel={closeLabel} />
+      ))}
+    </BaseToast.Viewport>
+  );
 }
 
 function ToastRender({
@@ -136,9 +180,8 @@ function ToastRender({
         "group flex w-[350px] items-center rounded-lg border shadow-raised-200",
         // A toast belongs to the viewport. Its entry/exit transform must not extend the document's scroll area.
         "fixed right-3 bottom-3 z-[calc(1000-var(--toast-index))] [--inwards:-1]",
-        // Over an open dialog, whose buttons are in its corners, the foot's to be pressed again as a save fails, it comes
-        // from the middle of the top; the ones before it lie behind it further in, from either edge.
-        "in-data-dialog-open:top-3 in-data-dialog-open:right-[calc(50%-175px)] in-data-dialog-open:bottom-auto in-data-dialog-open:[--inwards:1]",
+        // From the top (useEdge) it comes in the middle; the ones before it lie behind it further in, from either edge.
+        "in-data-from-top:top-3 in-data-from-top:right-[calc(50%-175px)] in-data-from-top:bottom-auto in-data-from-top:[--inwards:1]",
         "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] select-none",
 
         // Default transform with stacking and scaling
@@ -146,7 +189,7 @@ function ToastRender({
 
         // Pseudo-element for gap spacing
         "after:absolute after:bottom-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
-        "in-data-dialog-open:after:top-full in-data-dialog-open:after:bottom-auto",
+        "in-data-from-top:after:top-full in-data-from-top:after:bottom-auto",
 
         // State-based opacity
         "data-[ending-style]:opacity-0 data-[limited]:opacity-0",

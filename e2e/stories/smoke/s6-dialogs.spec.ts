@@ -2,6 +2,7 @@ import type { Route } from "@playwright/test";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { createPAT, emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, transitionsEnded, watchPage } from "../../fixtures/browser";
+import { dismissToasts } from "../../fixtures/toasts";
 import { turnCycles } from "../../fixtures/cycle-pages";
 import {
   closedByComposingEscape,
@@ -210,7 +211,8 @@ test("S6 (page): the toast that says a dialog's save failed covers none of its b
       const at = (await button.boundingBox())!;
       await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
       await expect.poll(() => refused, { timeout: 2000 }).toBe(2);
-      // the dialog gone, the next one comes where the page's toasts do
+      // those gone and the dialog too, the next one comes where the page's toasts do
+      await dismissToasts(page);
       await page.unroute(`**${pages.replace(`/${slug}`, "/api/v0")}/**`);
       await page.setViewportSize({ width: 1280, height: 720 });
       await button.click();
@@ -222,4 +224,67 @@ test("S6 (page): the toast that says a dialog's save failed covers none of its b
       expect([1280 - box.x - box.width, 720 - box.y - box.height].map(Math.round)).toEqual([12, 12]);
     });
   }
+});
+
+test("S6 (page): the toasts seen over a dialog stay where they are as it closes, and one that comes under a pointer at rest goes by itself", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const user = await namedPerson(api, testInfo, "reader");
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, user.token, { name: "Acme", slug });
+  const project = await createProject(api, user.token, slug, { name: "Web", identifier: "WEB" });
+  await turnCycles(api, user.token, project, true);
+  const page = await signedInPage(user.tokens);
+  await page.goto(`/${slug}/projects/${project.id}/cycles`);
+  const dialog = modalDialog(page);
+  const toasts = page.getByRole("region", { name: "Notifications", exact: true }).getByRole("dialog");
+  const opener = page.getByRole("button", { name: "Add cycle", exact: true }).first();
+  /** Asks for a cycle by the keyboard alone. */
+  const ask = async (name: string) => {
+    await opener.press("Enter");
+    await dialog.getByPlaceholder("Title", { exact: true }).fill(name);
+    await page.keyboard.press("Enter");
+  };
+
+  await test.step("A refusal said over the dialog is where it was once the dialog is closed, for as long as it is there", async () => {
+    const cycles = `**/api/v0/projects/${project.id}/cycles`;
+    await page.route(cycles, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill(problem(503, "Service Unavailable", "server_busy"))
+        : route.fallback()
+    );
+    await ask("Refused");
+    await expect(toasts).toHaveCount(1);
+    await transitionsEnded(toasts);
+    const seen = await toasts.boundingBox();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(await toasts.boundingBox()).toEqual(seen);
+    await expect(toasts).toHaveCount(0, { timeout: 8_000 });
+    await page.unroute(cycles);
+  });
+
+  await test.step("The next one comes at the foot, and under the pointer as the window shrinks, which does not hold it", async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.mouse.move(1100, 670);
+    await ask("Made");
+    await expect(dialog).toHaveCount(0);
+    await expect(toasts).toHaveCount(1);
+    await transitionsEnded(toasts);
+    // a focus that comes back starts the toasts' time again, held or not
+    await expect(opener).toBeFocused();
+    const events = await page
+      .getByRole("region", { name: "Notifications", exact: true })
+      .evaluateHandle((region: Element) => {
+        const heard: string[] = [];
+        for (const name of ["mouseover", "mousemove"]) region.addEventListener(name, () => heard.push(name));
+        return heard;
+      });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // the browser says that the pointer enters it, though it has not moved
+    await expect.poll(() => events.jsonValue()).toContain("mouseover");
+    expect(await events.jsonValue()).not.toContain("mousemove");
+    await expect(toasts).toHaveCount(0, { timeout: 8_000 });
+  });
 });

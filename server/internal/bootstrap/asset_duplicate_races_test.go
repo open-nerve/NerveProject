@@ -51,8 +51,8 @@ func TestAssetDuplicateRechecksSourceAndTarget(t *testing.T) {
 			}
 			w.contract.CheckResponse(t, req, got.res)
 			after, err := assetpg.New(w.pool).FindAsset(t.Context(), targetID)
-			if err != nil || after.Uploaded || after.Metadata.Final != nil || len(after.Metadata.Candidates) != 1 || after.Metadata.Candidates[0].Key != attempt.key || (after.DeletedAt != nil) != (deletedSide == "target") {
-				t.Fatalf("failed copy lost recovery/tombstone: %+v %v", after, err)
+			if err != nil || after.Uploaded || after.Metadata.Final != nil || len(after.Metadata.Candidates) != 1 || after.Metadata.Candidates[0].Key != attempt.key || after.DeletedAt == nil {
+				t.Fatalf("failed copy lost its recovery record, or is not deleted: %+v %v", after, err)
 			}
 			if _, err := store.Inspect(t.Context(), attempt.key); err != nil {
 				t.Fatal(err)

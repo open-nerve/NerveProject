@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
-import { menuEntries } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
@@ -251,6 +252,18 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
     ]);
     await expectQuietConsole(page, watch, { errors });
   });
+});
+
+// The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page.
+test("H12 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await viewWorld(api, testInfo);
+  const view = await w.view(w.alice, { name: LONG_NAME });
+  const page = await signedInPage(w.alice.tokens);
+  await expectInSight(page, viewPath(w.slug, w.web.id, view.id), itemMenu(page, LONG_NAME));
+  expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
 });
 
 // Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says

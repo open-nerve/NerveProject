@@ -298,6 +298,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 		JobTx:       c.tx.patient,
 		Events:      c.events,
 		CallerCheck: c.identity.CredentialCheck,
+		Logger:      c.logger,
 		Files: asset.Files{
 			TransferConfig:   c.cfg.Files.TransferConfig,
 			UploadTTL:        c.cfg.Files.UploadTTL,

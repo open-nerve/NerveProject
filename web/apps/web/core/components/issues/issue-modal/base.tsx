@@ -74,12 +74,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const refuse = useRefusalToast();
   const root = useContext(StoreContext);
   // Only a copy can carry another host's images; it then goes through one real target draft.
-  const newCopy = (isOfGone = false) => (workspaceSlug ? new ContentCopy(root, workspaceSlug, isOfGone) : undefined);
+  const newCopy = () => (workspaceSlug ? new ContentCopy(root, workspaceSlug) : undefined);
   const [copy, setCopy] = useState(() => (use.copiesContent ? newCopy() : undefined));
   /** What is in the form is from now on a new draft's, to be saved or given up as one. */
   const turnToNew = () => {
     setIsGone(true);
-    setCopy(newCopy(true));
+    setCopy(newCopy);
   };
   const { allowedProjectIds } = useIssueModal();
   const { getProjectByIdentifier } = useProject();

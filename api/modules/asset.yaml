@@ -180,8 +180,10 @@ paths:
         needs no upload: the new file is uploaded, and attached or waiting to be
         used as after completeAsset. The source is looked at first; one not
         confirmed answers asset.not_uploaded. Every request makes a new file:
-        one sent again because its answer was lost makes a second. An archived
-        project refuses it (project.archived), and so does an archived work item
+        one sent again because its answer was lost makes a second. One that
+        answers a problem leaves none, except outcome_unknown: the new file may
+        be there, whole. An archived project refuses it
+        (project.archived), and so does an archived work item
         (issue.archived). For a work item still in its project's intake, only
         the project's admins and the one who submitted it may copy one to it
         (forbidden), while the project's intake is turned on

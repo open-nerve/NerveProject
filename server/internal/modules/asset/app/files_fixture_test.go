@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -35,6 +36,7 @@ type files struct {
 	now            time.Time     // the runtime clock's, by which leases and grants run
 	tick           time.Duration // how far each reading puts the runtime clock forward
 	found          func()        // what others do once a file is found and before it is locked; nil is nothing
+	warned         bytes.Buffer  // the log
 }
 
 func newFiles() *files {

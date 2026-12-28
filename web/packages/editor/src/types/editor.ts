@@ -101,7 +101,7 @@ export type IEditorProps = {
   label: string;
   mentionHandler: TMentionHandler;
   /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
-  onChange?: (json: object, html: string) => void;
+  onChange?: (html: string) => void;
   placeholder?: string | ((isFocused: boolean, isEmpty: boolean) => string);
   showPlaceholderOnEmpty?: boolean;
 };

@@ -104,7 +104,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type: write }) =>
         workspaceId="id-ws"
         editable
         initialValue={body("One")}
-        onChange={(_json, html) => told.push(`change ${render}: ${textOf(html)}`)}
+        onChange={(html) => told.push(`change ${render}: ${textOf(html)}`)}
         onEnterKeyPress={(...args) => told.push(`enter ${render}: ${args.length} arguments`)}
         {...props}
       />
@@ -212,7 +212,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type: write }) =>
   });
   it("tells the HTML it was given, to the letter, once its content is that again", async () => {
     // a paragraph as an API client writes it: the editor would give it a class
-    const onChange: EditorProps["onChange"] = (_json, html) => told.push(html);
+    const onChange: EditorProps["onChange"] = (html) => told.push(html);
     await render({ onChange });
     await write(" more");
     await undo();

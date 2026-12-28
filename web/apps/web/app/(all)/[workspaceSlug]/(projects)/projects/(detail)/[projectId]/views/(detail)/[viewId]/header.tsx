@@ -79,7 +79,7 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
 
   return (
     <Header>
-      <Header.LeftItem>
+      <Header.LeftItem className="min-w-0">
         <Breadcrumbs isLoading={loader === "init-loader"}>
           <CommonProjectBreadcrumbs workspaceSlug={workspaceSlug} projectId={projectId} />
           <Breadcrumbs.Item
@@ -119,7 +119,7 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
         </Breadcrumbs>
       </Header.LeftItem>
       {view && (
-        <Header.RightItem className="items-center">
+        <Header.RightItem className="flex-shrink-0 items-center">
           <div className="hidden items-center gap-2 md:flex">
             <HeaderFilters storeType={EIssuesStoreType.PROJECT_VIEW} entityId={viewId} disabled={isUpdating(viewId)} />
             {canCreateWorkItem && (

@@ -227,7 +227,7 @@ it.each(["retry", "close"] as const)(
     tab.control.duplicate = (call, source) => {
       if (source.id !== s2 || refused) return duplicate(call, source);
       refused = true;
-      call.answer(problem(404, "asset.not_found"));
+      call.answer(problem(503, "server_busy"));
     };
     await copyIssue();
     await tab.submit();
@@ -255,7 +255,31 @@ it.each(["retry", "close"] as const)(
   }
 );
 
-// Its images' files went with the draft: no retry would find them, and what is written is not lost for them.
+// No retry would find a file that is gone, or that is not the person's to read: the rest is saved, and he is told.
+it.each([
+  { copied: "a work item", status: 404, code: "asset.not_found" },
+  { copied: "a work item", status: 409, code: "asset.object_missing" },
+  { copied: "a draft", status: 404, code: "asset.not_found" },
+  { copied: "a draft", status: 409, code: "asset.object_missing" },
+])("a copy of $copied is made without an image whose file is gone ($code), and says which", async (row) => {
+  const { duplicate } = tab.control;
+  tab.control.duplicate = (call, source) =>
+    source.id === s1 ? call.answer(problem(row.status, row.code)) : duplicate(call, source);
+  const source = row.copied === "a draft" ? await copyDraft() : (await copyIssue(), undefined);
+  await tab.submit();
+  await tab.waitFor(() => toasts.length === 1, "said");
+
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([
+    ["warning", "content_files.copy.saved_without_images 1 1 2"],
+  ]);
+  const made = source ? tab.drafts().find((draft) => draft.id !== source.id)!.payload : tab.issues[0]!;
+  expect(made.description_html).toMatch(/^<p>First<\/p><p>Second<\/p><image-component [^>]*><\/image-component>$/);
+  expect(contentImageIDs(made.description_html!)).toEqual(created().copies);
+  expect([creates().length, duplicates().length, publishes().length]).toEqual([1, 2, source ? 0 : 1]);
+  expect(text()).not.toContain("content_files.copy.kept");
+});
+
+// Its images' files went with the draft.
 it.each([
   { gone: "all of its images", kept: [], left: "<p>First</p><p>Second</p>", places: "1 and 2" },
   { gone: "one of its images", kept: [s1], left: undefined, places: "2" },
@@ -277,7 +301,7 @@ it.each([
   else expect(contentImageIDs(html!)).toEqual(created().copies);
   expect(duplicates()).toHaveLength(2);
   // how many, which, of how many
-  const said = `content_files.draft.saved_without_images ${2 - row.kept.length} ${row.places} 2`;
+  const said = `content_files.copy.saved_without_images ${2 - row.kept.length} ${row.places} 2`;
   expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([["warning", said]]);
 });
 

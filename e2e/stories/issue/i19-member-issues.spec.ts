@@ -1,3 +1,4 @@
+import { acmeWorld } from "../../fixtures/acme-world";
 import { expectArrival } from "../../fixtures/addresses";
 import {
   type Api,
@@ -28,7 +29,8 @@ import {
   removeFilterButtons,
 } from "../../fixtures/locators/list-controls";
 import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
-import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
+import { namedPerson, newAccount, registerOnboarded } from "../../fixtures/people";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
@@ -444,6 +446,23 @@ test("I19 (page): view and target navigation end the old display panel and late 
   await profileRows(page, [seed.created.id, seed.across.id]);
   await expect(page.locator(`[id="${oldId}"]`)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
+});
+
+// The member's name, as long as it is, is cut short in the page's crumb: the header keeps the list's display clear of the
+// member's card beside it, and, on a phone, the button that opens the card in the page. Where the card leaves the page
+// little room, its tabs take a second line.
+test("I19 (page): the header of a member's work items has its controls in sight, the member's name long", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const { alice, bob, slug } = await acmeWorld(api, info, namedPerson, "alice", { bob: [15, 15] });
+  await named(api, bob.token, { first_name: LONG_NAME });
+  const page = await signedInPage(alice.tokens);
+  const path = `/${slug}/profile/${bob.id}/assigned`;
+  const crumb = page.getByText(`${LONG_NAME} Work`, { exact: true });
+  await expectInSight(page, path, crumb, displayButton(page), [1280, 900]);
+  await expectInSight(page, path, crumb, page.getByRole("button", { name: "Toggle details", exact: true }), [480, 390]);
+  await expectInSight(page, path, page.getByRole("link", { name: "Subscribed", exact: true }), undefined, [1280, 768]);
 });
 
 // A label selected from a visible detail remains a real restriction after a cold profile reload, its option still

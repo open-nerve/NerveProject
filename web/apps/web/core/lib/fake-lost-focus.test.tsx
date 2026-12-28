@@ -43,7 +43,7 @@ it("sees a button pressed that is natively disabled for it, and a field disabled
       Save
     </button>
   );
-  expect(lostFocus()).toEqual(['<button type="button" disabled="">Save</button>']);
+  expect(lostFocus()).toEqual(['Save: <button type="button" disabled="">Save</button>']);
 
   await draw(form(false));
   document.getElementById("name")!.focus();
@@ -70,5 +70,5 @@ it("leaves a dialog's fields to the dialog, and not the button pressed in it", a
   await draw(dialog(false, false));
   await press("Save");
   await draw(dialog(false, true));
-  expect(lostFocus()).toEqual(['<button type="button" disabled="">Save</button>']);
+  expect(lostFocus()).toEqual(['Save: <button type="button" disabled="">Save</button>']);
 });

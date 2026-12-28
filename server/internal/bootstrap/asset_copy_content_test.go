@@ -31,7 +31,7 @@ func TestAssetDuplicateChecksDeclaredSize(t *testing.T) {
 		t.Fatalf("failed copy reservation missing: %v", rows)
 	}
 	target, err := assetpg.New(w.pool).FindAsset(t.Context(), rows[0])
-	if err != nil || target.Uploaded || target.Metadata.Final != nil || len(target.Metadata.Candidates) != 1 {
+	if err != nil || target.Uploaded || target.Metadata.Final != nil || len(target.Metadata.Candidates) != 1 || target.DeletedAt == nil {
 		t.Fatalf("invalid content published or recovery lost: %+v %v", target, err)
 	}
 }
