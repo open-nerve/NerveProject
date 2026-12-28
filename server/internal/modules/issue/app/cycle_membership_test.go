@@ -75,7 +75,7 @@ func TestCreateIssueJoinsACycle(t *testing.T) {
 	id := w.issues.issue.ID
 	calls := append(creating(), line("Targets", web, []uuid.UUID{cycleNow.ID}, []uuid.UUID(nil)), line("States", web), line("Next", web),
 		line("GreatestSortOrder", web, backlog.ID), "Now", completedAt(cycleNow.ID), line("InsertIssue", id), line("InsertCycle", []uuid.UUID{cycleNow.ID}),
-		line("InsertSubscribers", []uuid.UUID{alice}), line("InsertActivities", 2), line("GetIssue", id))
+		line("InsertSubscribers", []uuid.UUID{alice}), line("InsertActivities", 2), line("InsertDescriptionVersion", id), line("GetIssue", id))
 	sharedtest.WantWrites(t, w.log.calls, calls...)
 	wantActivity(t, w, id, append(domain.CreationActivity(nil), domain.CreationJoins(namedCycle(cycleNow))...))
 	if len(events.rows) != 1 {

@@ -86,8 +86,8 @@ func TestACreationWritesWhatItsDescriptionNames(t *testing.T) {
 		t.Errorf("created at %v; want the image's lock's moment, %v", got.CreatedAt, at)
 	}
 	sharedtest.WantWrites(t, w.log.calls, "Begin", line("Lock", web), "Next", line("LockContent", got.ID, []uuid.UUID{image}), "InsertIssue",
-		line("InsertSubscribers", sorted([]uuid.UUID{alice, bob})), line("InsertMentions", []uuid.UUID{bob}), "InsertActivities", line("GetIssue", got.ID),
-		line("BindContent", got.ID, []uuid.UUID{image}, "at the lock's moment"))
+		line("InsertSubscribers", sorted([]uuid.UUID{alice, bob})), line("InsertMentions", []uuid.UUID{bob}), "InsertActivities",
+		line("InsertDescriptionVersion", got.ID), line("GetIssue", got.ID), line("BindContent", got.ID, []uuid.UUID{image}, "at the lock's moment"))
 }
 
 // So does an update whose new description shows an image, mentions one member
@@ -104,7 +104,8 @@ func TestAnUpdateWritesWhatItsDescriptionNames(t *testing.T) {
 	}{
 		{"changed", "<p>Before</p>", func(id uuid.UUID) []string {
 			return []string{line("UpdateIssue", id), line("InsertSubscribers", []uuid.UUID{bob}), line("RemoveMentions", []uuid.UUID{carol}),
-				line("InsertMentions", []uuid.UUID{bob}), line("InsertActivities", 1)}
+				line("InsertMentions", []uuid.UUID{bob}), line("LatestActivity", id), line("InsertActivities", 1),
+				line("LatestDescriptionVersion", id), line("InsertDescriptionVersion", id)}
 		}},
 		{"as it was", html, func(uuid.UUID) []string { return nil }},
 	} {
@@ -136,6 +137,21 @@ func TestACommentSavedAsItWasBindsItsImages(t *testing.T) {
 	sharedtest.WantWrites(t, w.log.calls, "Begin", line("Lock", web), line("LockContent", id, images), line("BindContent", id, images, "at the lock's moment"))
 }
 
+// A save soon after the caller's own last one, nothing having happened to the
+// work item in between, changes that save's version and moves its row of
+// activity, in the save's own transaction, and adds no other.
+func TestASaveOnTopOfTheCallersLastAddsNoRows(t *testing.T) {
+	update, w, id := newUpdate()
+	version, activity := uuid.NewV7(), uuid.NewV7()
+	w.issues.versions = []domain.DescriptionVersion{{ID: version, OwnedByID: alice, LastSavedAt: clockNow.Add(-time.Minute)}}
+	w.issues.latest = &app.ActivityRecord{ID: activity, ActorID: &alice, Activity: domain.DescriptionActivity()}
+	if _, err := update.Execute(as(alice), id, domain.IssuePatch{DescriptionHTML: name("<p>After</p>")}); err != nil {
+		t.Fatal(err)
+	}
+	sharedtest.WantWrites(t, w.log.calls, "Begin", line("Lock", web), line("MentionIDs", id), "Now", line("UpdateIssue", id), line("LatestActivity", id),
+		line("MergeDescriptionActivity", activity), line("LatestDescriptionVersion", id), line("UpdateDescriptionVersion", version))
+}
+
 // A change of the name, the description and the priority at once writes a row
 // of activity for each, in that order: the description's, which a later save
 // may move on, stands on its own between the others.
@@ -145,7 +161,8 @@ func TestAnUpdateOfTheNameAndTheDescriptionWritesBothActivities(t *testing.T) {
 	if _, err := update.Execute(as(alice), id, domain.IssuePatch{Name: name("Mend"), DescriptionHTML: name("<p>After</p>"), Priority: &low}); err != nil {
 		t.Fatal(err)
 	}
-	sharedtest.WantWrites(t, w.log.calls, "Now", line("UpdateIssue", id), line("InsertActivities", 1), line("InsertActivities", 1), line("InsertActivities", 1))
+	sharedtest.WantWrites(t, w.log.calls, "Now", line("UpdateIssue", id), line("InsertActivities", 1), line("InsertActivities", 1), line("InsertActivities", 1),
+		line("InsertDescriptionVersion", id))
 	rows := domain.UpdateActivity(domain.Update{Name: &domain.Changed[string]{Old: "Fix", New: "Mend"}})
 	rows = append(rows, domain.DescriptionActivity())
 	rows = append(rows, domain.UpdateActivity(domain.Update{Priority: &domain.Changed[domain.Priority]{Old: domain.PriorityHigh, New: low}})...)
@@ -206,6 +223,7 @@ func TestADraftsWritesMoveItsImages(t *testing.T) {
 	})
 	t.Run("published", func(t *testing.T) {
 		d, w, c := newWorld()
+		w.issues.subscribers = []uuid.UUID{alice} // so that the answer's read of them is logged
 		id := d.s.row.ID
 		got, err := app.NewPublishDraft(app.PublishDraftDeps{Locks: d.locks(), Decoder: decodedDraft{}, Creation: contentCreation(w, c), Drafts: d.s, Transfer: c}).
 			Execute(as(alice), id)
@@ -213,6 +231,7 @@ func TestADraftsWritesMoveItsImages(t *testing.T) {
 			t.Fatal(err)
 		}
 		sharedtest.WantWrites(t, w.log.calls, "Begin", line("LockDraft", id), "Next", line("LockDraftAssets", id, images), "InsertIssue", "InsertSubscribers",
-			"InsertActivities", line("GetIssue", got.ID), line("MoveDraftAssets", id, images, "to", got.ID, "at the lock's moment"), "DeleteDraft")
+			"InsertActivities", line("InsertDescriptionVersion", got.ID), line("GetIssue", got.ID),
+			line("MoveDraftAssets", id, images, "to", got.ID, "at the lock's moment"), "DeleteDraft", line("IsSubscribed", got.ID, alice))
 	})
 }

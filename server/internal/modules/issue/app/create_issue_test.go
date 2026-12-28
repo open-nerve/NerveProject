@@ -108,7 +108,7 @@ func createdBy(action shared.Action, id, state uuid.UUID, asked, labelsAsked, as
 	if len(assignees) > 0 {
 		calls = append(calls, line("DisplayNames", assignees))
 	}
-	return append(calls, line("InsertActivities", rows), line("GetIssue", id))
+	return append(calls, line("InsertActivities", rows), line("InsertDescriptionVersion", id), line("GetIssue", id))
 }
 
 // A creation, in the order of M4 design 3.5: before any lock and outside
