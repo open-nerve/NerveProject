@@ -50,6 +50,12 @@
         "ignoreTypes": true
       }
     ],
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["@bprogress/core/css", "@fontsource/*", "@fontsource-variable/*"]
+      }
+    ],
     "typescript/no-import-type-side-effects": "error",
     "no-restricted-globals": [
       "error",

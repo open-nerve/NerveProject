@@ -240,7 +240,7 @@ it("saveFailureNeverPublishes: repeated publish clicks send one PATCH and keep t
   });
   await act(async () => until(() => tab.nerve.calls.length === 1, "single save"));
   expect(tab.nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/drafts/d" });
-  expect(publish.disabled).toBe(true);
+  await act(async () => publish.click());
   await act(async () => tab.nerve.calls[0]!.answer(problem(422, "validation_failed")));
   expect(tab.nerve.calls).toHaveLength(1);
   expect(ui.close).not.toHaveBeenCalled();

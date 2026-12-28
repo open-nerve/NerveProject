@@ -142,16 +142,15 @@ test("P1 (page): a member creates a project from the projects page, which waits 
     await page.locator("#name").fill("Web App");
     await page.locator("#identifier").fill("web");
   });
-  await test.step("While nerve has it, its button is busy and the dialog has the focus (keepFocusIn)", async () => {
-    const refusing = await sentHeld(page, "POST", `/api/v0/workspaces/${slug}/projects`, () => create.click());
+  await test.step("Sent from the keyboard: while nerve has it, its button is busy and keeps the focus", async () => {
+    const refusing = await sentHeld(page, "POST", `/api/v0/workspaces/${slug}/projects`, () => create.press("Enter"));
     await expect(page.getByRole("button", { name: "Creating" })).toBeDisabled();
-    await expect(modalDialog(page)).toBeFocused();
+    await expect(page.getByRole("button", { name: "Creating" })).toBeFocused();
     focuses = await recordFocuses(page);
     expect((await refusing.release()).status()).toBe(409);
     const taken = "A project of this workspace already has this identifier.";
     await expect(page.getByText(taken)).toBeVisible();
-    // the field refused takes the focus, already read invalid, its message its description; nothing takes it first, not
-    // even the button as it is enabled again (keepFocusIn's return waits for the refusal's focus)
+    // the field refused takes the focus, already read invalid, its message its description; nothing takes it first
     await expect(page.locator("#identifier")).toBeFocused();
     expect(await focuses()).toEqual([{ id: "identifier", invalid: "true", description: taken }]);
     await expect(page.locator("#identifier")).toHaveAccessibleDescription(taken);

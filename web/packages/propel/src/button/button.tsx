@@ -8,6 +8,7 @@ import * as React from "react";
 import { cn } from "@nerve/utils";
 import type { ButtonProps } from "./helper";
 import { getIconStyling, buttonVariants } from "./helper";
+import { pressProps } from "./press-props";
 
 const Button = React.forwardRef(function Button(props: ButtonProps, ref: React.ForwardedRef<HTMLButtonElement>) {
   const {
@@ -17,6 +18,7 @@ const Button = React.forwardRef(function Button(props: ButtonProps, ref: React.F
     type = "button",
     loading = false,
     disabled = false,
+    onClick,
     prependIcon = null,
     appendIcon = null,
     children,
@@ -30,8 +32,8 @@ const Button = React.forwardRef(function Button(props: ButtonProps, ref: React.F
       ref={ref}
       type={type}
       className={cn(buttonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
       {...rest}
+      {...pressProps({ loading, disabled, onClick })}
     >
       {prependIcon && React.cloneElement(prependIcon, { className: cn("shrink-0", buttonIconStyle), strokeWidth: 2 })}
       {children}

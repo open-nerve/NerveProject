@@ -85,16 +85,17 @@ export function KeySequenceBadge({ sequence }: { sequence: string | undefined })
   const { t } = useTranslation();
   if (!sequence) return null;
 
-  const chars = sequence.split("");
+  // the keys pressed so far, one more each time: the same key may come twice
+  const pressed = Array.from(sequence, (_, index) => sequence.slice(0, index + 1));
 
   return (
     <div className="pointer-events-none inline-flex shrink-0 items-center gap-1 font-medium select-none">
-      {chars.map((char, index) => (
-        <React.Fragment key={index}>
+      {pressed.map((keys) => (
+        <React.Fragment key={keys}>
           <kbd className="inline-flex h-5 items-center justify-center rounded-sm border border-strong bg-surface-1 px-1.5 font-code text-10 font-medium text-tertiary">
-            {char.toUpperCase()}
+            {keys.slice(-1).toUpperCase()}
           </kbd>
-          {index < chars.length - 1 && <span className="text-10 text-placeholder">{t("power_k.then")}</span>}
+          {keys !== sequence && <span className="text-10 text-placeholder">{t("power_k.then")}</span>}
         </React.Fragment>
       ))}
     </div>

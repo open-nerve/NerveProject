@@ -163,10 +163,14 @@ it.each([
   "while the $pending of a form ($mode.kind) is out, none of its buttons can be pressed, and the save's says $says",
   async ({ mode, other, pending, says }) => {
     const { use } = issueModalUse(mode, translate);
-    await mountForm({ projectId: "A", pending, canSaveDraft: true, use });
+    const handled = vi.fn(async () => true);
+    const handlers = { onSubmit: handled, onPublish: async () => void handled(), onClose: () => void handled() };
+    const data = { name: "Named", project_id: "A", description_html: "<p></p>" };
+    await mountForm({ projectId: "A", data, pending, canSaveDraft: true, use, ...handlers });
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
     const named = (name: string) => buttons.find((one) => one.textContent?.trim() === name)!;
     expect(named(says).type).toBe("submit");
-    for (const name of ["discard", says, other]) expect(named(name).disabled).toBe(true);
+    await act(async () => ["discard", says, other].forEach((name) => named(name).click()));
+    expect(handled).not.toHaveBeenCalled();
   }
 );

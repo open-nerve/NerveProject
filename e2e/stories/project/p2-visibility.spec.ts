@@ -166,10 +166,12 @@ test("P2 (page): a member joins a public project at its address", async ({ api, 
   expect(watch.apiRequests).toContain(`GET /api/v0/projects/${web.id}`);
   expect(watch.apiRequests.filter((request) => membersReads(web.id).includes(request))).toEqual([]);
 
-  // Joining: one request, the button busy until nerve answers; then the project's general page, which reads the rest.
-  const { release } = await sentHeld(page, "POST", `/api/v0/projects/${web.id}/join`, () => joinButton.click());
+  // Joining: one request, the button busy until nerve answers, the keyboard still on it; then the project's general
+  // page, which reads the rest.
+  const { release } = await sentHeld(page, "POST", `/api/v0/projects/${web.id}/join`, () => joinButton.press("Enter"));
   const joining = page.getByRole("button", { name: "Joining project" });
   expect(await enabledWithin(joining)).toBe(false);
+  await expect(joining).toBeFocused();
   expect((await release()).status()).toBe(200);
   await expect(page.locator("#name")).toHaveValue("Web");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/projects/${web.id}/join`)).toHaveLength(1);

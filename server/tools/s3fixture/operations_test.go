@@ -119,6 +119,56 @@ func TestHelperCORSAndRedirect(t *testing.T) {
 	})
 }
 
+// A failure says why: the service's status and error code, the system's word
+// for a connection refused, or that no answer came in time.
+func TestHelperSaysWhyItFailed(t *testing.T) {
+	failing := func(t *testing.T, endpoint string, within time.Duration) string {
+		t.Helper()
+		data, _ := json.Marshal(testRequest(endpoint))
+		ctx, cancel := context.WithTimeout(context.Background(), within)
+		defer cancel()
+		err := run(ctx, bytes.NewReader(data), io.Discard)
+		if err == nil {
+			t.Fatal("a failed operation succeeded")
+		}
+		return err.Error()
+	}
+	t.Run("the service's refusal", func(t *testing.T) {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `<Error><Code>SlowDown</Code><Message>secret-value</Message></Error>`)
+		}))
+		defer s.Close()
+		if got, want := failing(t, s.URL, 5*time.Second), "S3 fixture operation failed: status 503, SlowDown"; got != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
+	})
+	t.Run("a refusal whose code is other text", func(t *testing.T) {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `<Error><Code>no route to http://127.0.0.1:9000/secret-value</Code></Error>`)
+		}))
+		defer s.Close()
+		if got, want := failing(t, s.URL, 5*time.Second), "S3 fixture operation failed: status 503"; got != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
+	})
+	t.Run("nothing listens", func(t *testing.T) {
+		s := httptest.NewServer(http.NotFoundHandler())
+		s.Close()
+		if got, want := failing(t, s.URL, 5*time.Second), "S3 fixture operation failed: connection refused"; got != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
+	})
+	t.Run("no answer in time", func(t *testing.T) {
+		s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+		defer s.Close()
+		if got, want := failing(t, s.URL, 200*time.Millisecond), "S3 fixture operation failed: no answer in time"; got != want {
+			t.Fatalf("said %q, want %q", got, want)
+		}
+	})
+}
+
 // A bucket is removed only after every page of its keys is deleted; one
 // already gone counts as removed, and only an exact 404 reads as absent.
 func TestHelperBucketRemovalAndCheck(t *testing.T) {

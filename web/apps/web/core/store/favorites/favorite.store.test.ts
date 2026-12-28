@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { autorun } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Favorite } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
@@ -16,6 +17,7 @@ import {
   favoritesTab,
   listOf,
   loadFavorites,
+  shownFavorites,
 } from "@/store/favorites/fake-favorites";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 
@@ -30,10 +32,13 @@ const sprint = favoriteOfTarget("cycle", "c-sprint", "p-web", { sequence: 70000 
 const auth = favoriteOfTarget("module", "m-auth", "p-web", { sequence: 60000 });
 const later = favoriteFolder("Later", { sequence: 50000 });
 const bugs = favoriteOfTarget("view", "v-bugs", "p-web", { parent_id: later.id, sequence: 40000 });
-const triage = favoriteOfTarget("view", "v-triage", null, { sequence: 30000 });
-const deploys = favoriteOfTarget("cycle", "c-deploys", "p-ops", { parent_id: later.id, sequence: 20000 });
-/** acme's favorites as nerve lists them: web's project, cycle, module and view (in Later), ops's, a workspace's view. */
-const acmeFavorites = [web, ops, sprint, auth, later, bugs, triage, deploys];
+const deploys = favoriteOfTarget("cycle", "c-deploys", "p-ops", { parent_id: later.id, sequence: 30000 });
+const triage = favoriteOfTarget("view", "v-triage", null, { sequence: 20000 });
+/**
+ * acme's favorites as nerve lists them, and as the sidebar shows them: web's project, cycle, module and view (in Later),
+ * ops's project and cycle (in Later), a workspace's view.
+ */
+const acmeFavorites = [web, ops, sprint, auth, later, bugs, deploys, triage];
 /** beta's: one project. */
 const lab = favoriteOfTarget("project", "p-lab", "p-lab", { workspace_id: beta.id });
 
@@ -57,13 +62,12 @@ async function whileReadIsOut(nerve: FakeNerve, store: FavoriteStore, follow: ()
 describe("FavoriteStore, its reads", () => {
   it("reads a workspace's favorites by its slug and holds them by its id, each workspace its own", async () => {
     const { nerve, store } = favoritesTab();
-    expect(store.lists.get(acme.id)).toBeUndefined();
-    expect(store.getFavoriteTree(acme.id)).toBeUndefined();
+    expect(shownFavorites(store)).toBeUndefined();
     expect(store.answeredAt(acme.id)).toBe(0);
 
     expect((await loadFavorites(nerve, store, acmeFavorites)).value).toEqual(acmeFavorites);
-    expect(store.lists.get(acme.id)).toEqual(acmeFavorites);
-    expect(store.lists.get(beta.id)).toBeUndefined();
+    expect(shownFavorites(store)).toEqual(acmeFavorites);
+    expect(shownFavorites(store, beta)).toBeUndefined();
     const acmeAnswered = store.answeredAt(acme.id);
     expect(acmeAnswered).toBeGreaterThan(0);
 
@@ -72,12 +76,12 @@ describe("FavoriteStore, its reads", () => {
       `GET ${listOf(acme)}`,
       `GET ${listOf(beta)}`,
     ]);
-    expect(store.lists.get(beta.id)).toEqual([lab]);
-    expect(store.lists.get(acme.id)).toEqual(acmeFavorites);
+    expect(shownFavorites(store, beta)).toEqual([lab]);
+    expect(shownFavorites(store)).toEqual(acmeFavorites);
     expect(store.answeredAt(beta.id)).toBeGreaterThan(acmeAnswered);
     expect(store.answeredAt(acme.id)).toBe(acmeAnswered);
 
-    // its tree: the top in order, Later's favorites under it
+    // the top in order, Later's favorites under it
     expect(store.getFavoriteTree(acme.id)?.map(({ favorite, children }) => [favorite.id, children.length])).toEqual([
       [web.id, 0],
       [ops.id, 0],
@@ -89,7 +93,7 @@ describe("FavoriteStore, its reads", () => {
 
     // a read again: the newer answer, answered later
     await loadFavorites(nerve, store, [web, ops]);
-    expect(store.lists.get(acme.id)).toEqual([web, ops]);
+    expect(shownFavorites(store)).toEqual([web, ops]);
     expect(store.answeredAt(acme.id)).toBeGreaterThan(store.answeredAt(beta.id));
   });
 
@@ -102,15 +106,15 @@ describe("FavoriteStore, its reads", () => {
     nerve.calls[1]?.answer(problem(403, "forbidden"));
     await until(() => refused.settled, "the refusal");
     expect(refused.error).toBeInstanceOf(ApiError);
-    expect(store.lists.get(acme.id)).toEqual(acmeFavorites);
+    expect(shownFavorites(store)).toEqual(acmeFavorites);
     expect(store.answeredAt(acme.id)).toBe(answered);
 
     FakeNerve.replaceSession(api);
     expect(await settle(store.fetchFavorites(acme), "the read once more")).toEqual({ settled: true, value: undefined });
     expect(await settle(store.fetchFavorites(beta), "beta's read")).toEqual({ settled: true, value: undefined });
     expect(nerve.calls).toHaveLength(2);
-    expect(store.lists.get(acme.id)).toEqual(acmeFavorites);
-    expect(store.lists.get(beta.id)).toBeUndefined();
+    expect(shownFavorites(store)).toEqual(acmeFavorites);
+    expect(shownFavorites(store, beta)).toBeUndefined();
   });
 
   it("finds a target's favorite by its kind and its id: a view's of either container, never another kind's", async () => {
@@ -144,19 +148,19 @@ describe("FavoriteStore, following its targets", () => {
     await loadFavorites(nerve, store, acmeFavorites);
     const answered = store.answeredAt(acme.id);
     store.forgetTarget(acme.id, "cycle", "c-sprint");
-    expect(store.lists.get(acme.id)).toEqual([web, ops, auth, later, bugs, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([web, ops, auth, later, bugs, deploys, triage]);
     store.forgetTarget(acme.id, "view", "v-bugs");
-    expect(store.lists.get(acme.id)).toEqual([web, ops, auth, later, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([web, ops, auth, later, deploys, triage]);
     // another kind's id, another workspace's, or none held: nothing
     store.forgetTarget(acme.id, "module", "p-web");
     store.forgetTarget(beta.id, "project", "p-web");
-    expect(store.lists.get(acme.id)).toEqual([web, ops, auth, later, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([web, ops, auth, later, deploys, triage]);
     expect(store.answeredAt(acme.id)).toBe(answered);
     expect(nerve.calls).toHaveLength(1);
 
     // a read out while the module is forgotten, answered with what nerve read before: still without it
     await whileReadIsOut(nerve, store, () => store.forgetTarget(acme.id, "module", "m-auth"), acmeFavorites);
-    expect(store.lists.get(acme.id)).toEqual([web, ops, sprint, later, bugs, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([web, ops, sprint, later, bugs, deploys, triage]);
   });
 
   it("forgets every favorite of a project's, its own and its cycles', modules' and views', and no other", async () => {
@@ -164,13 +168,13 @@ describe("FavoriteStore, following its targets", () => {
     await loadFavorites(nerve, store, acmeFavorites);
     store.forgetProject(acme.id, "p-web");
     // the folder, ops's (in the folder too) and the workspace's view stay
-    expect(store.lists.get(acme.id)).toEqual([ops, later, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([ops, later, deploys, triage]);
     store.forgetProject(beta.id, "p-ops");
-    expect(store.lists.get(acme.id)).toEqual([ops, later, triage, deploys]);
+    expect(shownFavorites(store)).toEqual([ops, later, deploys, triage]);
     expect(nerve.calls).toHaveLength(1);
 
     await whileReadIsOut(nerve, store, () => store.forgetProject(acme.id, "p-ops"), acmeFavorites);
-    expect(store.lists.get(acme.id)).toEqual([web, sprint, auth, later, bugs, triage]);
+    expect(shownFavorites(store)).toEqual([web, sprint, auth, later, bugs, triage]);
   });
 
   it("renames a target's favorite with the name nerve confirmed, its icon too when given, and holds it", async () => {
@@ -188,15 +192,18 @@ describe("FavoriteStore, following its targets", () => {
       auth,
       later,
       { ...bugs, name: "Defects" },
-      { ...triage, name: "Inbox", logo_props: icon },
       deploys,
+      { ...triage, name: "Inbox", logo_props: icon },
     ];
-    expect(store.lists.get(acme.id)).toEqual(renamed);
-    // of another kind with the same id, or none held: nothing; nerve asked nothing, the list answered no later
-    const held = store.lists.get(acme.id);
+    expect(shownFavorites(store)).toEqual(renamed);
+    // of another kind with the same id, or none held: nothing, the sidebar not even drawn again; nerve asked nothing,
+    // the list answered no later
+    const drawn = vi.fn();
+    const stop = autorun(() => drawn(shownFavorites(store)));
     store.renameTarget(acme.id, "module", "c-sprint", { name: "Not a module" });
     store.renameTarget(acme.id, "cycle", "c-none", { name: "None" });
-    expect(store.lists.get(acme.id)).toBe(held);
+    stop();
+    expect(drawn.mock.calls).toEqual([[renamed]]);
     expect(store.answeredAt(acme.id)).toBe(answered);
     expect(nerve.calls).toHaveLength(1);
 
@@ -205,6 +212,6 @@ describe("FavoriteStore, following its targets", () => {
       web,
       auth,
     ]);
-    expect(store.lists.get(acme.id)).toEqual([web, { ...auth, name: "Login" }]);
+    expect(shownFavorites(store)).toEqual([web, { ...auth, name: "Login" }]);
   });
 });

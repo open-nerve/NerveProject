@@ -355,7 +355,7 @@ it.each(["first", "next"])(
     await answer(1, 403);
     await request.promise;
     expect(binding.toast).toHaveBeenCalledTimes(1);
-    expect(kind === "first" ? list.reconciled.value : list.group("A")?.rows.map((row) => row.id)).toEqual(
+    expect(kind === "first" ? list.value : list.group("A")?.rows.map((row) => row.id)).toEqual(
       kind === "first" ? undefined : ["a"]
     );
     await mount(list);
