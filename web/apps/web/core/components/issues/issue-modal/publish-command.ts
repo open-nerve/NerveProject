@@ -13,7 +13,7 @@ import { sessionGuard } from "@/lib/in-session";
 import type { DraftBase } from "@/lib/draft-input";
 import type { DraftContent } from "./draft-files";
 import { problemCode } from "@/lib/api-error";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 
@@ -47,7 +47,7 @@ export function usePublishCommand({
 }: PublishCommandInput) {
   const [publishBlocked, setPublishBlocked] = useState(false);
   const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const refusedPublish = useRefusedByTitle("publish");
   const draftIssues = useWorkspaceDraftIssues();
 
   const executePublish = async (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) => {
@@ -55,6 +55,8 @@ export function usePublishCommand({
     assertSettled();
     const current = formScope();
     const inSession = sessionGuard();
+    const name = payload.name ?? draftIssues.getIssueById(draftId, workspaceSlug)?.payload.name;
+    const refused = refusedPublish(name, { workspaceSlug, projectIDs: [] }, current, options?.onRefused);
     setPublishBlocked(false);
     // Publishing moves every draft file on the server; this lifetime ends before the save that precedes it.
     content.retire();
@@ -65,10 +67,8 @@ export function usePublishCommand({
       finishClose();
     } catch (error) {
       content.restore();
-      if (inSession() && current()) {
-        if (problemCode(error) === "asset.not_uploaded") setPublishBlocked(true);
-        (options?.onRefused ?? refuse)(error);
-      }
+      if (inSession() && current() && problemCode(error) === "asset.not_uploaded") setPublishBlocked(true);
+      refused(error);
       throw error;
     }
   };

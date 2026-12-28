@@ -19,12 +19,13 @@ import {
   useCreateModalFixture,
 } from "./fake-create-modal";
 import { act } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { button, press, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 useCreateModalFixture();
 
 const createMore = () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!;
@@ -80,10 +81,15 @@ it("with Create more on, a success empties the form and keeps it open", async ()
   expect(toasts).toEqual([success]);
 });
 
+const notCreated = { type: "error", title: "content_files.input.not_saved.issue Late" };
 it.each([
-  ["success", () => json(201, created)],
-  ["refusal", () => problem(409, "issue.intake_disabled")],
-])("follows a %s only while the form is mounted: once the page is left, nothing (R29)", async (_what, response) => {
+  ["success", () => json(201, created), []],
+  [
+    "refusal but to tell of it by the name",
+    () => problem(409, "issue.intake_disabled"),
+    [{ ...notCreated, message: "errors.issue_intake_disabled" }],
+  ],
+])("once the page is left with the form, follows no %s (R29)", async (_what, response, said) => {
   await openModal();
   await type(nameField(), "Late");
   await submit();
@@ -92,7 +98,7 @@ it.each([
   await answer(held, response());
   expect(createModal.navigate).not.toHaveBeenCalled();
   expect(createModal.close).not.toHaveBeenCalled();
-  expect(toasts).toEqual([]);
+  expect(toasts).toEqual(said);
 });
 
 it("is named by its title", async () => {

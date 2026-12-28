@@ -21,7 +21,7 @@ import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftInput } from "@/lib/draft-input";
 import { ContentCopy, CopyUnconfirmedError } from "./content-copy";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
@@ -117,7 +117,8 @@ export function useCreateCommand({
   descriptionLoadState,
 }: CreateCommandInput) {
   const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const refusedIssue = useRefusedByTitle("issue");
+  const refusedDraft = useRefusedByTitle("draft");
   const draftIssues = useWorkspaceDraftIssues();
   const { getProjectById } = useProject();
 
@@ -139,6 +140,9 @@ export function useCreateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
+    const refusedCreation = is_draft_issue ? refusedDraft : refusedIssue;
+    const projectIDs = !is_draft_issue && payload.project_id ? [payload.project_id] : [];
+    const refused = refusedCreation(input.payload.name, { workspaceSlug, projectIDs }, current, options?.onRefused);
     try {
       let response: Issue | Draft | undefined;
       if (copying) {
@@ -180,7 +184,7 @@ export function useCreateCommand({
       });
       return { sent: true, response };
     } catch (error) {
-      if (inSession()) (options?.onRefused ?? refuse)(error);
+      refused(error);
       throw error;
     }
   };

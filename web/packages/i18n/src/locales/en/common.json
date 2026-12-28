@@ -103,13 +103,19 @@
         "description": "The description of {name} was not saved",
         "comment": "A comment on {name} was not saved",
         "change": "The change to {name} was not saved",
+        "issue": "“{name}” was not created",
+        "draft": "The draft “{name}” was not saved",
+        "publish": "The draft “{name}” was not added to its project",
         "upload": "{name} did not finish uploading",
         "removal": "{name} was not deleted"
       },
       "not_known": {
         "title": "The title of {name} may not have been saved",
         "description": "The description of {name} may not have been saved",
-        "change": "The change to {name} may not have been saved"
+        "change": "The change to {name} may not have been saved",
+        "issue": "“{name}” may not have been created",
+        "draft": "The draft “{name}” may not have been saved",
+        "publish": "The draft “{name}” may not have been added to its project"
       }
     },
     "comment": {

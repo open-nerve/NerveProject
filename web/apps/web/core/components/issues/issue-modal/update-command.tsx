@@ -23,7 +23,7 @@ import type { IssueActions } from "@/hooks/use-issues-actions";
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
 import type { Outcome } from "./create-command";
 import type { IssueModalUse } from "./mode";
-import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { useRefusedByTitle, useRefusedChange } from "@/hooks/use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;
@@ -49,6 +49,7 @@ export function useUpdateCommand({
 }: UpdateCommandInput) {
   const { t } = useTranslation();
   const refusedChange = useRefusedChange();
+  const refusedDraft = useRefusedByTitle("draft");
   const draftIssues = useWorkspaceDraftIssues();
 
   return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Outcome<undefined>> => {
@@ -56,7 +57,10 @@ export function useUpdateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
-    const refused = refusedChange(subject, current, options?.onRefused);
+    const name = payload.name ?? draftIssues.getIssueById(subject, workspaceSlug)?.payload.name;
+    const refused = draft
+      ? refusedDraft(name, { workspaceSlug, projectIDs: [] }, current, options?.onRefused)
+      : refusedChange(subject, current, options?.onRefused);
     try {
       if (draft) {
         const moving = movesProject(payload);

@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useFailedChangeToast } from "./use-refusal-toast";
 import { isRefusal, isUnanswered } from "@/lib/api-error";
@@ -38,6 +39,15 @@ function sinceNow(
 }
 const nowhere = () => false;
 
+/** What hears why nerve refused a change: tell, while what it was made in is shown, else late; never when it may not be. */
+const hears =
+  (still: ReturnType<typeof sinceNow>, tell: (error: unknown) => void, late: (error: unknown) => void) =>
+  (error: unknown) => {
+    if (!still.inSession() || error instanceof SessionChangedError) return;
+    if (still.shown()) tell(error);
+    else if (still.permitted()) late(error);
+  };
+
 /**
  * Gives, for a change of a work item as it is sent, what hears why nerve refused it. While what the change was made in
  * is shown, that says so: by tell, or else in a toast. The user may leave it without waiting, a row by scrolling alone,
@@ -57,18 +67,44 @@ export function useRefusedChange() {
     (issueId: string, shown: () => boolean = nowhere, tell: (error: unknown) => void = refuse) => {
       const issue = root.issues.held(issueId);
       const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : [], shown);
-      return (error: unknown) => {
-        if (!still.inSession() || error instanceof SessionChangedError) return;
-        if (still.shown()) {
-          tell(error);
-          return;
-        }
-        const name = still.permitted() ? numberOf(root, issueId) : undefined;
+      return hears(still, tell, (error) => {
+        const name = numberOf(root, issueId);
         if (name) refuseLate(error, { name });
-      };
+      });
     },
     [root, refuse, refuseLate]
   );
+}
+
+/** What has no number to be told of by, and what the toast says did not come of it. */
+const BY_TITLE = {
+  /** A work item's creation. */
+  issue: ["content_files.input.not_saved.issue", "content_files.input.not_known.issue"],
+  /** A draft's creation and its changes. */
+  draft: ["content_files.input.not_saved.draft", "content_files.input.not_known.draft"],
+  /** A draft's publication. */
+  publish: ["content_files.input.not_saved.publish", "content_files.input.not_known.publish"],
+} as const;
+
+/**
+ * Gives, for what a form sends of a work item that has no number yet, what hears why nerve refused it, by the rule of a
+ * change (useRefusedChange). What the user wrote went with the form, so the toast says at least its title.
+ */
+export function useRefusedByTitle(what: keyof typeof BY_TITLE) {
+  const { t } = useTranslation();
+  const { rootIssueStore: root } = useIssueDetail();
+  const refuse = useFailedChangeToast();
+  const refuseLate = useFailedChangeToast(...BY_TITLE[what]);
+  return (
+    title: string | undefined,
+    of: { workspaceSlug: string; projectIDs: readonly string[] },
+    shown: () => boolean,
+    tell: (error: unknown) => void = refuse
+  ) => {
+    const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(of.workspaceSlug);
+    const name = title?.trim() || t("workspace_draft_issues.untitled");
+    return hears(sinceNow(root, workspace?.id, of.projectIDs, shown), tell, (error) => refuseLate(error, { name }));
+  };
 }
 
 /**

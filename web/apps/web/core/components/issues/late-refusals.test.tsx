@@ -8,14 +8,14 @@
 import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IssueChange } from "@nerve/types";
-import { draw, settle, takeDown } from "@/lib/fake-dom";
+import { EIssueLayoutTypes, type IssueChange } from "@nerve/types";
+import { draw, settle, takeDown, type } from "@/lib/fake-dom";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueCommentOf, issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
+import { draftOf, issueCommentOf, issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { TPowerKContext } from "@/lib/power-k/types";
@@ -32,9 +32,13 @@ import { useLinkOperations } from "./issue-detail-widgets/links/helper";
 import { useRelationOperations } from "./issue-detail-widgets/relations/helper";
 import { useSubIssueOperations } from "./issue-detail-widgets/sub-issues/helper";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { DraftBase } from "@/lib/draft-input";
 import { IssueListCommandHost, useRemovalFromViewRequest } from "./issue-layouts/command-host";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
+import { QuickAddIssueRoot } from "./issue-layouts/quick-add/root";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
+import { useCreateCommand } from "./issue-modal/create-command";
+import { usePublishCommand } from "./issue-modal/publish-command";
 import { useUpdateCommand } from "./issue-modal/update-command";
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
@@ -192,14 +196,43 @@ function EditDialog() {
   change = () => update({ project_id: "A", ...HIGH });
   return null;
 }
+function QuickAdd() {
+  change = async () => {
+    await type(document.querySelector("input"), "Added");
+    document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  };
+  return (
+    <QuickAddIssueRoot
+      isQuickAddOpen
+      layout={EIssueLayoutTypes.LIST}
+      quickAddCallback={(project, body) => tab.app.issue.projectIssues.createIssue("ws", project!, body)}
+    />
+  );
+}
+function useCreate() {
+  return useCreateCommand({
+    workspaceSlug: "ws",
+    draftSeed: undefined,
+    copy: undefined,
+    formScope: usePermissionScope("ws", "A", "new"),
+    createIssue: (project, body) => tab.app.issue.projectIssues.createIssue("ws", project!, body),
+    descriptionLoadState: "ready",
+  });
+}
+function CreateDialog() {
+  const create = useCreate();
+  change = () => create({ project_id: "A", name: "Created" });
+  return null;
+}
 
 const THERE = "where it was made";
 const NUMBER = "by the work item's number";
 /**
- * What is drawn, the number of the work item it changes, and how a refusal is told of while that is shown: by the
- * number where what is shown is not the work item's own, but a list's or another's details.
+ * What is drawn, the number of the work item it changes, or the title of the one it creates, and how a refusal is told
+ * of while that is shown: by the number where what is shown is not the work item's own, but a list's or another's
+ * details.
  */
-const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
+const kinds: [string, ComponentType, number | string, typeof THERE | typeof NUMBER][] = [
   ["a property, from the details", Details, X.sequence_id, THERE],
   ["a label, from a row", RowLabels, X.sequence_id, THERE],
   ["a label, from a cell of the table", CellLabels, X.sequence_id, THERE],
@@ -216,6 +249,8 @@ const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
   ["an archival", Archival, X.sequence_id, THERE],
   ["a deletion", Deletion, X.sequence_id, THERE],
   ["an edit in its dialog", EditDialog, X.sequence_id, THERE],
+  ["a creation in a list's own row", QuickAdd, "Added", THERE],
+  ["a creation in its dialog", CreateDialog, "Created", THERE],
 ];
 
 beforeEach(async () => {
@@ -285,10 +320,12 @@ const refuse = async (call: Call, status = 403, code = "forbidden") => {
 };
 /** What says so where the change was made. */
 const saidThere = { type: "error", title: "toast.error", message: "errors.forbidden" };
-/** What names the work item, once nothing is left that shows it. */
-const late = (sequence: number, message = "errors.forbidden") => ({
+/** What names the work item, once nothing is left that shows it: one that was not created, by its title. */
+const named = (of: number | string) =>
+  typeof of === "string" ? `issue ${of}` : `change ${tab.project.identifier}-${of}`;
+const late = (of: number | string, message = "errors.forbidden") => ({
   type: "error",
-  title: `content_files.input.not_saved.change ${tab.project.identifier}-${sequence}`,
+  title: `content_files.input.not_saved.${named(of)}`,
   message,
 });
 
@@ -351,8 +388,8 @@ describe.each(kinds)("%s that brings no answer", (_what, Drawn, sequence, how) =
       for (const read of tab.nerve.calls.filter(({ method }) => method === "GET")) read.fail();
     });
     await settle();
-    const named = `content_files.input.not_known.change ${tab.project.identifier}-${sequence}`;
-    const title = still === "shown" && how === THERE ? "toast.error" : named;
+    const title =
+      still === "shown" && how === THERE ? "toast.error" : `content_files.input.not_known.${named(sequence)}`;
     expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
   });
 });
@@ -453,4 +490,55 @@ describe("a change refused once what it was made in is gone", () => {
     await refuse(written()[1]!, 503, "server_busy");
     expect(toasts).toEqual([late(X.sequence_id), late(X.sequence_id, "errors.server_busy")]);
   });
+});
+
+/** The user's draft, as nerve has it; what a form changes of it is on its way as the form goes. */
+const DRAFT = { ...draftOf("d"), payload: { name: "Plan" } };
+/** Of a draft's form, its new one, its change or its publication, sent as change is made. */
+function DraftForm({ sends }: { sends: "new" | "change" | "publish" }) {
+  const create = useCreate();
+  const form = {
+    workspaceSlug: "ws",
+    draft: new DraftBase(DRAFT),
+    formScope: usePermissionScope("ws", undefined, "draft"),
+    content: { retire: noop, restore: noop } as unknown as Parameters<typeof useUpdateCommand>[0]["content"],
+  };
+  const update = useUpdateCommand({
+    ...form,
+    use: { subject: "d", linksOnceChanged: false },
+    movesProject: () => false,
+    updateIssue: undefined,
+  });
+  const { executePublish } = usePublishCommand({
+    ...form,
+    draftId: "d",
+    descriptionLoadState: "ready",
+    assertSettled: noop,
+    finishClose: noop,
+  });
+  change = {
+    new: () => create({ project_id: null, name: " " }, true),
+    change: () => update({ priority: "high" }),
+    publish: () => executePublish({ name: "Renamed" }),
+  }[sends];
+  return null;
+}
+it.each([
+  ["new", "draft workspace_draft_issues.untitled"],
+  ["change", "draft Plan"],
+  ["publish", "publish Renamed"],
+] as const)("a draft's %s that nerve refuses once its form is gone is told of by its title", async (sends, what) => {
+  const { nerve, app } = tab;
+  const { respond } = nerve;
+  nerve.respond = (call) =>
+    call.path === "/api/v0/workspaces/ws/drafts" && call.method === "GET"
+      ? call.answer(json(200, { data: [DRAFT], total: 1, next_cursor: null }))
+      : respond?.(call);
+  await app.issue.workspaceDraftIssues.fetchIssues("ws");
+  const call = await made(() => <DraftForm sends={sends} />);
+  await render();
+  await refuse(call);
+  expect(toasts).toEqual([
+    { type: "error", title: `content_files.input.not_saved.${what}`, message: "errors.forbidden" },
+  ]);
 });

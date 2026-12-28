@@ -23,6 +23,7 @@ import { useIntake } from "@/hooks/store/use-intake";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
@@ -80,7 +81,7 @@ const isChanged = (data: IntakeForm) =>
  * closes it directly (or empties it, Create more on). The name follows the contract's rule: a hint under it, too long
  * as one types, blank once a submit is refused; a refused submit, nerve's refusal of the name too, gives it the focus.
  * The follow-ups of the submission are the form's only while it is mounted (R29): Back and Forward leave the page
- * though the dialog cannot close, and a late answer is then another page's.
+ * though the dialog cannot close, and a late answer is then another page's, but for a refusal, told by the name.
  */
 export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(props: TIntakeIssueCreateRoot) {
   const { workspaceSlug, projectId, handleModalClose, onSubmittingChange, closeRef } = props;
@@ -91,7 +92,8 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
   const mounted = useRef(false);
   // hooks
   const { submit } = useIntake();
-  const showRefusal = useFormRefusal(["name"]);
+  const underName = useFormRefusal(["name"]);
+  const refusedCreation = useRefusedByTitle("issue");
   const editorReady = useEditorReady();
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id;
@@ -152,6 +154,10 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
       ...(target_date ? { target_date } : {}),
     };
     const scope = { workspaceSlug, projectID: projectId, workspaceID: workspaceId };
+    const shown = () => mounted.current;
+    const refused = refusedCreation(body.name, { workspaceSlug, projectIDs: [projectId] }, shown, (error) =>
+      underName(error, (_name, message) => refuseName(message))
+    );
     setSubmitting(true);
 
     await followInSession(() => submit(scope, body), {
@@ -167,10 +173,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
         }
         setToast({ type: TOAST_TYPE.SUCCESS, title: t("toast.success"), message: t("issue_created_successfully") });
       },
-      failed: (error) => {
-        if (!mounted.current) return;
-        showRefusal(error, (_name, message) => refuseName(message));
-      },
+      failed: refused,
     });
     setSubmitting(false);
   };
