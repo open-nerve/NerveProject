@@ -128,11 +128,14 @@ type fakeSessions struct {
 	beforeWrite func() // runs before each conditional write: a transaction that commits first
 	afterWrite  func() // runs after each conditional write
 	reads       int
-	outsideTx   []string
+	outsideTx   []string // a refresh's calls made outside a transaction
 }
 
-func (f *fakeSessions) SessionForRefresh(_ context.Context, id uuid.UUID) (app.RefreshSession, error) {
+func (f *fakeSessions) SessionForRefresh(ctx context.Context, id uuid.UUID) (app.RefreshSession, error) {
 	f.reads++
+	if !sharedtest.InTx(ctx) {
+		f.outsideTx = append(f.outsideTx, "read")
+	}
 	s, ok := f.rows[id]
 	if !ok {
 		return app.RefreshSession{}, app.ErrNotFound

@@ -95,7 +95,7 @@ func TestRefreshRotates(t *testing.T) {
 		t.Errorf("tokens = %+v, claims %+v; want claims %+v and the session's end", tokens, f.tokens.issued, want)
 	}
 	if f.tx.Calls != 1 || len(f.sessions.outsideTx) != 0 {
-		t.Errorf("transactions %d, writes outside one %q; want one", f.tx.Calls, f.sessions.outsideTx)
+		t.Errorf("transactions %d, calls outside one %q; want one", f.tx.Calls, f.sessions.outsideTx)
 	}
 }
 
@@ -124,7 +124,7 @@ func TestRefreshDetectsReuse(t *testing.T) {
 		t.Errorf("Execute() = %v, want identity.refresh_token_invalid", err)
 	}
 	if !f.row.State.Revoked || f.row.reason != "reuse_detected" || !f.row.changedAt.Equal(now) || f.row.State.Generation != 3 || len(f.sessions.outsideTx) != 0 {
-		t.Errorf("session = %+v (%s at %v), writes outside the transaction %q; want revoked for reuse_detected now, in it",
+		t.Errorf("session = %+v (%s at %v), calls outside the transaction %q; want revoked for reuse_detected now, in it",
 			f.row.State, f.row.reason, f.row.changedAt, f.sessions.outsideTx)
 	}
 	want := `"level":"WARN","msg":"refresh token reused: session revoked","user_id":"` + userID.String() +
