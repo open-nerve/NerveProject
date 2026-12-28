@@ -235,16 +235,16 @@ it.each([
   await act(async () => vi.advanceTimersByTimeAsync(100));
 
   const { words, zone } = deleteZone();
-  // while it is not, what is under it takes the pointer
-  const isShown = () => isSeen(words) && takesPointer(zone);
-  expect(isShown()).toBe(false);
+  /** Whether its words are to be seen, and whether it takes the pointer: else what is under it does. */
+  const there = () => [isSeen(words), takesPointer(zone)];
+  expect(there()).toEqual([false, false]);
   const offered = async (id: string) => {
     const drag = await dragBy(cardOf(id));
-    const shown = isShown();
-    expect(await drag!.over(zone)).toBe(shown);
+    const [seen, taking] = there();
+    expect([taking, await drag!.over(zone)]).toEqual([seen, seen]);
     await drag!.cancel();
-    expect(isShown()).toBe(false);
-    return shown;
+    expect(there()).toEqual([false, false]);
+    return seen;
   };
   expect([await offered("hers"), await offered("theirs")]).toEqual([says.own, says.others]);
 });
