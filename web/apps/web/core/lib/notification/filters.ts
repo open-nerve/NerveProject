@@ -5,8 +5,8 @@
 
 // nerve imports
 import type {
+  MarkAllNotificationsReadRequest,
   Notification,
-  NotificationMarkAllRead,
   NotificationTab,
   NotificationType,
   operations,
@@ -127,7 +127,7 @@ export function matches(notification: Notification, filters: NotificationFilters
  * selects them; the all tab's types as an array only when there are some (T2; T8: type is one or more senders); no
  * read, as it marks the unread ones whether the list shows them alone or not
  */
-export function markAllBody(filters: NotificationFilters): NotificationMarkAllRead {
+export function markAllBody(filters: NotificationFilters): MarkAllNotificationsReadRequest {
   const types = typesOf(filters);
   return {
     tab: filters.tab,

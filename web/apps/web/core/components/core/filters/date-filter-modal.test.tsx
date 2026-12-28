@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { DateFilterModal } from "./date-filter-modal";
 
 vi.hoisted(() => {
@@ -10,7 +11,6 @@ vi.hoisted(() => {
   vi.setSystemTime(new Date(2026, 9, 30, 12));
 });
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // Exercise the form's validation boundary with a reversed selection that the calendar normally disables.
 vi.mock("@nerve/propel/calendar", () => ({
   Calendar: ({ onSelect }: { onSelect: (date: Date) => void }) => (
@@ -19,27 +19,17 @@ vi.mock("@nerve/propel/calendar", () => ({
     </button>
   ),
 }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: new Date(2026, 9, 30, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   selected.mockClear();
   closed.mockClear();
-  await act(async () =>
-    root.render(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />)
+  await draw(
+    <EmptyStores>
+      <DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />
+    </EmptyStores>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const apply = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "date_filter.apply")!;

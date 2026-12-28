@@ -42,7 +42,7 @@ func TestCommentPatchIncludesReactions(t *testing.T) {
 				t.Fatal("PATCH lost live reactions", got.Reactions)
 			}
 			if html == "<p>Before</p>" && (f.updated != nil || f.marked != nil) {
-				t.Fatal("no-op wrote audit")
+				t.Fatalf("no-op wrote audit: f.updated = %+v; f.marked = %+v", f.updated, f.marked)
 			}
 		})
 	}
@@ -80,7 +80,7 @@ func newCommentReaction() (*app.AddCommentReaction, *app.RemoveCommentReaction, 
 	_, _, w, c := newCommentWrites()
 	c.current.ActorID = bob
 	f := &commentReactionRows{writableComments: c, rows: map[app.ReactionKey]domain.CommentReaction{}}
-	d := app.AddCommentReactionDeps{Events: discardEvents{}, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.AddCommentReactionDeps{Events: discardEvents{}, Locks: w.locks, Comments: f, Reactions: f, Clock: w.log.clock()}
 	return app.NewAddCommentReaction(d), app.NewRemoveCommentReaction(d), w, f
 }
 func TestCommentReactions(t *testing.T) {
@@ -94,7 +94,7 @@ func TestCommentReactions(t *testing.T) {
 		t.Fatal(got)
 	}
 	if f.added == nil || f.added.By != alice || !f.added.At.Equal(clockNow) {
-		t.Fatal("reaction audit")
+		t.Fatalf("reaction audit: f.added = %+v", f.added)
 	}
 	_, err = a.Execute(as(alice), f.current.ID, "10084-65039")
 	wantRefused(t, err, domain.ErrReactionExists)
@@ -106,10 +106,10 @@ func TestCommentReactions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.rows) != 1 || f.removed.Key.ActorID != alice || !f.removed.At.Equal(clockNow) {
-		t.Fatal("caller scope")
+		t.Fatalf("caller scope: len(f.rows) = %d, want 1; f.removed = %+v", len(f.rows), f.removed)
 	}
 	if !reflect.DeepEqual(before, f.current) || f.marked != nil || f.updated != nil || w.issues.activities != nil || f.subscribed != nil {
-		t.Fatal("reaction touched parent audit")
+		t.Fatalf("reaction touched parent audit: before = %+v, want %+v; f.marked = %+v; f.updated = %+v; w.issues.activities = %+v; f.subscribed = %+v", before, f.current, f.marked, f.updated, w.issues.activities, f.subscribed)
 	}
 	for _, remove := range []bool{false, true} {
 		for _, kind := range []string{"hidden", "missing", "moved under lock", "deleted under lock", "invalid", "project archived", "issue archived"} {

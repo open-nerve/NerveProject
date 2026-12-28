@@ -44,9 +44,11 @@ func TestCheckIssuePatchAccepts(t *testing.T) {
 		}{string(p), IssuePatch{Priority: ptr(p)}, IssuePatch{Priority: ptr(p)}})
 	}
 	for _, tt := range tests {
-		if got, err := CheckIssuePatch(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: CheckIssuePatch() = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := CheckIssuePatch(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("CheckIssuePatch() = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -86,10 +88,12 @@ func TestCheckIssuePatchReportsEveryProblem(t *testing.T) {
 			}},
 	}
 	for _, tt := range tests {
-		var e *shared.Error
-		if _, err := CheckIssuePatch(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
-			t.Errorf("%s: CheckIssuePatch() = %v; want validation_failed with %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var e *shared.Error
+			if _, err := CheckIssuePatch(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
+				t.Errorf("CheckIssuePatch() = %v; want validation_failed with %+v", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -136,9 +140,11 @@ func TestChangesOf(t *testing.T) {
 		{"every label removed", IssuePatch{LabelIDs: set()}, Changes{Labels: Diff{Removed: []uuid.UUID{bug, ui}}}},
 	}
 	for _, tt := range tests {
-		if got := ChangesOf(i, tt.p); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: ChangesOf() = %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ChangesOf(i, tt.p); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ChangesOf() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 	orphan := Issue{IssueSummary: IssueSummary{Name: "Fix", StateID: todo}}
 	if got := ChangesOf(orphan, IssuePatch{SetParentID: true}); !reflect.DeepEqual(got, Changes{}) {
@@ -174,9 +180,11 @@ func TestUnassignable(t *testing.T) {
 		{"a guest kept, one who left added", []uuid.UUID{gus, out}, []uuid.UUID{out}, []shared.FieldError{refused(1)}},
 	}
 	for _, tt := range tests {
-		if got := Unassignable(Asked{Field: "assignee_ids", IDs: tt.asked}, tt.added, roles); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: Unassignable() = %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Unassignable(Asked{Field: "assignee_ids", IDs: tt.asked}, tt.added, roles); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Unassignable() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 

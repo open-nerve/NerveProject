@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { acme, countOf, notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cards, changeState, listRead, noteOf, renderList, settled } from "../fake-notification-list";
+import { acme, countOf, notificationRequests, pageOf } from "@/store/notification/fake-notifications";
+import { answer, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
 import { NotificationHeaderOptions } from "./header-options";
+import { host, settle } from "@/lib/fake-dom";
 
 // The head's Refresh and mark all read over the list they read again (P4 spec 2.4, 2.6, R7, R9): the head and the list
 // read the list by one key, one read as the page opens; each reads the first page again through the store and gives
@@ -16,46 +16,9 @@ import { NotificationHeaderOptions } from "./header-options";
 // no read more; a refused Refresh says why and leaves the list as it was; mark all read reads it again whether nerve
 // marked or refused, saying which. The store and HTTP are real; SWR is, with the test's cache.
 
-const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// the card's custom snooze dialog reads the profile (DateDropdown); it is never opened here
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
-  fixture.session.loginId = "one";
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
-});
-
-const nerve = () => fixture.tab.nerve;
+const nerve = () => tab.nerve;
 const LIST = notificationRequests.list(acme);
 const COUNT = notificationRequests.unreadCount(acme);
 const failure = () => host.querySelector('[role="alert"]');
@@ -66,9 +29,9 @@ const MARK_ALL = notificationRequests.markAllRead(acme);
 
 /** The list and the head's buttons at acme's address; nerve refuses the list's first read. */
 async function refusedFirstRead() {
-  await renderList(root, cache, <NotificationHeaderOptions />);
+  await renderList(<NotificationHeaderOptions />);
   (await listRead(nerve(), 0)).answer(problem(503, "server_busy"));
-  await settled();
+  await settle();
   expect(nerve().to(LIST)).toHaveLength(1);
   expect(failure()?.textContent).toContain("errors.server_busy");
 }
@@ -85,7 +48,7 @@ describe("NotificationHeaderOptions' refresh, over the list it refreshes", () =>
     await answer(again, pageOf([noteOf("One", 1)]));
     expect(failure()).toBeNull();
     expect(cards(host)).toEqual(["WEB-1 One"]);
-    await settled();
+    await settle();
     expect(nerve().to(LIST)).toHaveLength(2);
     expect(toasts).toEqual([]);
   });
@@ -94,7 +57,7 @@ describe("NotificationHeaderOptions' refresh, over the list it refreshes", () =>
     await refusedFirstRead();
     await act(async () => refresh()?.click());
     (await listRead(nerve(), 1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
@@ -127,7 +90,7 @@ describe("NotificationHeaderOptions' mark all read, over the list it reads again
     expect(toasts).toEqual([toast]);
     expect(failure()).toBeNull();
     expect(cards(host)).toEqual(["WEB-1 One"]);
-    await settled();
+    await settle();
     expect(nerve().to(LIST)).toHaveLength(2);
   });
 });
@@ -138,7 +101,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
    * view, whose read nerve refuses.
    */
   async function archivedViewRefusedWhile(press: () => HTMLButtonElement | null, sent: () => boolean) {
-    await renderList(root, cache, <NotificationHeaderOptions />);
+    await renderList(<NotificationHeaderOptions />);
     await answer(await listRead(nerve(), 0), pageOf([noteOf("One", 1)]));
     await act(async () => press()?.click());
     await act(async () => until(sent, "the head's request"));
@@ -147,7 +110,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
       .to(LIST)
       .find((call) => call.query.archived === "true");
     archived?.answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
   }
 
@@ -162,7 +125,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
     nerve()
       .to(COUNT)[0]
       ?.answer(json(200, countOf(0, 0)));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.all_read 1" }]);
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
@@ -174,7 +137,7 @@ describe("NotificationHeaderOptions' late answers, once the page shows other fil
     nerve()
       .to(COUNT)[0]
       ?.answer(json(200, countOf(1, 0)));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(cards(host)).toEqual([]);
   });

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentType, type ReactNode } from "react";
+import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams, type RouteObject } from "react-router";
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { dialog, press, settle } from "@/lib/fake-dom";
 import routes from "@/app/routes";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -25,7 +26,6 @@ import {
   projectOf,
   stateOf,
 } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 
 // A project's archives, each at its address and under the layouts the app's route table gives it: its work items, one
@@ -35,27 +35,9 @@ import { seedAccount } from "@/store/user/fake-account";
 // project's archive leaves behind what the first had open, a dialog, or out, a restore. Real stores and pages; the page
 // around them is not mounted (the sidebar, the workspace's wrapper).
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archives" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "archives" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 // the switcher of projects in the pages' breadcrumbs is another page's
 vi.mock("@/components/breadcrumbs/project", () => ({ ProjectBreadcrumb: () => null }));
-// jsdom lays nothing out: the rows are drawn as in view, and a drag scrolls nothing.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
-  autoScrollForElements: () => () => {},
-}));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 
 const ARCHIVED_AT = "2026-10-20T09:00:00Z";
 const ARCHIVES = "./(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/archives/";
@@ -120,18 +102,8 @@ const grouped = () => ({
 });
 
 beforeEach(async () => {
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
-  toasts.length = 0;
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   const { project, workspace } = tab;
   projects = {
     A: { ...project, member_role: 20 },
@@ -165,19 +137,12 @@ async function open(...paths: string[]) {
       <RouterProvider router={router} />
     </SWRConfig>
   );
-  await settle();
+  await settle(300);
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(300));
 const text = () => document.body.textContent ?? "";
 const textsOf = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
 /** The page's requests of nerve, each as "<path>", with what narrows a list. */
 const reads = () => tab.nerve.calls.map((call) => call.path + (call.query.archived ? "?archived" : ""));
-const click = (element: HTMLElement | null | undefined) =>
-  act(async () => {
-    expect(element).toBeTruthy();
-    element!.click();
-    await vi.advanceTimersByTimeAsync(300);
-  });
 
 it.each([
   ["its work items", "A/archives/issues", "/api/v0/projects/A/issues?archived"],
@@ -217,7 +182,7 @@ it("shows a work item's label in the list and on its own page", async () => {
   await open("A/archives/issues");
   expect(document.querySelector('[data-issue-id="old-A"]')?.textContent).toContain("Bug");
   await act(async () => router.navigate("/ws/projects/A/archives/issues/old"));
-  await settle();
+  await settle(300);
   expect(text()).toContain("issue.archive.banner_message");
   expect(text()).toContain("Bug");
 });
@@ -283,7 +248,7 @@ it("takes a work item's page away with its project, and reads it anew once the p
 /** Goes to another entry of the browser's history: -1 as Back does, 1 as Forward does. */
 const go = async (by: number) => {
   await act(async () => router.navigate(by));
-  await settle();
+  await settle(300);
   return router.state.location.pathname;
 };
 /**
@@ -295,11 +260,10 @@ async function openBoth(page: string) {
   expect(await go(-1)).toBe(`/ws/projects/B/archives/${page}`);
   expect(await go(1)).toBe(`/ws/projects/A/archives/${page}`);
 }
-const dialog = () => document.querySelector('[role="dialog"]');
 /** Chooses an item of the last row's menu. */
 const choose = async (item: string) => {
-  await click([...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')].at(-1));
-  await click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent === item));
+  await press([...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')].at(-1));
+  await press([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent === item));
 };
 
 // The dialog is a row's and goes with its project's list, mounted afresh by the layout or not; that the layout mounts
@@ -325,7 +289,7 @@ it.each([
     await until(() => tab.nerve.to(path).length === 1, "the restore");
     expect(await go(-1)).toBe(`/ws/projects/B/archives/${kind}`);
     await act(async () => tab.nerve.to(path)[0]!.answer(json(200, restored())));
-    await settle();
+    await settle(300);
     expect(toasts).toEqual([]);
     expect(router.state.location.pathname).toBe(`/ws/projects/B/archives/${kind}`);
   }

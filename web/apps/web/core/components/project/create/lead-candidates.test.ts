@@ -3,15 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { leadCandidates } from "./lead-candidates";
 
 // Who the creation's form offers as a new project's lead (M3 design 3.19): of the workspace's members, those nerve
 // takes as one.
-
-// The builders' module builds the account's store, which imports the tab's session; nothing here reads it.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const memberships = [
   membershipOf("ada", { role: 20 }),

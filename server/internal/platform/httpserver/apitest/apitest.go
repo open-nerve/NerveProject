@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -63,7 +64,8 @@ func Load(t testing.TB) *Contract {
 // CheckResponse fails t unless res, the response to req, is documented by
 // req's operation: the status, the Content-Type, the body schema and, for a
 // problem, a code the operation may answer (x-problem-codes, M2 design
-// 3.11) under the code's one status. The code is recorded for Main.
+// 3.11) under the code's one status. The code is recorded for Main and
+// Answers.
 // res.Body stays readable for the caller.
 func (c *Contract) CheckResponse(t testing.TB, req *http.Request, res *http.Response) {
 	t.Helper()
@@ -72,7 +74,8 @@ func (c *Contract) CheckResponse(t testing.TB, req *http.Request, res *http.Resp
 		t.Fatalf("read response body: %v", err)
 	}
 	res.Body = io.NopCloser(bytes.NewReader(body))
-	if err := c.validateResponse(req, res.StatusCode, res.Header, body); err != nil {
+	test, _, _ := strings.Cut(t.Name(), "/")
+	if err := c.validateResponse(test, req, res.StatusCode, res.Header, body); err != nil {
 		t.Errorf("%s %s answered %d %s: %v", req.Method, req.URL.Path, res.StatusCode, body, err)
 	}
 }
@@ -237,7 +240,7 @@ func load(path string) (*Contract, error) {
 	return &Contract{doc: doc, router: router}, nil
 }
 
-func (c *Contract) validateResponse(req *http.Request, status int, header http.Header, body []byte) error {
+func (c *Contract) validateResponse(test string, req *http.Request, status int, header http.Header, body []byte) error {
 	route, pathParams, err := c.router.FindRoute(req)
 	if err != nil {
 		return fmt.Errorf("no documented operation: %w", err)
@@ -252,7 +255,7 @@ func (c *Contract) validateResponse(req *http.Request, status int, header http.H
 	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
 		return err
 	}
-	return c.checkProblemCode(route.Operation, status, header, body)
+	return c.checkProblemCode(test, route.Operation, status, header, body)
 }
 
 func (c *Contract) validateRequest(req *http.Request) error {

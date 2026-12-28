@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 )
 
@@ -14,7 +13,7 @@ type projectImageBindings struct{ bindings asset.ImageBindings }
 
 func projectImageRequest(q project.CoverImageChange) asset.ImageBindingRequest {
 	return asset.ImageBindingRequest{Host: asset.ImageBindingHost{ApplicantID: q.ActorID, WorkspaceID: q.WorkspaceID, ProjectID: q.ProjectID, NewProject: q.NewProject}, Changes: []asset.ImageChange{
-		{Field: "cover_image_asset_id", Purpose: assetdomain.ProjectCover, CurrentID: q.Current, NextID: q.Next},
+		{Field: "cover_image_asset_id", Purpose: asset.ProjectCover, CurrentID: q.Current, NextID: q.Next},
 	}}
 }
 func (p projectImageBindings) LockImageBindings(ctx context.Context, q project.CoverImageChange) (time.Time, error) {
@@ -30,7 +29,7 @@ func (p projectImageReader) ReadProjectImages(ctx context.Context, viewer uuid.U
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.CoverImageAssetID != nil {
-			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: assetdomain.ProjectCover, WorkspaceID: ref.WorkspaceID, ProjectID: ref.ProjectID})
+			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: asset.ProjectCover, WorkspaceID: ref.WorkspaceID, ProjectID: ref.ProjectID})
 		}
 	}
 	images, err := p.images.ReadBoundImages(ctx, viewer, query)

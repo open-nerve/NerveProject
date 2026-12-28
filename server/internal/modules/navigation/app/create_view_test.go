@@ -2,12 +2,14 @@ package app_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // creating is a creation of a view on the route of a kind: a project's views by the project's id, or a workspace's by
@@ -47,12 +49,10 @@ func TestCreatingAView(t *testing.T) {
 	for _, tt := range []struct {
 		route   creating
 		project *uuid.UUID
-		calls   []string
+		decided []string
 	}{
-		{onWeb, &web, []string{"words project", "facts web", "authorize alice view.create acme/web",
-			"begin write", "share workspace acme", "share project web", "authorize alice view.create acme/web", "now", "insert", "end write"}},
-		{onAcme, nil, []string{"words workspace", "slug acme", "authorize alice workspace_view.create acme/-",
-			"begin write", "share slug acme", "authorize alice workspace_view.create acme/-", "now", "insert", "end write"}},
+		{onWeb, &web, decided("view.create", "acme/web")},
+		{onAcme, nil, decided("workspace_view.create", "acme/-")},
 	} {
 		t.Run(tt.route.kind, func(t *testing.T) {
 			w := newWorld()
@@ -60,7 +60,7 @@ func TestCreatingAView(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, tt.calls...)
+			sharedtest.WantWrites(t, w.calls, slices.Concat([]string{"Validate " + tt.route.kind}, tt.decided, []string{"Now", "InsertView", "Commit write"})...)
 			want := domain.View{ID: got.ID, WorkspaceID: acme, ProjectID: tt.project, OwnedByID: alice, CreatedAt: moment, UpdatedAt: moment,
 				Content: domain.Content{Name: "Mine", DisplayFilters: shared.DefaultListDisplayFilters(),
 					DisplayProperties: shared.DefaultListDisplayProperties()}}
@@ -150,11 +150,7 @@ func TestTheRefusalsOfACreation(t *testing.T) {
 			if len(w.inserted) != 0 {
 				t.Errorf("inserted %+v; want nothing", w.inserted)
 			}
-			for _, call := range w.calls {
-				if call == "now" {
-					t.Error("the clock was read")
-				}
-			}
+			sharedtest.WantNone(t, w.calls, "Now")
 		})
 	}
 }
@@ -170,7 +166,7 @@ func TestABadBodyReadsNothing(t *testing.T) {
 			project, workspace := noWords(w)
 			_, err := route.create(t, w, project, workspace, domain.NewView{Name: " "})
 			want422(t, err)
-			wantCalls(t, w, "words "+route.kind)
+			wantStoppedAt(t, w, "Validate "+route.kind)
 		})
 	}
 }
@@ -190,8 +186,7 @@ func TestTheToggleUnderTheLock(t *testing.T) {
 	project, workspace = noWords(w)
 	_, err := onWeb.create(t, w, project, workspace, domain.NewView{Name: "v"})
 	wantSame(t, err, domain.ErrViewsDisabled)
-	wantCalls(t, w, "words project", "facts web", "authorize alice view.create acme/web",
-		"begin write", "share workspace acme", "share project web", "authorize alice view.create acme/web", "end write")
+	wantStoppedAt(t, w, decided("view.create", "acme/web")...)
 }
 
 // A creation answers every problem of its body in one 422 (spec 2.5): those of its name, its description and its
@@ -241,7 +236,7 @@ func TestEveryProblemOfABodyInOneRefusal(t *testing.T) {
 			if other.filters != nil {
 				t.Errorf("the other kind's words were asked: %v", other.filters)
 			}
-			wantCalls(t, w, "words "+route.kind)
+			wantStoppedAt(t, w, "Validate "+route.kind)
 		})
 	}
 }

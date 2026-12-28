@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/buildinfo"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -54,33 +53,5 @@ func TestNewAppCrawlJobRuns(t *testing.T) {
 	}
 	if beforeLink != afterLink || beforeIssue != issueRow(t, w, item) || beforeActivity != descriptionRows(t, w, "issue_activities", item) {
 		t.Fatal("composed crawl changed link audit, issue or activity")
-	}
-}
-
-// waitUniqueLinkCrawl waits only for a fresh seed or first use of this exact
-// link/URL pair. A duplicate or historical match fails instead of hiding work.
-func waitUniqueLinkCrawl(t *testing.T, w issueWorld, link answeredLink) {
-	t.Helper()
-	tick := time.NewTicker(25 * time.Millisecond)
-	defer tick.Stop()
-	deadline := time.NewTimer(15 * time.Second)
-	defer deadline.Stop()
-	for {
-		var count, maxAttempts int
-		var state, queue string
-		if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*),coalesce(min(state::text),''),coalesce(min(queue),''),coalesce(min(max_attempts),0) FROM river_job WHERE kind='issue.crawl_link' AND args->>'link_id'=$1 AND args->>'url'=$2`, link.ID.String(), link.URL).Scan(&count, &state, &queue, &maxAttempts); err != nil {
-			t.Fatal(err)
-		}
-		if count != 1 || queue != "default" || maxAttempts != 3 {
-			t.Fatalf("crawl jobs=%d queue=%s attempts=%d; want unique default/3 for %s %q", count, queue, maxAttempts, link.ID, link.URL)
-		}
-		if state == "completed" {
-			return
-		}
-		select {
-		case <-tick.C:
-		case <-deadline.C:
-			t.Fatalf("crawl job state=%s; want completed for %s %q", state, link.ID, link.URL)
-		}
 	}
 }

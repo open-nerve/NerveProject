@@ -1,4 +1,4 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { readFileSync } from "node:fs";
 import type { TestInfo } from "@playwright/test";
 
@@ -15,13 +15,17 @@ import {
   type Api,
 } from "../../fixtures/api";
 import { expectIssueList } from "../../fixtures/assert/issue";
-import { newAccount, accountId, emailFor } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
 import { openCommands } from "../../fixtures/power-k";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { instantKey } from "../../fixtures/instant";
 import {
   createIssue,
@@ -53,12 +57,11 @@ test("I18 (API): visible same-sequence issues rank before title hits; hidden hig
   const dotted = fixture.cases.find((row) => row.name === "I and İ stored, İ asked");
   if (!folded || !dotted) throw new Error("the shared Unicode identifier examples are missing");
   const projects: Awaited<ReturnType<typeof createProject>>[] = [];
-  await folded.identifiers.reduce(async (before, identifier) => {
-    await before;
+  for (const identifier of folded.identifiers) {
     const project = await createProject(api, admin.token, slug, { name: identifier, identifier, network: 0 });
     await addProjectMembers(api, admin.token, project.id, [{ member_id: member.id, role: 15 }]);
     projects.push(project);
-  }, Promise.resolve());
+  }
   const [plain, dottedProject] = projects;
   if (!plain || !dottedProject) throw new Error("missing visible projects");
   const a = await createIssue(api, member.token, plain.id, { name: "Orbit release" });
@@ -129,10 +132,9 @@ test("I18 (API): relation selection excludes every live stored type in both dire
   const { admin, member, slug } = await searchWorld(api, info);
   const project = await createProject(api, admin.token, slug, { name: "Relations", identifier: "REL" });
   const other = await createProject(api, admin.token, slug, { name: "Other", identifier: "OTHER" });
-  await [project, other].reduce(async (before, p) => {
-    await before;
+  for (const p of [project, other]) {
     await addProjectMembers(api, admin.token, p.id, [{ member_id: member.id, role: 15 }]);
-  }, Promise.resolve());
+  }
   const source = await createIssue(api, member.token, project.id, { name: "Related" });
   const allowed = await createIssue(api, member.token, other.id, { name: "Related" });
   const relations: {
@@ -142,8 +144,7 @@ test("I18 (API): relation selection excludes every live stored type in both dire
   const directions = (["relates_to", "duplicate", "blocked_by"] as const).flatMap((relation_type) =>
     [false, true].map((reverse) => ({ relation_type, reverse }))
   );
-  await directions.reduce(async (before, { relation_type, reverse }) => {
-    await before;
+  for (const { relation_type, reverse } of directions) {
     const target = await createIssue(api, member.token, other.id, { name: "Related" });
     // blocked_by is stored as requested; unlike blocking it does not swap endpoints.
     const [relation] = await createIssueRelations(api, member.token, reverse ? target.id : source.id, {
@@ -152,7 +153,7 @@ test("I18 (API): relation selection excludes every live stored type in both dire
     });
     if (!relation) throw new Error("the new relation is missing");
     relations.push({ relation, target });
-  }, Promise.resolve());
+  }
   const query = { q: "Related", for: "relation" as const, issue_id: source.id };
   expectIssueList(await searchIssues(api, member.token, slug, query), [allowed.id]);
   expectIssueList(await searchIssues(api, member.token, slug, { ...query, limit: 1 }), [allowed.id]);
@@ -253,22 +254,20 @@ test("I18 (page): native command search keeps relevance order, exact Unicode and
   const ranked = (await searchIssues(api, seed.member.token, seed.slug, { q: numeric })).data;
   expect(ranked.map((issue) => issue.id)).toEqual([b.id, a.id]);
   expect(ranked.every((issue) => !issue.name.includes(numeric))).toBe(true);
-  await [
+  for (const { q, ids } of [
     { q: "中文", ids: [chinese.id] },
     { q: "%_\\", ids: [literal.id] },
     { q: "WEB-1", ids: [a.id] },
     { q: numeric, ids: ranked.map((issue) => issue.id) },
-  ].reduce(async (previous, { q, ids }) => {
-    await previous;
+  ]) {
     await input.fill(q);
     await expect(results).toHaveCount(ids.length);
     await expect
       .poll(() => results.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-value"))))
       .toEqual(ids.map((id) => `issue-${id}`));
     expect(queries.at(-1)?.get("q")).toBe(q);
-    await c12Evidence(page, "B19", `modal-query-${q}`);
     expect(queries.at(-1)?.has("project_id")).toBe(false);
-  }, Promise.resolve());
+  }
   await input.fill("cAtAloG");
   const projectResult = page.getByRole("option", { name: "Command Catalog", exact: true });
   await expect(projectResult).toBeVisible();
@@ -277,7 +276,7 @@ test("I18 (page): native command search keeps relevance order, exact Unicode and
     watch.apiRequests.filter((request) => request === `GET /api/v0/workspaces/${seed.slug}/projects`)
   ).toHaveLength(directoryBefore);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/projects/${other.id}/issues`);
+  await expectArrival(page, `/${seed.slug}/projects/${other.id}/issues`);
   await expectListPageQuiet(page, watch);
 });
 
@@ -309,13 +308,8 @@ test("I18 (page): search errors offer GET retry and a delayed previous query can
   await input.fill("First search");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Something went wrong on the server. Please try again.");
-  await c12Evidence(page, "B19", "search-get-refusal");
   await expect(page.getByRole("option", { name: /^No results found/ })).toHaveCount(0);
-  expect(
-    (
-      await answerTo(page, "GET", path, () => alert.getByRole("button", { name: "Retry", exact: true }).click())
-    ).status()
-  ).toBe(200);
+  expect((await answerTo(page, "GET", path, () => retryButton(alert).click())).status()).toBe(200);
   const firstResult = page.locator(`[role="option"][data-value="issue-${first.id}"]`);
   await expect(firstResult).toBeVisible();
   const release = await holdAnswer(page, "GET", path);
@@ -332,7 +326,7 @@ test("I18 (page): search errors offer GET retry and a delayed previous query can
   await expect(current).toBeVisible();
   await expect(firstResult).toHaveCount(0);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${next.sequence_id}`);
+  await expectArrival(page, `/${seed.slug}/browse/WEB-${next.sequence_id}`);
   expect(watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) .*issues/.test(request))).toEqual([]);
   await expectListPageQuiet(page, watch, {
     failures: [`500 GET ${path}`],
@@ -374,7 +368,6 @@ for (const role of [5, 20] as const) {
     await expect(page.locator(`[role="option"][data-value="issue-${hidden.id}"]`)).toHaveCount(0);
     await input.fill(`WEB-${hidden.sequence_id}`);
     await expect(page.getByRole("option", { name: /^No results found/ })).toBeVisible();
-    await c12Evidence(page, "B19", `own-only-no-result-role-${role}`);
     await expectListPageQuiet(page, watch);
   });
 }
@@ -401,12 +394,11 @@ test("I18 (page): Back and reopening the same query retire the previous project 
   try {
     await updateIssue(api, seed.member.token, old.id, { name: "Removed title" });
     const current = await createIssue(api, seed.member.token, seed.project.id, { name: "Current needle" });
-    await moveWithinApp(page, `/${seed.slug}/projects/${beta.id}/issues`);
-    await expect(page.locator(`[data-issue-id="${betaIssue.id}"]`)).toBeVisible();
+    await moveWithinApp(page, `/${seed.slug}/projects/${beta.id}/issues`, issueRow(page, betaIssue.id));
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expect(issueTitle(page)).toBeVisible();
     await openCommands(page);
     await page.getByRole("combobox").fill("needle");
     const result = page.locator(`[role="option"][data-value="issue-${current.id}"]`);
@@ -417,7 +409,6 @@ test("I18 (page): Back and reopening the same query retire the previous project 
     expect((await previous.json()).data.map((row: { id: string }) => row.id)).toEqual([old.id]);
     await expect(result).toBeVisible();
     await expect(page.locator(`[role="option"][data-value="issue-${old.id}"]`)).toHaveCount(0);
-    await c12Evidence(page, "B19", "modal-back-late-answer-retired");
     await page.getByRole("combobox").press("ControlOrMeta+k");
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await openCommands(page);
@@ -495,8 +486,11 @@ test("I18 (page): / opens the top navigation's search, and the list of shortcuts
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 
-  await moveWithinApp(page, "/settings/profile/general");
-  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await moveWithinApp(
+    page,
+    "/settings/profile/general",
+    page.getByRole("button", { name: "Save changes", exact: true })
+  );
   await page.evaluate(() => delete document.documentElement.dataset.lastKey);
   await page.keyboard.press("/");
   await expect(lastKey).toHaveAttribute("data-last-key", "/ left");
@@ -520,11 +514,11 @@ test("I18 (page): top navigation owns native search, IME and late answers across
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
   await input.dispatchEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true });
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`);
+  await expectArrival(page, `/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`);
   await expect(input).toHaveValue("");
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+  await expect(issueTitle(page)).toHaveValue(issue.name);
   const path = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const received = deferred<void>();
   const release = await holdAnswer(page, "GET", path, 1, () => received.resolve());
@@ -534,22 +528,19 @@ test("I18 (page): top navigation owns native search, IME and late answers across
     await received.promise;
     await updateIssue(api, seed.member.token, old.id, { name: "Retired" });
     const fresh = await createIssue(api, seed.member.token, seed.project.id, { name: "Late fresh" });
-    await moveWithinApp(page, `/${seed.slug}/projects/${other.id}/issues`);
-    await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+    await moveWithinApp(page, `/${seed.slug}/projects/${other.id}/issues`, addIssueButton(page));
     await expect(input).toHaveValue("");
     await expect(page.locator("[cmdk-list]")).toHaveCount(0);
     await page.goBack();
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await expect(issueTitle(page)).toHaveValue(issue.name);
     await input.fill("Late");
     await expect(results).toHaveCount(1);
     await expect(results).toHaveAttribute("data-value", `issue-${fresh.id}`);
-    await c12Evidence(page, "B19", "top-back-late-answer-retired");
     const response = await answerTo(page, "GET", path, release);
     released = true;
     expect(response.status()).toBe(200);
     expect((await response.json()).data.map((row: { id: string }) => row.id)).toEqual([old.id]);
     await expect(results).toHaveAttribute("data-value", `issue-${fresh.id}`);
-    await c12Evidence(page, "B19", "top-back-late-answer-retired");
     await input.press("ControlOrMeta+k");
     await expect(page.locator("[cmdk-list]")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);

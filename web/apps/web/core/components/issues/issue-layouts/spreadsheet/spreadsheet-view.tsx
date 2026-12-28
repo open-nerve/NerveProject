@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import React, { useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve constants

@@ -1,12 +1,13 @@
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer, login } from "../../fixtures/auth";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { anotherBrowser } from "../../fixtures/people";
 import { expectDecoded, profileImagePage, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { filePixel } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 import { test } from "../../fixtures/profile-image-wire";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 pageFileStory(
   "F5 (page): real avatar and cover uploads bind separately, replace same-name bytes, survive reload and a new login, and clear",
@@ -46,11 +47,9 @@ pageFileStory(
     const avatar = await upload("avatar", 2, redPixel);
     expect(avatar).not.toBe(first);
     expect(
-      await db.query("SELECT avatar_asset_id, cover_image_asset_id, first_name FROM users WHERE id=$1", [
-        image.owner.id,
-      ])
+      await storedRows(db, "users", { id: image.owner.id }, "avatar_asset_id", "cover_image_asset_id", "first_name")
     ).toEqual([{ avatar_asset_id: avatar, cover_image_asset_id: cover, first_name: "" }]);
-    expect(await db.query("SELECT is_deleted FROM file_assets WHERE id=$1", [first])).toEqual([{ is_deleted: true }]);
+    expect(await storedRows(db, "file_assets", { id: first }, "is_deleted")).toEqual([{ is_deleted: true }]);
     await page.reload();
     await expectDecoded(page.getByRole("button", { name: "Change avatar", exact: true }).locator("img"));
     const browser = page.context().browser();

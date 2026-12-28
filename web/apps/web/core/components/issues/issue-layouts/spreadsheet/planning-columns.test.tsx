@@ -8,12 +8,12 @@
 // caption, the project's lists read once for all its rows; a cycle picked is the cycle alone, a module picked one
 // addition or removal, applied in the work item's turn to the set it then holds. The layout, the table, rows,
 // dropdowns, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, ProjectPreferences } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
+import { pick, settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -24,32 +24,15 @@ import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/fake-projects";
 import { ProjectLayoutRoot } from "../roots/project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "cells" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "cells" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   const { now, old, alpha, beta, gamma } = planning(tab.project);
   /** The project's cycles and modules as nerve lists them: not archived, and archived (archived=true). */
   const directory = {
@@ -66,7 +49,6 @@ beforeEach(async () => {
   };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 
@@ -96,17 +78,7 @@ const readsOf = (domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/A/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-async function pick(text: string) {
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (item) => item.textContent === text
-  );
-  await act(async () => {
-    option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-}
 
 /**
  * The project's table, its rows as nerve lists them; display changes the shown properties, order_by the saved order.

@@ -137,9 +137,11 @@ func TestCheckRoleChange(t *testing.T) {
 		{"the cap fails closed for a member whose workspace role is outside the three, which no membership has",
 			RoleChange{Caller: bothAdmin, Own: false, From: guest, WorkspaceRole: 10, To: member}, guestOnly},
 	} {
-		if err := CheckRoleChange(tt.c); !sameProblem(err, tt.want) {
-			t.Errorf("%s: CheckRoleChange(%+v) = %v, want %v", tt.name, tt.c, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if err := CheckRoleChange(tt.c); !sameProblem(err, tt.want) {
+				t.Errorf("CheckRoleChange(%+v) = %v, want %v", tt.c, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -169,8 +171,10 @@ func TestCheckRemoval(t *testing.T) {
 		{"a project role outside the three", 25, false, shared.RoleGuest, ErrRoleTooHigh},
 		{"an admin removes a role between the three", shared.RoleAdmin, false, 10, ErrRoleTooHigh},
 	} {
-		if err := CheckRemoval(tt.caller, tt.own, tt.role); !sameProblem(err, tt.want) {
-			t.Errorf("%s: CheckRemoval(%d, %v, %d) = %v, want %v", tt.name, tt.caller, tt.own, tt.role, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if err := CheckRemoval(tt.caller, tt.own, tt.role); !sameProblem(err, tt.want) {
+				t.Errorf("CheckRemoval(%d, %v, %d) = %v, want %v", tt.caller, tt.own, tt.role, err, tt.want)
+			}
+		})
 	}
 }

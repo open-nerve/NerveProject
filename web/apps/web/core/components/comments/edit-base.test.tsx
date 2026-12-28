@@ -5,32 +5,22 @@
 import { act } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "comments" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "comments" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 let stored: string;
 let revision: number;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   editorDOM();
   tab = await bodyImagesTab();
-  toasts.length = 0;
   revision = 0;
   const { respond } = tab.nerve;
   tab.nerve.respond = (call) => {
@@ -46,9 +36,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const row = () => ({ ...tab.comment, comment_html: stored, updated_at: `2026-10-31T00:00:0${revision}Z` });
@@ -121,7 +108,7 @@ for (const when of ["open", "withdrawn"] as const) {
       await changed(when, "<p>Elsewhere</p>");
       expect(tab.editor()!.textContent).toBe("Elsewhere");
       expect(text()).not.toContain("content_files.input");
-      if (how === "Save") await tab.click("save");
+      if (how === "Save") await click("save");
       else
         await act(async () =>
           tab.editor()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
@@ -137,7 +124,7 @@ for (const when of ["open", "withdrawn"] as const) {
     await changed(when, "<p>Elsewhere</p>");
     await tab.paste("<p>Typed</p>");
     expect(text()).not.toContain("content_files.input");
-    await tab.click("save");
+    await click("save");
     await waitForPickerDOM(() => edits().length === 1, "the save");
     const sent = (edits()[0]!.body as { comment_html: string }).comment_html;
     expect(sent).toContain("Elsewhere");
@@ -151,7 +138,7 @@ for (const when of ["open", "withdrawn"] as const) {
     expect(tab.editor()!.textContent).toContain("Typed");
     expect(tab.editor()!.textContent).not.toContain("Elsewhere");
     expect(text()).toContain("content_files.input.conflict");
-    expect(tab.button("save").disabled).toBe(true);
+    expect(button("save").disabled).toBe(true);
     expect(edits()).toEqual([]);
   });
 }
@@ -162,7 +149,7 @@ it("what the user typed and deleted again is no edit: the comment written elsewh
   await tab.eraseBody(1);
   await changed("open", "<p>Elsewhere</p>");
   expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Elsewhere", false]);
-  await tab.click("save");
+  await click("save");
   await waitForPickerDOM(() => !tab.editor(), "the edit ended");
   expect(edits()).toEqual([]);
 });
@@ -207,7 +194,7 @@ it("the comment written elsewhere that comes with the end of the archive is in t
   await waitForPickerDOM(() => !!tab.editor(), "the editor again");
   expect(tab.editor()!.textContent).toBe("Elsewhere again");
   await tab.paste("<p>Typed</p>");
-  await tab.click("save");
+  await click("save");
   await waitForPickerDOM(() => edits().length === 1, "the save");
   const sent = (edits()[0]!.body as { comment_html: string }).comment_html;
   expect(sent).toContain("Elsewhere again");

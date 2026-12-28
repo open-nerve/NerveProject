@@ -19,7 +19,6 @@ func TestAssetContentReadNoWrites(t *testing.T) {
 	t.Parallel()
 	var cfg config.Config
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM); cfg = *c })
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	id := w.newWorkItem(t)
 	row := assetRowForHost(t, w, domain.ScopeIssue, id, id)
 	key, err := domain.NewObjectKey('o', row.ID, uuid.New())

@@ -36,7 +36,8 @@ func (t *Transfer) begin(w http.ResponseWriter, r *http.Request, size int64, upl
 	now := time.Now()
 	end := now.Add(duration)
 	ctx, cancel := context.WithDeadline(r.Context(), end)
-	b := &transferBudget{ctx: ctx, cancel: cancel, controller: http.NewResponseController(w), end: end, idle: t.deps.Files.TransferIdleTimeout, upload: upload, lastRead: now, lastWrite: now, interrupted: make(chan struct{})}
+	b := &transferBudget{ctx: ctx, cancel: cancel, controller: http.NewResponseController(w), end: end, idle: t.deps.Files.TransferIdleTimeout,
+		upload: upload, lastRead: now, lastWrite: now, interrupted: make(chan struct{})}
 	if err := b.refresh(true); err != nil {
 		cancel()
 		return nil, err

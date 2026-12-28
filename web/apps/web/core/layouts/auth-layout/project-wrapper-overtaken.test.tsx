@@ -5,9 +5,9 @@
  */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -25,10 +25,6 @@ import { ProjectAuthWrapper } from "./project-wrapper";
 type Tab = Awaited<ReturnType<typeof projectTab>>;
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Tab }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }), useNavigate: () => vi.fn() }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.tab.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => import("@/hooks/store/fake-store-hooks"));
 vi.mock("@/hooks/store/use-project-preferences", () => import("@/hooks/store/fake-store-hooks"));
@@ -39,37 +35,24 @@ vi.mock("@/hooks/store/use-cycles", () => import("@/hooks/store/fake-store-hooks
 vi.mock("@/hooks/store/use-modules", () => import("@/hooks/store/fake-store-hooks"));
 
 const PAGES = "the pages of the project";
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let cache: Cache<unknown>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   emptyStores();
   stores.workspaces = [acme, beta];
   held.tab = await projectTab({ workspace: acme }, { workspace: beta });
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 /** Mounts the wrapper of web, its page a paragraph, as a page of the project mounts it. */
 const mount = () =>
-  act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => cache }}>
-        <ProjectAuthWrapper projectId={web.id}>
-          <p>{PAGES}</p>
-        </ProjectAuthWrapper>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache }}>
+      <ProjectAuthWrapper projectId={web.id}>
+        <p>{PAGES}</p>
+      </ProjectAuthWrapper>
+    </SWRConfig>
   );
 /** The reads of the project nerve was asked for, in order. */
 const reads = () =>
@@ -78,15 +61,13 @@ const reads = () =>
 const asked = (count: number) => act(async () => until(() => reads().length === count, `read ${count} of the project`));
 /** Nerve answers the read of the project at index with web. */
 const answer = (index: number) => act(async () => reads()[index]!.answer(json(200, web)));
-/** Lets three seconds of the fake time pass, past SWR's deduping window, for anything more to be sent or shown. */
-const later = () => act(async () => vi.advanceTimersByTimeAsync(3_000));
 
 it("shows the member his pages once nerve answers its read, and reads the project no more", async () => {
   await mount();
   await asked(1);
   expect(host.textContent).toBe("");
   await answer(0);
-  await later();
+  await settle(3_000);
   expect([host.textContent, reads().length]).toEqual([PAGES, 1]);
 });
 
@@ -99,10 +80,10 @@ it("reads the project once more when another read overtook its own, and shows th
   await answer(1);
   expect(await act(async () => other)).toEqual(web);
   await answer(0);
-  await later();
+  await settle(3_000);
   // the overtaken read is no answer: the wrapper still shows nothing, and has read the project again
   expect([host.textContent, reads().length]).toEqual(["", 3]);
   await answer(2);
-  await later();
+  await settle(3_000);
   expect([host.textContent, reads().length]).toEqual([PAGES, 3]);
 });

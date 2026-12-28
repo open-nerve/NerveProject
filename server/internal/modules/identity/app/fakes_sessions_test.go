@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeStore is every repository port, in memory.
@@ -26,7 +27,7 @@ type fakeStore struct {
 }
 
 func (s *fakeStore) CreateUser(ctx context.Context, u app.NewUser) error {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		s.outsideTx = append(s.outsideTx, "user")
 	}
 	if s.createErr != nil {
@@ -37,7 +38,7 @@ func (s *fakeStore) CreateUser(ctx context.Context, u app.NewUser) error {
 }
 
 func (s *fakeStore) CreateDefaultProfile(ctx context.Context, _, userID uuid.UUID, _ time.Time) error {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		s.outsideTx = append(s.outsideTx, "profile")
 	}
 	s.profiles = append(s.profiles, userID)
@@ -45,7 +46,7 @@ func (s *fakeStore) CreateDefaultProfile(ctx context.Context, _, userID uuid.UUI
 }
 
 func (s *fakeStore) CreateSession(ctx context.Context, n app.NewSession) error {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		s.outsideTx = append(s.outsideTx, "session")
 	}
 	s.sessions = append(s.sessions, n)
@@ -86,7 +87,7 @@ func (f *fakeLogins) FindLoginAccount(_ context.Context, email string) (app.Logi
 
 func (f *fakeLogins) LockForCredentials(ctx context.Context, id uuid.UUID) (app.LockedAccount, error) {
 	f.locks++
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		f.outsideTx = append(f.outsideTx, "lock")
 	}
 	if id != f.account.ID {
@@ -96,7 +97,7 @@ func (f *fakeLogins) LockForCredentials(ctx context.Context, id uuid.UUID) (app.
 }
 
 func (f *fakeLogins) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string, now time.Time) error {
-	if !inTx(ctx) || id != f.account.ID {
+	if !sharedtest.InTx(ctx) || id != f.account.ID {
 		f.outsideTx = append(f.outsideTx, "password of "+id.String())
 	}
 	f.hashUpdates = append(f.hashUpdates, hash)
@@ -106,7 +107,7 @@ func (f *fakeLogins) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash 
 }
 
 func (f *fakeLogins) CreateSession(ctx context.Context, n app.NewSession) error {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		f.outsideTx = append(f.outsideTx, "session")
 	}
 	f.sessions = append(f.sessions, n)
@@ -127,11 +128,14 @@ type fakeSessions struct {
 	beforeWrite func() // runs before each conditional write: a transaction that commits first
 	afterWrite  func() // runs after each conditional write
 	reads       int
-	outsideTx   []string
+	outsideTx   []string // a refresh's calls made outside a transaction
 }
 
-func (f *fakeSessions) SessionForRefresh(_ context.Context, id uuid.UUID) (app.RefreshSession, error) {
+func (f *fakeSessions) SessionForRefresh(ctx context.Context, id uuid.UUID) (app.RefreshSession, error) {
 	f.reads++
+	if !sharedtest.InTx(ctx) {
+		f.outsideTx = append(f.outsideTx, "read")
+	}
 	s, ok := f.rows[id]
 	if !ok {
 		return app.RefreshSession{}, app.ErrNotFound
@@ -154,7 +158,7 @@ func (f *fakeSessions) at(g app.SessionGeneration) (*fakeSession, bool) {
 }
 
 func (f *fakeSessions) RotateSession(ctx context.Context, g app.SessionGeneration, newHash []byte) (bool, error) {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		f.outsideTx = append(f.outsideTx, "rotate")
 	}
 	s, ok := f.at(g)
@@ -167,7 +171,7 @@ func (f *fakeSessions) RotateSession(ctx context.Context, g app.SessionGeneratio
 }
 
 func (f *fakeSessions) RevokeForReuse(ctx context.Context, id uuid.UUID, now time.Time) error {
-	if !inTx(ctx) {
+	if !sharedtest.InTx(ctx) {
 		f.outsideTx = append(f.outsideTx, "revoke")
 	}
 	if s, ok := f.rows[id]; ok && !s.State.Revoked {

@@ -4,9 +4,9 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssue } from "../../fixtures/issues";
 import { notificationWorld, notificationsPath, shownCards } from "../../fixtures/notification-pages";
 import { listNotifications, notificationsSent } from "../../fixtures/notifications";
+import { anotherBrowser } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // H2–H4's page version of nerve's own change (M7 design 3.3; P4 spec 2.11, R22, R24; re-93 m10, m13): a work item
 // archived by nerve's auto-archive, which no one wrote, is said on its card to be archived by "Nerve", whose picture is

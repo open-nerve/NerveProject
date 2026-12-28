@@ -18,17 +18,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// listedRelations are the relations the account name lists of the work
-// item id, in their order, each as "<type> <other work item's name>".
-func (w issueWorld) listedRelations(t *testing.T, name string, id uuid.UUID) []string {
-	t.Helper()
-	var said []string
-	for _, r := range listIn[answeredRelation](t, w.send(t, name, http.MethodGet, relationsOf(id), "", http.StatusOK)) {
-		said = append(said, r.RelationType+" "+r.Issue.Name)
-	}
-	return said
-}
-
 // Ordinary scope excludes ended/deleted memberships and archived/deleted
 // projects, while the explicitly authorized archived source keeps its scope.
 func TestRelationListUsesVisibleProjects(t *testing.T) {

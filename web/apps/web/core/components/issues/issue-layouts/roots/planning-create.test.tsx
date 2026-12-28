@@ -8,10 +8,11 @@
 // sends nothing. Once nerve confirms a work item in the page's cycle or module the page reads its progress again, and
 // not otherwise. An edit shows its work item's own modules, an archived one by its name and caption. The page's header,
 // the app's modals, the form and its fields, the rows, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click, type } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
@@ -24,7 +25,6 @@ import { listIssue } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -41,33 +41,17 @@ import {
   made,
   moduleField,
   modulePreferencesOf,
-  pick,
+  pickFrom,
   planningPageTab,
   projectField,
   rowShown,
   send,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form and its fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
@@ -87,9 +71,6 @@ const M2 = "019a0000-0000-7000-8000-0000000000d2";
 const GONE = "019a0000-0000-7000-8000-0000000000d9";
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** Each page: its route, its header, its preferences. */
@@ -109,25 +90,24 @@ const pages: Record<
   },
 };
 /** A tab at the page of type, as planningPageTab, as the fields say: a member's, of project A unless it says. */
-async function opened(type: PlanningPageStoreType, fields: Parameters<typeof planningPageTab>[1] = {}) {
-  bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[type].params };
-  page = await planningPageTab(type, { role: 15, ...fields });
-  bound.app = page.app;
+async function opened(kind: PlanningPageStoreType, fields: Parameters<typeof planningPageTab>[1] = {}) {
+  bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[kind].params };
+  page = await planningPageTab(kind, { role: 15, ...fields });
 }
 /** The page's header and the app's modals, before its work items, as the app puts them. */
-const around = (type: PlanningPageStoreType) => (
+const around = (kind: PlanningPageStoreType) => (
   <>
-    <div data-header>{pages[type].header}</div>
+    <div data-header>{pages[kind].header}</div>
     <WorkItemLevelModals workItemIdentifier={undefined} />
   </>
 );
 /** Shows the page of type, its one work item (the page's, or row) listed, in the list. */
-async function shown(type: PlanningPageStoreType, row?: Issue) {
+async function shown(kind: PlanningPageStoreType, row?: Issue) {
   const list = row ? layouts.list.page(true, row) : page.listOf("list");
-  await page.show(pages[type].preferences(layouts.list.display), list, around(type));
+  await page.show(pages[kind].preferences(layouts.list.display), list, around(kind));
 }
 /** Opens the page header's new work item, whose form keeps the page's project. */
-const fromHeader = () => act(async () => headerButton("issue.add.label")?.click());
+const fromHeader = () => click(headerButton("issue.add.label"));
 /** Opens the app's own new work item, of no page, whose form lets the project be changed. */
 const fromApp = () => act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
 
@@ -152,12 +132,12 @@ const listed = (project: Project, cycle: Partial<Cycle> = {}) => {
 /** From now on nerve answers each read of project A's lists as listed, the page's cycle as cycle says. */
 const answeringLists = (cycle: Partial<Cycle> = {}) => answeringPlanningLists(listed(page.project, cycle));
 /** The reads of the progress of the page's cycle or module. */
-const progressReads = (type: PlanningPageStoreType) =>
-  page.nerve.to(type === CYCLE ? cycleRequests.progress({ id: C1 }) : moduleRequests.progress({ id: M1 }));
+const progressReads = (kind: PlanningPageStoreType) =>
+  page.nerve.to(kind === CYCLE ? cycleRequests.progress({ id: C1 }) : moduleRequests.progress({ id: M1 }));
 /** Waits a while for what would follow nerve's answer, then the page's progress reads. */
-async function progressAfterwards(type: PlanningPageStoreType) {
+async function progressAfterwards(kind: PlanningPageStoreType) {
   await act(async () => vi.advanceTimersByTimeAsync(100));
-  return progressReads(type);
+  return progressReads(kind);
 }
 
 it("reads the project's two lists as the form opens; until both answer its fields show loading, holding the page's cycle", async () => {
@@ -214,10 +194,7 @@ it("with Create more on, starts the next work item with the page's cycle too", a
   const name = () => form()!.querySelector<HTMLInputElement>("#name")!;
   await until(() => name().value === "", "the next form");
   expect(cycleField()?.textContent).toBe("common.cycle: Now");
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name(), "Second");
-    name().dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(name(), "Second");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 2, "the second creation");
   expect(creates()[1]!.body).toMatchObject({ name: "Second", cycle_id: C1 });
@@ -229,12 +206,12 @@ it("sends another cycle picked in the form, as picked, in one POST; nerve's work
   await shown(CYCLE);
   await fromHeader();
   await until(() => !loading(cycleField()), "the lists");
-  await pick(cycleField, "Next");
+  await pickFrom(cycleField, "Next");
   expect(cycleField()?.textContent).toBe("common.cycle: Next");
   await send("#name", "Elsewhere", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Elsewhere", cycle_id: C2 })]);
   await act(async () => creates()[0]!.answer(json(201, made("Elsewhere", { cycle_id: C2 }))));
-  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["success"]);
   expect(await progressAfterwards(CYCLE)).toEqual([]);
   expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
@@ -246,7 +223,7 @@ it("sends no cycle_id once No cycle is picked in the form", async () => {
   await shown(CYCLE);
   await fromHeader();
   await until(() => !loading(cycleField()), "the lists");
-  await pick(cycleField, "cycle.no_cycle");
+  await pickFrom(cycleField, "cycle.no_cycle");
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
   await send("#name", "None", form);
   expect(creates()).toHaveLength(1);
@@ -307,16 +284,12 @@ it("clears the form's cycle and modules as its project changes, and sends neithe
   await fromApp();
   await until(() => !loading(cycleField()), "the lists");
   expect(cycleField()?.textContent).toBe("common.cycle: Now");
-  await pick(projectField, "B");
+  await pickFrom(projectField, "B");
   await until(() => fieldOf("common.project")?.textContent === "common.project: B", "the project B");
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
   const elsewhere = () => page.nerve.to("/api/v0/projects/B/issues").filter((call) => call.method === "POST");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Moved");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Moved");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => elsewhere().length === 1, "the creation in B");
   expect(elsewhere()[0]!.body).toMatchObject({ name: "Moved" });
@@ -332,7 +305,7 @@ it("starts the form with the page's module; taken out of it, the one POST has no
   await fromHeader();
   await until(() => !loading(moduleField()), "the lists");
   expect(moduleField()?.textContent).toBe("common.modules: Core");
-  await pick(moduleField, "Core");
+  await pickFrom(moduleField, "Core");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
   await send("#name", "Loose", form);
   expect(creates()).toHaveLength(1);
@@ -348,7 +321,7 @@ it("sends the page's module and another added in the form, in one POST; nerve's 
   await shown(MODULE);
   await fromHeader();
   await until(() => !loading(moduleField()), "the lists");
-  await pick(moduleField, "Edge");
+  await pickFrom(moduleField, "Edge");
   expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Edge");
   await send("#name", "Both", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Both", module_ids: [M1, M2] })]);

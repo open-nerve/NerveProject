@@ -165,21 +165,23 @@ func TestMainViolationsCatchesEachGap(t *testing.T) {
 			[]string{"broken_test.go: parsing //go:build line: missing close paren"}},
 	}
 	for _, tt := range tests {
-		dir := t.TempDir()
-		for name, src := range tt.files {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
-				t.Fatal(err)
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, src := range tt.files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
-		}
-		var want []string
-		for _, w := range tt.want {
-			if rest, inDir := strings.CutPrefix(w, "DIR"); inDir {
-				w = filepath.Clean(dir) + rest
+			var want []string
+			for _, w := range tt.want {
+				if rest, inDir := strings.CutPrefix(w, "DIR"); inDir {
+					w = filepath.Clean(dir) + rest
+				}
+				want = append(want, w)
 			}
-			want = append(want, w)
-		}
-		if got := mainViolations(dir, "project"); !slices.Equal(got, want) {
-			t.Errorf("%s: %q, want %q", tt.name, got, want)
-		}
+			if got := mainViolations(dir, "project"); !slices.Equal(got, want) {
+				t.Errorf("%q, want %q", got, want)
+			}
+		})
 	}
 }

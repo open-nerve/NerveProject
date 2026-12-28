@@ -124,11 +124,13 @@ func TestCheckWorkspacePatch(t *testing.T) {
 		}},
 	}
 	for _, tt := range tests {
-		err := CheckWorkspacePatch(tt.p)
-		var se *shared.Error
-		if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || !slices.Equal(se.Fields, tt.want) {
-			t.Errorf("%s: CheckWorkspacePatch(%+v) = %#v, want validation_failed with %v", tt.name, tt.p, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckWorkspacePatch(tt.p)
+			var se *shared.Error
+			if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || !slices.Equal(se.Fields, tt.want) {
+				t.Errorf("CheckWorkspacePatch(%+v) = %#v, want validation_failed with %v", tt.p, err, tt.want)
+			}
+		})
 	}
 }
 

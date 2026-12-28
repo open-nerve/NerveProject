@@ -18,7 +18,7 @@ import { PlanningListSearch } from "@/components/planning/list-search";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // store
-import type { ModuleListKind } from "@/store/planning/module_filter.store";
+import type { ModuleListKind } from "@/store/planning/module-filter.store";
 // local imports
 import { ModuleFiltersSelection } from "./dropdowns/filters/root";
 import { ModuleOrderByDropdown } from "./dropdowns/order-by";

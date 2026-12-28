@@ -1,157 +1,15 @@
 package bootstrap
 
 import (
-	"fmt"
 	"net/http"
 	"reflect"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// joinedItem is a work item as a write answers it, with its cycle and its
-// modules.
-type joinedItem struct {
-	ID        uuid.UUID   `json:"id"`
-	CycleID   *uuid.UUID  `json:"cycle_id"`
-	ModuleIDs []uuid.UUID `json:"module_ids"`
-	CreatedAt time.Time   `json:"created_at"`
-	UpdatedAt time.Time   `json:"updated_at"`
-}
-
-// cycleNames names the world's accounts and the cycles and modules given
-// (cycles, by id), and the moments given, for the tests' readable rows.
-type cycleNames struct {
-	w       issueWorld
-	cycles  map[uuid.UUID]string
-	moments map[string]string
-}
-
-func (n cycleNames) of(id *uuid.UUID) string {
-	if id == nil {
-		return "-"
-	}
-	for name, account := range n.w.ids {
-		if account == *id {
-			return name
-		}
-	}
-	if name, ok := n.cycles[*id]; ok {
-		return name
-	}
-	return id.String()
-}
-
-func (n cycleNames) at(at time.Time) string {
-	if name, ok := n.moments[at.UTC().Format(time.RFC3339Nano)]; ok {
-		return name
-	}
-	return at.UTC().Format(time.RFC3339Nano)
-}
-
-// moment names at name in n's rows.
-func (n cycleNames) moment(name string, at time.Time) {
-	n.moments[at.UTC().Format(time.RFC3339Nano)] = name
-}
-
-// cycleRows are the work item's cycle_issues rows, in the order made: its
-// cycle, made by whom and when, and, for a row left, by whom and when,
-// each row of the work item's workspace and project.
-func (n cycleNames) cycleRows(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	rows, err := n.w.pool.Query(pgtest.Soon(t), `SELECT c.cycle_id, c.created_by_id, c.created_at, c.updated_by_id, c.updated_at, c.deleted_at,
-		c.workspace_id = i.workspace_id AND c.project_id = i.project_id FROM cycle_issues c JOIN issues i ON i.id = c.issue_id
-		WHERE c.issue_id = $1 ORDER BY c.created_at, c.id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var cycle uuid.UUID
-		var made, changed *uuid.UUID
-		var at, updated time.Time
-		var deleted *time.Time
-		var under bool
-		if err := rows.Scan(&cycle, &made, &at, &changed, &updated, &deleted, &under); err != nil {
-			t.Fatal(err)
-		}
-		row := fmt.Sprintf("%s made by %s at %s", n.of(&cycle), n.of(made), n.at(at))
-		switch {
-		case !under:
-			row += " outside the work item's project"
-		case deleted != nil:
-			row += fmt.Sprintf(", left by %s at %s, written at %s", n.of(changed), n.at(*deleted), n.at(updated))
-		case !updated.Equal(at) || n.of(changed) != n.of(made):
-			row += fmt.Sprintf(", changed by %s at %s", n.of(changed), n.at(updated))
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// cycleActivity is the work item's activity, in its order: each row's
-// field, verb, values, identifiers and sentence, by whom and when.
-func (n cycleNames) cycleActivity(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	rows, err := n.w.pool.Query(pgtest.Soon(t), `SELECT coalesce(field, ''), verb, coalesce(old_value, '-'), coalesce(new_value, '-'),
-		old_identifier, new_identifier, comment, actor_id, created_at FROM issue_activities WHERE issue_id = $1 ORDER BY id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var field, verb, old, value, comment string
-		var oldID, newID, actor *uuid.UUID
-		var at time.Time
-		if err := rows.Scan(&field, &verb, &old, &value, &oldID, &newID, &comment, &actor, &at); err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, fmt.Sprintf("%s %s %q→%q %s→%s %q by %s at %s", field, verb, old, value, n.of(oldID), n.of(newID), comment, n.of(actor), n.at(at)))
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// audit is the work item's last writer and moment, as stored.
-func (n cycleNames) audit(t *testing.T, item uuid.UUID) string {
-	t.Helper()
-	var by uuid.UUID
-	var at time.Time
-	if err := n.w.pool.QueryRow(pgtest.Soon(t), "SELECT updated_by_id, updated_at FROM issues WHERE id = $1", item).Scan(&by, &at); err != nil {
-		t.Fatal(err)
-	}
-	return "by " + n.of(&by) + " at " + n.at(at)
-}
-
-// wantRows checks got against want, line by line.
-func wantRows(t *testing.T, what string, got, want []string) {
-	t.Helper()
-	if !slices.Equal(got, want) {
-		t.Errorf("%s:\n%s\nwant\n%s", what, strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-// joinWrite is name's write of method path with body on a work item,
-// answered want, as the item it answers.
-func (w issueWorld) joinWrite(t *testing.T, name, method, path, body string, want int) joinedItem {
-	t.Helper()
-	var item joinedItem
-	decodeAnswer(t, w.send(t, name, method, path, body, want), &item)
-	return item
-}
 
 // The app puts work items in Web's cycles through their own field (M6 P3a
 // spec 2.3, 2.4, R4, R5): bob creates one in Sprint, its row and its

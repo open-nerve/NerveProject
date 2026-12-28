@@ -4,6 +4,7 @@ import { observable, runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import type { Cycle, CycleListItem, CycleProgress, CycleUpdate, Progress } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { CycleDetailsSidebar } from "./root";
 
@@ -77,4 +78,10 @@ export async function unmount() {
 
 /** Renders the sidebar of the cycle of cycleId, of web in acme; close is its handleClose. */
 export const renderSidebar = (props: Omit<ComponentProps<typeof CycleDetailsSidebar>, "workspaceSlug">) =>
-  act(async () => page.root?.render(<CycleDetailsSidebar workspaceSlug="acme" {...props} />));
+  act(async () =>
+    page.root?.render(
+      <EmptyStores>
+        <CycleDetailsSidebar workspaceSlug="acme" {...props} />
+      </EmptyStores>
+    )
+  );

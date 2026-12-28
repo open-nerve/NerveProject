@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // listing is a list of the views of a route's kind: a project's by its id, or a workspace's own by its slug.
@@ -28,16 +29,15 @@ func TestListingTheViews(t *testing.T) {
 		name  string
 		route creating
 		world func(*world)
-		calls []string
+		own   string // its one read, once decided
 	}{
-		{"a project's", onWeb, nil, []string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned any", "end read"}},
+		{"a project's", onWeb, nil, "ProjectViews web owned any"},
 		{"a project's, own only", onWeb, func(w *world) {
 			w.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return ownOnly, nil }
-		}, []string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned alice", "end read"}},
+		}, "ProjectViews web owned alice"},
 		{"a project's, views off", onWeb, func(w *world) { w.projects[web] = app.ProjectFacts{WorkspaceID: acme} },
-			[]string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned any", "end read"}},
-		{"a workspace's", onAcme, nil, []string{"begin read", "slug acme", "authorize alice workspace_view.read acme/-",
-			"workspace views acme owned any", "end read"}},
+			"ProjectViews web owned any"},
+		{"a workspace's", onAcme, nil, "WorkspaceViews acme owned any"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld()
@@ -49,7 +49,11 @@ func TestListingTheViews(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, w.listed) {
 				t.Errorf("list = %+v, %v; want the store's, in its order", got, err)
 			}
-			wantCalls(t, w, tt.calls...)
+			if tt.route.kind == "project" {
+				wantRead(t, w, "view.read", "acme/web", tt.own)
+			} else {
+				wantRead(t, w, "workspace_view.read", "acme/-", tt.own)
+			}
 		})
 	}
 }
@@ -85,11 +89,7 @@ func TestTheRefusalsOfAList(t *testing.T) {
 			if got != nil {
 				t.Errorf("listed %+v; want nothing", got)
 			}
-			for _, call := range w.calls {
-				if call == "project views web owned any" || call == "workspace views acme owned any" {
-					t.Errorf("listed: %s", call)
-				}
-			}
+			sharedtest.WantNone(t, w.calls, "ProjectViews", "WorkspaceViews")
 		})
 	}
 }

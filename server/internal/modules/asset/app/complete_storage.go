@@ -31,7 +31,8 @@ func sealContent(ctx context.Context, ports SealingDeps, source domain.ObjectRec
 	if err != nil {
 		return verifiedObject{}, err
 	}
-	if sealed.Key != target.info.Key || sealed.ETag != target.info.ETag || sealed.Size != target.info.Size || sealed.ContentType != target.info.ContentType || original.proof.SHA256 != target.proof.SHA256 {
+	if sealed.Key != target.info.Key || sealed.ETag != target.info.ETag || sealed.Size != target.info.Size || sealed.ContentType != target.info.ContentType ||
+		original.proof.SHA256 != target.proof.SHA256 {
 		return verifiedObject{}, domain.ErrObjectChanged
 	}
 	return target, nil

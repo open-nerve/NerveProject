@@ -9,13 +9,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // deleteOver is deleteIssue over w's locks and rows as they are when it is
 // called, its clock at clockNow: after gated rebuilds w's locks, it is
 // deleteIssue over the gated ones.
 func deleteOver(w *world) *app.DeleteIssue {
-	return app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: discardEvents{}, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
+	return app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: w.log.clock(), Delete: removalOver(w, discardEvents{})})
 }
 
 // newDelete is deleteIssue over newUpdate's world: web's work item 7, made
@@ -26,19 +27,17 @@ func newDelete() (*app.DeleteIssue, *world, uuid.UUID) {
 }
 
 // deletingRows are the calls of the deletion of the rows of the work items
-// ids, a subtree, in the global order of M4 design 3.5: the work items,
-// their intake rows (M7 P2a spec 2.10), their assignees, their labels,
-// their cycle and module memberships (M6 P3a spec 2.5), their relations,
-// their subscribers, their activity.
+// ids, a subtree: the steps' (removalOver), in their order.
 func deletingRows(ids []uuid.UUID) []string {
-	return []string{line("DeleteIssueRows", ids), line("DeleteIssueIntakeRows", ids), line("DeleteIssueAssigneeRows", ids), line("DeleteIssueLabelRows", ids),
-		line("DeleteIssueCycleRows", ids), line("DeleteIssueModuleRows", ids), line("LockIssueRelationRows", ids), line("DeletedAt", []uuid.UUID(nil)), line("DeleteLockedRelationRows", ids[:1]), line("DeleteIssueLinkRows", ids), line("DeleteIssueSubscriberRows", ids), line("DeleteIssueMentionRows", ids), line("DeleteIssueCommentRows", ids), line("DeleteIssueReactionRows", ids), line("DeleteIssueCommentReactionRows", ids), line("DeleteIssueActivityRows", ids), line("DeleteIssueDescriptionVersionRows", ids)}
+	return []string{line("DeleteRows:issues", ids), line("DeleteRows:intake_issues", ids),
+		line("LockIssueRelationRows", ids), line("DeletedAt", []uuid.UUID(nil)), line("DeleteLockedRelationRows", ids[:1]),
+		line("DeleteRows:issue_links", ids)}
 }
 
 // A deletion, in the order of M4 design 3.5: Locks' calls, its decisions
 // on issue.delete (lockedAs); the work item's subtree, read under the
 // lock; the clock; the rows of each work item of the subtree, table by
-// table in the global order (deletingRows), each alice's at the moment.
+// table in the steps' order (deletingRows), each alice's at the moment.
 // The subtree holds two work items under the one deleted, which is not its
 // first, so that a deletion of the work item asked for alone, or of the
 // subtree's first alone, shows. An archived work item is deleted as any
@@ -65,11 +64,9 @@ func TestDeleteIssueDeletesTheWorkItemsSubtreeAndItsRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			calls := slices.Concat(lockedAs(domain.ActionDelete, id), []string{line("Subtree", id), "Now"}, deletingRows(subtree))
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
-			deletion := app.IssueDeletion{IssueIDs: subtree, By: alice, At: clockNow}
-			if want := slices.Repeat([]app.IssueDeletion{deletion}, 14); !reflect.DeepEqual(w.issues.deletions, want) {
+			sharedtest.WantWrites(t, w.log.calls, calls...)
+			deletion := app.IssueDeletion{ProjectID: web, IssueIDs: subtree, By: alice, At: clockNow}
+			if want := slices.Repeat([]app.IssueDeletion{deletion}, len(stepTables)); !reflect.DeepEqual(w.issues.deletions, want) {
 				t.Errorf("the deletions %+v, want %+v", w.issues.deletions, want)
 			}
 		})
@@ -84,26 +81,26 @@ func TestDeleteIssueDeletesTheWorkItemsSubtreeAndItsRows(t *testing.T) {
 // a row.
 func TestDeleteIssueRefusals(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world, id *uuid.UUID)
-		want  error
-		calls int // of lockedAs'
+		name string
+		set  func(w *world, id *uuid.UUID)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, 1},
-		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrIssueNotFound, 2},
-		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), 2},
-		{"the project deleted while the lock waited", func(w *world, _ *uuid.UUID) { w.project.locked = nil }, domain.ErrIssueNotFound, 4},
+		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, "GetIssue outside tx"},
+		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrIssueNotFound, "Authorize outside tx"},
+		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), "Authorize outside tx"},
+		{"the project deleted while the lock waited", func(w *world, _ *uuid.UUID) { w.project.locked = nil }, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 		{"the work item deleted meanwhile", func(w *world, _ *uuid.UUID) { w.project.waited = func() { w.issues.issue.ID = uuid.NewV7() } },
-			domain.ErrIssueNotFound, 5},
-		{"no longer seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.ErrIssueNotFound, 6},
-		{"no longer allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.Forbidden()} }, shared.Forbidden(), 6},
-		{"archived", func(w *world, _ *uuid.UUID) { w.project.locked.Archived = true }, domain.ErrProjectArchived, 6},
+			domain.ErrIssueNotFound, sharedtest.UnderTheLock},
+		{"no longer seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
+		{"no longer allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.Forbidden()} }, shared.Forbidden(), sharedtest.UnderTheLock},
+		{"archived", func(w *world, _ *uuid.UUID) { w.project.locked.Archived = true }, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newDelete()
 			tt.set(w, &id)
 			err := uc.Execute(as(alice), id)
-			wantRefusal(t, w, err, tt.want, lockedAs(domain.ActionDelete, id)[:tt.calls])
+			wantRefusal(t, w, err, tt.want, tt.at)
 			if len(w.issues.deletions) != 0 {
 				t.Errorf("the deletions %+v, want none", w.issues.deletions)
 			}
@@ -114,8 +111,8 @@ func TestDeleteIssueRefusals(t *testing.T) {
 // A port that fails ends the deletion with its failure, as itself, and no
 // call after it runs: the transaction rolls back whatever was deleted.
 func TestDeleteIssueStopsAtAFailingPort(t *testing.T) {
-	for _, port := range []string{"GetIssue", "Authorize", "Lock", "Subtree", "DeleteIssueRows", "DeleteIssueIntakeRows", "DeleteIssueAssigneeRows",
-		"DeleteIssueLabelRows", "DeleteIssueCycleRows", "DeleteIssueModuleRows", "LockIssueRelationRows", "DeletedAt", "DeleteLockedRelationRows", "DeleteIssueLinkRows", "DeleteIssueSubscriberRows", "DeleteIssueMentionRows", "DeleteIssueCommentRows", "DeleteIssueReactionRows", "DeleteIssueCommentReactionRows", "DeleteIssueActivityRows", "DeleteIssueDescriptionVersionRows"} {
+	for _, port := range []string{"GetIssue", "Authorize", "Lock", "Subtree", "DeleteRows:issues", "DeleteRows:intake_issues",
+		"LockIssueRelationRows", "DeletedAt", "DeleteLockedRelationRows", "DeleteRows:issue_links"} {
 		t.Run(port, func(t *testing.T) {
 			uc, w, id := newDelete()
 			w.log.fail = port

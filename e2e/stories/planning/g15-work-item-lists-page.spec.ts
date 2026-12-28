@@ -9,14 +9,15 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, dismissToasts, recordApi, toast } from "../../fixtures/cycle-pages";
 import { cycleCalls } from "../../fixtures/cycles";
+import { dayFromToday } from "../../fixtures/days";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule, moduleCalls } from "../../fixtures/modules";
 import {
-  bodiesSent,
   cycleListWorld,
   listQueries,
   shownItems,
@@ -25,8 +26,9 @@ import {
 } from "../../fixtures/planning-list-pages";
 import { ids, idsDown } from "../../fixtures/planning-lists";
 import { dragOnto } from "../../fixtures/project-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G15's page version, the work items' side (M6 P7b spec 2.3–2.8, 2.14; R3, R4, R7, R9, R17): Web's list as mem uses it
 // in his browser, by its cycles and its modules. Its filter by cycle offers No cycle and the cycles that are not
@@ -50,7 +52,7 @@ function rowsWithin(within: Locator): Promise<string[]> {
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")?.slice(9) ?? "").toSorted());
 }
 
-test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, archived, with W2; grouped by cycle its groups are Sprint, Next, Ended and Old, archived, Web's archive read once, then None; its cycle filter offers No cycle, Sprint, Next and Ended, and No cycle lists W3 alone; on the board W3 dragged out of None into Sprint is one change of its cycle and its order, the counts following nerve, and W1 dragged into Ended sends nothing and says why; the table orders by the cycles' names both ways and by the modules' names down, a work item by its first module", async ({
+test("G15 (page): Web's own list groups and filters by cycle and by module", async ({
   api,
   browserName,
   db,
@@ -109,100 +111,106 @@ test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, a
   const queries = listQueries(page, web.id);
   await page.goto(w.projectPath);
 
-  // Grouped by module: W1 in Alpha and in Gamma, which is named and captioned archived, with W2.
-  await expect.poll(() => listGroupNames(page)).toEqual(["Alpha", "Beta", "Gamma, Archived", "None"]);
-  const group = (name: string) => page.getByRole("button", { name, exact: true }).locator("xpath=../../..");
-  await expect.poll(() => rowsWithin(group("Alpha"))).toEqual(["W1"]);
-  await expect.poll(() => rowsWithin(group("Gamma, Archived"))).toEqual(["W1", "W2"]);
+  await test.step("Grouped by module: W1 in Alpha and in Gamma, which is named and captioned archived, with W2", async () => {
+    await expect.poll(() => listGroupNames(page)).toEqual(["Alpha", "Beta", "Gamma, Archived", "None"]);
+    const group = (name: string) => page.getByRole("button", { name, exact: true }).locator("xpath=../../..");
+    await expect.poll(() => rowsWithin(group("Alpha"))).toEqual(["W1"]);
+    await expect.poll(() => rowsWithin(group("Gamma, Archived"))).toEqual(["W1", "W2"]);
+  });
 
-  // Grouped by cycle: nerve's order of Web's cycles, Old archived after them, None last; Web's archive read once.
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
-  if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
-  const byCycle = await answerTo(page, "PATCH", preferences, () =>
-    groupBy.locator("../..").getByRole("button", { name: "Cycle", exact: true }).click()
-  );
-  expect(byCycle.status()).toBe(200);
-  await page.keyboard.press("Escape");
-  await expect.poll(() => listGroupNames(page)).toEqual(["Sprint", "Next", "Ended", "Old, Archived", "None"]);
-  expect(
-    requests().requests.filter((request) => request === `GET /api/v0/projects/${web.id}/cycles?archived=true`),
-    "the reads of Web's archive of cycles"
-  ).toHaveLength(1);
+  await test.step("Grouped by cycle: nerve's order of Web's cycles, Old archived after them, None last", async () => {
+    // Web's archive read once.
+    const groupBy = groupByToggle(await displayPanel(page));
+    if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
+    const byCycle = await answerTo(page, "PATCH", preferences, () =>
+      groupBy.locator("../..").getByRole("button", { name: "Cycle", exact: true }).click()
+    );
+    expect(byCycle.status()).toBe(200);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => listGroupNames(page)).toEqual(["Sprint", "Next", "Ended", "Old, Archived", "None"]);
+    expect(
+      requests().requests.filter((request) => request === `GET /api/v0/projects/${web.id}/cycles?archived=true`),
+      "the reads of Web's archive of cycles"
+    ).toHaveLength(1);
+  });
 
-  // The cycle filter offers No cycle and Web's cycles but the archived Old; No cycle lists W3 alone, and taken out
-  // again, all four.
-  const chip = await addCondition(page, "Cycle");
-  await expect(page.getByRole("option")).toHaveText(["No cycle", "Sprint", "Next", "Ended"]);
-  const none = await answerTo(page, "PATCH", preferences, () =>
-    page.getByRole("option", { name: "No cycle", exact: true }).click()
-  );
-  expect(none.status()).toBe(200);
-  await page.keyboard.press("Escape");
-  await expect.poll(() => queries.some((query) => query.get("cycle_id") === "none")).toBe(true);
-  await expect.poll(() => shownItems(page)).toEqual(["W3"]);
-  const all = await answerTo(page, "PATCH", preferences, () =>
-    chip.getByRole("button", { name: "Remove filter", exact: true }).click()
-  );
-  expect(all.status()).toBe(200);
-  await expect.poll(() => shownItems(page)).toEqual(["W1", "W2", "W3", "W4"]);
+  await test.step("The cycle filter offers No cycle and Web's cycles but the archived Old", async () => {
+    // No cycle lists W3 alone, and taken out again, all four.
+    const chip = await addCondition(page, "Cycle");
+    await expect(page.getByRole("option")).toHaveText(["No cycle", "Sprint", "Next", "Ended"]);
+    const none = await answerTo(page, "PATCH", preferences, () =>
+      page.getByRole("option", { name: "No cycle", exact: true }).click()
+    );
+    expect(none.status()).toBe(200);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => queries.some((query) => query.get("cycle_id") === "none")).toBe(true);
+    await expect.poll(() => shownItems(page)).toEqual(["W3"]);
+    const all = await answerTo(page, "PATCH", preferences, () => removeFilterButtons(chip).click());
+    expect(all.status()).toBe(200);
+    await expect.poll(() => shownItems(page)).toEqual(["W1", "W2", "W3", "W4"]);
+  });
 
-  // The board by cycle: W3 dragged out of None into Sprint is one change, of its cycle and its order; the columns'
-  // counts follow nerve's answer, which has the row and the activity of W3's joining Sprint.
-  const board = await answerTo(page, "PATCH", preferences, () => workItemLayoutButton(page, "Board").click());
-  expect(board.status()).toBe(200);
   const column = (key: string) => page.locator(`[id^="${key}__"]`);
-  const card = (id: string) => page.locator(`[id^="issue_${id}_"]`);
-  const count = (name: string) => page.getByRole("button", { name, exact: true }).locator("..");
-  await expect(column(sprint.id).filter({ has: card(w1.id) })).toHaveCount(1);
-  await expect(column("none").filter({ has: card(w3.id) })).toHaveCount(1);
-  await expect(count("Sprint")).toHaveText("Sprint1");
-  await expect(count("None")).toHaveText("None1");
-  const changes = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${w3.id}`);
-  const moved = await answerTo(page, "PATCH", `/api/v0/issues/${w3.id}`, () =>
-    dragOnto(page, card(w3.id), card(w3.id), column(sprint.id))
-  );
-  expect(moved.status()).toBe(200);
-  expect(changes).toEqual([{ cycle_id: sprint.id, sort_order: expect.any(Number) }]);
-  await expect(count("Sprint")).toHaveText("Sprint2");
-  await expect(count("None")).toHaveText("None0");
-  const joined = (await lastWrite(db, w3.id)).at;
-  await expectCycleRows(db, w3.id, [
-    { target: "Sprint", added: joined, removed: null, adder: w.mem.email, by: w.mem.email },
-  ]);
-  await expectPlanningActivity(db, w3.id, wrote(w.mem.email, joined, cycleJoined("Sprint")));
+  const card = (id: string) => issueBlock(page, id);
+  await test.step("The board by cycle: W3 dragged out of None into Sprint is one change, of its cycle and its order", async () => {
+    // The columns' counts follow nerve's answer, which has the row and the activity of W3's joining Sprint.
+    const board = await answerTo(page, "PATCH", preferences, () => workItemLayoutButton(page, "Board").click());
+    expect(board.status()).toBe(200);
+    const count = (name: string) => page.getByRole("button", { name, exact: true }).locator("..");
+    await expect(column(sprint.id).filter({ has: card(w1.id) })).toHaveCount(1);
+    await expect(column("none").filter({ has: card(w3.id) })).toHaveCount(1);
+    await expect(count("Sprint")).toHaveText("Sprint1");
+    await expect(count("None")).toHaveText("None1");
+    const changes = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${w3.id}`);
+    const moved = await answerTo(page, "PATCH", `/api/v0/issues/${w3.id}`, () =>
+      dragOnto(page, card(w3.id), card(w3.id), column(sprint.id))
+    );
+    expect(moved.status()).toBe(200);
+    expect(changes).toEqual([{ cycle_id: sprint.id, sort_order: expect.any(Number) }]);
+    await expect(count("Sprint")).toHaveText("Sprint2");
+    await expect(count("None")).toHaveText("None0");
+    const joined = (await lastWrite(db, w3.id)).at;
+    await expectCycleRows(db, w3.id, [
+      { target: "Sprint", added: joined, removed: null, adder: w.mem.email, by: w.mem.email },
+    ]);
+    await expectPlanningActivity(db, w3.id, wrote(w.mem.email, joined, cycleJoined("Sprint")));
+  });
 
-  // W1 dragged into Ended, which has ended: nothing is sent, and the page says nerve's sentence.
-  await dragOnto(page, card(w1.id), card(w1.id), column(ended.id));
-  await expect(
-    toast(page, "The cycle is completed: work items cannot join it, and only its order can change.")
-  ).toBeVisible();
-  expect(
-    requests().requests.filter((request) => request === `PATCH /api/v0/issues/${w1.id}`),
-    "W1's changes"
-  ).toEqual([]);
-  await expect(column(sprint.id).filter({ has: card(w1.id) })).toHaveCount(1);
-  await dismissToasts(page);
+  await test.step("W1 dragged into Ended, which has ended: nothing is sent, and the page says nerve's sentence", async () => {
+    await dragOnto(page, card(w1.id), card(w1.id), column(ended.id));
+    await expect(
+      toast(page, "The cycle is completed: work items cannot join it, and only its order can change.")
+    ).toBeVisible();
+    expect(
+      requests().requests.filter((request) => request === `PATCH /api/v0/issues/${w1.id}`),
+      "W1's changes"
+    ).toEqual([]);
+    await expect(column(sprint.id).filter({ has: card(w1.id) })).toHaveCount(1);
+    await dismissToasts(page);
+  });
 
-  // The table: by the cycles' names up and down, W1 and W3, both Sprint's now, by their ids the same way; by the
-  // modules' names down, W1 by Alpha, the first of its two, Gamma archived named too, and W3, of none, last.
-  const table = await answerTo(page, "PATCH", preferences, () => workItemLayoutButton(page, "Table").click());
-  expect(table.status()).toBe(200);
-  const header = (name: string) => page.getByRole("table").getByRole("columnheader", { name, exact: true });
-  const sortBy = async (name: string, item: string, order: string) => {
-    const from = queries.length;
-    await header(name).getByRole("button").click();
-    await page.getByRole("menuitem", { name: item, exact: true }).click();
-    await expect.poll(() => queries.slice(from).some((query) => query.get("order_by") === order)).toBe(true);
-  };
-  await sortBy("Cycle", "A Z", "cycle_name");
-  await expect(header("Cycle")).toHaveAttribute("aria-sort", "ascending");
-  await expect.poll(() => tableOrder(page)).toEqual([w4.id, w2.id, ...ids(w1, w3)]);
-  await sortBy("Cycle", "Z A", "-cycle_name");
-  await expect(header("Cycle")).toHaveAttribute("aria-sort", "descending");
-  await expect.poll(() => tableOrder(page)).toEqual([...idsDown(w1, w3), w2.id, w4.id]);
-  await sortBy("Modules", "Z A", "-module_name");
-  await expect(header("Modules")).toHaveAttribute("aria-sort", "descending");
-  await expect(header("Cycle")).toHaveAttribute("aria-sort", "none");
-  await expect.poll(() => tableOrder(page)).toEqual([w2.id, w4.id, w1.id, w3.id]);
-  await expectListPageQuiet(page, watch);
+  await test.step("The table: by the cycles' names up and down, W1 and W3, both Sprint's now, by their ids the same way", async () => {
+    // By the modules' names down, W1 by Alpha, the first of its two, Gamma archived named too, and W3, of none,
+    // last.
+    const table = await answerTo(page, "PATCH", preferences, () => workItemLayoutButton(page, "Table").click());
+    expect(table.status()).toBe(200);
+    const header = (name: string) => page.getByRole("table").getByRole("columnheader", { name, exact: true });
+    const sortBy = async (name: string, item: string, order: string) => {
+      const from = queries.length;
+      await header(name).getByRole("button").click();
+      await page.getByRole("menuitem", { name: item, exact: true }).click();
+      await expect.poll(() => queries.slice(from).some((query) => query.get("order_by") === order)).toBe(true);
+    };
+    await sortBy("Cycle", "A Z", "cycle_name");
+    await expect(header("Cycle")).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(() => tableOrder(page)).toEqual([w4.id, w2.id, ...ids(w1, w3)]);
+    await sortBy("Cycle", "Z A", "-cycle_name");
+    await expect(header("Cycle")).toHaveAttribute("aria-sort", "descending");
+    await expect.poll(() => tableOrder(page)).toEqual([...idsDown(w1, w3), w2.id, w4.id]);
+    await sortBy("Modules", "Z A", "-module_name");
+    await expect(header("Modules")).toHaveAttribute("aria-sort", "descending");
+    await expect(header("Cycle")).toHaveAttribute("aria-sort", "none");
+    await expect.poll(() => tableOrder(page)).toEqual([w2.id, w4.id, w1.id, w3.id]);
+    await expectListPageQuiet(page, watch);
+  });
 });

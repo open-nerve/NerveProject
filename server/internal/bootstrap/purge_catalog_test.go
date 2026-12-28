@@ -16,40 +16,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-type purgeIncomingKey struct {
-	foreignKey
-	action string
-}
-
-// foreignKeysTo is also used by the row-deletion guard, keeping the physical
-// endpoints and the single-column constraint check in one catalog reader.
-func foreignKeysTo(t testing.TB, pool *pgxpool.Pool, parent string) []purgeIncomingKey {
-	t.Helper()
-	rows, err := pool.Query(context.Background(), `SELECT c.conrelid::regclass::text,a.attname,cardinality(c.conkey),c.confdeltype::text
- FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]
- WHERE c.contype='f' AND c.confrelid=$1::text::regclass ORDER BY 1,2`, parent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var keys []purgeIncomingKey
-	for rows.Next() {
-		k := purgeIncomingKey{foreignKey: foreignKey{parent: parent}}
-		var columns int
-		if err := rows.Scan(&k.table, &k.column, &columns, &k.action); err != nil {
-			t.Fatal(err)
-		}
-		if columns != 1 {
-			t.Fatalf("%s references %s with %d columns: find its rows another way", k.foreignKey, parent, columns)
-		}
-		keys = append(keys, k)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return keys
-}
-
 func purgeTables(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid

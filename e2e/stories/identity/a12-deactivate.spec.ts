@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 
+import { expectArrival } from "../../fixtures/addresses";
 import type { Api } from "../../fixtures/api";
 import { accountOf, accountStateOf, expectDeactivated, tokensOf } from "../../fixtures/assert/identity";
 import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { bearer, createPAT, emailFor, login, password, recordOf, register, registeredPAT } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers } from "../../fixtures/users";
-import { settled } from "../../fixtures/workspace-view-pages";
 
 // A12, deactivating an account (M2 design 2, decision 3), with the
 // administrator's nerve users activate and deactivate.
@@ -38,58 +39,67 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
   const email = emailFor(testInfo);
   const tokens = await registerOnboarded(api, email);
   const pat = await createPAT(api, tokens.access_token);
-  // A theme the page shows once the profile arrives, and no longer without a session.
-  const themed = await api.PATCH("/api/v0/me/profile", {
-    body: { theme: "dark" },
-    headers: bearer(tokens.access_token),
+  await test.step("A theme the page shows once the profile arrives, and no longer without a session", async () => {
+    const themed = await api.PATCH("/api/v0/me/profile", {
+      body: { theme: "dark" },
+      headers: bearer(tokens.access_token),
+    });
+    expect(themed.response.status).toBe(200);
   });
-  expect(themed.response.status).toBe(200);
-  // Another session of the account, which ends too.
-  await login(api, email);
-  const page = await signedInPage(tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  await page.goto("/settings/profile/general");
-  const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  const before = await accountOf(db, email);
-  const tokensBefore = await tokensOf(db, before.id);
+  const { page, watch, recorded, html, before, tokensBefore } =
+    await test.step("Another session of the account, which ends too", async () => {
+      await login(api, email);
+      const page = await signedInPage(tokens);
+      const watch = await watchPage(page);
+      const recorded = recordApi(page);
+      await page.goto("/settings/profile/general");
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("data-theme", "dark");
+      const before = await accountOf(db, email);
+      const tokensBefore = await tokensOf(db, before.id);
+      return { page, watch, recorded, html, before, tokensBefore };
+    });
 
-  // The confirmation says what deactivating does, as nerve does it (decision 3).
-  await page.getByRole("button", { name: "Deactivate account" }).click();
-  await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
-  await expect(page.getByText("ask an administrator of this server to reactivate it", { exact: false })).toBeVisible();
-  // nerve refuses a read whose session has ended: the page's are answered first.
-  await settled(page, recorded);
-  const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
-    page.getByRole("button", { name: "Confirm" }).click()
-  );
-  expect(deactivated.status()).toBe(204);
+  await test.step("The confirmation says what deactivating does, as nerve does it (decision 3)", async () => {
+    await page.getByRole("button", { name: "Deactivate account" }).click();
+    await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
+    await expect(
+      page.getByText("ask an administrator of this server to reactivate it", { exact: false })
+    ).toBeVisible();
+    // nerve refuses a read whose session has ended: the page's are answered first.
+    await readsSettled(recorded);
+    const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
+      page.getByRole("button", { name: "Confirm" }).click()
+    );
+    expect(deactivated.status()).toBe(204);
+  });
 
-  // The page is back at sign-in, which comes back to the general page, in the default theme; the browser keeps no
-  // session.
-  await expect(page).toHaveURL(signInPath("/settings/profile/general"));
-  await expect(page.getByText("Your account is deactivated.")).toBeVisible();
-  await expect(html).toHaveAttribute("data-theme", "light");
-  expect(await recordOf(page)).toBeNull();
-  await expectDeactivated(db, before, tokensBefore);
+  await test.step("The page is back at sign-in, which comes back to the general page, in the default theme", async () => {
+    // The browser keeps no session.
+    await expectArrival(page, signInPath("/settings/profile/general"));
+    await expect(page.getByText("Your account is deactivated.")).toBeVisible();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    expect(await recordOf(page)).toBeNull();
+    await expectDeactivated(db, before, tokensBefore);
+  });
 
-  // Signing in again: the account is deactivated.
-  expect(await submitSignIn(page, email, password)).toBe(403);
-  await expect(formAlert(page)).toHaveText("This account is deactivated.");
+  await test.step("Signing in again: the account is deactivated", async () => {
+    expect(await submitSignIn(page, email, password)).toBe(403);
+    await expect(formAlert(page)).toHaveText("This account is deactivated.");
+  });
 
-  // The administrator activates it: it signs in, into onboarding, which deactivating started over.
-  expect(await nerveUsers(db, ["activate", "--email", email])).toBe(
-    `activated ${email}: 1 API tokens are usable again\n`
-  );
-  expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).toHaveURL("/onboarding");
-  expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
-
-  expect(watch.apiFailures).toEqual(["403 POST /api/v0/auth/login"]);
-  expect(watch.pageErrors).toEqual([]);
-  await expectQuietConsole(page, watch, {
-    errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+  await test.step("The administrator activates it: it signs in, into onboarding, which deactivating started over", async () => {
+    expect(await nerveUsers(db, ["activate", "--email", email])).toBe(
+      `activated ${email}: 1 API tokens are usable again\n`
+    );
+    expect(await submitSignIn(page, email, password)).toBe(200);
+    await expectArrival(page, "/onboarding");
+    expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
+    expect(watch.apiFailures).toEqual(["403 POST /api/v0/auth/login"]);
+    expect(watch.pageErrors).toEqual([]);
+    await expectQuietConsole(page, watch, {
+      errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+    });
   });
 });
 
@@ -133,7 +143,7 @@ test("A12 (page): a deactivation nerve fails says why, sent once however often C
   await sent;
   await expect(page.getByRole("button", { name: "Deactivating" })).toBeDisabled();
   // The confirmation cannot be dismissed while the request is out either: Cancel is disabled, Escape leaves it open.
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   const refused = await answerTo(page, "POST", "/api/v0/me/deactivate", async () => answerable.resolve());
   expect(refused.status()).toBe(500);
@@ -144,11 +154,11 @@ test("A12 (page): a deactivation nerve fails says why, sent once however often C
     "Something went wrong on the server. Please try again."
   );
   await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible();
-  await expect(page).toHaveURL("/settings/profile/general");
+  await expectArrival(page, "/settings/profile/general");
   expect(await recordOf(page)).toEqual(held);
   expect(await accountStateOf(db, email)).toEqual(before);
   // Cancel, enabled again once nerve has answered, closes it.
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(page.getByRole("dialog")).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The page sent the one deactivation.

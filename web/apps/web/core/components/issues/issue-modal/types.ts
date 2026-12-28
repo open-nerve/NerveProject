@@ -11,14 +11,14 @@ export const PROJECT_FIELDS = [...IN_A_PROJECT, "assignee_ids", "label_ids"] as 
 /** The fields that say the same in any project. */
 export const OWN_FIELDS = ["project_id", "name", "description_html", "priority", "start_date", "target_date"] as const;
 /**
- * The form's fields; what it holds beside them, its copy's source and its id, is no field. Added to one of the lists
+ * The form's fields; what it holds beside them, its copy's source, is no field. Added to one of the lists
  * above, a field is in all that the form does with each, or does not compile until it is said there: what a blank form
  * holds (BLANK), what a creation sends (create-command.tsx), and what a stored draft gives (draft-form.ts).
  */
 export const ISSUE_FORM_FIELDS = [...OWN_FIELDS, ...PROJECT_FIELDS] as const;
 export type IssueFormField = (typeof ISSUE_FORM_FIELDS)[number];
 export type IssueFormValues = Pick<IssueDetail, Exclude<IssueFormField, "project_id">> & { project_id: string | null };
-export type IssueFormData = Partial<IssueFormValues> & { id?: string };
+export type IssueFormData = Partial<IssueFormValues>;
 /** What a form holds that nothing was given for. */
 export const BLANK: Readonly<IssueFormValues> = DEFAULT_WORK_ITEM_FORM_VALUES;
 /**

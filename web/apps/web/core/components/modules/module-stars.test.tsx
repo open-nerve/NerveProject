@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { draw, host } from "@/lib/fake-dom";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { moduleOf } from "@/store/project/fake-projects";
@@ -28,7 +26,6 @@ const held = vi.hoisted(() => ({
   favorites: undefined as unknown as ReturnType<typeof import("@/store/favorites/fake-favorites").favoritesTab>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -56,30 +53,10 @@ const KINDS = [
   { kind: "card", Item: ModuleCardItem },
 ] as const;
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  signedIn();
   held.favorites = favoritesTab();
   held.modules = listedModules();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /**
@@ -93,17 +70,15 @@ async function shown(caller: Caller, Item: (typeof KINDS)[number]["Item"], { arc
   const auth = moduleOf(web, "Auth", archived ? { status: "completed", archived_at: "2026-11-02T09:00:00Z" } : {});
   held.modules.show(archived ? "archive" : "modules", web.id, [moduleRowOf(auth)]);
   const page = archived ? "archives/modules" : "modules";
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/${page}`]}>
-        <Routes>
-          <Route
-            path={`:workspaceSlug/projects/:projectId/${page}`}
-            element={<Item moduleId={auth.id} workspaceSlug={acme.slug} projectId={web.id} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/${page}`]}>
+      <Routes>
+        <Route
+          path={`:workspaceSlug/projects/:projectId/${page}`}
+          element={<Item moduleId={auth.id} workspaceSlug={acme.slug} projectId={web.id} />}
+        />
+      </Routes>
+    </MemoryRouter>
   );
   return auth;
 }

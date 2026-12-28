@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -23,9 +23,6 @@ const store = vi.hoisted(() => ({
   deleteLabel: vi.fn(),
 }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme");
 const bug = labelOf(web, "Bug", 10000);
@@ -75,14 +72,12 @@ const changes = {
 const { creation, change, move, removal, deletion } = changes;
 
 beforeEach(() => {
-  signedIn();
   for (const sent of Object.values(store)) {
     sent.mockReset();
     sent.mockResolvedValue(bug);
   }
   setError.mockReset();
   done.mockReset();
-  toasts.length = 0;
 });
 
 describe("useLabelChanges", () => {

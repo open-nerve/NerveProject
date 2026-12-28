@@ -11,6 +11,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // keptDrafts records the payload each save of a draft gives its use case
@@ -48,10 +49,10 @@ func TestDraftPayloadTakesTheCycleAndTheModules(t *testing.T) {
 	kept := &keptDrafts{}
 	h := newServer(t, httpadapter.UseCases{CreateDraft: keptDraftCreate{kept}, UpdateDraft: keptDraftUpdate{kept}})
 	for _, req := range []*http.Request{
-		request(http.MethodPost, "/api/v0/workspaces/acme/drafts", "alice", `{"payload":`+payload+`}`),
-		request(http.MethodPatch, "/api/v0/drafts/"+webSeven.ID.String(), "alice", `{"payload":`+payload+`}`),
+		apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/drafts", "alice", `{"payload":`+payload+`}`),
+		apitest.Request(http.MethodPatch, "/api/v0/drafts/"+webSeven.ID.String(), "alice", `{"payload":`+payload+`}`),
 	} {
-		res, got := do(t, h, req)
+		res, got := apitest.Do(t, h, req)
 		var answer struct{ Payload map[string]any }
 		if err := json.Unmarshal([]byte(got), &answer); err != nil || res.StatusCode >= 300 || !reflect.DeepEqual(answer.Payload, want) {
 			t.Errorf("%s %s = %d %s; want the payload %s", req.Method, req.URL.Path, res.StatusCode, got, payload)
@@ -76,7 +77,7 @@ func TestPublishDraftPlanningRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newServer(t, httpadapter.UseCases{PublishDraft: &fakeGet{err: tt.err}})
 			path := "/api/v0/drafts/" + webSeven.ID.String() + "/publish"
-			if res, got := do(t, h, request(http.MethodPost, path, "alice", "")); res.StatusCode != http.StatusConflict || got != tt.want+"\n" {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != http.StatusConflict || got != tt.want+"\n" {
 				t.Errorf("POST %s = %d %s, want 409 %s", path, res.StatusCode, got, tt.want)
 			}
 		})

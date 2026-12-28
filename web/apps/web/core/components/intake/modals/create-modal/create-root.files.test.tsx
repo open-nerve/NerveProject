@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IntakeIssueCreate } from "@nerve/api-client";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -15,15 +14,6 @@ import type { RootStore } from "@/store/root.store";
 import { IntakeIssueCreateRoot } from "./create-root";
 
 const binding = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return binding.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
@@ -35,20 +25,14 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => () => undefined,
 }));
-vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => binding.app!.issue.intake }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => binding.app!.workspaceRoot }));
 const ws = workspaceOf("ws");
 const project = projectOf("A", ws.id);
 let nerve: FakeNerve;
 let app: RootStore;
-let host: HTMLElement;
-let root: Root;
 const raw: unknown[] = [];
 const editor = () => host.querySelector<HTMLElement>('.tiptap[contenteditable="true"]');
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   raw.length = 0;
   vi.stubGlobal("fetch", (...args: unknown[]) => {
     raw.push(args);
@@ -62,17 +46,10 @@ beforeEach(async () => {
   await loadWorkspaces(nerve, app.workspaceRoot, [ws]);
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function pasteImage() {
   const file = new File([new Uint8Array([137, 80, 78, 71])], "diagram.png", { type: "image/png" });
@@ -90,24 +67,18 @@ async function pasteImage() {
 }
 
 it("the unopened intake form keeps a pasted image out and sends no file request of any kind", async () => {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <IntakeIssueCreateRoot
-          workspaceSlug={ws.slug}
-          projectId={project.id}
-          handleModalClose={() => undefined}
-          onSubmittingChange={() => {}}
-        />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <IntakeIssueCreateRoot
+      workspaceSlug={ws.slug}
+      projectId={project.id}
+      handleModalClose={() => undefined}
+      onSubmittingChange={() => {}}
+    />,
+    app
   );
   await act(async () => until(() => !!editor(), "description editor"));
   const title = host.querySelector<HTMLInputElement>("input[name=name]")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "New intake");
-    title.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(title, "New intake");
   await pasteImage();
   expect(editor()!.querySelector("image-component, img")).toBeNull();
   await act(async () => {

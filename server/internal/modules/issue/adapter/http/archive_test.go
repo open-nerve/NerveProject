@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -39,19 +40,21 @@ func TestArchiveAndUnarchiveIssue(t *testing.T) {
 		answer domain.Issue
 		json   string
 	}{{"/archive", webSeven, webSevenDetailJSON}, {"/unarchive", webEight, webEightDetailJSON}} {
-		archive, unarchive := &fakeArchive{answer: webSeven}, &fakeArchive{answer: webEight}
-		h := newServer(t, httpadapter.UseCases{ArchiveIssue: archive, UnarchiveIssue: unarchive})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/"+tt.answer.ID.String()+tt.path, "alice", ""))
-		if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
-			t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.json)
-		}
-		called, other := archive, unarchive
-		if tt.path == "/unarchive" {
-			called, other = unarchive, archive
-		}
-		if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(other.calls) != 0 {
-			t.Errorf("POST %s: calls %q and %q, want %q and none", tt.path, called.calls, other.calls, want)
-		}
+		t.Run("POST "+tt.path, func(t *testing.T) {
+			archive, unarchive := &fakeArchive{answer: webSeven}, &fakeArchive{answer: webEight}
+			h := newServer(t, httpadapter.UseCases{ArchiveIssue: archive, UnarchiveIssue: unarchive})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/"+tt.answer.ID.String()+tt.path, "alice", ""))
+			if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
+				t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.json)
+			}
+			called, other := archive, unarchive
+			if tt.path == "/unarchive" {
+				called, other = unarchive, archive
+			}
+			if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(other.calls) != 0 {
+				t.Errorf("POST %s: calls %q and %q, want %q and none", tt.path, called.calls, other.calls, want)
+			}
+		})
 	}
 }
 
@@ -79,15 +82,17 @@ func TestArchiveIssueRefusals(t *testing.T) {
 		{"a failure", both, errGone, http.StatusInternalServerError,
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		for _, path := range tt.paths {
-			uc := &fakeArchive{err: tt.err}
-			h := newServer(t, httpadapter.UseCases{ArchiveIssue: uc, UnarchiveIssue: uc})
-			res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
-			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-				t.Errorf("%s: POST %s = %d %s, Retry-After %q; want %d %s", tt.name, path, res.StatusCode, body, res.Header.Get("Retry-After"),
-					tt.status, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, path := range tt.paths {
+				uc := &fakeArchive{err: tt.err}
+				h := newServer(t, httpadapter.UseCases{ArchiveIssue: uc, UnarchiveIssue: uc})
+				res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
+				if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+					t.Errorf("POST %s = %d %s, Retry-After %q; want %d %s", path, res.StatusCode, body, res.Header.Get("Retry-After"),
+						tt.status, tt.want)
+				}
 			}
-		}
+		})
 	}
 }
 

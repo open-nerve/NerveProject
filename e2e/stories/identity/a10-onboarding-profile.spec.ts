@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { accountOf, expectProfileStepTaken, onboardingStepsOf } from "../../fixtures/assert/identity";
 import { submitSignUp } from "../../fixtures/auth-pages";
 import { bearer, emailFor, password, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // A10, the profile step of onboarding (M2 design 2).
@@ -100,7 +101,7 @@ test("A10 (page): signing up goes on to /onboarding within the app, which asks n
   expect(await submitSignUp(page, email, password)).toBe(201);
   // The app goes on by itself once it has the new account, so /onboarding mounts with the account there:
   // the document is still the one loaded for /sign-up.
-  await expect(page).toHaveURL("/onboarding");
+  await expectArrival(page, "/onboarding");
   expect(await page.evaluate(() => performance.getEntriesByType("navigation").map((entry) => entry.name))).toEqual([
     new URL("/sign-up", page.url()).href,
   ]);

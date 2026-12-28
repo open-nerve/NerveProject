@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, host, renderer, changed, choices, namedButton, posts, open, enter } from "./fake-issue-properties";
+import { tab, host, renderer, changed, choices, posts, open, enter } from "./fake-issue-properties";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { button, find, pick, type } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
@@ -33,10 +34,7 @@ it.each(choices)(
     expect(document.activeElement).toBe(input);
     const list = document.querySelector('[role="listbox"]')!;
     expect(list.closest("[data-popper-placement]")).not.toBeNull();
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Existing");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(input, "Existing");
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
@@ -71,10 +69,7 @@ it.each(choices)(
     });
     const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     expect(input).not.toBeNull();
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Search");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(input, "Search");
     expect(host.getAttribute("aria-hidden")).toBe("true");
     expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-hidden")).not.toBe("true");
     await act(async () => {
@@ -112,10 +107,7 @@ it.each(choices)("$name does not attach a creation from a dismissed popup to its
     await vi.advanceTimersByTimeAsync(20);
   });
   const nextInput = document.querySelector<HTMLInputElement>("input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nextInput, "Next query");
-    nextInput.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(nextInput, "Next query");
   await act(async () => {
     old.answer(json(201, labelOf(tab.project, "Old created", 1)));
     await vi.advanceTimersByTimeAsync(20);
@@ -134,10 +126,7 @@ it("searching a grouped child keeps its parent heading and selects that child wi
   };
   await open(choices[0]!);
   const input = document.querySelector<HTMLInputElement>("input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Needle");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "Needle");
   expect(document.querySelector('[role="listbox"]')?.textContent).toContain("Parent");
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(1);
   await act(async () => {
@@ -168,13 +157,6 @@ it("a refused label replacement of a row leaves the confirmed selection unchange
 });
 
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-/** Picks the option named name as a pointer does: Headless UI's options select on the left button's mousedown. */
-const press = (name: string) =>
-  act(async () => {
-    options()
-      .find((option) => option.textContent === name)!
-      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-  });
 const unavailable = (controls: HTMLElement[]) => controls.map((control) => control.getAttribute("aria-disabled"));
 it.each(choices.slice(0, 2))(
   "$name shows its options disabled while a selection is out, then takes the next",
@@ -186,18 +168,18 @@ it.each(choices.slice(0, 2))(
       if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
     };
     await open(choice);
-    await press("First");
+    await pick("First");
     expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
     // One write at a time: while it is out the picker takes no selection, and each option says so.
     expect(unavailable(options())).toEqual(["true", "true"]);
     // The search keeps the focus, for the next one, and neither it nor the button that opened the list turns grey.
     const [search, trigger] = [document.querySelector("input")!, host.querySelector("button")!];
     expect([search.disabled, document.activeElement === search, trigger.disabled]).toEqual([false, true, false]);
-    await press("Second");
+    await pick("Second");
     expect(changed).toHaveBeenCalledTimes(1);
     await act(async () => write.answer());
     expect(unavailable(options())).toEqual([null, null]);
-    await press("Second");
+    await pick("Second");
     expect(changed).toHaveBeenCalledTimes(2);
     expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
   }
@@ -231,18 +213,18 @@ it("detail takes the next while a label's change is out, each in its turn: only 
   const [, second, third, kept] = await detailWith(["First", "Second", "Third", "Kept"], ["First", "Kept"]);
   const writes = [heldChange<void>(), heldChange<void>(), heldChange<void>()];
   for (const { sent } of writes) changed.mockReturnValueOnce(sent);
-  const chip = namedButton("First");
+  const chip = button("First");
   await act(async () => {
     chip.focus();
     chip.click();
   });
-  expect([document.activeElement === chip, ...unavailable([chip, namedButton("Kept")])]).toEqual([true, "true", null]);
+  expect([document.activeElement === chip, ...unavailable([chip, button("Kept")])]).toEqual([true, "true", null]);
   await openPicker();
   expect([options().length, waiting()]).toEqual([4, ["First"]]);
-  await press("First");
-  await press("Third");
-  await press("Third");
-  await press("Second");
+  await pick("First");
+  await pick("Third");
+  await pick("Third");
+  await pick("Second");
   expect(waiting()).toEqual(["First", "Second", "Third"]);
   expect(changed.mock.calls).toEqual([[[kept]]]);
   const answer = async (at: number) => {
@@ -253,20 +235,20 @@ it("detail takes the next while a label's change is out, each in its turn: only 
   expect(await answer(1)).toEqual(["Second"]);
   expect(await answer(2)).toEqual([]);
   expect(changed.mock.calls).toEqual([[[kept]], [[kept, third]], [[kept, third, second]]]);
-  expect(["Kept", "Third", "Second"].map((name) => !!namedButton(name))).toEqual([true, true, true]);
+  expect(["Kept", "Third", "Second"].map((name) => !!find("button", name))).toEqual([true, true, true]);
 });
 it("detail's picker takes off a label the work item has, and once that is refused, on the next press of it", async () => {
   const [first] = await detailWith(["First", "Kept"], ["First", "Kept"]);
   const write = heldChange<void>();
   changed.mockReturnValueOnce(write.sent);
   await openPicker();
-  await press("Kept");
+  await pick("Kept");
   expect([waiting(), changed.mock.calls]).toEqual([["Kept"], [[[first]]]]);
   await act(async () => write.refuse(new Error("refused")));
-  expect([waiting(), toasts.length, !!namedButton("Kept")]).toEqual([[], 1, true]);
-  await press("Kept");
+  expect([waiting(), toasts.length, !!find("button", "Kept")]).toEqual([[], 1, true]);
+  await pick("Kept");
   expect(changed.mock.calls).toEqual([[[first]], [[first]]]);
-  expect(["First", "Kept"].map((name) => !!namedButton(name))).toEqual([true, false]);
+  expect(["First", "Kept"].map((name) => !!find("button", name))).toEqual([true, false]);
 });
 
 it("a row replacement refused after its popup closed leaves the next opening as it is", async () => {

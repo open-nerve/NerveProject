@@ -122,13 +122,16 @@ func TestCommentAssetsUnchangedLegacyReference(t *testing.T) {
 	if _, err := w.pool.Exec(t.Context(), "UPDATE issue_comments SET comment_html=$2 WHERE id=$1", c.ID, html); err != nil {
 		t.Fatal(err)
 	}
-	before := collaborationState(t, w)
+	before := allItemRows(t, w)
 	w.send(t, "bob", "PATCH", commentPath(c.ID), commentAssetsBody(t, html), 200)
+	after := allItemRows(t, w)
+	delete(before, "file_assets")
+	delete(after, "file_assets")
 	row, err := assetpg.New(w.pool).FindAsset(t.Context(), image.Asset.ID)
 	if err != nil || row.BoundAt == nil {
 		t.Fatal("unchanged comment skipped reference binding", err)
 	}
-	if !reflect.DeepEqual(before, collaborationState(t, w)) {
+	if !reflect.DeepEqual(before, after) {
 		t.Fatal("legacy binding changed comment audit or published another action")
 	}
 	other := w.newComment(t, "bob", item)

@@ -12,6 +12,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The administrator's deactivation takes no credential lock: it has no
@@ -45,8 +47,8 @@ func TestDeactivateByEmail(t *testing.T) {
 	if want := (app.DeactivateResult{Email: "alice@corp.com", Sessions: 1}); err != nil || got != want {
 		t.Fatalf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
-	if want := deactivateByEmailCalls; !slices.Equal(f.log.calls, want) || f.tx.calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now, now}) {
-		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.calls, f.store.writtenAt, want, now)
+	if want := deactivateByEmailCalls; !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now, now}) {
+		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.Calls, f.store.writtenAt, want, now)
 	}
 	if logs := f.logs.String(); !strings.Contains(logs, `"msg":"account deactivated","user_id":"`+userID.String()+`","revoked_sessions":1,"by":"cli"`) {
 		t.Errorf("logs = %s, want the deactivation with user_id and the sessions revoked, by cli", logs)
@@ -71,21 +73,24 @@ func TestDeactivateByEmailOfAnUnknownAccount(t *testing.T) {
 func TestDeactivateByEmailWhenAWriteFails(t *testing.T) {
 	boom := errors.New("connection reset")
 	f := newAdminFixture()
-	f.store.revokeErr = boom
+	f.store.revokeErr = boom // the revocation of the sessions, which then does not log its call
+	before := sharedtest.Through(deactivateByEmailCalls, "reset onboarding")
 
 	if _, err := f.deactivate(&fakeMemberships{log: f.log}).Execute(context.Background(), "alice@corp.com"); !errors.Is(err, boom) ||
-		f.tx.returned != err || f.logs.Len() != 0 || !slices.Equal(f.log.calls, deactivateByEmailCalls[:3]) {
+		f.tx.Returned != err || f.logs.Len() != 0 || !slices.Equal(f.log.calls, before) {
 		t.Errorf("Execute() = %v, its transaction's function returned %v, calls %q, logs %s; want %v, the same, after %q and "+
-			"nothing logged", err, f.tx.returned, f.log.calls, f.logs.String(), boom, deactivateByEmailCalls[:3])
+			"nothing logged", err, f.tx.Returned, f.log.calls, f.logs.String(), boom, before)
 	}
 	for _, want := range membershipsErrors {
-		f := newAdminFixture()
-		_, err := f.deactivate(&fakeMemberships{log: f.log, err: want}).Execute(context.Background(), "alice@corp.com")
-		if !errors.Is(err, want) || firstProblem(err) != firstProblem(want) || f.tx.returned != err || f.logs.Len() != 0 ||
-			!slices.Equal(f.log.calls, deactivateByEmailCalls) {
-			t.Errorf("Execute() with the memberships failing = %v, its transaction's function returned %v, calls %q, logs %s; "+
-				"want %v as itself, the same, after %q, and nothing logged", err, f.tx.returned, f.log.calls, f.logs.String(), want,
-				deactivateByEmailCalls)
-		}
+		t.Run(want.Error(), func(t *testing.T) {
+			f := newAdminFixture()
+			_, err := f.deactivate(&fakeMemberships{log: f.log, err: want}).Execute(context.Background(), "alice@corp.com")
+			if !errors.Is(err, want) || firstProblem(err) != firstProblem(want) || f.tx.Returned != err || f.logs.Len() != 0 ||
+				!slices.Equal(f.log.calls, deactivateByEmailCalls) {
+				t.Errorf("Execute() with the memberships failing = %v, its transaction's function returned %v, calls %q, logs %s; "+
+					"want %v as itself, the same, after %q, and nothing logged", err, f.tx.Returned, f.log.calls, f.logs.String(), want,
+					deactivateByEmailCalls)
+			}
+		})
 	}
 }

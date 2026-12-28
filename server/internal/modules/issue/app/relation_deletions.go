@@ -63,12 +63,12 @@ func (d *RelationDeletions) ForProject(ctx context.Context, b RowBatch) (BatchPr
 	return progress, err
 }
 
-func (d *RelationDeletions) ForIssues(ctx context.Context, projectID uuid.UUID, deletion IssueDeletion) error {
+func (d *RelationDeletions) ForIssues(ctx context.Context, deletion IssueDeletion) error {
 	rows, err := d.rows.LockIssueRelationRows(ctx, deletion)
 	if err != nil {
 		return err
 	}
-	_, err = d.delete(ctx, rows, projectID, deletion.By, deletion.At, true)
+	_, err = d.delete(ctx, rows, deletion.ProjectID, deletion.By, deletion.At, true)
 	return err
 }
 

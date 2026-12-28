@@ -6,19 +6,18 @@
 // commands, the stores and HTTP are real; a text is its key, then the values it was given. The title, the description
 // and a comment: leaving-refused.test.tsx.
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
+import { draw, settle, takeDown } from "@/lib/fake-dom";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/hooks/store/store-context";
-import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueCommentOf, issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
+import { deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { useWorkItemCommandContext } from "../power-k/ui/pages/context-based/work-item/context";
 import { useWorkItemSubscriptionCommand } from "../power-k/ui/pages/context-based/work-item/subscription-command";
@@ -39,17 +38,11 @@ import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 import { useUpdateCommand } from "./issue-modal/update-command";
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
-const session = vi.hoisted(() => ({ state: { loginId: "one" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
+// a row comes into view, and goes out of it, when the test says
+vi.unmock("@/components/core/render-if-visible-HOC");
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 /** Makes the change of what is drawn, as its control does. */
 let change: () => unknown;
 
@@ -58,12 +51,11 @@ const CHILD = { ...issueDetailOf("child"), sequence_id: 2, parent_id: "x" };
 const RELATED = { ...issueDetailOf("related"), sequence_id: 3 };
 const HIGH = { priority: "high" } as const;
 const noop = () => {};
-const press = (label: string) =>
+const choose = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('button,[role="menuitem"]')]
     .find(({ textContent }) => textContent === label)!
     .click();
 
-const pass = (ms = 50) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const updateRow = (project: string | null, id: string, body: IssueChange) =>
   tab.app.issue.projectIssues.updateIssue("ws", project!, id, body);
 /** Picks the project's one label for the work item, in the picker of its row. */
@@ -139,7 +131,7 @@ function Relation() {
   change = async () => {
     document.querySelector<HTMLElement>('button[aria-haspopup="menu"]')!.click();
     await vi.advanceTimersByTimeAsync(50);
-    press("common.actions.remove_relation");
+    choose("common.actions.remove_relation");
   };
   return (
     <RelationIssueListItem
@@ -168,7 +160,7 @@ function Palette() {
   return null;
 }
 function Subscription() {
-  change = () => press("common.actions.subscribe");
+  change = () => choose("common.actions.subscribe");
   return <IssueSubscriptionButton workspaceSlug="ws" projectId="A" issueId="x" />;
 }
 function PaletteSubscription() {
@@ -177,12 +169,12 @@ function PaletteSubscription() {
   return null;
 }
 function Archival() {
-  change = () => press("common.archive");
+  change = () => choose("common.archive");
   const archive = () => tab.app.issue.projectIssues.archiveIssue("ws", "A", "x");
   return <ArchiveIssueModal isOpen data={X} handleClose={noop} onSubmit={archive} />;
 }
 function Deletion() {
-  change = () => press("delete");
+  change = () => choose("delete");
   const remove = () => tab.app.issue.projectIssues.removeIssue("ws", "A", "x");
   return <DeleteIssueModal isOpen data={X} handleClose={noop} onSubmit={remove} />;
 }
@@ -226,19 +218,8 @@ const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
 ];
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  session.state = { loginId: "one" };
-  toasts.length = 0;
+  signedIn("one");
   tab = await issueStoreTab();
   const { app, nerve, workspace, project } = tab;
   // who may delete another's work item
@@ -263,53 +244,43 @@ beforeEach(async () => {
   await link.fetchLinks("ws", "A", "x");
   await relation.fetchRelations("ws", "A", "x");
   await comment.fetchComments("ws", "A", "x");
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const render = (Drawn?: ComponentType) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws/A/A-1"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/:projectId/:workItem"
-              element={
-                Drawn ? (
-                  <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-                    <Drawn />
-                  </IssueDetailHost>
-                ) : (
-                  <p>Elsewhere</p>
-                )
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  draw(
+    <MemoryRouter initialEntries={["/ws/A/A-1"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/:projectId/:workItem"
+          element={
+            Drawn ? (
+              <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+                <Drawn />
+              </IssueDetailHost>
+            ) : (
+              <p>Elsewhere</p>
+            )
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+    tab.app
   );
 const written = () => tab.nerve.calls.filter(({ method }) => method !== "GET");
 /** The change made in what Drawn draws, on its way to nerve. */
 async function made(Drawn: ComponentType): Promise<Call> {
   await render(Drawn);
   await act(async () => void Promise.resolve(change()).catch(noop));
-  await pass();
+  await settle();
   await act(async () => until(() => written().length === 1, "the change"));
   return written()[0]!;
 }
 const refuse = async (call: Call, status = 403, code = "forbidden") => {
   await act(async () => call.answer(problem(status, code)));
-  await pass();
+  await settle();
 };
 /** What says so where the change was made. */
 const saidThere = { type: "error", title: "toast.error", message: "errors.forbidden" };
@@ -354,7 +325,7 @@ describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence, how) => {
   it("is not spoken of in another session", async () => {
     const call = await made(Drawn);
     await render();
-    session.state = { loginId: "another's" };
+    signedIn("another's");
     await refuse(call);
     expect(toasts).toEqual([]);
   });
@@ -374,11 +345,11 @@ describe.each(kinds)("%s that brings no answer", (_what, Drawn, sequence, how) =
     // the work item read again gives none either
     tab.nerve.respond = undefined;
     await act(async () => call.answer(problem(503, "outcome_unknown")));
-    await pass();
+    await settle();
     await act(async () => {
       for (const read of tab.nerve.calls.filter(({ method }) => method === "GET")) read.fail();
     });
-    await pass();
+    await settle();
     const named = `content_files.input.not_known.change ${tab.project.identifier}-${sequence}`;
     const title = still === "shown" && how === THERE ? "toast.error" : named;
     expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
@@ -392,7 +363,7 @@ it("a label picked in a row, whose picker is closed by the time nerve refuses it
       .querySelector('[role="combobox"]')!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
   );
-  await pass();
+  await settle();
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   await refuse(call);
   expect(toasts).toEqual([saidThere]);
@@ -467,7 +438,7 @@ describe("a change refused once what it was made in is gone", () => {
     await render();
     tab.nerve.respond = (read) => read.method === "GET" && read.answer(problem(500, "internal_error"));
     await act(async () => void tab.app.issue.issues.refreshAuthoritative("x").catch(noop));
-    await pass();
+    await settle();
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
     await refuse(call, 503, "server_busy");
     expect(toasts).toEqual([late(X.sequence_id, "errors.server_busy")]);

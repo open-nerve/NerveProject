@@ -94,12 +94,14 @@ func TestRecordFailureCountsEveryFailureAndJudgesTheWindowOnTheFinalOne(t *testi
 	hooks := failingHooks(t, s, pool, w, append(seeds, "deleted_at = updated_at, "+before)...)
 	written := rowsOf(t, pool, []string{"is_active", "disabled_reason", "consecutive_failures", "failing_since"}, hookIDs(hooks)...)
 	for i, c := range cells {
-		if err := s.RecordFailure(ctx, hooks[i].ID, now.Add(c.at), window, c.final); err != nil {
-			t.Fatal(err)
-		}
-		if got := failing(t, pool, hooks[i].ID); got != c.want {
-			t.Errorf("%s: %q; want %q", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			if err := s.RecordFailure(ctx, hooks[i].ID, now.Add(c.at), window, c.final); err != nil {
+				t.Fatal(err)
+			}
+			if got := failing(t, pool, hooks[i].ID); got != c.want {
+				t.Errorf("%q; want %q", got, c.want)
+			}
+		})
 	}
 	deleted := hooks[len(cells)]
 	unwritten := row(t, pool, deleted.ID)
@@ -122,27 +124,13 @@ func TestTwoFailuresAtOnceJudgeOnTheFirstsMoment(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
 	h := failingHooks(t, s, pool, newWorld(t, pool), "")[0]
-	held, release, first := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	go func() {
-		first <- postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(ctx context.Context) error {
-			if err := s.RecordFailure(ctx, h.ID, now, window, false); err != nil {
-				return err
-			}
-			close(held)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-held:
-	case err := <-first:
-		t.Fatalf("the first of two failures: %v", err)
-	}
+	first := pgtest.Hold(t, postgres.NewTxManager(pool, time.Second), func(ctx context.Context) error {
+		return s.RecordFailure(ctx, h.ID, now, window, false)
+	})
 	second := make(chan error, 1)
 	go func() { second <- s.RecordFailure(ctx, h.ID, now.Add(window), window, true) }()
 	pgtest.WaitForLockWaitOn(t, pool, "webhooks", 5*time.Second)
-	close(release)
-	if err := <-first; err != nil {
+	if err := first(); err != nil {
 		t.Fatalf("the first of two failures: %v", err)
 	}
 	if err := <-second; err != nil {

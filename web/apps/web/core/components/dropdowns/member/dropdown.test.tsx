@@ -5,41 +5,22 @@
 // assigns them nothing anew. So a second press must not take off the next of them: while the list is open they keep
 // their places, taken off or not. The picker, its select, the stores and HTTP are real.
 import { act, type ReactElement, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, key, pick, settle, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { MemberDropdown } from "./dropdown";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "picker" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const picked = vi.fn<(value: string[] | string | null) => void>();
 const closed = vi.fn<() => void>();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   picked.mockClear();
   closed.mockClear();
   tab = await issueStoreTab();
@@ -54,17 +35,10 @@ beforeEach(async () => {
     if (call.path === "/api/v0/projects/A/members")
       call.answer(json(200, { data: [...members, projectMemberOf(tab.project, "Gil", 5)] }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const common = { projectId: "A", buttonVariant: "border-with-text", placeholder: "Assignees" } as const;
@@ -79,16 +53,13 @@ function Assignees({ on }: { on: string[] }) {
 }
 /** Draws the picker and opens its list, which reads the project's members. */
 async function open(picker: ReactElement) {
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws"]}>
-          <Routes>
-            <Route path="/:workspaceSlug" element={picker} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/ws"]}>
+      <Routes>
+        <Route path="/:workspaceSlug" element={picker} />
+      </Routes>
+    </MemoryRouter>,
+    tab.app
   );
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();
@@ -109,25 +80,11 @@ const listed = () =>
     option.getAttribute("aria-selected") === "true" ? "chosen" : "not chosen",
     option.getAttribute("aria-disabled") === "true" ? "kept from a press" : "pressed",
   ]);
-/** Presses the person's row, as a pointer does; the list of several stays open. */
-const press = (name: string) =>
-  act(async () => {
-    const option = options().find((one) => said(one) === name)!;
-    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    option.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    await vi.advanceTimersByTimeAsync(50);
-  });
-/** Presses a key where the focus is, which the open list gives to its search. */
-const key = (name: string) =>
-  act(async () => {
-    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
-    document.activeElement!.dispatchEvent(event);
-    await vi.advanceTimersByTimeAsync(50);
-  });
 /** Closes the list, which its caller is told, and opens it again. */
 async function reopen() {
   expect(closed).not.toHaveBeenCalled();
   await key("Escape");
+  await settle();
   expect(options()).toEqual([]);
   expect(closed).toHaveBeenCalledTimes(1);
   await act(async () => {
@@ -150,9 +107,11 @@ it.each([
 ])("lists $who, on the work item, to be taken off it, and no more once the list closes", async ({ on, name }) => {
   await open(<Assignees on={[on]} />);
   expect(listed()).toEqual([[name, "chosen", "pressed"], ...members]);
-  await press(name);
+  await pick(options().find((one) => said(one) === name));
+  await settle();
   expect(listed()).toEqual([[name, "not chosen", "kept from a press"], ...members]);
-  await press(name);
+  await pick(options().find((one) => said(one) === name));
+  await settle();
   expect(picked.mock.calls).toEqual([[[]]]);
   await reopen();
   expect(listed()).toEqual(members);
@@ -166,9 +125,12 @@ it("moves none of those who left as one of them is taken off, or a member is pic
     ["Gil", "chosen", "pressed"],
     ["Bo", "chosen", "pressed"],
   ]);
-  await press("Ann");
-  await press("Bo");
-  await press("Leo");
+  await pick(options().find((one) => said(one) === "Ann"));
+  await settle();
+  await pick(options().find((one) => said(one) === "Bo"));
+  await settle();
+  await pick(options().find((one) => said(one) === "Leo"));
+  await settle();
   expect(picked.mock.calls.at(-1)).toEqual([["u-Gil", "u-Ann"]]);
   expect(first(3)).toEqual([
     ["Leo", "not chosen", "kept from a press"],
@@ -184,7 +146,8 @@ it("moves none of those who left as one of them is taken off, or a member is pic
 
 it("lists one taken off who is back in the project once, to be picked again", async () => {
   await open(<Assignees on={["u-Leo", "u-Gil"]} />);
-  await press("Leo");
+  await pick(options().find((one) => said(one) === "Leo"));
+  await settle();
   tab.nerve.respond = undefined;
   await act(async () =>
     loadProjectMembers(tab.nerve, tab.app.memberRoot, "A", [
@@ -202,13 +165,18 @@ it("lists one taken off who is back in the project once, to be picked again", as
 it("takes one who left off at Enter, and does nothing more at the next, which is on their row still", async () => {
   await open(<Assignees on={["u-Leo", "u-Gil"]} />);
   await key("ArrowDown");
+  await settle();
   await key("Enter");
+  await settle();
   expect(picked.mock.calls).toEqual([[["u-Gil"]]]);
   await key("Enter");
+  await settle();
   expect(picked.mock.calls).toHaveLength(1);
   // the keyboard goes on from there
   await key("ArrowDown");
+  await settle();
   await key("Enter");
+  await settle();
   expect(picked.mock.calls.slice(1)).toEqual([[[]]]);
 });
 
@@ -220,9 +188,11 @@ it("takes one the project's list has still, though they left the workspace, off 
     [cat, "chosen", "pressed"],
     ["Bo", "not chosen", "pressed"],
   ]);
-  await press(cat);
+  await pick(options().find((one) => said(one) === cat));
+  await settle();
   expect(picked.mock.calls).toEqual([[["u-Ann"]]]);
-  await press(cat);
+  await pick(options().find((one) => said(one) === cat));
+  await settle();
   expect(picked.mock.calls).toEqual([[["u-Ann"]]]);
   expect(listed().at(-1)).toEqual([cat, "not chosen", "kept from a press"]);
 });

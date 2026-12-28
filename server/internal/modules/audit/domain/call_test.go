@@ -50,11 +50,13 @@ func TestNewCallKeepsASessionsWrite(t *testing.T) {
 // to tell (R1, re-109 I5): the zero account's write is kept here.
 func TestNewCallKeepsTheWritesOnly(t *testing.T) {
 	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-		f := facts()
-		f.Method, f.Pattern = method, method+" /api/v0/me"
-		if c := newCall(t, f); c.Method != method || c.Route != "/api/v0/me" {
-			t.Errorf("%s: %+v", method, c)
-		}
+		t.Run(method, func(t *testing.T) {
+			f := facts()
+			f.Method, f.Pattern = method, method+" /api/v0/me"
+			if c := newCall(t, f); c.Method != method || c.Route != "/api/v0/me" {
+				t.Errorf("%+v", c)
+			}
+		})
 	}
 	for _, method := range []string{"GET", "HEAD", "OPTIONS", "patch", ""} {
 		f := facts()

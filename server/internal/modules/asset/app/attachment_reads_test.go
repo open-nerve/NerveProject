@@ -39,7 +39,7 @@ func TestAttachmentCounts(t *testing.T) {
 	calls := 0
 	f := &attachmentReadRows{count: func(ctx context.Context, batch []uuid.UUID) ([]AttachmentCount, error) {
 		if ctx != t.Context() {
-			t.Fatal("lost caller snapshot context")
+			t.Fatalf("lost caller snapshot context: ctx = %+v", ctx)
 		}
 		calls++
 		if len(batch) == 0 || len(batch) > 1000 {
@@ -71,35 +71,30 @@ func TestAttachmentCounts(t *testing.T) {
 		}
 	}
 	if !slices.Equal(original, ids) || request[1] != ids[1000] {
-		t.Fatal("modified caller IDs")
+		t.Fatalf("modified caller IDs: original = %+v, want %+v; request = %+v", original, ids, request)
 	}
 	sentinel := errors.New("count database failed")
-	for _, name := range []string{"database", "foreign", "duplicate", "negative", "zero ID", "zero count", "unsorted"} {
-		t.Run(name, func(t *testing.T) {
-			f.count = func(context.Context, []uuid.UUID) ([]AttachmentCount, error) {
-				switch name {
-				case "database":
-					return nil, sentinel
-				case "foreign":
-					return []AttachmentCount{{attachmentReadID(9999), 1}}, nil
-				case "duplicate":
-					return []AttachmentCount{{ids[0], 1}, {ids[0], 2}}, nil
-				case "negative":
-					return []AttachmentCount{{ids[0], -1}}, nil
-				case "zero ID":
-					return []AttachmentCount{{uuid.Nil(), 1}}, nil
-				case "zero count":
-					return []AttachmentCount{{ids[0], 0}}, nil
-				default:
-					return []AttachmentCount{{ids[1], 1}, {ids[0], 1}}, nil
-				}
-			}
+	for _, tt := range []struct {
+		name string
+		rows []AttachmentCount
+		err  error
+	}{
+		{"database", nil, sentinel},
+		{"foreign", []AttachmentCount{{attachmentReadID(9999), 1}}, nil},
+		{"duplicate", []AttachmentCount{{ids[0], 1}, {ids[0], 2}}, nil},
+		{"negative", []AttachmentCount{{ids[0], -1}}, nil},
+		{"zero ID", []AttachmentCount{{uuid.Nil(), 1}}, nil},
+		{"zero count", []AttachmentCount{{ids[0], 0}}, nil},
+		{"unsorted", []AttachmentCount{{ids[1], 1}, {ids[0], 1}}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f.count = func(context.Context, []uuid.UUID) ([]AttachmentCount, error) { return tt.rows, tt.err }
 			got, err := r.CountIssueAttachments(t.Context(), ids[:2])
 			if err == nil || len(got) != 0 {
 				t.Fatalf("bad port became successful result: %v %v", got, err)
 			}
-			if name == "database" && !errors.Is(err, sentinel) {
-				t.Fatal("lost database cause", err)
+			if tt.err != nil && !errors.Is(err, tt.err) {
+				t.Fatalf("CountIssueAttachments() = %v, want the database's %v", err, tt.err)
 			}
 		})
 	}
@@ -165,7 +160,7 @@ func TestAttachmentCountsCatalog(t *testing.T) {
 		}
 	}
 	if !reflect.DeepEqual(projects, saved) {
-		t.Fatal("mutated projects")
+		t.Fatalf("mutated projects: projects = %+v, want %+v", projects, saved)
 	}
 	f.catalog = func(context.Context, []uuid.UUID, uuid.UUID, int) ([]AttachmentCount, error) {
 		t.Fatal("empty/invalid scope reached SQL")

@@ -7,6 +7,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // adminAccountLookups run the server administrator's commands of the
@@ -34,11 +36,15 @@ var adminAccountLookups = map[string]func(t *testing.T, email string, held ...ap
 // M3).
 func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 	for name, run := range adminAccountLookups {
-		for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
-			if calls, err := run(t, email); !errors.Is(err, domain.ErrAccountNotFound) || len(calls) != 0 {
-				t.Errorf("%s %q = %v after calls %q, want workspace.account_not_found and no call", name, email, err, calls)
+		t.Run(name, func(t *testing.T) {
+			for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
+				calls, err := run(t, email)
+				if !errors.Is(err, domain.ErrAccountNotFound) {
+					t.Errorf("%q = %v, want workspace.account_not_found", email, err)
+				}
+				lockPath.WantGotTo(t, calls, "Begin")
 			}
-		}
+		})
 	}
 }
 
@@ -48,9 +54,12 @@ func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 func TestAdminCommandsLookAUnicodeAddressUp(t *testing.T) {
 	dora := app.AccountState{ID: uuid.NewV7(), Email: "ab@bücher.de", Active: true}
 	for name, run := range adminAccountLookups {
-		calls, err := run(t, " AB@bücher.de ", dora)
-		if errors.Is(err, domain.ErrAccountNotFound) || len(calls) == 0 || calls[0] != "ShareAccountByEmail ab@bücher.de" {
-			t.Errorf("%s = %v after calls %q, want the account found by its first call, ShareAccountByEmail ab@bücher.de", name, err, calls)
-		}
+		t.Run(name, func(t *testing.T) {
+			calls, err := run(t, " AB@bücher.de ", dora)
+			if errors.Is(err, domain.ErrAccountNotFound) {
+				t.Errorf("%v, want the account found", err)
+			}
+			sharedtest.WantOrder(t, calls, "Begin", "ShareAccountByEmail ab@bücher.de")
+		})
 	}
 }

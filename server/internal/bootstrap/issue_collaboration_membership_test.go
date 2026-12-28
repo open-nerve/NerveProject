@@ -48,7 +48,7 @@ func TestCollaborationRechecksMembership(t *testing.T) {
 						method, path, body = http.MethodDelete, path+"/128077", ""
 					}
 				}
-				before, stamps := collaborationRows(t, w, id), w.workItemStamps(t, id)
+				before, stamps := itemRows(t, w, id), w.workItemStamps(t, id)
 				var changed, written exchange
 				change, changedStatus := demotesBob, http.StatusOK
 				if removed {

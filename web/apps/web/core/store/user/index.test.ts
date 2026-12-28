@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -15,17 +15,14 @@ import { UserStore } from "@/store/user";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { profileOf } from "./fake-account";
 import { accountOf } from "@/store/member/fake-users";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // The account's changes (names, time zone) against a fake nerve that answers each when the test says: a change goes
 // out once the one before it is answered or has failed, so nerve applies them in the order they were made and the
 // last answer is what nerve holds. The store gets its session's client from RootStore; of the token manager it
 // imports, the deactivation reads the tab's session and ends it (tab).
-const tab = vi.hoisted(() => ({
-  state: { loginId: "x", status: "signed-in" },
-  start: async () => {},
-  endSession: vi.fn<(loginId: string | undefined) => Promise<boolean>>(),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: tab, publicClient: {} }));
+const tab = vi.hoisted(() => ({ endSession: vi.fn<(loginId: string | undefined) => Promise<boolean>>() }));
+vi.mock("@/lib/auth/api-client", async () => (await import("@/lib/auth/fake-tab")).tabWith(tab));
 
 const ME = "/api/v0/me";
 
@@ -48,9 +45,6 @@ async function twoChanges() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("UserStore.updateCurrentUser", () => {
@@ -163,7 +157,7 @@ describe("UserStore.deactivateAccount", () => {
     { answeredIn: "x", ended: true, when: "the tab's record is still that session's" },
     { answeredIn: "y", ended: false, when: "another tab has moved this one to another account" },
   ])("ends the session it was sent in, and resolves $ended when $when", async ({ answeredIn, ended }) => {
-    tab.state.loginId = "x";
+    signedIn("x");
     tab.endSession.mockReset();
     tab.endSession.mockResolvedValue(ended);
     const nerve = new FakeNerve();
@@ -173,7 +167,7 @@ describe("UserStore.deactivateAccount", () => {
     await until(() => nerve.calls.length === 1, "the deactivation");
     expect([nerve.calls[0]?.method, nerve.calls[0]?.path]).toEqual(["POST", "/api/v0/me/deactivate"]);
     // the session the tab is in when nerve answers: still x, or y once another tab has moved it; the store ends x
-    tab.state.loginId = answeredIn;
+    signedIn(answeredIn);
     nerve.calls[0]?.answer(noContent());
     await until(() => deactivated.settled, "the deactivation's answer");
 

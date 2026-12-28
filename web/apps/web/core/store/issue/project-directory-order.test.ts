@@ -2,11 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadArchivedProjects, loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -14,7 +13,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 it.each([false, true].flatMap((archived) => [false, true].map((empty) => ({ archived, empty }))))(

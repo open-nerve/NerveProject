@@ -26,8 +26,6 @@ afterEach(async () => {
   for (const { answer } of sent) answer();
   await turn();
   window.dispatchEvent(new Event("pageshow"));
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 const turn = () => new Promise((resolve) => setTimeout(resolve));
 

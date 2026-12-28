@@ -163,14 +163,16 @@ func TestDecideManyAnswersEachAccount(t *testing.T) {
 		{"deleted", w.gone, []app.Decision{refused, refused, refused, refused, refused, refused, refused}},
 	}
 	for _, tt := range tests {
-		got, err := d.DecideMany(context.Background(), "issue.read", w1, tt.project, append(w.accounts(), w.member))
-		want := map[uuid.UUID]app.Decision{}
-		for i, id := range w.accounts() {
-			want[id] = tt.want[i]
-		}
-		if err != nil || !maps.Equal(got, want) {
-			t.Errorf("%s: DecideMany() = %v, %v; want %v", tt.name, got, err, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := d.DecideMany(context.Background(), "issue.read", w1, tt.project, append(w.accounts(), w.member))
+			want := map[uuid.UUID]app.Decision{}
+			for i, id := range w.accounts() {
+				want[id] = tt.want[i]
+			}
+			if err != nil || !maps.Equal(got, want) {
+				t.Errorf("DecideMany() = %v, %v; want %v", got, err, want)
+			}
+		})
 	}
 }
 

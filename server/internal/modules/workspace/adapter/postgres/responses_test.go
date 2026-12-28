@@ -39,9 +39,11 @@ func TestMemberOf(t *testing.T) {
 		name            string
 		workspace, user uuid.UUID
 	}{{"a deleted row", beta.ID, carol}, {"another workspace's", beta.ID, bob}, {"no row", acme.ID, uuid.NewV7()}} {
-		if got, found, err := s.MemberOf(context.Background(), tt.workspace, tt.user); err != nil || found || got != (domain.Membership{}) {
-			t.Errorf("%s: MemberOf() = %+v, %v, %v; want none", tt.name, got, found, err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, found, err := s.MemberOf(context.Background(), tt.workspace, tt.user); err != nil || found || got != (domain.Membership{}) {
+				t.Errorf("MemberOf() = %+v, %v, %v; want none", got, found, err)
+			}
+		})
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()

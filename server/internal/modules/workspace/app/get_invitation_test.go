@@ -30,14 +30,16 @@ func TestGetWorkspaceInvitationShowsTheLinksInvitation(t *testing.T) {
 		{daveToAcme, domain.InvitationPreview{WorkspaceID: acme.ID, ID: daveToAcme.ID, Role: shared.RoleGuest, Declined: true, WorkspaceName: "Acme", WorkspaceSlug: "acme"}},
 		{erinToBeta, domain.InvitationPreview{WorkspaceID: beta.ID, ID: erinToBeta.ID, Role: shared.RoleAdmin, WorkspaceName: "Beta", WorkspaceSlug: "beta"}},
 	} {
-		f := newInvitations()
-		got, err := f.get().Execute(context.Background(), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-		if err != nil || got != tt.want {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.inv.Email, got, err, tt.want)
-		}
-		if want := []string{"Verify " + tt.inv.ID.String(), "InvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.inv.Email, f.log.calls, want)
-		}
+		t.Run(tt.inv.Email, func(t *testing.T) {
+			f := newInvitations()
+			got, err := f.get().Execute(context.Background(), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
+			if err != nil || got != tt.want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			if want := []string{"Verify " + tt.inv.ID.String(), "Begin", "InvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }
 
@@ -73,18 +75,20 @@ func TestGetWorkspaceInvitationRefusesAWrongTokenBeforeReading(t *testing.T) {
 		{"of the standard alphabet", strings.NewReplacer("-", "+", "_", "/").Replace(right) + "+", false},
 	}
 	for _, tt := range tests {
-		f := newInvitations()
-		got, err := f.get().Execute(context.Background(), carolToAcme.ID, tt.token)
-		if !errors.Is(err, domain.ErrInvitationNotFound) || got != (domain.InvitationPreview{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want workspace.invitation_not_found", tt.name, got, err)
-		}
-		var want []string
-		if tt.verified {
-			want = []string{"Verify " + carolToAcme.ID.String()}
-		}
-		if !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			got, err := f.get().Execute(context.Background(), carolToAcme.ID, tt.token)
+			if !errors.Is(err, domain.ErrInvitationNotFound) || got != (domain.InvitationPreview{}) {
+				t.Errorf("Execute() = %+v, %v; want workspace.invitation_not_found", got, err)
+			}
+			var want []string
+			if tt.verified {
+				want = []string{"Verify " + carolToAcme.ID.String()}
+			}
+			if !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }
 
@@ -105,16 +109,18 @@ func TestGetWorkspaceInvitationRefusals(t *testing.T) {
 			domain.ErrInvitationNotFound},
 		{"the read failed", carolToAcme.ID, func(f *invitationsFixture) { f.invitations.readErr = failure }, failure},
 	} {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := f.get().Execute(context.Background(), tt.id, tokenOf(f.mac, tt.id))
-		if !errors.Is(err, tt.want) || got != (domain.InvitationPreview{}) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
-			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
-		}
-		if want := []string{"Verify " + tt.id.String(), "InvitationPreview " + tt.id.String()}; !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := f.get().Execute(context.Background(), tt.id, tokenOf(f.mac, tt.id))
+			if !errors.Is(err, tt.want) || got != (domain.InvitationPreview{}) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			if want := []string{"Verify " + tt.id.String(), "Begin", "InvitationPreview " + tt.id.String()}; !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }

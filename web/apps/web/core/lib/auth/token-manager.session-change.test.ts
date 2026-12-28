@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordingLock, SharedStorage, gate } from "./fake-browser";
 import { FakeNerve, json, noContent, problem } from "./fake-nerve";
 import { track, until } from "./fake-time";
@@ -90,9 +90,6 @@ function browser(kind: Kind) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe.each<Kind>(["navigator.locks", "the lease"])("with %s", (kind) => {

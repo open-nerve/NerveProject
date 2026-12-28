@@ -1,4 +1,4 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { expectArrival } from "../../fixtures/addresses";
 import type { Page, Request, Response, TestInfo } from "@playwright/test";
 
 import {
@@ -15,6 +15,9 @@ import {
 import { accountId, emailFor, register, type AuthTokens } from "../../fixtures/auth";
 import { signInPath } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { addFilterButton, displayButton } from "../../fixtures/locators/list-controls";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import {
   APP,
   ARCHIVED,
@@ -32,7 +35,8 @@ import {
 } from "../../fixtures/mounts";
 import { createIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { watchStaticResources } from "../../fixtures/static-resources";
 import { expect, test } from "../../fixtures/test";
 
@@ -119,7 +123,7 @@ test("S2: a user opens a deep link directly", async ({ page, request }) => {
   expect(document.headers()["content-type"]).toBe("text/html; charset=utf-8");
   expect(await document.body()).toEqual(await (await request.get("/")).body());
   // Signed out, the page behind the sign-in goes to the sign-in page, which comes back to it.
-  await expect(page).toHaveURL(signInPath(deepLink));
+  await expectArrival(page, signInPath(deepLink));
   expect(await failed()).toEqual([]);
   expect(elsewhere).toEqual([]);
   await expectQuietSignedOut(page, watch);
@@ -366,14 +370,14 @@ for (const account of ACCOUNTS) {
         if (account === "project non-member") await expect(join).toBeVisible();
         else await expect(join).toHaveCount(0);
       }
-      if (path === "/") await expect(page).toHaveURL(`/${slug}`);
+      if (path === "/") await expectArrival(page, `/${slug}`);
       if (path.includes("/profile/")) {
         if (account === "guest") {
           await expect(
             page.getByText("You do not have the permission to access this page.", { exact: true })
           ).toBeVisible();
-          await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
-          await expect(page.getByRole("button", { name: "Add filter", exact: true })).toHaveCount(0);
+          await expect(displayButton(page)).toHaveCount(0);
+          await expect(addFilterButton(page)).toHaveCount(0);
           await expect(page.getByRole("button", { name: /^(List|Board) Layout$/ })).toHaveCount(0);
           await expect(page.getByRole("link", { name: /^(Assigned|Created|Subscribed)$/ })).toHaveCount(0);
         } else await expect(page.getByRole("button", { name: "List Layout", exact: true })).toBeVisible();
@@ -387,8 +391,7 @@ for (const account of ACCOUNTS) {
           ).toBeVisible();
         } else await expect(create).toBeEnabled();
       }
-      if (path === archivedIssuesVisit[0])
-        await expect(page.getByRole("button", { name: "Display", exact: true })).toBeVisible();
+      if (path === archivedIssuesVisit[0]) await expect(displayButton(page)).toBeVisible();
       await expect.poll(() => requests.between(load.from)).toEqual({ pending: 0, requests: load.expected });
       if (path === "/{slug}/projects/{project}/issues" && account !== "project non-member") {
         const range = await page.evaluate(() => {
@@ -410,8 +413,7 @@ for (const account of ACCOUNTS) {
           ["Calendar Layout", `order_by=-created_at&sub_issue=true&group_by=target_date&limit=4&target_date=${range}`],
           ["List Layout", "order_by=-created_at&sub_issue=true&group_by=state_id&limit=50"],
         ];
-        await layouts.reduce(async (prior, [button, query]) => {
-          await prior;
+        for (const [button, query] of layouts) {
           const from = requests.next();
           await page.getByRole("button", { name: button, exact: true }).click();
           const expected = [
@@ -420,7 +422,7 @@ for (const account of ACCOUNTS) {
           ].toSorted();
           await expect.poll(() => requests.between(from)).toEqual({ pending: 0, requests: expected });
           load.expected.push(...expected);
-        }, Promise.resolve());
+        }
         load.expected.sort();
       }
       // API completion precedes font layout. Finish this page's fonts before the next hard navigation,
@@ -449,9 +451,8 @@ for (const account of ACCOUNTS) {
     else await expect(join).toHaveCount(0);
     // The workspace menu, opened on that page with its leaving, asks for what WORKSPACE_MENU lists (nothing).
     const menu = { from: requests.next(), expected: WORKSPACE_MENU.toSorted() };
-    await page.getByRole("button", { name: "Open workspace switcher" }).click();
+    await workspaceMenuButton(page).click();
     await expect(page.getByRole("menuitem", { name: "Leave workspace" })).toBeVisible();
-    await c12Evidence(page, "B21", `workspace-menu-${account}`);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Leave workspace" })).toHaveCount(0);
 
@@ -508,7 +509,7 @@ test("S2: a newcomer opens /, which sends him to the onboarding: it asks for his
   const watch = await watchPage(page);
   const requests = followRequests(page, {});
   await page.goto("/");
-  await expect(page).toHaveURL("/onboarding");
+  await expectArrival(page, "/onboarding");
   await expect(page.getByText("Create your profile.")).toBeVisible();
   await expectExactly(page, watch, requests, APP);
 });
@@ -548,14 +549,13 @@ for (const identity of ["member", "guest", "project non-member"] as const) {
     );
     const status = identity === "member" ? 200 : identity === "guest" ? 404 : 403;
     expect(response.status()).toBe(status);
-    if (identity === "member")
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    if (identity === "member") await expect(issueTitle(page)).toHaveValue(issue.name);
     else {
       await expect(page.getByRole("alert")).toContainText(
         identity === "guest" ? "The work item does not exist, or you cannot see it." : "Your role does not allow this."
       );
       await expect(page.getByText(issue.name, { exact: true })).toHaveCount(0);
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expect(issueTitle(page)).toHaveCount(0);
     }
     await expectListPageQuiet(page, watch, {
       failures: status === 200 ? [] : [`${status} GET ${path}`],

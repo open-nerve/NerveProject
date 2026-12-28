@@ -18,7 +18,7 @@ func TestDraftPublishAndProjectDeletionSerialize(t *testing.T) {
 		t.Run(map[bool]string{true: "publish first", false: "delete first"}[publishFirst], func(t *testing.T) {
 			w := newIssueWorld(t)
 			d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{"name":"Serialized"}}`)
-			before := collaborationState(t, w)
+			before := allItemRows(t, w)
 			var publication, deletion exchange
 			if publishFirst {
 				draftSerialize(t, w, draftPublication(d.ID), deletesWeb, &publication, &deletion, "projects", func() {
@@ -36,7 +36,7 @@ func TestDraftPublishAndProjectDeletionSerialize(t *testing.T) {
 			}
 			if !publishFirst {
 				w.refused(t, publication, 404, "issue.draft_not_found")
-				if !reflect.DeepEqual(before, collaborationState(t, w)) {
+				if !reflect.DeepEqual(before, allItemRows(t, w)) {
 					t.Fatal("refused publication created issue effects")
 				}
 				waitProjectDeletion(t, w.pool, w.web)
@@ -135,8 +135,7 @@ func TestDraftProjectMoveAndPublishSerialize(t *testing.T) {
 				case <-ctx.Done():
 					t.Fatal("publish did not finish its precheck")
 				}
-				// The request's own locks: a start-time run locks each project in
-				// turn (waitForStartupRuns).
+				// The request's own locks.
 				for table, id := range map[string]uuid.UUID{"projects": p1, "draft_issues": d.ID} {
 					if requestGateRowLock(t, w.pool, w.pool, tx, table+" WHERE id = $1", id) != "no lock" {
 						t.Fatalf("unexpected %s row lock", table)

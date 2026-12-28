@@ -114,17 +114,19 @@ func TestProjectsByID(t *testing.T) {
 				{"no ids", nil, nil},
 				{"an empty list", []uuid.UUID{}, nil},
 			} {
-				want := map[uuid.UUID]app.ProjectFacts{}
-				for _, id := range tt.want {
-					want[id] = w.facts[id]
-				}
-				trace.n.Store(0)
-				if got, err := by.many(store, context.Background(), tt.ids); err != nil || jsonOf(t, got) != jsonOf(t, want) {
-					t.Errorf("many %s = %+v, %v; want %+v", tt.name, got, err, want)
-				}
-				if n := trace.n.Load(); n != 1 {
-					t.Errorf("many %s sent %d statements; want one", tt.name, n)
-				}
+				t.Run(tt.name, func(t *testing.T) {
+					want := map[uuid.UUID]app.ProjectFacts{}
+					for _, id := range tt.want {
+						want[id] = w.facts[id]
+					}
+					trace.n.Store(0)
+					if got, err := by.many(store, context.Background(), tt.ids); err != nil || jsonOf(t, got) != jsonOf(t, want) {
+						t.Errorf("many %s = %+v, %v; want %+v", tt.name, got, err, want)
+					}
+					if n := trace.n.Load(); n != 1 {
+						t.Errorf("many %s sent %d statements; want one", tt.name, n)
+					}
+				})
 			}
 			held := func(what string) {
 				for _, lock := range by.holdsOff {

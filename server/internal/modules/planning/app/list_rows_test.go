@@ -29,7 +29,7 @@ var (
 func newRowWorld(t *testing.T) (w *lockWorld, quiet, done, old, idle, shelved uuid.UUID) {
 	w = newModuleWorld()
 	w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true}
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	w.groups = map[uuid.UUID]domain.StateGroup{progressBacklog: domain.GroupBacklog, rowStarted: domain.GroupStarted,
 		progressDone: domain.GroupCompleted, rowCancelled: domain.GroupCancelled}
 	archived := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -72,10 +72,7 @@ func TestListCyclesRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "Facts", "Authorize cycle.read", "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees",
-		"CycleSnapshotCounts", "Now", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
 	page := []uuid.UUID{lockCycle, quiet, done}
 	slices.SortFunc(page, uuid.UUID.Compare)
 	if !reflect.DeepEqual(w.pages, [][]uuid.UUID{page, page, page}) || !reflect.DeepEqual(w.viewers, []*uuid.UUID{nil, nil}) {
@@ -121,24 +118,25 @@ func TestListCyclesReadsOncePerPage(t *testing.T) {
 	lone, only, empty := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	w.facts[lone], w.facts[empty] = w.facts[lockProject], w.facts[lockProject]
 	w.cycles[only] = domain.Cycle{ID: only, ProjectID: lone}
-	reads := []string{"Begin", "Facts", "Authorize cycle.read", "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees",
-		"CycleSnapshotCounts", "Now", "End"}
 	for _, tt := range []struct {
 		name    string
 		project uuid.UUID
 		rows    int
 	}{{"one cycle", lone, 1}, {"three cycles", lockProject, 3}} {
-		w.calls = nil
-		if got, err := w.list(tt.project, false); err != nil || len(got) != tt.rows || !slices.Equal(w.calls, reads) {
-			t.Errorf("%s: %d rows, %v, calls\n%q\nwant %d rows, calls\n%q", tt.name, len(got), err, w.calls, tt.rows, reads)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w.calls = nil
+			if got, err := w.list(tt.project, false); err != nil || len(got) != tt.rows {
+				t.Errorf("%d rows, %v; want %d rows", len(got), err, tt.rows)
+			}
+			w.wantRead(t, domain.ActionCycleRead, "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
+		})
 	}
 	w.calls = nil
 	got, err := w.list(empty, false)
-	if want := []string{"Begin", "Facts", "Authorize cycle.read", "ListCycles", "End"}; err != nil || got == nil || len(got) != 0 ||
-		!slices.Equal(w.calls, want) {
-		t.Fatalf("an empty page: %v, %v, calls %q; want [], %q", got, err, w.calls, want)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("an empty page: %v, %v; want []", got, err)
 	}
+	w.wantRead(t, domain.ActionCycleRead, "ListCycles")
 }
 
 // A caller who sees only his own work items (OwnOnly) has his own counted alone, the issue module asked for his
@@ -152,10 +150,7 @@ func TestListCyclesRowsOfAnOwnOnlyCaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "Facts", "Authorize cycle.read", "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "Now",
-		"End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "Now")
 	if len(w.viewers) != 2 || w.viewers[0] == nil || *w.viewers[0] != caller.UserID || w.viewers[1] == nil || *w.viewers[1] != caller.UserID {
 		t.Fatalf("viewers %v, want the caller %s twice", w.viewers, caller.UserID)
 	}
@@ -179,9 +174,7 @@ func TestListModulesRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "Facts", "Authorize module.read", "ListModules", "StateGroups", "ModuleCounts", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionModuleRead, "ListModules", "StateGroups", "ModuleCounts")
 	page := []uuid.UUID{lockModule, idle}
 	slices.SortFunc(page, uuid.UUID.Compare)
 	if !reflect.DeepEqual(w.pages, [][]uuid.UUID{page}) || !reflect.DeepEqual(w.viewers, []*uuid.UUID{nil}) {
@@ -206,10 +199,10 @@ func TestListModulesRows(t *testing.T) {
 	empty := uuid.NewV7()
 	w.facts[empty] = w.facts[lockProject]
 	w.calls = nil
-	if got, err := w.listModules(empty, false); err != nil || got == nil || len(got) != 0 ||
-		!slices.Equal(w.calls, []string{"Begin", "Facts", "Authorize module.read", "ListModules", "End"}) {
-		t.Fatalf("an empty page: %v, %v, calls %q", got, err, w.calls)
+	if got, err := w.listModules(empty, false); err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("an empty page: %v, %v; want []", got, err)
 	}
+	w.wantRead(t, domain.ActionModuleRead, "ListModules")
 
 	w, _, _, _, _, _ = newRowWorld(t)
 	w.grant = shared.Grant{ProjectRole: shared.RoleGuest, OwnOnly: true}

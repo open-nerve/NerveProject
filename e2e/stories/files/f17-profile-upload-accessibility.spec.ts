@@ -1,7 +1,7 @@
 import { modalDialog } from "../../fixtures/dialogs";
 import { dropImage, holdImageBoundary } from "../../fixtures/profile-image-lifetime";
 import { expectDecoded, profileImagePage } from "../../fixtures/profile-images-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect } from "../../fixtures/test";
 import { test } from "../../fixtures/profile-image-wire";
 

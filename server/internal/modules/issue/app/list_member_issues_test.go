@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type memberListDirectory struct {
@@ -44,9 +44,7 @@ func TestListMemberIssues(t *testing.T) {
 				t.Fatal(page, err)
 			}
 			want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionListMemberIssues, acme, uuid.Nil()), line("MemberExists", acme, bob), line("Visible", acme, alice)}
-			if !slices.Equal(w.log.calls, want) {
-				t.Fatal(w.log.calls, want)
-			}
+			sharedtest.WantOrder(t, w.log.calls, want...)
 			read := p.reads[0]
 			if read.ActorID != alice || read.TargetMemberID == nil || *read.TargetMemberID != bob || read.Query.Relation != relation || !reflect.DeepEqual(read.Directories.Projects, d.projects) {
 				t.Fatal(read)
@@ -63,18 +61,18 @@ func TestListMemberIssuesRefusals(t *testing.T) {
 		auth       error
 		missing    bool
 		want       error
-		calls      int
+		at         string // as wantGotTo has it
 	}{
 		{name: "no actor", ctx: context.Background(), want: shared.Unauthenticated()},
 		{name: "missing relation", ctx: as(alice), raw: map[string][]string{}, want: memberRelationRequired()},
-		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, calls: 2},
-		{name: "hidden workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, calls: 3},
-		{name: "guest", ctx: as(alice), auth: shared.Forbidden(), want: shared.Forbidden(), calls: 3},
-		{name: "missing target", ctx: as(alice), missing: true, want: domain.ErrMemberNotFound, calls: 4},
-		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, calls: 2},
-		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, calls: 3},
-		{name: "target error", ctx: as(alice), fail: "MemberExists", want: errDisk, calls: 4},
-		{name: "projects error", ctx: as(alice), fail: "Visible", want: errDisk, calls: 5},
+		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, at: "WorkspaceBySlug"},
+		{name: "hidden workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, at: "Authorize"},
+		{name: "guest", ctx: as(alice), auth: shared.Forbidden(), want: shared.Forbidden(), at: "Authorize"},
+		{name: "missing target", ctx: as(alice), missing: true, want: domain.ErrMemberNotFound, at: "MemberExists"},
+		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, at: "WorkspaceBySlug"},
+		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, at: "Authorize"},
+		{name: "target error", ctx: as(alice), fail: "MemberExists", want: errDisk, at: "MemberExists"},
+		{name: "projects error", ctx: as(alice), fail: "Visible", want: errDisk, at: "Visible"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			u, w, _, d := memberList(t)
@@ -90,9 +88,10 @@ func TestListMemberIssuesRefusals(t *testing.T) {
 				raw = map[string][]string{"relation": {"assigned"}}
 			}
 			page, err := u.Execute(tt.ctx, slug, bob, raw)
-			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IssueListPage{}) || len(w.log.calls) != tt.calls {
+			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IssueListPage{}) {
 				t.Fatal(page, err, tt.want, w.log.calls)
 			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 	for _, field := range []string{"target_member_id", "user_id", "archived", "sub_group_by"} {

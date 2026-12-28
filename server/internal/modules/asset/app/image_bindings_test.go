@@ -130,7 +130,7 @@ func TestImageBindingsReplace(t *testing.T) {
 			t.Fatalf("next stamp=%+v", next)
 		}
 		if !old.UpdatedAt.Equal(at) || !next.UpdatedAt.Equal(at) || old.Placement.UserID != req.Host.ApplicantID || next.Placement.UserID != req.Host.ApplicantID {
-			t.Fatal("audit/applicant changed")
+			t.Fatalf("audit/applicant changed: old.UpdatedAt = %+v, want %+v; next.UpdatedAt = %+v, want %+v; old.Placement.UserID = %+v, want %+v; next.Placement.UserID = %+v, want %+v", old.UpdatedAt, at, next.UpdatedAt, at, old.Placement.UserID, req.Host.ApplicantID, next.Placement.UserID, req.Host.ApplicantID)
 		}
 	}
 }
@@ -225,7 +225,7 @@ func TestImageBindingsExactSevenDaysAndCurrent(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(f.writes) != 0 || !reflect.DeepEqual(before, f.rows) {
-			t.Fatal("idempotent binding changed asset")
+			t.Fatalf("idempotent binding changed asset: len(f.writes) = %d, want 0; before = %+v, want %+v", len(f.writes), before, f.rows)
 		}
 	})
 }
@@ -262,10 +262,10 @@ func TestImageBindingsAdminReplacement(t *testing.T) {
 			}
 			got := f.rows[old.ID]
 			if got.Placement.UserID != accessID(2) {
-				t.Fatal("replacement changed old applicant")
+				t.Fatalf("replacement changed old applicant: got.Placement.UserID = %+v", got.Placement.UserID)
 			}
 			if deleted && !reflect.DeepEqual(old, got) {
-				t.Fatal("older deletion audit was overwritten")
+				t.Fatalf("older deletion audit was overwritten: old = %+v, want %+v", old, got)
 			}
 		})
 	}

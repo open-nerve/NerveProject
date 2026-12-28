@@ -35,7 +35,7 @@ var activitiesPath = "/api/v0/issues/" + webSixID.String() + "/activities"
 func TestActivitiesHTTP(t *testing.T) {
 	for _, query := range []string{"", "?limit=1&cursor=", "?limit=100&cursor=other-position"} {
 		f := &fakeActivityList{}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: f}), request(http.MethodGet, activitiesPath+query, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: f}), apitest.Request(http.MethodGet, activitiesPath+query, "alice", ""))
 		if res.StatusCode != 200 || body != "{\"data\":[],\"next_cursor\":null}\n" || f.id != webSixID {
 			t.Fatal(res.StatusCode, body, f)
 		}
@@ -60,7 +60,7 @@ func TestActivitiesHTTP(t *testing.T) {
 			row.Activity.NewIdentifier = &newID
 		}
 		f := &fakeActivityList{page: app.ActivityPage{Data: []app.ActivityRecord{row}, NextCursor: "next"}}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: f}), request(http.MethodGet, activitiesPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: f}), apitest.Request(http.MethodGet, activitiesPath, "alice", ""))
 		var page struct {
 			Data []map[string]any
 			Next *string `json:"next_cursor"`
@@ -141,7 +141,7 @@ func TestActivitiesHTTPRefusals(t *testing.T) {
 		err    error
 		status int
 	}{{shared.InvalidCursor(), 400}, {shared.Invalid(shared.FieldError{Field: "limit", Code: shared.FieldOutOfRange, Message: "out of range"}), 422}, {domain.ErrIssueNotFound, 404}, {shared.Forbidden(), 403}, {errGone, 500}} {
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: &fakeActivityList{err: tt.err}}), request(http.MethodGet, activitiesPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueActivities: &fakeActivityList{err: tt.err}}), apitest.Request(http.MethodGet, activitiesPath, "alice", ""))
 		if res.StatusCode != tt.status {
 			t.Fatal(res.StatusCode, body)
 		}
@@ -154,12 +154,12 @@ func TestActivitiesHTTPBinding(t *testing.T) {
 		path, actor string
 		status      int
 	}{{activitiesPath, "", 401}, {"/api/v0/issues/bad/activities", "alice", 400}, {activitiesPath + "?limit=abc", "alice", 422}} {
-		res, body := do(t, h, request(http.MethodGet, tt.path, tt.actor, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, tt.actor, ""))
 		if res.StatusCode != tt.status {
 			t.Fatal(res.StatusCode, body)
 		}
 	}
 	if f.calls != 0 {
-		t.Fatal("bad request reached use case")
+		t.Fatalf("bad request reached use case: f.calls = %d, want 0", f.calls)
 	}
 }

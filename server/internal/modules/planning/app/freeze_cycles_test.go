@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // freezeWorld is the freeze job's ports as fakes that log their calls in order, each inside a project's transaction
@@ -36,20 +37,15 @@ type freezeWorld struct {
 	failure    error
 }
 
-func (w *freezeWorld) log(ctx context.Context, s string) {
-	if ctx.Value(inTx{}) == nil {
-		s += " outside tx"
-	}
-	w.calls = append(w.calls, s)
-}
+func (w *freezeWorld) log(ctx context.Context, s string) { sharedtest.Note(ctx, &w.calls, "%s", s) }
 
 func (w *freezeWorld) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	if ctx.Value(inTx{}) != nil {
+	if sharedtest.InTx(ctx) {
 		return fn(ctx)
 	}
 	w.calls = append(w.calls, "Begin")
 	w.pending, w.open = map[uuid.UUID]domain.Frozen{}, true
-	err := fn(context.WithValue(ctx, inTx{}, true))
+	err := fn(sharedtest.TxContext(ctx))
 	w.open = false
 	if err != nil {
 		w.calls = append(w.calls, "Rollback")
@@ -104,26 +100,6 @@ func (w *freezeWorld) CycleItems(ctx context.Context, _, cycle uuid.UUID, viewer
 	return w.items[cycle], nil
 }
 
-func (w *freezeWorld) ModuleItems(ctx context.Context, _, _ uuid.UUID, _ *uuid.UUID) ([]domain.WorkItem, error) {
-	w.log(ctx, "ModuleItems")
-	return nil, nil
-}
-
-func (w *freezeWorld) CycleCounts(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "CycleCounts")
-	return nil, nil
-}
-
-func (w *freezeWorld) ModuleCounts(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "ModuleCounts")
-	return nil, nil
-}
-
-func (w *freezeWorld) CycleAssignees(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.CycleAssignee, error) {
-	w.log(ctx, "CycleAssignees")
-	return nil, nil
-}
-
 // FreezeCycle writes f when the cycle has no freeze, committed or in the open transaction, and then fails if it is
 // failOn's.
 func (w *freezeWorld) FreezeCycle(ctx context.Context, id uuid.UUID, f domain.Frozen) (bool, error) {
@@ -141,7 +117,7 @@ func (w *freezeWorld) FreezeCycle(ctx context.Context, id uuid.UUID, f domain.Fr
 }
 
 func (w *freezeWorld) execute(ctx context.Context) (int, error) {
-	return NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Stats: w, Tx: w, Clock: w}).Execute(ctx)
+	return NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Items: w, Tx: w, Clock: w}).Execute(ctx)
 }
 
 var (

@@ -1,3 +1,5 @@
+import { accountImages } from "../../fixtures/assert/storage";
+import { wholeRows } from "../../fixtures/assert/stored";
 import { bearer, login } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { expectImageBytes, imageRows, imageSHA } from "../../fixtures/profile-images";
@@ -26,17 +28,7 @@ test("F5 (API): personal images bind together, survive reauthentication, replace
   expect(first.data).toMatchObject({ avatar_asset_id: avatar.id, cover_image_asset_id: cover.id });
   await expectImageBytes(baseURL, first.data.avatar_url, first.data.avatar_url_expires_at);
   await expectImageBytes(baseURL, first.data.cover_image_url, first.data.cover_image_url_expires_at);
-  expect(
-    await db.query<{ valid: boolean }>(
-      `SELECT u.avatar_asset_id=$2 AND u.cover_image_asset_id=$3
-        AND a.bound_at=c.bound_at AND a.bound_at=u.updated_at AND a.updated_at=u.updated_at AND c.updated_at=u.updated_at
-        AND a.created_by_id=u.id AND c.created_by_id=u.id AND a.user_id=u.id AND c.user_id=u.id
-        AND a.scope_kind='user' AND c.scope_kind='user'
-        AND a.storage_metadata->'final'->>'sha256'=$4 AND c.storage_metadata->'final'->>'sha256'=$4 AS valid
-        FROM users u JOIN file_assets a ON a.id=u.avatar_asset_id JOIN file_assets c ON c.id=u.cover_image_asset_id WHERE u.id=$1`,
-      [w.owner.id, avatar.id, cover.id, imageSHA]
-    )
-  ).toEqual([{ valid: true }]);
+  expect(await accountImages(db, w.owner.id, avatar.id, cover.id, imageSHA)).toEqual([{ valid: true }]);
   const beforeRead = await imageRows(db, [avatar.id, cover.id]);
   const fresh = await api.GET("/api/v0/me", { headers: bearer(w.owner.token) });
   expect(fresh.response.status).toBe(200);
@@ -48,10 +40,10 @@ test("F5 (API): personal images bind together, survive reauthentication, replace
   const next = await upload("USER_AVATAR");
   const foreign = await upload("USER_COVER", w.other.token);
   const snapshot = () =>
-    db.query(
-      "SELECT to_jsonb(u) AS owner, (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM file_assets a WHERE id=ANY($2::uuid[])) AS assets FROM users u WHERE id=$1",
-      [w.owner.id, [avatar.id, cover.id, next.id, foreign.id]]
-    );
+    Promise.all([
+      wholeRows(db, "users", { id: w.owner.id }),
+      wholeRows(db, "file_assets", { id: [avatar.id, cover.id, next.id, foreign.id] }),
+    ]);
   const beforeRefusal = await snapshot();
   const refused = await api.PATCH("/api/v0/me", {
     headers: bearer(w.owner.token),

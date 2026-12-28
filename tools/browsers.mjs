@@ -23,10 +23,6 @@ const CHROMIUM_ALONE = [
     stories: /^smoke\/s5-region-crash\.spec\.ts /,
     why: "a crash is caught as the page renders, by React, which is the same in every browser",
   },
-  {
-    stories: /^smoke\/static-resources\.spec\.ts /,
-    why: "a check of the stories' own guard; the default config runs it in Firefox too, whose aborted images it is about",
-  },
   { stories: /\[s3\]$/, why: "the same story on S3: the three browsers run it on local files, and F4 on S3" },
 ];
 

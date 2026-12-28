@@ -8,7 +8,6 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, RecentVisit } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { loadArchivedProjects, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { acme, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -23,13 +22,6 @@ import { RecentsWidget } from ".";
 // project's row: its icon, identifier, name and how long ago, its members when the store gives the project; its link
 // the project's work items, which a click follows.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 // an avatar as its name, so that the test reads whose it is
 vi.mock("@makeplane/propel/components/avatar", () => ({
@@ -45,7 +37,6 @@ const gone = projectOf("GONE", acme.id);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
   page = await recentsPage(<RecentsWidget />);
   const { nerve, app } = page;
@@ -72,7 +63,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await page.dispose();
-  vi.useRealTimers();
 });
 
 /** Opens acme's home, whose Recents nerve answers with visits. */
@@ -90,7 +80,7 @@ const labelsIn = (href: string) =>
  * Clicks the row's link as the pointer does, with init's buttons and keys: whether the page let the browser's default
  * happen (the link followed in a new tab, for Ctrl/⌘), which the test then stops, jsdom navigating nowhere.
  */
-async function click(href: string, type: "click" | "auxclick" = "click", init: MouseEventInit = {}) {
+async function follow(href: string, type: "click" | "auxclick" = "click", init: MouseEventInit = {}) {
   let followed = false;
   const watch = (event: Event) => {
     followed = !event.defaultPrevented;
@@ -140,7 +130,7 @@ describe("a work item's row", () => {
   it("peeks at the work item of a project the caller is a member of, not archived: the link is not followed", async () => {
     const visit = issueVisitOf(web, 12);
     await shown([visit]);
-    expect(await click(browse(web, 12))).toBe(false);
+    expect(await follow(browse(web, 12))).toBe(false);
     expect([peeked(), page.location()]).toEqual([
       { workspaceSlug: "acme", projectId: web.id, issueId: visit.entity_id },
       "/acme",
@@ -153,7 +143,7 @@ describe("a work item's row", () => {
     { project: gone, held: "a project the store does not give" },
   ])("follows the link for $held: no peek", async ({ project }) => {
     await shown([issueVisitOf(project, 4)]);
-    expect(await click(browse(project, 4))).toBe(false);
+    expect(await follow(browse(project, 4))).toBe(false);
     expect([peeked(), page.location()]).toEqual([undefined, browse(project, 4)]);
   });
 
@@ -163,7 +153,7 @@ describe("a work item's row", () => {
     { by: "the middle button", type: "auxclick", init: { button: 1 } },
   ] as const)("leaves $by to the browser: the link, in a new tab; no peek, no move", async ({ type, init }) => {
     await shown([issueVisitOf(web, 12)]);
-    expect(await click(browse(web, 12), type, init)).toBe(true);
+    expect(await follow(browse(web, 12), type, init)).toBe(true);
     expect([peeked(), page.location()]).toEqual([undefined, "/acme"]);
   });
 });
@@ -173,7 +163,7 @@ describe("a project's row", () => {
     await shown([projectVisitOf(web, 2)]);
     const link = `/acme/projects/${web.id}/issues`;
     expect([rowOf(link)?.textContent, labelsIn(link)]).toEqual(["WEBWEB2 minutes ago", ["Bob", "Cy"]]);
-    expect(await click(link)).toBe(false);
+    expect(await follow(link)).toBe(false);
     expect(page.location()).toBe(link);
   });
 

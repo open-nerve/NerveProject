@@ -1,13 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../fixtures/addresses";
 import { changeProjectPreferences, readProjectPreferences } from "../fixtures/api";
-import { seenBy } from "../fixtures/cycle-pages";
+import { addFilterButton, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink, listModuleLinks, listModules } from "../fixtures/modules";
+import { seenBy } from "../fixtures/people";
 import { cycleListWorld, listQueries, shownItems } from "../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G18's acceptance check of a project's modules turned off and on again in its settings (M6 design 3.6; P8 spec 2.11;
@@ -36,7 +38,11 @@ async function waysToModules(page: Page, path: string): Promise<{ sidebar: boole
   return { sidebar, palette: palette.map((text) => text.replace(/[A-Z]then[A-Z]$/, "")) };
 }
 
-test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the palette give no way to them, Alpha's page read by its address still shows Alpha and its link Notes, and Web's list shows no modules column and offers no module filter, Alpha's condition staying with Plan, its value Alpha as read before and unavailable in a browser opened anew; turned on again, the way back, the column, the condition's Alpha and Alpha's page with Plan and Notes are all there", async ({
+// The admin turns Web's modules off: its sidebar and the palette give no way to them, Alpha's page read by its address
+// still shows Alpha and its link Notes, and Web's list shows no modules column and offers no module filter, Alpha's
+// condition staying with Plan, its value Alpha as read before and unavailable in a browser opened anew; turned on
+// again, the way back, the column, the condition's Alpha and Alpha's page with Plan and Notes are all there.
+test("G18 (acceptance): what the pages still show of Web's modules once the admin has turned them off", async ({
   api,
   baseURL,
   browser,
@@ -65,23 +71,22 @@ test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the p
   await expect(column).toBeVisible();
   expect(await waysToModules(page, list)).toEqual({ sidebar: true, palette: ["Open a module", "Go to modules"] });
   // Filtered by Alpha: Plan alone.
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   await page.getByRole("option", { name: "Module", exact: true }).click();
   await page.getByRole("option", { name: "Alpha", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
-  const condition = page.getByRole("button", { name: "Remove filter", exact: true }).locator("..");
+  const condition = removeFilterButtons(page).locator("..");
   await expect(condition.getByRole("button", { name: "Alpha", exact: true })).toBeVisible();
 
   // The switch, in Web's settings, turned off or on by the admin, who comes back to Web's list.
   const turn = async (on: boolean) => {
-    await moveWithinApp(page, settings);
     const toggle = page.getByRole("switch", { name: "Enable modules", exact: true });
+    await moveWithinApp(page, settings, toggle);
     await expect(toggle).toBeChecked({ checked: !on });
     expect((await answerTo(page, "PATCH", `/api/v0/projects/${web.id}`, () => toggle.click())).status()).toBe(200);
     await expect(toggle).toBeChecked({ checked: on });
-    await moveWithinApp(page, w.projectPath);
-    await expect(page.getByRole("button", { name: "Add filter", exact: true })).toBeVisible();
+    await moveWithinApp(page, w.projectPath, addFilterButton(page));
   };
 
   // Off: no way to the modules; Plan's row has no modules column; no module filter is offered, Alpha's condition stays,
@@ -91,20 +96,20 @@ test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the p
   await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
   await expect(column).toHaveCount(0);
   expect(await waysToModules(page, list)).toEqual({ sidebar: false, palette: [] });
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   await expect(page.getByRole("option", { name: "State", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Module", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(condition.getByRole("button", { name: "Module", exact: true })).toBeVisible();
   await expect(condition.getByRole("button", { name: "Alpha", exact: true })).toBeVisible();
-  await expect(condition.getByRole("button", { name: "Remove filter", exact: true })).toBeEnabled();
+  await expect(removeFilterButtons(condition)).toBeEnabled();
   expect(queries.at(-1)?.get("module_id")).toBe(alpha.id);
 
   // Web's list in a browser of the admin's own, opened now, reads no module's name while the modules are off: Alpha's
   // condition, saved, shows its value as the unavailable option (P7b R8), and the list is Plan alone.
   await seenBy(browser, baseURL ?? "", api, admin.email, w.projectPath, async (other) => {
     await expect.poll(() => shownItems(other)).toEqual(["Plan"]);
-    const kept = other.getByRole("button", { name: "Remove filter", exact: true }).locator("..");
+    const kept = removeFilterButtons(other).locator("..");
     await expect(kept.getByRole("button", { name: "Module", exact: true })).toBeVisible();
     await expect(kept.getByRole("button", { name: "Unavailable option", exact: true })).toBeVisible();
   });
@@ -126,7 +131,7 @@ test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the p
   await openCommands(page);
   await selectCommand(page, /^Open a module/);
   await selectCommand(page, /^Alpha$/);
-  await expect(page).toHaveURL(modulePath(w.slug, web.id, alpha.id));
+  await expectArrival(page, modulePath(w.slug, web.id, alpha.id));
   await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
   await expect(page.getByRole("link", { name: "Notes", exact: true })).toBeVisible();
   expect((await listModules(api, token, web.id)).map((module) => module.name)).toEqual(["Alpha"]);

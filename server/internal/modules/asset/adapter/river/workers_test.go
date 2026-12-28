@@ -43,7 +43,7 @@ func (f *scopeCall) Execute(ctx context.Context, k domain.ScopeKind, id uuid.UUI
 func TestAssetWorkersRequireDurableOutput(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		fault := errors.New("object delete failed")
-		c := app.SweepCursor{Version: 1, Stage: "rows", After: uuid.NewV7(), Cutoff: time.Now().UTC(), RuntimeCutoff: time.Now().Add(-24 * time.Hour).UTC()}
+		c := app.SweepCursor{Version: 1, Stage: app.StageRows, After: uuid.NewV7(), Cutoff: time.Now().UTC(), RuntimeCutoff: time.Now().Add(-24 * time.Hour).UTC()}
 		uc := &cleanupCall{result: app.SweepResult{Cursor: c, Scanned: 1}}
 		if failed {
 			uc.err = fault
@@ -53,7 +53,7 @@ func TestAssetWorkersRequireDurableOutput(t *testing.T) {
 			t.Fatalf("cleanup output failure=%v calls=%d cursor=%+v", err, uc.calls, uc.cursor)
 		}
 		args := DeleteScopeArgs{Scope: domain.ScopeProject, ID: uuid.NewV7(), At: c.Cutoff}
-		c.Stage = "scope"
+		c.Stage = app.StageScope
 		c.RuntimeCutoff = time.Time{}
 		scope := &scopeCall{cleanupCall: cleanupCall{result: app.SweepResult{Cursor: c, Scanned: 1}}}
 		if failed {
@@ -70,9 +70,9 @@ func TestAssetWorkersRequireDurableOutput(t *testing.T) {
 // snooze, fails at its end with their number and the first one; before its
 // end it only goes on.
 func TestTheCleanupFailsAtItsEndForWhatItPassedOver(t *testing.T) {
-	cursor := app.SweepCursor{Version: 1, Stage: "objects", Cutoff: time.Now().UTC(), RuntimeCutoff: time.Now().Add(-24 * time.Hour).UTC()}
+	cursor := app.SweepCursor{Version: 1, Stage: app.StageObjects, Cutoff: time.Now().UTC(), RuntimeCutoff: time.Now().Add(-24 * time.Hour).UTC()}
 	done := cursor
-	done.Stage = "done"
+	done.Stage = app.StageDone
 	earlier := `{"output":{"cursor":{"version":1,"stage":"objects","after":"00000000-0000-0000-0000-000000000000","token":"","object_after":"","cutoff":"2026-01-01T00:00:00Z","runtime_cutoff":"2025-12-31T00:00:00Z"},"scanned":0,"removed":0,"failed":1,"failure":"the first is held","complete":false}}`
 	for _, tt := range []struct {
 		name, metadata string

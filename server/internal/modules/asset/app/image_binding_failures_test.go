@@ -36,7 +36,7 @@ func TestImageBindingsErrorsAndRevalidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(f.writes) != 0 {
-			t.Fatal("invalid batch partially applied")
+			t.Fatalf("invalid batch partially applied: len(f.writes) = %d, want 0", len(f.writes))
 		}
 	})
 	t.Run("writer error", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestImageBindingsNewProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f.rows[a.ID].Placement.ProjectID != uuid.Nil() {
-		t.Fatal("validation migrated before project insert")
+		t.Fatalf("validation migrated before project insert: f.rows[a.ID].Placement.ProjectID = %+v", f.rows[a.ID].Placement.ProjectID)
 	}
 	if err := u.ApplyImageBindings(t.Context(), req, at); err != nil {
 		t.Fatal(err)

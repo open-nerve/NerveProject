@@ -21,7 +21,15 @@ func (h handler) GetProjectPreferences(ctx context.Context, req gen.GetProjectPr
 // to the use case, the navigation whole; a tab the contract does not list
 // goes too, and the domain refuses it (422).
 func (h handler) UpdateProjectPreferences(ctx context.Context, req gen.UpdateProjectPreferencesRequestObject) (gen.UpdateProjectPreferencesResponseObject, error) {
-	b := req.Body
+	p, err := h.uc.UpdatePreferences.Execute(ctx, req.ProjectID, preferencesIn(req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateProjectPreferences200JSONResponse(preferencesOut(p)), nil
+}
+
+// preferencesIn is the change b asks for.
+func preferencesIn(b *gen.ProjectPreferencesUpdate) domain.PreferencesPatch {
 	in := domain.PreferencesPatch{SortOrder: b.SortOrder}
 	issuePreferencesIn(b, &in)
 	if n := b.Navigation; n != nil {
@@ -30,11 +38,7 @@ func (h handler) UpdateProjectPreferences(ctx context.Context, req gen.UpdatePro
 			in.Navigation.HideInMoreMenu[i] = string(tab)
 		}
 	}
-	p, err := h.uc.UpdatePreferences.Execute(ctx, req.ProjectID, in)
-	if err != nil {
-		return nil, err
-	}
-	return gen.UpdateProjectPreferences200JSONResponse(preferencesOut(p)), nil
+	return in
 }
 
 // preferencesOut is p as the API shows it: the hidden tabs an array, never

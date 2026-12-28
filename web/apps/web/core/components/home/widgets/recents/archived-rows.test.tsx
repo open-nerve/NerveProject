@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, RecentVisit } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import type { Call } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { acme, beta, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
 import { RecentsWidget } from ".";
@@ -22,13 +21,6 @@ import { RecentsWidget } from ".";
 // the store then gives, its row draws. Nothing before that list is answered, nothing for a project it lists (its
 // states are the catalog's), nothing for one the caller is no member of.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 
 const ARCHIVED_AT = "2026-11-01T00:00:00Z";
@@ -44,13 +36,11 @@ const todoOf = (project: Project) => stateOf(project, "Todo", "unstarted", 1);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
   page = await recentsPage(<RecentsWidget />);
 });
 afterEach(async () => {
   await page.dispose();
-  vi.useRealTimers();
 });
 
 /** nerve answers the read of the workspace's projects that are not archived (the workspace shell's) with projects. */

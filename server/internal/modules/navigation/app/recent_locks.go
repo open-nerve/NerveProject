@@ -9,7 +9,7 @@ import (
 )
 
 // RecentVisitLocks is the one way a recording of a recent visit takes its
-// locks and its decision (P3d spec 2.7, 2.8), beside the views' Locks and
+// locks and its decision (P3d spec 2.7, 2.8), beside ViewLocks and
 // FavoriteLocks, whose workspaces' and projects' ports it shares. Before any
 // lock and outside the recording's transaction, its check (recording): its
 // target's place read without a lock, which names the workspace it decides

@@ -65,29 +65,6 @@ func failingDemotions(t *testing.T, pool *pgxpool.Pool) (restore func()) {
 	return func() { exec("ALTER TABLE project_members DROP CONSTRAINT no_guests") }
 }
 
-// refusingCommits makes the commit of every transaction that inserted or
-// updated a row of table fail, until restore runs, or the test ends: a
-// deferred constraint trigger, which runs at the commit, after every
-// statement.
-func refusingCommits(t *testing.T, pool *pgxpool.Pool, table string) (restore func()) {
-	t.Helper()
-	exec := func(sql string) {
-		t.Helper()
-		if _, err := pool.Exec(context.Background(), sql); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`CREATE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the commit is refused'; END $$`)
-	exec(`CREATE CONSTRAINT TRIGGER refuse_commit AFTER INSERT OR UPDATE ON ` + table + ` DEFERRABLE INITIALLY DEFERRED
-		FOR EACH ROW EXECUTE FUNCTION refuse_commit()`)
-	restore = func() {
-		exec("DROP TRIGGER IF EXISTS refuse_commit ON " + table)
-		exec("DROP FUNCTION IF EXISTS refuse_commit()")
-	}
-	t.Cleanup(restore)
-	return restore
-}
-
 // sendHoldingTheMemberships sends req, which makes member a guest in
 // acme's projects, while other transactions hold his membership of acme
 // FOR SHARE, as P4b's add and join will, and then his membership of acme's
@@ -127,8 +104,7 @@ func sendHoldingTheMemberships(t *testing.T, contract *apitest.Contract, pool *p
 	// req is the one backend waiting behind each held membership, known by
 	// the statement that waits (statements): River jobs of the app wait for
 	// rows too (M7 P1b spec R10). Each probe reads req's own lock of his
-	// projects in acme (deactivationRowLock): a start-time run locks each
-	// project in turn (waitForStartupRuns).
+	// projects in acme (deactivationRowLock).
 	waiter := func(holder pgx.Tx, statements ...string) uint32 {
 		t.Helper()
 		pgtest.WaitForStatementLockWaitBehind(t, pool, holder.Conn().PgConn(), 10*time.Second, statements...)

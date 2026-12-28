@@ -3,11 +3,14 @@ package httpadapter_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -33,12 +36,12 @@ const (
 // The list is the caller's, as the use case answers it: two callers.
 func TestListWorkspacesAnswersTheCallersList(t *testing.T) {
 	list := &fakeList{lists: map[string][]domain.Workspace{"alice": {acme, beta}, "bob": nil}}
-	h := newServer(t, fakes{list: list})
+	h := newServer(t, httpadapter.UseCases{ListWorkspaces: list})
 	for token, want := range map[string]string{
 		"alice": `{"data":[` + acmeJSON + `,` + betaJSON + `]}` + "\n",
 		"bob":   `{"data":[]}` + "\n",
 	} {
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces", token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces", token, ""))
 		if res.StatusCode != http.StatusOK || body != want {
 			t.Errorf("%s: GET /api/v0/workspaces = %d %s, want 200 %s", token, res.StatusCode, body, want)
 		}
@@ -52,14 +55,14 @@ func TestListWorkspacesAnswersTheCallersList(t *testing.T) {
 // absent; the answer is 201 with the workspace.
 func TestCreateWorkspaceAnswers201(t *testing.T) {
 	create := &fakeCreate{answer: acme}
-	h := newServer(t, fakes{create: create})
+	h := newServer(t, httpadapter.UseCases{CreateWorkspace: create})
 
-	res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces", "bob",
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces", "bob",
 		`{"name":"Acme","slug":"acme","organization_size":"2-10","timezone":"Asia/Shanghai"}`))
 	if res.StatusCode != http.StatusCreated || body != acmeJSON+"\n" {
 		t.Errorf("POST = %d %s, want 201 %s", res.StatusCode, body, acmeJSON)
 	}
-	res, _ = do(t, h, request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Beta","slug":"beta"}`))
+	res, _ = apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Beta","slug":"beta"}`))
 	if res.StatusCode != http.StatusCreated {
 		t.Errorf("POST without the optional fields = %d, want 201", res.StatusCode)
 	}
@@ -98,11 +101,13 @@ func TestCreateWorkspaceRefusals(t *testing.T) {
 			`{"status":401,"code":"unauthorized","title":"Unauthorized","detail":"Authentication is required."}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{create: &fakeCreate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Acme","slug":"acme"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CreateWorkspace: &fakeCreate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Acme","slug":"acme"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -110,8 +115,8 @@ func TestCreateWorkspaceRefusals(t *testing.T) {
 // structure is fine, and the use case gets it.
 func TestCreateWorkspacePassesAnUnknownSizeToTheUseCase(t *testing.T) {
 	create := &fakeCreate{err: shared.Invalid(shared.FieldError{Field: "organization_size", Code: shared.FieldInvalidFormat, Message: "is not a known organization size"})}
-	h := newServer(t, fakes{create: create})
-	res, _ := do(t, h, request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Acme","slug":"acme","organization_size":"1000+"}`))
+	h := newServer(t, httpadapter.UseCases{CreateWorkspace: create})
+	res, _ := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces", "alice", `{"name":"Acme","slug":"acme","organization_size":"1000+"}`))
 	if res.StatusCode != http.StatusUnprocessableEntity || len(create.got) != 1 || create.got[0].OrganizationSize == nil || *create.got[0].OrganizationSize != "1000+" {
 		t.Errorf("POST = %d, inputs %+v; want 422 from the use case", res.StatusCode, create.got)
 	}
@@ -121,7 +126,7 @@ func TestCreateWorkspacePassesAnUnknownSizeToTheUseCase(t *testing.T) {
 // does not find is workspace.not_found.
 func TestGetWorkspace(t *testing.T) {
 	get := &fakeGet{workspaces: map[string]domain.Workspace{"alice acme": acme, "bob beta": beta}}
-	h := newServer(t, fakes{get: get})
+	h := newServer(t, httpadapter.UseCases{GetWorkspace: get})
 	tests := []struct {
 		token, path string
 		status      int
@@ -133,7 +138,7 @@ func TestGetWorkspace(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 	}
 	for _, tt := range tests {
-		res, body := do(t, h, request(http.MethodGet, tt.path, tt.token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, tt.token, ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.path, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -147,13 +152,13 @@ func TestGetWorkspace(t *testing.T) {
 // slug of the path; the answer is 200 with the workspace.
 func TestUpdateWorkspace(t *testing.T) {
 	update := &fakeUpdate{answer: acme}
-	h := newServer(t, fakes{update: update})
+	h := newServer(t, httpadapter.UseCases{UpdateWorkspace: update})
 	for _, tt := range []struct{ token, path, body string }{
 		{"alice", "/api/v0/workspaces/acme", `{"name":"Acme","organization_size":"2-10","timezone":"Asia/Shanghai"}`},
 		{"bob", "/api/v0/workspaces/beta", `{"timezone":"UTC"}`},
 		{"alice", "/api/v0/workspaces/acme", `{}`},
 	} {
-		res, body := do(t, h, request(http.MethodPatch, tt.path, tt.token, tt.body))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, tt.path, tt.token, tt.body))
 		if res.StatusCode != http.StatusOK || body != acmeJSON+"\n" {
 			t.Errorf("%s PATCH %s %s = %d %s, want 200 %s", tt.token, tt.path, tt.body, res.StatusCode, body, acmeJSON)
 		}
@@ -170,6 +175,38 @@ func TestUpdateWorkspace(t *testing.T) {
 	}
 	if calls := []string{"alice acme", "bob beta", "alice acme"}; !slices.Equal(update.calls, calls) {
 		t.Errorf("calls = %q, want %q", update.calls, calls)
+	}
+}
+
+// The three things a body says of the logo reach the use case apart: another
+// one, none, and nothing, which leaves it. The answer names the logo and
+// where it is read until when.
+func TestUpdateWorkspacesLogo(t *testing.T) {
+	logo := uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f1")
+	shown := acme
+	shown.LogoAssetID, shown.Logo = &logo, &domain.ImageURL{URL: "https://files.example.com/o-1", ExpiresAt: created.Add(2 * time.Hour)}
+	shownJSON := strings.Replace(acmeJSON, `"logo_asset_id":null,"logo_url":null,"logo_url_expires_at":null`,
+		`"logo_asset_id":"0199a2b4-0000-7000-8000-0000000000f1","logo_url":"https://files.example.com/o-1","logo_url_expires_at":"2026-09-29T12:00:00.123456Z"`, 1)
+	for _, tt := range []struct {
+		name, body string
+		answer     domain.Workspace
+		want       domain.WorkspacePatch
+		json       string
+	}{
+		{"another", `{"logo_asset_id":"0199a2b4-0000-7000-8000-0000000000f1"}`, shown, domain.WorkspacePatch{SetLogo: true, LogoAssetID: &logo}, shownJSON},
+		{"none", `{"logo_asset_id":null}`, acme, domain.WorkspacePatch{SetLogo: true}, acmeJSON},
+		{"nothing", `{}`, shown, domain.WorkspacePatch{}, shownJSON},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			update := &fakeUpdate{answer: tt.answer}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateWorkspace: update}), apitest.Request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, tt.json)
+			}
+			if len(update.got) != 1 || !samePatch(update.got[0], tt.want) {
+				t.Errorf("patches = %+v, want %+v", update.got, tt.want)
+			}
+		})
 	}
 }
 
@@ -195,11 +232,13 @@ func TestUpdateWorkspaceRefusals(t *testing.T) {
 			`{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{update: &fakeUpdate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{"name":""}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateWorkspace: &fakeUpdate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{"name":""}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("PATCH = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -207,8 +246,8 @@ func TestUpdateWorkspaceRefusals(t *testing.T) {
 // case, like any field the contract does not have.
 func TestUpdateWorkspaceRefusesTheSlug(t *testing.T) {
 	update := &fakeUpdate{answer: acme}
-	h := newServer(t, fakes{update: update})
-	res, body := do(t, h, request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{"name":"Acme","slug":"acme-2"}`))
+	h := newServer(t, httpadapter.UseCases{UpdateWorkspace: update})
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{"name":"Acme","slug":"acme-2"}`))
 	if res.StatusCode != http.StatusBadRequest || len(update.calls) != 0 {
 		t.Errorf("PATCH with a slug = %d %s, calls %q; want 400 and no call", res.StatusCode, body, update.calls)
 	}
@@ -218,9 +257,9 @@ func TestUpdateWorkspaceRefusesTheSlug(t *testing.T) {
 // answers 204 without a body; its refusals as the contract declares them.
 func TestDeleteWorkspace(t *testing.T) {
 	del := &fakeDelete{}
-	h := newServer(t, fakes{del: del})
+	h := newServer(t, httpadapter.UseCases{DeleteWorkspace: del})
 	for _, tt := range []struct{ token, path string }{{"alice", "/api/v0/workspaces/acme"}, {"bob", "/api/v0/workspaces/beta"}} {
-		if res, body := do(t, h, request(http.MethodDelete, tt.path, tt.token, "")); res.StatusCode != http.StatusNoContent || body != "" {
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, tt.path, tt.token, "")); res.StatusCode != http.StatusNoContent || body != "" {
 			t.Errorf("%s DELETE %s = %d %q, want 204 and no body", tt.token, tt.path, res.StatusCode, body)
 		}
 	}
@@ -236,8 +275,8 @@ func TestDeleteWorkspace(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	} {
-		h := newServer(t, fakes{del: &fakeDelete{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodDelete, "/api/v0/workspaces/acme", "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{DeleteWorkspace: &fakeDelete{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspaces/acme", "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
 		}
 	}
@@ -249,7 +288,7 @@ func TestCheckWorkspaceSlug(t *testing.T) {
 	check := &fakeCheck{reasons: map[string]domain.SlugReason{
 		"acme": domain.SlugTaken, "settings": domain.SlugReserved, "my team": domain.SlugInvalid,
 	}}
-	h := newServer(t, fakes{check: check})
+	h := newServer(t, httpadapter.UseCases{CheckSlug: check})
 	tests := []struct{ path, want string }{
 		{"/api/v0/workspace-slugs/free", `{"available":true}`},
 		{"/api/v0/workspace-slugs/acme", `{"available":false,"reason":"taken"}`},
@@ -257,7 +296,7 @@ func TestCheckWorkspaceSlug(t *testing.T) {
 		{"/api/v0/workspace-slugs/my%20team", `{"available":false,"reason":"invalid"}`},
 	}
 	for _, tt := range tests {
-		res, body := do(t, h, request(http.MethodGet, tt.path, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
 		}
@@ -277,8 +316,8 @@ func TestUpdateWorkspaceImageProblems(t *testing.T) {
 		{"asset.bound", shared.KindConflict, 409}, {"asset.scope_changed", shared.KindConflict, 409},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
-			h := newServer(t, fakes{update: &fakeUpdate{err: shared.NewError(tc.kind, tc.code, "Image refused.")}})
-			res, _ := do(t, h, request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{}`))
+			h := newServer(t, httpadapter.UseCases{UpdateWorkspace: &fakeUpdate{err: shared.NewError(tc.kind, tc.code, "Image refused.")}})
+			res, _ := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", `{}`))
 			if res.StatusCode != tc.status {
 				t.Fatalf("%s: %d", tc.code, res.StatusCode)
 			}

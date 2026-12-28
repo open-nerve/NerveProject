@@ -5,7 +5,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/instance"
@@ -40,12 +39,14 @@ type modules struct {
 
 // modules is the second of the two steps (M3 design 6.6): each module's New.
 // A module whose use cases another one takes comes before it, as its
-// constructor's argument.
+// constructor's argument. Those that a test builds with a port of its own have
+// their Deps apart (issueDeps and the like), so that the test changes that
+// port alone.
 func (c composition) modules() (modules, error) {
-	issues := c.issueModule()
-	plans := c.planningModule(issues)
-	projects := c.projectModule()
-	workspaces := c.workspaceModule(projects)
+	issues := issue.New(c.issueDeps())
+	plans := planning.New(c.planningDeps(issues))
+	projects := project.New(c.projectDeps())
+	workspaces := workspace.New(c.workspaceDeps(projects))
 	accounts, err := c.identityModule(workspaces)
 	if err != nil {
 		return modules{}, err
@@ -59,7 +60,7 @@ func (c composition) modules() (modules, error) {
 		return modules{}, err
 	}
 	return modules{accounts, server, workspaces, projects, issues, plans, files,
-		c.notificationModule(), c.navigationModule(), c.webhookModule(issues, plans, projects), c.auditModule()}, nil
+		notification.New(c.notificationDeps()), navigation.New(c.navigationDeps()), c.webhookModule(issues, plans, projects), c.auditModule()}, nil
 }
 
 // served is what a module gives the app to serve: its routes, its jobs, and
@@ -88,10 +89,10 @@ func (m modules) served(transfers asset.TransferLimiters) []served {
 	}
 }
 
-func (c composition) issueModule() *issue.Module {
+func (c composition) issueDeps() issue.Deps {
 	attachments := asset.NewAttachmentReads(c.asset)
 	attachmentReads := issueAttachments{reader: attachments, counter: attachments, catalog: attachments}
-	return issue.New(issue.Deps{
+	return issue.Deps{
 		Pool:                 c.pool,
 		Tx:                   c.tx.requests,
 		ReadTx:               c.tx.snapshots,
@@ -118,11 +119,11 @@ func (c composition) issueModule() *issue.Module {
 		AutoArchiveInterval:  c.cfg.Issue.AutoArchiveInterval,
 		TrimVersionsInterval: c.cfg.Issue.TrimVersionsInterval,
 		Deletions:            c.deletions,
-	})
+	}
 }
 
-func (c composition) planningModule(issues *issue.Module) *planning.Module {
-	return planning.New(planning.Deps{
+func (c composition) planningDeps(issues *issue.Module) planning.Deps {
+	return planning.Deps{
 		Pool:           c.pool,
 		Tx:             c.tx.requests,
 		ReadTx:         c.tx.snapshots,
@@ -139,11 +140,11 @@ func (c composition) planningModule(issues *issue.Module) *planning.Module {
 		LinkCrawler:    c.previews,
 		FreezeInterval: c.cfg.Planning.FreezeInterval,
 		Deletions:      c.deletions,
-	})
+	}
 }
 
-func (c composition) notificationModule() *notification.Module {
-	return notification.New(notification.Deps{
+func (c composition) notificationDeps() notification.Deps {
+	return notification.Deps{
 		Pool:       c.pool,
 		Tx:         c.tx.requests,
 		ReadTx:     c.tx.snapshots,
@@ -164,12 +165,12 @@ func (c composition) notificationModule() *notification.Module {
 			ProjectAccess:  accessProjectsMany{projects: c.project.ProjectAccessMany},
 		})},
 		Deletions: c.deletions,
-	})
+	}
 }
 
-func (c composition) navigationModule() *navigation.Module {
+func (c composition) navigationDeps() navigation.Deps {
 	// A view's write enters no write gate (M7 P3b spec 2.4).
-	return navigation.New(navigation.Deps{
+	return navigation.Deps{
 		Pool:                  c.pool,
 		Tx:                    c.tx.requests,
 		ReadTx:                c.tx.snapshots,
@@ -184,7 +185,7 @@ func (c composition) navigationModule() *navigation.Module {
 		PlanningTargets:       navigationPlanningTargets{targets: c.planning.NavigationTargets},
 		Issues:                navigationIssues{issues: c.issue.NavigationIssues},
 		Deletions:             c.deletions,
-	})
+	}
 }
 
 func (c composition) webhookModule(issues *issue.Module, plans *planning.Module, projects *project.Module) *webhook.Module {
@@ -219,8 +220,8 @@ func (c composition) webhookModule(issues *issue.Module, plans *planning.Module,
 	})
 }
 
-func (c composition) projectModule() *project.Module {
-	return project.New(project.Deps{
+func (c composition) projectDeps() project.Deps {
+	return project.Deps{
 		Pool:          c.pool,
 		Tx:            c.tx.requests,
 		ReadTx:        c.tx.snapshots,
@@ -236,11 +237,11 @@ func (c composition) projectModule() *project.Module {
 		ImageGate:     outermostGate{gate: c.projectWrites},
 		ImageBindings: projectImageBindings{bindings: c.imageBindings},
 		Images:        projectImageReader{images: c.imageReader},
-	})
+	}
 }
 
-func (c composition) workspaceModule(projects *project.Module) *workspace.Module {
-	return workspace.New(workspace.Deps{
+func (c composition) workspaceDeps(projects *project.Module) workspace.Deps {
+	return workspace.Deps{
 		Pool:            c.pool,
 		Tx:              c.tx.requests,
 		ReadTx:          c.tx.snapshots,
@@ -258,7 +259,7 @@ func (c composition) workspaceModule(projects *project.Module) *workspace.Module
 		Images:          workspaceImageReader{images: c.imageReader},
 		MemberAvatars:   memberAvatarReader{images: c.imageReader},
 		CreationEnabled: c.cfg.Workspace.CreationEnabled,
-	})
+	}
 }
 
 func (c composition) identityModule(workspaces *workspace.Module) (*identity.Module, error) {
@@ -314,7 +315,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 		UploadSigner: c.storage.store,
 		ReadSigner:   c.storage.store,
 		Parents:      assetParentReader{workspaces: c.workspace.AssetParents, projects: c.project.AssetParents, issues: c.issue.AssetParents},
-		Access: assetapp.AccessDeps{
+		Access: asset.AccessDeps{
 			Hosts:           assetHostAccess{workspaces: workspaces.AssetAccess(), projects: projects.AssetAccess(), issues: issues.AssetAccess()},
 			Workspaces:      assetWorkspaceLocks{parents: c.workspace.AssetParents},
 			Projects:        assetProjectLocks{projects: c.project.Projects},

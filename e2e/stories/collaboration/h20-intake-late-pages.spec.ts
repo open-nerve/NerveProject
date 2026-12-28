@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { intakeRowOf } from "../../fixtures/assert/intake";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { expectLanded, focusedName } from "../../fixtures/intake-focus";
 import {
@@ -23,7 +23,7 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
-import { holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H20's page version for the intake page's late answers (M7 design 2, H20; P5a spec 2.6, 2.8, R14, R35; v0 design
@@ -45,7 +45,10 @@ const anyToast = (page: Page) => page.getByLabel("Notifications", { exact: true 
 /** How a declined intake row reads: declined by who, neither snoozed nor a duplicate. */
 const declinedBy = (id: string) => ({ status: "declined", snoozed_till: null, duplicate_to_id: null, written_by: id });
 
-test("H20 (page): alice goes Back while a decline is out, by the keyboard and by the pointer: the selection stays where Back put it once nerve answers, and the declined row, which had the focus back, leaves the list giving it to the next row, never to the page's body; Forward finds the declined one, its header saying so", async ({
+// Alice goes Back while a decline is out, by the keyboard and by the pointer: the selection stays where Back put it
+// once nerve answers, and the declined row, which had the focus back, leaves the list giving it to the next row, never
+// to the page's body; Forward finds the declined one, its header saying so.
+test("H20 (page): alice goes Back while a decline is out, by the keyboard and by the pointer", async ({
   api,
   browserName,
   db,
@@ -58,7 +61,7 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([a5, a4, a3, a2, a1].map(rowName));
-  await expect(page).toHaveURL(selecting(a5));
+  await expectArrival(page, selecting(a5));
 
   // By the keyboard: A4 chosen by Enter on its row (a push), declined by Enter, nerve's answer held. Back: A5 selected,
   // the modal gone with A4's detail, A4's row given the focus back. Let through: A4 leaves the list, A5 still selected,
@@ -73,7 +76,7 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
     await page.keyboard.press("Enter");
   });
   await page.goBack();
-  await expect(page).toHaveURL(selecting(a5));
+  await expectArrival(page, selecting(a5));
   await expect(declining(page)).toHaveCount(0);
   await expect(intakeRow(page, a4)).toBeFocused();
   expect((await byKeyboard.release()).status()).toBe(200);
@@ -81,11 +84,11 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
   expect(await shownWithin(anyToast(page))).toBe(false);
   await expect.poll(() => focusedName(page)).toBe(`link ${rowName(a3)}`);
   await expectLanded(intakeRow(page, a3));
-  await expect(page).toHaveURL(selecting(a5));
+  await expectArrival(page, selecting(a5));
 
   // Forward: A4, declined, its header saying so and offering no triage.
   await page.goForward();
-  await expect(page).toHaveURL(selecting(a4));
+  await expectArrival(page, selecting(a4));
   await expect(shownStatus(page, "Declined")).toBeVisible();
   await expect(intakeDetail(page).getByRole("button", { name: /^(Accept|Decline|Options)$/ })).toHaveCount(0);
 
@@ -98,7 +101,7 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
     declining(page).getByRole("button", { name: "Decline", exact: true }).click()
   );
   await page.goBack();
-  await expect(page).toHaveURL(selecting(a4));
+  await expectArrival(page, selecting(a4));
   // A4 drawn (A2's modal gone with its detail) before the answer, as by the keyboard; one before it: triage.test.tsx
   await expect(declining(page)).toHaveCount(0);
   expect((await byPointer.release()).status()).toBe(200);
@@ -109,7 +112,7 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
       : [`link ${rowName(a1)}`, intakeRow(page, a1)];
   await expect.poll(() => focusedName(page)).toBe(name);
   await expectLanded(landing);
-  await expect(page).toHaveURL(selecting(a4));
+  await expectArrival(page, selecting(a4));
   expect(await Promise.all([a4, a2].map((issue) => intakeRowOf(db, issue.id)))).toEqual([
     declinedBy(alice.id),
     declinedBy(alice.id),
@@ -119,7 +122,10 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there; back on Web, its list is read again; Acme's counts and Web's closed list, answered after a move to Beta's intake, change nothing of Beta's list, tab or count; back on Web, its closed list is read again", async ({
+// Alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there; back on Web, its list
+// is read again; Acme's counts and Web's closed list, answered after a move to Beta's intake, change nothing of Beta's
+// list, tab or count; back on Web, its closed list is read again.
+test("H20 (page): alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -140,7 +146,7 @@ test("H20 (page): alice's decline of a Web work item, answered after a move to O
     page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === path);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([w3, w2, w1].map(rowName));
-  await expect(page).toHaveURL(selecting(w3));
+  await expectArrival(page, selecting(w3));
 
   // W3 declined, nerve's answer held; a move to Ops' intake, which lists and selects O1. Let through, its read again
   // and Acme's counts in its turn: Ops' selection, list and tab as they were.
@@ -148,16 +154,15 @@ test("H20 (page): alice's decline of a Web work item, answered after a move to O
   const held = await sentHeld(page, "POST", triagePath(w3), () =>
     declining(page).getByRole("button", { name: "Decline", exact: true }).click()
   );
-  await moveWithinApp(page, intakePath(slug, ops.id));
   const opsRows = [`OPS-${o1.sequence_id} O1`];
-  await expect.poll(() => shownRows(page)).toEqual(opsRows);
-  await expect(page).toHaveURL(selecting(o1));
+  await moveWithinApp(page, intakePath(slug, ops.id), () => expect.poll(() => shownRows(page)).toEqual(opsRows));
+  await expectArrival(page, selecting(o1));
   const counted = answered(counts);
   expect((await held.release()).status()).toBe(200);
   await counted;
   expect(await shownWithin(anyToast(page))).toBe(false);
   expect(await shownRows(page)).toEqual(opsRows);
-  await expect(page).toHaveURL(selecting(o1));
+  await expectArrival(page, selecting(o1));
   await expect(page.getByRole("tab", { name: "Open, 1 work item", exact: true })).toHaveAttribute(
     "aria-selected",
     "true"
@@ -170,7 +175,7 @@ test("H20 (page): alice's decline of a Web work item, answered after a move to O
   expect(intakeListReads(reads().requests)).toContain(
     intakeListRead(web.id, "status=pending&order_by=-created_at&limit=50")
   );
-  await expect(page).toHaveURL(selecting(w3));
+  await expectArrival(page, selecting(w3));
   await expect(shownStatus(page, "Declined")).toBeVisible();
 
   // Acme's counts held after W2's decline, then Web's closed list, held; a move to Beta's intake, which lists and
@@ -192,11 +197,11 @@ test("H20 (page): alice's decline of a Web work item, answered after a move to O
         intakeListRead(web.id, "status=accepted,declined,duplicate&order_by=-created_at&limit=50"),
       ])
     );
-  await moveWithinApp(page, intakePath(beta.slug, core.id));
+  await moveToWorkspace(page, "Beta", intakePath(beta.slug, core.id));
   const coreRows = [`CORE-${c1.sequence_id} C1`];
   const coreTab = page.getByRole("tab", { name: "Open, 1 work item", exact: true });
   await expect.poll(() => shownRows(page)).toEqual(coreRows);
-  await expect(page).toHaveURL(selecting(c1));
+  await expectArrival(page, selecting(c1));
   await expect(coreTab).toHaveAttribute("aria-selected", "true");
   await expect(intakeEntry(page, beta.slug, core.id, 1)).toBeVisible();
   const late = Promise.all([answered(counts), answered(`/api/v0/projects/${web.id}/intake-issues`)]);
@@ -205,7 +210,7 @@ test("H20 (page): alice's decline of a Web work item, answered after a move to O
   await late;
   expect(await shownWithin(anyToast(page))).toBe(false);
   expect(await shownRows(page)).toEqual(coreRows);
-  await expect(page).toHaveURL(selecting(c1));
+  await expectArrival(page, selecting(c1));
   await expect(coreTab).toHaveAttribute("aria-selected", "true");
   await expect(intakeEntry(page, beta.slug, core.id, 1)).toBeVisible();
 
@@ -257,7 +262,7 @@ test("H20 (page): alice's count read and decline, answered after another tab sig
   // Another tab signs bob in, whose page this becomes: X3 still selected, declined; his list X2 and X1; his count two.
   await (await anotherTabSignsIn(context, api, bob.email)).close();
   await expect.poll(() => shownRows(page)).toEqual([x2, x1].map(rowName));
-  await expect(page).toHaveURL(selecting(x3));
+  await expectArrival(page, selecting(x3));
   await expect(shownStatus(page, "Declined")).toBeVisible();
   await expect(intakeEntry(page, slug, web.id, 2)).toBeVisible();
 
@@ -269,7 +274,7 @@ test("H20 (page): alice's count read and decline, answered after another tab sig
   expect(await shownWithin(anyToast(page))).toBe(false);
   expect(await shownWithin(intakeEntry(page, slug, web.id, 3))).toBe(false);
   await expect(intakeEntry(page, slug, web.id, 2)).toBeVisible();
-  await expect(page).toHaveURL(selecting(x3));
+  await expectArrival(page, selecting(x3));
   expect(await shownRows(page)).toEqual([x2, x1].map(rowName));
   expect(await Promise.all([x4, x3].map((issue) => intakeRowOf(db, issue.id)))).toEqual([
     declinedBy(alice.id),

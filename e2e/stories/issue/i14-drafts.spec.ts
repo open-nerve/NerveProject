@@ -1,25 +1,31 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { acmeWorld } from "../../fixtures/acme-world";
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import type { Page, TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import {
-  addProjectMembers,
+  type Api,
   archiveProject,
-  createProject,
+  changeRole,
   createWorkspace,
   inviteAndAccept,
   projectMemberWrites,
   slugFor,
-  type Api,
 } from "../../fixtures/api";
-import { createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
+import { createdFor, draftEndedAs, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
-import { bearer, emailFor, newAccount, password } from "../../fixtures/auth";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
+import { accountId, bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { focusInDialog, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
+import { cancelButton, deleteButton, deleteItem, retryButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import {
   createDraft,
   createIssue,
@@ -37,26 +43,20 @@ import { expect, test } from "../../fixtures/test";
 
 // I14 uses only HTTP for its preconditions. Database reads check exact publication audit stamps.
 async function draftWorld(api: Api, testInfo: TestInfo) {
-  const admin = await newAccount(api, testInfo, "admin");
-  const member = await newAccount(api, testInfo, "member");
-  const other = await newAccount(api, testInfo, "other");
-  const guest = await newAccount(api, testInfo, "guest");
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await Promise.all([member, other, guest].map((who) => inviteAndAccept(api, admin.token, slug, who, 15)));
-  const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB", network: 0 });
-  await addProjectMembers(api, admin.token, project.id, [
-    { member_id: member.id, role: 15 },
-    { member_id: other.id, role: 15 },
-    { member_id: guest.id, role: 5 },
-  ]);
-  return { admin, member, other, guest, slug, project };
+  const { web: project, ...world } = await acmeWorld(
+    api,
+    testInfo,
+    newAccount,
+    "admin",
+    { member: [15, 15], other: [15, 15], guest: [15, 5] },
+    { web: { network: 0 } }
+  );
+  return { ...world, project };
 }
 
-test("I14 (API): a member saves missing-name input, receives create's 400 on publish, replaces the payload and publishes its description and parent at one moment; the consumed draft disappears and cannot publish twice", async ({
-  api,
-  db,
-}, testInfo) => {
+// A member saves missing-name input, receives create's 400 on publish, replaces the payload and publishes its
+// description and parent at one moment; the consumed draft disappears and cannot publish twice.
+test("I14 (API): a member saves, changes, publishes and deletes drafts of his own", async ({ api, db }, testInfo) => {
   const { member, slug, project } = await draftWorld(api, testInfo);
   // A payload is replaced whole: this priority kept after the PATCH would come out in the published work item.
   const incomplete = { description_html: "<p>Unfinished</p>", priority: "high" as const };
@@ -121,18 +121,8 @@ test("I14 (API): a member saves missing-name input, receives create's 400 on pub
   expect(await draftRead(api, member.token, draft.id)).toEqual(missing);
   expect(await draftPublished(api, member.token, draft.id)).toEqual(missing);
   // PostgreSQL compares microseconds directly; JavaScript Date would truncate them.
-  expect(
-    await db.query(
-      `SELECT d.deleted_at = i.created_at AND d.updated_at = i.created_at AS same_moment,
-              d.updated_by_id = i.created_by_id AND i.updated_by_id = i.created_by_id
-                AND i.created_by_id = $3::uuid AS same_actor
-         FROM draft_issues d JOIN issues i ON i.id = $2 WHERE d.id = $1`,
-      [draft.id, issue.id, member.id]
-    )
-  ).toEqual([{ same_moment: true, same_actor: true }]);
-  expect(await db.query(`SELECT count(*)::int AS count FROM issues WHERE project_id = $1`, [project.id])).toEqual([
-    { count: 2 },
-  ]);
+  expect(await draftEndedAs(db, draft.id, issue.id, member.id)).toEqual([{ same_moment: true, same_actor: true }]);
+  expect(await storedCount(db, "issues", { project_id: project.id })).toBe(2);
 });
 
 test("I14 (API): a deleted saved state is revalidated (422), another member or admin sees no personal draft (404), a project guest cannot publish (403), and discarding creates no issue", async ({
@@ -172,9 +162,7 @@ test("I14 (API): a deleted saved state is revalidated (422), another member or a
   expect(await draftDeleted(api, member.token, draft.id)).toEqual({ status: 204 });
   expect(await draftRead(api, member.token, draft.id)).toEqual({ status: 404, code: "issue.draft_not_found" });
   expect(await draftsListed(api, member.token, slug)).toMatchObject({ status: 200, page: { data: [], total: 0 } });
-  expect(await db.query(`SELECT count(*)::int AS count FROM issues WHERE project_id = $1`, [project.id])).toEqual([
-    { count: 0 },
-  ]);
+  expect(await storedCount(db, "issues", { project_id: project.id })).toBe(0);
 });
 
 test("I14 (API): archived and left private projects keep drafts in the personal list while publish applies current permissions before archive validation", async ({
@@ -204,7 +192,7 @@ async function openDrafts(page: Page, slug: string, email: string) {
   const watch = await watchPage(page);
   await page.goto(signInPath(`/${slug}/drafts`));
   expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).toHaveURL(`/${slug}/drafts`);
+  await expectArrival(page, `/${slug}/drafts`);
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
   return watch;
 }
@@ -242,9 +230,8 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   await expect(page.getByText("51", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Load more", exact: false }).click();
   await expect(page.locator("[data-issue-id]")).toHaveCount(51);
-  await c12Evidence(page, "B18", "unassigned-drafts-51-rows");
   await expect(page.getByRole("button", { name: "Load more", exact: false })).toHaveCount(0);
-  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  const row = issueRow(page, draft.id);
   const trigger = row.locator('button[aria-haspopup="menu"]:visible').last();
   await expect(trigger).toHaveAccessibleName("Unassigned original options");
   await trigger.focus();
@@ -262,11 +249,10 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   // The modal reads the draft's attachments as it opens; closing it before nerve answers aborts that read (its signal).
   await answerTo(page, "GET", files, () => page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter"));
   const modal = modalDialog(page);
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(payload.name);
-  await c12Evidence(page, "B18", "unassigned-draft-edit");
+  await expect(titleField(modal)).toHaveValue(payload.name);
   expect(await pageBehindHidden(page)).toBe(true);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Keep unfinished content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Unassigned edited");
+  await expect(editable(modal)).toContainText("Keep unfinished content");
+  await titleField(modal).fill("Unassigned edited");
   const save = await sentHeld(page, "PATCH", `/api/v0/drafts/${draft.id}`, () =>
     modal.getByRole("button", { name: "Update", exact: true }).dblclick()
   );
@@ -284,17 +270,14 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   expect((await save.release()).status()).toBe(200);
   await expect(modal).toHaveCount(0);
   await answerTo(page, "GET", files, () => row.getByText("Unassigned edited", { exact: true }).dblclick());
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Unassigned edited");
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Keep unfinished content");
+  await expect(titleField(modal)).toHaveValue("Unassigned edited");
+  await expect(editable(modal)).toContainText("Keep unfinished content");
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   await trigger.press("Enter");
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
+  await deleteItem(page).press("Enter");
   await expect(modal.getByRole("heading", { name: "Delete draft", exact: true })).toBeVisible();
-  await c12Evidence(page, "B18", "draft-delete-confirmation");
-  const deletion = await sentHeld(page, "DELETE", `/api/v0/drafts/${draft.id}`, () =>
-    modal.getByRole("button", { name: "Delete", exact: true }).dblclick()
-  );
+  const deletion = await sentHeld(page, "DELETE", `/api/v0/drafts/${draft.id}`, () => deleteButton(modal).dblclick());
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(1);
   expect((await deletion.release()).status()).toBe(204);
@@ -303,11 +286,7 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   expect(watch.apiRequests.filter((request) => request === `PATCH /api/v0/drafts/${draft.id}`)).toHaveLength(1);
   expect(watch.apiRequests.filter((request) => request === `DELETE /api/v0/drafts/${draft.id}`)).toHaveLength(1);
   expect(watch.apiRequests.some((request) => /issue.*preferences|display-properties/.test(request))).toBe(false);
-  expect(
-    await db.query("SELECT payload, project_id, deleted_at IS NOT NULL AS deleted FROM draft_issues WHERE id=$1", [
-      draft.id,
-    ])
-  ).toEqual([
+  expect(await storedRows(db, "draft_issues", { id: draft.id }, "payload", "project_id", "deleted")).toEqual([
     {
       payload: {
         ...payload,
@@ -337,14 +316,14 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   const listPath = `/api/v0/workspaces/${seed.slug}/drafts`;
   const files = `${path}/attachments`;
   const watch = await openDrafts(page, seed.slug, seed.member.email);
-  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  const row = issueRow(page, draft.id);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   // Publishing retires the modal's files and aborts the attachments read they start on opening and after a refusal.
   const move = page.getByRole("menuitem", { name: "Move to project", exact: true });
   await answerTo(page, "GET", files, () => move.press("Enter"));
   const modal = modalDialog(page);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Published content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Latest published");
+  await expect(editable(modal)).toContainText("Published content");
+  await titleField(modal).fill("Latest published");
   let refusePublish = true;
   await page.route(
     (url) => url.pathname === publishPath,
@@ -368,8 +347,7 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   expect((await refused).status()).toBe(409);
   await reread;
   await expect(publish).toBeEnabled();
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Latest published");
-  await c12Evidence(page, "B18", "publication-conflict-keeps-input");
+  await expect(titleField(modal)).toHaveValue("Latest published");
   expect(await draftRead(api, seed.member.token, draft.id)).toMatchObject({
     status: 200,
     draft: { payload: { name: "Latest published" } },
@@ -397,24 +375,17 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   await expect(modal).toHaveCount(0);
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("alert")).toBeVisible();
-  await c12Evidence(page, "B18", "published-list-get-refusal");
-  expect(
-    (
-      await answerTo(page, "GET", listPath, () =>
-        page.getByRole("alert").getByRole("button", { name: "Retry", exact: true }).click()
-      )
-    ).status()
-  ).toBe(200);
+  expect((await answerTo(page, "GET", listPath, () => retryButton(page.getByRole("alert")).click())).status()).toBe(
+    200
+  );
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("0", { exact: true })).toBeVisible();
   expect(watch.apiRequests.filter((request) => request === `POST ${publishPath}`)).toHaveLength(2);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);
-  expect(await db.query("SELECT name, project_id FROM issues WHERE id=$1", [published.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: published.id }, "name", "project_id")).toEqual([
     { name: "Latest published", project_id: seed.project.id },
   ]);
-  expect(await db.query("SELECT count(*)::int AS count FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([
-    { count: 1 },
-  ]);
+  expect(await storedCount(db, "issues", { project_id: seed.project.id })).toBe(1);
   await expectListPageQuiet(page, watch, {
     failures: [`409 POST ${publishPath}`, `500 GET ${listPath}`],
     errors:
@@ -438,7 +409,6 @@ test("I14 (page): a workspace guest opens the draft route without personal reads
   await createDraft(api, seed.member.token, seed.slug, { payload: { name: "Other personal secret" } });
   const watch = await openDrafts(page, seed.slug, email);
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeDisabled();
-  await c12Evidence(page, "B18", "guest-draft-route");
   await expect(page.getByText("Other personal secret", { exact: true })).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => request.includes("/drafts"))).toEqual([]);
   await expectListPageQuiet(page, watch);
@@ -456,12 +426,11 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   const payload = unresolved("Original copy source", "<p>Preserve unfinished content</p>");
   const original = await createDraft(api, token, slug, { payload });
   const watch = await openDrafts(page, slug, email);
-  await page.locator(`[data-issue-id="${original.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+  await issueRow(page, original.id).locator('button[aria-haspopup="menu"]:visible').last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const modal = modalDialog(page);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Preserve unfinished content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Copied draft");
-  await c12Evidence(page, "B18", "unassigned-copy-preserves-content");
+  await expect(editable(modal)).toContainText("Preserve unfinished content");
+  await titleField(modal).fill("Copied draft");
   const saved = await sentHeld(page, "POST", `/api/v0/workspaces/${slug}/drafts`, () =>
     modal.getByRole("button", { name: "Save to Drafts", exact: true }).dblclick()
   );
@@ -470,17 +439,228 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   expect(response.status()).toBe(201);
   const copy = await response.json();
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${copy.id}"]`)).toContainText("Copied draft");
+  await expect(issueRow(page, copy.id)).toContainText("Copied draft");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/workspaces/${slug}/drafts`)).toHaveLength(1);
   expect(
-    await db.query("SELECT id, payload, project_id FROM draft_issues WHERE workspace_id=$1 ORDER BY id", [
-      original.workspace_id,
-    ])
+    await storedRows(db, "draft_issues", { workspace_id: original.workspace_id }, "id", "payload", "project_id")
   ).toEqual(
     [
       { id: original.id, payload, project_id: null },
       { id: copy.id, payload: { ...payload, name: "Copied draft" }, project_id: null },
     ].toSorted((a, b) => a.id.localeCompare(b.id))
   );
+  await expectListPageQuiet(page, watch);
+});
+
+test("C9: creation saves an empty-title real editor draft, retains field refusals, and its nested prompt owns Escape and confirmed close", async ({
+  api,
+  page,
+  db,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { watch } = await openIssueList(page, seed);
+  const trigger = addIssueButton(page);
+  await trigger.click();
+  const form = newIssueDialog(page);
+  const title = titleField(form);
+  const editor = editable(form);
+  await expect(editor).toBeVisible();
+  await editor.fill("Keep unfinished content");
+  const path = `/api/v0/workspaces/${seed.slug}/drafts`;
+  let reject = true;
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (!reject || route.request().method() !== "POST") return route.fallback();
+      reject = false;
+      await route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ status: 422, code: "validation_failed", errors: [{ field: "name", code: "too_long" }] }),
+      });
+    }
+  );
+  expect(
+    (
+      await answerTo(page, "POST", path, () =>
+        form.getByRole("button", { name: "Save to Drafts", exact: true }).click()
+      )
+    ).status()
+  ).toBe(422);
+  await expect(title).toHaveValue("");
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(title).toBeFocused();
+  await expect(editor).toContainText("Keep unfinished content");
+  const held = await sentHeld(page, "POST", path, () =>
+    form.getByRole("button", { name: "Save to Drafts", exact: true }).dblclick()
+  );
+  expect(held.body).toMatchObject({
+    project_id: seed.project.id,
+    payload: { name: "", description_html: expect.stringContaining("Keep unfinished content") },
+  });
+  await page.keyboard.press("Escape");
+  await expect(modalDialog(page)).toHaveCount(1);
+  expect((await held.release()).status()).toBe(201);
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(editor).toBeVisible();
+  await title.fill("Retain on inner Escape");
+  await editor.fill("Save from close");
+  await form.getByRole("switch", { name: "Create more", exact: true }).click();
+  const discard = form.getByRole("button", { name: "Discard", exact: true });
+  await discard.press("Enter");
+  const prompt = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(prompt.getByRole("heading", { name: "Save this draft?", exact: true })).toBeVisible();
+  expect(await pageBehindHidden(page)).toBe(true);
+  await cancelButton(prompt).press("Escape");
+  await expect(prompt).toHaveCount(0);
+  await expect(discard).toBeFocused();
+  await expect(title).toHaveValue("Retain on inner Escape");
+  await expect(editor).toContainText("Save from close");
+  await discard.click();
+  const saved = await sentHeld(page, "POST", path, () =>
+    prompt.getByRole("button", { name: "Save to Drafts", exact: true }).dblclick()
+  );
+  await page.keyboard.press("Escape");
+  await expect(modalDialog(page)).toHaveCount(2);
+  expect((await saved.release()).status()).toBe(201);
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(3);
+  expect(
+    await storedRows(
+      db,
+      "draft_issues",
+      { workspace_id: seed.project.workspace_id },
+      "created_at",
+      "name",
+      "description_html"
+    )
+  ).toMatchObject([
+    { name: "", description_html: expect.stringContaining("Keep unfinished content") },
+    { name: "Retain on inner Escape", description_html: expect.stringContaining("Save from close") },
+  ]);
+  expect(await storedCount(db, "issues", { project_id: seed.project.id })).toBe(0);
+  await expectListPageQuiet(page, watch, {
+    failures: [`422 POST ${path}`],
+    errors:
+      browserName === "chromium" || browserName === "webkit"
+        ? ["Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"]
+        : [],
+  });
+});
+
+test("C9: Back retires a pending draft save and its prompt before the confirmed old reply reaches another workspace form", async ({
+  api,
+  page,
+  db,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const beta = slugFor(info, "beta-drafts");
+  await createWorkspace(api, seed.member.token, { name: "Beta drafts", slug: beta });
+  const { watch } = await openIssueList(page, seed);
+  await moveToWorkspace(page, "Beta drafts", `/${beta}/drafts`);
+  await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
+  await moveToWorkspace(page, "Lists", seed.path);
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
+  await expect(editable(form)).toBeVisible();
+  await titleField(form).fill("Old draft confirmed later");
+  await form.getByRole("button", { name: "Discard", exact: true }).click();
+  const prompt = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  const path = `/api/v0/workspaces/${seed.slug}/drafts`;
+  const held = await sentHeld(page, "POST", path, () =>
+    prompt.getByRole("button", { name: "Save to Drafts", exact: true }).click()
+  );
+  let released = false;
+  try {
+    await expect.poll(() => storedCount(db, "draft_issues", { workspace_id: seed.project.workspace_id })).toBe(1);
+    await page.goBack();
+    await expectArrival(page, `/${beta}/drafts`);
+    await expect(modalDialog(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Draft a work item", exact: true }).click();
+    const next = page.getByRole("dialog", { name: "Create a draft", exact: true });
+    await titleField(next).fill("Keep new workspace input");
+    expect((await held.release()).status()).toBe(201);
+    released = true;
+    await expect(titleField(next)).toHaveValue("Keep new workspace input");
+    await expect(page.getByText("Draft created", { exact: true })).toHaveCount(0);
+    expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
+    await expectListPageQuiet(page, watch);
+  } finally {
+    if (!released) await held.release();
+  }
+});
+
+test("C9: a draft editor stays retired across member to guest to member permissions after real reloads", async ({
+  api,
+  page,
+  db,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const email = emailFor(info, "draft-permission");
+  const { access_token: token } = await registerOnboarded(api, email);
+  const member = { email, token, id: await accountId(api, token) };
+  await inviteAndAccept(api, seed.member.token, seed.slug, member, 15);
+  const watch = await watchPage(page);
+  const path = `/${seed.slug}/drafts`;
+  await page.goto(signInPath(path));
+  expect(await submitSignIn(page, email, password)).toBe(200);
+  await page.getByRole("button", { name: "Draft a work item", exact: true }).click();
+  const form = modalDialog(page);
+  await expect(editable(form)).toBeVisible();
+  await titleField(form).fill("Must not revive");
+  await form.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(2);
+  await changeRole(api, seed.member.token, seed.slug, member.id, 5);
+  const readsBefore = watch.apiRequests.filter((request) => request.endsWith(`/workspaces/${seed.slug}/drafts`)).length;
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeDisabled();
+  await expect(modalDialog(page)).toHaveCount(0);
+  expect(watch.apiRequests.filter((request) => request.endsWith(`/workspaces/${seed.slug}/drafts`))).toHaveLength(
+    readsBefore
+  );
+  await changeRole(api, seed.member.token, seed.slug, member.id, 15);
+  await page.reload();
+  const trigger = page.getByRole("button", { name: "Draft a work item", exact: true });
+  await expect(trigger).toBeEnabled();
+  await expect(modalDialog(page)).toHaveCount(0);
+  await trigger.press("Enter");
+  const reopened = page.getByRole("dialog", { name: "Create a draft", exact: true });
+  await expect(titleField(reopened)).toHaveValue("");
+  await expect(editable(reopened)).toBeVisible();
+  await reopened.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+  expect(await storedCount(db, "draft_issues", { workspace_id: seed.project.workspace_id })).toBe(0);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C9: a copied draft that was only opened and clicked into holds no unsaved edit: Discard closes it at once", async ({
+  api,
+  page,
+  db,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const payload = { name: "Written through the API", description_html: "<p>Only read</p>" };
+  const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
+  const { watch } = await openIssueList(page, seed);
+  const row = issueRow(page, draft.id);
+  await moveWithinApp(page, `/${seed.slug}/drafts`, row);
+  await row.locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
+  const title = titleField(form);
+  await expect(title).toHaveValue("Written through the API (copy)");
+  await editable(form).getByText("Only read", { exact: true }).click();
+  await title.click();
+  await form.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
+  expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
+  expect(await storedRows(db, "draft_issues", { workspace_id: seed.project.workspace_id }, "payload")).toEqual([
+    { payload },
+  ]);
   await expectListPageQuiet(page, watch);
 });

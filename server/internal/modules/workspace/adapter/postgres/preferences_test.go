@@ -177,7 +177,7 @@ func TestConcurrentFirstChangesLeaveOneRow(t *testing.T) {
 	alice := newAccount(t, pool, "alice@corp.com")
 	acme := newWorkspace(t, s, "Acme", "acme", alice)
 	tx := postgres.NewTxManager(pool, 5*time.Second)
-	commit := hold(t, tx, func(ctx context.Context) error {
+	commit := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := s.UpsertPreferences(ctx, app.PreferencesRow{ID: uuid.NewV7(), WorkspaceID: acme.ID, UserID: alice,
 			Patch: domain.PreferencesPatch{NavigationProjectLimit: ptr(3)}, Now: now})
 		return err

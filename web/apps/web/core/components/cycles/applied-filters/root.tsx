@@ -16,7 +16,7 @@ import { AppliedDateFilters } from "@/components/common/applied-filters/date";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 // store
-import type { CycleList } from "@/store/planning/cycle_filter.store";
+import type { CycleList } from "@/store/planning/cycle-filter.store";
 // local imports
 import { AppliedStatusFilters } from "./status";
 

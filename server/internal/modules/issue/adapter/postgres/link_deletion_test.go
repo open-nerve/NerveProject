@@ -51,7 +51,7 @@ func TestLinkDeletionRows(t *testing.T) {
 				var subtree []uuid.UUID
 				subtree, err = s.Subtree(ctx, root)
 				if err == nil {
-					err = s.DeleteIssueLinkRows(ctx, app.IssueDeletion{IssueIDs: subtree, By: deleter, At: at})
+					err = issueStep(ctx, s, "issue_links", app.IssueDeletion{IssueIDs: subtree, By: deleter, At: at})
 				}
 			case "project":
 				_, err = deleteRows(s, pool, "project", p.id, at, deleter)
@@ -109,7 +109,7 @@ func TestLinkDeletionRowsLockOrder(t *testing.T) {
 			go func() {
 				done <- postgres.NewTxManager(pool, 5*time.Second).WithinTx(soon, func(ctx context.Context) error {
 					if route == "subtree" {
-						return s.DeleteIssueLinkRows(ctx, app.IssueDeletion{IssueIDs: []uuid.UUID{issue}, By: deleter, At: at})
+						return issueStep(ctx, s, "issue_links", app.IssueDeletion{IssueIDs: []uuid.UUID{issue}, By: deleter, At: at})
 					}
 					_, err := projectBatch(ctx, s, "issue_links", rowdeletion.Batch{Parent: p.id, Limit: 2, By: deleter, At: at})
 					return err

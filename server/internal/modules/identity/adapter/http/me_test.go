@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
@@ -83,7 +84,7 @@ func TestUpdateMe(t *testing.T) {
 			req := patchJSON("/api/v0/me", tt.body)
 			apitest.Load(t).CheckRequest(t, req)
 
-			res, body := do(t, newServer(t, fakes{updateMe: update}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateMe: update}), req)
 
 			want := `{"avatar_asset_id":null,"avatar_url":null,"avatar_url_expires_at":null,"cover_image_asset_id":null,"cover_image_url":null,"cover_image_url_expires_at":null,"created_at":"2026-09-25T10:00:00.123456Z","display_name":"alice",` +
 				`"email":"alice@corp.com","first_name":"Ann","id":"` + userID.String() + `","last_name":"Lee","user_timezone":"Asia/Shanghai"}` + "\n"
@@ -117,7 +118,7 @@ func TestUpdateMeProblems(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			update := &fakeUpdateMe{err: tt.err}
 
-			res, body := do(t, newServer(t, fakes{updateMe: update}), patchJSON("/api/v0/me", tt.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateMe: update}), patchJSON("/api/v0/me", tt.body))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, tt.want) {
 				t.Errorf("response = %d %s, want %d with %s", res.StatusCode, body, tt.status, tt.want)
@@ -144,7 +145,7 @@ func TestUpdateMeImageProblems(t *testing.T) {
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			err := shared.NewError(tc.kind, tc.code, "image port refusal")
-			res, body := do(t, newServer(t, fakes{updateMe: &fakeUpdateMe{err: err}}), patchJSON("/api/v0/me", `{}`))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateMe: &fakeUpdateMe{err: err}}), patchJSON("/api/v0/me", `{}`))
 			if res.StatusCode != tc.status || !strings.Contains(body, `"code":"`+tc.code+`"`) {
 				t.Fatalf("image error changed: %d %s", res.StatusCode, body)
 			}
@@ -157,7 +158,7 @@ func TestChangePassword(t *testing.T) {
 	req := withToken(postJSON("/api/v0/me/change-password", `{"current_password":"Tr0ub4dor&3","new_password":"N3w-Passw0rd!"}`))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{change: change}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ChangePassword: change}), req)
 
 	want := app.ChangePasswordInput{Current: "Tr0ub4dor&3", New: "N3w-Passw0rd!"}
 	if res.StatusCode != http.StatusNoContent || body != "" || change.in != want {
@@ -170,7 +171,7 @@ func TestDeactivateMe(t *testing.T) {
 	req := withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{deactivate: deactivate}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Deactivate: deactivate}), req)
 
 	if res.StatusCode != http.StatusNoContent || body != "" || deactivate.calls != 1 {
 		t.Errorf("POST /me/deactivate = %d %q after %d calls, want 204 after one", res.StatusCode, body, deactivate.calls)
@@ -212,13 +213,15 @@ func TestDeactivateMeProblems(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	}
 	for _, tt := range tests {
-		req := withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil))
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			req := withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil))
 
-		res, body := do(t, newServer(t, fakes{deactivate: &fakeDeactivate{err: tt.err}}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Deactivate: &fakeDeactivate{err: tt.err}}), req)
 
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("POST /me/deactivate refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST /me/deactivate refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -238,7 +241,7 @@ func TestChangePasswordProblems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, body := do(t, newServer(t, fakes{change: &fakeChangePassword{err: tt.err}}),
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ChangePassword: &fakeChangePassword{err: tt.err}}),
 				withToken(postJSON("/api/v0/me/change-password", `{"current_password":"x","new_password":"y"}`)))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, `"code":"`+tt.code+`"`) || res.Header.Get("Retry-After") != tt.retryAfter {

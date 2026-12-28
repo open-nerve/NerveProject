@@ -42,7 +42,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "bodyshapegen: %s: %v\n", flag.Arg(0), err)
 			os.Exit(1)
 		}
-		if err := os.WriteFile(table.out, src, 0o644); err != nil {
+		if err := os.WriteFile(table.out, src, 0o644); err != nil { //nolint:gosec // generated source, committed: anyone may read it
 			fmt.Fprintf(os.Stderr, "bodyshapegen: %v\n", err)
 			os.Exit(1)
 		}

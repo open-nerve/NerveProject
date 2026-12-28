@@ -6,30 +6,34 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newUpdate is UpdateProject over newWrites' fakes, its clock logged.
 func newUpdate() (*app.UpdateProject, *writeFixture) {
 	f := newWrites()
-	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{clockAt{clockNow, f.log}}, Images: noProjectImages{}, Events: f.events}), f
+	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{f.log.clock()}, Images: noProjectImages{}, Events: f.events}), f
 }
 
-// updated are the calls of bob's update of web with p, which names the
-// accounts assignees as its lead and default assignee: the locks, the
-// decision, the assignees' memberships when it names any, the clock, the
-// change, the answer, then the change's event, its fields as read before
-// and after it, when p changes web, whose columns newWrites leaves none,
-// false and zero (M8 P2a spec 2.6, R4, R14).
+// updated are the steps of bob's update of web with p, which names the
+// accounts assignees as its lead and default assignee: decided without a
+// lock, then admitted at the image writes' gate; in the transaction, his
+// account's lock, the project's, the decision, the assignees' memberships
+// when it names any, web as it was, the clock, the change, the answer, then
+// the change's event, its fields as read before and after it, when p changes
+// web, whose columns newWrites leaves none, false and zero (M8 P2a spec 2.6,
+// R4, R14); last, the gate left.
 func updated(p domain.ProjectPatch, assignees ...uuid.UUID) []string {
 	patch, _ := json.Marshal(p)
-	calls := imageWriteCalls(bob, webID, lockedDecision(bob, webID, domain.ActionUpdate))
+	calls := append([]string{fmt.Sprintf("FindProject %s outside tx", webID),
+		fmt.Sprintf("Authorize %s %s on %s/%s outside tx", bob, domain.ActionUpdate, acme.ID, webID), fmt.Sprintf("Enter [%s] outside tx", webID)},
+		decidedAfterHim(bob, webID, domain.ActionUpdate)...)
 	if len(assignees) > 0 {
 		calls = append(calls, fmt.Sprintf("Memberships %s %v", webID, assignees))
 	}
@@ -69,11 +73,9 @@ func TestUpdateProject(t *testing.T) {
 
 			got, err := uc.Execute(as(bob), webID, tt.in)
 
-			if want := updated(tt.stored, tt.assignees...); err != nil || !slices.Equal(f.log.calls, want) {
-				t.Errorf("Execute() = %v, calls\n%q\nwant\n%q", err, f.log.calls, want)
-			}
-			if got.ID != webID || got.UpdatedAt != now || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
-				t.Errorf("Execute() = %+v; want web as stored at %v, the caller its admin", got, now)
+			sharedtest.WantWrites(t, f.log.calls, updated(tt.stored, tt.assignees...)...)
+			if err != nil || got.ID != webID || got.UpdatedAt != now || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
+				t.Errorf("Execute() = %+v, %v; want web as stored at %v, the caller its admin", got, err, now)
 			}
 		})
 	}
@@ -93,8 +95,10 @@ func TestUpdateProjectRefuses(t *testing.T) {
 	leads := func(lead *uuid.UUID, assignee *uuid.UUID) domain.ProjectPatch {
 		return domain.ProjectPatch{SetLead: lead != nil, LeadID: lead, SetDefaultAssignee: assignee != nil, DefaultAssigneeID: assignee}
 	}
-	decided := func(user, project uuid.UUID) []string { return lockedDecision(user, project, domain.ActionUpdate) }
-	memberships := func(accounts ...uuid.UUID) string { return fmt.Sprintf("Memberships %s %v", webID, accounts) }
+	atThePrecheck := []string{"Authorize outside tx"}
+	memberships := func(accounts ...uuid.UUID) []string {
+		return append(decidedAfterHim(bob, webID, domain.ActionUpdate), fmt.Sprintf("Memberships %s %v", webID, accounts))
+	}
 	unassignable := func(fields ...string) error {
 		var problems []shared.FieldError
 		for _, f := range fields {
@@ -112,32 +116,30 @@ func TestUpdateProjectRefuses(t *testing.T) {
 		in      domain.ProjectPatch
 		setup   func(f *writeFixture)
 		want    error
-		calls   []string
+		steps   []string // how far it got (outcome)
 	}{
 		{"archive_in 13", as(bob), webID, domain.ProjectPatch{ArchiveIn: ptr(13)}, nil,
 			shared.Invalid(shared.FieldError{Field: "archive_in", Code: "out_of_range"}), nil},
 		{"no caller", context.Background(), webID, domain.ProjectPatch{}, nil, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), domain.ProjectPatch{}, nil, domain.ErrNotFound, noProject},
-		{"the workspace gone", as(bob), webID, leads(&dave, nil), gone, domain.ErrNotFound, lockedTo(webID)},
-		{"moved to another workspace", as(bob), webID, leads(&dave, nil), moved, domain.ErrNotFound,
-			append(lockedTo(webID), "LockProject "+webID.String())},
-		{"deleted while its lock waited", as(bob), webID, leads(&dave, nil), deleted, domain.ErrNotFound,
-			append(lockedTo(webID), "LockProject "+webID.String())},
-		{"not seen", as(erin), webID, leads(&dave, nil), nil, domain.ErrNotFound, decided(erin, webID)},
-		{"a project member", as(alice), webID, leads(&dave, nil), nil, shared.Forbidden(), decided(alice, webID)},
-		{"archived", as(bob), opsID, leads(&dave, nil), nil, domain.ErrArchived, decided(bob, opsID)},
+		{"no project", as(bob), uuid.Nil(), domain.ProjectPatch{}, nil, domain.ErrNotFound, []string{"FindProject outside tx"}},
+		{"the workspace gone", as(bob), webID, leads(&dave, nil), gone, domain.ErrNotFound, underHisLock},
+		{"moved to another workspace", as(bob), webID, leads(&dave, nil), moved, domain.ErrNotFound, underHisLock},
+		{"deleted while its lock waited", as(bob), webID, leads(&dave, nil), deleted, domain.ErrNotFound, underHisLock},
+		{"not seen", as(erin), webID, leads(&dave, nil), nil, domain.ErrNotFound, atThePrecheck},
+		{"a project member", as(alice), webID, leads(&dave, nil), nil, shared.Forbidden(), atThePrecheck},
+		{"archived", as(bob), opsID, leads(&dave, nil), nil, domain.ErrArchived, underHisLock},
 		{"a guest as the lead", as(bob), webID, leads(&carol, nil), nil, unassignable("project_lead_id"),
-			append(decided(bob, webID), memberships(carol))},
+			memberships(carol)},
 		{"an ended member as the lead", as(bob), webID, leads(&dave, nil), nil, unassignable("project_lead_id"),
-			append(decided(bob, webID), memberships(dave))},
+			memberships(dave)},
 		{"no member as the lead", as(bob), webID, leads(&erin, nil), nil, unassignable("project_lead_id"),
-			append(decided(bob, webID), memberships(erin))},
+			memberships(erin)},
 		{"a guest as the default assignee", as(bob), webID, leads(nil, &carol), nil, unassignable("default_assignee_id"),
-			append(decided(bob, webID), memberships(carol))},
+			memberships(carol)},
 		{"both", as(bob), webID, leads(&erin, &dave), nil, unassignable("project_lead_id", "default_assignee_id"),
-			append(decided(bob, webID), memberships(erin, dave))},
+			memberships(erin, dave)},
 		{"a member lead, a guest default assignee", as(bob), webID, leads(&alice, &carol), nil, unassignable("default_assignee_id"),
-			append(decided(bob, webID), memberships(alice, carol))},
+			memberships(alice, carol)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -147,20 +149,10 @@ func TestUpdateProjectRefuses(t *testing.T) {
 			}
 
 			got, err := uc.Execute(tt.ctx, tt.project, tt.in)
-			wantCalls := tt.calls
-			switch tt.name {
-			case "no project":
-				wantCalls = []string{"FindProject " + tt.project.String() + " outside tx"}
-			case "not seen", "a project member":
-				wantCalls = []string{tt.calls[1] + " outside tx", tt.calls[len(tt.calls)-1] + " outside tx"}
-			default:
-				if len(wantCalls) > 0 {
-					wantCalls = append(imageWriteCalls(bob, tt.project, wantCalls), fmt.Sprintf("Leave [%s]", tt.project))
-				}
-			}
 
-			if !sameError(err, tt.want) || got.ID != (uuid.UUID{}) || !slices.Equal(f.log.calls, wantCalls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, wantCalls)
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			if got.ID != (uuid.UUID{}) {
+				t.Errorf("Execute() = %+v, want no project", got)
 			}
 		})
 	}
@@ -174,30 +166,27 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 	in := domain.ProjectPatch{SetLead: true, LeadID: &alice}
 	all := updated(in, alice)
 	tests := []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of all's ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the project's workspace", func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": failure} }, 1},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = failure }, 8},
-		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, 9},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, 2},
-		{"the memberships", func(f *writeFixture) { f.store.errs = map[string]error{"Memberships": failure} }, 11},
-		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateProject": failure} }, 14},
-		{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, 12},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, 16},
+		{"the project's workspace", func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": failure} }, "FindProject outside tx"},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = failure }, sharedtest.UnderTheLock},
+		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, failure) }, "Authorize outside tx"},
+		{"the memberships", func(f *writeFixture) { f.store.errs = map[string]error{"Memberships": failure} }, "Memberships"},
+		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateProject": failure} }, "UpdateProject"},
+		{"the read before the change", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, "GetProject"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = failure }, "Publish"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newUpdate()
 			tt.fail(f)
 			got, err := uc.Execute(as(bob), webID, in)
-			wantCalls := slices.Clone(all[:tt.calls])
-			if tt.calls > 2 {
-				wantCalls = append(wantCalls, fmt.Sprintf("Leave [%s]", webID))
-			}
-			if !errors.Is(err, failure) || got.ID != (uuid.UUID{}) || !slices.Equal(f.log.calls, wantCalls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v after %q", got, err, f.log.calls, failure, wantCalls)
+			outcome{tt.name, failure, lockPath.Stopped(all, tt.at)}.check(t, err, f)
+			if got.ID != (uuid.UUID{}) {
+				t.Errorf("Execute() = %+v, want no project", got)
 			}
 		})
 	}
@@ -219,10 +208,4 @@ func TestUpdateProjectAnswersTheStoresConflicts(t *testing.T) {
 			t.Errorf("Execute() = %v, want %v", err, conflict)
 		}
 	}
-}
-
-// The original owner lock sequence follows an unlocked visibility precheck,
-// gate admission and the caller account lock; failures release admission too.
-func imageWriteCalls(user, id uuid.UUID, ownerCalls []string) []string {
-	return append([]string{"FindProject " + id.String() + " outside tx", fmt.Sprintf("Authorize %s project.update on %s/%s outside tx", user, acme.ID, id), fmt.Sprintf("Enter [%s] outside tx", id), "Begin", "Now", "LockCaller " + user.String()}, ownerCalls[1:]...)
 }

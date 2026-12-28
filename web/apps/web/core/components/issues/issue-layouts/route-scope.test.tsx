@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { membershipOf } from "@/store/member/workspace/fake-members";
@@ -22,43 +21,20 @@ import { ProjectEmptyState } from "./empty-states/project-issues";
 import { ProjectArchivedEmptyState } from "./empty-states/archived-issues";
 import { FakeRows } from "./fake-row-capabilities";
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   route: { workspaceSlug: "ws", projectId: "B" as string | undefined },
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.route,
 }));
-// No viewport geometry in jsdom; these cases exercise directory-backed prefill.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Full filter editing and project selection have their own tests; retain the actual list breadcrumb and actions.
 vi.mock("@/components/issues/filters", () => ({ HeaderFilters: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let b: Project;
-let container: HTMLDivElement;
-let renderer: Root;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
   bound.route = { workspaceSlug: "ws", projectId: "B" };
   const other = workspaceOf("other");
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [
@@ -107,16 +83,11 @@ beforeEach(async () => {
     { data: [membershipOf("C", {}, "other")] },
     "other members"
   );
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
   tab.nerve.calls.length = 0;
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const t = (key: string) => key;
 const columns = (
@@ -124,18 +95,25 @@ const columns = (
   projectId: string | undefined = "B",
   workspaceSlug = "ws",
   workspace = false
-) => getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel: workspace, workspaceSlug, projectId });
+) =>
+  getGroupByColumns({
+    stores: tab.app,
+    t,
+    groupBy,
+    includeNone: true,
+    isWorkspaceLevel: workspace,
+    workspaceSlug,
+    projectId,
+  });
 const render = () =>
-  act(async () =>
-    renderer.render(
-      <MemoryRouter>
-        <StoreContext.Provider value={tab.app}>
-          <IssuesHeader />
-          <ProjectEmptyState />
-          <ProjectArchivedEmptyState />
-        </StoreContext.Provider>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter>
+      <StoreContext.Provider value={tab.app}>
+        <IssuesHeader />
+        <ProjectEmptyState />
+        <ProjectArchivedEmptyState />
+      </StoreContext.Provider>
+    </MemoryRouter>
   );
 it("rendersTheNewRouteBeforeRouterStoreEffect: every project directory comes from B while the store stays A", () => {
   expect(tab.app.router.projectId).toBe("A");
@@ -150,12 +128,12 @@ it.each([15, 5] as const)(
   async (role) => {
     tab.app.projectRoot.project.confirmProject(b, (project) => ({ ...project, member_role: role }));
     await render();
-    expect(container.querySelector('a[href="/ws/projects/B/issues"]')).not.toBeNull();
-    const create = [...container.querySelectorAll("button")].find(
+    expect(host.querySelector('a[href="/ws/projects/B/issues"]')).not.toBeNull();
+    const create = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === "project_empty_state.work_items.cta_primary"
     )!;
     expect(create.disabled).toBe(role === 5);
-    const headerCreate = [...container.querySelectorAll("button")].find((button) =>
+    const headerCreate = [...host.querySelectorAll("button")].find((button) =>
       button.textContent?.includes("issue.add.label")
     );
     expect(!!headerCreate).toBe(role === 15);
@@ -167,6 +145,7 @@ it("missing project scope never falls back to the router's A", async () => {
   bound.route.projectId = undefined;
   expect(
     getGroupByColumns({
+      stores: tab.app,
       t,
       groupBy: "state",
       includeNone: true,
@@ -176,7 +155,7 @@ it("missing project scope never falls back to the router's A", async () => {
     })
   ).toBeUndefined();
   await render();
-  const create = [...container.querySelectorAll("button")].find(
+  const create = [...host.querySelectorAll("button")].find(
     (button) => button.textContent === "project_empty_state.work_items.cta_primary"
   )!;
   expect(create.disabled).toBe(true);
@@ -204,47 +183,42 @@ it.each(["list", "kanban"] as const)(
       quickAddCallback: (project: string | null | undefined, body: import("@nerve/api-client").IssueCreate) =>
         tab.app.issue.writes.createIssue(tab.app.issue.scope("ws", project!), body),
     };
-    await act(async () =>
-      renderer.render(
-        <MemoryRouter>
-          <StoreContext.Provider value={tab.app}>
-            <FakeRows>
-              {layout === "list" ? (
-                <ListGroup
-                  {...common}
-                  group={{ id: "", name: "All", payload: {} }}
-                  group_by={null}
-                  groupIssueIds={[]}
-                  getGroupIndex={() => 0}
-                  enableIssueQuickAdd
-                  containerRef={{ current: null }}
-                />
-              ) : (
-                <KanBan
-                  {...common}
-                  groups={new Map()}
-                  getGroupIssueCount={() => 0}
-                  group_by="priority"
-                  sub_group_by={undefined}
-                  enableQuickIssueCreate
-                />
-              )}
-            </FakeRows>
-          </StoreContext.Provider>
-        </MemoryRouter>
-      )
+    await draw(
+      <MemoryRouter>
+        <StoreContext.Provider value={tab.app}>
+          <FakeRows>
+            {layout === "list" ? (
+              <ListGroup
+                {...common}
+                group={{ id: "", name: "All", payload: {} }}
+                group_by={null}
+                groupIssueIds={[]}
+                getGroupIndex={() => 0}
+                enableIssueQuickAdd
+                containerRef={{ current: null }}
+              />
+            ) : (
+              <KanBan
+                {...common}
+                groups={new Map()}
+                getGroupIssueCount={() => 0}
+                group_by="priority"
+                sub_group_by={undefined}
+                enableQuickIssueCreate
+              />
+            )}
+          </FakeRows>
+        </StoreContext.Provider>
+      </MemoryRouter>
     );
-    const open = [...container.querySelectorAll("span")].find((node) => node.textContent === "issue.new")!;
+    const open = [...host.querySelectorAll("span")].find((node) => node.textContent === "issue.new")!;
     expect(open.closest("button"), "quick-add has a named keyboard trigger").not.toBeNull();
     await act(async () => open.click());
-    const input = container.querySelector("input")!;
+    const input = host.querySelector("input")!;
     expect(document.activeElement).toBe(input);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New in B");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(input, "New in B");
     await act(async () =>
-      container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+      host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );
     await until(() => tab.nerve.calls.length === 1, "B create");
     expect(tab.nerve.calls[0]).toMatchObject({

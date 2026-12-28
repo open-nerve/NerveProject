@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"testing"
 	"time"
@@ -344,7 +345,7 @@ func TestDeletionInterleaving25(t *testing.T) {
 			}
 			before := registrationRows(t, w.pool)
 			// A direct repeat is an idempotency check only, not a River retry.
-			runner, steps := rowdeletion.NewRunner(newTransactions(w.pool, testDatabaseConfig).jobs, time.Now, 2, time.Second), issueDeletionSteps(w.pool)
+			runner, steps := rowdeletion.NewRunner(newTransactions(w.pool, testDatabaseConfig).jobs, slog.New(slog.DiscardHandler), time.Now, 2, time.Second), issueDeletionSteps(w.pool)
 			for _, j := range []deletionJob{oldJob, pj, qj, wj} {
 				r, err := runner.Run(context.Background(), steps[j.Scope], rowdeletion.Deletion{Scope: j.Scope, Parent: j.Parent, At: j.At, By: j.By})
 				if err != nil || !r.Complete || r.Deleted != 0 {

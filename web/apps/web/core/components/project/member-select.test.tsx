@@ -9,25 +9,10 @@ import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { MemberSelect } from "./member-select";
-
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "member-select" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   const members = ["Ann", "Bob", "Gus"].map((name) => membershipOf(name, {}, "ws"));
@@ -48,9 +33,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it.each([

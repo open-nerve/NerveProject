@@ -1,7 +1,7 @@
 import type { NotificationType } from "@nerve/api-client";
 
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
-import { named, newAccount } from "../../fixtures/auth";
+import { named } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { createIssue, issueSubscribed, updateIssue, type Issue } from "../../fixtures/issues";
 import {
@@ -10,6 +10,7 @@ import {
   notificationsSent,
   type Notification,
 } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H2–H4, the notifications of real writes as their receivers list them (M7 design 2, 3.2–3.4; P1c spec 2.3, 2.4): the
@@ -35,7 +36,7 @@ function ids(notes: Notification[]): string[] {
   return notes.map((n) => n.id);
 }
 
-test("H2–H4 (API): an admin's creation of a work item with an assignee, her change of another that a member subscribes to and her comment mentioning him are listed to each receiver with their sender, writer, work item and change; the member's comment to her alone; a mention only in the mentions tab, and instead of his subscription's; type selects senders, and pages of two walk the list", async ({
+test("H2–H4 (API): an assignment, a change, a comment and a mention are each listed to whom they concern", async ({
   api,
 }, testInfo) => {
   const [alice, bob, walt] = await Promise.all([
@@ -54,23 +55,30 @@ test("H2–H4 (API): an admin's creation of a work item with an assignee, her ch
     { member_id: walt.id, role: 15 },
   ]);
 
-  // alice creates Fix for bob and Move for walt: each its creator and its assignee subscribe to it.
-  const fix = await createIssue(api, alice.token, web.id, { name: "Fix", assignee_ids: [bob.id] });
-  const move = await createIssue(api, alice.token, web.id, { name: "Move", assignee_ids: [walt.id] });
-  // A fan-out reads the work item's subscribers when it runs: Move's creation is sent before bob subscribes to it.
-  await notificationsSent(api, walt.token, slug, 2);
-  expect(await issueSubscribed(api, bob.token, move.id), "bob subscribes to Move").toEqual({ status: 204 });
-  await updateIssue(api, alice.token, move.id, { name: "Move it" });
-  const mention = `<p>Hello</p><mention-component entity_name="user_mention" entity_identifier="${bob.id}"></mention-component>`;
-  const hello = await createIssueComment(api, alice.token, move.id, mention);
-  const onIt = await createIssueComment(api, bob.token, fix.id, "<p>On it</p>");
-  // Each write's notifications are written at once: these are of all six.
-  await Promise.all([
-    notificationsSent(api, bob.token, slug, 3),
-    notificationsSent(api, bob.token, slug, 1, { tab: "mentions" }),
-    notificationsSent(api, walt.token, slug, 4),
-    notificationsSent(api, alice.token, slug, 1),
-  ]);
+  const { fix, move } =
+    await test.step("alice creates Fix for bob and Move for walt: each its creator and its assignee subscribe to it", async () => {
+      const fix = await createIssue(api, alice.token, web.id, { name: "Fix", assignee_ids: [bob.id] });
+      const move = await createIssue(api, alice.token, web.id, { name: "Move", assignee_ids: [walt.id] });
+      return { fix, move };
+    });
+  const { hello, onIt } = await test.step("A fan-out reads the work item's subscribers when it runs", async () => {
+    // Move's creation is sent before bob subscribes to it.
+    await notificationsSent(api, walt.token, slug, 2);
+    expect(await issueSubscribed(api, bob.token, move.id), "bob subscribes to Move").toEqual({ status: 204 });
+    await updateIssue(api, alice.token, move.id, { name: "Move it" });
+    const mention = `<p>Hello</p><mention-component entity_name="user_mention" entity_identifier="${bob.id}"></mention-component>`;
+    const hello = await createIssueComment(api, alice.token, move.id, mention);
+    const onIt = await createIssueComment(api, bob.token, fix.id, "<p>On it</p>");
+    return { hello, onIt };
+  });
+  await test.step("Each write's notifications are written at once: these are of all six", async () => {
+    await Promise.all([
+      notificationsSent(api, bob.token, slug, 3),
+      notificationsSent(api, bob.token, slug, 1, { tab: "mentions" }),
+      notificationsSent(api, walt.token, slug, 4),
+      notificationsSent(api, alice.token, slug, 1),
+    ]);
+  });
 
   // A notification, unread, not archived nor snoozed, of the work item item, in Web, by the account of by, its change
   // of change's keys, every other key of the change null.
@@ -116,72 +124,81 @@ test("H2–H4 (API): an admin's creation of a work item with an assignee, her ch
   const created = { field: "issue", verb: "created" };
   const renamed = { field: "name", verb: "updated", old_value: "Move", new_value: "Move it" };
   const commented = { field: "comment", verb: "created", comment_id: hello.id, excerpt: "Hello" };
-  // The caller of token's two tabs.
-  const tabs = ({ token }: { token: string }) =>
-    Promise.all([
-      listNotifications(api, token, slug).then((page) => page.data),
-      listNotifications(api, token, slug, { tab: "mentions" }).then((page) => page.data),
+  const bobs = await test.step("The caller of token's two tabs", async () => {
+    const tabs = ({ token }: { token: string }) =>
+      Promise.all([
+        listNotifications(api, token, slug).then((page) => page.data),
+        listNotifications(api, token, slug, { tab: "mentions" }).then((page) => page.data),
+      ]);
+    const [[bobs, bobsMentions], [walts, waltsMentions], [alices, alicesMentions]] = await Promise.all([
+      tabs(bob),
+      tabs(walt),
+      tabs(alice),
     ]);
-  const [[bobs, bobsMentions], [walts, waltsMentions], [alices, alicesMentions]] = await Promise.all([
-    tabs(bob),
-    tabs(walt),
-    tabs(alice),
-  ]);
-  // bob: Fix's creation and his assignment, as its assignee; Move's new name, as its subscriber; alice's comment on
-  // Move only as its mention of him, in the mentions tab; nothing of his own comment, though he is Fix's assignee.
-  expect(bySubject(bobs), "bob's all tab").toEqual(
-    bySubject([
-      sent("assigned", alice.id, fix, "Fix", created),
-      sent("assigned", alice.id, fix, "Fix", { field: "assignees", verb: "created", new_value: "Bob", new_id: bob.id }),
-      sent("subscribed", alice.id, move, "Move it", renamed),
-    ])
-  );
-  expect(bobsMentions, "bob's mentions tab").toEqual([
-    sent("mentioned", alice.id, move, "Move it", { ...commented, verb: "mentioned" }),
-  ]);
-  // walt, Move's assignee: each of alice's writes of Move, her comment as a comment.
-  expect(bySubject(walts), "walt's all tab").toEqual(
-    bySubject([
-      sent("assigned", alice.id, move, "Move", created),
-      sent("assigned", alice.id, move, "Move", {
-        field: "assignees",
-        verb: "created",
-        new_value: "Walt",
-        new_id: walt.id,
-      }),
-      sent("assigned", alice.id, move, "Move it", renamed),
-      sent("assigned", alice.id, move, "Move it", commented),
-    ])
-  );
-  expect(waltsMentions, "walt's mentions tab").toEqual([]);
-  // alice, creator of both, nothing of her own writes: bob's comment on her Fix alone.
-  expect(alices, "alice's all tab").toEqual([
-    sent("created", bob.id, fix, "Fix", { field: "comment", verb: "created", comment_id: onIt.id, excerpt: "On it" }),
-  ]);
-  expect(alicesMentions, "alice's mentions tab").toEqual([]);
-
-  // type selects the all tab's senders, in the list's order; the mentions tab takes none.
-  const types: NotificationType[][] = [["assigned"], ["subscribed"], ["created"], ["created", "subscribed"]];
-  await Promise.all(
-    types.map(async (type) => {
-      expect(ids((await listNotifications(api, bob.token, slug, { type })).data), `bob's type=${type}`).toEqual(
-        ids(bobs.filter((n) => type.some((sender) => sender === n.sender)))
-      );
-    })
-  );
-  expect(await notificationsListed(api, bob.token, slug, { tab: "mentions", type: ["assigned"] })).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "type", code: "not_allowed" }],
+    // bob: Fix's creation and his assignment, as its assignee; Move's new name, as its subscriber; alice's comment on
+    // Move only as its mention of him, in the mentions tab; nothing of his own comment, though he is Fix's assignee.
+    expect(bySubject(bobs), "bob's all tab").toEqual(
+      bySubject([
+        sent("assigned", alice.id, fix, "Fix", created),
+        sent("assigned", alice.id, fix, "Fix", {
+          field: "assignees",
+          verb: "created",
+          new_value: "Bob",
+          new_id: bob.id,
+        }),
+        sent("subscribed", alice.id, move, "Move it", renamed),
+      ])
+    );
+    expect(bobsMentions, "bob's mentions tab").toEqual([
+      sent("mentioned", alice.id, move, "Move it", { ...commented, verb: "mentioned" }),
+    ]);
+    // walt, Move's assignee: each of alice's writes of Move, her comment as a comment.
+    expect(bySubject(walts), "walt's all tab").toEqual(
+      bySubject([
+        sent("assigned", alice.id, move, "Move", created),
+        sent("assigned", alice.id, move, "Move", {
+          field: "assignees",
+          verb: "created",
+          new_value: "Walt",
+          new_id: walt.id,
+        }),
+        sent("assigned", alice.id, move, "Move it", renamed),
+        sent("assigned", alice.id, move, "Move it", commented),
+      ])
+    );
+    expect(waltsMentions, "walt's mentions tab").toEqual([]);
+    // alice, creator of both, nothing of her own writes: bob's comment on her Fix alone.
+    expect(alices, "alice's all tab").toEqual([
+      sent("created", bob.id, fix, "Fix", { field: "comment", verb: "created", comment_id: onIt.id, excerpt: "On it" }),
+    ]);
+    expect(alicesMentions, "alice's mentions tab").toEqual([]);
+    return bobs;
   });
 
-  // Newest first: Move's new name, then Fix's two of one moment, by id; pages of two walk them once, the edge between
-  // the two of one moment.
-  expect(bobs.map(subject)[0], "bob's newest").toBe(subject({ issue_id: move.id, data: { change: renamed } }));
-  expect(bobs[2]?.created_at, "Fix's creation and bob's assignment, of one moment").toBe(bobs[1]?.created_at);
-  const first = await listNotifications(api, bob.token, slug, { limit: 2 });
-  expect(first.next_cursor, "the first page of two's cursor").not.toBeNull();
-  const second = await listNotifications(api, bob.token, slug, { limit: 2, cursor: first.next_cursor ?? "" });
-  expect(second.next_cursor, "the second page of two's cursor").toBeNull();
-  expect(ids([...first.data, ...second.data]), "bob's pages of two").toEqual(ids(bobs));
+  await test.step("type selects the all tab's senders, in the list's order; the mentions tab takes none", async () => {
+    const types: NotificationType[][] = [["assigned"], ["subscribed"], ["created"], ["created", "subscribed"]];
+    await Promise.all(
+      types.map(async (type) => {
+        expect(ids((await listNotifications(api, bob.token, slug, { type })).data), `bob's type=${type}`).toEqual(
+          ids(bobs.filter((n) => type.some((sender) => sender === n.sender)))
+        );
+      })
+    );
+    expect(await notificationsListed(api, bob.token, slug, { tab: "mentions", type: ["assigned"] })).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "type", code: "not_allowed" }],
+    });
+  });
+
+  await test.step("Newest first: Move's new name, then Fix's two of one moment, by id", async () => {
+    // Pages of two walk them once, the edge between the two of one moment.
+    expect(bobs.map(subject)[0], "bob's newest").toBe(subject({ issue_id: move.id, data: { change: renamed } }));
+    expect(bobs[2]?.created_at, "Fix's creation and bob's assignment, of one moment").toBe(bobs[1]?.created_at);
+    const first = await listNotifications(api, bob.token, slug, { limit: 2 });
+    expect(first.next_cursor, "the first page of two's cursor").not.toBeNull();
+    const second = await listNotifications(api, bob.token, slug, { limit: 2, cursor: first.next_cursor ?? "" });
+    expect(second.next_cursor, "the second page of two's cursor").toBeNull();
+    expect(ids([...first.data, ...second.data]), "bob's pages of two").toEqual(ids(bobs));
+  });
 });

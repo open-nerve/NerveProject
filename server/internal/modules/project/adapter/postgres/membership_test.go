@@ -77,9 +77,11 @@ func TestMemberByID(t *testing.T) {
 		{"bob's of Web, deleted", deleted, app.ProjectMembership{}, false},
 		{"none", uuid.NewV7(), app.ProjectMembership{}, false},
 	} {
-		if m, found, err := s.MemberByID(context.Background(), tt.id); err != nil || found != tt.found || m != tt.want {
-			t.Errorf("%s: MemberByID() = %+v, %v, %v; want %+v, %v", tt.name, m, found, err, tt.want, tt.found)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if m, found, err := s.MemberByID(context.Background(), tt.id); err != nil || found != tt.found || m != tt.want {
+				t.Errorf("MemberByID() = %+v, %v, %v; want %+v, %v", m, found, err, tt.want, tt.found)
+			}
+		})
 	}
 }
 
@@ -266,8 +268,10 @@ func TestHasOtherAdmin(t *testing.T) {
 	}
 	madeByAnother(t, pool)
 	for _, tt := range cases {
-		if got, err := s.HasOtherAdmin(context.Background(), tt.project, bob); err != nil || got != tt.want {
-			t.Errorf("%s: HasOtherAdmin() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.HasOtherAdmin(context.Background(), tt.project, bob); err != nil || got != tt.want {
+				t.Errorf("HasOtherAdmin() = %v, %v; want %v", got, err, tt.want)
+			}
+		})
 	}
 }

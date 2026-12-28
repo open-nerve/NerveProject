@@ -14,8 +14,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/store/use-member", () => import("@/hooks/store/fake-store-hooks"));
-// The builders' module builds the account's store, which imports the tab's session; nothing here reads it.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const { useProfileMember } = await import("./use-profile-member");
 const { membershipOf } = await import("@/store/member/workspace/fake-members");

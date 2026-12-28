@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type attachmentAccessFunc func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error)
@@ -41,7 +42,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 			slices.SortFunc(ids, uuid.UUID.Compare)
 			calls := 0
 			access := attachmentAccessFunc(func(ctx context.Context, a shared.Actor, q app.AssetRequest) (app.AssetHost, error) {
-				if ctx.Value(inTxKey{}) != true || a.UserID != alice || q.ID != webSix || q.Intent != app.AssetRead {
+				if !sharedtest.InTx(ctx) || a.UserID != alice || q.ID != webSix || q.Intent != app.AssetRead {
 					t.Fatalf("owner lookup escaped snapshot/actor: %+v", q)
 				}
 				expected := map[string]app.AssetHostKind{"issue": app.AssetIssue, "comment": app.AssetComment, "draft": app.AssetDraft}[kind]
@@ -100,14 +101,14 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 			log.calls = nil
 			cursor := "invalid"
 			if _, err := u.Execute(as(alice), webSix, nil, &cursor); err == nil || len(log.calls) != 0 {
-				t.Fatal("invalid cursor reached snapshot")
+				t.Fatalf("invalid cursor reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 			}
 			if _, err := u.Execute(t.Context(), webSix, nil, nil); err == nil || len(log.calls) != 0 {
-				t.Fatal("anonymous reached snapshot")
+				t.Fatalf("anonymous reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 			}
 			for _, limit := range []int{0, 101} {
 				if _, err := u.Execute(as(alice), webSix, &limit, nil); err == nil || len(log.calls) != 0 {
-					t.Fatal("invalid limit reached snapshot")
+					t.Fatalf("invalid limit reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 				}
 			}
 		})

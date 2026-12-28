@@ -115,7 +115,6 @@ func heldApp(t *testing.T, d matrixData, r matrixRow, c caller) heldWorld {
 		cfg.Database.MaxConns = 30 // the jobs wait for the tables too, each on a connection
 	}), migrations.FS())
 	w := heldWorld{base: base, pool: openPool(t, url)}
-	waitForStartupRuns(t, w.pool)
 	return w
 }
 

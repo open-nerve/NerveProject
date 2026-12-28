@@ -6,19 +6,18 @@
 // its display the route page's, followed by a read of its list; its filters are the route page's; its header's display
 // panel offers the spreadsheet's options whatever layout a saved view holds, without a cycle or the modules, which its
 // table never shows. The session's stores, hooks and HTTP are real.
-import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { usePageDisplay } from "@/components/issues/use-page-display";
 import { FilterDisplayProperties } from "@/components/issues/issue-layouts/filters/header/display-filters/display-properties";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { workspacePageId } from "@/lib/views/page-id";
-import type { RootStore } from "@/store/root.store";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { usePageIssueFilters } from "./store/use-page-issue-filters";
@@ -26,43 +25,23 @@ import { useIssues } from "./store/use-issues";
 import { useIssueStoreType } from "./use-issue-layout-store";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
-const fixture = vi.hoisted(() => ({ params: {} as Record<string, string>, app: undefined as RootStore | undefined }));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
-let host: HTMLDivElement;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.params = { workspaceSlug: "ws", globalViewId: "assigned" };
-  host = document.createElement("div");
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const LIST: [string, string] = ["GET", "/api/v0/workspaces/ws/issues"];
 const ASSIGNED = workspacePageId("ws", "assigned");
-const render = (children: ReactNode) =>
-  act(async () => renderer.render(<StoreContext.Provider value={tab.app}>{children}</StoreContext.Provider>));
+const render = (children: ReactNode) => draw(children, tab.app);
 /** The route's page's hooks, as a layout of the page calls them, their values the test's. */
 async function onPage<T>(use: () => T): Promise<() => T> {
   let value!: T;

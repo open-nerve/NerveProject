@@ -183,7 +183,7 @@ GET   /api/v0/issues/{issue_id}/comments
 ### 3.4 分页与分组
 - **分页**：用游标。请求带 `?limit=50&cursor=...`，响应格式为 `{ "data": [...], "next_cursor": "..." }`，最后一页的 `next_cursor` 是 `null`。游标是不透明的字符串：封套（版本号加载荷，base64url 编码）由 `internal/shared` 定义，载荷由各个列表按自己的排序定义，例如 PAT 列表的载荷是这一页最后一行的 `(created_at, id)`（M2 设计 3.12）。解不开、版本不认识、载荷不合这个列表的格式、不是 `EncodeCursor` 原样写出的游标，都是 400 `bad_request`；游标不签名，改成另一个合格的位置照样可用，它只决定从哪里接着读。`limit` 超出 1–100、不是整数都是 422 `validation_failed`（`out_of_range`、`invalid_format`；后一种 2026-12-25 之前是 400）。
 - **集合型的列表不分页**：页面要整个集合、大小由管理员的操作决定的列表（工作区、成员、邀请、项目、项目成员、状态、标签）一次返回全部，响应仍是 `{ "data": [...] }` 封套，没有 `limit`、`cursor`、`next_cursor`；每个列表写明顺序，同值时按 `id`（M3 设计 3.12）。一个工作项的子工作项、关联、链接、表情同样是集合型：它们的大小由人对这一个工作项的操作决定，页面要整个集合（M4 设计 3.16）。以后要给其中一个分页，是接口的改动，调用方同时改。第一个是 M3/P1 的 `listWorkspaces`，工作项一侧的第一个是 M4/P3 的 `listSubIssues`。
-- **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssueListPage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。`listWorkspaceIssues` 只答平面页（分组参数 422，M7 设计 §3.7）；三种形状为：
+- **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssuePage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。`listWorkspaceIssues` 只答平面页（分组参数 422，M7 设计 §3.7）；三种形状为：
   ```text
   平面/组格续页 {total,data:Issue[],next_cursor}
   分组          {total,groups:[{key,total,data:Issue[],next_cursor}]}
@@ -456,7 +456,7 @@ modules/issue/
    - 禁止 `utils`、`common`、`helpers` 这类大杂烩包。
 6. **强制手段**：
    - Go 编译器本身禁止包之间的循环依赖。
-   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用）；只有组合根能导入各个模块；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
+   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用；只给测试用的 `containertest` 也除外）；只有组合根能导入各个模块，而且只经模块根，不碰它的内层（组合根自己建的适配器除外：存储驱动，按配置选的那个先于任何模块打开；还有文件内容的检查）；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
    - **sqlc 按模块限定**：`server/sqlc.yaml` 中每个模块的 `schema` 只列这个模块的迁移，一个模块的查询只能碰本模块的表（跨模块的读取在 `app` 层声明端口）；给别的模块的表加列、加约束的迁移归被改表的模块。架构测试 `TestSQLCSchemaScope` 核对这份配置（M2 设计 3.14）。
    - golangci-lint 的 depguard 只负责禁止使用某些库（比如第三方 uuid 库、viper、标准库 `log`）。
    - 以上都作为持续集成的门禁。
@@ -465,6 +465,24 @@ modules/issue/
 1. **机制放 `platform/<包>`**：只用标准库、pgx 或 River 就写得出来、不认识任何一张表与任何一种业务的，例如到期行的物理清理（`platform/purge`）、父对象删除之后的分批软删（`platform/rowdeletion`）。它要开事务时，自己声明一个只有 `WithinTx` 的小接口，`shared.TxManager` 按结构满足它。各模块只写自己的 SQL，在自己的入口登记。
 2. **约定放 `shared`**：发布方与订阅方都要认的事件（名字、载荷的形状，构造与解码各一个函数，两边用同一对）、从一个模块原样转手到另一个模块的值、各模块必须判得一样的纯规则。
 3. **端口各模块自己留一份**：自己要别人的什么，由用的一方在 `app` 里声明小接口与它的值，`bootstrap` 转换对上；两个模块的值长得一样，不是合并的理由。名字与类型都对得上的直接赋值，不为改名写转发。
+
+**加一个模块、加一个字段要改哪里**：同一件事要写在几处的，靠编译器或一条测试把几处钉在一起，漏了哪一处就报哪一处。下面照改的先后列，括号里是漏了的时候谁报；加了新的一处平行清单，就同时加上守着它的测试，并改这里。
+
+加一个模块：
+1. 接口描述 `api/modules/<模块>.yaml`，每条路径列进 `api/openapi.yaml`（`TestRootListsEveryModulePath`、`TestEveryOperationIsTaggedWithItsModule`），`make gen`。
+2. 迁移，与 `server/sqlc.yaml` 里它自己的一项（`TestSQLCSchemaScope`）。软删的表列进模块的 `Purger`（`TestPurgeCatalogCoversTablesAndIncomingKeys`）；挂在项目、工作区、工作项下面的表随它们删除（`TestDeletingAProjectLeavesNoUndeletedRowUnderIt` 等三条照数据库的外键找表）。**只存了一个 id、没有做成外键的列（收藏与最近访问的目标就是），没有测试会顺着它找到那些行**：这种列要自己写删除的用例。
+3. 目录 `domain`、`app`、`adapter` 与模块根（架构测试）；适配器的测试经 `apitest.Main` 跑（`TestEveryModuleRunsItsHTTPTestsThroughMain`）。
+4. 动作在模块的 `Actions()`，规则在 `access`（`TestEveryModuleDeclaresItsActionsOrHasNone`、`TestEveryActionHasARuleAndEveryRuleAnAction`），每个操作列进权限矩阵（`TestThePermissionMatrixCoversEveryOperation`）。
+5. 组合根：`modules`、`served` 与 `Provide` 的结果各加一项，都按位置写（编译器）；`Deps` 的字段给全（`TestDepsLiteralsGiveEveryField`）；模块交出来的订阅、任务、清理、事件类型都要有人用（`TestBootstrapTakesWhatEachModuleOffers`），路由与公开操作和契约一样（`TestAPIRoutesAreTheContractsOperations`、`TestPublicOperationsAreTheContractsPublicOperations`）。
+6. 它发布的事件，Webhook 与通知各自收下或写明不收（`TestEveryEventIsTakenOrLeftOutOnPurpose`）。
+
+给已有的东西加一个字段（以工作项的一个标量字段为例，它要改的地方最多）：
+1. 契约里它出现的每个形状：列表的一行、详情、收集箱的一行、Webhook 的一份、草稿的内容（`TestShapesAreTheShapesTheyRepeat`、`TestIssueShape`、`TestWebhookContractShapesAreTheReadShapesLessTheReadersFields`）；请求体里的字段要有处理函数读它（`TestHandlersReadEveryFieldOfABody`）。
+2. 迁移，与写它、读它的每条 SQL。读工作项的几条各列各的列：先加 `domain` 的字段，每处映射就都来要这一列。
+3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。
+4. 修改的一条路：`IssuePatch` 到 `Changes` 到写下的行与动态（`TestUpdateIssueWritesEveryFieldAPatchGives`、`TestChangesNone`）；收集箱里也能改的，加进 `IntakeIssueUpdate`（`TestAnIntakeEditIsThePatchOfItsFields`），访客缺省改不了它（`TestContentIsTheNameAndTheDescriptionAlone`）。
+5. 事件：新建时的一条（`TestIssueCreatedEventSaysEveryFieldOfTheRow`），改动时 Webhook 怎么写、通知发不发（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`、`TestEveryFieldOfAnUpdateNotifiesOrIsLeftOutOnPurpose`）。
+6. **没有测试会提醒的**，要自己想一遍：值的校验（`CheckNewIssue`、`CheckIssuePatch`）；要不要能筛选、分组、排序、进搜索（`listvocab.go`、列表的语句、保存的视图与各页的筛选键）；列表的显示设置里要不要有它的一栏；`docs/v0/plane-diff.md` 与前端。
 
 **明确不做的事（避免过度设计）**：
 - 不做 CQRS 和事件溯源，不引入依赖注入框架（接线是手写的构造函数调用）。
@@ -647,22 +665,23 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 ### 7.6 前端代码质量要求（长期有效）
 - **不保留**死代码、兼容代码、没有用处的开关，也不保留"以后可能会用"的代码。
-- **TypeScript 类型检查、oxlint、knip 长期作为持续集成的门禁**，不只在 M1 执行，防止死代码重新长回来。oxfmt 的格式检查和前端构建也是持续集成的门禁（M0/P5 加入）。删掉的功能由关键词守卫看住，防止重新长回来（M1 加入，见 [M1 设计](M1-frontend-trim/M1-design.md) 7.4）。
+- **TypeScript 类型检查、oxlint、knip 长期作为持续集成的门禁**，不只在 M1 执行，防止死代码重新长回来。oxfmt 的格式检查和前端构建也是持续集成的门禁（M0/P5 加入）。删掉的功能由关键词守卫看住，防止重新长回来（M1 加入，见 [M1 设计](M1-frontend-trim/M1-design.md) 7.4；M8 起只认确切的名字与地址，不认普通词）。
 - **oxlint 的警告采用"只降不升"的基线**：Plane 现有代码带着上万条警告（它自己也是按每个包的警告上限来管理的）。警告数超过基线，持续集成就失败；警告减少后，同一个提交里就把基线调低。M1 会重新测出基线，并制定逐步清零的计划。
 - 新写的代码遵循 7.2 的职责划分，和 Plane 现有的写法保持一致（MobX store、`observer` 组件）。
 
 ### 7.7 stores 按会话分代（长期有效，M2 起）
 4.3 的"不以别的会话的身份发请求"在代码上靠下面几条做到（M2 设计 7.1、7.5，M2/P4 spec 2.8）。M3 以后每个接上新接口的 store、service 和页面都照做；各 M 的交接只列自己的范围，不重复这些规则。
-- **每个会话一个 `RootStore`**：会话（`login_id`）每次变化，`store-context.tsx` 建一个新的 `RootStore`，交给它这个会话的客户端（`apiFor(loginId)`）。只有不属于账户的 `instance`、`router`、`theme` 从上一代沿用，其余 store 都新建。组件经 `StoreProvider` 拿到此刻的 `RootStore`，换代之后以新的一代重新渲染。
-- **service 从构造函数拿这一代的客户端**：store 在构造时建它的 service，传入这一代的客户端。没有模块级的带令牌客户端，也没有用它的模块级 service 实例；只调公开操作的 service 用 `publicClient`，可以是模块级的（例如 `core/hooks/use-timezone.tsx` 的 `TimezoneService`）。
-- **store 只经自己的 `RootStore` 找兄弟 store**。`store-context.tsx` 导出的 `rootStore` 只给没有自己 `RootStore` 的代码做同步读取，不发请求。
+- **每个会话一个 `RootStore`**：会话（`login_id`）每次变化，`store-provider.tsx` 建一个新的 `RootStore`，交给它这个会话的客户端（`apiFor(loginId)`）。只有不属于账户的 `instance`、`router`、`theme` 从上一代沿用，其余 store 都新建。组件经 `StoreProvider` 拿到此刻的 `RootStore`，换代之后以新的一代重新渲染。
+- **service 从构造函数拿这一代的客户端**：store 在构造时建它的 service，传入这一代的客户端。没有模块级的带令牌客户端，也没有用它的模块级 service 实例；只调公开操作的 service 用 `publicClient`，可以是模块级的（例如 `core/hooks/use-timezone.tsx` 的 `TimezoneService`）。工作项的 service（`core/services/issue/`）的方法照契约的操作名（`operationId`）叫，类名已经说了的不再说：`IssueCommentService` 的 `list`、`create`、`addReaction`，对 `listIssueComments`、`createIssueComment`、`addCommentReaction`；别的目录改到时照这样叫。
+- **store 只经自己的 `RootStore` 找兄弟 store；组件与它们用的函数只经 `StoreContext` 拿 store**。`StoreContext` 在 `core/hooks/store/store-context.ts`，自己不建 store；`StoreProvider` 之外读到它会报错并说读的是什么。没有可以直接导入的单例：组件之外的函数要读 store，由调用它的组件传进去（例如分组的列，`getGroupByColumns` 的 `stores`）。
+- **启动的次序写在入口里**：`app/entry.client.tsx` 调用 `api-client.ts` 的 `startTabSession()`，标签页的会话在 store 存在之前就定下；`app/layout.tsx` 随后载入 `store-provider.tsx`，它一载入就建第一代 `RootStore`，正是这个会话的。根路由的文件 `app/root.tsx` 先于入口执行，所以它与入口都不能（哪怕间接地）导入 `store-provider.tsx`。导入 `api-client.ts` 本身不启动什么。`app/entry.client.test.tsx` 跑真的根路由文件与入口看着这个次序。
 - **填充 stores 的 SWR 键带上 `loginId`**：会话的每个经 SWR 的取数都经 `useSessionSWR`（`core/lib/use-session-swr.ts`），键只有 `sessionKey`（`core/lib/session-key.ts`）一种写法：`[取数的名称, loginId, ...取数的参数]`（例如 `["WORKSPACE_MEMBERS", loginId, workspaceId, slug]`）；标签页不在已登录的状态（`signed-in`）或有参数未知时是 `null`，不取。换了会话，新的一代取自己的数据。fetcher 收到键的参数，返回 store 的 Promise：取数失败是 SWR 的 `error`，不是未处理的拒绝（M3/P8a）。会话的取数只有一份 SWR 配置，在 `useSessionSWR` 里：`{ revalidateOnFocus: false, shouldRetryOnError: false }`，挂载和键变化的事不写，由应用的配置（`WEB_SWR_CONFIG`）决定：页面每次挂载时取，靠的是 `revalidateOnMount: true`；已挂载的页面换了键时取，SWR 没有这个键的回答时总是取，有时靠的是 `revalidateIfStale: true`；窗口聚焦时不取，被拒绝不重试（M3/P8a）。调用方只能传下面几个窄选项，不能覆盖其余配置（类型只收这几个，运行时只逐项拷这几个、别的键丢掉）：`dedupingInterval`，列表缩短去重窗口（例如工作项列表的 `use-issue-list-mount.ts`）；`revalidateOnMount: false` 与 `revalidateOnReconnect: false`，给自己负责重读的读者（浏览详情的路由 `browse/[workItem]/layout.tsx`、收集箱的选中 `intake/content/root.tsx`、通知页的预览两个都关，这一次挂载自己的读取由 `core/lib/use-own-read.ts` 的 `useOwnRead` 发；账户的读 `use-current-user-fetch.ts` 只关重连：图片的能力过期时自己刷新）；`revalidateIfStale: false`，换键时也不取，只给资料图片（`use-profile-image.ts`，与 `revalidateOnMount: false` 一起：读不读由手里的证明决定，要读时以 `mutate` 读）；`revalidateOnFocus: true` 只给两类计数——未读数与收集箱的待处理数（`NOTIFICATION_UNREAD_COUNT`、`INTAKE_COUNTS`；负责人 2026-12-03，[M8 设计](M8-open-release/M8-design.md#15-决定记录) §15 D1）：窗口重新聚焦时重取（SWR 自挂上或换键起 5 秒之内不理），别人的改动在回到标签页时就显示；名单 `FOCUS_READS` 在 `use-session-swr.ts`，两层守：类型（两个重载，名单外的名字以对象字面量带它编不过）与运行时（只对名单里的名字铺它，变量与强转带来的丢掉）（[M8/P5 spec](M8-open-release/specs/P5-correctness.md) §2.10）；同一个键的读者宜传同一组窄选项（`["PROJECT", id]` 的两份是已知的例外：`use-project-read.ts` 只关重连，通知页的预览另关挂载读；M8/P5）。唯一的例外是不属于会话的公开操作：经 `publicClient` 调用，回答对任何会话和没有会话都一样，键是取数的名称和它的输入，不带 `loginId`（例如查看邀请的链接，键是 `["INVITATION_PREVIEW", invitationId, token]`，`core/hooks/use-invitation-preview.ts`，M3 设计 7.1；M2 的实例信息、时区列表也是这样的公开操作，没有输入，键只有名称）。根目录 `.oxlintrc.json` 的 `no-restricted-imports` 静态地看住这一条，对全部文件生效：不能从 `swr` 或 `swr/*`（`swr/immutable`、`swr/infinite` 等）导入值，只能导入类型；测试与替身（`*.test.*`、`fake-*`、`*.fixture.ts`）与 `vitest.config.ts` 放行。与会话无关的读，在导入的那一行写 `oxlint-disable-next-line no-restricted-imports -- <理由>`：今天是 `useSessionSWR` 自己、应用的 `SWRConfig`（`app/provider.tsx`）、查看邀请、实例信息与时区列表五处。
-- **store 按工作区存的东西都按工作区的 id 存**：一个 store 为每个工作区保存的任何状态，键都是工作区的 id，不是 slug；读它的 getter 收地址中的 slug，经调用者此刻的工作区列表找到 id；取它的 SWR 键带 id，请求仍发往 slug 的地址。于是删除或离开的工作区，它的状态立即读不到；同一个 slug 重新建的工作区从空开始，直到取到它自己的；SWR 也不会把旧工作区缓存的回答给新的。M3/P8a 的成员、邀请和调用者的显示设置是最先照做的；M3/P8b 的项目列表、工作区的状态和项目列表的筛选（`project_filter.store.ts`）也照做；之后的 M 保存每个工作区的状态时都照做。
+- **store 按工作区存的东西都按工作区的 id 存**：一个 store 为每个工作区保存的任何状态，键都是工作区的 id，不是 slug；读它的 getter 收地址中的 slug，经调用者此刻的工作区列表找到 id；取它的 SWR 键带 id，请求仍发往 slug 的地址。于是删除或离开的工作区，它的状态立即读不到；同一个 slug 重新建的工作区从空开始，直到取到它自己的；SWR 也不会把旧工作区缓存的回答给新的。M3/P8a 的成员、邀请和调用者的显示设置是最先照做的；M3/P8b 的项目列表、工作区的状态和项目列表的筛选（`project-filter.store.ts`）也照做；之后的 M 保存每个工作区的状态时都照做。
 - **一个实体有几份副本时显示 nerve 最后回答的那一份**：一个实体在 store 中有几份副本（自己的读取、所在的列表）时，显示 nerve 最后回答的那一份（`reconciled.ts` 的 `answeredAt`，由 `core/lib/newest-copy.ts` 挑出来）；store 确认的修改写进持有它的每一份；nerve 回答的是整个项目时，按回答里归档与否放进那一类的列表，并从另一类里去掉。M3/P10 的项目是最先照做的（`getProjectById`，M3/P10 spec 第 3 节第 4 条）；之后的 M 有这样的副本时照做（例如 M4 的工作项，列表中的一份和自己的读取）。周期与模块有同样的两份列表与自己的读取，怎么显示、nerve 的回答写到哪几份，是 `core/store/planning/planned-copies.ts` 的同一个类，两个 store 只写各自多出来的（周期进度里的状态与转移，模块的成员与链接）。项目另要判断“后来的列表里没有它”，哪一份算数单独在 `core/store/project/project-facts.ts`：一个动作只说 nerve 给的是整份回答、改了一部分还是不再有，写到哪几份、旧回答怎么办由它定。
 - **M4 工作项列表的共享协调**：P10b 在同一 `Reconciled` 实现增加部分取数与原回答重放；组保存行证据和独立续页边界，唯一 canonical 工作项按服务器版本接收，根协调器按会话排队并向已取列表分发确认结果。权限范围身份独立于 loginId、列表 owner、删除水位和核实 freshnessFloor；它不是第二份实体缓存。整分支原5 Important/3 Minor、修复期N1及限定新增N2均已修复并限定复审闭环；P10b最终2aaef85c已授权--no-ff合并main df5d3bbc，准确main CI40908365144三任务全绿并归档清理。详见 [P10b review](M4-issue-core/reviews/P10b-web-list-data-review.md)。
 - **页面按权限决定取数，不只决定显示**：页面只请求调用者有权读的资源；按权限隐藏的区域，它的取数同样按权限启用（没有权限时 `useSessionSWR` 的取数是 `null`）。例如工作区设置的成员页只在调用者是工作区的管理员时取邀请列表；项目包装层只在 nerve 对项目的回答说调用者是它的有效成员（`member_role` 不为 `null`）、项目属于地址的工作区之后才取项目的显示设置、标签、成员和状态（M3 设计 7.1，`use-project-fetch.ts`）；地址的工作区与工作区包装层一样，取自路由的参数、经调用者的工作区列表找到，不读随 effect 才更新的路由 store。
 - **M4详情资源与宿主**：P11沿用IssueRootStore唯一权限水位；附属资源保存原生DTO或ID及读取证明，核心事实仍由canonical提供，写入共用队列、服务端确认及旧读重放。SWR键包含会话与权限身份；关闭/换范围的弹窗只结束自己的UI状态。输入时捕获的合法保存可在普通卸载时完成末次未尝试提交，退役/权限ABA仍阻断HTTP，旧宿主不能跟进。卸载时发不出去的输入（已被拒、挂起、不能保存）不悄悄丢：宿主保留的输入一处答“离开会不会丢”（`IssueDetailInputState.held`），工作区布局下的 `LeaveGuardProvider` 是唯一的 `useBlocker`，页面自己关掉或换掉详情时经 `useLeave`；会话结束、权限变化后宿主不再有输入，不拦。自动保存的底分三类：自己的写的回声（以 nerve 存下的值认）、别人的修改（没有未存的输入时直接采纳）、与用户未存的输入相遇的别人的修改（由用户选）。编辑器自己不改内容，只打开不产生保存（2026-12-25 起）。版本恢复与本地autosave协调旧timer/revision，确认后才替换编辑器；草稿发布先保存再经root创建确认。P11已合并main ce3c39ab，准确main CI全绿、证据归档清理完成，见[P11 review§15](M4-issue-core/reviews/P11-web-detail-data-review.md#15-授权合并main-ci与归档清理2026-10-30)；本段不宣布M4总体完成。
-- **一代退役时释放它的反应**：注册在跨代沿用的对象（`router` 等）上的 `reaction`、`autorun` 不会随旧的一代回收。这类反应由 `RootStore.dispose()` 释放，`store-context.tsx` 在换代时对退役的一代调用它。M3/P8a 起它释放的只有 `project_filter` 跟随 `router` 的反应；迭代、模块的筛选 store 分别在 M6/P5a、M6/P6a 改为按项目 id 存取、不跟随 `router`，于是没有要释放的反应（[P5a spec](M6-cycles-modules/specs/P5a-web-cycles.md) R4、[P6a spec](M6-cycles-modules/specs/P6a-web-modules.md) R4；模块的筛选也不再写 `localStorage`，退役的一代不再写它）；M4/P10b 的工作项路由副本 autorun 已改为读取 router 的计算属性，本身没有反应需要释放；权限读取观察器是另一项，只跟踪权限证据，由退役时幂等释放（M3 设计 7.1、13.2）；之后注册这类反应的 store 照做。只观察本代对象的反应不用释放。
+- **一代退役时释放它的反应**：注册在跨代沿用的对象（`router` 等）上的 `reaction`、`autorun` 不会随旧的一代回收。这类反应由 `RootStore.dispose()` 释放，`store-provider.tsx` 在换代时对退役的一代调用它。M3/P8a 起它释放的只有 `project_filter` 跟随 `router` 的反应；迭代、模块的筛选 store 分别在 M6/P5a、M6/P6a 改为按项目 id 存取、不跟随 `router`，于是没有要释放的反应（[P5a spec](M6-cycles-modules/specs/P5a-web-cycles.md) R4、[P6a spec](M6-cycles-modules/specs/P6a-web-modules.md) R4；模块的筛选也不再写 `localStorage`，退役的一代不再写它）；M4/P10b 的工作项路由副本 autorun 已改为读取 router 的计算属性，本身没有反应需要释放；权限读取观察器是另一项，只跟踪权限证据，由退役时幂等释放（M3 设计 7.1、13.2）；之后注册这类反应的 store 照做。只观察本代对象的反应不用释放。
 - **`SessionChangedError` 不是认证失败**：它表示请求属于标签页已经离开的会话：请求在发出之前被拦下；或者请求（或续期之后重发的副本）得到 401 时，标签页已经离开它的会话，于是不再续期、重发，也不结束标签页此刻的会话。它只出现在请求发出之前或一个 401 之后，所以操作确实没有做。调用方不退出、不跳转；后台加载忽略它，由新的一代重新取数；用户发起的操作被它截断时可以提示失败。
 - **页面级的状态跟随当前的会话**：界面语言由 `StoreWrapper`（`core/layouts/wrappers/store-wrapper.tsx`）按当前一代的资料设置，store 不设。主题同样由 `StoreWrapper` 按会话设置，别处不设：没有会话时（本标签页或别的标签页退出、账户停用、续期被拒）是默认的"跟随系统"，每个会话第一次取到资料时按资料设置一次；之后由改它的组件在 nerve 应答成功之后设置，设置之前先核对标签页仍在发出修改时的会话（`core/lib/in-session.ts` 的 `sessionGuard()`：发出修改时取得核对，应答之后调用；M2/P5 spec 2.7 中 `theme-switcher.tsx` 自己的 `inSession()` 在 M3/P8a 移到这里）。store 不直接改全局状态；组件在一个 `await` 之后改页面级的状态时，都先核对会话没变：M3/P9 起经 `core/lib/in-session.ts` 的 `followInSession(change, { done?, failed })`，它在发出修改时取会话，修改兑现之后只在标签页仍在那个会话里时跟进，组件只给出跟进什么。这样旧一代迟到的应答就改不到新会话的页面（M2/P5 spec 第 3 节第 16 条）。
 - **一个 store 的修改一个接一个发出**：前一个修改有了应答或失败之后才发出下一个（`core/lib/one-at-a-time.ts`），nerve 按做出的顺序应用有了应答的修改，最后的应答就是 nerve 保存的值；没有应答的失败（连接在请求到达之后断了）不在此列。只排队修改；取数不排队。每个 store 都照做，没有例外：M3/P8a 起 `ApiTokenStore` 的创建、撤销也经它的 `oneAtATime()`。不要用"丢弃较旧的应答"代替它：丢掉的只是应答，nerve 仍可能按另一种顺序写入（M2 设计 7.7，Codex 对 M2 的评审第 6 节）。这只在一个标签页之内成立。
@@ -677,7 +696,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **`@nerve/ui` 不依赖 `@nerve/i18n`**：组件的文字由调用方经 `t()` 以 props 传入。`@nerve/ui` 的 `package.json` 不声明 `@nerve/i18n`，pnpm 不把没有声明的包放进它的 `node_modules`，从 `@nerve/i18n` 导入的名字过不了 `@nerve/ui` 的类型检查。
 - **nerve 的 problem 码的文案只有一张表**：`PROBLEM_MESSAGES`（`core/lib/error-messages.ts`，M3/P8a 起）把每个码对到 `errors` 命名空间的文案键，`en`、`zh-CN` 两份 `errors.json` 各有这条文案。接口新声明一个码（3.5 的 `x-problem-codes`）时，同一个提交把它加进这三处：`error-messages.test.ts` 对照 `api/dist/openapi.yaml` 核对表中的码不缺不多、每个文案键在 `en` 中都有，i18n 的 `check:sync` 核对两种语言的键相同（M3 设计第 12 节约束 4）。
 - **属于一个工作区或项目的界面状态在以它的 id 为 key 的布局之下**（负责人 2026-10-13 选 B："B 在根上一次修"；M3 收尾 spec 2.7、3.2 第 4 条）：浏览器的后退、前进不受弹窗的约束，布局不以工作区、项目为 key 时，开着的确认框会留着、作用于路由新指向的那一个。所以 `web/apps/web/app/(all)/[workspaceSlug]/layout.tsx` 的 `WorkspaceContentWrapper` 以路由的 `workspaceSlug` 为 key，项目的两个布局 `app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/layout.tsx`、`app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/layout.tsx` 返回的内容以路由的 `projectId` 为 key。换到别的工作区或项目时（后退、前进也是），其下的子树重新挂载，开着的弹窗和组件的状态随之结束。store 持有的弹窗开关不随 key 结束，由渲染它的宿主在卸载时关上（`useLayoutEffect` 的清理）：`core/components/modals/workspace-level.tsx` 的 `WorkspaceLevelModals`（创建项目）、`core/components/power-k/projects-app-provider.tsx` 的 `ProjectsAppPowerKProvider`（命令面板和它的页）、`core/components/power-k/global-shortcuts.tsx` 的 `GlobalShortcutsProvider`（快捷键列表）。一个页面在更深一层的 id 之下（工作项、迭代、模块、视图等）时，以那个 id 给自己的子树 key。之后的 M 把属于工作区、项目的界面状态放在这些 key 之下，store 持有的开关照样由宿主关上。
-- 代码在 `web/apps/web/core/hooks/store/store-context.tsx`、`core/store/root.store.ts`、`core/lib/session-key.ts`、`core/lib/use-session-swr.ts`、`core/lib/in-session.ts`（`sessionGuard`、`followInSession`）、`core/lib/auth/api-client.ts`、`core/lib/auth/auth-middleware.ts`（`SessionChangedError`）和 `core/layouts/wrappers/store-wrapper.tsx`；照这些规则写的 store 可以看 `core/lib/reconciled.ts` 和用它的 `core/store/user/api-token.store.ts`、`core/store/workspace/index.ts`；测试和变异见 M2/P4 spec 2.8、M2/P5 spec 2.4、M3/P8a spec 2.4。
+- 代码在 `web/apps/web/core/hooks/store/store-context.ts`、`store-provider.tsx`、`core/store/root.store.ts`、`core/lib/session-key.ts`、`core/lib/use-session-swr.ts`、`core/lib/in-session.ts`（`sessionGuard`、`followInSession`）、`core/lib/auth/api-client.ts`、`core/lib/auth/auth-middleware.ts`（`SessionChangedError`）和 `core/layouts/wrappers/store-wrapper.tsx`；照这些规则写的 store 可以看 `core/lib/reconciled.ts` 和用它的 `core/store/user/api-token.store.ts`、`core/store/workspace/index.ts`；测试和变异见 M2/P4 spec 2.8、M2/P5 spec 2.4、M3/P8a spec 2.4。
 
 ### 7.8 web 应用的分层（长期有效）
 `web/apps/web` 的代码分七层，一个文件只从自己这一层和下面的层导入，只导入类型也算：
@@ -707,7 +726,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
-- **一样东西的命令菜单**（行或卡片上的按钮，连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
+- **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
@@ -731,7 +750,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
 - **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；几组的页可以同时在路上，回来的先后不等于 nerve 数的先后：一页在路上时另一页到了，两边的数又不同，也整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
 - **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
-- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着有没有重复的 `id`，只看故事自带的那个上下文里的页面：另开的浏览器（第二个人的页面、重新登录、局域网的那一页）与拨住时钟的故事不看，在那里加的页面要自己核。
+- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着有没有重复的 `id`：故事自带的上下文与另开的浏览器（第二个人的页面、重新登录、局域网的那一页，都经 `e2e/fixtures/people.ts` 的 `newBrowser`）里每个页面开着时一直看，关掉之前再看一眼；拨住时钟的页面只有最后那一眼，中途画了又收起的要自己核。自己 `browser.newContext` 的不看。
 - **工作项弹窗的用法**各有名字，写在 `issue-modal/mode.ts` 的 `IssueModalMode`：新建、编辑、收集箱转正、复制，草稿的新建、编辑（可以带发布）、复制。每种只收它用得到的，凑不出不合法的组合。弹窗按用法做什么（改手上的还是新建一个、描述读不读、项目能不能改、标题与按钮）只由同一文件的 `issueModalUse` 说，弹窗与表单里不从“有没有 id”之类再推一遍。加一种，先写进类型，`issueModalUse` 没有说全就编译不过。
 - **迭代页与模块页**的页头、框架与正文各一份（`issue-layouts/planning-page-{header,frame,body}.tsx`），两边不同的写在各自路由的 `chrome.tsx`，不合成一张表：合了，一边的页面就带上另一边的弹窗与代码。
 
@@ -749,9 +768,87 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 后端集成测试 | 用例和 SQL，**连接真实的 Postgres** | testcontainers；每个测试从模板库复制一个独立的数据库 |
 | 接口契约测试 | 请求和响应是否与 `api/dist/openapi.yaml` 一致 | `platform/httpserver/apitest`（只被测试导入）用 kin-openapi 校验；每个测试对自己的响应调用 `CheckResponse`（M0/P3） |
 | 架构测试 | 依赖方向、模块边界 | 仓库内的架构测试（随 `go test` 运行）；depguard 检查禁用的库 |
-| 前端单元测试 | store 的状态逻辑、令牌管理器、工具函数 | vitest |
+| 前端单元测试 | 工具函数、store 的对账与次序、令牌管理器；组件与页面在每一种应答之下的样子 | vitest；组件挂在 jsdom 里，接真的 store，只替边界，见下面“前端的单元测试” |
 | 前端静态检查 | 类型错误、lint 警告、未使用的代码 | TypeScript 类型检查和 knip 必须为零；oxlint 警告不得超过基线（只降不升） |
 | **端到端测试** | 每个领域的主线用户故事 | 见 8.2 |
+
+**后端各层看什么**（长期有效）。一条规则只在一层穷举；别的层只证明自己那一层加上去的东西，规则改了，只有穷举它的那一层和走主路径的用例跟着改。
+
+| 层 | 看什么 | 不看什么 |
+|---|---|---|
+| 模块的 `domain`、`app`（端口用替身） | 规则的穷举：每一种拒绝与它们的先后、写什么、发什么事件、每个端口失败时停在哪一步 | SQL、HTTP 的格式 |
+| 仓储（`adapter/postgres`，真实的 Postgres） | 语句本身：哪些行、哪些列、排序、约束怎么变成领域的错误、锁哪一行、查询计划 | 谁能做：给什么写什么 |
+| 模块的 `adapter/http`（用例用替身） | 请求怎么解码、交给用例什么、错误与结果怎么编码、和契约一致 | 规则的内容 |
+| 整程序（`internal/bootstrap`，全部接好线，真实的 Postgres） | 接好线之后才成立的：装配、事务边界、跨模块的锁与交错、级联、事件到订阅者到后台任务、几份目录与实现对得上、权限矩阵 | 每个操作留一条主路径和一条拒绝，不再逐条重走 `app` 已经穷举的规则 |
+| 端到端（8.2） | 每个故事的主路径，与故事清单里写明的拒绝 | 同上 |
+
+**断言调用次序**。次序是规格的一部分时才断言，用 `internal/shared/sharedtest` 按名字写，期望里不写“第几个调用”。
+
+- **整条日志逐字比**，只在加锁路径自己的测试里（各模块 `app` 的 `lock*_test.go`、`*locks_test.go`，和自己取锁、不走共用路径的用例）：两把锁之间、最后一把锁之后没有别的调用，只有整条比才说得出来。一条共用的加锁路径必须先有这样一份，走它的用例才能只断言自己的步骤。
+- **写的用例只断言自己的步骤的先后**（`WantWrites`）：事务之外先判定，锁下再判定一次并点名是哪个动作，时钟在最后一把锁和判定之后读，写在时钟之后，事件在写之后、同一个事务里；写与读时钟必须一个不多一个不少，别的读不管：用例自己多读一次、多锁一次，模块的测试看不出来，锁的形状由整程序的测试按请求真正等在哪把锁后面看。认不出是读还是写的调用算写；端口多一个方法，要先在 `sharedtest` 里归到读或写。必须在锁下读的，逐个点名写在锁的后面。
+- **拒绝与失败**写停在哪一步的名字（`WantGotTo`）：那一步之后什么都没有发生。加锁路径自己的拒绝写 `UnderTheLock`，走到哪一把锁由它自己的测试看。
+- **读的用例**断言读的先后（`WantOrder`），多读一次不红。一页读几次不能随行数涨的，把判定之后自己的那一段整条比（`After`）：导航与规划的读是这样。
+- **没有发生**（`WantNone`）的名字必须是被测的代码真的在调、替身也用它记日志的方法，写错或改了名会红。
+- 互不相干的读彼此的先后、互不相干的写彼此的先后，不是规格，没有必要专门断言。
+- 事务、时钟、授权的替身用 `sharedtest` 的 `Tx`、`Clock`、`Authorizer`，与模块自己的替身记进同一份日志；模块的替身用 `Note` 记，每一行以端口的方法名开头，在不在事务里由它按收到的 ctx 标：不另记开关，不把 ctx 丢掉，否则事务的闭包里误用了请求的 ctx，测试看不出来。一个用例开几次事务、或既有读的又有写的，给 `Tx` 起名，提交还是回滚也就记了下来。只有要多做一件事的（回滚写过的行、每读一次走一秒、按次序答不同的授权）才自己写；替身自己回滚的，被拒的用例比调用，不比回滚之后的行，那样分不出先写后拒。
+
+**整程序测试的夹具**放在按职责命名的 `internal/bootstrap/*_fixture_test.go` 里；好几个文件要用的帮手不留在某条测试的文件里。通用的有 `app`（配置、起应用）、`http`、`db`、`locks`（持住行与表）、`jobs`、`interleaving`（两个写的交错）、`catalog`（从数据库的目录读表与外键）、`rows`（没有应用、或没有请求写得出那种行时直接写表，一张表一个函数）；各领域的有 `issue`、`collaboration`（评论、反应、关系、链接、描述）、`draft`、`intake`、`planning`、`notification`、`navigation`、`webhook`、`asset`、`project`，`issueWorld` 的方法跟着它的领域。只起一个模块的测试从 `composedOn` 取生产装配好的依赖，只换掉它要替换或要观察的端口，不另抄一份接线。
+
+**前端的单元测试**（长期有效）。
+
+单元测试与浏览器故事的分工。一条规则只在一层穷举，另一层至多留一条代表，证明接上了线：
+
+| 放哪一层 | 看什么 |
+|---|---|
+| 不渲染的单测（`*.test.ts`，node） | 纯函数；store 的对账：先发后答、后发先答、被拒之后还原、换了会话之后不写；令牌管理器 |
+| 组件的单测（`*.test.tsx`，jsdom） | 一个部件或一页，在应答丢了、被拒、晚到、中途换了账户时各是什么样；弹窗开着还是关了、手上的输入还在不在；字段的规则、按钮何时可按；谁看得到哪些命令；焦点去了哪；手机的分支（`usePlatformOS`） |
+| 浏览器故事（8.2） | 每个故事接好线的主路径与数据库；只有真浏览器说得清的：布局、窄屏、滚动、层叠、谁盖住谁，拖放的手势，输入法，图片与文件 |
+
+- **应答的丢失、被拒、晚到、换账户归单测**：`FakeNerve` 让每个请求停住，次序由测试定，故事里伪造应答又慢又只碰得到一种次序。故事里至多留一条代表。
+- **jsdom 没有布局**。真的画出来谁盖住谁、放不放得下，写进故事。单测要问一样东西此时看不看得见、接不接指针、比另一样高还是低，用 `core/lib/fake-look.ts`：它拿应用自己的样式表，按窗口的宽窄、指针与焦点在哪算出来；一条规则的条件它判断不了（`prefers-reduced-motion` 之类）就报错，不当它不成立。看得见与收得到指针是两件事，分开断言。新的单测不拿样式的类名当证据，也不拿它找元素：改个层次值就红，层叠真错了反而不红。
+- 两层都以为对方管着的，最后没有人管。真实的第三方控件乘以边角（空范围上选第一天、同一页第二次打开编辑器）写成挂真实件的单测。
+
+什么用真的，什么用替身：
+
+- **用真的**：`RootStore` 与它的 store，经 `StoreContext` 的 Provider 给下去（`draw(<Page />, tab.app)`），不逐个替 `core/hooks/store` 的 hook；路由（`MemoryRouter`；有离开守卫的用数据路由）；SWR；表单库；弹窗、菜单、选择框、日历；拖放库；纯函数，日期的写法也算，时区由测试钉住（`vi.stubEnv("TZ", …)`）。
+- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；测试自己放的时钟、监视、全局变量，每条走的时候一并收回（环境变量 `vi.stubEnv` 不在内，自己收）。这些测试里不再写。所以监视与全局变量的替身放进 `beforeEach`：放在文件顶层或 `beforeAll` 里的只活到第一条用例，后面的“没有调用过”恒真。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
+- **替身只用在边界上**，一个边界只有一份，叫 `fake-*`，放在它替的东西旁边：
+
+| 边界 | 替身 | 说明 |
+|---|---|---|
+| nerve 的接口 | `core/lib/auth/fake-nerve.ts` 的 `FakeNerve` | 请求停住，由测试回答。会被服务端改写的字段，至少有一条用例的回答与请求不同 |
+| 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段；带着 store 的标签页另放（`fake-issue-tab.ts`），只看纯函数的不为它装一遍 store |
+| 标签页的会话 | `core/lib/auth/fake-tab.ts` | 每个测试开始时已登录；`sessionIs`、`signedIn`、`switchAccount` 换一个会话，`tabWith` 给出退出这样的操作 |
+| 时间 | vitest 的假时钟，`core/lib/auth/fake-time.ts` 的 `until` | 没写 `now` 就从 `vitest.config.ts` 定的时刻开始，不读机器的日期。`until` 先走 20 秒假时间，再按真实时钟等至多两秒（装模块、解码这样的事不归假时钟管），还不成才失败，说出等的是什么 |
+| 文案 | `core/lib/fake-i18n.ts`；要看代进去的值，用 `fake-i18n-values.ts` | 一句话就是它的键 |
+| 消息 | `core/lib/fake-toast.ts` | 用例读 `toasts` |
+| 编辑器 | `core/components/editor/fake-editor.tsx` | 用例不看文档内容时才替；看的，挂真编辑器（`fake-editor-dom.ts`） |
+| 人的手 | `core/lib/fake-dom.tsx`；拖动用 `core/lib/fake-drag.ts`，工作项的用 `fake-issue-drag.ts` | 前者是全部测试的一套词汇，见“怎么写”；后两者只给浏览器的事件，能不能拖、放不放得下由真的拖放库与页面说 |
+
+- **有行为的替身要与真实件对照**：同一张小表对两边各跑一遍（编辑器的 `fake-editor.test.tsx` 是样子，提示、会话、进入视野才画的那层也各有一份）。真实件变了，表先红，再改替身。没有对照的替身只许记下交给它的东西，不许自己有行为；真实件在 jsdom 里挂得起来的，直接用真的（日历就是）。
+- **替身的形状由类型核**：让工厂直接 `import("…/fake-…")`，那份 `fake-*` 用真模块的类型写。手写字段的工厂在接口改名之后照样是绿的；非手写不可时写 `vi.mock(import("…"), 工厂)`，类型就管得到（现有的手写工厂还没有这样写的，动到哪个改哪个）。
+- 兄弟组件与这条用例无关、又要拖进一大片别的东西时，可以替成空的；替它是为了量它收到什么 props，就换成看页面上的结果。
+
+怎么写：
+
+- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
+- 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器。
+- **词汇只有 `fake-dom.tsx` 一套**，每个测试里意思都一样，各文件自己的帮手不用这些名字：
+
+  | 词 | 意思 |
+  |---|---|
+  | `find(角色, 名字, 范围?)`、`get`、`button(名字, 范围?)`、`allNamed` | 没有时 `find` 给 `undefined`，`get` 与 `button` 报错并列出页上有的；同名的有几个时三者都报错，给出范围，或用 `allNamed` 取全部再说是第几个。对读屏隐藏的（`inert`、`aria-hidden`）不算在内 |
+  | `press(名字或元素, 范围?)` | 人按下它：焦点过去，点下，再等页面静下来 |
+  | `click` | 只有点这一下：不动焦点，不走时间。看的就是点下之后那一刻，或者焦点本身时用 |
+  | `pick` | 在列表里选一项（`mousedown`、`mouseup`、点下） |
+  | `type(栏, 文字)`、`key(键, 修饰?, 在哪?)`、`strike(控件, 键)`、`escape()` | 输入；按一个键；在控件上按键，回车与空格照浏览器的样子把它点下；按 Escape 再静下来 |
+  | `settle(毫秒?)` | 走假时间，缺省 100 毫秒：过渡、菜单打开、应答的效果都落定 |
+
+  各文件自己的帮手说的是它那一页有什么（`nameField()`、`menuButton()`），用这些词写成。**不并进来的有这几种**：等的是产品定的一段时间，用它的名字（`midnight`、`debounce`、`quiet`）；弹窗在真实时钟上跑的（`issue-modal/close-policy.test.tsx`），`press` 与 `settle` 走不动它；指针在别处按下（`pointAt`），没有点击；往富文本编辑器里写（`write`），走的是编辑器的命令；快捷键发给整个文档，不发给焦点；工作项选择框按选择器找（`clickSelection`）；`fake-time.ts` 的 `settle(承诺, 说明)` 等一个承诺有结果，用在不画页面的测试里。
+- 用例的名字是一句话，说规则是什么，不是函数名。
+- 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
+- 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
+- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 

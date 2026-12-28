@@ -41,8 +41,8 @@ func TestChangePassword(t *testing.T) {
 		"password " + userID.String() + " hashed:N3w-Passw0rd!",
 		"revoke password_changed sessions of " + userID.String() + " but " + sessionID.String(),
 	}
-	if err != nil || !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-		t.Errorf("Execute() = %v, calls %q in %d transactions; want %q in one", err, f.log.calls, f.tx.calls, want)
+	if err != nil || !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 {
+		t.Errorf("Execute() = %v, calls %q in %d transactions; want %q in one", err, f.log.calls, f.tx.Calls, want)
 	}
 	if !slices.Equal(h.verified, []string{"hashed:Tr0ub4dor&3"}) || h.calls != 1 || !slices.Equal(f.creds.writtenAt, []time.Time{now, now}) {
 		t.Errorf("verified %q, %d hashes, writes at %v; want the snapshot verified, one hash, both writes at %v", h.verified, h.calls, f.creds.writtenAt, now)
@@ -104,8 +104,8 @@ func TestChangePasswordWithAWrongCurrentPassword(t *testing.T) {
 
 	err := uc.Execute(shared.WithActor(context.Background(), sessionActor), app.ChangePasswordInput{Current: "Tr0ub4dor&4", New: change.New})
 
-	if !errors.Is(err, domain.ErrCurrentPasswordIncorrect) || h.calls != 0 || f.tx.calls != 0 {
-		t.Errorf("Execute() = %v after %d hashes and %d transactions, want identity.current_password_incorrect before either", err, h.calls, f.tx.calls)
+	if !errors.Is(err, domain.ErrCurrentPasswordIncorrect) || h.calls != 0 || f.tx.Calls != 0 {
+		t.Errorf("Execute() = %v after %d hashes and %d transactions, want identity.current_password_incorrect before either", err, h.calls, f.tx.Calls)
 	}
 }
 

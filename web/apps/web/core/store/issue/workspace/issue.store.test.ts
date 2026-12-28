@@ -9,13 +9,12 @@ import { EIssueFilterType } from "@nerve/constants";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { workspaceViewOf } from "@/store/views/fake-views";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { workspacePageId, workspacePageWords } from "@/lib/views/page-id";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
@@ -26,8 +25,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const A = "019a0000-0000-7000-8000-000000000001";

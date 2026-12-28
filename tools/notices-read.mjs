@@ -1,9 +1,9 @@
 // The third-party notices' reading (M8 P7a spec §2.6; the names and expressions are tools/notices-spdx.mjs, the
-// judging tools/notices-judge.mjs, M8 P7c spec §2.3; tools/notices.mjs runs the commands, writes the files and checks
-// these functions against tools/notices-samples.mjs first). Pure functions over the commands' output — go version -m,
-// go list -deps, pnpm licenses list — and a file system port fsys ({ entries(dir), read(file), real(link) }), so the
-// samples run them on a small world in memory. Nothing read keeps an absolute path: a module's license files are
-// named relative to its root, a package's relative to its directory (spec §2.6 item 6).
+// judging tools/notices-judge.mjs, M8 P7c spec §2.3; tools/notices.mjs runs the commands and writes the files). Pure
+// functions over the commands' output — go version -m, go list -deps, pnpm licenses list — and a file system port fsys
+// ({ entries(dir), read(file), real(link) }), so the tests run them on a small world in memory. Nothing read keeps an
+// absolute path: a module's license files are named relative to its root, a package's relative to its directory (spec
+// §2.6 item 6).
 import crypto from "node:crypto";
 import { escapeModulePath, isLicenseName } from "./notices-spdx.mjs";
 

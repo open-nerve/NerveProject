@@ -1,3 +1,5 @@
+//go:build scale
+
 package postgresadapter_test
 
 import (
@@ -236,7 +238,7 @@ func searchPerfMetadata(t *testing.T, owner, pool *pgxpool.Pool) map[string]any 
 		values[strings.Join(args, " ")] = strings.TrimSpace(string(out))
 	}
 	hashes := map[string]string{}
-	for _, path := range []string{"search_performance_test.go", "search_performance_fixture_test.go", "search_performance_evidence_test.go", "search_issues.go", "store.go", "store_test.go", "queries/search_issues.sql", "gen/search_issues.sql.go", "../../../../platform/postgres/pool.go", "../../../../platform/postgres/tx.go"} {
+	for _, path := range []string{"search_performance_test.go", "search_performance_fixture_test.go", "search_performance_evidence_test.go", "search_issues.go", "store.go", "fixture_test.go", "queries/search_issues.sql", "gen/search_issues.sql.go", "../../../../platform/postgres/pool.go", "../../../../platform/postgres/tx.go"} {
 		path = filepath.Clean(filepath.Join(filepath.Dir(file), path))
 		data, err := os.ReadFile(path)
 		if err != nil {

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,8 +6,10 @@ import { test as base, type TestInfo } from "@playwright/test";
 
 import { createApi, type Api } from "./api";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
+import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { startNerve, type Nerve } from "./server";
 import { sharedS3, type S3Bucket, type S3Storage } from "./s3";
+import { storyContext } from "./story-context";
 
 export interface S3World {
   readonly api: Api;
@@ -25,10 +26,6 @@ export interface S3World {
  * (global-setup.ts): closing the world removes its buckets, never the service.
  */
 export async function createS3World(info: TestInfo, env: Record<string, string> = {}): Promise<S3World> {
-  const hash = createHash("sha256")
-    .update(`${info.testId}:${info.workerIndex}:${info.repeatEachIndex}:${info.retry}`)
-    .digest("hex")
-    .slice(0, 16);
   let storage: S3Storage | undefined;
   let db: Database | undefined;
   let nerve: Nerve | undefined;
@@ -45,7 +42,6 @@ export async function createS3World(info: TestInfo, env: Record<string, string> 
         () => directory && rm(directory, { recursive: true, force: true }),
       ]) {
         try {
-          // eslint-disable-next-line no-await-in-loop -- Close in HTTP, storage, pool, secret ownership order.
           await release();
         } catch (error) {
           errors.push(error);
@@ -56,7 +52,7 @@ export async function createS3World(info: TestInfo, env: Record<string, string> 
   try {
     storage = sharedS3();
     const bucket = await storage.createBucket();
-    const name = `e2e_s3_${hash}`;
+    const name = ownDatabaseName(info, "s3");
     await createDatabase(name, templateDatabase);
     db = openDatabase(name);
     directory = await mkdtemp(path.join(tmpdir(), "nerve-s3-e2e-"));
@@ -100,25 +96,17 @@ export async function createS3World(info: TestInfo, env: Record<string, string> 
 }
 
 export const s3Test = base.extend<{ s3World: S3World }>({
+  context: storyContext,
   s3World: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads fixture dependencies from the pattern
-    async ({}, use, info) => {
-      const world = await createS3World(info);
-      try {
+    ({}, use, info) =>
+      inOwnWorld(info, async (own) => {
+        own.database(ownDatabaseName(info, "s3"));
+        own.log(info.outputPath("s3-nerve.log"));
+        const world = await createS3World(info);
+        own.closes(world.close);
         await use(world);
-      } finally {
-        try {
-          if (info.status !== info.expectedStatus) {
-            const dump = info.outputPath("s3-database.sql");
-            await world.db.dump(dump);
-            await info.attach("s3-database", { path: dump, contentType: "application/sql" });
-            await info.attach("s3-nerve", { path: info.outputPath("s3-nerve.log"), contentType: "text/plain" });
-          }
-        } finally {
-          await world.close();
-        }
-      }
-    },
+      }),
     { timeout: 200_000 },
   ],
 });

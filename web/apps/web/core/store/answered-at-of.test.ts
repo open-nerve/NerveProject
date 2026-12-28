@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { acme, beta, lab, listTab, ops, web } from "@/store/fake-project-lists";
 import { loadFavorites } from "@/store/favorites/fake-favorites";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
@@ -18,9 +18,6 @@ import { ME, loadViews, viewOf, viewsTab } from "@/store/views/fake-views";
 
 beforeEach(() => {
   vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A project of acme's the project store holds in no list. */

@@ -8,8 +8,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import type { AddProjectMembersRequest, ProjectMember } from "@nerve/api-client";
+import { heldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown, submitModalForm } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -48,9 +48,6 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Renders the modal and gives its member select. */
 function render() {
@@ -70,18 +67,15 @@ function addAnn() {
 }
 
 beforeEach(() => {
-  signedIn();
   page.bulkAddMembersToProject.mockReset();
-  page.bulkAddMembersToProject.mockImplementation((_projectId: string, _data: ProjectMembersAdd) =>
+  page.bulkAddMembersToProject.mockImplementation((_projectId: string, _data: AddProjectMembersRequest) =>
     Promise.resolve([])
   );
   page.onClose.mockReset();
-  toasts.length = 0;
 });
 
 describe("AddProjectMembersModal", () => {
   it("empties once it has gone, and never what is chosen in it once it is open again", async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
     const root = createRoot(document.createElement("div"));
     const show = (isOpen: boolean) =>

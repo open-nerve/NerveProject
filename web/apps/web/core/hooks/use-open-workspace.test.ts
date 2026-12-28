@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { useOpenWorkspace } from "./use-open-workspace";
 
@@ -15,12 +15,10 @@ import { useOpenWorkspace } from "./use-open-workspace";
 const page = vi.hoisted(() => ({ updateUserProfile: vi.fn(), navigate: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => page.navigate }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ updateUserProfile: page.updateUserProfile }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 const acme = { id: "id-acme", slug: "acme" };
 
 beforeEach(() => {
-  signedIn();
   page.updateUserProfile.mockReset();
   page.updateUserProfile.mockResolvedValue({});
   page.navigate.mockClear();

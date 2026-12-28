@@ -217,8 +217,7 @@ export async function focusOutline(control: Locator): Promise<FocusOutline> {
  * overflows it cuts it (focusOutline; M3 handoff 3, the shared controls on the cycle and module pages).
  */
 export async function expectOutlinesWhole(page: Page, key: string, ...controls: Locator[]): Promise<void> {
-  await controls.reduce(async (previous, control) => {
-    await previous;
+  for (const control of controls) {
     await control.focus();
     await page.keyboard.press(`Shift+${key}`);
     await page.keyboard.press(key);
@@ -227,7 +226,7 @@ export async function expectOutlinesWhole(page: Page, key: string, ...controls: 
     expect(outline.style, `the focus outline of ${control}`).not.toBe("none");
     expect(outline.width, `the width of the focus outline of ${control}`).toBeGreaterThanOrEqual(1);
     expect(outline.clippedBy, `what cuts the focus outline of ${control}`).toEqual([]);
-  }, Promise.resolve());
+  }
 }
 
 /** Run in a page: its navigator.clipboard.writeText rejects with a NotAllowedError, as a browser's refusal does. */
@@ -280,4 +279,62 @@ export async function expectNoAddress(page: Page, emails: readonly string[], whe
     emails.filter((email) => html.includes(email)),
     `the addresses on ${where}`
   ).toEqual([]);
+}
+
+/** What each status of an answer is called in the console's report of it. */
+const STATUS_TEXTS: Record<number, string> = {
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  409: "Conflict",
+  422: "Unprocessable Entity",
+  500: "Internal Server Error",
+};
+
+/**
+ * What browserName logs of answers of statuses, in order: Chromium and WebKit report each answer of 400 or more,
+ * Firefox none.
+ */
+export function failedLoads(browserName: string, ...statuses: number[]): string[] {
+  return browserName === "firefox"
+    ? []
+    : statuses.map(
+        (status) => `Failed to load resource: the server responded with a status of ${status} (${STATUS_TEXTS[status]})`
+      );
+}
+
+/**
+ * What an element that a library brings in or takes away has on it meanwhile, from the moment it is in the page: Headless
+ * UI's until its own transitions have ended, Base UI's until they start.
+ */
+const comingOrGoing = "[data-transition], [data-starting-style], [data-ending-style]";
+
+/**
+ * Waits for the transitions of what locator finds, and of what it holds, to end (a modal's enter transition). One that
+ * is about to start counts too: a dialog is in the page some frames before it moves, its marks (comingOrGoing) from the
+ * first. Only those that end do, not an endless animation (a spinner's), which would never; without any, it waits for
+ * nothing.
+ */
+export async function transitionsEnded(locator: Locator): Promise<void> {
+  await expect(locator).toBeAttached();
+  const marked = locator.and(locator.page().locator(comingOrGoing)).or(locator.locator(comingOrGoing));
+  await expect.poll(() => marked.count(), { message: "what still comes in or goes", intervals: [50] }).toBe(0);
+  await locator.evaluate(async (element) => {
+    const moving = () =>
+      element
+        .getAnimations({ subtree: true })
+        .filter(
+          ({ effect, playState }) => playState !== "finished" && effect?.getComputedTiming().endTime !== Infinity
+        );
+    // another may start as one ends
+    for (let all = moving(); all.length > 0; all = moving())
+      await Promise.all(
+        all.map((animation) =>
+          animation.finished.catch((error: unknown) => {
+            // A replaced or removed transition has also ended; retain real evaluation failures.
+            if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+          })
+        )
+      );
+  });
 }

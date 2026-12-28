@@ -57,10 +57,12 @@ func TestCheckPreferencesPatch(t *testing.T) {
 		{"both", PreferencesPatch{NavigationControl: ptr("TABS"), NavigationProjectLimit: ptr(-5)}, []shared.FieldError{mode, limit}},
 	}
 	for _, tt := range tests {
-		err := CheckPreferencesPatch(tt.p)
-		var se *shared.Error
-		if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || !slices.Equal(se.Fields, tt.want) {
-			t.Errorf("%s: CheckPreferencesPatch(%+v) = %#v, want validation_failed with %v", tt.name, tt.p, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckPreferencesPatch(tt.p)
+			var se *shared.Error
+			if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || !slices.Equal(se.Fields, tt.want) {
+				t.Errorf("CheckPreferencesPatch(%+v) = %#v, want validation_failed with %v", tt.p, err, tt.want)
+			}
+		})
 	}
 }

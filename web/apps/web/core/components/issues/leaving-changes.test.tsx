@@ -6,12 +6,12 @@
 // their menu are real (fake-leaving.tsx); which changes count: ../../store/issue/unanswered-changes.test.ts.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { labelOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   ACCOUNT,
   asked,
@@ -25,18 +25,13 @@ import {
   NEXT,
   open,
   reloadAsks,
-  settled,
   stay,
   type LeavingTab,
 } from "./fake-leaving";
-const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
+vi.mock("@/lib/auth/api-client", async () =>
+  (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
+);
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -48,28 +43,21 @@ vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   session.signOut.mockReset().mockResolvedValue(undefined);
-  toasts.length = 0;
   tab = await leavingTab();
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const NAMES = ["Bug", "UI", "Docs"];
 const outs = () => session.signOut.mock.calls.length;
-const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 /** The user takes the three labels of the work item off in a row: one is on its way, and two wait for their turn. */
 async function takeOff(kind: "detail" | "peek" = "detail") {
   const labels = NAMES.map((name, index) => labelOf(tab.project, name, index + 1));
@@ -81,17 +69,17 @@ async function takeOff(kind: "detail" | "peek" = "detail") {
   tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids: ids }));
   await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
   await open(kind);
-  await settled();
+  await settle(400);
   const { held, answer } = heldTexts();
   for (const name of NAMES) {
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as the user presses them
     await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
   }
   await waitForPickerDOM(() => held.length === 1, "the first change");
-  await settled();
+  await settle(400);
   const done = new Set<Call>();
   /** nerve settles those that are left, or so many of them, each in its turn. */
-  const settle = async (by: (call: Call) => Promise<void>, count = Infinity) => {
+  const found = async (by: (call: Call) => Promise<void>, count = Infinity) => {
     const from = held.findIndex((call) => !done.has(call));
     for (const index of [...NAMES.keys()].slice(from, from + count)) {
       // oxlint-disable-next-line no-await-in-loop -- each is sent once the one before is answered
@@ -100,11 +88,11 @@ async function takeOff(kind: "detail" | "peek" = "detail") {
       // oxlint-disable-next-line no-await-in-loop
       await by(held[index]!);
     }
-    await settled();
+    await settle(400);
   };
   return {
-    made: (count?: number) => settle(answer, count),
-    refused: () => settle((call) => act(async () => call.answer(problem(503, "server_busy")))),
+    made: (count?: number) => found(answer, count),
+    refused: () => found((call) => act(async () => call.answer(problem(503, "server_busy")))),
     sent: () => held.map(({ body }) => body),
     bodies: ids.map((id) => ({ remove_label_ids: [id] })),
   };
@@ -119,7 +107,7 @@ async function signOut() {
   if (menu) await act(async () => menu.click());
   await waitForPickerDOM(() => !!entry(), "the sign-out");
   await act(async () => entry()!.click());
-  await settled();
+  await settle(400);
 }
 
 describe("labels taken off in a row", () => {
@@ -147,7 +135,7 @@ describe("labels taken off in a row", () => {
   it("are waited for by a sign-out, which says so and asks nothing", async () => {
     const { made, sent, bodies } = await takeOff();
     await signOut();
-    await pass(200);
+    await settle(200);
     expect([asked(), outs(), toasts]).toEqual([false, 0, [{ type: "loading", title: "auth.sign_out.toast.saving" }]]);
     await made();
     expect([asked(), outs(), toasts, sent()]).toEqual([false, 1, [], bodies]);
@@ -170,13 +158,13 @@ describe("labels taken off in a row", () => {
   it("are asked about once a sign-out has waited too long: they go on, or are let go", async () => {
     const { made, sent } = await takeOff();
     await signOut();
-    await pass(8_100);
+    await settle(8_100);
     expect([asked(), outs()]).toEqual([true, 0]);
     await stay();
     await made(1);
     expect([asked(), outs(), sent().length]).toEqual([false, 0, 2]);
     await signOut();
-    await pass(8_100);
+    await settle(8_100);
     await discard();
     expect([asked(), outs()]).toEqual([false, 1]);
   });

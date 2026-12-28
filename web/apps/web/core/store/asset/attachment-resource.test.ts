@@ -4,17 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { deletedIssue } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "./fake-assets";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   close.splice(0).forEach((done) => done());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function fixture(kind: "issue" | "comment" | "draft" = "draft") {
   const tab = await contentAssetTab();

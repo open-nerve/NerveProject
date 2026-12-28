@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 // hooks

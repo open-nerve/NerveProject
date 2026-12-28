@@ -5,7 +5,6 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
@@ -42,9 +41,6 @@ vi.mock("@nerve/propel/empty-state", () => ({
   },
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }), useNavigate: () => shown.navigate }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const member = projectOf("WEB", "w-acme");
 const seen = projectOf("WEB", "w-acme", { member_role: null });
@@ -61,12 +57,10 @@ function render(access: ProjectAccess): string {
 }
 
 beforeEach(() => {
-  signedIn();
   shown.unavailable.length = 0;
   shown.screens.length = 0;
   shown.joinProject.mockClear();
   shown.navigate.mockClear();
-  toasts.length = 0;
 });
 
 describe("ProjectAuthWrapper", () => {

@@ -1,26 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueLayoutTypes } from "@nerve/types";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
-import { issueStoreTab, issueDetailOf } from "@/store/issue/fake-issues";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { QuickAddIssueRoot } from "./root";
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -32,32 +21,21 @@ class NoResize {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 let away: HTMLButtonElement;
 let writes: Promise<unknown>[];
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("ResizeObserver", NoResize);
   tab = await issueStoreTab();
-  bound.app = tab.app;
-  toasts.length = 0;
   writes = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
   away = document.createElement("button");
   away.textContent = "Other control";
   document.body.append(away);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
   away.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCallback"]> = (project, body) => {
   const result = tab.app.issue.writes.createIssue(tab.app.issue.scope("ws", project!), body);
@@ -65,22 +43,13 @@ const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCall
   return result;
 };
 const mount = (props: Partial<ComponentProps<typeof QuickAddIssueRoot>> = {}) =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />,
+    tab.app
   );
 const input = () => host.querySelector("input")!;
 const submit = () =>
   host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-async function type(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 function described(control: HTMLInputElement) {
   return (control.getAttribute("aria-describedby")?.split(" ") ?? [])
     .map((id) => document.getElementById(id)?.textContent ?? "")
@@ -104,20 +73,20 @@ it.each(Object.values(EIssueLayoutTypes))(
   "%s blank name is described before focus and valid editing clears it",
   async (layout) => {
     await mount({ layout });
-    await type("   ");
+    await type(input(), "   ");
     const events = await focusEvents();
     await act(async () => submit());
     expect(tab.nerve.calls).toHaveLength(0);
     expect(events).toEqual([{ invalid: "true", description: "issue.title.required" }]);
     expect(document.activeElement).toBe(input());
-    await type("Real name");
+    await type(input(), "Real name");
     expect(input().getAttribute("aria-invalid")).not.toBe("true");
     expect(described(input())).toBe("");
   }
 );
 it("server field refusal is described before focus; success resets and focuses only after pending ends", async () => {
   await mount();
-  await type("Sent name");
+  await type(input(), "Sent name");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 1, "create");
   const events = await focusEvents();
@@ -128,7 +97,7 @@ it("server field refusal is described before focus; success resets and focuses o
   expect(input().value).toBe("Sent name");
   expect(input().matches(":disabled")).toBe(false);
   expect(toasts).toHaveLength(0);
-  await type("Short");
+  await type(input(), "Short");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 2, "retry");
   await act(async () => away.focus());
@@ -140,7 +109,7 @@ it("server field refusal is described before focus; success resets and focuses o
 });
 it("permission refusal uses the problem message without a false name error", async () => {
   await mount();
-  await type("Keep me");
+  await type(input(), "Keep me");
   await act(async () => submit());
   await until(() => tab.nerve.calls.length === 1, "create");
   await answer(problem(403, "forbidden"));
@@ -152,7 +121,7 @@ it.each([{ isComposing: true }, { isComposing: false, keyCode: 229 }])(
   "IME Enter stays in composition %s",
   async (event) => {
     await mount();
-    await type("输入中");
+    await type(input(), "输入中");
     const key = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...event });
     await act(async () => input().dispatchEvent(key));
     expect(key.defaultPrevented).toBe(true);
@@ -164,7 +133,7 @@ it.each(["close", "group", "same-prefill-group", "permission"] as const)(
   "%s change invalidates old submit followers, including permission ABA",
   async (change) => {
     await mount({ scopeKey: "labels:none", prePopulatedData: { state_id: "old" } });
-    await type("Old owner");
+    await type(input(), "Old owner");
     await act(async () => submit());
     await until(() => tab.nerve.calls.length === 1, "old create");
     if (change === "permission") {

@@ -3,7 +3,8 @@ import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { expect, vi, type Mock } from "vitest";
-import { Where, dialog, settle } from "@/components/common/fake-quick-actions";
+import { dialog, settle, type } from "@/lib/fake-dom";
+import { Where } from "@/components/common/fake-quick-actions";
 import type { ViewContent } from "@/lib/views/view-content";
 import { CreateUpdateViewModal } from "./modal";
 
@@ -48,9 +49,6 @@ export const opener = () =>
 /** The dialog's field of name (its name, its description). */
 export const field = (name: string) =>
   document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[role="dialog"] [name="${name}"]`)!;
-/** The dialog's button whose text is text. */
-export const button = (text: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === text)!;
 /** The dialog's name: its title's text (aria-labelledby). */
 export const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 
@@ -72,15 +70,8 @@ export async function open(root: Root, opened: Opened = {}) {
   expect(dialog()).not.toBeNull();
 }
 
-/** Types value into the dialog's field of name, as a person does. */
-export async function fill(name: string, value: string) {
-  await act(async () => {
-    const input = field(name);
-    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+/** Types value into the dialog's field of name. */
+export const fill = (name: string, value: string) => type(field(name), value);
 
 /** Submits the dialog's form, as its submit button or Enter does. */
 export async function submit() {
@@ -92,23 +83,13 @@ export async function submit() {
   await settle();
 }
 
-/** Presses Escape where the focus is; composing, as an input method's Escape that ends its composition. */
-export async function escape(composing = false) {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: composing })
-    )
-  );
-  await settle();
-}
-
 /** A click on the dialog's backdrop, outside its panel, as a pointer gives it (its press and its release). */
 export async function clickOutside() {
   const backdrop = document.querySelector<HTMLElement>('[class*="bg-backdrop"]');
   expect(backdrop).not.toBeNull();
   await act(async () => {
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
-      backdrop!.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    for (const named of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+      backdrop!.dispatchEvent(new MouseEvent(named, { bubbles: true, cancelable: true }));
     backdrop!.click();
   });
   await settle();

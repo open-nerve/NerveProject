@@ -25,11 +25,6 @@ func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
 		barriersOutlasted(cfg)
 		cfg.Database.MaxConns++
 	})
-	// A start-time run still pending would queue on a barrier and take it too
-	// (the asset cleanup locks each asset in turn, without a lock timeout):
-	// the requests would then wait for a connection until the held workers'
-	// lock timeout gave theirs back. The runs' next ones are hours away.
-	waitForStartupRuns(t, pool)
 	keys := keysTo(t, pool, "projects")
 	before := map[string]string{}
 	recorded := map[string][]uuid.UUID{}

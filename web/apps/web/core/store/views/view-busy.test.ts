@@ -4,7 +4,7 @@
  */
 
 import { reaction } from "mobx";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project, View } from "@nerve/api-client";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -38,9 +38,6 @@ const at = (view: View) => `/api/v0/views/${view.id}`;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A tab whose store holds web's views; each turn of Bugs being busy or not, as an observer sees it. */

@@ -59,7 +59,7 @@ export type LeaseDeps = {
 
 /**
  * A lease in localStorage, for a page without navigator.locks: plain HTTP on a LAN address. A tab takes
- * the lease when it is free, expired or its own, and holds it after reading it back LEASE_SETTLE_MS later;
+ * the lease when it is free, expired or its own, and holds it after reading it back, unexpired, LEASE_SETTLE_MS later;
  * the others wait for a storage event or poll. localStorage has no compare-and-set, so two tabs taking the
  * lease at the same moment is made unlikely, not impossible (M2 design 7.1, §16).
  */
@@ -100,13 +100,22 @@ async function acquire(deps: LeaseDeps): Promise<void> {
   return acquire(deps);
 }
 
-/** Writes this tab's lease unless another tab holds one, and tells whether it is still this tab's later. */
+/**
+ * Writes this tab's lease unless another tab holds one, and tells whether it is still this tab's later. A tab
+ * frozen in between (a laptop closed) reads its lease back expired: another tab may be taking it by now.
+ */
 async function take(deps: LeaseDeps): Promise<boolean> {
-  const lease = readLease(deps);
-  if (lease !== undefined && lease.expires > deps.now() && lease.owner !== deps.tabId) return false;
+  const holder = liveLease(deps)?.owner;
+  if (holder !== undefined && holder !== deps.tabId) return false;
   deps.storage.setItem(LEASE_KEY, JSON.stringify({ owner: deps.tabId, expires: deps.now() + LEASE_MS }));
   await sleep(LEASE_SETTLE_MS);
-  return readLease(deps)?.owner === deps.tabId;
+  return liveLease(deps)?.owner === deps.tabId;
+}
+
+/** The lease in storage, unless it has expired. */
+function liveLease(deps: LeaseDeps): Lease | undefined {
+  const lease = readLease(deps);
+  return lease !== undefined && lease.expires > deps.now() ? lease : undefined;
 }
 
 function release(deps: LeaseDeps): void {

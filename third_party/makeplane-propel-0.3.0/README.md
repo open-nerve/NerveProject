@@ -31,7 +31,7 @@ Nerve 的网页应用编进了 npm 包 `@makeplane/propel` 0.3.0（Plane Softwar
 
 ## 核对与重做
 
-`node tools/propel-source.mjs`（`make lint-web` 里跑，CI 也跑）核本目录与锁定的包一致：包的名字与版本是本目录 `package.json` 的，`LICENSE`、`package.json` 逐字节相同，本文件记着锁文件的完整性哈希；每个 map 带全文的源在 `src/` 下逐字节相同，`src/` 里别的只有补写的那一个、它的 sha256 是上面记的，map 里没有它的全文；`dist-unmapped/` 恰是包里没有 source map 的那些文件、逐字节相同；根上恰是 `LICENSE`、`package.json`、`README.md`、`src/`、`dist-unmapped/`。`node tools/propel-source.mjs --self-check` 跑它的样本。
+`node tools/propel-source.mjs`（`make lint-web` 里跑，CI 也跑）核本目录与锁定的包一致：包的名字与版本是本目录 `package.json` 的，`LICENSE`、`package.json` 逐字节相同，本文件记着锁文件的完整性哈希；每个 map 带全文的源在 `src/` 下逐字节相同，`src/` 里别的只有补写的那一个、它的 sha256 是上面记的，map 里没有它的全文；`dist-unmapped/` 恰是包里没有 source map 的那些文件、逐字节相同；根上恰是 `LICENSE`、`package.json`、`README.md`、`src/`、`dist-unmapped/`。它的样本在 `tools/propel-source.test.mjs`。
 
 锁定的版本一变（升级 propel），它就红，直到照下面重做一遍：
 
@@ -39,4 +39,4 @@ Nerve 的网页应用编进了 npm 包 `@makeplane/propel` 0.3.0（Plane Softwar
 2. `node tools/propel-source.mjs --write`：照包重写 `src/` 里还原的文件与 `dist-unmapped/`（补写的不动）。
 3. 包里的 `LICENSE`、`package.json` 原样拷来。
 4. 本文件的版本、完整性哈希与各个数照新包改；补写的文件照新的 `.d.ts` 核一遍（新的 map 带了它的全文，就把它从 `tools/propel-source.mjs` 的 `HAND` 里删去，由第 2 步还原），sha256 照改。
-5. `node tools/propel-source.mjs` 与 `node tools/propel-source.mjs --self-check` 都过。
+5. `node tools/propel-source.mjs` 与 `node --test tools/propel-source.test.mjs` 都过。

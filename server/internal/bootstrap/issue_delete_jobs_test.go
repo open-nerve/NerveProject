@@ -170,9 +170,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	at := time.Now().Add(-retention / 2).Truncate(time.Microsecond)
 	by := w.ids["bob"]
 	draft := uuid.NewV7()
-	if _, err := w.pool.Exec(pgtest.Soon(t), "INSERT INTO draft_issues(id,workspace_id,created_by_id) VALUES($1,$2,$3)", draft, w.acme, by); err != nil {
-		t.Fatal(err)
-	}
+	insertDraft(t, w.pool, draft, w.acme, by)
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE projects SET deleted_at=$1 WHERE id=$2", at, w.web); err != nil {
 		t.Fatal(err)
 	}

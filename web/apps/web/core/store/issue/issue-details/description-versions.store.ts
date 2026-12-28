@@ -34,7 +34,7 @@ export class DescriptionVersionsStore {
     if (next && before?.next_cursor === null) return before.data;
     const cursor = next ? (before?.next_cursor ?? undefined) : undefined;
     const value = await resource.fetch(async (read) => {
-      const page = await this.detail.rootIssueStore.versionApi.listDescriptionVersions(id, cursor ? { cursor } : {});
+      const page = await this.detail.rootIssueStore.versionApi.list(id, cursor ? { cursor } : {});
       if (!read.isCurrent() || page.data.some((row) => row.issue_id !== id)) throw new SessionChangedError();
       if (cursor && page.next_cursor === cursor) throw new Error("Repeated description version cursor");
       return { data: ordered([...(next ? (before?.data ?? []) : []), ...page.data]), next_cursor: page.next_cursor };
@@ -56,7 +56,7 @@ export class DescriptionVersionsStore {
       runInAction(() => this.details.set(key, resource!));
     }
     const value = await resource.fetch(async () => {
-      const answer = await this.detail.rootIssueStore.versionApi.retrieveDescriptionVersion(version);
+      const answer = await this.detail.rootIssueStore.versionApi.get(version);
       if (answer.issue_id !== id || answer.id !== version) throw new SessionChangedError();
       return answer;
     });

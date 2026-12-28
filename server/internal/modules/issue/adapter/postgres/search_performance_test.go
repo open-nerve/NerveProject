@@ -1,3 +1,5 @@
+//go:build scale
+
 package postgresadapter_test
 
 import (
@@ -134,12 +136,9 @@ func searchPerfCheck(t *testing.T, got []domain.IssueSummary, want []searchPerfR
 }
 
 func TestSearch100KPerformance(t *testing.T) {
-	if os.Getenv("NERVE_SEARCH_PERF") != "1" {
-		t.Skip("NERVE_SEARCH_PERF=1 required: default skip is not performance validation")
-	}
-	dir := os.Getenv("NERVE_SEARCH_PERF_EVIDENCE")
+	dir := os.Getenv("NERVE_SCALE_EVIDENCE")
 	if dir == "" {
-		dir = t.TempDir()
+		t.Fatal("NERVE_SCALE_EVIDENCE must name the evidence directory")
 	}
 	t.Log("evidence:", dir)
 	trace := &searchPerfTrace{}

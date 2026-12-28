@@ -26,7 +26,7 @@ type freezing struct {
 // one, and answers whether it did: the progress of every work item of c,
 // whoever reads it later (no viewer: an OwnOnly reader is never answered
 // it, R5), from c's start to its end, on f's day, taken at f's reading.
-func (f freezing) freeze(ctx context.Context, stats IssueStats, cycles CycleFreezer, c domain.Cycle) (bool, error) {
+func (f freezing) freeze(ctx context.Context, stats CycleItemsReader, cycles CycleFreezer, c domain.Cycle) (bool, error) {
 	items, err := stats.CycleItems(ctx, f.project, c.ID, nil)
 	if err != nil {
 		return false, err

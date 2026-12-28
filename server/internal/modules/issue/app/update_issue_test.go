@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // earlier is the moment web's work item 7 was made, an hour before the
@@ -42,7 +42,7 @@ func newUpdate() (*app.UpdateIssue, *world, uuid.UUID) {
 
 // updateOver is updateIssue over w's ports.
 func updateOver(w *world) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 }
 
@@ -103,9 +103,7 @@ func TestUpdateIssueWritesTheChangesAndTheirRows(t *testing.T) {
 		line("UpdateIssue", id), line("RemoveAssignees", []uuid.UUID{bob}), line("InsertAssignees", []uuid.UUID{carol, dave}),
 		line("RemoveLabels", []uuid.UUID{bug}), line("InsertLabels", []uuid.UUID{ui}), line("InsertSubscribers", []uuid.UUID{carol, dave}),
 		line("DisplayNames", []uuid.UUID{carol, dave, bob}), line("InsertActivities", 8), line("GetIssue", id), counted(id))
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 	if fields := (app.IssueFields{SortOrder: 65535, ID: id, Name: "Mend", StateID: done.ID, Priority: low, CompletedAt: &clockNow, By: alice,
 		At: clockNow}); w.issues.changed == nil || !reflect.DeepEqual(*w.issues.changed, fields) {
 		t.Errorf("the fields written %+v, want %+v", w.issues.changed, fields)
@@ -117,6 +115,49 @@ func TestUpdateIssueWritesTheChangesAndTheirRows(t *testing.T) {
 		AssigneesAdded:   []domain.Assignee{{ID: carol, DisplayName: "Carol C."}, {ID: dave, DisplayName: "dave"}},
 		AssigneesRemoved: []domain.Assignee{{ID: bob, DisplayName: "bob"}},
 	}))
+}
+
+// Every field a patch may give reaches the row and the activity: a patch that
+// gives them all, each other than the work item's, leaves no field of the row as
+// it was, and none of domain.Update unsaid. One that is lost on the way, not
+// compared (domain.ChangesOf) or not written, is an answer of 200 to a change
+// that is not made.
+func TestUpdateIssueWritesEveryFieldAPatchGives(t *testing.T) {
+	_, w, id := newUpdate()
+	parent, low := uuid.NewV7(), domain.PriorityLow
+	w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, ProjectID: web, SequenceID: 9}}}
+	before := reflect.ValueOf(*w.issues.issue)
+	patch := domain.IssuePatch{Name: name("Mend"), DescriptionHTML: name("<p>After</p>"), StateID: &done.ID, Priority: &low, SortOrder: evptr(0.5),
+		SetStartDate: true, StartDate: october(17), SetTargetDate: true, TargetDate: october(19), SetParentID: true, ParentID: &parent,
+		SetCycleID: true, CycleID: &cycleNow.ID, AssigneeIDs: set(carol), LabelIDs: set(ui), ModuleIDs: set(moduleAuth.ID)}
+	instead := []string{"AddAssigneeIDs", "RemoveAssigneeIDs", "AddLabelIDs", "RemoveLabelIDs", "AddModuleIDs", "RemoveModuleIDs"}
+	for field, v := range reflect.ValueOf(patch).Fields() {
+		if v.IsZero() != slices.Contains(instead, field.Name) {
+			t.Errorf("the patch gives %s = %v; give it every field, but those in place of a whole set", field.Name, v)
+		}
+	}
+	planning := planningOf(w)
+	planning.modules = []app.PlanningTarget{moduleAuth}
+	if _, err := joinUpdate(w, planning, discardEvents{}).Execute(as(alice), id, patch); err != nil {
+		t.Fatal(err)
+	}
+	for field, v := range reflect.ValueOf(*w.issues.changed).Fields() {
+		if field.Name != "ID" && reflect.DeepEqual(v.Interface(), before.FieldByName(field.Name).Interface()) {
+			t.Errorf("%s is written as it was, %v", field.Name, v)
+		}
+	}
+	activity := map[string]string{"Name": "name", "Description": "description", "Parent": "parent", "Priority": "priority", "State": "state",
+		"StartDate": "start_date", "TargetDate": "target_date", "LabelsAdded": "labels", "LabelsRemoved": "labels", "AssigneesAdded": "assignees",
+		"AssigneesRemoved": "assignees", "Cycle": "cycles", "ModulesAdded": "modules", "ModulesRemoved": "modules"}
+	for field := range reflect.TypeFor[domain.Update]().Fields() {
+		if !slices.ContainsFunc(w.issues.activities, func(r app.ActivityRow) bool { return *r.Activity.Field == activity[field.Name] }) {
+			t.Errorf("no activity says that %s changed", field.Name)
+		}
+	}
+	if w.issues.cycle == nil || !slices.Equal(w.issues.assignees, []uuid.UUID{carol}) || !slices.Equal(w.issues.labels, []uuid.UUID{ui}) ||
+		!slices.Equal(w.issues.modules, []uuid.UUID{moduleAuth.ID}) {
+		t.Errorf("the cycle %v, the assignees %v, the labels %v and the modules %v; want those given", w.issues.cycle, w.issues.assignees, w.issues.labels, w.issues.modules)
+	}
 }
 
 // A patch that changes nothing, given empty or with each field as it is:
@@ -141,8 +182,9 @@ func TestUpdateIssueThatChangesNothingWritesNothing(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}
-			if calls := append(locked(id), counted(id)); !slices.Equal(w.log.calls, calls) || w.issues.changed != nil {
-				t.Errorf("calls:\n%q\nwant\n%q; the fields written %+v, want none", w.log.calls, calls, w.issues.changed)
+			sharedtest.WantWrites(t, w.log.calls, append(locked(id), counted(id))...)
+			if w.issues.changed != nil {
+				t.Errorf("the fields written %+v, want none", w.issues.changed)
 			}
 		})
 	}
@@ -185,9 +227,9 @@ func TestUpdateIssueCompletesTheWorkItemByItsState(t *testing.T) {
 
 // unchanged checks an update's refusal (wantRefusal), which writes
 // nothing: the work item, its assignees and its labels are as they were.
-func unchanged(t *testing.T, w *world, err, want error, calls []string) {
+func unchanged(t *testing.T, w *world, err, want error, steps ...string) {
 	t.Helper()
-	wantRefusal(t, w, err, want, calls)
+	wantRefusal(t, w, err, want, steps...)
 	if w.issues.changed != nil || !slices.Equal(w.issues.assignees, []uuid.UUID{bob, out}) || !slices.Equal(w.issues.labels, []uuid.UUID{bug}) {
 		t.Errorf("after the refusal: the fields written %+v, assignees %v, labels %v; want none, bob and out, Bug", w.issues.changed,
 			w.issues.assignees, w.issues.labels)
@@ -201,25 +243,25 @@ func unchanged(t *testing.T, w *world, err, want error, calls []string) {
 // are refused before even the work item is read.
 func TestUpdateIssueRefusesBeforeAnyLock(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world, id *uuid.UUID)
-		p     domain.IssuePatch
-		want  error
-		calls int // of locked's
+		name string
+		set  func(w *world, id *uuid.UUID)
+		p    domain.IssuePatch
+		want error
+		at   string // as wantGotTo has it
 	}{
 		{"a blank name", func(*world, *uuid.UUID) {}, domain.IssuePatch{Name: name(" ")}, shared.Invalid(shared.FieldError{Field: "name",
-			Code: "too_short", Message: "must not be empty"}), 0},
-		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.IssuePatch{}, domain.ErrIssueNotFound, 1},
+			Code: "too_short", Message: "must not be empty"}), sharedtest.AtItsInput},
+		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.IssuePatch{}, domain.ErrIssueNotFound, "GetIssue outside tx"},
 		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.IssuePatch{},
-			domain.ErrIssueNotFound, 2},
+			domain.ErrIssueNotFound, "Authorize outside tx"},
 		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, domain.IssuePatch{},
-			shared.Forbidden(), 2},
+			shared.Forbidden(), "Authorize outside tx"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			tt.set(w, &id)
 			_, err := uc.Execute(as(alice), id, tt.p)
-			unchanged(t, w, err, tt.want, locked(id)[:tt.calls])
+			unchanged(t, w, err, tt.want, tt.at)
 		})
 	}
 }
@@ -244,45 +286,43 @@ func TestUpdateIssueRefusesUnderTheLock(t *testing.T) {
 	}
 	stateNotAllowed := notAllowed("state_id", "must be a state of the project that is not its triage state")
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world)
-		p     domain.IssuePatch
-		want  error
-		calls func(id uuid.UUID) []string
+		name string
+		set  func(w *world)
+		p    domain.IssuePatch
+		want error
+		at   string // as wantGotTo has it
 	}{
 		{"the project deleted while the lock waited", func(w *world) { w.project.locked = nil }, domain.IssuePatch{}, domain.ErrIssueNotFound,
-			func(id uuid.UUID) []string { return locked(id)[:4] }},
+			sharedtest.UnderTheLock},
 		{"the work item deleted meanwhile", func(w *world) { w.project.waited = func() { w.issues.issue.ID = uuid.NewV7() } },
-			domain.IssuePatch{}, domain.ErrIssueNotFound, func(id uuid.UUID) []string { return locked(id)[:5] }},
+			domain.IssuePatch{}, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 		{"the work item in another project", func(w *world) { w.project.waited = func() { w.issues.issue.ProjectID = other } },
-			domain.IssuePatch{}, domain.ErrIssueNotFound, func(id uuid.UUID) []string { return locked(id)[:5] }},
+			domain.IssuePatch{}, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 		{"no longer seen", func(w *world) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.IssuePatch{}, domain.ErrIssueNotFound,
-			locked},
-		{"no longer allowed", func(w *world) { w.auth.answers = []error{nil, shared.Forbidden()} }, domain.IssuePatch{}, shared.Forbidden(), locked},
-		{"archived", func(w *world) { w.project.locked.Archived = true }, domain.IssuePatch{}, domain.ErrProjectArchived, locked},
+			sharedtest.UnderTheLock},
+		{"no longer allowed", func(w *world) { w.auth.answers = []error{nil, shared.Forbidden()} }, domain.IssuePatch{}, shared.Forbidden(), sharedtest.UnderTheLock},
+		{"archived", func(w *world) { w.project.locked.Archived = true }, domain.IssuePatch{}, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 		{"archived, the work item archived", func(w *world) { w.project.locked.Archived, w.issues.archivedAt = true, &earlier },
-			domain.IssuePatch{}, domain.ErrProjectArchived, locked},
-		{"an archived work item", func(w *world) { w.issues.archivedAt = &earlier }, domain.IssuePatch{}, domain.ErrIssueArchived, locked},
+			domain.IssuePatch{}, domain.ErrProjectArchived, sharedtest.UnderTheLock},
+		{"an archived work item", func(w *world) { w.issues.archivedAt = &earlier }, domain.IssuePatch{}, domain.ErrIssueArchived, sharedtest.UnderTheLock},
 		{"an archived work item moved into Done", func(w *world) { w.issues.archivedAt = &earlier }, domain.IssuePatch{StateID: &done.ID},
-			domain.ErrIssueArchived, locked},
+			domain.ErrIssueArchived, sharedtest.UnderTheLock},
 		{"an archived work item given dates out of order", func(w *world) { w.issues.archivedAt = &earlier },
 			domain.IssuePatch{SetStartDate: true, StartDate: october(20), SetTargetDate: true, TargetDate: october(19)}, domain.ErrIssueArchived,
-			locked},
+			sharedtest.UnderTheLock},
 		{"the triage state, a guest added, a label not the project's", func(*world) {},
 			domain.IssuePatch{StateID: &triage.ID, AssigneeIDs: set(gus, bob, out, carol), LabelIDs: set(bug, other)},
 			shared.Invalid(stateNotAllowed, notAllowed("assignee_ids[0]", "must be an active member of the project who is not its guest"),
 				notAllowed("label_ids[1]", "must be a label of the project")),
-			func(id uuid.UUID) []string {
-				return append(locked(id), line("States", web), line("Roles", web, []uuid.UUID{carol, gus}), line("Labels", web, []uuid.UUID{other}))
-			}},
+			line("Labels", web, []uuid.UUID{other})},
 		{"another project's state", func(*world) {}, domain.IssuePatch{StateID: &other}, shared.Invalid(stateNotAllowed),
-			func(id uuid.UUID) []string { return append(locked(id), line("States", web)) }},
+			line("States", web)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			tt.set(w)
 			_, err := uc.Execute(as(alice), id, tt.p)
-			unchanged(t, w, err, tt.want, tt.calls(id))
+			unchanged(t, w, err, tt.want, tt.at)
 		})
 	}
 }
@@ -307,20 +347,15 @@ func TestUpdateIssueStopsAtAFailingPort(t *testing.T) {
 			wantStoppedAt(t, w, err, port)
 		})
 	}
-	for _, tt := range []struct {
-		name, port string
-		calls      int // of locked's
-	}{
-		{"the work item read again under the lock", "GetIssue", 5},
-		{"the decision under the lock", "Authorize", 6},
+	for _, tt := range []struct{ name, port string }{
+		{"the work item read again under the lock", "GetIssue"},
+		{"the decision under the lock", "Authorize"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			w.project.waited = func() { w.log.fail = tt.port }
 			_, err := uc.Execute(as(alice), id, p)
-			if calls := locked(id)[:tt.calls]; !errors.Is(err, errDisk) || !slices.Equal(w.log.calls, calls) {
-				t.Errorf("Execute() = %v after the calls\n%q\nwant %v after\n%q", err, w.log.calls, errDisk, calls)
-			}
+			wantStoppedUnderTheLock(t, w, err, tt.port)
 		})
 	}
 	for _, tt := range []struct {

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // cycleTransferRows are the transfer's store as fakes: each call in order, as "name count-or-ids at by"; what each
@@ -99,9 +99,7 @@ func TestTransferringACyclesWorkItems(t *testing.T) {
 	at, by := tr.At.Format(time.RFC3339Nano), tr.By
 	want := []string{fmt.Sprint("RemoveTransferredCycleIssues ", tr.From.ID, " ", at, " ", by),
 		fmt.Sprint("InsertTransferredCycleIssues ", tr.To.ID, " ", at, " ", by), "InsertActivities 2", fmt.Sprint("MarkChanged ", []uuid.UUID{a, b}, " ", at, " ", by)}
-	if !slices.Equal(rows.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", rows.calls, want)
-	}
+	sharedtest.WantWrites(t, rows.calls, want...)
 	if !reflect.DeepEqual(rows.removed, []CycleTransfer{tr}) {
 		t.Errorf("removal asked of %+v, want the transfer %+v", rows.removed, tr)
 	}
@@ -124,7 +122,7 @@ func TestTransferringACyclesWorkItems(t *testing.T) {
 		}
 	}
 	if rows.activities[0].ID == rows.activities[1].ID {
-		t.Error("two rows of activity share an id")
+		t.Errorf("two rows of activity share an id: rows.activities = %+v", rows.activities)
 	}
 	if !reflect.DeepEqual(rows.changed, []ChangedRows{{IDs: []uuid.UUID{a, b}, By: by, At: tr.At}}) {
 		t.Errorf("changed %+v, want both work items by the transferring account at the transfer", rows.changed)
@@ -148,14 +146,14 @@ func TestTransferringNoWorkItem(t *testing.T) {
 // written, and no count is answered.
 func TestTransferStopsAtAFailure(t *testing.T) {
 	for _, step := range []string{"RemoveTransferredCycleIssues", "InsertTransferredCycleIssues", "InsertActivities", "MarkChanged"} {
-		failure := errors.New(step + " failed")
-		rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
-		if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
-			t.Fatalf("%s: TransferCycleIssues() = %d, %v; want 0 and its failure", step, n, err)
-		}
-		if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
-			t.Errorf("%s: calls %q, want them to end at it", step, rows.calls)
-		}
+		t.Run(step, func(t *testing.T) {
+			failure := errors.New(step + " failed")
+			rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
+			if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
+				t.Fatalf("TransferCycleIssues() = %d, %v; want 0 and its failure", n, err)
+			}
+			sharedtest.WantStoppedAt(t, rows.calls, step)
+		})
 	}
 }
 

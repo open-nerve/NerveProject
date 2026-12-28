@@ -69,16 +69,16 @@ func TestDeleteIssueNotifications(t *testing.T) {
 	w := newWorld(t, pool)
 	dave := newDeleter(t, pool)
 	item, sibling, auto := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	ids := []uuid.UUID{purgeID(1), purgeID(2), purgeID(3)}
+	ids := []uuid.UUID{numberedID(1), numberedID(2), numberedID(3)}
 	for _, id := range slices.Backward(ids) {
 		itemNotification(t, pool, w, w.project, item, id)
 	}
-	earlier := purgeID(4)
+	earlier := numberedID(4)
 	itemNotification(t, pool, w, w.project, item, earlier)
 	exec(t, pool, "UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", earlier, now.Add(time.Hour))
-	kept := purgeID(5)
+	kept := numberedID(5)
 	itemNotification(t, pool, w, w.project, sibling, kept)
-	nerve := purgeID(6)
+	nerve := numberedID(6)
 	itemNotification(t, pool, w, w.project, auto, nerve)
 	before := stamps(t, pool, earlier, kept)
 
@@ -130,11 +130,11 @@ func TestDeleteProjectNotifications(t *testing.T) {
 	other := uuid.NewV7()
 	exec(t, pool, "INSERT INTO projects (id, workspace_id, name, identifier) VALUES ($1, $2, 'Ops', 'OPS')", other, w.workspace)
 	for _, n := range []int{5, 4, 3, 2, 1} {
-		itemNotification(t, pool, w, w.project, uuid.NewV7(), purgeID(n))
+		itemNotification(t, pool, w, w.project, uuid.NewV7(), numberedID(n))
 	}
-	exec(t, pool, "UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", purgeID(2), now.Add(time.Hour))
-	itemNotification(t, pool, w, other, uuid.NewV7(), purgeID(6))
-	before := stamps(t, pool, purgeID(2), purgeID(6))
+	exec(t, pool, "UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", numberedID(2), now.Add(time.Hour))
+	itemNotification(t, pool, w, other, uuid.NewV7(), numberedID(6))
+	before := stamps(t, pool, numberedID(2), numberedID(6))
 	at := now.Add(2 * time.Hour)
 	batch := func(after uuid.UUID, want ...uuid.UUID) {
 		t.Helper()
@@ -143,14 +143,14 @@ func TestDeleteProjectNotifications(t *testing.T) {
 			t.Fatalf("batch after %s=%+v,%v; want %v", after, got, err, want)
 		}
 	}
-	batch(uuid.UUID{}, purgeID(1), purgeID(3))
-	batch(purgeID(3), purgeID(4), purgeID(5))
-	batch(purgeID(5))
+	batch(uuid.UUID{}, numberedID(1), numberedID(3))
+	batch(numberedID(3), numberedID(4), numberedID(5))
+	batch(numberedID(5))
 	want := stamp(&at, at, &dave)
-	if got := stamps(t, pool, purgeID(1), purgeID(3), purgeID(4), purgeID(5)); !slices.Equal(got, []string{want, want, want, want}) {
+	if got := stamps(t, pool, numberedID(1), numberedID(3), numberedID(4), numberedID(5)); !slices.Equal(got, []string{want, want, want, want}) {
 		t.Fatalf("the project's notifications=%v; want each %s", got, want)
 	}
-	if got := stamps(t, pool, purgeID(2), purgeID(6)); !slices.Equal(got, before) {
+	if got := stamps(t, pool, numberedID(2), numberedID(6)); !slices.Equal(got, before) {
 		t.Fatalf("deleted before and another project's=%v; want %v", got, before)
 	}
 }
@@ -176,14 +176,14 @@ func TestNotificationDeletionsLockInIDOrder(t *testing.T) {
 			w := newWorld(t, pool)
 			item := uuid.NewV7()
 			for _, n := range []int{3, 2, 1} {
-				itemNotification(t, pool, w, w.project, item, purgeID(n))
+				itemNotification(t, pool, w, w.project, item, numberedID(n))
 			}
 			holder, err := pool.Begin(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = holder.Rollback(context.Background()) }()
-			if _, err := holder.Exec(context.Background(), "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", purgeID(2)); err != nil {
+			if _, err := holder.Exec(context.Background(), "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", numberedID(2)); err != nil {
 				t.Fatal(err)
 			}
 			done := make(chan error, 1)
@@ -193,7 +193,7 @@ func TestNotificationDeletionsLockInIDOrder(t *testing.T) {
 				})
 			}()
 			pgtest.WaitForLockWaitBehind(t, pool, holder.Conn().PgConn(), 10*time.Second)
-			if !pgtest.RowWaits(t, pool, "notifications", purgeID(1), "FOR UPDATE") || pgtest.RowWaits(t, pool, "notifications", purgeID(3), "FOR UPDATE") {
+			if !pgtest.RowWaits(t, pool, "notifications", numberedID(1), "FOR UPDATE") || pgtest.RowWaits(t, pool, "notifications", numberedID(3), "FOR UPDATE") {
 				t.Fatal("the deletion waits on the middle row without holding the lowest id alone; want the rows locked in id order")
 			}
 			if err := holder.Rollback(context.Background()); err != nil {

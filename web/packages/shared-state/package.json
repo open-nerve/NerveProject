@@ -18,7 +18,8 @@
     "check:lint": "node ../../../tools/lint-cap.mjs 0",
     "check:types": "tsc --noEmit",
     "check:format": "oxfmt --check .",
-    "fix:format": "oxfmt ."
+    "fix:format": "oxfmt .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@nerve/types": "workspace:*",
@@ -32,6 +33,7 @@
     "@types/lodash-es": "catalog:",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

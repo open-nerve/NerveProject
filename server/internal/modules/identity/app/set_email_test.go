@@ -34,8 +34,8 @@ func TestSetEmail(t *testing.T) {
 		"lock alice@corp.com", "email " + userID.String() + " alice@new.example",
 		"revoke email_changed sessions of " + userID.String() + " but " + uuid.Nil().String(),
 	}
-	if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now}) {
-		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.calls, f.store.writtenAt, want, now)
+	if !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now}) {
+		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.Calls, f.store.writtenAt, want, now)
 	}
 	logs := f.logs.String()
 	if !strings.Contains(logs, `"msg":"e-mail address changed","user_id":"`+userID.String()+`","revoked_sessions":1,"by":"cli"`) ||

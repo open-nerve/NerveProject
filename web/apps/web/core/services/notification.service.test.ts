@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The caller's notifications (P4 spec 2.1), against a fake nerve: one method per operation, nerve's answer as it is.
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vitest";
-import type { NotificationMarkAllRead, NotificationTab, NotificationType, operations } from "@nerve/api-client";
+import type { MarkAllNotificationsReadRequest, NotificationTab, NotificationType, operations } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
@@ -101,7 +101,7 @@ it("marks the caller's unread notifications in a workspace read, the type an arr
   const nerve = new FakeNerve();
   nerve.respond = (call) => call.answer(json(200, { marked: 4 }));
   const service = new NotificationService(nerve.client());
-  const filters: NotificationMarkAllRead = {
+  const filters: MarkAllNotificationsReadRequest = {
     tab: "all",
     type: ["assigned", "created"],
     archived: false,

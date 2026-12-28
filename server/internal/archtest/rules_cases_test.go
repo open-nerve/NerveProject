@@ -19,9 +19,10 @@ func TestRules(t *testing.T) {
 		isolated = "modules do not import each other"
 		business = "platform does not import modules, bootstrap or internal/shared"
 		entry    = "only bootstrap imports modules"
+		roots    = "bootstrap uses a module through its root, but for the adapters it builds itself"
 		gen      = "generated code is imported only by its own adapter"
-		platform = "platform packages do not import each other, except config"
-		testOnly = "test helpers (pgtest, apitest, clocktest, storagetest, s3test) are imported only by tests"
+		platform = "platform packages do not import each other, except config and containertest"
+		testOnly = "test helpers are imported only by tests and by each other"
 	)
 	tests := []struct {
 		from, to string
@@ -71,6 +72,11 @@ func TestRules(t *testing.T) {
 		// Module isolation and the composition root.
 		{m("internal/modules/issue/app"), m("internal/modules/project/domain"), []string{isolated}},
 		{m("internal/bootstrap"), m("internal/modules/issue"), nil},
+		{m("internal/bootstrap"), m("internal/modules/issue/app"), []string{roots}},
+		{m("internal/bootstrap"), m("internal/modules/issue/adapter/river"), []string{roots}},
+		{m("internal/bootstrap"), m("internal/modules/asset/adapter/http"), []string{roots}},
+		{m("internal/bootstrap"), m("internal/modules/asset/adapter/s3"), nil},
+		{m("internal/bootstrap"), m("internal/modules/asset/adapter/content"), nil},
 		{m("cmd/nerve"), m("internal/modules/issue"), []string{entry}},
 		{m("internal/platform/httpserver"), m("internal/modules/issue"), []string{business, entry}},
 		{m("internal/platform/httpserver"), m("internal/bootstrap"), []string{business}},
@@ -91,6 +97,7 @@ func TestRules(t *testing.T) {
 		{m("internal/platform/logging"), m("internal/platform/config"), nil},
 		{m("internal/platform/postgres/pgtest"), m("internal/platform/postgres"), nil},
 		{m("internal/platform/httpserver"), m("internal/platform/postgres"), []string{platform}},
+		{m("internal/platform/s3test"), m("internal/platform/postgres/pgtest"), []string{platform}},
 
 		// Test helpers.
 		{m("internal/bootstrap"), m("internal/platform/postgres/pgtest"), []string{testOnly}},
@@ -100,6 +107,11 @@ func TestRules(t *testing.T) {
 		{m("internal/platform/httpserver"), m("internal/platform/httpserver/apitest"), []string{testOnly}},
 		{m("internal/bootstrap"), m("internal/platform/clock/clocktest"), []string{testOnly}},
 		{m("internal/platform/clock/clocktest"), "time", nil},
+		{m("internal/platform/s3test"), m("internal/platform/containertest"), nil},
+		{m("internal/platform/postgres"), m("internal/platform/containertest"), []string{testOnly}},
+		{m("internal/modules/issue/app"), m("internal/shared/sharedtest"), []string{testOnly}},
+		{m("internal/shared"), m("internal/shared/sharedtest"), []string{testOnly}},
+		{m("internal/shared/sharedtest"), "testing", nil},
 		{m("internal/modules/asset/adapter/local"), m("internal/modules/asset/adapter/storagetest"), []string{testOnly}},
 	}
 	fired := map[string]bool{}

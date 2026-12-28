@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { IssueListDisplayFilters, IssueListDisplayProperties, ProjectIssueFilters } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
@@ -13,7 +12,8 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { accountId, emailFor, newAccount, signInContext } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
@@ -24,7 +24,11 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, listIssues, type IssueQuery } from "../../fixtures/issues";
-import { answerTo, bodiesSentTo, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { addFilterButton, groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
+import { anotherBrowser, newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentTo } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -37,10 +41,9 @@ test("I5 (API): two members retain different complete list settings; me follows 
     b = await newAccount(api, info, "b");
   const slug = slugFor(info);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await [a, b].reduce(async (before, who) => {
-    await before;
+  for (const who of [a, b]) {
     await inviteAndAccept(api, admin.token, slug, who, 15);
-  }, Promise.resolve());
+  }
   const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
   await addProjectMembers(
     api,
@@ -141,18 +144,19 @@ test("I5 (API): two members retain different complete list settings; me follows 
   // Deliberately write B last: a missing actor condition must not pass by returning A's defaults.
   expect(await readProjectPreferences(api, a.token, project.id)).toEqual(savedA);
   expect(await readProjectPreferences(api, b.token, project.id)).toEqual(savedB);
-  await (
-    [
-      [a, savedA],
-      [b, savedB],
-    ] as const
-  ).reduce(async (before, [who, saved]) => {
-    await before;
+  for (const [who, saved] of [
+    [a, savedA],
+    [b, savedB],
+  ] as const) {
     expect(
-      await db.query(
-        `SELECT filters, display_filters, display_properties, updated_by_id::text AS actor
-         FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL`,
-        [project.id, who.id]
+      await storedRows(
+        db,
+        "project_user_properties",
+        { project_id: project.id, user_id: who.id, deleted: false },
+        "filters",
+        "display_filters",
+        "display_properties",
+        "actor"
       )
     ).toEqual([
       {
@@ -162,7 +166,7 @@ test("I5 (API): two members retain different complete list settings; me follows 
         actor: who.id,
       },
     ]);
-  }, Promise.resolve());
+  }
   const loaded = await readProjectPreferences(api, a.token, project.id);
   // Settings intentionally use broad string vocabularies; narrow the two requested values by assertion.
   expect(loaded.display_filters.group_by).toBe("state_id");
@@ -324,9 +328,14 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   expect(queries.at(-1)?.getAll("assignee_id")).toEqual(["me"]);
   expect(queries.at(-1)?.getAll("label_id")).toEqual(["none"]);
   expect(
-    await db.query(
-      "SELECT filters, display_filters, display_properties, updated_by_id::text AS actor FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, a.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: a.id, deleted: false },
+      "filters",
+      "display_filters",
+      "display_properties",
+      "actor"
     )
   ).toEqual([
     { filters, display_filters: initial.display_filters, display_properties: initial.display_properties, actor: a.id },
@@ -337,25 +346,21 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   expect(await readProjectPreferences(api, b.token, project.id)).toEqual(bBefore);
   expect(await readProjectPreferences(api, a.token, otherProject.id)).toEqual(otherBefore);
   // A separate real session sees all five rows; A's saved filter must not apply to B.
-  const context = await browser.newContext({ baseURL: nerve.baseURL });
+  const { page: bPage, close } = await anotherBrowser(browser, nerve.baseURL, bTokens);
   try {
-    await signInContext(context, nerve.baseURL, bTokens);
-    const bPage = await context.newPage();
     const bWatch = await watchPage(bPage);
     await bPage.goto(seed.path);
     await Promise.all(
-      [mine, yours, outside, backlog, labelled].map((item) =>
-        expect(bPage.locator(`[id^="issue_${item.id}_"]`)).toBeAttached()
-      )
+      [mine, yours, outside, backlog, labelled].map((item) => expect(issueBlock(bPage, item.id)).toBeAttached())
     );
-    await expect(bPage.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+    await expect(removeFilterButtons(bPage)).toHaveCount(0);
     await expectListPageQuiet(bPage, bWatch);
   } finally {
-    await context.close();
+    await close();
   }
   await page.goto(`/${slug}/projects/${otherProject.id}/issues`);
-  await expect(page.getByRole("button", { name: "Add filter", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(addFilterButton(page)).toBeVisible();
+  await expect(removeFilterButtons(page)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });
 
@@ -394,11 +399,9 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     ["created_on", "Created on"],
     ["updated_on", "Updated on"],
   ];
-  await c12Evidence(page, "B07", "twelve-display-properties");
   const expected = { ...initial.display_properties };
   const propertyGroup = panel.getByRole("button", { name: "Display Properties", exact: true }).locator("../..");
-  await properties.reduce(async (before, [key, name]) => {
-    await before;
+  for (const [key, name] of properties) {
     const button = propertyGroup.getByRole("button", { name, exact: true });
     await expect(button).toHaveAttribute("aria-pressed", String(expected[key]));
     expected[key] = !expected[key];
@@ -406,7 +409,7 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     expect(sent.answer.status()).toBe(200);
     expect(sent.body).toEqual({ display_properties: expected });
     await expect(button).toHaveAttribute("aria-pressed", String(expected[key]));
-  }, Promise.resolve());
+  }
   await page.keyboard.press("Escape");
   const board = await sentTo(page, "PATCH", path, () =>
     page.getByRole("button", { name: "Board Layout", exact: true }).click()
@@ -414,7 +417,7 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
   expect(board.answer.status()).toBe(200);
   await expect(page.getByRole("button", { name: "Board Layout", exact: true })).toHaveAttribute("aria-pressed", "true");
   panel = await displayPanel(page);
-  const group = panel.getByRole("button", { name: "Group by", exact: true }).locator("../..");
+  const group = groupByToggle(panel).locator("../..");
   expect(
     (
       await answerTo(page, "PATCH", path, () => group.getByRole("button", { name: "Priority", exact: true }).click())
@@ -447,13 +450,12 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
       url.searchParams.get("order_by") === "-updated_at"
     );
   });
-  await ["Show empty groups", "Show sub-work items"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Show empty groups", "Show sub-work items"]) {
     const button = panel.getByRole("button", { name, exact: true });
     if ((await button.getAttribute("aria-pressed")) !== "false")
       expect((await answerTo(page, "PATCH", path, () => button.click())).status()).toBe(200);
     await expect(button).toHaveAttribute("aria-pressed", "false");
-  }, Promise.resolve());
+  }
   const saved = await readProjectPreferences(api, member.token, project.id);
   expect(saved).toEqual({
     ...initial,
@@ -469,9 +471,13 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     },
   });
   expect(
-    await db.query(
-      "SELECT filters, display_filters, display_properties FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, member.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: member.id, deleted: false },
+      "filters",
+      "display_filters",
+      "display_properties"
     )
   ).toEqual([{ filters: saved.filters, display_filters: saved.display_filters, display_properties: expected }]);
   await expect.poll(() => queries.at(-1)?.get("sub_issue")).toBe("false");
@@ -509,7 +515,7 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   const path = `/api/v0/me/projects/${project.id}/preferences`;
   const list = `/api/v0/projects/${project.id}/issues`;
   const { watch } = await openIssueList(page, seed);
-  await expect(page.locator(`[id^="issue_${row.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, row.id)).toBeAttached();
   const bodies = await bodiesSentTo(page, "PATCH", path);
   let refuse = true,
     failRead = false;
@@ -550,9 +556,11 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
   expect(await readProjectPreferences(api, member.token, project.id)).toEqual(initial);
   expect(
-    await db.query(
-      "SELECT display_properties FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, member.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: member.id, deleted: false },
+      "display_properties"
     )
   ).toEqual([{ display_properties: initial.display_properties }]);
   const sub = panel.getByRole("button", { name: "Show sub-work items", exact: true });
@@ -560,20 +568,19 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   // The refusal toast covers this lower control's pointer center while it is visible.
   // Continue through its real keyboard activation, without waiting out or hiding the feedback.
   await sub.focus();
-  await c12Evidence(page, "B07", "preference-refusal-keyboard-focus");
   const changed = await answerTo(page, "PATCH", path, () => sub.press("Space"));
   expect(changed.status()).toBe(200);
   await expect(sub).toHaveAttribute("aria-pressed", String(!initial.display_filters.sub_issue));
   const saved = await readProjectPreferences(api, member.token, project.id);
   expect(saved.display_filters).toEqual({ ...initial.display_filters, sub_issue: !initial.display_filters.sub_issue });
   await page.keyboard.press("Escape");
-  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  const retry = retryButton(page);
   await expect(retry).toBeVisible();
   const patchCount = watch.apiRequests.filter((request) => request === `PATCH ${path}`).length;
   expect(patchCount).toBe(2);
   expect((await answerTo(page, "GET", list, () => retry.click())).status()).toBe(200);
   await expect(retry).toHaveCount(0);
-  await expect(page.locator(`[id^="issue_${row.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, row.id)).toBeAttached();
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(patchCount);
   // The route that refuses the first PATCH does not reach bodiesSentTo's fallback handler.
   expect(bodies).toEqual([{ display_filters: saved.display_filters }]);

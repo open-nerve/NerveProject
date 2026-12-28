@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,7 +19,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
@@ -29,58 +27,6 @@ import (
 // migrations (README "部署"): a login role in the group role nerve_runtime,
 // which deploy/runtime-grants.sql grants to. These tests run nerve on such a
 // role, and hold the file to every relation and function of the schema.
-
-// splitRoles is a database whose tables belong to an owner role that ran the
-// migrations and then deploy/runtime-grants.sql, and a login role in
-// nerve_runtime to serve with.
-type splitRoles struct {
-	owner      *pgxpool.Pool // the owner of the tables
-	server     *pgxpool.Pool // the login role nerve serves with
-	serverName string
-	serverURL  string
-}
-
-func newSplitRoles(t *testing.T) splitRoles {
-	t.Helper()
-	ctx := context.Background()
-	adminURL := pgtest.NewEmptyDatabase(t)
-	admin := openPool(t, adminURL)
-	u, err := url.Parse(adminURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db := strings.TrimPrefix(u.Path, "/")
-	// The roles belong to the cluster, which the tests of this binary share: named after the database, which
-	// is new; nerve_runtime once.
-	ownerName, serverName := db+"_owner", db+"_server"
-	for _, sql := range []string{
-		"CREATE ROLE " + pgx.Identifier{ownerName}.Sanitize() + " LOGIN PASSWORD 'owner'",
-		"ALTER DATABASE " + pgx.Identifier{db}.Sanitize() + " OWNER TO " + pgx.Identifier{ownerName}.Sanitize(),
-		"DO $$ BEGIN CREATE ROLE nerve_runtime NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$",
-		"CREATE ROLE " + pgx.Identifier{serverName}.Sanitize() + " LOGIN PASSWORD 'server' IN ROLE nerve_runtime",
-	} {
-		if _, err := admin.Exec(ctx, sql); err != nil {
-			t.Fatalf("%s: %v", sql, err)
-		}
-	}
-	as := func(name, password string) string {
-		v := *u
-		v.User = url.UserPassword(name, password)
-		return v.String()
-	}
-	owner := openPool(t, as(ownerName, "owner"))
-	m, err := postgres.NewMigrator(owner, migrations.FS())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = m.Close() })
-	if _, err := m.Up(ctx); err != nil {
-		t.Fatalf("migrate as the owner: %v", err)
-	}
-	applyRuntimeGrants(t, owner)
-	serverURL := as(serverName, "server")
-	return splitRoles{owner: owner, server: openPool(t, serverURL), serverName: serverName, serverURL: serverURL}
-}
 
 func applyRuntimeGrants(t *testing.T, owner *pgxpool.Pool) {
 	t.Helper()
@@ -109,20 +55,12 @@ func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
 	roles := newSplitRoles(t)
 	ctx := context.Background()
 	user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	for _, insert := range []struct {
-		sql  string
-		args []any
-	}{
-		{"INSERT INTO users (id, email, password, display_name) VALUES ($1, 'runtime@example.com', 'x', 'runtime')", []any{user}},
-		{`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES
-			($1, $3, sha256('a'), now() - interval '1 minute'), ($2, $3, sha256('b'), now() + interval '1 hour')`, []any{expired, live, user}},
-	} {
-		if _, err := roles.owner.Exec(ctx, insert.sql, insert.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
+	insertUser(t, roles.owner, user, "runtime")
+	insertSession(t, roles.owner, expired, user, time.Now().Add(-time.Minute))
+	insertSession(t, roles.owner, live, user, time.Now().Add(time.Hour))
 	var logs lockedBuffer
 	cfg := testConfig(t, roles.serverURL, false)
+	everySchedule(&cfg)
 	cfg.Issue.AutoArchiveInterval = time.Second
 	cfg.Issue.TrimVersionsInterval = time.Second
 	cfg.Planning.FreezeInterval = time.Second
@@ -289,8 +227,7 @@ func assertRuntimeAutoArchive(t *testing.T, roles splitRoles, base string, logs 
 	}
 	versions := seedTrimVersions(t, roles.owner, id, "")
 	awaitTrimVersions(t, roles.owner, map[uuid.UUID][]uuid.UUID{id: versions[3:]})
-	waitForCompletedKinds(t, roles.owner, map[string]int{"identity.cleanup_expired_sessions": 1, "issue.auto_archive": 1, "cleanup.purge_deleted": 1, "issue.trim_description_versions": 1, "planning.freeze_cycles": 1,
-		"cleanup.expire_logs": 1, "webhook.relink": 1}, logs)
+	waitForStartupRuns(t, roles.owner, periodicKinds()...)
 }
 
 // A zero-project workspace still enqueues its draft task. The deployed role
@@ -321,9 +258,7 @@ func TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects(t *testing.T) {
 		if n == 2 {
 			w = kept
 		}
-		if _, err := roles.owner.Exec(pgtest.Soon(t), `INSERT INTO draft_issues(id,workspace_id,created_by_id,updated_by_id) VALUES($1,$2,$3,$3)`, id, w, creatorID); err != nil {
-			t.Fatal(err)
-		}
+		insertDraft(t, roles.owner, id, w, creatorID, columns{"updated_by_id": creatorID})
 	}
 	var keptBefore string
 	if err := roles.owner.QueryRow(pgtest.Soon(t), "SELECT r::text FROM draft_issues r WHERE id=$1", ids[2]).Scan(&keptBefore); err != nil {

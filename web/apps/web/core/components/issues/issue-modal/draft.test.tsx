@@ -2,16 +2,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Draft } from "@nerve/api-client";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { click, draw, host, allNamed, takeDown, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
-import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { draftOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { toasts } from "@/lib/fake-toast";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import type { IssuesModalProps } from "./modal";
@@ -19,36 +18,15 @@ import type { IssueModalMode } from "./mode";
 import type { AlertModalCore } from "@nerve/ui";
 const ui = vi.hoisted(() => ({
   close: vi.fn(),
-  create: vi.fn(),
-  update: vi.fn(),
   projects: [] as string[],
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-login" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-login" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ui.projects,
   }),
 }));
-vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.workspaceDraftIssues }) }));
-vi.mock("@/hooks/store/workspace-draft", () => ({ useWorkspaceDraftIssues: () => tab.app.issue.workspaceDraftIssues }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
-vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssue: ui.create, updateIssue: ui.update }),
-}));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
@@ -74,7 +52,6 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
   ),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("../workspace-draft/draft-issue-properties", () => ({ DraftIssueProperties: () => null }));
 vi.mock("../workspace-draft/quick-action", () => ({
   WorkspaceDraftIssueQuickActions: ({ MENU_ITEMS }: { MENU_ITEMS: { key: string; action: () => void }[] }) => (
@@ -109,23 +86,12 @@ vi.mock("@nerve/ui", async (original) => ({
     isOpen ? <div role="dialog">{children}</div> : null,
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: Root;
-let container: HTMLElement;
 let row: Draft;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    }
-  );
   tab = await issueStoreTab();
   ui.projects = [];
   ui.close.mockClear();
-  toasts.length = 0;
   row = {
     ...draftOf("d"),
     project_id: null,
@@ -148,41 +114,26 @@ beforeEach(async () => {
   read.call.answer(json(200, { data: [row], total: 1, next_cursor: null }));
   await read.promise;
   tab.nerve.calls.length = 0;
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
-const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 /** Opens the draft, or a new one for null. */
 const render = (draft: Draft | null = row, offersPublish = false) => {
   const mode: IssueModalMode = draft ? { kind: "draft-edit", draft, offersPublish } : { kind: "draft-create" };
-  return act(async () =>
-    renderer.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={ui.close} />))
-  );
+  return draw(<CreateUpdateIssueModalBase {...mode} isOpen onClose={ui.close} />, tab.app);
 };
 async function input(selector: string, text: string) {
-  const node = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+  const node = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
   expect(node).not.toBeNull();
-  await act(async () => {
-    const proto = node instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(node, text);
-    node.dispatchEvent(new Event("input", { bubbles: true }));
-    node.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await type(node, text);
 }
 const submit = () =>
-  act(async () =>
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
-  );
+  act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the priority and all unresolved references", async () => {
   await render();
-  expect(container.querySelector('[aria-label="description"]')).not.toBeNull();
+  expect(host.querySelector('[aria-label="description"]')).not.toBeNull();
   await input('input[name="name"]', "");
   await submit();
   await act(async () => until(() => tab.nerve.calls.length === 1, "save unassigned draft"));
@@ -191,17 +142,17 @@ it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the p
   await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...row, payload: { ...row.payload, name: "" } })));
   expect(ui.close).toHaveBeenCalledOnce();
   expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")?.payload.name).toBe("");
-  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["success"]);
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it.each(["submit", "close"])("copying a native draft preserves its unresolved payload via %s", async (action) => {
-  await act(async () => renderer.render(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />)));
-  await click("make-a-copy");
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
+  await click(allNamed("button", "make-a-copy")[0]);
   await input('input[name="name"]', "Copied draft");
   if (action === "submit") await submit();
   else {
-    await click("discard");
-    await click("save_to_drafts", [...container.querySelectorAll('[role="dialog"]')].at(-1)!);
+    await click("discard", host);
+    await click("save_to_drafts", [...host.querySelectorAll('[role="dialog"]')].at(-1)!);
   }
   await act(async () => until(() => tab.nerve.calls.length === 1, "copy draft"));
   expect(tab.nerve.calls[0]).toMatchObject({
@@ -210,7 +161,7 @@ it.each(["submit", "close"])("copying a native draft preserves its unresolved pa
     body: { project_id: null, payload: { ...row.payload, name: "Copied draft" } },
   });
   await act(async () => tab.nerve.calls[0]!.answer(problem(422, "validation_failed")));
-  expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("Copied draft");
+  expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("Copied draft");
   expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")).toEqual(row);
 });
 it.each([403, 422])("keepsDraftInputAndDialogAfterRefusal (%s)", async (status) => {
@@ -221,15 +172,15 @@ it.each([403, 422])("keepsDraftInputAndDialogAfterRefusal (%s)", async (status) 
   await act(async () => until(() => tab.nerve.calls.length === 1, "save"));
   await act(async () => tab.nerve.calls[0]!.answer(problem(status, "forbidden")));
   expect(ui.close).not.toHaveBeenCalled();
-  expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("unsaved name");
-  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="description"]')!.value).toBe("new HTML");
+  expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("unsaved name");
+  expect(host.querySelector<HTMLTextAreaElement>('[aria-label="description"]')!.value).toBe("new HTML");
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
 });
 it("clearing the selected project is saved as null and is not replaced by the first allowed project", async () => {
   ui.projects = ["A"];
   row = { ...row, project_id: "A", payload: { ...row.payload, parent_id: undefined } };
   await render(row);
-  const select = container.querySelector<HTMLSelectElement>('[aria-label="project"]')!;
+  const select = host.querySelector<HTMLSelectElement>('[aria-label="project"]')!;
   expect(select.disabled).toBe(false);
   await act(async () => {
     select.value = "";
@@ -257,7 +208,7 @@ it.each([403, 409, 422])(
     await render(row, true);
     await input('input[name="name"]', "publish me");
     await act(async () =>
-      [...container.querySelectorAll<HTMLButtonElement>("button")]
+      [...host.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.textContent === "add_to_project")!
         .click()
     );
@@ -275,14 +226,14 @@ it.each([403, 409, 422])(
     );
     expect(ui.close).not.toHaveBeenCalled();
     expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")).toEqual(saved);
-    expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("publish me");
+    expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("publish me");
   }
 );
 
 it("saveFailureNeverPublishes: repeated publish clicks send one PATCH and keep the form after refusal", async () => {
   await render(row, true);
   await input('input[name="name"]', "keep this input");
-  const publish = [...container.querySelectorAll("button")].find((node) => node.textContent === "add_to_project")!;
+  const publish = [...host.querySelectorAll("button")].find((node) => node.textContent === "add_to_project")!;
   await act(async () => {
     publish.click();
     publish.click();
@@ -293,14 +244,14 @@ it("saveFailureNeverPublishes: repeated publish clicks send one PATCH and keep t
   await act(async () => tab.nerve.calls[0]!.answer(problem(422, "validation_failed")));
   expect(tab.nerve.calls).toHaveLength(1);
   expect(ui.close).not.toHaveBeenCalled();
-  expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("keep this input");
+  expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("keep this input");
   expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")).toEqual(row);
 });
 
 it("publishSavesThenSendsNoBody and confirmedPublishRetriesOnlyReads: confirmed publication consumes the draft despite a failed total refresh", async () => {
   await render(row, true);
   await input('input[name="name"]', "latest publish");
-  await click("add_to_project");
+  await click("add_to_project", host);
   await act(async () => until(() => tab.nerve.calls.length === 1, "save latest form"));
   const payload = { ...row.payload, name: "latest publish" };
   expect(tab.nerve.calls[0]).toMatchObject({
@@ -338,12 +289,12 @@ it("publishSavesThenSendsNoBody and confirmedPublishRetriesOnlyReads: confirmed 
 });
 
 it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft and deletes it with workspace membership", async () => {
-  await act(async () => renderer.render(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />)));
-  expect(container.textContent).toContain(row.payload.name);
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
+  expect(host.textContent).toContain(row.payload.name);
   await act(async () =>
-    container.querySelector('[data-issue-id="d"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    host.querySelector('[data-issue-id="d"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
   );
-  expect(container.querySelector('[aria-label="description"]')).not.toBeNull();
+  expect(host.querySelector('[aria-label="description"]')).not.toBeNull();
   await input('input[name="name"]', "edited in row");
   await submit();
   await act(async () => until(() => tab.nerve.calls.length === 1, "row save"));
@@ -351,39 +302,34 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
     tab.nerve.calls[0]!.answer(json(200, { ...row, payload: { ...row.payload, name: "edited in row" } }))
   );
   expect(tab.nerve.calls).toHaveLength(1);
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
-  await click("delete");
-  await click("confirm delete");
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
+  await click(allNamed("button", "delete", host)[0]);
+  await click("confirm delete", host);
   await act(async () => until(() => tab.nerve.calls.length === 2, "delete"));
   expect(tab.nerve.calls[1]).toMatchObject({ method: "DELETE", path: "/api/v0/drafts/d" });
   await act(async () => tab.nerve.calls[1]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => tab.nerve.calls.length === 3, "authoritative total"));
   await act(async () => tab.nerve.calls[2]!.answer(json(200, { data: [], total: 0, next_cursor: null })));
-  expect(container.querySelector('[data-issue-id="d"]')).toBeNull();
+  expect(host.querySelector('[data-issue-id="d"]')).toBeNull();
 });
 it.each([403, 422])("a refused draft deletion leaves the actual dialog and record present (%s)", async (status) => {
-  await act(async () => renderer.render(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />)));
-  await click("delete");
-  await click("confirm delete");
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
+  await click(allNamed("button", "delete", host)[0]);
+  await click("confirm delete", host);
   await act(async () => until(() => tab.nerve.calls.length === 1, "refused delete"));
-  await click("cancel delete");
-  expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
+  await click("cancel delete", host);
+  expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
   await act(async () => tab.nerve.calls[0]!.answer(problem(status, "forbidden")));
-  expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
-  expect(container.querySelector('[data-issue-id="d"]')).not.toBeNull();
+  expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+  expect(host.querySelector('[data-issue-id="d"]')).not.toBeNull();
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
 });
-async function click(text: string, within: ParentNode = container) {
-  const button = [...within.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === text);
-  expect(button, text).toBeDefined();
-  await act(async () => button!.click());
-}
 
 it("a new draft's form goes once the caller may keep no drafts", async () => {
   await render(null);
-  expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(host.querySelector('[role="dialog"]')).not.toBeNull();
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("a late save after workspace permission loss cannot close, navigate, notify or expose the former draft", async () => {
@@ -393,10 +339,10 @@ it("a late save after workspace permission loss cannot close, navigate, notify o
   await act(async () => until(() => tab.nerve.calls.length === 1, "pending save"));
   const save = tab.nerve.calls[0]!;
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
   await act(async () => save.answer(json(200, { ...row, payload: { name: "retired edit" } })));
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
   expect(ui.close).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);
 });
@@ -404,21 +350,21 @@ it("a late save after workspace permission loss cannot close, navigate, notify o
 it("saving a new unassigned draft on close holds the discard dialog and preserves input after refusal", async () => {
   await render(null);
   await input('input[name="name"]', "keep this draft");
-  await click("discard");
-  await click("save_to_drafts");
+  await click("discard", host);
+  await click(allNamed("button", "save_to_drafts", host)[0]);
   await act(async () => until(() => tab.nerve.calls.length === 1, "save on close"));
   expect(tab.nerve.calls[0]).toMatchObject({
     method: "POST",
     path: "/api/v0/workspaces/ws/drafts",
     body: { project_id: null, payload: { name: "keep this draft" } },
   });
-  const confirmation = [...container.querySelectorAll('[role="dialog"]')].at(-1)!;
+  const confirmation = [...host.querySelectorAll('[role="dialog"]')].at(-1)!;
   await click("discard", confirmation);
   expect(ui.close).not.toHaveBeenCalled();
   await click("cancel", confirmation);
   expect(ui.close).not.toHaveBeenCalled();
   await act(async () => tab.nerve.calls[0]!.answer(problem(422, "validation_failed")));
-  expect(container.textContent).toContain("issue.draft.save_prompt.title");
-  expect(container.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("keep this draft");
+  expect(host.textContent).toContain("issue.draft.save_prompt.title");
+  expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("keep this draft");
   expect(ui.close).not.toHaveBeenCalled();
 });

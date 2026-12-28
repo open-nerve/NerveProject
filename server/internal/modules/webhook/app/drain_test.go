@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -13,21 +14,22 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // drainRecheck is the calls of a row's recheck up to its head, in a write transaction (tx①).
-var drainRecheck = []string{"begin write", "hook", "head"}
+var drainRecheck = []string{"Begin write", "HookForDelivery", "Head"}
 
 // drainIdle is the calls of a turn that finds nothing due: the chain ends under its fence, in the recheck's
 // transaction.
-var drainIdle = []string{"begin write", "hook", "head", "end-if-idle", "end write"}
+var drainIdle = []string{"Begin write", "HookForDelivery", "Head", "EndIfIdle", "Commit write"}
 
 // drainDelivered is the calls of a turn that delivers the row name, answered 2xx: the recheck, which decides on bob
 // and opens the secret, in a write transaction; the render as bob in a read-only one of its own; the request outside
 // any; the log in a write transaction that checks the token first, ending the row and clearing the failures.
 func drainDelivered(name string) []string {
-	return []string{"begin write", "hook", "head", "authorize bob webhook.write acme", "open", "end write", "begin read", "render bob issue",
-		"end read", "post", "begin write", "holds", "log bob", "finish " + name, "clear", "end write"}
+	return []string{"Begin write", "HookForDelivery", "Head", "Authorize bob webhook.write acme", "Open", "Commit write", "Begin read", "Render bob issue",
+		"Commit read", "Post outside tx", "Begin write", "HoldsChain", "InsertLog bob", "Finish " + name, "ClearFailures", "Commit write"}
 }
 
 // wantDrainCalls fails t unless w's calls were want, in order.
@@ -48,8 +50,8 @@ func TestADrainDeliversRowAfterRowInItsPhases(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil {
 		t.Fatalf("Work = %v, %v; want DrainDone, nil", outcome, err)
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainDelivered("r1"), drainDelivered("r2"), drainIdle,
-		[]string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainDelivered("r1"), drainDelivered("r2"), drainIdle,
+		[]string{"Release slow=false"})...)
 	if len(w.rows) != 0 || w.token != uuid.Nil() || w.wake != nil {
 		t.Errorf("rows %d, token %v, wake %v; want none left and the chain ended, nothing to wake", len(w.rows), w.token, w.wake)
 	}
@@ -100,7 +102,7 @@ func TestAStaleTokenOnlyBeats(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil {
 		t.Errorf("Work = %v, %v; want DrainDone, nil", outcome, err)
 	}
-	wantDrainCalls(t, w, "beat")
+	wantDrainCalls(t, w, "Beat outside tx")
 }
 
 // With deliveries off (webhook.delivery_enabled, M8 P2d spec §2.7 step 2, R11) a step takes no slot and reads, sends,
@@ -113,13 +115,27 @@ func TestDeliveriesOffEndTheChainsRowsUnread(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || w.token != uuid.Nil() {
 		t.Errorf("Work = %v, %v, rows %d, token %v; want DrainDone, none left, the chain ended", outcome, err, len(w.rows), w.token)
 	}
-	wantDrainCalls(t, w, "beat", "end rows ping=true batch=1000", "begin write", "end-if-idle", "end write")
+	wantDrainCalls(t, w, "Beat outside tx", "EndDeliveries ping=true batch=1000 outside tx", "Begin write", "EndIfIdle", "Commit write")
 	full := newDrainWorld(1001)
 	full.enabled = false
 	if outcome, err := full.work(t); outcome != app.DrainMore || err != nil || len(full.rows) != 1 {
 		t.Errorf("a full batch: Work = %v, %v, rows %d; want DrainMore, one left", outcome, err, len(full.rows))
 	}
-	wantDrainCalls(t, full, "beat", "end rows ping=true batch=1000")
+	wantDrainCalls(t, full, "Beat outside tx", "EndDeliveries ping=true batch=1000 outside tx")
+}
+
+// A row a write inserted while the end's fence waited, deliveries still off, keeps the chain: the step answers
+// DrainMore, for its next to end that row, and the token stays the job's.
+func TestDeliveriesOffGoOnToARowInsertedAtTheFence(t *testing.T) {
+	w := newDrainWorld(1)
+	w.enabled, w.atFence = false, func() { w.atFence = nil; w.add(1) }
+	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 1 || w.token != w.job {
+		t.Errorf("Work = %v, %v, rows %d, token %v; want DrainMore, the row left, the chain %v kept", outcome, err, len(w.rows), w.token, w.job)
+	}
+	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || w.token != uuid.Nil() || len(w.sent) != 0 {
+		t.Errorf("the next step: Work = %v, %v, rows %d, token %v, sent %d; want DrainDone, none left, none sent, the chain ended",
+			outcome, err, len(w.rows), w.token, len(w.sent))
+	}
 }
 
 // Every row a step ends without a request sends nothing, logs nothing and counts nothing (M8 design 3.3, 3.6, M8 P2d
@@ -130,10 +146,10 @@ func TestDeliveriesOffEndTheChainsRowsUnread(t *testing.T) {
 // webhook.disable_after turns it off for its backlog and ends its rows; a row that does not read ends; a resource the
 // owner does not read ends the row after the render. Each ending batch is at most 1000 rows.
 func TestRowsEndedWithoutARequest(t *testing.T) {
-	decided := append(slices.Clone(drainRecheck), "authorize bob webhook.write acme")
-	opened := append(slices.Clone(decided), "open")
+	decided := append(slices.Clone(drainRecheck), "Authorize bob webhook.write acme")
+	opened := append(slices.Clone(decided), "Open")
 	ended := func(head []string, ends ...string) []string {
-		return slices.Concat(head, ends, []string{"end write"}, drainIdle)
+		return slices.Concat(head, ends, []string{"Commit write"}, drainIdle)
 	}
 	for _, tt := range []struct {
 		name     string
@@ -141,28 +157,28 @@ func TestRowsEndedWithoutARequest(t *testing.T) {
 		turns    []string
 		disabled []domain.DisabledReason
 	}{
-		{"its row purged", func(w *drainWorld) { w.found = false }, []string{"begin write", "hook", "end write"}, nil},
+		{"its row purged", func(w *drainWorld) { w.found = false }, []string{"Begin write", "HookForDelivery", "Commit write"}, nil},
 		{"its token another's by the head", func(w *drainWorld) { w.job, w.beatHeld = uuid.NewV7(), true }, append(slices.Clone(drainRecheck),
-			"end write"), nil},
-		{"deleted", func(w *drainWorld) { w.hook.DeletedAt = &created; w.addPing() }, ended(drainRecheck, "end rows ping=true batch=1000"), nil},
-		{"off", func(w *drainWorld) { w.hook.Active = false }, ended(drainRecheck, "end rows ping=false batch=1000"), nil},
-		{"not taking the kind", func(w *drainWorld) { w.hook.Issue = false }, ended(drainRecheck, "finish r1"), nil},
+			"Commit write"), nil},
+		{"deleted", func(w *drainWorld) { w.hook.DeletedAt = &created; w.addPing() }, ended(drainRecheck, "EndDeliveries ping=true batch=1000"), nil},
+		{"off", func(w *drainWorld) { w.hook.Active = false }, ended(drainRecheck, "EndDeliveries ping=false batch=1000"), nil},
+		{"not taking the kind", func(w *drainWorld) { w.hook.Issue = false }, ended(drainRecheck, "Finish r1"), nil},
 		{"its owner unseen", func(w *drainWorld) { w.refuse[bob] = shared.ErrNotVisible },
-			ended(decided, "disable owner_not_admin", "end rows ping=false batch=1000"), []domain.DisabledReason{domain.DisabledOwnerNotAdmin}},
+			ended(decided, "DisableForOwner", "EndDeliveries ping=false batch=1000"), []domain.DisabledReason{domain.DisabledOwnerNotAdmin}},
 		{"its owner refused", func(w *drainWorld) { w.refuse[bob] = shared.Forbidden() },
-			ended(decided, "disable owner_not_admin", "end rows ping=false batch=1000"), []domain.DisabledReason{domain.DisabledOwnerNotAdmin}},
+			ended(decided, "DisableForOwner", "EndDeliveries ping=false batch=1000"), []domain.DisabledReason{domain.DisabledOwnerNotAdmin}},
 		{"its secret not opening", func(w *drainWorld) { w.openErr = errDrainFailed },
-			ended(opened, "disable secret_unavailable", "end rows ping=false batch=1000"), []domain.DisabledReason{domain.DisabledSecretUnavailable}},
+			ended(opened, "DisableForSecret", "EndDeliveries ping=false batch=1000"), []domain.DisabledReason{domain.DisabledSecretUnavailable}},
 		{"off, its test delivery's owner refused", func(w *drainWorld) {
 			w.rows, w.hook.Active, w.refuse[bob] = nil, false, shared.Forbidden()
 			w.addPing()
 		},
-			ended(decided, "disable owner_not_admin", "finish ping"), nil},
+			ended(decided, "DisableForOwner", "Finish ping"), nil},
 		{"behind", func(w *drainWorld) { w.rows[0].OccurredAt = moment.Add(-2 * time.Hour) },
-			ended(opened, "backlog", "end rows ping=false batch=1000"), []domain.DisabledReason{domain.DisabledBacklog}},
-		{"not reading", func(w *drainWorld) { w.rows[0].EventType = "issue.exploded" }, ended(opened, "finish r1"), nil},
+			ended(opened, "DisableForBacklog", "EndDeliveries ping=false batch=1000"), []domain.DisabledReason{domain.DisabledBacklog}},
+		{"not reading", func(w *drainWorld) { w.rows[0].EventType = "issue.exploded" }, ended(opened, "Finish r1"), nil},
 		{"its resource hidden", func(w *drainWorld) { w.rendering = shared.Rendering{Seen: shared.RenderHidden} },
-			slices.Concat(opened, []string{"end write", "begin read", "render bob issue", "end read", "finish r1"}, drainIdle), nil},
+			slices.Concat(opened, []string{"Commit write", "Begin read", "Render bob issue", "Commit read", "Finish r1 outside tx"}, drainIdle), nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newDrainWorld(1)
@@ -170,7 +186,7 @@ func TestRowsEndedWithoutARequest(t *testing.T) {
 			if outcome, err := w.work(t); outcome != app.DrainDone || err != nil {
 				t.Errorf("Work = %v, %v; want DrainDone, nil", outcome, err)
 			}
-			wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, tt.turns, []string{"release slow=false"})...)
+			wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, tt.turns, []string{"Release slow=false"})...)
 			if len(w.sent) != 0 || len(w.logs) != 0 || len(w.failures) != 0 || !slices.Equal(w.disabled, tt.disabled) {
 				t.Errorf("sent %d, logged %d, counted %d, disabled %v; want nothing but disabled %v", len(w.sent), len(w.logs), len(w.failures),
 					w.disabled, tt.disabled)
@@ -190,14 +206,14 @@ func TestNothingDueEndsTheChainUnderItsFence(t *testing.T) {
 		t.Errorf("Work = %v, %v, token %v, wake %v, rows %d; want DrainDone, the chain ended to wake in an hour", outcome, err, w.token, w.wake,
 			len(w.rows))
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainIdle, []string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainIdle, []string{"Release slow=false"})...)
 	more := newDrainWorld(0)
 	more.atFence = func() { more.atFence = nil; more.add(1) }
 	if outcome, err := more.work(t); outcome != app.DrainDone || err != nil || len(more.sent) != 1 {
 		t.Errorf("a row inserted at the fence: Work = %v, %v, sent %d; want DrainDone after sending it", outcome, err, len(more.sent))
 	}
-	wantDrainCalls(t, more, slices.Concat([]string{"beat", "take acme hook"}, drainIdle, drainDelivered("r1"), drainIdle,
-		[]string{"release slow=false"})...)
+	wantDrainCalls(t, more, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainIdle, drainDelivered("r1"), drainIdle,
+		[]string{"Release slow=false"})...)
 }
 
 // A row a write made due at its own moment while the fence waited is due by the moment the end reads once it holds the
@@ -212,8 +228,8 @@ func TestARowDueAtItsWritersMomentAtTheFenceKeepsTheChain(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.sent) != 1 || len(w.rows) != 0 {
 		t.Errorf("Work = %v, %v, sent %d, rows %d; want DrainDone after sending the writer's row", outcome, err, len(w.sent), len(w.rows))
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainIdle, drainDelivered("r1"), drainIdle,
-		[]string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainIdle, drainDelivered("r1"), drainIdle,
+		[]string{"Release slow=false"})...)
 }
 
 // What the receiver answered decides the row (M8 design 3.3, M8 P2d spec §2.7 step 4 d, R7): a 2xx ends it and clears
@@ -250,9 +266,14 @@ func TestTheAnswerDecidesTheRow(t *testing.T) {
 			if tt.failed {
 				counted = []drainFailure{{moment, time.Hour, tt.final}}
 			}
-			if !slices.Equal(w.failures, counted) || slices.Contains(w.calls, "clear") == tt.failed {
+			if !slices.Equal(w.failures, counted) || slices.Contains(w.calls, "ClearFailures") == tt.failed {
 				t.Errorf("counted %+v, calls %q; want %+v, cleared only after a success", w.failures, w.calls, counted)
 			}
+			settled := []string{"Finish r1", "ClearFailures"}
+			if tt.failed {
+				settled = []string{map[bool]string{true: "Finish r1", false: "Reschedule r1"}[tt.final], fmt.Sprintf("RecordFailure final=%t", tt.final)}
+			}
+			sharedtest.WantOrder(t, w.calls, slices.Concat([]string{"Begin write", "HoldsChain", "InsertLog bob"}, settled, []string{"Commit write"})...)
 			if ends != (len(w.rows) == 0) || ends != (len(w.rescheduled) == 0) {
 				t.Fatalf("rows %d, rescheduled %v; want ended %v, else rescheduled", len(w.rows), w.rescheduled, ends)
 			}
@@ -279,9 +300,9 @@ func TestATestDeliveryGoesOutWhileOffOnceAndCountsNothing(t *testing.T) {
 		if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.failures) != 0 {
 			t.Errorf("%+v: Work = %v, %v, rows %d, counted %v; want DrainDone, none left, nothing counted", answer, outcome, err, len(w.rows), w.failures)
 		}
-		wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainRecheck, []string{"authorize bob webhook.write acme", "open",
-			"end write", "post", "begin write", "holds", "log bob", "finish ping", "end write"}, drainRecheck,
-			[]string{"end rows ping=false batch=1000", "end write"}, drainIdle, []string{"release slow=false"})...)
+		wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainRecheck, []string{"Authorize bob webhook.write acme", "Open",
+			"Commit write", "Post outside tx", "Begin write", "HoldsChain", "InsertLog bob", "Finish ping", "Commit write"}, drainRecheck,
+			[]string{"EndDeliveries ping=false batch=1000", "Commit write"}, drainIdle, []string{"Release slow=false"})...)
 		var body struct {
 			Type string          `json:"type"`
 			Data json.RawMessage `json:"data"`
@@ -301,7 +322,7 @@ func TestTheLogRowIsTheOwnersTheDrainRenderedFor(t *testing.T) {
 	if _, err := w.work(t); err != nil || len(w.logs) != 1 || w.logs[0].OwnerID != bob {
 		t.Fatalf("Work: %v, logged %+v; want one row, bob's", err, w.logs)
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainDelivered("r1"), drainIdle, []string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainDelivered("r1"), drainIdle, []string{"Release slow=false"})...)
 }
 
 // The log's transaction checks the token first (M8 P2d spec §2.7 step 4 d, R12): a chain reclaimed while its
@@ -313,8 +334,8 @@ func TestALogThatFindsTheTokenGoneLogsAlone(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil {
 		t.Errorf("Work = %v, %v; want DrainDone, nil", outcome, err)
 	}
-	wantDrainCalls(t, w, "beat", "take acme hook", "begin write", "hook", "head", "authorize bob webhook.write acme", "open", "end write",
-		"begin read", "render bob issue", "end read", "post", "begin write", "holds", "log bob", "end write", "release slow=false")
+	wantDrainCalls(t, w, "Beat outside tx", "Take acme hook", "Begin write", "HookForDelivery", "Head", "Authorize bob webhook.write acme", "Open", "Commit write",
+		"Begin read", "Render bob issue", "Commit read", "Post outside tx", "Begin write", "HoldsChain", "InsertLog bob", "Commit write", "Release slow=false")
 	if len(w.logs) != 1 || len(w.rows) != 1 || w.rows[0].Attempts != 0 || !w.rows[0].due.Equal(drainStart) || len(w.failures) != 0 {
 		t.Errorf("logged %d, rows %d, counted %v; want the log alone, the row as it was", len(w.logs), len(w.rows), w.failures)
 	}

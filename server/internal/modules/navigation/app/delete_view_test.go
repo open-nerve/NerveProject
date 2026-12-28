@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The grants a decision gives on a view's change and deletion (shared.Grant, access decide.go): the project's admin;
@@ -42,6 +43,7 @@ type change struct {
 	writers func(*world) []uuid.UUID
 }
 
+// changes are the update, then the deletion.
 var changes = []change{
 	{"update", func(t *testing.T, w *world, id uuid.UUID) error {
 		project, workspace := noWords(w)
@@ -86,12 +88,10 @@ func TestDeletingAView(t *testing.T) {
 		view  func(*world) domain.View
 		calls []string
 	}{
-		{"project", webView, []string{"view webView", "authorize alice view.delete acme/web",
-			"begin write", "share workspace acme", "share project web", "lock view webView", "authorize alice view.delete acme/web",
-			"now", "delete webView by alice", "delete favorites of view webView by alice", "end write"}},
-		{"workspace", acmeView, []string{"view acmeView", "authorize alice workspace_view.delete acme/-",
-			"begin write", "share workspace acme", "lock view acmeView", "authorize alice workspace_view.delete acme/-",
-			"now", "delete acmeView by alice", "delete favorites of view acmeView by alice", "end write"}},
+		{"project", webView, append(decided("view.delete", "acme/web"),
+			"Now", "DeleteView webView by alice", "DeleteFavoritesOfTarget view webView by alice", "Commit write")},
+		{"workspace", acmeView, append(decided("workspace_view.delete", "acme/-"),
+			"Now", "DeleteView acmeView by alice", "DeleteFavoritesOfTarget view acmeView by alice", "Commit write")},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()
@@ -99,7 +99,7 @@ func TestDeletingAView(t *testing.T) {
 			if err := remove(t, w, v.ID); err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, tt.calls...)
+			sharedtest.WantWrites(t, w.calls, tt.calls...)
 			if !reflect.DeepEqual(w.deleted, []deletion{{id: v.ID, by: alice, at: moment}}) {
 				t.Errorf("deleted %+v; want the view by alice at the moment", w.deleted)
 			}
@@ -137,7 +137,8 @@ func TestWhoChangesAndDeletesAView(t *testing.T) {
 		{"the workspace's guest, another's", false, false, workspaceGuest, refused, want403, want403},
 		{"the workspace's member, his own", false, true, workspaceMember, nil, nil, nil},
 	} {
-		for _, c := range changes {
+		for i, want := range []func(*testing.T, error){tt.update, tt.delete} {
+			c := changes[i]
 			t.Run(c.name+"/"+tt.name, func(t *testing.T) {
 				w := newWorld()
 				v := acmeView(w)
@@ -149,10 +150,6 @@ func TestWhoChangesAndDeletesAView(t *testing.T) {
 				}
 				decides(tt.grant, tt.rule)(w)
 				err := c.run(t, w, v.ID)
-				want := tt.update
-				if c.name == "delete" {
-					want = tt.delete
-				}
 				if want == nil {
 					c.wantDone(t, w, err)
 					return

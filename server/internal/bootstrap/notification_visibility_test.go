@@ -43,25 +43,6 @@ func holdNotificationDeletions(t *testing.T, pool *pgxpool.Pool) {
 	})
 }
 
-// inboxIDs are the ids of the account name's notifications in acme that
-// query lists, sorted (inbox).
-func (w issueWorld) inboxIDs(t *testing.T, name, query string) []string {
-	t.Helper()
-	return slices.Sorted(slices.Values(noteIDs(w.inbox(t, name, query).rows)))
-}
-
-// unreadOf is the account name's unread counts in acme, the all tab's and
-// the mentions tab's.
-func (w issueWorld) unreadOf(t *testing.T, name string) (all, mentions int) {
-	t.Helper()
-	var counts struct {
-		All      int `json:"all"`
-		Mentions int `json:"mentions"`
-	}
-	decodeAnswer(t, w.send(t, name, http.MethodGet, inboxPath+"/unread-count", "", http.StatusOK), &counts)
-	return counts.All, counts.Mentions
-}
-
 // marksAllRead is how many of the account name's notifications in acme
 // mark-all-read marks, of the all tab by default.
 func (w issueWorld) marksAllRead(t *testing.T, name string) int {
@@ -101,18 +82,6 @@ func (w issueWorld) shows(t *testing.T, name string, listed []string, unread int
 	if marked := w.marksAllRead(t, name); marked != unread {
 		t.Errorf("%s's mark-all-read marked %d; want %d", name, marked, unread)
 	}
-}
-
-// memberRow is the id of the account name's undeleted row of table, a
-// table of memberships whose column scope holds the project or the
-// workspace of id.
-func (w issueWorld) memberRow(t *testing.T, table, scope string, id uuid.UUID, name string) string {
-	t.Helper()
-	rows := queryIDs(t, w.pool, "SELECT id FROM "+table+" WHERE "+scope+" = $1 AND member_id = $2 AND deleted_at IS NULL", id, w.ids[name])
-	if len(rows) != 1 {
-		t.Fatalf("%s's memberships of %s in %s: %v; want one", name, id, table, rows)
-	}
-	return rows[0].String()
 }
 
 // A receiver's notifications in acme show what he reads now (M7 P1c spec

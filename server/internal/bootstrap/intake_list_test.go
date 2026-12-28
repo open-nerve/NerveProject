@@ -60,34 +60,6 @@ func (p intakePage) row(t *testing.T, id uuid.UUID) intakeRow {
 // wired as bootstrap wires it on a test clock (readingOn).
 type reader func(t *testing.T, path string) string
 
-func (w issueWorld) reading(name string) reader {
-	return func(t *testing.T, path string) string {
-		t.Helper()
-		return w.send(t, name, http.MethodGet, path, "", http.StatusOK)
-	}
-}
-
-func (w issueWorld) readingOn(route moduleRoute, name string) reader {
-	return func(t *testing.T, path string) string {
-		t.Helper()
-		return route.answerWithin(t, w.contract, http.MethodGet, path, w.ids[name], "", http.StatusOK)
-	}
-}
-
-// intakeOf is the page read answers of Web's intake list with query: its
-// three keys, and a list of rows, never null.
-func (w issueWorld) intakeOf(t *testing.T, read reader, query string) intakePage {
-	t.Helper()
-	raw := read(t, intakePath(w.web)+"?"+query)
-	listKeys(t, []byte(raw), "total", "data", "next_cursor")
-	var page intakePage
-	decodeAnswer(t, raw, &page)
-	if page.Data == nil {
-		t.Fatalf("the intake list %s: data must be a list", raw)
-	}
-	return page
-}
-
 // listsIntake checks read lists Web's intake with query on one page: want,
 // in its order, its total theirs, without a cursor; and returns the page.
 func (w issueWorld) listsIntake(t *testing.T, read reader, query string, want ...uuid.UUID) intakePage {

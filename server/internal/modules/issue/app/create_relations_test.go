@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // nearID and farID are the ids of newRelate's other work items, near's
@@ -40,7 +41,7 @@ func newRelate() (*app.CreateIssueRelations, *world, *fakeRelations, uuid.UUID, 
 
 // relateOver is createIssueRelations over w's locks and rel.
 func relateOver(w *world, rel *fakeRelations) *app.CreateIssueRelations {
-	return app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: w.log.clock()})
 }
 
 // reaching are the calls of alice's addition of relations from the work
@@ -105,9 +106,7 @@ func TestCreateIssueRelationsRelatesTheWorkItemToOthers(t *testing.T) {
 			calls := slices.Concat(reaching(id, r), []string{line("Related", id, others), "Now", line("InsertRelations", 2),
 				line("MarkChanged", sorted([]uuid.UUID{id, r.near.ID, r.far.ID})), line("InsertActivities", 4), line("UnfilteredIssueSummaries", others),
 				counted(others...)})
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			if len(rel.inserted) != 2 {
 				t.Fatalf("the relations %+v, want two", rel.inserted)
 			}
@@ -153,34 +152,34 @@ func TestCreateIssueRelationsRelatesTheWorkItemToOthers(t *testing.T) {
 // 409 issue.archived, before any other is checked. None writes a row.
 func TestCreateIssueRelationsRefusals(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		kind  domain.RelationType
-		set   func(w *world, id *uuid.UUID)
-		want  error
-		calls int // of reaching's, before the use case's own
+		name string
+		kind domain.RelationType
+		set  func(w *world, id *uuid.UUID)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"an unknown type", "start_before", func(*world, *uuid.UUID) {}, domain.CheckNewRelations("start_before", []uuid.UUID{web}), 0},
-		{"no work item", domain.RelatesTo, func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, 1},
+		{"an unknown type", "start_before", func(*world, *uuid.UUID) {}, domain.CheckNewRelations("start_before", []uuid.UUID{web}), sharedtest.AtItsInput},
+		{"no work item", domain.RelatesTo, func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, "GetIssue outside tx"},
 		{"a project not seen", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} },
-			domain.ErrIssueNotFound, 2},
+			domain.ErrIssueNotFound, "Authorize outside tx"},
 		{"a role not allowed", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} },
-			shared.Forbidden(), 2},
+			shared.Forbidden(), "Authorize outside tx"},
 		{"web deleted while the locks waited", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.project.locked = nil }, domain.ErrIssueNotFound,
-			8},
+			sharedtest.UnderTheLock},
 		{"the work item deleted meanwhile", domain.RelatesTo, func(w *world, _ *uuid.UUID) {
 			w.project.waited = func() { w.issues.issue.ID = uuid.NewV7() }
-		}, domain.ErrIssueNotFound, 9},
+		}, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 		{"no longer allowed", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.auth.answers = []error{3: shared.Forbidden()} },
-			shared.Forbidden(), 10},
+			shared.Forbidden(), sharedtest.UnderTheLock},
 		{"an archived project", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.project.locked.Archived, w.issues.archivedAt = true, &earlier },
-			domain.ErrProjectArchived, 14},
-		{"an archived work item", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.issues.archivedAt = &earlier }, domain.ErrIssueArchived, 14},
+			domain.ErrProjectArchived, sharedtest.UnderTheLock},
+		{"an archived work item", domain.RelatesTo, func(w *world, _ *uuid.UUID) { w.issues.archivedAt = &earlier }, domain.ErrIssueArchived, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, rel, id, r := newRelate()
 			tt.set(w, &id)
 			_, err := uc.Execute(as(alice), id, tt.kind, []uuid.UUID{r.far.ID, r.near.ID})
-			wantRefusal(t, w, err, tt.want, reaching(id, r)[:tt.calls])
+			wantRefusal(t, w, err, tt.want, tt.at)
 			wantNothingWritten(t, w, rel)
 		})
 	}
@@ -268,9 +267,13 @@ type relateCase struct {
 // and, once the precheck's calls have passed, far's read and its decision
 // again under the locks (reachUnder), after reaching's calls up to it.
 func TestCreateIssueRelationsStopsAtAFailingPort(t *testing.T) {
-	for _, port := range []string{"GetIssue", "Authorize", line("GetIssue", farID), line("Authorize", alice, domain.ActionRead, acme, ops),
-		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "UnfilteredIssueSummaries", "SubIssueCounts"} {
-		t.Run(port, func(t *testing.T) {
+	ports := map[string]string{"GetIssue of far": line("GetIssue", farID), "Authorize on far": line("Authorize", alice, domain.ActionRead, acme, ops)}
+	for _, port := range []string{"GetIssue", "Authorize", "LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities",
+		"UnfilteredIssueSummaries", "SubIssueCounts"} {
+		ports[port] = port
+	}
+	for name, port := range ports {
+		t.Run(name, func(t *testing.T) {
 			uc, w, _, id, _ := newRelate()
 			w.log.fail = port
 			_, err := uc.Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})
@@ -279,16 +282,15 @@ func TestCreateIssueRelationsStopsAtAFailingPort(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		name, port string
-		calls      int // of reaching's, the port's the last
 	}{
-		{"far read again under the locks", line("GetIssue", farID), 11},
-		{"far decided on again under the locks", line("Authorize", alice, domain.ActionRead, acme, ops), 12},
+		{"far read again under the locks", line("GetIssue", farID)},
+		{"far decided on again under the locks", line("Authorize", alice, domain.ActionRead, acme, ops)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			uc, w, _, id, r := newRelate()
+			uc, w, _, id, _ := newRelate()
 			w.project.waited = func() { w.log.fail = tt.port }
 			_, err := uc.Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})
-			wantStopped(t, w, err, tt.port, slices.Equal(w.log.calls, reaching(id, r)[:tt.calls]))
+			wantStoppedUnderTheLock(t, w, err, tt.port)
 		})
 	}
 }

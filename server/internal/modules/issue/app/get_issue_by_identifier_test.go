@@ -3,13 +3,13 @@ package app_test
 import (
 	"context"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // ops is acme's other project.
@@ -78,14 +78,13 @@ func newGetByIdentifier() (*app.GetIssueByIdentifier, byIdentifier, uuid.UUID) {
 }
 
 // identified are the calls of alice's read of web's work item number in
-// acme, read as id: acme by its slug and the decision in it, outside any
-// snapshot and without a row lock; acme's projects' identifiers; web's work
-// item of the number; then the work item, and the decision on it, as
-// getIssue reads it.
+// acme, read as id, in one snapshot and without a row lock: acme by its slug
+// and the decision in it; acme's projects' identifiers; web's work item of
+// the number; then the work item, and the decision on it, as getIssue reads
+// it.
 func identified(number int, id uuid.UUID) []string {
-	return []string{line("WorkspaceBySlug", "acme", "outside tx"), line("Authorize", alice, domain.ActionSearch, acme, uuid.UUID{}, "outside tx"),
-		line("Identifiers", acme, "outside tx"), line("IssueByNumber", web, number, "outside tx"), line("GetIssue", id, "outside tx"),
-		line("Authorize", alice, domain.ActionRead, acme, web, "outside tx")}
+	return []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionSearch, acme, uuid.UUID{}),
+		line("Identifiers", acme), line("IssueByNumber", web, number), line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web)}
 }
 
 // The work item, as getIssue answers it, whichever case its project's
@@ -93,15 +92,15 @@ func identified(number int, id uuid.UUID) []string {
 // ops's, and so is iş-7 once web's identifier is İŞ (M4 design 3.7).
 func TestGetIssueByIdentifierReadsTheWorkItem(t *testing.T) {
 	for _, tt := range []struct{ identifier, stored string }{{"WEB-7", "WEB"}, {"web-7", "WEB"}, {"wEb-7", "WEB"}, {"iş-7", "İŞ"}} {
-		uc, b, id := newGetByIdentifier()
-		b.projects.projects[1].Identifier = tt.stored
-		got, err := uc.Execute(as(alice), "acme", tt.identifier)
-		if want := readIssue(id); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("Execute(%s) = %+v, %v; want %+v", tt.identifier, got, err, want)
-		}
-		if calls := append(identified(7, id), counted(id)+" outside tx"); !slices.Equal(b.log.calls, readCalls(calls)) {
-			t.Errorf("%s: calls:\n%q\nwant\n%q", tt.identifier, b.log.calls, calls)
-		}
+		t.Run(tt.identifier, func(t *testing.T) {
+			uc, b, id := newGetByIdentifier()
+			b.projects.projects[1].Identifier = tt.stored
+			got, err := uc.Execute(as(alice), "acme", tt.identifier)
+			if want := readIssue(id); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("Execute(%s) = %+v, %v; want %+v", tt.identifier, got, err, want)
+			}
+			sharedtest.WantOrder(t, b.log.calls, append(identified(7, id), counted(id))...)
+		})
 	}
 }
 
@@ -123,48 +122,38 @@ func TestGetIssueByIdentifierRefusals(t *testing.T) {
 		slug       string
 		identifier string
 		want       error
-		calls      int // of identified's, then the count's
+		at         string // as wantGotTo has it
 	}{
-		{"no workspace", func(byIdentifier) {}, as(alice), "acne", "WEB-7", domain.ErrWorkspaceNotFound, 1},
+		{"no workspace", func(byIdentifier) {}, as(alice), "acne", "WEB-7", domain.ErrWorkspaceNotFound, "WorkspaceBySlug"},
 		{"a workspace he is no member of", func(b byIdentifier) { b.auth.answers = []error{shared.ErrNotVisible} }, as(alice), "acme", "WEB-7",
-			domain.ErrWorkspaceNotFound, 2},
+			domain.ErrWorkspaceNotFound, line("Authorize", alice, domain.ActionSearch)},
 		{"a workspace role outside the rule", func(b byIdentifier) { b.auth.answers = []error{shared.Forbidden()} }, as(alice), "acme", "WEB-7",
-			shared.Forbidden(), 2},
-		{"no identifier", func(byIdentifier) {}, as(alice), "acme", "WEB7", domain.ErrIssueNotFound, 2},
-		{"no project's identifier", func(byIdentifier) {}, as(alice), "acme", "WEBS-7", domain.ErrIssueNotFound, 3},
-		{"no work item of the number", func(byIdentifier) {}, as(alice), "acme", "WEB-8", domain.ErrIssueNotFound, 4},
+			shared.Forbidden(), line("Authorize", alice, domain.ActionSearch)},
+		{"no identifier", func(byIdentifier) {}, as(alice), "acme", "WEB7", domain.ErrIssueNotFound, line("Authorize", alice, domain.ActionSearch)},
+		{"no project's identifier", func(byIdentifier) {}, as(alice), "acme", "WEBS-7", domain.ErrIssueNotFound, "Identifiers"},
+		{"no work item of the number", func(byIdentifier) {}, as(alice), "acme", "WEB-8", domain.ErrIssueNotFound, "IssueByNumber"},
 		{"a project not seen", func(b byIdentifier) { b.auth.answers = []error{nil, shared.ErrNotVisible} }, as(alice), "acme", "WEB-7",
-			domain.ErrIssueNotFound, 6},
+			domain.ErrIssueNotFound, line("Authorize", alice, domain.ActionRead)},
 		{"another's, to a guest who sees only his own", func(b byIdentifier) { b.auth.grants = []shared.Grant{{}, ownOnly} }, as(alice), "acme",
-			"WEB-7", domain.ErrIssueNotFound, 6},
+			"WEB-7", domain.ErrIssueNotFound, line("Authorize", alice, domain.ActionRead)},
 		{"a role not allowed", func(b byIdentifier) { b.auth.answers = []error{nil, shared.Forbidden()} }, as(alice), "acme", "WEB-7",
-			shared.Forbidden(), 6},
-		{"the workspace's read fails", func(b byIdentifier) { b.log.fail = "WorkspaceBySlug" }, as(alice), "acme", "WEB-7", errDisk, 1},
-		{"the decision in the workspace fails", func(b byIdentifier) { b.log.fail = "Authorize" }, as(alice), "acme", "WEB-7", errDisk, 2},
-		{"the identifiers' read fails", func(b byIdentifier) { b.log.fail = "Identifiers" }, as(alice), "acme", "WEB-7", errDisk, 3},
-		{"the number's read fails", func(b byIdentifier) { b.log.fail = "IssueByNumber" }, as(alice), "acme", "WEB-7", errDisk, 4},
-		{"the work item's read fails", func(b byIdentifier) { b.log.fail = "GetIssue" }, as(alice), "acme", "WEB-7", errDisk, 5},
-		{"the count fails", func(b byIdentifier) { b.log.fail = "SubIssueCounts" }, as(alice), "acme", "WEB-7", errDisk, 7},
-		{"no caller", func(byIdentifier) {}, context.Background(), "acme", "WEB-7", shared.Unauthenticated(), 0},
+			shared.Forbidden(), line("Authorize", alice, domain.ActionRead)},
+		{"the workspace's read fails", func(b byIdentifier) { b.log.fail = "WorkspaceBySlug" }, as(alice), "acme", "WEB-7", errDisk, "WorkspaceBySlug"},
+		{"the decision in the workspace fails", func(b byIdentifier) { b.log.fail = "Authorize" }, as(alice), "acme", "WEB-7", errDisk, line("Authorize", alice, domain.ActionSearch)},
+		{"the identifiers' read fails", func(b byIdentifier) { b.log.fail = "Identifiers" }, as(alice), "acme", "WEB-7", errDisk, "Identifiers"},
+		{"the number's read fails", func(b byIdentifier) { b.log.fail = "IssueByNumber" }, as(alice), "acme", "WEB-7", errDisk, "IssueByNumber"},
+		{"the work item's read fails", func(b byIdentifier) { b.log.fail = "GetIssue" }, as(alice), "acme", "WEB-7", errDisk, "GetIssue"},
+		{"the count fails", func(b byIdentifier) { b.log.fail = "SubIssueCounts" }, as(alice), "acme", "WEB-7", errDisk, "SubIssueCounts"},
+		{"no caller", func(byIdentifier) {}, context.Background(), "acme", "WEB-7", shared.Unauthenticated(), sharedtest.AtItsInput},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			uc, b, id := newGetByIdentifier()
+			uc, b, _ := newGetByIdentifier()
 			tt.set(b)
 			got, err := uc.Execute(tt.ctx, tt.slug, tt.identifier)
 			if !reflect.DeepEqual(err, tt.want) || got.ID != (uuid.UUID{}) {
 				t.Errorf("Execute(%s, %s) = %+v, %v; want no work item and %v", tt.slug, tt.identifier, got, err, tt.want)
 			}
-			number := 7
-			if tt.identifier == "WEB-8" {
-				number = 8
-			}
-			calls := append(identified(number, id), counted(id)+" outside tx")[:tt.calls]
-			if tt.calls > 0 {
-				calls[0] = line("WorkspaceBySlug", tt.slug, "outside tx")
-			}
-			if !slices.Equal(b.log.calls, readCalls(calls)) {
-				t.Errorf("calls:\n%q\nwant\n%q", b.log.calls, calls)
-			}
+			wantGotTo(t, b.world, tt.at)
 		})
 	}
 }

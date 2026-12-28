@@ -5,11 +5,8 @@ import { initPromise, setLanguage, translate } from "@nerve/i18n";
 import { issueOf } from "@/store/issue/fake-issues";
 import { copyOf } from "./command-host";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext(undefined),
-}));
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 it.each([
   { language: "en", name: "First (copy)" },

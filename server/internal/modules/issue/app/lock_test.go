@@ -18,8 +18,8 @@ import (
 func gated(w *world, refuse error) (*app.CreateIssue, *app.UpdateIssue) {
 	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log, refuse: refuse}, fakeTx{log: w.log})
 	create := app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Issues: w.issues, Sequences: w.project, States: w.project,
-		Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}})})
-	update := app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+		Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock()})})
+	update := app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 	return create, update
 }
@@ -218,6 +218,79 @@ func TestAWriteOnEitherWorkItemTakesBothProjects(t *testing.T) {
 				}
 			}
 			wantAllAtOnce(t, w, tt.projects)
+		})
+	}
+}
+
+// gatedCalls are calls, those of a write from its precheck on, with its
+// entry in the gates of projects before its transaction begins, and its
+// leaving of them last.
+func gatedCalls(calls []string, projects ...uuid.UUID) []string {
+	begun := slices.Index(calls, "Begin")
+	return slices.Concat(calls[:begun], []string{line("Enter", anys(projects)...) + " outside tx"}, calls[begun:], []string{line("Leave", anys(projects)...)})
+}
+
+// A write across projects makes these calls and no other (reachingWrite): its
+// precheck, the gates, the projects locked at once, and the same reads and
+// decisions again under them. Nothing comes between the lock and the first
+// read, nor between the last decision and the write's own calls: a project
+// locked once more there, alone, would be locked out of the order that keeps
+// two such writes from waiting for each other.
+func TestAWriteAcrossProjectsLocksThemOnce(t *testing.T) {
+	_, w, rel, id, r := newRelate()
+	gated(w, nil)
+	if _, err := relateOver(w, rel).Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID}); err != nil {
+		t.Fatal(err)
+	}
+	others, all := []uuid.UUID{nearID, farID}, sorted([]uuid.UUID{id, nearID, farID})
+	want := gatedCalls(slices.Concat(reaching(id, r), []string{line("Related", id, others), "Now", line("InsertRelations", 2), line("MarkChanged", all),
+		line("InsertActivities", 4), line("UnfilteredIssueSummaries", others), counted(others...)}), sorted([]uuid.UUID{web, ops})...)
+	if !slices.Equal(w.log.calls, want) {
+		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
+	}
+}
+
+// So does a write on either of two work items (eitherWrite), whichever the
+// decision lets it through on.
+func TestAWriteOnEitherWorkItemLocksTheProjectsOnce(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		answers       []error // the Authorizer's
+		before, under int     // the decisions before the lock and under it
+	}{
+		{"decided on the first", nil, 1, 1},
+		{"decided on the second", []error{0: shared.Forbidden(), 2: shared.Forbidden()}, 2, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, w, rel := newUnrelate()
+			gated(w, nil)
+			w.auth.answers = tt.answers
+			if err := unrelateOver(w, rel).Execute(as(alice), relationID); err != nil {
+				t.Fatal(err)
+			}
+			want := gatedCalls(slices.Concat(unrelating(farID, tt.before, tt.under), []string{"Now", line("DeleteRelation", relationID),
+				line("MarkChanged", sorted([]uuid.UUID{nearID, farID})), line("InsertActivities", 2)}), sorted([]uuid.UUID{web, ops})...)
+			if !slices.Equal(w.log.calls, want) {
+				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
+			}
+		})
+	}
+}
+
+// A subscription makes these calls and no other (Locks.share): it enters no
+// write gate and locks no project, so it does not queue behind the project's
+// writes; its one lock is the work item's row, and nothing comes between the
+// decision under it and the row it writes but the clock.
+func TestASubscriptionLocksTheWorkItemsRowAlone(t *testing.T) {
+	for _, tt := range subscriptionWrites() {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSubscriptions()
+			if err := tt.run(s, as(alice)); err != nil {
+				t.Fatal(err)
+			}
+			if want := append(sharedCalls(s.id), "Now", tt.write); !slices.Equal(s.w.log.calls, want) {
+				t.Errorf("calls:\n%q\nwant\n%q", s.w.log.calls, want)
+			}
 		})
 	}
 }

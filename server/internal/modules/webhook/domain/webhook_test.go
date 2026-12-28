@@ -74,15 +74,17 @@ func TestApplyTakesOverOnARealChangeOnly(t *testing.T) {
 		{"is_active", domain.Patch{Active: ptr(false)}, domain.Patch{Active: ptr(true)},
 			func(w domain.Webhook) domain.Webhook { w.Active = false; return w }},
 	} {
-		for _, by := range []uuid.UUID{owner, another} {
-			got, ok := base.Apply(tt.patch, by, changed)
-			if want := changedBy(tt.changeWant(base), by); !ok || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s changed by %v: Apply = %+v, %v; want %+v, true", tt.name, by, got, ok, want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, by := range []uuid.UUID{owner, another} {
+				got, ok := base.Apply(tt.patch, by, changed)
+				if want := changedBy(tt.changeWant(base), by); !ok || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s changed by %v: Apply = %+v, %v; want %+v, true", tt.name, by, got, ok, want)
+				}
+				if got, ok := base.Apply(tt.same, by, changed); ok || got != base {
+					t.Errorf("%s given as it is by %v: Apply = %+v, %v; want the webhook as it was, false", tt.name, by, got, ok)
+				}
 			}
-			if got, ok := base.Apply(tt.same, by, changed); ok || got != base {
-				t.Errorf("%s given as it is by %v: Apply = %+v, %v; want the webhook as it was, false", tt.name, by, got, ok)
-			}
-		}
+		})
 	}
 	all := domain.Patch{URL: ptr(base.URL), Project: ptr(true), Issue: ptr(false), Cycle: ptr(true), Module: ptr(false),
 		IssueComment: ptr(false), Active: ptr(true)}
@@ -149,13 +151,15 @@ func TestRegeneratedTurnsOnOnlyAWebhookOffForItsSecret(t *testing.T) {
 			return w
 		}()},
 	} {
-		for _, by := range []uuid.UUID{owner, another} {
-			want := changedBy(tt.now, by)
-			want.SecretKeyID = keyNew
-			if got := tt.was.Regenerated(keyNew, by, changed); !reflect.DeepEqual(got, want) {
-				t.Errorf("%s, by %v: Regenerated = %+v; want %+v", tt.name, by, got, want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, by := range []uuid.UUID{owner, another} {
+				want := changedBy(tt.now, by)
+				want.SecretKeyID = keyNew
+				if got := tt.was.Regenerated(keyNew, by, changed); !reflect.DeepEqual(got, want) {
+					t.Errorf("by %v: Regenerated = %+v; want %+v", by, got, want)
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -205,8 +209,10 @@ func TestSubscribesReadsTheKindsSwitch(t *testing.T) {
 // webhooks, are conflicts with codes of their own (M8 design 3.3, M8 P2c spec §2.5, R23).
 func TestTheDeliveryAndTheLimitRefusalsAreConflicts(t *testing.T) {
 	for err, code := range map[*shared.Error]string{domain.ErrDeliveryDisabled: "webhook.delivery_disabled", domain.ErrLimitReached: "webhook.limit_reached"} {
-		if err.Kind != shared.KindConflict || err.Code != code || err.Detail == "" {
-			t.Errorf("%s: %+v, want a conflict with its words", code, err)
-		}
+		t.Run(code, func(t *testing.T) {
+			if err.Kind != shared.KindConflict || err.Code != code || err.Detail == "" {
+				t.Errorf("%+v, want a conflict with its words", err)
+			}
+		})
 	}
 }

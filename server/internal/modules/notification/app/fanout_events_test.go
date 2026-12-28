@@ -29,7 +29,7 @@ func recordFanouts(t *testing.T) (shared.EventSubscriber, *[][]shared.Event) {
 	var calls [][]shared.Event
 	sub := app.NewNotifyOnIssueEvents(enqueueFanouts(func(ctx context.Context, events []shared.Event) error {
 		if ctx != t.Context() {
-			t.Error("context replaced")
+			t.Errorf("context replaced: ctx = %+v", ctx)
 		}
 		calls = append(calls, events)
 		return nil
@@ -80,23 +80,25 @@ func silentEvents() map[string]shared.Event {
 // notifies him.
 func TestNotifyOnIssueEventsEnqueuesTheEventWithoutItsHTML(t *testing.T) {
 	for name, e := range notifyingEvents() {
-		sub, calls := recordFanouts(t)
-		before := shared.Event{ID: e.ID, Type: e.Type, OccurredAt: e.OccurredAt, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
-			ActorID: e.ActorID, Entity: e.Entity, Changes: append([]shared.Change(nil), e.Changes...)}
-		if err := sub.HandleAll(t.Context(), []shared.Event{e}); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if !reflect.DeepEqual(*calls, [][]shared.Event{{asSent(e)}}) {
-			t.Errorf("%s: enqueued %+v; want once %+v", name, *calls, asSent(e))
-		}
-		if !reflect.DeepEqual(e, before) {
-			t.Errorf("%s: the published event was changed: %+v", name, e)
-		}
-		for n, c := range (*calls)[0][0].Changes {
-			if (c.Field == "description" || c.Field == "comment_html") && (c.Old != nil || c.New != nil) {
-				t.Errorf("%s: change %d keeps its HTML", name, n)
+		t.Run(name, func(t *testing.T) {
+			sub, calls := recordFanouts(t)
+			before := shared.Event{ID: e.ID, Type: e.Type, OccurredAt: e.OccurredAt, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
+				ActorID: e.ActorID, Entity: e.Entity, Changes: append([]shared.Change(nil), e.Changes...)}
+			if err := sub.HandleAll(t.Context(), []shared.Event{e}); err != nil {
+				t.Fatalf("%v", err)
 			}
-		}
+			if !reflect.DeepEqual(*calls, [][]shared.Event{{asSent(e)}}) {
+				t.Errorf("enqueued %+v; want once %+v", *calls, asSent(e))
+			}
+			if !reflect.DeepEqual(e, before) {
+				t.Errorf("the published event was changed: %+v", e)
+			}
+			for n, c := range (*calls)[0][0].Changes {
+				if (c.Field == "description" || c.Field == "comment_html") && (c.Old != nil || c.New != nil) {
+					t.Errorf("change %d keeps its HTML", n)
+				}
+			}
+		})
 	}
 }
 
@@ -156,12 +158,14 @@ func TestNotifyOnIssueEventsRefusesAnIncompleteEventAndFailsWithTheEnqueueing(t 
 		"zero actor":   func(e *shared.Event) { e.ActorID = &uuid.UUID{} },
 		"no work item": func(e *shared.Event) { e.Changes = e.Changes[:2] },
 	} {
-		e := commented()
-		change(&e)
-		sub, calls := recordFanouts(t)
-		if err := sub.HandleAll(t.Context(), []shared.Event{commented(), e, renamed()}); err == nil || len(*calls) != 0 {
-			t.Errorf("%s: %v, enqueued %+v; want a refusal before the enqueueing", name, err, *calls)
-		}
+		t.Run(name, func(t *testing.T) {
+			e := commented()
+			change(&e)
+			sub, calls := recordFanouts(t)
+			if err := sub.HandleAll(t.Context(), []shared.Event{commented(), e, renamed()}); err == nil || len(*calls) != 0 {
+				t.Errorf("%v, enqueued %+v; want a refusal before the enqueueing", err, *calls)
+			}
+		})
 	}
 	failure := errors.New("insert failed")
 	sub := app.NewNotifyOnIssueEvents(enqueueFanouts(func(context.Context, []shared.Event) error { return failure }))

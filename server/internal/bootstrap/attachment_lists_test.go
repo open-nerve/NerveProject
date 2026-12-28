@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -23,34 +22,6 @@ type attachmentListRow struct {
 type attachmentListPage struct {
 	Data       []attachmentListRow `json:"data"`
 	NextCursor *string             `json:"next_cursor"`
-}
-
-func attachmentListRead(t *testing.T, w issueWorld, who, path string, status int) attachmentListPage {
-	t.Helper()
-	req := newRequest(t, "GET", w.base+path, w.tokens[who], nil)
-	res, body := send(t, req)
-	if res.StatusCode != status {
-		t.Fatalf("attachment list status=%d want=%d body=%s", res.StatusCode, status, body)
-	}
-	w.contract.CheckResponse(t, req, res)
-	var page attachmentListPage
-	if status == 200 {
-		if err := json.Unmarshal(body, &page); err != nil {
-			t.Fatal(err)
-		}
-		var raw struct {
-			Data []map[string]any `json:"data"`
-		}
-		if err := json.Unmarshal(body, &raw); err != nil {
-			t.Fatal(err)
-		}
-		for _, row := range raw.Data {
-			if len(row) != 6 {
-				t.Fatalf("metadata exposed unexpected fields: %v", row)
-			}
-		}
-	}
-	return page
 }
 
 func TestAttachmentLists(t *testing.T) {

@@ -114,7 +114,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 	var logs lockedBuffer
 	start := func(s *local.Store, listing assetapp.ObjectLister, business time.Time) *jobs.Runner {
 		t.Helper()
-		uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: noCleanupParents{}, Objects: s, Inventory: listing, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: clockAt(business), RuntimeNow: runtimeNow, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
+		uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: noCleanupParents{}, Objects: s, Inventory: listing, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: clockAt(business), RuntimeNow: runtimeNow, Batch: 2, Budget: time.Second, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
 		r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -123,13 +123,20 @@ func TestAssetSweepRestarts(t *testing.T) {
 		t.Cleanup(func() { _ = r.Stop(context.Background()) })
 		return r
 	}
-	var calls atomic.Int32
+	// The page after the first two is not read: the runs that come to it end
+	// with their budget, two of them at least.
+	var pages, cut atomic.Int32
 	first := start(store, cleanupInventoryFunc(func(ctx context.Context, token string, n int) (assetapp.ObjectPage, error) {
-		if calls.Add(1) >= 3 {
+		if pages.Load() == 2 {
+			cut.Add(1)
 			<-ctx.Done()
 			return assetapp.ObjectPage{}, ctx.Err()
 		}
-		return store.List(ctx, token, n)
+		page, err := store.List(ctx, token, n)
+		if err == nil {
+			pages.Add(1)
+		}
+		return page, err
 	}), now)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -142,7 +149,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	awaitPurge(t, ctx, &logs, "failure passed over then durable snooze", func() bool { read(jobID); return calls.Load() >= 4 || state == "completed" || state == "discarded" })
+	awaitPurge(t, ctx, &logs, "failure passed over then durable snooze", func() bool { read(jobID); return cut.Load() >= 2 || state == "completed" || state == "discarded" })
 	var envelope struct {
 		Output assetapp.SweepResult `json:"output"`
 	}
@@ -150,8 +157,8 @@ func TestAssetSweepRestarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	position := envelope.Output.Cursor
-	if calls.Load() < 4 || failures != 0 || envelope.Output.Failed != 1 || !strings.Contains(envelope.Output.Failure, "permission denied") || envelope.Output.Complete || position.Stage != "objects" || position.Token == "" || !position.Cutoff.Equal(now) || !position.RuntimeCutoff.Equal(now.Add(-24*time.Hour)) {
-		t.Fatalf("lost failure/snoozed position: calls=%d errors=%d state=%s metadata=%s", calls.Load(), failures, state, metadata)
+	if cut.Load() < 2 || failures != 0 || envelope.Output.Failed != 1 || !strings.Contains(envelope.Output.Failure, "permission denied") || envelope.Output.Complete || position.Stage != "objects" || position.Token == "" || !position.Cutoff.Equal(now) || !position.RuntimeCutoff.Equal(now.Add(-24*time.Hour)) {
+		t.Fatalf("lost failure/snoozed position: runs cut=%d errors=%d state=%s metadata=%s", cut.Load(), failures, state, metadata)
 	}
 	if _, err := store.Inspect(ctx, keys[0]); err != nil {
 		t.Fatal("failed Delete lost object", err)

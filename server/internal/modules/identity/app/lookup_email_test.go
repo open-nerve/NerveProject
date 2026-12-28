@@ -36,12 +36,14 @@ var adminLookups = map[string]func(f *adminFixture, email string) error{
 // M3).
 func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 	for name, run := range adminLookups {
-		for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
-			f := newAdminFixture()
-			if err := run(f, email); !errors.Is(err, domain.ErrAccountNotFound) || len(f.log.calls) != 0 {
-				t.Errorf("%s %q = %v after calls %q, want identity.account_not_found and no call", name, email, err, f.log.calls)
+		t.Run(name, func(t *testing.T) {
+			for _, email := range []string{"ab@b\xfccher.de", "alice@corp.com\x00"} {
+				f := newAdminFixture()
+				if err := run(f, email); !errors.Is(err, domain.ErrAccountNotFound) || len(f.log.calls) != 0 {
+					t.Errorf("%q = %v after calls %q, want identity.account_not_found and no call", email, err, f.log.calls)
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -50,10 +52,12 @@ func TestAdminCommandsLookNoAddressUpThatNoAccountCanHave(t *testing.T) {
 // commands are how the administrator reaches it (M8 P5 spec §2.6 item 7).
 func TestAdminCommandsLookAUnicodeAddressUp(t *testing.T) {
 	for name, run := range adminLookups {
-		f := newAdminFixture()
-		f.store.email = "ab@bücher.de"
-		if err := run(f, " AB@bücher.de "); err != nil || len(f.log.calls) == 0 || f.log.calls[0] != "lock ab@bücher.de" {
-			t.Errorf("%s = %v after calls %q, want the account found by its first call, lock ab@bücher.de", name, err, f.log.calls)
-		}
+		t.Run(name, func(t *testing.T) {
+			f := newAdminFixture()
+			f.store.email = "ab@bücher.de"
+			if err := run(f, " AB@bücher.de "); err != nil || len(f.log.calls) == 0 || f.log.calls[0] != "lock ab@bücher.de" {
+				t.Errorf("%v after calls %q, want the account found by its first call, lock ab@bücher.de", err, f.log.calls)
+			}
+		})
 	}
 }

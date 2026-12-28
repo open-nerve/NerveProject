@@ -21,8 +21,8 @@ func (h handler) ListIssues(ctx context.Context, req gen.ListIssuesRequestObject
 
 // listPage is page in its shape, a list's rows or its groups, with or without
 // lanes, as page has them.
-func listPage(page app.IssueListPage) gen.IssueListPage {
-	out := gen.IssueListPage{Total: page.Total, ListTotal: page.WholeTotal}
+func listPage(page app.IssueListPage) gen.IssuePage {
+	out := gen.IssuePage{Total: page.Total, ListTotal: page.WholeTotal}
 	lanes := page.SubgroupTotals != nil
 	if page.Groups == nil {
 		data := listIssueRows(page.Data)

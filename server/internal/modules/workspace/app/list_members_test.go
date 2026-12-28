@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // membersFixture is ListWorkspaceMembers over fakes sharing one log, with
@@ -25,37 +25,23 @@ type membersFixture struct {
 	workspaces *fakeWorkspaces
 	projects   *fakeProjects
 	profiles   *fakeProfiles
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	uc         *app.ListWorkspaceMembers
 }
-
-var (
-	aliceInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: alice.ID, Role: shared.RoleAdmin, IsActive: true, CreatedAt: now}
-	bobInAcme   = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: bob.ID, Role: shared.RoleMember, IsActive: true,
-		CreatedAt: now.Add(time.Minute)}
-	carolInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: carol.ID, Role: shared.RoleGuest, CreatedAt: now.Add(time.Hour)}
-	bobInBeta   = domain.Membership{ID: uuid.NewV7(), WorkspaceID: beta.ID, MemberID: bob.ID, Role: shared.RoleGuest, IsActive: true, CreatedAt: now}
-	profiles    = []app.PublicProfile{
-		{ID: carol.ID, Email: carol.Email, DisplayName: "carol"},
-		{ID: alice.ID, Email: alice.Email, FirstName: "Alice", LastName: "Liddell", DisplayName: "al"},
-		{ID: bob.ID, Email: bob.Email, DisplayName: "bob"},
-	}
-)
 
 func newMembers() *membersFixture {
 	log := &callLog{}
 	f := &membersFixture{log: log,
-		workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}, memberships: map[uuid.UUID][]domain.Membership{
-			acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta},
-		}},
-		projects: &fakeProjects{log: log},
-		profiles: &fakeProfiles{log: log, profiles: profiles},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+		workspaces: newFakeWorkspaces(log, acme, beta),
+		projects:   &fakeProjects{log: log},
+		profiles:   &fakeProfiles{log: log, profiles: profiles},
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleGuest},
 		}}}
-	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	f.workspaces.memberships = map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}
+	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &sharedtest.Tx{Log: &f.log.calls}, Clock: sharedtest.Clock{At: clockNow}})
 	return f
 }
 
@@ -98,20 +84,22 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 		{"beta's guest", bob, beta, fmt.Sprint([]uuid.UUID{bob.ID}), []domain.Member{withUser(bobInBeta, false)}},
 	}
 	for _, tt := range tests {
-		f := newMembers()
-		got, err := f.uc.Execute(as(tt.user), tt.w.Slug)
-		if err != nil || !sameMembers(got, tt.want) {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
-		want := []string{
-			callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
-			"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
-			"ListMembers " + tt.w.ID.String(),
-			"PublicProfiles " + tt.ids,
-		}
-		if !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			got, err := f.uc.Execute(as(tt.user), tt.w.Slug)
+			if err != nil || !sameMembers(got, tt.want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			want := []string{
+				"Begin", callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
+				"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
+				"ListMembers " + tt.w.ID.String(),
+				"PublicProfiles " + tt.ids,
+			}
+			if !slices.Equal(f.log.calls, want) { // each read once, whatever the members
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }
 
@@ -121,33 +109,33 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 func TestListWorkspaceMembersRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		set   func(f *membersFixture)
-		want  error
-		calls int
+		name string
+		user app.AccountState
+		slug string
+		set  func(f *membersFixture)
+		want error
+		at   string // where it stopped, his credential checked before it
 	}{
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 2},
-		{"not visible", carol, "acme", nil, domain.ErrNotFound, 3},
-		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, 3},
-		{"forbidden", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), 3},
-		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, 3},
-		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, 4},
-		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, 5},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, "WorkspaceBySlug"},
+		{"not visible", carol, "acme", nil, domain.ErrNotFound, "Authorize"},
+		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, "Authorize"},
+		{"forbidden", alice, "acme", func(f *membersFixture) { f.auth.Fail(alice.ID, acme.ID, shared.Forbidden()) },
+			shared.Forbidden(), "Authorize"},
+		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.Fail(alice.ID, acme.ID, failure) }, failure, "Authorize"},
+		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, "ListMembers"},
+		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, "PublicProfiles"},
 	}
 	for _, tt := range tests {
-		f := newMembers()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		if got, err := f.uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != nil {
-			t.Errorf("%s: Execute() = %+v, %v; want no list and %v", tt.name, got, err, tt.want)
-		}
-		if len(f.log.calls) != tt.calls {
-			t.Errorf("%s: calls = %q, want %d", tt.name, f.log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			if got, err := f.uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want no list and %v", got, err, tt.want)
+			}
+			lockPath.WantGotTo(t, f.log.calls, "Begin", "CheckCaller", tt.at)
+		})
 	}
 	// carol has no account: the error names her membership, and is no
 	// problem of the contract (so a 500), never a 404 or a 403.

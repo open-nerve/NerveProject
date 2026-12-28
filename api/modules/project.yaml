@@ -62,7 +62,7 @@ paths:
         name nor the identifier may be another undeleted project's of the
         workspace (project.name_taken, project.identifier_taken).
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden, project.identifier_taken, project.name_taken, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, project.identifier_taken, project.name_taken, asset.not_found, asset.not_uploaded, asset.bound, server_busy]
       requestBody:
         required: true
         content:
@@ -350,7 +350,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProjectMembersAdd'
+              $ref: '#/components/schemas/AddProjectMembersRequest'
       responses:
         '201':
           description: The accounts' memberships, in the request's order.
@@ -1331,7 +1331,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMember'
-    ProjectMembersAdd:
+    AddProjectMembersRequest:
       type: object
       additionalProperties: false
       required: [members]

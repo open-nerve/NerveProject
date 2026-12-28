@@ -2,6 +2,7 @@ package postgresadapter_test
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"strings"
 	"testing"
@@ -125,6 +126,6 @@ func deleteRows(s *postgresadapter.Store, pool *pgxpool.Pool, scope string, pare
 	if scope == rowdeletion.ProjectScope {
 		steps = s.ProjectDeletion(app.NewRelationDeletions(s, relationDeletionProjects{}))
 	}
-	return rowdeletion.NewRunner(postgres.NewTxManager(pool, 5*time.Second), time.Now, 1, time.Minute).
+	return rowdeletion.NewRunner(postgres.NewTxManager(pool, 5*time.Second), slog.New(slog.DiscardHandler), time.Now, 1, time.Minute).
 		Run(context.Background(), steps, rowdeletion.Deletion{Scope: scope, Parent: parent, At: at, By: by})
 }

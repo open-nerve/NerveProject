@@ -37,7 +37,6 @@ func TestImageAuthHiddenPriority(t *testing.T) {
 			if (hidden.Compare(pending) < 0) != hiddenFirst {
 				t.Fatal("fixture lacks reversed UUID order")
 			}
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 			before := profileImageSnapshot(t, w)
 			checkImageRefusalsEqual(t, w, "alice", "/api/v0/me", fmt.Sprintf(`{"avatar_asset_id":%q,"cover_image_asset_id":%q}`, hidden, pending), fmt.Sprintf(`{"avatar_asset_id":%q,"cover_image_asset_id":%q}`, uuid.New(), pending), 404, "asset.not_found")
 			if profileImageSnapshot(t, w) != before {

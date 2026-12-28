@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 // hooks
@@ -29,30 +28,37 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
   const {
     issue: { getIssueById },
     subIssues: { subIssuesByIssueId },
-    relation: { getRelationCountByIssueId },
+    relation: { getRelationsByIssueId, getRelationCountByIssueId },
   } = useIssueDetail();
   // derived values
   const issue = getIssueById(issueId);
-  const subIssues = subIssuesByIssueId(issueId);
+  // Neither is there while it has not been read: a section is given what it shows, and is not drawn without it. The page
+  // reads both as it opens, and says a failure of that itself, in place of the work item.
+  const subIssueIds = subIssuesByIssueId(issueId);
+  const relations = getRelationsByIssueId(issueId);
   const issueRelationsCount = getRelationCountByIssueId(issueId, ISSUE_RELATION_OPTIONS);
   // render conditions
-  const shouldRenderSubIssues = !!subIssues && subIssues.length > 0;
-  const shouldRenderRelations = issueRelationsCount > 0;
   const shouldRenderLinks = !!issue?.link_count && issue?.link_count > 0;
 
   return (
     <div className="flex flex-col">
       <IssueAttachments issueId={issueId} disabled={disabled} />
-      {shouldRenderSubIssues && (
+      {!!subIssueIds?.length && (
         <SubIssuesCollapsible
           workspaceSlug={workspaceSlug}
           projectId={projectId}
           issueId={issueId}
+          subIssueIds={subIssueIds}
           disabled={disabled}
         />
       )}
-      {shouldRenderRelations && (
-        <RelationsCollapsible workspaceSlug={workspaceSlug} issueId={issueId} disabled={disabled} />
+      {relations && issueRelationsCount > 0 && (
+        <RelationsCollapsible
+          workspaceSlug={workspaceSlug}
+          issueId={issueId}
+          relations={relations}
+          disabled={disabled}
+        />
       )}
       {shouldRenderLinks && (
         <LinksCollapsible workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} disabled={disabled} />

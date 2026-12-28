@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The guest rule in Locks' decisions (M4 design 3.4, 6.7): a decision on a
@@ -65,13 +66,11 @@ func TestTheGuestRuleHidesAnothersWorkItemFromAReader(t *testing.T) {
 			if !reflect.DeepEqual(err, tt.want) || (err == nil) != (got.ID == id) {
 				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
-			calls := []string{line("GetIssue", id, "outside tx"), line("Authorize", alice, domain.ActionRead, acme, web, "outside tx")}
+			last := line("Authorize", alice, domain.ActionRead, acme, web)
 			if tt.want == nil {
-				calls = append(calls, counted(id)+" outside tx")
+				last = counted(id)
 			}
-			if !slices.Equal(w.log.calls, readCalls(calls)) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			wantGotTo(t, w, last)
 		})
 	}
 }
@@ -90,14 +89,14 @@ func TestTheGuestRuleHidesAnothersWorkItemFromAWriter(t *testing.T) {
 		grants  []shared.Grant
 		answers []error
 		want    error
-		calls   int // of locked(id)
+		at      string // as wantGotTo has it
 	}{
-		{"another's, in the precheck", carol, []shared.Grant{ownOnly}, []error{shared.Forbidden()}, domain.ErrIssueNotFound, 2},
-		{"another's, in the precheck, his role allowed", carol, []shared.Grant{ownOnly}, nil, domain.ErrIssueNotFound, 2},
-		{"his own, in the precheck", alice, []shared.Grant{ownOnly}, []error{shared.Forbidden()}, shared.Forbidden(), 2},
-		{"another's, under the lock", carol, []shared.Grant{member, ownOnly}, []error{nil, shared.Forbidden()}, domain.ErrIssueNotFound, 6},
-		{"his own, under the lock", alice, []shared.Grant{member, ownOnly}, []error{nil, shared.Forbidden()}, shared.Forbidden(), 6},
-		{"another's, under the lock, his role allowed", carol, []shared.Grant{member, ownOnly}, nil, domain.ErrIssueNotFound, 6},
+		{"another's, in the precheck", carol, []shared.Grant{ownOnly}, []error{shared.Forbidden()}, domain.ErrIssueNotFound, "Authorize outside tx"},
+		{"another's, in the precheck, his role allowed", carol, []shared.Grant{ownOnly}, nil, domain.ErrIssueNotFound, "Authorize outside tx"},
+		{"his own, in the precheck", alice, []shared.Grant{ownOnly}, []error{shared.Forbidden()}, shared.Forbidden(), "Authorize outside tx"},
+		{"another's, under the lock", carol, []shared.Grant{member, ownOnly}, []error{nil, shared.Forbidden()}, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
+		{"his own, under the lock", alice, []shared.Grant{member, ownOnly}, []error{nil, shared.Forbidden()}, shared.Forbidden(), sharedtest.UnderTheLock},
+		{"another's, under the lock, his role allowed", carol, []shared.Grant{member, ownOnly}, nil, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, w, id := newUpdate()
@@ -107,13 +106,7 @@ func TestTheGuestRuleHidesAnothersWorkItemFromAWriter(t *testing.T) {
 			if _, err := update.Execute(as(alice), id, domain.IssuePatch{Name: name("Mend")}); !reflect.DeepEqual(err, tt.want) {
 				t.Errorf("Execute() = %v, want %v", err, tt.want)
 			}
-			want := locked(id)[:tt.calls]
-			if tt.calls > 2 {
-				want = slices.Concat(locked(id)[:2], []string{line("Enter", web, "outside tx")}, locked(id)[2:], []string{line("Leave", web)})
-			}
-			if !slices.Equal(w.log.calls, want) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
-			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 }
@@ -155,12 +148,14 @@ func TestADecisionOnAWorkItemNamesItsCreator(t *testing.T) {
 		{"a deletion", dw.auth.targets, []uuid.UUID{carol, carol}},
 		{"a deletion of a work item of no known creator", nw.auth.targets, []uuid.UUID{{}, {}}},
 	} {
-		var got []uuid.UUID
-		for _, target := range tt.targets {
-			got = append(got, target.CreatorID)
-		}
-		if !slices.Equal(got, tt.want) {
-			t.Errorf("%s: the decisions' creators %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var got []uuid.UUID
+			for _, target := range tt.targets {
+				got = append(got, target.CreatorID)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("the decisions' creators %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

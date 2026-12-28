@@ -40,7 +40,8 @@ func (s *Store) SignRead(ctx context.Context, g domain.ReadGrant) (domain.Signed
 	if !g.ExpiresAt.After(now) {
 		return domain.SignedRequest{}, domain.ErrInvalidRead
 	}
-	url, err := signToken(payload{Version: 1, Purpose: readPurpose, Method: g.Method, Key: g.Key, ContentType: g.ContentType, Name: g.Name, Inline: g.Inline, ExpiresAt: g.ExpiresAt.Unix()}, s.deps.ReadMAC)
+	url, err := signToken(payload{Version: 1, Purpose: readPurpose, Method: g.Method, Key: g.Key, ContentType: g.ContentType, Name: g.Name,
+		Inline: g.Inline, ExpiresAt: g.ExpiresAt.Unix()}, s.deps.ReadMAC)
 	if err != nil {
 		return domain.SignedRequest{}, domain.ErrInvalidRead
 	}

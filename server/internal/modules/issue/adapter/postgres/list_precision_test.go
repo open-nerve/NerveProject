@@ -187,7 +187,7 @@ func numericExpression(t *testing.T) string {
 	start := strings.Index(tail, "CASE sqlc.arg(order_key)::text")
 	end := strings.Index(tail, "END AS k_num")
 	if start < 0 || end < start {
-		t.Fatal("numeric CASE missing")
+		t.Fatalf("numeric CASE missing: start = %d; end = %d", start, end)
 	}
 	return strings.ReplaceAll(tail[start:end+3], "sqlc.arg(order_key)::text", "$1::text")
 }

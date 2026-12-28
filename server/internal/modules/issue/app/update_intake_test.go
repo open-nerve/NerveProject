@@ -2,13 +2,13 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // webAdmin is the grant of web's admin, webMember of its member.
@@ -33,7 +33,7 @@ func newIntakeEdit(t *testing.T) *intakeEditWorld {
 	w.auth.grants = []shared.Grant{webAdmin, webAdmin}
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: w.events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.intake,
 		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles})
-	edit := app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: w.locks, Update: update, Clock: clockAt{at: clockNow, log: w.log}})
+	edit := app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: w.locks, Update: update, Clock: w.log.clock()})
 	return &intakeEditWorld{triageWorld: w, edit: edit}
 }
 
@@ -77,9 +77,7 @@ func TestUpdateIntakeIssueChangesTheWorkItemThroughTheCore(t *testing.T) {
 		line("RemoveAssignees", []uuid.UUID{bob}), line("InsertAssignees", []uuid.UUID{dave}), line("RemoveLabels", []uuid.UUID{bug}),
 		line("InsertLabels", []uuid.UUID{ui}), line("InsertSubscribers", []uuid.UUID{dave}), line("DisplayNames", []uuid.UUID{dave, bob}),
 		line("InsertActivities", len(activity)), line("GetIssue", id), counted(id))
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 	if f := (app.IssueFields{SortOrder: 65535, ID: id, Name: "Mend", StateID: triage.ID, Priority: low, TargetDate: october(19), By: alice,
 		At: clockNow}); w.issues.changed == nil || !reflect.DeepEqual(*w.issues.changed, f) {
 		t.Errorf("the fields written %+v, want %+v", w.issues.changed, f)
@@ -152,13 +150,14 @@ func TestUpdateIntakeIssueRelativeRules(t *testing.T) {
 			w.issues.issue.By, w.auth.grants = tt.creator, []shared.Grant{tt.grant, tt.grant}
 			_, err := w.edit.Execute(as(alice), w.id, tt.edit)
 			if tt.want != nil {
-				wantRefusal(t, w.world, err, tt.want, edited(w.id)[:2])
+				wantRefusal(t, w.world, err, tt.want, "Authorize outside tx")
 				untouched(t, w)
 				return
 			}
-			if err != nil || len(w.log.calls) < 6 || !slices.Equal(w.log.calls[:6], edited(w.id)) || w.issues.changed == nil {
-				t.Errorf("Execute() = %v, calls %q, the fields written %+v; want the edit written", err, w.log.calls, w.issues.changed)
+			if err != nil || w.issues.changed == nil {
+				t.Errorf("Execute() = %v, the fields written %+v; want the edit written", err, w.issues.changed)
 			}
+			sharedtest.WantOrder(t, w.log.calls, append(edited(w.id), "UpdateIssue")...)
 		})
 	}
 }
@@ -190,7 +189,7 @@ func TestUpdateIntakeIssueOnlyWhileOpen(t *testing.T) {
 			}
 			_, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{Name: name("Mend")})
 			if tt.want != nil {
-				wantRefusal(t, w.world, err, tt.want, edited(w.id))
+				wantRefusal(t, w.world, err, tt.want, sharedtest.UnderTheLock)
 				untouched(t, w)
 				return
 			}

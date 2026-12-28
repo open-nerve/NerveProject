@@ -70,10 +70,12 @@ func TestWaitForLockWaitOnSeesOnlyWaitsForItsTablesRows(t *testing.T) {
 		{"another table, which the waiter read", rowsPool, "b"},
 		{"an advisory lock, in another database", advisoryPool, "a"},
 	} {
-		failed := fatalOf(t, func(tb testing.TB) { pgtest.WaitForLockWaitOn(tb, tt.pool, tt.table, 300*time.Millisecond) })
-		if want := "no statement waited for a row lock of " + tt.table + " within 300ms"; failed != want {
-			t.Errorf("%s: WaitForLockWaitOn failed with %q, want %q", tt.name, failed, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			failed := fatalOf(t, func(tb testing.TB) { pgtest.WaitForLockWaitOn(tb, tt.pool, tt.table, 300*time.Millisecond) })
+			if want := "no statement waited for a row lock of " + tt.table + " within 300ms"; failed != want {
+				t.Errorf("WaitForLockWaitOn failed with %q, want %q", failed, want)
+			}
+		})
 	}
 }
 
@@ -114,12 +116,14 @@ func TestWaitForKeyWaitOnSeesOnlyAKeysWaitOnItsTable(t *testing.T) {
 		{"a key of another table, by a reader of it", other},
 		{"an advisory lock, by a writer of it", advisory},
 	} {
-		pool := newPool(t, tt.url)
-		pgtest.WaitForLockWait(t, pool, 10*time.Second)
-		if failed := fatalOf(t, func(tb testing.TB) { pgtest.WaitForKeyWaitOn(tb, pool, "a", 300*time.Millisecond) }); failed !=
-			"no statement waited for a key of a within 300ms" {
-			t.Errorf("%s: WaitForKeyWaitOn failed with %q, want it to fail at its deadline", tt.name, failed)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			pool := newPool(t, tt.url)
+			pgtest.WaitForLockWait(t, pool, 10*time.Second)
+			if failed := fatalOf(t, func(tb testing.TB) { pgtest.WaitForKeyWaitOn(tb, pool, "a", 300*time.Millisecond) }); failed !=
+				"no statement waited for a key of a within 300ms" {
+				t.Errorf("WaitForKeyWaitOn failed with %q, want it to fail at its deadline", failed)
+			}
+		})
 	}
 	start := time.Now()
 	failed := fatalOf(t, func(tb testing.TB) { pgtest.WaitForKeyWaitOn(tb, keyPool, "workspace", 10*time.Second) })
@@ -177,16 +181,18 @@ func TestTheProbesFailAtTheirDeadlineOnAnExhaustedPool(t *testing.T) {
 		},
 			fmt.Sprintf("no statement waited for a lock of backend %d within 300ms", held.Conn().PgConn().PID())},
 	} {
-		failed := make(chan string, 1)
-		go func() { failed <- fatalOf(t, tt.probe) }()
-		select {
-		case got := <-failed:
-			if got != tt.want {
-				t.Errorf("%s failed with %q, want %q", tt.name, got, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			failed := make(chan string, 1)
+			go func() { failed <- fatalOf(t, tt.probe) }()
+			select {
+			case got := <-failed:
+				if got != tt.want {
+					t.Errorf("%s failed with %q, want %q", tt.name, got, tt.want)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatalf("%s still waits for a connection after 10s, want it failed at its 300ms deadline", tt.name)
 			}
-		case <-time.After(10 * time.Second):
-			t.Fatalf("%s still waits for a connection after 10s, want it failed at its 300ms deadline", tt.name)
-		}
+		})
 	}
 }
 

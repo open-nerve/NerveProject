@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, draw, escape, press, settle } from "@/lib/fake-dom";
+import { choose, row, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { its } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -27,8 +27,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 vi.mock("@/hooks/store/user", () => ({
@@ -41,31 +39,8 @@ vi.mock("@/hooks/store/use-member", () => ({
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** web's admin at the page of web's views at page ("views", or "views/<id>", Bugs' own), which has Bugs and Mine. */
@@ -76,26 +51,12 @@ async function at(page: string) {
   await loadViews(nerve, views, web, [bugs, mine]);
   Object.assign(held, { views, permissions });
   const list = `/${acme.slug}/projects/${web.id}/views`;
-  await act(async () =>
-    root.render(<ViewPages path={`${list}${page.replace("views", "").replace("<id>", bugs.id)}`} />)
-  );
+  await draw(<ViewPages path={`${list}${page.replace("views", "").replace("<id>", bugs.id)}`} />);
   await settle();
   return { nerve, views, web, bugs, mine, list };
 }
 const address = () => where.location?.pathname;
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const press = async (text: string) => {
-  await act(async () => dialogButton(text)?.click());
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 /** nerve answers the deletion of the view with response. */
 const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) => {
   await act(async () => nerve.to(viewRequests.at(view)).at(-1)?.answer(response));
@@ -104,7 +65,7 @@ const answerDeletion = async (nerve: FakeNerve, view: View, response: Response) 
 /** The deletion's dialog of Bugs, opened by its menu and confirmed: nerve has the deletion. */
 const deleting = async (nerve: FakeNerve, bugs: View) => {
   await choose(bugs.id, "common.actions.delete");
-  await press("delete");
+  await press("delete", dialog());
   expect(nerve.to(viewRequests.at(bugs)).map(({ method }) => method)).toEqual(["DELETE"]);
 };
 const deleted = { type: "success", title: "toast.success", message: "project_views.action.delete.success" };
@@ -119,7 +80,7 @@ it.each([
     await choose(bugs.id, "common.actions.delete");
     expect(title()).toBe("project_views.delete_view.title");
     expect(dialog()?.textContent).toContain("project_views.delete_view.content");
-    await press("delete");
+    await press("delete", dialog());
     expect(nerve.to(viewRequests.at(bugs)).map(({ method }) => method)).toEqual(["DELETE"]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await answerDeletion(nerve, bugs, noContent());
@@ -152,7 +113,7 @@ it("lets nothing close the dialog while its deletion is out", async () => {
   const { nerve, bugs } = await at("views");
   await deleting(nerve, bugs);
   await escape();
-  expect(dialogButton("cancel")?.disabled).toBe(true);
+  expect(button("cancel", dialog()).disabled).toBe(true);
   expect(dialog()).not.toBeNull();
 });
 

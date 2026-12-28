@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -13,72 +12,11 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// cycleAnswer is a cycle as the API answers it.
-type cycleAnswer struct {
-	ID          uuid.UUID  `json:"id"`
-	WorkspaceID uuid.UUID  `json:"workspace_id"`
-	ProjectID   uuid.UUID  `json:"project_id"`
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	StartDate   *string    `json:"start_date"`
-	EndDate     *string    `json:"end_date"`
-	Status      string     `json:"status"`
-	OwnedByID   *uuid.UUID `json:"owned_by_id"`
-	SortOrder   float64    `json:"sort_order"`
-	ArchivedAt  *time.Time `json:"archived_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	CreatedByID *uuid.UUID `json:"created_by_id"`
-	UpdatedByID *uuid.UUID `json:"updated_by_id"`
-}
-
-// turnCyclesOn has alice turn project's cycles on through the API, its time
-// zone set to Shanghai's (M6 P1 spec R7).
-func (w issueWorld) turnCyclesOn(t *testing.T, project uuid.UUID) {
-	t.Helper()
-	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+project.String(), `{"cycle_view":true,"timezone":"Asia/Shanghai"}`, http.StatusOK)
-}
-
-// createCycle has the account name create a cycle in Web with body through
-// the API, checks the answer is want, and returns its body.
-func (w issueWorld) createCycle(t *testing.T, name, body string, want int) string {
-	t.Helper()
-	return w.send(t, name, http.MethodPost, "/api/v0/projects/"+w.web.String()+"/cycles", body, want)
-}
-
-// refusedCycle has the account name create a cycle in project with body
-// and checks it is refused with status and the refusal (refusalOf: the code,
-// then each field's).
-func (w issueWorld) refusedCycle(t *testing.T, name string, project uuid.UUID, body string, status int, code string) {
-	t.Helper()
-	answer := w.send(t, name, http.MethodPost, "/api/v0/projects/"+project.String()+"/cycles", body, status)
-	if got := refusalOf(t, []byte(answer), false); got != code {
-		t.Errorf("POST cycles as %s with %s = %s, want %s", name, body, answer, code)
-	}
-}
-
-// shanghaiDay is the day at now plus days in Shanghai, as YYYY-MM-DD.
-func shanghaiDay(t *testing.T, now time.Time, days int) string {
-	t.Helper()
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return now.In(loc).AddDate(0, 0, days).Format(time.DateOnly)
-}
-
-func datesBody(name, start, end string) string {
-	return fmt.Sprintf(`{"name":%q,"start_date":%q,"end_date":%q}`, name, start, end)
-}
 
 // The app creates a cycle as the contract says, on the business clock (two
 // days ahead here) and in the project's time zone: bob, Web's member,
@@ -178,15 +116,6 @@ func TestCreateCycleRefusals(t *testing.T) {
 	}
 }
 
-// newPlanningRoute is the planning module as bootstrap wires it, on pool,
-// with tx its writes' transactions, its link crawls inserted in them, its
-// deletions published in them through the app's event directory to the
-// issue module's subscribers (M6 P3a spec R6).
-func newPlanningRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
-	t.Helper()
-	return newPlanningRouteObserved(t, pool, tx, nil)
-}
-
 // newPlanningRouteObserved is newPlanningRoute whose dispatcher, when observe
 // is given, hands it every event of the app's directory too, after the issue
 // module's subscribers.
@@ -210,27 +139,19 @@ func newPlanningRouteWith(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager,
 }
 
 // newPlanningRouteWithSubscribers is newPlanningRoute whose business clock is
-// c and whose dispatcher hands the events of the app's directory to
-// subscribers too, after the issue module's: each in the request's context,
-// so in its transaction, and its error the write's (M8 P2a spec 2.5).
-func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time },
+// at and whose dispatcher hands the events of the app's directory to
+// subscribers too, after the modules': each in the request's context, so in its
+// transaction, and its error the write's (M8 P2a spec 2.5).
+func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, at interface{ Now() time.Time },
 	subscribers ...shared.EventSubscriber) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inserter := jobInserter{client: client}
-	events, err := newDispatcher(eventTypes(), append(issue.Subscribers(issue.Provide(pool, nil), inserter), subscribers...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return newRoute(t, planning.New(planning.Deps{Pool: pool, Tx: tx, ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: tx,
-		LinkCrawls: inserter, Events: events,
-		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
-		Authorizer: authorizerOn(pool), Projects: newPlanningProjects(project.Provide(pool, nil)),
-		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+	events := projectDeletionPublisher(t, pool, subscribers...)
+	c := composedOn(pool, moduleConfig)
+	issues := c.issueDeps()
+	issues.BatchEvents = events
+	d := c.planningDeps(issue.New(issues))
+	d.Tx, d.JobTx, d.Clock, d.Events = tx, tx, at, events
+	return newRoute(t, planning.New(d).Register)
 }
 
 // createsCycle is name's creation of a cycle in Web with the body body

@@ -21,13 +21,10 @@ import { ArchivedCycleLayoutRoot } from "@/components/cycles/archived-cycles/roo
 import { ModuleActionsHost } from "@/components/modules/actions-host";
 import { ArchivedModuleLayoutRoot } from "@/components/modules/archived-modules/root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "p-proj" }),
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
@@ -40,7 +37,6 @@ let store: RootStore | undefined;
 afterEach(async () => {
   await act(async () => root.render(null));
   store?.dispose();
-  vi.restoreAllMocks();
 });
 
 async function fixture(nerve = new FakeNerve()) {

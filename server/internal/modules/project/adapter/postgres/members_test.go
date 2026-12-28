@@ -165,8 +165,10 @@ func TestCountInactive(t *testing.T) {
 		workspace, user uuid.UUID
 		want            int
 	}{{"bob in acme", acme, bob, 2}, {"bob in beta", beta, bob, 1}, {"carol in acme", acme, carol, 1}, {"alice in acme", acme, alice, 0}} {
-		if got, err := s.CountInactive(context.Background(), tt.workspace, tt.user); err != nil || got != tt.want {
-			t.Errorf("CountInactive() of %s = %d, %v; want %d", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.CountInactive(context.Background(), tt.workspace, tt.user); err != nil || got != tt.want {
+				t.Errorf("CountInactive() of %s = %d, %v; want %d", tt.name, got, err, tt.want)
+			}
+		})
 	}
 }

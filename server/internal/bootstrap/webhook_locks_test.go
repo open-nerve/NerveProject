@@ -19,8 +19,7 @@ import (
 // workspace's row FOR NO KEY UPDATE, so that two run one after the other
 // (R23, TestTwoCreationsInAWorkspaceTakeItsRowInTurn), and every other
 // write, a test delivery among them, FOR SHARE. As bootstrap wires it, in
-// an observed world (newObservedIssueWorld), once its start-time jobs have
-// run: alice, acme's admin, has a webhook of her own for each write on a
+// an observed world (newObservedIssueWorld): alice, acme's admin, has a webhook of her own for each write on a
 // webhook in each phase, created just before the write's subtests and
 // deleted after them, so that acme never has more than the test profile's
 // webhook.max_per_workspace; and each write:
@@ -137,10 +136,8 @@ func TestTwoCreationsInAWorkspaceTakeItsRowInTurn(t *testing.T) {
 		seedWebhook(t, w.pool, w.acme, alice)
 	}
 	const held = "http://127.0.0.1:9/held"
-	other := holding(t, w.pool, `INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, created_by_id,
-			updated_by_id, created_at, updated_at)
-		VALUES ($1, $2, $3, decode(repeat('01', 80), 'hex'), decode(repeat('ab', 16), 'hex'), $4, $4, $4, now(), now())`,
-		uuid.NewV7(), w.acme, held, alice)
+	other := holding(t, w.pool, "SELECT 1")
+	insertWebhook(t, other, uuid.NewV7(), w.acme, alice, held)
 	first := newRequest(t, http.MethodPost, w.base+hooksOf("acme"), w.tokens["alice"], []byte(hookBody(held)))
 	second := newRequest(t, http.MethodPost, w.base+hooksOf("acme"), w.tokens["alice"], []byte(hookBody("http://127.0.0.1:9/second")))
 	w.contract.CheckRequest(t, first)

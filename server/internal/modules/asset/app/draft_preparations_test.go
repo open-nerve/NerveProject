@@ -48,7 +48,7 @@ func TestDraftPreparationsPage(t *testing.T) {
 			deps := ListDraftPreparationsDeps{
 				ReadTx: preparationTxFunc(func(got context.Context, fn func(context.Context) error) error {
 					if got != ctx {
-						t.Fatal("lost actor context")
+						t.Fatalf("lost actor context: got = %+v, want %+v", got, ctx)
 					}
 					return fn(snapshot)
 				}),
@@ -240,8 +240,9 @@ func TestDraftPreparationsHostIdentity(t *testing.T) {
 					return nil, nil
 				}),
 			})
-			if _, err := u.Execute(ctx, draft, nil, nil); !errors.Is(err, domain.ErrAssetScopeChanged) {
-				t.Fatalf("mismatched owner: %v", err)
+			_, err := u.Execute(ctx, draft, nil, nil)
+			if _, refusal := errors.AsType[*shared.Error](err); err == nil || refusal {
+				t.Fatalf("mismatched owner: %v; want an internal error", err)
 			}
 		})
 	}

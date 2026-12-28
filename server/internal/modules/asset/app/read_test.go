@@ -20,16 +20,16 @@ func (f readSignFunc) SignRead(ctx context.Context, g domain.ReadGrant) (domain.
 	return f(ctx, g)
 }
 
-func (r *accessRecording) CheckCaller(_ context.Context, _ shared.Actor, at time.Time) error {
+func (r *accessRecording) CheckCaller(ctx context.Context, _ shared.Actor, at time.Time) error {
 	if at.Unix() != 11 {
 		return errors.New("wrong credential clock")
 	}
-	return r.step("credential")
+	return r.step(ctx, "CheckCaller")
 }
 
-func (r *accessRecording) FindAsset(_ context.Context, id uuid.UUID) (domain.Asset, error) {
+func (r *accessRecording) FindAsset(ctx context.Context, id uuid.UUID) (domain.Asset, error) {
 	i := slices.IndexFunc(r.rows, func(a domain.Asset) bool { return a.ID == id })
-	return r.rows[i], r.step("asset")
+	return r.rows[i], r.step(ctx, "FindAsset")
 }
 
 // contentRead is a read of the content of row, an uploaded attachment of its
@@ -57,14 +57,14 @@ func newContentRead(t *testing.T) *contentRead {
 	return &contentRead{record: record, actor: actor, row: &record.rows[0], now: time.Unix(29, 0)}
 }
 
-func (c *contentRead) SignRead(_ context.Context, g domain.ReadGrant) (domain.SignedRequest, error) {
+func (c *contentRead) SignRead(ctx context.Context, g domain.ReadGrant) (domain.SignedRequest, error) {
 	c.grants = append(c.grants, g)
-	return domain.SignedRequest{Method: g.Method, URL: "signed", ExpiresAt: g.ExpiresAt}, c.record.step("sign")
+	return domain.SignedRequest{Method: g.Method, URL: "signed", ExpiresAt: g.ExpiresAt}, c.record.step(ctx, "SignRead")
 }
 
 func (c *contentRead) execute(ctx context.Context) (domain.SignedRequest, error) {
 	u := NewResolveContent(ResolveContentDeps{Rows: c.record, Hosts: c.record, Caller: c.record, Signer: c, ReadTx: c.record,
-		Clock: accessClock{c.record, "credential-clock", 11}, RuntimeNow: func() time.Time { return c.now }})
+		Clock: accessClock{c.record, "CredentialClock", 11}, RuntimeNow: func() time.Time { return c.now }})
 	return u.Execute(shared.WithActor(ctx, c.actor), c.row.ID)
 }
 
@@ -128,13 +128,13 @@ func TestAssetContentExpiry(t *testing.T) {
 // signed, in one transaction, without the gate or a lock; a step that fails
 // is the answer, and the last one taken.
 func TestAssetContentReadsInOneTransaction(t *testing.T) {
-	steps := []string{"begin", "credential-clock", "credential", "asset", "inspect:" + accessID(9).String(), "sign", "end"}
+	steps := []string{"Begin", "CredentialClock.Now", "CheckCaller", "FindAsset", "Inspect " + accessID(9).String(), "SignRead", "End"}
 	c := newContentRead(t)
 	if got, err := c.execute(t.Context()); err != nil || got.URL != "signed" || !slices.Equal(c.record.log, steps) {
 		t.Fatalf("content = %+v, %v, steps %q; want it signed by %q", got, err, c.record.log, steps)
 	}
 	for i, failing := range steps {
-		if failing == "credential-clock" || failing == "end" {
+		if failing == "CredentialClock.Now" || failing == "End" {
 			continue // these do not fail
 		}
 		t.Run(failing, func(t *testing.T) {
@@ -142,8 +142,8 @@ func TestAssetContentReadsInOneTransaction(t *testing.T) {
 			c.record.fail = failing
 			got, err := c.execute(t.Context())
 			want := steps[:i+1]
-			if failing != "begin" {
-				want = append(slices.Clone(want), "end")
+			if failing != "Begin" {
+				want = append(slices.Clone(want), "End")
 			}
 			if !errors.Is(err, c.record.failure) || got.URL != "" || !slices.Equal(c.record.log, want) {
 				t.Errorf("content = %+v, %v, steps %q; want the failure after %q", got, err, c.record.log, want)

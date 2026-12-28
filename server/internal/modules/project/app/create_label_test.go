@@ -3,19 +3,19 @@ package app_test
 import (
 	"context"
 	"maps"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newCreateLabel is CreateLabel over newLabels' fakes, its clock logged.
 func newCreateLabel() (*app.CreateLabel, *writeFixture, *fakeLabels) {
 	f, l := newLabels()
-	return app.NewCreateLabel(f.locks(), l, f.tx, clockAt{clockNow, f.log}), f, l
+	return app.NewCreateLabel(f.locks(), l, f.tx, f.log.clock()), f, l
 }
 
 // qa is the label the tests create: QA, at the top, a name no label of web
@@ -25,12 +25,12 @@ var (
 	underBug = domain.LabelCreate{Name: "QA", Color: "#0EA5E9", ParentID: &webBug}
 )
 
-// labelCreated are the calls of user's creation of in in project at
-// sortOrder: its locks and decision; the parent's read, when in gives one;
+// labelCreated are the steps of user's creation of in in project at
+// sortOrder: the decision under the project's lock; the parent's read, when in gives one;
 // the greatest sort order; the clock; the insert of the label, by user at
 // that time.
 func labelCreated(user, project uuid.UUID, in domain.LabelCreate, sortOrder float64) []string {
-	calls := lockedDecision(user, project, domain.ActionLabelCreate)
+	calls := decided(user, project, domain.ActionLabelCreate)
 	if in.ParentID != nil {
 		calls = append(calls, "LabelByID "+in.ParentID.String())
 	}
@@ -73,9 +73,7 @@ func TestCreateLabel(t *testing.T) {
 			if err != nil || labelJSON(t, got) != labelJSON(t, want) || labelJSON(t, l.labels[got.ID]) != labelJSON(t, want) {
 				t.Errorf("Execute() = %+v, %v, stored %+v; want %+v", got, err, l.labels[got.ID], want)
 			}
-			if want := labelCreated(bob, tt.project, tt.in, tt.sortOrder); !slices.Equal(f.log.calls, want) {
-				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
-			}
+			sharedtest.WantWrites(t, f.log.calls, labelCreated(bob, tt.project, tt.in, tt.sortOrder)...)
 			second := tt.in
 			second.Name = "QA again"
 			again, err := uc.Execute(as(bob), tt.project, second)
@@ -103,7 +101,6 @@ func TestCreateLabel(t *testing.T) {
 // insert. The parent read for another id, and the label answered for
 // another id, are each the write's own error.
 func TestCreateLabelRefuses(t *testing.T) {
-	upTo := func(n int) []string { return lockedDecision(bob, webID, domain.ActionLabelCreate)[:n] }
 	under := func(parent uuid.UUID) domain.LabelCreate { return domain.LabelCreate{Name: "QA", ParentID: &parent} }
 	parentRefused := shared.Invalid(shared.FieldError{Field: "parent_id", Code: shared.FieldNotAllowed})
 	none := uuid.NewV7()
@@ -115,29 +112,28 @@ func TestCreateLabelRefuses(t *testing.T) {
 		in      domain.LabelCreate
 		set     func(f *writeFixture, l *fakeLabels)
 		want    error
-		calls   []string
+		steps   []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webID, qa, nil, shared.Unauthenticated(), nil},
 		{"a blank name", as(bob), webID, domain.LabelCreate{Name: " "}, nil,
 			shared.Invalid(shared.FieldError{Field: "name", Code: shared.FieldTooShort}), nil},
-		{"no project", as(bob), uuid.Nil(), qa, nil, domain.ErrNotFound, noProject},
+		{"no project", as(bob), uuid.Nil(), qa, nil, domain.ErrNotFound, underTheLock},
 		{"acme deleted while its lock waited", as(bob), webID, qa, func(f *writeFixture, _ *fakeLabels) { f.workspaces.gone = true },
-			domain.ErrNotFound, upTo(3)},
+			domain.ErrNotFound, underTheLock},
 		{"web deleted while its lock waited", as(bob), webID, qa, func(f *writeFixture, _ *fakeLabels) { f.store.deleted = true },
-			domain.ErrNotFound, upTo(4)},
+			domain.ErrNotFound, underTheLock},
 		{"web moved to another workspace", as(bob), webID, qa, func(f *writeFixture, _ *fakeLabels) { f.store.moved = uuid.NewV7() },
-			domain.ErrNotFound, upTo(4)},
-		{"a caller who does not see web", as(erin), webID, qa, nil, domain.ErrNotFound,
-			lockedDecision(erin, webID, domain.ActionLabelCreate)},
-		{"a member", as(alice), webID, under(webBug), nil, shared.Forbidden(), lockedDecision(alice, webID, domain.ActionLabelCreate)},
+			domain.ErrNotFound, underTheLock},
+		{"a caller who does not see web", as(erin), webID, qa, nil, domain.ErrNotFound, underTheLock},
+		{"a member", as(alice), webID, under(webBug), nil, shared.Forbidden(), underTheLock},
 		{"a parent that is no label", as(bob), webID, under(none), nil, parentRefused,
-			append(lockedDecision(bob, webID, domain.ActionLabelCreate), "LabelByID "+none.String())},
+			[]string{"LabelByID " + none.String()}},
 		{"ops's Docs as the parent", as(bob), webID, under(opsDocs), nil, parentRefused,
-			append(lockedDecision(bob, webID, domain.ActionLabelCreate), "LabelByID "+opsDocs.String())},
+			[]string{"LabelByID " + opsDocs.String()}},
 		{"web's UI, under Bug, as the parent", as(bob), webID, under(webUI), nil, parentRefused,
-			append(lockedDecision(bob, webID, domain.ActionLabelCreate), "LabelByID "+webUI.String())},
+			[]string{"LabelByID " + webUI.String()}},
 		{"the parent read for another id", as(bob), webID, under(webBug), func(_ *writeFixture, l *fakeLabels) { l.answersAs = webFeature },
-			nil, append(lockedDecision(bob, webID, domain.ActionLabelCreate), "LabelByID "+webBug.String())},
+			nil, []string{"LabelByID " + webBug.String()}},
 		{"a name web's Bug has, in another case", as(bob), webID, taken, nil, domain.ErrLabelNameTaken,
 			labelCreated(bob, webID, taken, 95535)},
 		{"the label answered for another id", as(bob), webID, qa, func(_ *writeFixture, l *fakeLabels) { l.changedAs = uuid.NewV7() },
@@ -150,8 +146,8 @@ func TestCreateLabelRefuses(t *testing.T) {
 			}
 			before := maps.Clone(l.labels)
 			_, err := uc.Execute(tt.ctx, tt.project, tt.in)
-			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			if tt.name != "the label answered for another id" && !maps.Equal(l.labels, before) {
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			if l.changedAs == (uuid.UUID{}) && !maps.Equal(l.labels, before) {
 				t.Errorf("the labels after the refusal: %v; want them as they were, %v", l.labels, before)
 			}
 		})
@@ -166,24 +162,24 @@ func TestCreateLabelReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the creation's calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the project's workspace", fail("FindProject"), 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", fail("LockProject"), 4},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 5},
-		{"the parent", fail("LabelByID"), 6},
-		{"the greatest sort order", fail("GreatestSortOrder"), 7},
-		{"the insert", fail("CreateLabel"), 9},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 9},
+		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
+		{"the parent", fail("LabelByID"), sharedtest.UnderTheLock},
+		{"the greatest sort order", fail("GreatestSortOrder"), "GreatestSortOrder"},
+		{"the insert", fail("CreateLabel"), "CreateLabel"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "CreateLabel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newCreateLabel()
 			tt.fail(f)
 			_, err := uc.Execute(as(bob), webID, underBug)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, err, f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, err, f)
 		})
 	}
 }

@@ -11,12 +11,13 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-func (w *lockWorld) SetCycleArchived(ctx context.Context, c domain.Cycle) error {
-	w.log(ctx, fmt.Sprintf("SetCycleArchived %t", c.ArchivedAt != nil))
-	w.cycles[c.ID] = c
-	w.updated = append(w.updated, c)
+func (s *storedCycles) SetCycleArchived(ctx context.Context, c domain.Cycle) error {
+	s.log(ctx, fmt.Sprintf("SetCycleArchived %t", c.ArchivedAt != nil))
+	s.cycles[c.ID] = c
+	s.updated = append(s.updated, c)
 	return nil
 }
 
@@ -38,7 +39,7 @@ func (w *lockWorld) archive(t *testing.T, archive bool) (domain.ReadCycle, []sha
 // (17:00 UTC on the 13th), the day after Sprint's last.
 func completedSprint(w *lockWorld) {
 	w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true}
-	w.now = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 }
 
 // Archiving takes the lock path on the cycle; under the lock, the clock, then the write: archived at that moment,
@@ -51,13 +52,9 @@ func TestArchiveCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "Now", "SetCycleArchived true", "Publish planning.cycle_archived", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "SetCycleArchived true", "Publish planning.cycle_archived")...)
 	stored := w.updated[0]
-	if stored.ArchivedAt == nil || !stored.ArchivedAt.Equal(w.now) || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
+	if stored.ArchivedAt == nil || !stored.ArchivedAt.Equal(w.clock.At) || !stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor ||
 		stored.Name != "Sprint" || *stored.OwnedByID != lockCreator {
 		t.Fatalf("stored %+v", stored)
 	}
@@ -74,17 +71,19 @@ func TestArchiveCycle(t *testing.T) {
 func TestArchiveCycleRefusesAndRepeats(t *testing.T) {
 	losAngeles := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "America/Los_Angeles", CycleView: true}
-		w.now = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
 	}
 	draft := func(w *lockWorld) { c := w.cycles[lockCycle]; c.Dates = domain.Dates{}; w.cycles[lockCycle] = c }
 	for name, change := range map[string]func(w *lockWorld){"current": nil, "current in Los Angeles": losAngeles, "a draft": draft} {
-		w := sprintWorld(t)
-		if change != nil {
-			change(w)
-		}
-		if _, published, err := w.archive(t, true); !errors.Is(err, domain.ErrCycleNotCompleted) || len(w.updated) != 0 || len(published) != 0 {
-			t.Errorf("%s: %v, stored %v, published %v; want planning.cycle_not_completed", name, err, w.updated, published)
-		}
+		t.Run(name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if change != nil {
+				change(w)
+			}
+			if _, published, err := w.archive(t, true); !errors.Is(err, domain.ErrCycleNotCompleted) || len(w.updated) != 0 || len(published) != 0 {
+				t.Errorf("%v, stored %v, published %v; want planning.cycle_not_completed", err, w.updated, published)
+			}
+		})
 	}
 	archived := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
 	for _, archive := range []bool{true, false} {
@@ -114,7 +113,7 @@ func TestUnarchiveCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored := w.updated[0]; stored.ArchivedAt != nil || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
+	if stored := w.updated[0]; stored.ArchivedAt != nil || !stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor ||
 		got.ArchivedAt != nil || got.Status != domain.StatusCurrent || !slices.Contains(w.calls, "SetCycleArchived false") {
 		t.Fatalf("stored %+v, answer %+v, calls %q", stored, got, w.calls)
 	}

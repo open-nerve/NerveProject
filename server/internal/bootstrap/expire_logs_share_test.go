@@ -169,6 +169,7 @@ func TestExpireLogsKeepTheAuditRetentionOnTheBusinessClock(t *testing.T) {
 	cfg.Clock.Offset = 10 * day
 	cfg.Audit.Retention = time.Hour
 	cfg.Webhook.LogRetention = 720 * time.Hour
+	cfg.Cleanup.ExpireLogsInterval = atStart
 	now := time.Now().Add(cfg.Clock.Offset)
 	old, young := uuid.NewV7(), uuid.NewV7()
 	for id, age := range map[uuid.UUID]time.Duration{old: 2 * time.Hour, young: 30 * time.Minute} {

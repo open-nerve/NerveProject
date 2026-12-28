@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // workspaceImageReader signs each logo it is asked for but unreadable's
@@ -20,7 +21,7 @@ type workspaceImageReader struct {
 }
 
 func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, viewer uuid.UUID, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return nil, errors.New("image read escaped transaction")
 	}
 	if r.err != nil {
@@ -51,17 +52,15 @@ func TestWorkspaceImagesFollowTheList(t *testing.T) {
 		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000004"), Name: "C", LogoAssetID: &gone},
 		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), Name: "D", LogoAssetID: &one},
 	}
-	f := &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: list}}
-	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	f := newFakeWorkspaces(&callLog{})
+	f.lists = map[uuid.UUID][]domain.Workspace{alice.ID: list}
+	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &sharedtest.Tx{Log: &f.log.calls}, Clock: sharedtest.Clock{At: clockNow}})
 	got, err := uc.Execute(as(alice))
 	if err != nil || len(got) != len(list) {
 		t.Fatal(got, err)
 	}
 	for i, want := range []string{signedFor(two, alice.ID), "", "", signedFor(one, alice.ID)} {
-		url := ""
-		if got[i].Logo != nil {
-			url = got[i].Logo.URL
-		}
+		url := addressOf(got[i].Logo)
 		if got[i].ID != list[i].ID || url != want {
 			t.Errorf("workspace %d = %s with logo %q; want %s with %q", i, got[i].Name, url, list[i].Name, want)
 		}
@@ -75,9 +74,10 @@ func TestWorkspaceImagesReadErrors(t *testing.T) {
 	failure := errors.New("image dependency failed")
 	for _, stage := range []string{"caller", "read", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
-			f := &fakeWorkspaces{log: &callLog{}, workspaces: []domain.Workspace{acme}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}}
-			auth := &fakeAuthorizer{log: f.log, grants: map[grantKey]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
-			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &fakeTx{}
+			f := newFakeWorkspaces(&callLog{}, acme)
+			f.lists = map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}
+			auth := &sharedtest.Authorizer{Log: &f.log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
+			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &sharedtest.Tx{Log: &f.log.calls}
 			switch stage {
 			case "caller":
 				caller.err = failure
@@ -86,17 +86,17 @@ func TestWorkspaceImagesReadErrors(t *testing.T) {
 			case "signer":
 				images.err = failure
 			case "commit":
-				tx.commitErr = failure
+				tx.CommitErr = failure
 			}
-			list, err := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: caller, Images: images, ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice))
+			list, err := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: caller, Images: images, ReadTx: tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(alice))
 			if !errors.Is(err, failure) || list != nil {
 				t.Error("the list: a partial collection or another error", list, err)
 			}
-			one, err := app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: f, Auth: auth, Caller: caller, Images: images, ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), "acme")
+			one, err := app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: f, Auth: auth, Caller: caller, Images: images, ReadTx: tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(alice), "acme")
 			if !errors.Is(err, failure) || one != (domain.Workspace{}) {
 				t.Error("the workspace: a partial reply or another error", one, err)
 			}
-			if want := []string{callerCheckCall(alice), callerCheckCall(alice)}; stage == "caller" && !slices.Equal(f.log.calls, want) {
+			if want := []string{"Begin", callerCheckCall(alice), "Begin", callerCheckCall(alice)}; stage == "caller" && !slices.Equal(f.log.calls, want) {
 				t.Errorf("calls = %q after the credential was refused, want %q", f.log.calls, want)
 			}
 		})

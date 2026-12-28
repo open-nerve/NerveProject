@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
@@ -13,7 +13,6 @@ import {
   countsOf,
   countsPath,
   intakeIssueOf,
-  intakeTab,
   listPath,
   loadCounts,
   loadList,
@@ -21,10 +20,9 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The pending work items of the caller's intakes in each of his workspaces (P5a spec 2.3, R7), and the lists of each
 // project's intake (2.3, R6), as the intake store of a session's issue root holds them, against a fake nerve that
@@ -34,9 +32,6 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }))
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("IntakeStore, the pending counts", () => {

@@ -71,8 +71,8 @@ func TestGetMeReadsInOneTransactionWithoutALock(t *testing.T) {
 			if err != nil || got.Avatar == nil || got.Avatar.URL != signedFor(avatar, userID) {
 				t.Fatalf("Execute() = %+v, %v; want the account with its avatar signed", got, err)
 			}
-			if want := []string{tt.check, "profile", "images read"}; !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-				t.Errorf("calls = %q in %d transactions, want %q in one", f.log.calls, f.tx.calls, want)
+			if want := []string{tt.check, "profile", "images read"}; !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 {
+				t.Errorf("calls = %q in %d transactions, want %q in one", f.log.calls, f.tx.Calls, want)
 			}
 		})
 	}

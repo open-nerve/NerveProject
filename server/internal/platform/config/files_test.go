@@ -121,7 +121,7 @@ func TestFilesConfigurationBudgets(t *testing.T) {
 				t.Fatal(err)
 			}
 			if cfg.Server.ReadTimeout != 30*time.Second || cfg.Server.RequestTimeout != 15*time.Second || cfg.Server.MaxBodyBytes != 1048576 {
-				t.Fatal("file configuration widened ordinary requests")
+				t.Fatalf("file configuration widened ordinary requests: cfg.Server.ReadTimeout = %d, want %d; cfg.Server.RequestTimeout = %d, want %d; cfg.Server.MaxBodyBytes = %d, want 1048576", cfg.Server.ReadTimeout, 30*time.Second, cfg.Server.RequestTimeout, 15*time.Second, cfg.Server.MaxBodyBytes)
 			}
 		}
 	})

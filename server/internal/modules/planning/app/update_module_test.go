@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // removal is a call of RemoveModuleMembers: the module, the accounts whose rows it soft-deletes, when and by whom.
@@ -23,18 +24,18 @@ type removal struct {
 
 // The lock world's module store, for a change.
 
-func (w *lockWorld) UpdateModule(ctx context.Context, m domain.Module) error {
-	w.log(ctx, "UpdateModule")
-	if w.updateRefusal != nil {
-		return w.updateRefusal
+func (s *storedModules) UpdateModule(ctx context.Context, m domain.Module) error {
+	s.log(ctx, "UpdateModule")
+	if s.updateRefusal != nil {
+		return s.updateRefusal
 	}
-	w.updatedModules = append(w.updatedModules, m)
+	s.updatedModules = append(s.updatedModules, m)
 	return nil
 }
 
-func (w *lockWorld) RemoveModuleMembers(ctx context.Context, module uuid.UUID, accounts []uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, "RemoveModuleMembers")
-	w.removals = append(w.removals, removal{module, accounts, at, by})
+func (s *storedModules) RemoveModuleMembers(ctx context.Context, module uuid.UUID, accounts []uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, "RemoveModuleMembers")
+	s.removals = append(s.removals, removal{module, accounts, at, by})
 	return nil
 }
 
@@ -56,7 +57,7 @@ func changeWorld(t *testing.T) *lockWorld {
 		CreatedAt: made, UpdatedAt: made, CreatedByID: &lockModuleCreator, UpdatedByID: &lockModuleCreator}
 	w.roles = map[uuid.UUID]shared.Role{changeKept: shared.RoleMember, changeAdmin: shared.RoleAdmin, changeNew: shared.RoleMember,
 		changeGuest: shared.RoleGuest}
-	w.now = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	return w
 }
 
@@ -78,12 +79,8 @@ func TestUpdateModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetModule", "Authorize module.write", "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers", "Publish planning.module_updated",
-		"End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Roles", "Now", "UpdateModule", "RemoveModuleMembers",
+		"InsertModuleMembers", "Publish planning.module_updated")...)
 	added := slices.SortedFunc(slices.Values([]uuid.UUID{changeNew, changeAdmin}), uuid.UUID.Compare)
 	if len(w.asked) != 1 || !slices.Equal(w.asked[0], append([]uuid.UUID{changeAdmin}, added...)) {
 		t.Fatalf("roles asked of %v; want the new lead, then the added members, once", w.asked)
@@ -93,11 +90,11 @@ func TestUpdateModule(t *testing.T) {
 	stored.Name, stored.Description, stored.StartDate, stored.TargetDate = "Auth 2", "", date(t, "2026-11-01"), date(t, "2026-11-20")
 	stored.Status, stored.LeadID, stored.SortOrder = domain.ModuleInProgress, &changeAdmin, -2.5
 	stored.MemberIDs = slices.SortedFunc(slices.Values([]uuid.UUID{changeNew, changeLeft, changeAdmin}), uuid.UUID.Compare)
-	stored.UpdatedAt, stored.UpdatedByID = w.now, &lockEditor
+	stored.UpdatedAt, stored.UpdatedByID = w.clock.At, &lockEditor
 	if len(w.updatedModules) != 1 || !reflect.DeepEqual(w.updatedModules[0], stored) || !reflect.DeepEqual(got, stored) {
 		t.Fatalf("stored %+v\nanswered %+v\nwant %+v", w.updatedModules, got, stored)
 	}
-	if want := []removal{{lockModule, []uuid.UUID{changeKept}, w.now, lockEditor}}; !reflect.DeepEqual(w.removals, want) {
+	if want := []removal{{lockModule, []uuid.UUID{changeKept}, w.clock.At, lockEditor}}; !reflect.DeepEqual(w.removals, want) {
 		t.Fatalf("removals %+v; want kept's row at the change's moment, by the caller", w.removals)
 	}
 	if len(w.memberRows) != 1 {
@@ -105,7 +102,7 @@ func TestUpdateModule(t *testing.T) {
 	}
 	r := w.memberRows[0]
 	if r.WorkspaceID != lockWorkspace || r.ProjectID != lockProject || r.ModuleID != lockModule || !slices.Equal(r.Accounts, added) ||
-		len(r.IDs) != 2 || r.IDs[0] == r.IDs[1] || slices.Contains(r.IDs, uuid.UUID{}) || r.By != lockEditor || !r.At.Equal(w.now) {
+		len(r.IDs) != 2 || r.IDs[0] == r.IDs[1] || slices.Contains(r.IDs, uuid.UUID{}) || r.By != lockEditor || !r.At.Equal(w.clock.At) {
 		t.Fatalf("member rows %+v; want the added members in id order at the change's moment, by the caller", r)
 	}
 }
@@ -139,10 +136,7 @@ func TestUpdateModuleLeadAndMembers(t *testing.T) {
 			if !reflect.DeepEqual(w.asked, tt.asked) {
 				t.Errorf("roles asked of %v; want %v", w.asked, tt.asked)
 			}
-			now := slices.Index(w.calls, "Now")
-			if writes := w.calls[now+1 : len(w.calls)-2]; now < 0 || !slices.Equal(writes, tt.calls) {
-				t.Errorf("calls %q; want the writes %q", w.calls, tt.calls)
-			}
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, append([]string{"Now"}, tt.calls...)...)...)
 			want := slices.SortedFunc(slices.Values(tt.member), uuid.UUID.Compare)
 			if !sameLead(got.LeadID, tt.lead) || !slices.Equal(got.MemberIDs, want) {
 				t.Errorf("answered %+v; want the lead %v and the members %v", got, tt.lead, want)
@@ -167,11 +161,7 @@ func TestUpdateModuleChangesNothing(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, w.modules[lockModule]) {
 			t.Fatalf("%+v: %+v, %v; want the module as read", p, got, err)
 		}
-		for _, call := range []string{"Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers"} {
-			if slices.Contains(w.calls, call) {
-				t.Fatalf("%+v: calls %q; want no %s", p, w.calls, call)
-			}
-		}
+		sharedtest.WantNone(t, w.calls, "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers")
 	}
 }
 
@@ -192,18 +182,19 @@ func TestUpdateModuleRefusals(t *testing.T) {
 		p      domain.ModulePatch
 		want   string   // the error's code
 		fields []string // a 422's fields, as "field code"
+		unread bool     // refused by the values given, before anything is read
 	}{
 		{"a blank name, archived", archived, domain.ModulePatch{Name: str(" "), MemberIDs: &[]uuid.UUID{changeNew, changeNew}}, "validation_failed",
-			[]string{"name too_short", "member_ids[1] duplicate"}},
-		{"archived, nothing given", archived, domain.ModulePatch{}, "planning.archived", nil},
-		{"archived, a guest added", archived, domain.ModulePatch{MemberIDs: &[]uuid.UUID{changeGuest}}, "planning.archived", nil},
+			[]string{"name too_short", "member_ids[1] duplicate"}, true},
+		{"archived, nothing given", archived, domain.ModulePatch{}, "planning.archived", nil, false},
+		{"archived, a guest added", archived, domain.ModulePatch{MemberIDs: &[]uuid.UUID{changeGuest}}, "planning.archived", nil, false},
 		{"the start alone after the target", nil, domain.ModulePatch{SetStartDate: true, StartDate: date(t, "2026-11-14")}, "validation_failed",
-			[]string{"start_date not_allowed"}},
+			[]string{"start_date not_allowed"}, false},
 		{"every problem under the lock", nil, domain.ModulePatch{SetTargetDate: true, TargetDate: date(t, "2026-11-01"), SetLeadID: true,
 			LeadID: &changeGuest, MemberIDs: &[]uuid.UUID{changeKept, changeLeft, uuid.NewV7(), changeAdmin}}, "validation_failed",
-			[]string{"target_date not_allowed", "lead_id not_allowed", "member_ids[2] not_allowed"}},
+			[]string{"target_date not_allowed", "lead_id not_allowed", "member_ids[2] not_allowed"}, false},
 		{"a name taken", func(w *lockWorld) { w.updateRefusal = domain.ErrModuleNameTaken },
-			domain.ModulePatch{Name: str("Billing"), MemberIDs: &[]uuid.UUID{changeNew}}, "planning.module_name_taken", nil},
+			domain.ModulePatch{Name: str("Billing"), MemberIDs: &[]uuid.UUID{changeNew}}, "planning.module_name_taken", nil, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := changeWorld(t)
@@ -225,16 +216,15 @@ func TestUpdateModuleRefusals(t *testing.T) {
 			if len(w.updatedModules) != 0 || len(w.removals) != 0 || len(w.memberRows) != 0 {
 				t.Fatalf("written %+v %+v %+v", w.updatedModules, w.removals, w.memberRows)
 			}
-			switch tt.want {
-			case shared.CodeValidationFailed:
-				if decided := slices.Index(w.calls, "Authorize module.write"); tt.name == "a blank name, archived" && len(w.calls) != 0 ||
-					tt.name != "a blank name, archived" && decided < 0 {
-					t.Fatalf("calls %q", w.calls)
+			if tt.unread {
+				if len(w.calls) != 0 {
+					t.Fatalf("calls %q; want the refusal before any read", w.calls)
 				}
-			case "planning.archived":
-				if slices.Contains(w.calls, "Roles") || !slices.Contains(w.calls, "Authorize module.write") {
-					t.Fatalf("calls %q; want the refusal after the decision, before any role", w.calls)
-				}
+				return
+			}
+			sharedtest.WantOrder(t, w.calls, "Authorize module.write")
+			if tt.want == "planning.archived" {
+				sharedtest.WantNone(t, w.calls, "Roles")
 			}
 		})
 	}

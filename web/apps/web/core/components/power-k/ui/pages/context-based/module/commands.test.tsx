@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { listedModules } from "@/components/modules/fake-module-lists";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -32,16 +32,11 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   copy: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
 }));
-// The commands bring their pages' menus with them, whose stores no test here opens.
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("../use-favorite-command", () => ({
@@ -52,26 +47,15 @@ vi.mock("../use-favorite-command", () => ({
   }),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let commands: TPowerKCommandConfig[];
 const ctx = (): TPowerKContext => contextOf({ params: held.params, activeContext: "module" });
 const Commands = observer(function Commands() {
   commands = usePowerKModuleContextBasedActions();
   return null;
 });
 beforeEach(() => {
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
   held.modules = listedModules();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
 });
 
 /**
@@ -89,7 +73,7 @@ async function onPage(caller: Caller, project: Partial<Project> = {}, fields: Pa
   held.permissions = permissions;
   held.modules.show(auth.archived_at ? "archive" : "modules", web.id, [moduleRowOf(auth)]);
   held.params = { workspaceSlug: acme.slug, projectId: web.id, moduleId: auth.id };
-  await act(async () => root.render(<Commands />));
+  await draw(<Commands />);
   return auth;
 }
 

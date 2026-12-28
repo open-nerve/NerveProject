@@ -72,7 +72,9 @@ func (s *Store) DescriptionVersions(ctx context.Context, id uuid.UUID, after *do
 
 // InsertDescriptionVersion records a new version attributed to this writer.
 func (s *Store) InsertDescriptionVersion(ctx context.Context, v domain.DescriptionVersion) error {
-	p := gen.InsertDescriptionVersionParams{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: v.ProjectID, IssueID: v.IssueID, Html: v.HTML, Text: v.Text, LastSavedAt: v.LastSavedAt, OwnedByID: v.OwnedByID, CreatedByID: v.CreatedByID, UpdatedByID: v.UpdatedByID, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
+	p := gen.InsertDescriptionVersionParams{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: v.ProjectID, IssueID: v.IssueID, Html: v.HTML, Text: v.Text,
+		LastSavedAt: v.LastSavedAt, OwnedByID: v.OwnedByID, CreatedByID: v.CreatedByID, UpdatedByID: v.UpdatedByID, CreatedAt: v.CreatedAt,
+		UpdatedAt: v.UpdatedAt}
 	if err := s.queries(ctx).InsertDescriptionVersion(ctx, p); err != nil {
 		return fmt.Errorf("insert a description version of work item %s: %w", v.IssueID, err)
 	}

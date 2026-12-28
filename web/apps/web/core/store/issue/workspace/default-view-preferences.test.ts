@@ -38,7 +38,6 @@ const EVERY = {
 };
 const of = (account: string | undefined) => new DefaultViewPreferences(() => account);
 afterEach(() => {
-  vi.restoreAllMocks();
   window.localStorage.clear();
 });
 

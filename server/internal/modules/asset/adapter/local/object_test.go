@@ -126,7 +126,7 @@ func TestLocalConcurrentUploadsDoNotReplaceOrShareTemporaryPaths(t *testing.T) {
 		err := <-result
 		if err == nil {
 			if winner >= 0 {
-				t.Fatal("both uploads replaced the same object")
+				t.Fatalf("both uploads replaced the same object: winner = %d", winner)
 			}
 			winner = i
 		} else if !errors.Is(err, domain.ErrObjectExists) {
@@ -134,7 +134,7 @@ func TestLocalConcurrentUploadsDoNotReplaceOrShareTemporaryPaths(t *testing.T) {
 		}
 	}
 	if winner < 0 {
-		t.Fatal("no upload won")
+		t.Fatalf("no upload won: winner = %d", winner)
 	}
 	info, err := stores[0].Inspect(t.Context(), grant.Key)
 	if err != nil {

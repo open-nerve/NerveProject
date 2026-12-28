@@ -1,10 +1,10 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -40,27 +40,16 @@ var freezeScaleDay = time.Date(2044, 6, 15, 0, 0, 0, 0, time.UTC)
 // TestTheFreezeAtTheScaleTarget measures planning.freeze_cycles' one run
 // on freezeScaleDay: the plan of its candidates' read, which the partial
 // index cycles_freeze_due_idx serves, the run's time and each project's
-// lock, held from its grant to its transaction's commit. Opt-in, as the
-// deletions' scale.
+// lock, held from its grant to its transaction's commit.
 func TestTheFreezeAtTheScaleTarget(t *testing.T) {
 	alone(t, timesItself)
-	if os.Getenv("NERVE_MEASURE_SCALE") == "" {
-		t.Skip("NERVE_MEASURE_SCALE is not set: explicit scale measurement required")
-	}
-	dir, err := filepath.Abs(os.Getenv("NERVE_SCALE_EVIDENCE"))
-	if err != nil || os.Getenv("NERVE_SCALE_EVIDENCE") == "" {
-		t.Fatalf("NERVE_SCALE_EVIDENCE must name the evidence directory: %v", err)
-	}
-	t.Log("freeze scale evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	var effective config.Config
 	w := newIssueWorldOn(t, db, openPool(t, db), func(c *config.Config) {
 		c.Auth.AccessTokenTTL = time.Hour
 		effective = *c
 	})
-	// The app's own runs, on the real clock, are over before the fixture,
-	// whose cycles are decades ahead of it, and the next is an hour away.
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["seed_version"] = fmt.Sprintf("freeze-v2:%dx%d cycles;%d frozen, 1 due on half;%d items", freezeScaleProjects, freezeScaleCycles, freezeScaleEarlier, freezeScaleItems)
 	environment["measurement"] = "planning.freeze_cycles' use case as planning.New wires it, in the job's transactions, on a pool with the app's planner settings"

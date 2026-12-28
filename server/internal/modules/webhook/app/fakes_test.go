@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The accounts, the workspace, the webhook and the moments of the use cases' tests: alice calls, an admin of acme;
@@ -35,13 +36,12 @@ var (
 var admin = shared.Grant{WorkspaceRole: shared.RoleAdmin}
 
 // world is the fakes of the ports of the webhooks' use cases, one value for all of them but the transactions:
-// Workspaces, Store, HostNames, Addresses, Sealer, Clock and the Authorizer. calls logs each call, in order, and where
-// each transaction begins and ends, so a test holds the whole order of a call's reads, decisions, checks, locks,
-// clock, seals and writes.
+// Workspaces, Store, HostNames, Addresses, Sealer and the Authorizer. calls logs each call, in order, as sharedtest.Note
+// does, and where each transaction begins and ends, so a test holds the whole order of a call's reads, decisions,
+// checks, locks, clock, seals and writes.
 type world struct {
 	calls []string
 	names map[uuid.UUID]string
-	inTx  bool
 	// slugs are the undeleted workspaces by slug as read without a lock; slugsLocked, when not nil, as read under the
 	// lock; workspaceGone, the workspaces deleted while the lock waited.
 	slugs, slugsLocked map[string]uuid.UUID
@@ -117,18 +117,23 @@ func (w *world) name(id uuid.UUID) string {
 	return "new"
 }
 
+// note logs a call; log, one that takes no context, which only the transactions' beginnings and ends place.
+func (w *world) note(ctx context.Context, format string, args ...any) {
+	sharedtest.Note(ctx, &w.calls, format, args...)
+}
+
 func (w *world) log(format string, args ...any) {
 	w.calls = append(w.calls, fmt.Sprintf(format, args...))
 }
 
-func (w *world) WorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
-	w.log("slug %s", slug)
+func (w *world) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w.note(ctx, "WorkspaceBySlug %s", slug)
 	id, found := w.slugs[slug]
 	return id, found, nil
 }
 
-func (w *world) LockWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
-	w.log("lock slug %s", slug)
+func (w *world) LockWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w.note(ctx, "LockWorkspaceBySlug %s", slug)
 	slugs := w.slugs
 	if w.slugsLocked != nil {
 		slugs = w.slugsLocked
@@ -137,37 +142,32 @@ func (w *world) LockWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, 
 	return id, found, nil
 }
 
-func (w *world) ShareWorkspaceByID(_ context.Context, id uuid.UUID) (bool, error) {
-	w.log("share workspace %s", w.name(id))
+func (w *world) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
+	w.note(ctx, "ShareWorkspaceByID %s", w.name(id))
 	return !w.workspaceGone[id], nil
 }
 
-func (w *world) Authorize(_ context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
-	w.log("authorize %s %s %s", w.name(actor.UserID), action, w.name(t.WorkspaceID))
-	return w.decide(action, w.inTx)
+func (w *world) Authorize(ctx context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
+	w.note(ctx, "Authorize %s %s %s", w.name(actor.UserID), action, w.name(t.WorkspaceID))
+	return w.decide(action, sharedtest.InTx(ctx))
 }
 
 func (w *world) ASCII(host string) (string, error) {
-	w.log("ascii %s", host)
+	w.log("ASCII %s", host)
 	if strings.Contains(host, "_") {
 		return "", errors.New("idna: disallowed rune")
 	}
 	return strings.ToLower(host), nil
 }
 
-func (w *world) Admit(_ context.Context, url string) error {
-	w.log("admit %s", url)
+func (w *world) Admit(ctx context.Context, url string) error {
+	w.note(ctx, "Admit %s", url)
 	return w.admit(url)
-}
-
-func (w *world) Now() time.Time {
-	w.log("now")
-	return moment
 }
 
 // Seal answers a value made of id and plaintext that holds neither: plaintext never reaches the store as it is.
 func (w *world) Seal(plaintext []byte, id uuid.UUID) []byte {
-	w.log("seal %s", w.name(id))
+	w.log("Seal %s", w.name(id))
 	sum := sha256.Sum256(append(append([]byte("sealed "), id[:]...), plaintext...))
 	w.seals = append(w.seals, seal{plaintext: slices.Clone(plaintext), id: id, sealed: sum[:]})
 	return sum[:]
@@ -179,8 +179,8 @@ func (w *world) KeyID() [16]byte { return w.keyID }
 func (w *world) Open([]byte, uuid.UUID) ([]byte, error) { return nil, errors.New("not a delivery") }
 
 // ListWebhooks lists acme's undeleted webhooks the newest first, then by id descending, as the store does.
-func (w *world) ListWebhooks(_ context.Context, workspace uuid.UUID) ([]domain.Webhook, error) {
-	w.log("list %s", w.name(workspace))
+func (w *world) ListWebhooks(ctx context.Context, workspace uuid.UUID) ([]domain.Webhook, error) {
+	w.note(ctx, "ListWebhooks %s", w.name(workspace))
 	var out []domain.Webhook
 	for _, r := range w.rows {
 		if !r.deleted && r.webhook.WorkspaceID == workspace {
@@ -196,8 +196,8 @@ func (w *world) ListWebhooks(_ context.Context, workspace uuid.UUID) ([]domain.W
 	return out, nil
 }
 
-func (w *world) FindWebhook(_ context.Context, id uuid.UUID) (domain.Webhook, bool, error) {
-	w.log("find %s", w.name(id))
+func (w *world) FindWebhook(ctx context.Context, id uuid.UUID) (domain.Webhook, bool, error) {
+	w.note(ctx, "FindWebhook %s", w.name(id))
 	r, found := w.rows[id]
 	if !found || r.deleted {
 		return domain.Webhook{}, false, nil
@@ -205,8 +205,8 @@ func (w *world) FindWebhook(_ context.Context, id uuid.UUID) (domain.Webhook, bo
 	return r.webhook, true, nil
 }
 
-func (w *world) LockWebhook(_ context.Context, id uuid.UUID) (domain.Webhook, bool, error) {
-	w.log("lock %s", w.name(id))
+func (w *world) LockWebhook(ctx context.Context, id uuid.UUID) (domain.Webhook, bool, error) {
+	w.note(ctx, "LockWebhook %s", w.name(id))
 	r, found := w.rows[id]
 	if !found || r.deleted || w.lockedGone[id] {
 		return domain.Webhook{}, false, nil
@@ -217,8 +217,8 @@ func (w *world) LockWebhook(_ context.Context, id uuid.UUID) (domain.Webhook, bo
 	return r.webhook, true, nil
 }
 
-func (w *world) InsertWebhook(_ context.Context, wh domain.Webhook, sealed []byte) error {
-	w.log("insert %s", w.name(wh.ID))
+func (w *world) InsertWebhook(ctx context.Context, wh domain.Webhook, sealed []byte) error {
+	w.note(ctx, "InsertWebhook %s", w.name(wh.ID))
 	if w.writeErr != nil {
 		return w.writeErr
 	}
@@ -227,8 +227,8 @@ func (w *world) InsertWebhook(_ context.Context, wh domain.Webhook, sealed []byt
 }
 
 // UpdateWebhook writes a change's columns of its webhook: the type has no others to write.
-func (w *world) UpdateWebhook(_ context.Context, c app.Change) error {
-	w.log("update %s", w.name(c.ID))
+func (w *world) UpdateWebhook(ctx context.Context, c app.Change) error {
+	w.note(ctx, "UpdateWebhook %s", w.name(c.ID))
 	w.changes = append(w.changes, c)
 	if w.writeErr != nil {
 		return w.writeErr
@@ -242,8 +242,8 @@ func (w *world) UpdateWebhook(_ context.Context, c app.Change) error {
 }
 
 // RegenerateSecret writes a new secret's columns of its webhook.
-func (w *world) RegenerateSecret(_ context.Context, s app.NewSecret) error {
-	w.log("regenerate %s", w.name(s.ID))
+func (w *world) RegenerateSecret(ctx context.Context, s app.NewSecret) error {
+	w.note(ctx, "RegenerateSecret %s", w.name(s.ID))
 	w.secrets = append(w.secrets, s)
 	if w.writeErr != nil {
 		return w.writeErr
@@ -255,8 +255,8 @@ func (w *world) RegenerateSecret(_ context.Context, s app.NewSecret) error {
 	return nil
 }
 
-func (w *world) DeleteWebhook(_ context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log("delete %s by %s", w.name(id), w.name(by))
+func (w *world) DeleteWebhook(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	w.note(ctx, "DeleteWebhook %s by %s", w.name(id), w.name(by))
 	w.deletions = append(w.deletions, deletion{id: id, by: by, at: at})
 	if w.writeErr != nil {
 		return w.writeErr
@@ -266,26 +266,10 @@ func (w *world) DeleteWebhook(_ context.Context, id uuid.UUID, at time.Time, by 
 	return nil
 }
 
-// tx is a fake transaction manager of the world: it logs where its transaction begins and ends, named, and marks the
-// calls in it.
-type tx struct {
-	w    *world
-	name string
-}
-
-func (t tx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	t.w.log("begin %s", t.name)
-	t.w.inTx = true
-	err := fn(ctx)
-	t.w.inTx = false
-	t.w.log("end %s", t.name)
-	return err
-}
-
 // deps are the world's ports: its writes in its "write" transactions, its reads in its "read" ones.
 func (w *world) deps() app.Deps {
-	return app.Deps{Workspaces: w, Store: w, HostNames: w, Addresses: w, Sealer: w, Clock: w, NewID: uuid.NewV7, Authorizer: w,
-		Tx: tx{w, "write"}, ReadTx: tx{w, "read"}, MaxPerWorkspace: limit}
+	return app.Deps{Workspaces: w, Store: w, HostNames: w, Addresses: w, Sealer: w, Clock: sharedtest.Clock{At: moment, Log: &w.calls}, NewID: uuid.NewV7, Authorizer: w,
+		Tx: &sharedtest.Tx{Log: &w.calls, Name: "write"}, ReadTx: &sharedtest.Tx{Log: &w.calls, Name: "read"}, MaxPerWorkspace: limit}
 }
 
 // as is ctx with alice, the caller.
@@ -332,11 +316,7 @@ func called(w *world, prefix string) bool {
 // wroteNothing fails t unless the world sealed, inserted, changed and deleted nothing.
 func wroteNothing(t *testing.T, w *world) {
 	t.Helper()
-	for _, prefix := range []string{"seal ", "insert ", "update ", "regenerate ", "delete "} {
-		if called(w, prefix) {
-			t.Errorf("%s… was called: %q", prefix, w.calls)
-		}
-	}
+	sharedtest.WantNone(t, w.calls, "Seal", "InsertWebhook", "UpdateWebhook", "RegenerateSecret", "DeleteWebhook")
 }
 
 // same is a check that err is want itself, the one value its code answers with.

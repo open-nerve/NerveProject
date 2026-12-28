@@ -271,12 +271,6 @@ type CycleProgress struct {
 // CycleStatus Read from the cycle's dates on the project's calendar day, never stored: draft without dates, upcoming before the start, current from the start to the end, completed after the end.
 type CycleStatus string
 
-// CycleTransfer Where a transfer moves a completed cycle's unfinished work items.
-type CycleTransfer struct {
-	// TargetCycleID Another undeleted cycle of the same project, not archived and not completed.
-	TargetCycleID uuid.UUID `json:"target_cycle_id"`
-}
-
 // CycleTransferResult What a transfer moved.
 type CycleTransferResult struct {
 	// TransferredIssues The work items moved to the target cycle; 0 when none was left to move.
@@ -626,6 +620,12 @@ type Progress struct {
 	UnstartedIssues int64 `json:"unstarted_issues"`
 }
 
+// TransferCycleIssuesRequest Where a transfer moves a completed cycle's unfinished work items.
+type TransferCycleIssuesRequest struct {
+	// TargetCycleID Another undeleted cycle of the same project, not archived and not completed.
+	TargetCycleID uuid.UUID `json:"target_cycle_id"`
+}
+
 // CycleID defines model for CycleID.
 type CycleID = uuid.UUID
 
@@ -657,7 +657,7 @@ type ListModulesParams struct {
 type UpdateCycleJSONRequestBody = CycleUpdate
 
 // TransferCycleIssuesJSONRequestBody defines body for TransferCycleIssues for application/json ContentType.
-type TransferCycleIssuesJSONRequestBody = CycleTransfer
+type TransferCycleIssuesJSONRequestBody = TransferCycleIssuesRequest
 
 // UpdateCyclePreferencesJSONRequestBody defines body for UpdateCyclePreferences for application/json ContentType.
 type UpdateCyclePreferencesJSONRequestBody = CyclePreferencesUpdate

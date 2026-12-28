@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -60,15 +61,17 @@ func TestUpdateIntakeIssue(t *testing.T) {
 			domain.IntakeIssueUpdate{AddAssigneeIDs: &[]uuid.UUID{bobID}, RemoveAssigneeIDs: &none, AddLabelIDs: &none, RemoveLabelIDs: &[]uuid.UUID{bugID}}},
 		{`{"target_date":null}`, domain.IntakeIssueUpdate{SetTargetDate: true}},
 	} {
-		update := &fakeIntakeUpdate{answer: pending}
-		res, body := do(t, newServer(t, httpadapter.UseCases{UpdateIntakeIssue: update}), request(http.MethodPatch, intakeItemPath, "alice", tt.body))
-		if res.StatusCode != http.StatusOK || body != pendingJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, pendingJSON)
-		}
-		if want := []string{aliceID.String() + " " + webEight.ID.String()}; !slices.Equal(update.calls, want) ||
-			!reflect.DeepEqual(update.got, []domain.IntakeIssueUpdate{tt.want}) {
-			t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			update := &fakeIntakeUpdate{answer: pending}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIntakeIssue: update}), apitest.Request(http.MethodPatch, intakeItemPath, "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != pendingJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, pendingJSON)
+			}
+			if want := []string{aliceID.String() + " " + webEight.ID.String()}; !slices.Equal(update.calls, want) ||
+				!reflect.DeepEqual(update.got, []domain.IntakeIssueUpdate{tt.want}) {
+				t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -84,11 +87,13 @@ func TestUpdateIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, `{"cycle_id":null}`, `{"module_ids":[]}`, `{"add_module_ids":[]}`, `{"sort_order":0}`, `{"status":"accepted"}`,
 		`{"name":null}`, `{"description_html":null}`, `{"priority":null}`, `{"assignee_ids":null}`, `{"name":1}`,
 		`{"assignee_ids":"bob"}`, `{"label_ids":["Bug"]}`, `{"target_date":"2026-02-30"}`, `{"target_date":"2026-10-19T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPatch, intakeItemPath, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, intakeItemPath, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -125,11 +130,13 @@ func TestUpdateIntakeIssueRefusals(t *testing.T) {
 			http.StatusConflict, `{"status":409,"code":"asset.not_uploaded","title":"Conflict","detail":"The asset's content has not been completed."}`},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{UpdateIntakeIssue: &fakeIntakeUpdate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, intakeItemPath, "alice", `{"name":"Mend"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: PATCH = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateIntakeIssue: &fakeIntakeUpdate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, intakeItemPath, "alice", `{"name":"Mend"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("PATCH = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -138,7 +145,7 @@ func TestUpdateIntakeIssueRefusals(t *testing.T) {
 // them, and its failure.
 func TestDeleteIntakeIssue(t *testing.T) {
 	remove := &fakeDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteIntakeIssue: remove}), request(http.MethodDelete, intakeItemPath, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteIntakeIssue: remove}), apitest.Request(http.MethodDelete, intakeItemPath, "alice", ""))
 	if want := []string{aliceID.String() + " " + webEight.ID.String()}; res.StatusCode != http.StatusNoContent || body != "" || !slices.Equal(remove.calls, want) {
 		t.Errorf("DELETE = %d %q, calls %q; want 204 and %q", res.StatusCode, body, remove.calls, want)
 	}
@@ -155,10 +162,12 @@ func TestDeleteIntakeIssue(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{DeleteIntakeIssue: &fakeDelete{err: tt.err}})
-		res, body := do(t, h, request(http.MethodDelete, intakeItemPath, "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: DELETE = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteIntakeIssue: &fakeDelete{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, intakeItemPath, "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("DELETE = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
+			}
+		})
 	}
 }

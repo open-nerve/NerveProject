@@ -15,13 +15,6 @@ import (
 // The conversions of a read by identifier (M4 design 3.7): the ports
 // getIssueByIdentifier asks, as issue_ports.go hands them to issue.
 
-// ProjectIdentifiers answers fakeIssueProjects' identifiers, of whatever
-// workspace it is asked.
-func (f *fakeIssueProjects) ProjectIdentifiers(_ context.Context, workspaceID uuid.UUID) ([]project.IssueProjectIdentifier, error) {
-	f.asked = append(f.asked, "identifiers "+workspaceID.String())
-	return f.identifiers, f.err
-}
-
 // issueProjects asks project for the workspace issue asks about and hands
 // over each project's id and identifier, in their order; an error as it
 // came, without identifiers.

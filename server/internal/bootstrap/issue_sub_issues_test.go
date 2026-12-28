@@ -10,34 +10,11 @@ import (
 	"uuid"
 )
 
-// subIssues is the path of the sub-items of the work item id.
-func subIssues(id uuid.UUID) string {
-	return "/api/v0/issues/" + id.String() + "/sub-issues"
-}
-
-// subIssueIDs is the body that names the work items ids, in their order.
-func subIssueIDs(ids ...uuid.UUID) string {
-	return `{"sub_issue_ids":` + idArray(ids...) + `}`
-}
-
 // countedIssue is a work item as a list answers it: its fields
 // (storedIssue), and the number of its sub-items the caller sees.
 type countedIssue struct {
 	storedIssue
 	SubIssuesCount int `json:"sub_issues_count"`
-}
-
-// listIn are the elements of type T a list answers, in its order.
-func listIn[T any](t *testing.T, answer string) []T {
-	t.Helper()
-	var list struct {
-		Data []T `json:"data"`
-	}
-	decodeAnswer(t, answer, &list)
-	if list.Data == nil {
-		t.Fatalf("the answer %s has no list", answer)
-	}
-	return list.Data
 }
 
 // itemIDs are the ids of items, in their order.

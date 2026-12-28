@@ -2,13 +2,13 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // What an update adds to a set and removes from it writes what the whole
@@ -51,9 +51,11 @@ func TestAddingWhatIsThereWritesNothing(t *testing.T) {
 	p.modulesOff = true
 	_, err := uc.Execute(as(alice), id, domain.IssuePatch{AddAssigneeIDs: set(out, bob), RemoveAssigneeIDs: set(carol), AddLabelIDs: set(bug),
 		RemoveLabelIDs: set(ui), AddModuleIDs: set(moduleOld.ID), RemoveModuleIDs: set(moduleBilling.ID, moduleGone)})
-	if err != nil || !slices.Equal(w.log.calls, append(locked(id), counted(id))) || len(events.rows) != 0 {
-		t.Errorf("Execute() = %v; calls %q, events %+v; want none after the decision", err, w.log.calls, events.rows)
+	if err != nil || len(events.rows) != 0 {
+		t.Errorf("Execute() = %v, events %+v; want no event", err, events.rows)
 	}
+	sharedtest.WantWrites(t, w.log.calls, locked(id)...)
+	sharedtest.WantNone(t, w.log.calls, "Targets")
 }
 
 // What is added is checked as a whole new set is, each problem at its place

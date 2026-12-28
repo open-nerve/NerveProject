@@ -27,20 +27,11 @@ func TestSearchTrigramRuntimeRole(t *testing.T) {
 	}
 	t.Logf("owner Up succeeded: superuser=%v database CREATE=%v pg_trgm=%v", superuser, create, installed)
 	user, workspace, project, state, issue, draft := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	for _, fixture := range []struct {
-		sql  string
-		args []any
-	}{
-		{`INSERT INTO users(id,email,password,display_name) VALUES($1,'search@example.com','x','Search')`, []any{user}},
-		{`INSERT INTO workspaces(id,name,slug) VALUES($1,'Search','search')`, []any{workspace}},
-		{`INSERT INTO projects(id,workspace_id,name,identifier) VALUES($1,$2,'Search','SRCH')`, []any{project, workspace}},
-		{`INSERT INTO states(id,workspace_id,project_id,name,color) VALUES($1,$2,$3,'Backlog','#60646C')`, []any{state, workspace, project}},
-		{`INSERT INTO issues(id,workspace_id,project_id,state_id,name,sequence_id) VALUES($1,$2,$3,$4,'Work',1)`, []any{issue, workspace, project, state}},
-	} {
-		if _, err := roles.owner.Exec(ctx, fixture.sql, fixture.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
+	insertUser(t, roles.owner, user, "Search")
+	insertWorkspace(t, roles.owner, workspace, "Search")
+	insertProject(t, roles.owner, project, workspace, "SRCH")
+	insertState(t, roles.owner, state, workspace, project, "Backlog")
+	insertIssue(t, roles.owner, issue, issuePlace{workspace, project, state}, 1, "Work")
 	var similarity float32
 	if err := roles.server.QueryRow(ctx, `SELECT similarity(name,'Work') FROM issues WHERE id=$1`, issue).Scan(&similarity); err != nil || similarity != 1 {
 		t.Fatalf("runtime similarity over issue = %v, %v; want 1", similarity, err)
@@ -49,9 +40,7 @@ func TestSearchTrigramRuntimeRole(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].ID != issue || rows[0].Similarity != 1 {
 		t.Fatalf("runtime full static search = %+v, %v", rows, err)
 	}
-	if _, err := roles.server.Exec(ctx, `INSERT INTO draft_issues(id,workspace_id,created_by_id) VALUES($1,$2,$3)`, draft, workspace, user); err != nil {
-		t.Fatal("runtime draft INSERT:", err)
-	}
+	insertDraft(t, roles.server, draft, workspace, user) // as the runtime role, which may
 	if _, err := roles.server.Exec(ctx, `UPDATE draft_issues SET payload='{"name":"Search"}' WHERE id=$1`, draft); err != nil {
 		t.Fatal("runtime draft UPDATE:", err)
 	}

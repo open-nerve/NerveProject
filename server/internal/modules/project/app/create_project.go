@@ -133,7 +133,8 @@ func (u *CreateProject) row(id uuid.UUID, ws Workspace, in domain.NewProject, by
 	if in.Timezone != nil {
 		timezone = *in.Timezone
 	}
-	return ProjectRow{CoverImageAssetID: in.CoverImageAssetID, CoverBuiltinID: in.CoverBuiltinID, ID: id, WorkspaceID: ws.ID, Name: in.Name, Description: in.Description, Identifier: in.Identifier, Network: *in.Network,
+	return ProjectRow{CoverImageAssetID: in.CoverImageAssetID, CoverBuiltinID: in.CoverBuiltinID, ID: id, WorkspaceID: ws.ID, Name: in.Name,
+		Description: in.Description, Identifier: in.Identifier, Network: *in.Network,
 		LeadID: in.LeadID, LogoProps: in.LogoProps, Timezone: timezone, CreatedBy: by, Now: now}
 }
 

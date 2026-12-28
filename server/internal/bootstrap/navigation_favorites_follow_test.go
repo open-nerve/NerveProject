@@ -16,9 +16,7 @@ import (
 // bob's view Kept of it and his view Kept of acme's own, which no cell
 // touches: their rows stay as they were, byte for byte, through every
 // cell (kept). Bob's undeleted favorites of an archived cycle, module and
-// project are left behind by SQL (leftFavorite), and the start-time runs
-// are waited for before the deletion job is held
-// (followsDeletionsThroughTheJob).
+// project are left behind by SQL (leftFavorite).
 func TestFavoritesFollowTheirTargets(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorldWith(t, barriersOutlasted)
@@ -43,13 +41,6 @@ func TestFavoritesFollowTheirTargets(t *testing.T) {
 	if got := favoriteRows(t, w.pool, kept...); got != rows {
 		t.Errorf("the favorites of targets no cell touched changed:\n%s\nwere\n%s", got, rows)
 	}
-}
-
-// bothFavor is the ids of alice's and bob's new favorites of the target id
-// of kind, in acme, at the top.
-func (w issueWorld) bothFavor(t *testing.T, kind string, id uuid.UUID) []uuid.UUID {
-	t.Helper()
-	return []uuid.UUID{w.favorID(t, "alice", "acme", favoriteBody(kind, id)), w.favorID(t, "bob", "acme", favoriteBody(kind, id))}
 }
 
 // followsEachTarget is the cascade of each target's deletion and archive

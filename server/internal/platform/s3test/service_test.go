@@ -30,7 +30,7 @@ func TestS3ServiceLifecycle(t *testing.T) {
 		}
 		first, second := service.NewBucket(t), service.NewBucket(t)
 		if first.Name == second.Name {
-			t.Fatal("test worlds share a bucket")
+			t.Fatalf("test worlds share a bucket: first = %+v", first)
 		}
 		client := first.Client()
 		_, err = client.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(first.Name), Key: aws.String("proof"), Body: strings.NewReader("real bytes")})

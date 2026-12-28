@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let mounted: boolean;
 let detail: Awaited<ReturnType<typeof detailInputs>>;
 let requests: HeldChange<void>[];
@@ -53,42 +49,21 @@ function Harness() {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   requests = [];
   persist.mockReset().mockImplementation(() => {
     const held = heldChange<void>();
     requests.push(held);
     return held.sent;
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   mounted = true;
   detail = await detailInputs("one");
-  await act(async () => root.render(<Harness />));
+  await draw(<Harness />);
 });
 afterEach(async () => {
-  if (mounted) await act(async () => root.unmount());
-  host.remove();
+  if (mounted) await takeDown();
   detail.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
-async function type(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(control(), value);
-    control().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 const debounce = () =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(1500);
@@ -105,7 +80,7 @@ it.each([
   ["   ", "form.title.required"],
   ["x".repeat(256), "errors.field.too_long"],
 ])("announcesRefusalBeforeFocus for a local invalid title (%s)", async (value, message) => {
-  await type(value);
+  await type(control(), value);
   await act(async () => away().focus());
   const taken = focuses();
   await debounce();
@@ -116,7 +91,7 @@ it.each([
   expect(taken).toEqual([{ invalid: "true", description: message }]);
 });
 it("announcesRefusalBeforeFocus for the server's name field, and retries the retained value", async () => {
-  await type("Retained title");
+  await type(control(), "Retained title");
   await debounce();
   await act(async () => away().focus());
   const taken = focuses();
@@ -133,12 +108,12 @@ it("announcesRefusalBeforeFocus for the server's name field, and retries the ret
   expect(host.querySelector("output")?.textContent).toBe("submitted");
 });
 it("doesNotMoveFocusWhileTyping after a refusal, and clears the obsolete field error", async () => {
-  await type("Refused");
+  await type(control(), "Refused");
   await debounce();
   await act(async () => requests[0]!.refuse(rejectedName()));
   await act(async () => away().focus());
   const taken = focuses();
-  await type("Fixed");
+  await type(control(), "Fixed");
   expect(document.activeElement).toBe(away());
   expect(taken).toEqual([]);
   expect(control().getAttribute("aria-invalid")).not.toBe("true");
@@ -147,14 +122,14 @@ it("doesNotMoveFocusWhileTyping after a refusal, and clears the obsolete field e
   await act(async () => requests[1]!.answer());
 });
 it("refuses an invalid pending title on unmount instead of flushing it through prepareUpdate", async () => {
-  await type("   ");
-  await act(async () => root.unmount());
+  await type(control(), "   ");
+  await takeDown();
   mounted = false;
   expect(persist).not.toHaveBeenCalled();
 });
 it("accepts 255 Unicode characters rather than counting their UTF-16 code units", async () => {
   const title = "😀".repeat(255);
-  await type(title);
+  await type(control(), title);
   await debounce();
   expect(persist).toHaveBeenCalledExactlyOnceWith(title);
   await act(async () => requests[0]!.answer());

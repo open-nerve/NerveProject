@@ -6,15 +6,15 @@ import type { components } from "@nerve/api-client";
 import { expect, type Locator, type Request, type TestInfo } from "@playwright/test";
 
 import { bearer, login, signInContext } from "./auth";
-import { bodiesSentTo } from "./settings-pages";
 import { watchPage } from "./browser";
 import type { PageFileStoryWorld } from "./file-story";
 import { fileWorld } from "./file-world";
 import { cookieProbeHeader } from "./profile-image-wire";
+import { bodiesSentTo } from "./requests";
 import { completeFile, filePixel, readFile } from "./storage";
 
 type Prepared = components["schemas"]["PreparedAsset"];
-type NewAsset = components["schemas"]["NewAsset"];
+type AssetCreate = components["schemas"]["AssetCreate"];
 
 /** An independently encoded red pixel, so a same-name replacement has genuinely different bytes. */
 export const redPixel = Buffer.from(
@@ -82,8 +82,8 @@ export async function profileImagePage(world: PageFileStoryWorld, info: TestInfo
   };
   const transfer = async (
     ordinal: number,
-    purpose: NewAsset["purpose"],
-    scope: NewAsset["scope"],
+    purpose: AssetCreate["purpose"],
+    scope: AssetCreate["scope"],
     bytes = filePixel
   ) => {
     const preparedRequests = calls("POST", "/api/v0/assets");

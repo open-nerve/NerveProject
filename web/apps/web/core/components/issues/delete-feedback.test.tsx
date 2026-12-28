@@ -4,6 +4,7 @@ import { act, type ComponentType, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { dialog } from "@/lib/fake-dom";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -13,28 +14,16 @@ import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { preferencesOf, stateOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { IssuePeekOverview } from "./peek-overview";
 import { openIssuePeek } from "./peek-overview/selection";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 // A work item deleted from its own page, from its preview or from its parent's sub-work items: nerve's confirmation
 // takes off what the deletion was asked from, its confirmation dialog with it, and the page still says it was
 // deleted. Real pages, menus, dialogs and stores; the texts, properties and activity of a work item, which take no
 // part in it, are absent, its own page showing its sub-work items alone.
 
-const session = vi.hoisted(() => ({ loginId: "one" }));
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: ({ header }: { header: ReactNode }) => <header>{header}</header>,
@@ -63,10 +52,8 @@ const routed = (Component: unknown) =>
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
-  session.loginId = "one";
-  toasts.length = 0;
+  signedIn("one");
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   // alice's work items, the parent of A-1 and its child
   const items = new Map(
@@ -113,7 +100,6 @@ async function open(path: string) {
   );
   await act(async () => vi.advanceTimersByTimeAsync(300));
 }
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 /** Asks for the deletion in the menu named, by its entry, and confirms it; gives nerve's request of it. */
 async function deletion(menu: string, entry: string) {
   const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${menu}"]`)!;
@@ -200,7 +186,7 @@ it("leaves nothing of the preview a work item was deleted from, not its empty pa
 it.each(places)("says nothing of it deleted from $from once the tab is another account's", async (place) => {
   await place.open();
   const sent = await deletion(place.menu, place.entry);
-  session.loginId = "two";
+  signedIn("two");
   await act(async () => {
     sent.answer(noContent());
     await vi.advanceTimersByTimeAsync(300);

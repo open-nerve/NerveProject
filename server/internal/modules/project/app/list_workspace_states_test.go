@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeWorkspaceStates answers its list, logs each call, and fails with err,
@@ -35,17 +36,17 @@ func (f *fakeWorkspaceStates) ListWorkspaceStates(ctx context.Context, workspace
 // is web's Review, ops's Backlog, then web's Todo: in no order a sort by
 // project or by sequence, either way, gives (TestListWorkspaceStates), so a
 // use case that sorted would answer another.
-func newListWorkspaceStates() (*app.ListWorkspaceStates, *fakeDirectory, *fakeWorkspaceStates, *fakeAuthorizer) {
+func newListWorkspaceStates() (*app.ListWorkspaceStates, *fakeDirectory, *fakeWorkspaceStates, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme}}
 	states := &fakeWorkspaceStates{log: log, list: []domain.State{{ID: webReview, ProjectID: webID, Name: "Review", Sequence: 40000},
 		{ID: opsBacklog, ProjectID: opsID, Name: "Backlog", Sequence: 15000}, {ID: webTodo, ProjectID: webID, Name: "Todo", Sequence: 25000}}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
 	return app.NewListWorkspaceStates(workspaces, states, auth), workspaces, states, auth
 }
 
-// workspaceStatesListed are the calls of user's list of acme's states: the
+// workspaceStatesListed are the steps of user's list of acme's states: the
 // workspace, without a lock, the decision in it, the list of the states of
 // the projects he is a member of; none in a transaction.
 func workspaceStatesListed(user uuid.UUID) []string {
@@ -67,16 +68,19 @@ func TestListWorkspaceStates(t *testing.T) {
 		{"the sequence's", func(a, b domain.State) int { return cmp.Compare(a.Sequence, b.Sequence) }},
 		{"the sequence's, reversed", func(a, b domain.State) int { return cmp.Compare(b.Sequence, a.Sequence) }},
 	} {
-		if slices.IsSortedFunc(fake.list, by.order) {
-			t.Fatalf("the store's list %v is in %s order: a use case that sorted so would pass", fake.list, by.name)
-		}
+		t.Run(by.name, func(t *testing.T) {
+			if slices.IsSortedFunc(fake.list, by.order) {
+				t.Fatalf("the store's list %v is in %s order: a use case that sorted so would pass", fake.list, by.name)
+			}
+		})
 	}
 	for _, user := range []uuid.UUID{alice, bob, carol} {
 		uc, _, states, _ := newListWorkspaceStates()
 		got, err := uc.Execute(as(user), "acme")
-		if want := workspaceStatesListed(user); err != nil || !reflect.DeepEqual(got, states.list) || !slices.Equal(states.log.calls, want) {
-			t.Errorf("Execute() as %s = %+v, %v, calls %q; want %+v, calls %q", user, got, err, states.log.calls, states.list, want)
+		if err != nil || !reflect.DeepEqual(got, states.list) {
+			t.Errorf("Execute() as %s = %+v, %v; want %+v", user, got, err, states.list)
 		}
+		sharedtest.WantWrites(t, states.log.calls, workspaceStatesListed(user)...)
 	}
 }
 
@@ -90,25 +94,26 @@ func TestListWorkspaceStatesRefuses(t *testing.T) {
 		slug                     string
 		dirErr, authErr, listErr error
 		want                     error
-		calls                    []string
+		at                       string // where it stopped, as lockPath.WantGotTo has it
 	}{
-		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), nil},
-		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, []string{"WorkspaceBySlug gone outside tx"}},
-		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, workspaceStatesListed(dave)[:2]},
-		{"the directory failing", as(alice), "acme", errDisk, nil, nil, errDisk, workspaceStatesListed(alice)[:1]},
-		{"the decision failing", as(alice), "acme", nil, errDisk, nil, errDisk, workspaceStatesListed(alice)[:2]},
-		{"the list failing", as(alice), "acme", nil, nil, errDisk, errDisk, workspaceStatesListed(alice)},
+		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
+		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, "WorkspaceBySlug outside tx"},
+		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, "Authorize outside tx"},
+		{"the directory failing", as(alice), "acme", errDisk, nil, nil, errDisk, "WorkspaceBySlug outside tx"},
+		{"the decision failing", as(alice), "acme", nil, errDisk, nil, errDisk, "Authorize outside tx"},
+		{"the list failing", as(alice), "acme", nil, nil, errDisk, errDisk, "ListWorkspaceStates outside tx"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, workspaces, states, auth := newListWorkspaceStates()
 			workspaces.err, states.err = tt.dirErr, tt.listErr
 			if tt.authErr != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+				auth.Fail(alice, acme.ID, tt.authErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug)
-			if !refusedAs(err, tt.want) || got != nil || !slices.Equal(states.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, states.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, states.log.calls, tt.at)
 		})
 	}
 }

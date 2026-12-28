@@ -10,22 +10,29 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (w *lockWorld) GetModule(ctx context.Context, id uuid.UUID) (domain.Module, bool, error) {
-	w.log(ctx, "GetModule")
-	m, ok := w.modules[id]
+func (s *storedModules) GetModule(ctx context.Context, id uuid.UUID) (domain.Module, bool, error) {
+	s.log(ctx, "GetModule")
+	m, ok := s.modules[id]
 	return m, ok, nil
 }
 
-func (w *lockWorld) GetModuleLink(ctx context.Context, id uuid.UUID) (domain.ModuleLink, bool, error) {
-	w.log(ctx, "GetModuleLink")
-	l, ok := w.links[id]
+func (s *storedLinks) GetModuleLink(ctx context.Context, id uuid.UUID) (domain.ModuleLink, bool, error) {
+	s.log(ctx, "GetModuleLink")
+	l, ok := s.links[id]
 	return l, ok, nil
 }
 
-func (w *lockWorld) Roles(ctx context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error) {
-	w.log(ctx, "Roles")
-	w.asked = append(w.asked, ids)
-	return w.roles, nil
+// memberRoles answers roles, whoever is asked about, and keeps the accounts each call asked about.
+type memberRoles struct {
+	*portLog
+	roles map[uuid.UUID]shared.Role
+	asked [][]uuid.UUID
+}
+
+func (r *memberRoles) Roles(ctx context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error) {
+	r.log(ctx, "Roles")
+	r.asked = append(r.asked, ids)
+	return r.roles, nil
 }
 
 var (
@@ -247,11 +254,18 @@ func (w *lockWorld) read(action shared.Action, n named) (held, error) {
 
 // A module's read decides module.read (M6 P2 spec R1) in its own snapshot, as a cycle's decides cycle.read: the
 // module read first, then its project's facts, the module's creator in the target; a project's read, its facts alone.
-// Its refusals are its 404 and the role's 403; an OwnOnly grant, an archived project and modules turned off refuse a
-// read nothing (R6, R7).
-func TestReadsOnModules(t *testing.T) {
-	module := lockModule
+// The other reads' tests leave these calls to this one (wantRead). Its refusals are its 404 and the role's 403; an
+// OwnOnly grant, an archived project and modules turned off refuse a read nothing (R6, R7).
+func TestReadsOpenTheirSnapshot(t *testing.T) {
+	cycle, module := lockCycle, lockModule
 	w := newModuleWorld()
+	if _, err := w.read(domain.ActionCycleRead, named{cycle: &cycle}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "read", "End"}; !slices.Equal(w.calls, want) {
+		t.Fatalf("a cycle's calls\n%q\nwant\n%q", w.calls, want)
+	}
+	w = newModuleWorld()
 	h, err := w.read(domain.ActionModuleRead, named{module: &module})
 	if err != nil {
 		t.Fatal(err)
@@ -284,15 +298,17 @@ func TestReadsOnModules(t *testing.T) {
 		{"archived project", func(w *lockWorld) { f := w.facts[lockProject]; f.Archived = true; w.facts[lockProject] = f }, nil, nil},
 		{"modules off", func(w *lockWorld) { f := w.facts[lockProject]; f.ModuleView = false; w.facts[lockProject] = f }, nil, nil},
 	} {
-		w := newModuleWorld()
-		tt.change(w)
-		if _, err := w.read(domain.ActionModuleRead, named{module: &module}); !sameRefusal(err, tt.moduleWant) || (tt.moduleWant == nil) != (err == nil) {
-			t.Errorf("%s: a module's read = %v, want %v", tt.name, err, tt.moduleWant)
-		}
-		w = newModuleWorld()
-		tt.change(w)
-		if _, err := w.read(domain.ActionModuleRead, named{project: lockProject}); !sameRefusal(err, tt.project) || (tt.project == nil) != (err == nil) {
-			t.Errorf("%s: a project's read = %v, want %v", tt.name, err, tt.project)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newModuleWorld()
+			tt.change(w)
+			if _, err := w.read(domain.ActionModuleRead, named{module: &module}); !sameRefusal(err, tt.moduleWant) || (tt.moduleWant == nil) != (err == nil) {
+				t.Errorf("a module's read = %v, want %v", err, tt.moduleWant)
+			}
+			w = newModuleWorld()
+			tt.change(w)
+			if _, err := w.read(domain.ActionModuleRead, named{project: lockProject}); !sameRefusal(err, tt.project) || (tt.project == nil) != (err == nil) {
+				t.Errorf("a project's read = %v, want %v", err, tt.project)
+			}
+		})
 	}
 }

@@ -7,14 +7,14 @@
 // left sends the draft as it was before it left (its preferences are kept: discard leaves them), saying nothing; with no
 // draft held, nothing is sent and the failure is said. The pages, the stores, SWR and HTTP are real (fake-view-saving.tsx,
 // fake-workspace-view-saving.tsx); the app's header a frame.
-import { act, createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { View, ViewFilters } from "@nerve/api-client";
 import type { IWorkItemFilterInstance, TUpdateViewOptions } from "@nerve/shared-state";
 import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 import { areSameConditions } from "@nerve/utils";
-import { settle } from "@/components/common/fake-quick-actions";
+import { settle } from "@/lib/fake-dom";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -25,22 +25,6 @@ import { clickUpdate, updateButton, viewSavingTab } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 import { useViewUpdate } from "./use-view-update";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
 vi.mock("@/components/core/app-header", () => ({
@@ -51,9 +35,6 @@ vi.mock("@/components/core/app-header", () => ({
 const URGENT: ViewFilters = { priority: ["urgent"] };
 
 let close: (() => Promise<void>) | undefined;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => {
   await close?.();
   close = undefined;
@@ -93,7 +74,6 @@ async function updatedAfterAChangeOfDraft(
 
 it("sends a project's view's draft as Update view's turn comes, not the expression it was clicked with (O1)", async () => {
   const page = await viewSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -115,7 +95,6 @@ it("sends a project's view's draft as Update view's turn comes, not the expressi
 
 it("sends a workspace's own view's draft as Update view's turn comes, not the expression it was clicked with (O1)", async () => {
   const page = await workspaceSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -139,7 +118,6 @@ it("sends a workspace's own view's draft as Update view's turn comes, not the ex
 
 it("sends the draft as it was before the page left when Update view's turn comes after, and says nothing (re-97 m3)", async () => {
   const page = await workspaceSavingTab();
-  bound.app = page.app;
   close = page.close;
   await page.open();
   await page.dropPriority();
@@ -187,7 +165,6 @@ it.each([
   "sends nothing on %s page that holds no draft of it, and says it failed (re-97 m3)",
   async (_, storeType) => {
     const page = await viewSavingTab();
-    bound.app = page.app;
     close = page.close;
     options = undefined;
     await page.render(<NoDraft storeType={storeType} viewId={page.view.id} />);

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // web's modules, drawn in this order, ascending: moduleGone, which is not
@@ -75,10 +76,8 @@ func TestCreateIssueJoinsModules(t *testing.T) {
 		id := w.issues.issue.ID
 		calls := slices.Concat(creating(), []string{targets, line("States", web), line("Next", web), line("GreatestSortOrder", web, backlog.ID), "Now"},
 			ended, []string{line("InsertIssue", id)}, inCycle, []string{line("InsertModules", asked), line("InsertSubscribers", []uuid.UUID{alice}),
-				line("InsertActivities", rows), line("GetIssue", id)})
-		if !slices.Equal(w.log.calls, calls) {
-			t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-		}
+				line("InsertActivities", rows), line("InsertDescriptionVersion", id), line("GetIssue", id)})
+		sharedtest.WantWrites(t, w.log.calls, calls...)
 		wantActivity(t, w, id, append(domain.CreationActivity(nil), domain.CreationJoins(joined, namedModules(moduleAuth, moduleBilling)...)...))
 		if len(events.rows) != 1 {
 			t.Fatalf("events %+v, want issue.created", events.rows)
@@ -108,10 +107,10 @@ func TestCreateIssueRefusesTheModules(t *testing.T) {
 		set   func(w *world, p *fakePlanning)
 		in    domain.NewIssue
 		want  error
-		calls []string
+		steps []string // as wantGotTo has them
 	}{
 		{"an archived project, modules off", func(w *world, p *fakePlanning) { w.project.locked.Archived, p.modulesOff = true, true },
-			domain.NewIssue{Name: "Fix", ModuleIDs: idsOf(moduleAuth)}, domain.ErrProjectArchived, nil},
+			domain.NewIssue{Name: "Fix", ModuleIDs: idsOf(moduleAuth)}, domain.ErrProjectArchived, []string{sharedtest.UnderTheLock}},
 		{"modules off, a module archived", func(_ *world, p *fakePlanning) { p.modulesOff = true }, domain.NewIssue{Name: "Fix", ModuleIDs: idsOf(moduleOld)},
 			domain.ErrModulesDisabled, []string{targets(nil, moduleOld.ID)}},
 		{"cycles and modules off", func(_ *world, p *fakePlanning) { p.off, p.modulesOff = true, true },
@@ -133,7 +132,7 @@ func TestCreateIssueRefusesTheModules(t *testing.T) {
 			p := modulePlanning(w)
 			tt.set(w, p)
 			_, err := joinCreate(w, p, discardEvents{}).Execute(as(alice), web, tt.in)
-			wantRefusal(t, w, err, tt.want, append(creating(), tt.calls...))
+			wantRefusal(t, w, err, tt.want, tt.steps...)
 			if w.issues.issue != nil || w.issues.modules != nil {
 				t.Errorf("wrote the work item %+v in %v", w.issues.issue, w.issues.modules)
 			}
@@ -191,9 +190,7 @@ func TestUpdateIssueChangesTheModules(t *testing.T) {
 				!got.UpdatedAt.Equal(clockNow) {
 				t.Fatalf("Execute() = %+v, %v; want it in %v, changed by alice at the moment", got, err, want)
 			}
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			wantActivity(t, w, id, domain.UpdateActivity(domain.Update{ModulesAdded: namedModules(tt.joined...), ModulesRemoved: namedModules(tt.leaves...)}))
 			var changes []shared.Change
 			for _, r := range w.issues.activities {
@@ -224,10 +221,11 @@ func TestUpdateIssueKeepingTheModulesWritesNothing(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			uc, w, id, p, _ := inModules(t, nil, tt.from...)
 			p.modulesOff = true
-			if _, err := uc.Execute(as(alice), id, domain.IssuePatch{ModuleIDs: set(idsOf(tt.to...)...)}); err != nil ||
-				!slices.Equal(w.log.calls, append(locked(id), counted(id))) {
-				t.Errorf("Execute() = %v; calls %q, want none after the decision", err, w.log.calls)
+			if _, err := uc.Execute(as(alice), id, domain.IssuePatch{ModuleIDs: set(idsOf(tt.to...)...)}); err != nil {
+				t.Errorf("Execute() = %v", err)
 			}
+			sharedtest.WantWrites(t, w.log.calls, locked(id)...)
+			sharedtest.WantNone(t, w.log.calls, "Targets")
 		})
 	}
 }
@@ -247,10 +245,10 @@ func TestUpdateIssueRefusesTheModules(t *testing.T) {
 		from  []app.PlanningTarget
 		p     domain.IssuePatch
 		want  error
-		calls []string
+		steps []string // as wantGotTo has them
 	}{
 		{"an archived work item, modules off", func(w *world, p *fakePlanning) { w.issues.archivedAt, p.modulesOff = &earlier, true }, nil,
-			domain.IssuePatch{ModuleIDs: set(moduleAuth.ID)}, domain.ErrIssueArchived, nil},
+			domain.IssuePatch{ModuleIDs: set(moduleAuth.ID)}, domain.ErrIssueArchived, []string{sharedtest.UnderTheLock}},
 		{"modules off, leaving", func(_ *world, p *fakePlanning) { p.modulesOff = true }, []app.PlanningTarget{moduleAuth},
 			domain.IssuePatch{ModuleIDs: set()}, domain.ErrModulesDisabled, []string{targets(nil, moduleAuth.ID)}},
 		{"modules off, joining an archived one", func(_ *world, p *fakePlanning) { p.modulesOff = true }, nil,
@@ -268,7 +266,7 @@ func TestUpdateIssueRefusesTheModules(t *testing.T) {
 			uc, w, id, p, _ := inModules(t, nil, tt.from...)
 			tt.set(w, p)
 			_, err := uc.Execute(as(alice), id, tt.p)
-			wantRefusal(t, w, err, tt.want, append(locked(id), tt.calls...))
+			wantRefusal(t, w, err, tt.want, tt.steps...)
 			if w.issues.changed != nil || !slices.Equal(w.issues.modules, idsOf(tt.from...)) {
 				t.Errorf("wrote %+v, the modules %v; want nothing, the modules %v", w.issues.changed, w.issues.modules, idsOf(tt.from...))
 			}
@@ -290,9 +288,7 @@ func TestUpdateIssueChangesTheCycleAndTheModulesAtOnce(t *testing.T) {
 	if err != nil || got.CycleID == nil || *got.CycleID != cycleNext.ID || !slices.Equal(got.ModuleIDs, idsOf(moduleBilling)) {
 		t.Fatalf("Execute() = %+v, %v; want it in Sprint 2 and Billing", got, err)
 	}
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 	rows := domain.UpdateActivity(domain.Update{Cycle: &domain.Changed[*domain.Named]{Old: namedCycle(cycleNow), New: namedCycle(cycleNext)},
 		ModulesAdded: namedModules(moduleBilling), ModulesRemoved: namedModules(moduleAuth)})
 	wantActivity(t, w, id, rows)

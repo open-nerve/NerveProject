@@ -28,7 +28,7 @@ const whole = (sourceID: number) =>
     context
   );
 
-test("W1 wholeAlreadyCountsCreateOutsideWindowDoesNotGuessAnotherIncrement", () => {
+test("a read of the whole list that came after a creation was sent, and does not reach its place, may count it already: its group is to be read again, and no count is guessed", () => {
   const raw = whole(2);
   const copy = structuredClone(raw);
   const result = confirmGroups(raw, { id: "x", beforeSnapshot: { kind: "absent" }, after: x }, context, new Set([1]));
@@ -40,7 +40,7 @@ test("W1 wholeAlreadyCountsCreateOutsideWindowDoesNotGuessAnotherIncrement", () 
   expect(raw).toEqual(copy);
 });
 
-test("W1 beforeDispatchHeldWholeKeepsKnownOffscreenMoveExactWithoutStale", () => {
+test("a read that the list had before the change was sent counts the work item where it was: its move out of sight is counted exactly, with nothing to be read again", () => {
   const raw = whole(7);
   const result = confirmGroups(
     raw,
@@ -58,7 +58,7 @@ test("W1 beforeDispatchHeldWholeKeepsKnownOffscreenMoveExactWithoutStale", () =>
   expect([...result.value.groups.values()].every((group) => !group.stale)).toBe(true);
 });
 
-test("W1 partialNewSourceKeepsItsCounterWhileOldSharedSourceUsesFrozenBefore", () => {
+test("a group's page that came after a creation was sent keeps nerve's count and is to be read again; the list's count, which it had before, takes the work item in", () => {
   const held = whole(3);
   const raw = decodePage(
     { total: 6, data: [listIssue("tail", 10, { state_id: "B" })], next_cursor: "next" },
@@ -77,14 +77,14 @@ test("W1 partialNewSourceKeepsItsCounterWhileOldSharedSourceUsesFrozenBefore", (
   expect(result.value.groups.get("B")?.stale).toBe(true);
 });
 
-test("W1 allocatedSourceBelowHeldIDIsNotProofThatItsAnswerWasHeld", () => {
+test("a read asked for before another that the list had is not taken to have been there itself", () => {
   const raw = whole(4);
   const result = confirmGroups(raw, { id: "x", beforeSnapshot: { kind: "absent" }, after: x }, context, new Set([5]));
   expect([result.value.total, result.value.groups.get("B")?.total]).toEqual([10, 5]);
   expect(result.value.groups.get("B")?.stale).toBe(true);
 });
 
-test("W1 wholeReplacementRetiresPartialSourcesAndTheirConfirmedFacts", () => {
+test("a read of the whole list takes the place of its groups' pages, and of all that was confirmed on them", () => {
   const partial = decodePage(
     { total: 6, data: [listIssue("tail", 10, { state_id: "B" })], next_cursor: "next" },
     { ...pageMeta({ group: "B" }), sourceID: 4 },
@@ -110,7 +110,7 @@ test("W1 wholeReplacementRetiresPartialSourcesAndTheirConfirmedFacts", () => {
   expect(result.value.groups.get("B")?.stale).toBe(true);
 });
 
-test("strictNewerWholePreservesMembershipAndAllLaneCounters", () => {
+test("a read of the whole list that has a later version than the change's stays as nerve gave it, the lanes' counts too", () => {
   const ctx = listContext({ group_by: "label_id", sub_group_by: "assignee_id" });
   const latest = { ...x, sort_order: 30, label_ids: ["new"], assignee_ids: ["U"], updated_at: "2026-10-30T00:00:00Z" };
   const raw = decodePage(
@@ -133,7 +133,7 @@ test("strictNewerWholePreservesMembershipAndAllLaneCounters", () => {
   expect(result.verifyIds).toEqual([]);
 });
 
-test("strictNewerWholeSupersedesTheChangeForGroupsThatDoNotHoldItsRowToo", () => {
+test("a later version in one group of a read of the whole list answers for its other groups too", () => {
   const latest = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
   const raw = decodePage(
     {
@@ -150,7 +150,7 @@ test("strictNewerWholeSupersedesTheChangeForGroupsThatDoNotHoldItsRowToo", () =>
   expect(confirmGroups(raw, older, context, new Set([raw.read.sourceID]))).toEqual({ value: raw, verifyIds: [] });
 });
 
-test("eachReadIsLookedThroughForALaterVersionByItself", () => {
+test("a read answers for a change by the later version that it has itself, not by another read's", () => {
   const source = (sourceID: number, version?: string): CounterEvidence => ({
     sourceID,
     held: { rows: [], complete: false },
@@ -171,7 +171,7 @@ test("eachReadIsLookedThroughForALaterVersionByItself", () => {
   expect([later, same, without, later].map(supersedes)).toEqual([true, false, false, true]);
 });
 
-test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () => {
+test("a group's page that has a later version than the change's stays as nerve gave it, and answers for no other group: the one the work item may have been in is to be read again", () => {
   const initial = whole(30);
   const latest = { ...x, sort_order: 30, updated_at: "2026-10-30T00:00:00Z" };
   const answer = decodePage(
@@ -193,7 +193,7 @@ test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () =
   expect(result.verifyIds).toEqual([]);
 });
 
-test("aCountedWorkItemIsCountedOutAfterAChangeWhoseOutcomeItsFieldsDoNotTell", () => {
+test("a work item that nerve counted is counted out as it is deleted, though the change before did not tell whether it stayed", () => {
   const mentions = listContext({ mention_id: ["me"] });
   const edited = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
   const page = decodePage({ total: 2, data: [x], next_cursor: "more" }, pageMeta(), mentions);
@@ -202,7 +202,7 @@ test("aCountedWorkItemIsCountedOutAfterAChangeWhoseOutcomeItsFieldsDoNotTell", (
   expect(confirmGroups(unsure, change(edited, null), mentions, heldCounterSources(unsure)).value.total).toBe(1);
 });
 
-test("aCountOfNoneIsLeftToTheNextReadWhenTheUserMovesAWorkItemOutThatSomeoneElseHadPutThere", () => {
+test("a group counted down to none stays at none and is to be read again, as the user moves out of it work items that others had put there", () => {
   const inB = (id: string) => listIssue(id, 30, { state_id: "B" });
   const page = { total: 1, data: [inB("b1")], next_cursor: "B-next" };
   let value: PagedGroups = decodePage({ total: 1, groups: [{ key: "B", ...page }] }, pageMeta(), context);

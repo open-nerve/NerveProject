@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Notification, NotificationUnreadCount } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
@@ -42,9 +42,6 @@ const TOMORROW = "2026-11-11T09:00:00Z";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const first: NotificationFilters = { tab: "all", types: [], unread: false, archived: false, snoozed: false };

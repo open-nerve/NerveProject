@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeWorkspaceLabels answers its list, logs each call, and fails with err,
@@ -36,17 +37,17 @@ func (f *fakeWorkspaceLabels) ListWorkspaceLabels(ctx context.Context, workspace
 // order a sort by project, by sort order or by id, either way, gives
 // (TestListWorkspaceLabels), so a use case that sorted would answer
 // another.
-func newListWorkspaceLabels() (*app.ListWorkspaceLabels, *fakeDirectory, *fakeWorkspaceLabels, *fakeAuthorizer) {
+func newListWorkspaceLabels() (*app.ListWorkspaceLabels, *fakeDirectory, *fakeWorkspaceLabels, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme}}
 	_, l := newLabels()
 	labels := &fakeWorkspaceLabels{log: log, list: []domain.Label{l.labels[webFeature], l.labels[opsDocs], l.labels[webUI]}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
 	return app.NewListWorkspaceLabels(workspaces, labels, auth), workspaces, labels, auth
 }
 
-// workspaceLabelsListed are the calls of user's list of acme's labels: the
+// workspaceLabelsListed are the steps of user's list of acme's labels: the
 // workspace, without a lock, the decision in it, the list of the labels of
 // the projects he is a member of; none in a transaction.
 func workspaceLabelsListed(user uuid.UUID) []string {
@@ -71,9 +72,10 @@ func TestListWorkspaceLabels(t *testing.T) {
 	for _, user := range []uuid.UUID{alice, bob, carol} {
 		uc, _, labels, _ := newListWorkspaceLabels()
 		got, err := uc.Execute(as(user), "acme")
-		if want := workspaceLabelsListed(user); err != nil || !reflect.DeepEqual(got, labels.list) || !slices.Equal(labels.log.calls, want) {
-			t.Errorf("Execute() as %s = %+v, %v, calls %q; want %+v, calls %q", user, got, err, labels.log.calls, labels.list, want)
+		if err != nil || !reflect.DeepEqual(got, labels.list) {
+			t.Errorf("Execute() as %s = %+v, %v; want %+v", user, got, err, labels.list)
 		}
+		sharedtest.WantWrites(t, labels.log.calls, workspaceLabelsListed(user)...)
 	}
 }
 
@@ -87,25 +89,26 @@ func TestListWorkspaceLabelsRefuses(t *testing.T) {
 		slug                     string
 		dirErr, authErr, listErr error
 		want                     error
-		calls                    []string
+		at                       string // where it stopped, as lockPath.WantGotTo has it
 	}{
-		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), nil},
-		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, []string{"WorkspaceBySlug gone outside tx"}},
-		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, workspaceLabelsListed(dave)[:2]},
-		{"the directory failing", as(alice), "acme", errDisk, nil, nil, errDisk, workspaceLabelsListed(alice)[:1]},
-		{"the decision failing", as(alice), "acme", nil, errDisk, nil, errDisk, workspaceLabelsListed(alice)[:2]},
-		{"the list failing", as(alice), "acme", nil, nil, errDisk, errDisk, workspaceLabelsListed(alice)},
+		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
+		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, "WorkspaceBySlug outside tx"},
+		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, "Authorize outside tx"},
+		{"the directory failing", as(alice), "acme", errDisk, nil, nil, errDisk, "WorkspaceBySlug outside tx"},
+		{"the decision failing", as(alice), "acme", nil, errDisk, nil, errDisk, "Authorize outside tx"},
+		{"the list failing", as(alice), "acme", nil, nil, errDisk, errDisk, "ListWorkspaceLabels outside tx"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, workspaces, labels, auth := newListWorkspaceLabels()
 			workspaces.err, labels.err = tt.dirErr, tt.listErr
 			if tt.authErr != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+				auth.Fail(alice, acme.ID, tt.authErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug)
-			if !refusedAs(err, tt.want) || got != nil || !slices.Equal(labels.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, labels.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, labels.log.calls, tt.at)
 		})
 	}
 }

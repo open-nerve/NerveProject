@@ -10,11 +10,13 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 // nerve imports
 import type { ModuleLink } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-import { calculateTimeAgo, getIconForLink } from "@nerve/utils";
+import { calculateTimeAgo } from "@nerve/utils";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useCopyText } from "@/hooks/use-copy-link";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+// local
+import { getIconForLink } from "./icon-for-link";
 
 type Props = {
   link: ModuleLink;

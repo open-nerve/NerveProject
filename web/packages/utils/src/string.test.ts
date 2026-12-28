@@ -6,7 +6,14 @@
 
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkEmailValidity, copyTextToClipboard, isCommentEmpty, isEmptyHtmlString, trimEmail } from "./string";
+import {
+  checkEmailValidity,
+  copyTextToClipboard,
+  isCommentEmpty,
+  isEmptyHtmlString,
+  joinUrlPath,
+  trimEmail,
+} from "./string";
 
 // What the editor writes for a description that holds only an image, or only a mention. The draft modal asks
 // isEmptyHtmlString whether a new work item's description is empty (an empty one closes without asking), and
@@ -139,4 +146,15 @@ describe("copyTextToClipboard without navigator.clipboard", () => {
     expect(selected).toEqual(["copy:nrv_pat_secret"]);
     expect(document.querySelector("textarea")).toBeNull();
   });
+});
+
+it.each([
+  { segments: ["/acme", "/projects/"], path: "/acme/projects/" },
+  { segments: ["acme/", "projects"], path: "/acme/projects" },
+  { segments: ["/acme//", "", "//projects", "p-1"], path: "/acme/projects/p-1" },
+  { segments: ["/"], path: "/" },
+  { segments: ["", ""], path: "" },
+  { segments: [], path: "" },
+])("joins $segments into $path, one slash between two", ({ segments, path }) => {
+  expect(joinUrlPath(...segments)).toBe(path);
 });

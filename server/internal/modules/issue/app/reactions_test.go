@@ -9,12 +9,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func newReaction() (*app.AddIssueReaction, *app.RemoveIssueReaction, *world, *fakeReactions, uuid.UUID) {
 	_, w, id := newUpdate()
 	f := &fakeReactions{fakeRelations: &fakeRelations{fakeIssues: w.issues}, rows: map[app.ReactionKey]domain.IssueReaction{}}
-	d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
 	return app.NewAddIssueReaction(d), app.NewRemoveIssueReaction(d), w, f, id
 }
 func TestIssueReactions(t *testing.T) {
@@ -28,10 +29,10 @@ func TestIssueReactions(t *testing.T) {
 			t.Fatal("wrong reaction", got)
 		}
 		if f.marked == nil || f.marked.By != alice || !f.marked.At.Equal(clockNow) || f.added == nil || f.added.By != alice || !f.added.At.Equal(clockNow) {
-			t.Fatal("audit")
+			t.Fatalf("audit: f.marked = %+v; f.added = %+v", f.marked, f.added)
 		}
 		if w.issues.activities != nil {
-			t.Fatal("activity")
+			t.Fatalf("activity: w.issues.activities = %+v", w.issues.activities)
 		}
 		_, e = a.Execute(as(alice), id, "10084-65039")
 		wantCode(t, e, "issue.reaction_exists")
@@ -44,7 +45,7 @@ func TestIssueReactions(t *testing.T) {
 			t.Fatal(e)
 		}
 		if f.removed == nil || f.removed.Key.ActorID != alice || !f.removed.At.Equal(clockNow) {
-			t.Fatal("delete stamp")
+			t.Fatalf("delete stamp: f.removed = %+v", f.removed)
 		}
 		again, e := a.Execute(as(alice), id, "10084-65039")
 		if e != nil || again.ID == got.ID {
@@ -58,9 +59,7 @@ func TestIssueReactions(t *testing.T) {
 		}
 		key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
 		want := append(lockedAs(shared.Action("issue_reaction.write"), id), line("IssueReaction", key), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertIssueReaction", id))
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatal(w.log.calls, want)
-		}
+		sharedtest.WantWrites(t, w.log.calls, want...)
 	})
 	t.Run("snapshot starts before visibility", func(t *testing.T) {
 		_, _, w, f, id := newReaction()
@@ -69,9 +68,7 @@ func TestIssueReactions(t *testing.T) {
 		if e != nil || got == nil || len(got) != 0 {
 			t.Fatal(got, e)
 		}
-		if !slices.Equal(w.log.calls, []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("IssueReactions", id)}) {
-			t.Fatal(w.log.calls)
-		}
+		sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("IssueReactions", id))
 	})
 	for _, port := range []string{"GetIssue", "Authorize", "Lock", "IssueReaction", "MarkChanged", "InsertIssueReaction", "DeleteIssueReaction", "IssueReactions"} {
 		t.Run("port "+port, func(t *testing.T) {
@@ -98,7 +95,7 @@ func TestIssueReactions(t *testing.T) {
 			w.auth.grants = []shared.Grant{ownOnly}
 			w.auth.answers = []error{shared.Forbidden()}
 			locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
-			d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+			d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: locks, Reactions: f, Clock: w.log.clock()}
 			a, r := app.NewAddIssueReaction(d), app.NewRemoveIssueReaction(d)
 			var e error
 			if remove {
@@ -106,9 +103,9 @@ func TestIssueReactions(t *testing.T) {
 			} else {
 				_, e = a.Execute(as(alice), id, "1")
 			}
-			wantRefused(t, e, domain.ErrIssueNotFound)
-			if len(w.log.calls) != 2 || f.marked != nil {
-				t.Fatal(w.log.calls)
+			wantRefusal(t, w, e, domain.ErrIssueNotFound, "Authorize outside tx")
+			if f.marked != nil {
+				t.Errorf("marked %+v, want nothing", f.marked)
 			}
 		})
 	}

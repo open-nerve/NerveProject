@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
@@ -65,7 +66,7 @@ func (u *ListDraftPreparations) Execute(ctx context.Context, draftID uuid.UUID, 
 			return err
 		}
 		if host.Scope != request.Scope || host.DraftID != draftID {
-			return domain.ErrAssetScopeChanged
+			return fmt.Errorf("list the files in preparation: the host of draft %s is %+v", draftID, host)
 		}
 		rows, err := u.d.Rows.ListDraftPreparations(ctx, DraftPreparationQuery{ActorID: actor.UserID, Host: host, After: after, Limit: size + 1})
 		if err != nil {

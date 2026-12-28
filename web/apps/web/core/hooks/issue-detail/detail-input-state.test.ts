@@ -8,14 +8,10 @@ import { track, until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { IssueDetailInputState, type RetainedForm } from "./detail-input-state";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   close.splice(0).forEach((done) => done());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function fixture() {
   const tab = await contentAssetTab();
@@ -362,7 +358,7 @@ it.each(["refused", "stored"] as const)("what goes as the detail ends is on its 
   tab.inputs.deactivate();
   // The body ends after its host, and sends its last edit then.
   void title.writes.send("Last edit", 4, () => writes[0].sent);
-  const settle = async (write: (typeof writes)[number]) => {
+  const finish = async (write: (typeof writes)[number]) => {
     if (how === "refused") write.refuse(new Error("refused"));
     else write.answer("stored");
     await Promise.resolve();
@@ -370,9 +366,9 @@ it.each(["refused", "stored"] as const)("what goes as the detail ends is on its 
     await Promise.resolve();
   };
   expect([tab.inputs.saving, tab.inputs.held]).toEqual([true, false]);
-  await settle(writes[0]);
+  await finish(writes[0]);
   expect(tab.inputs.saving, "the comment").toBe(true);
-  await settle(writes[1]);
+  await finish(writes[1]);
   expect([tab.inputs.saving, tab.inputs.held]).toEqual([false, false]);
 });
 

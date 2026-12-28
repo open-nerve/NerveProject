@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueDetail, IssueIntake, IssueListPage } from "@nerve/api-client";
+import type { IssueDetail, IssueIntake, IssuePage } from "@nerve/api-client";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -18,21 +18,16 @@ import {
   countsOf,
   countsPath,
   detailOf,
-  holdDetail,
   intakeIssueOf,
   loadCounts,
   loadList,
-  loadProjectList,
   open,
   pageOf,
   shownList,
-  writesTab,
 } from "@/store/issue/intake/fake-intake";
+import { holdDetail, loadProjectList, writesTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
-
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The writes of a work item of an intake (P5a spec 2.4, R3, R28, R33; re-94 S1, m1, m2): each goes through the work
 // item's one queue of M4's writes, in turn with its comments' and the others'; where a content change goes is decided
@@ -57,11 +52,10 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const held = (fields: Partial<IssueDetail> = {}) => holdDetail(tab, fields);
-const projectList = (query: ProjectIssueQuery, page: IssueListPage) => loadProjectList(tab, query, page);
+const projectList = (query: ProjectIssueQuery, page: IssuePage) => loadProjectList(tab, query, page);
 
 /** p-web's open tab (x, y) and closed tab (none) held, and acme's counts; the requests so far forgotten. */
 async function intakeHeld() {

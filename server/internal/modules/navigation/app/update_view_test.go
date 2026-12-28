@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // own is v made alice's, in w.
@@ -38,12 +39,10 @@ func TestUpdatingAView(t *testing.T) {
 		view  func(*world) domain.View
 		calls []string
 	}{
-		{"project", webView, []string{"view webView", "authorize alice view.update acme/web", "words project",
-			"begin write", "share workspace acme", "share project web", "lock view webView", "authorize alice view.update acme/web",
-			"now", "update webView by alice", "end write"}},
-		{"workspace", acmeView, []string{"view acmeView", "authorize alice workspace_view.update acme/-", "words workspace",
-			"begin write", "share workspace acme", "lock view acmeView", "authorize alice workspace_view.update acme/-",
-			"now", "update acmeView by alice", "end write"}},
+		{"project", webView, []string{"Authorize alice view.update acme/web outside tx", "Validate project", "Begin write", "Authorize alice view.update acme/web",
+			"Now", "UpdateView webView by alice", "Commit write"}},
+		{"workspace", acmeView, []string{"Authorize alice workspace_view.update acme/- outside tx", "Validate workspace", "Begin write",
+			"Authorize alice workspace_view.update acme/-", "Now", "UpdateView acmeView by alice", "Commit write"}},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()
@@ -59,7 +58,7 @@ func TestUpdatingAView(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, tt.calls...)
+			sharedtest.WantWrites(t, w.calls, tt.calls...)
 			want := v
 			want.Name, want.Filters, want.UpdatedAt = "New", domain.Filters{ListFilters: shared.ListFilters{StartDate: none}}, moment
 			if !reflect.DeepEqual(got, want) {
@@ -117,13 +116,11 @@ func TestTheRefusalOrderOfAnUpdate(t *testing.T) {
 			_, err := update(t, w, project, workspace, v.ID, tt.body)
 			tt.want(t, err)
 			wroteNothing(t, w)
-			asked := slices.Contains(w.calls, "words project") || slices.Contains(w.calls, "words workspace")
+			asked := slices.Contains(w.calls, "Validate project") || slices.Contains(w.calls, "Validate workspace")
 			if asked != tt.words {
 				t.Errorf("the words asked = %v; want %v (calls %q)", asked, tt.words, w.calls)
 			}
-			if slices.Contains(w.calls, "begin write") {
-				t.Errorf("a lock was taken: %q", w.calls)
-			}
+			sharedtest.WantNone(t, w.calls, "Begin") // no lock was taken
 		})
 	}
 }
@@ -168,7 +165,7 @@ func TestEveryProblemOfAChangeInOneRefusal(t *testing.T) {
 			if !reflect.DeepEqual(asked.filters, tt.filters) || asked.display != tt.display {
 				t.Errorf("the %s words were given %v, %p; want %v, %p", tt.kind, asked.filters, asked.display, tt.filters, tt.display)
 			}
-			if slices.Contains(w.calls, "words "+other.kind) {
+			if slices.Contains(w.calls, "Validate "+other.kind) {
 				t.Errorf("the other kind's words were asked: %q", w.calls)
 			}
 			wroteNothing(t, w)
@@ -209,9 +206,7 @@ func TestAnUpdateThatChangesNothing(t *testing.T) {
 				t.Fatalf("answered %+v, %v; want the view as it is", got, err)
 			}
 			wroteNothing(t, w)
-			if last := w.calls[len(w.calls)-2:]; !reflect.DeepEqual(last, []string{"authorize alice view.update acme/web", "end write"}) {
-				t.Errorf("calls %q; want the decision under the locks last", w.calls)
-			}
+			wantStoppedAt(t, w, append(decided("view.update", "acme/web"), "Commit write")...)
 		})
 	}
 	t.Run("as changed while the lock waited", func(t *testing.T) {

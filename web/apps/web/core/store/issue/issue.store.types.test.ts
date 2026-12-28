@@ -2,9 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 
-import { issueOf, issueStoreTab } from "./fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueOf } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -12,7 +11,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const accept = (issues: (Issue | IssueDetail)[]) => tab.app.issue.acceptListIssues(issues, tab.app.issue.captureRead());
 

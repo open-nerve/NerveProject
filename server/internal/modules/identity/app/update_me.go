@@ -56,7 +56,8 @@ func (u *UpdateMe) Execute(ctx context.Context, p domain.UserPatch) (domain.User
 		if err != nil {
 			return err
 		}
-		change := ProfileImageChanges{UserID: actor.UserID, AvatarCurrent: current.AvatarAssetID, AvatarNext: current.AvatarAssetID, CoverCurrent: current.CoverImageAssetID, CoverNext: current.CoverImageAssetID}
+		change := ProfileImageChanges{UserID: actor.UserID, AvatarCurrent: current.AvatarAssetID, AvatarNext: current.AvatarAssetID,
+			CoverCurrent: current.CoverImageAssetID, CoverNext: current.CoverImageAssetID}
 		if p.SetAvatar {
 			change.AvatarNext = p.AvatarAssetID
 		}

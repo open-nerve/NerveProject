@@ -59,9 +59,11 @@ func TestRecipients(t *testing.T) {
 		{"nothing", Notifiable{}, &alice, everyone, issue, nil},
 	}
 	for _, tt := range tests {
-		if got := Recipients(tt.n, tt.actor, tt.subscribers, tt.issue); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: Recipients() = %s, want %s", tt.name, showRows(got), showRows(tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Recipients(tt.n, tt.actor, tt.subscribers, tt.issue); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Recipients() = %s, want %s", showRows(got), showRows(tt.want))
+			}
+		})
 	}
 }
 
@@ -103,15 +105,17 @@ func TestVisible(t *testing.T) {
 		{"the refused and the undecided hidden too", Issue{CreatedByID: &eve}, []uuid.UUID{dave, eve}, []Row{rows[0], rows[1], rows[2]}},
 	}
 	for _, tt := range tests {
-		var asked []string
-		hiddenFrom := func(creator *uuid.UUID, account uuid.UUID, ownOnly bool) bool {
-			asked = append(asked, fmt.Sprintf("%s %s %t", named(creator), name(account), ownOnly))
-			return slices.Contains(tt.hidden, account)
-		}
-		creator := named(tt.issue.CreatedByID)
-		wantAsked := []string{creator + " alice false", creator + " bob true", creator + " carol true"}
-		if got := Visible(rows, decisions, tt.issue, hiddenFrom); !reflect.DeepEqual(got, tt.want) || !slices.Equal(asked, wantAsked) {
-			t.Errorf("%s: Visible() = %s asking %q, want %s asking %q", tt.name, showRows(got), asked, showRows(tt.want), wantAsked)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var asked []string
+			hiddenFrom := func(creator *uuid.UUID, account uuid.UUID, ownOnly bool) bool {
+				asked = append(asked, fmt.Sprintf("%s %s %t", named(creator), name(account), ownOnly))
+				return slices.Contains(tt.hidden, account)
+			}
+			creator := named(tt.issue.CreatedByID)
+			wantAsked := []string{creator + " alice false", creator + " bob true", creator + " carol true"}
+			if got := Visible(rows, decisions, tt.issue, hiddenFrom); !reflect.DeepEqual(got, tt.want) || !slices.Equal(asked, wantAsked) {
+				t.Errorf("Visible() = %s asking %q, want %s asking %q", showRows(got), asked, showRows(tt.want), wantAsked)
+			}
+		})
 	}
 }

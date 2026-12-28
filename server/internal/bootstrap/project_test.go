@@ -87,20 +87,6 @@ func TestCreatingAProject(t *testing.T) {
 	}
 }
 
-// accountID is the id of the account whose access token is token.
-func accountID(t *testing.T, contract *apitest.Contract, base, token string) uuid.UUID {
-	t.Helper()
-	status, body := call(t, contract, http.MethodGet, base+"/api/v0/me", token, "")
-	var me struct {
-		ID uuid.UUID `json:"id"`
-	}
-	if status != http.StatusOK {
-		t.Fatalf("GET /api/v0/me = %d %s", status, body)
-	}
-	decodeAnswer(t, body, &me)
-	return me.ID
-}
-
 // projectRows are the undeleted rows under the project id: each
 // membership's account, role and place in his sidebar; each state's name,
 // group and whether it is the default, by sequence; and the number of the

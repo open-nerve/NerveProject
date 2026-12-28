@@ -120,10 +120,14 @@ func counted(target countTarget) func(t *testing.T, c caller, s seeded, url stri
 				at := noon.AddDate(0, 0, item.doneOn-1)
 				done = &at
 			}
-			exec(`INSERT INTO issues (id, workspace_id, project_id, state_id, name, sequence_id, created_by_id, updated_by_id, completed_at,
-				archived_at, deleted_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, CASE WHEN $9::boolean THEN now() END,
-				CASE WHEN $10::boolean THEN now() END)`, id, workspace, project, s.state(key, item.state), item.name, 100+n,
-				s.account(item.by), done, item.archived, item.deleted)
+			more := columns{"created_by_id": s.account(item.by), "updated_by_id": s.account(item.by), "completed_at": done}
+			if item.archived {
+				more["archived_at"] = time.Now()
+			}
+			if item.deleted {
+				more["deleted_at"] = time.Now()
+			}
+			insertIssue(t, pool, id, issuePlace{workspace, project, s.state(key, item.state)}, 100+n, item.name, more)
 			var assignees, labels []uuid.UUID
 			for _, a := range item.assignees {
 				assignees = append(assignees, s.account(a))

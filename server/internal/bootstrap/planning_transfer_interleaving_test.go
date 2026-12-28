@@ -47,7 +47,6 @@ func newTransferRace(t *testing.T) *transferRace {
 	t.Helper()
 	w, now := newNoonWorld(t)
 	started := time.Now()
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	r := &transferRace{w: w, sprint: w.newCycle(t, "alice", datesBody("Sprint", day(-10), day(1))),

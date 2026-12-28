@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// A test double of nerve's API behind fetch, for the auth tests and the stores' tests: every request waits until
-// the test answers it or fails it, so the tests set the order of events themselves.
+// A test double of nerve's API behind fetch, for every test that sends a request: each waits until the test answers it
+// or fails it, so the tests set the order of events themselves.
 
 import { expect } from "vitest";
 import { createClient } from "@nerve/api-client";
@@ -119,6 +119,10 @@ export function json(status: number, body: unknown, headers: Record<string, stri
 export function problem(status: number, code: string, headers: Record<string, string> = {}): Response {
   return json(status, { status, code, title: "", detail: code }, headers);
 }
+
+/** nerve's refusal of a field of what was sent, by its code (validation_failed). */
+export const refusedField = (field: string, code: string) =>
+  json(422, { status: 422, code: "validation_failed", title: "", errors: [{ field, code, message: "" }] });
 
 export const noContent = () => new Response(null, { status: 204 });
 

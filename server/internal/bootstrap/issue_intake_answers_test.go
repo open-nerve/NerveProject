@@ -6,17 +6,8 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
-	"time"
 	"uuid"
 )
-
-// answeredIntake is a detail's intake row, as the contract's IssueIntake
-// has it.
-type answeredIntake struct {
-	Status        string     `json:"status"`
-	SnoozedTill   *time.Time `json:"snoozed_till"`
-	DuplicateToID *uuid.UUID `json:"duplicate_to_id"`
-}
 
 // intakeIn is the intake of the answer raw, a work item in full, which
 // must carry it, null or not: nil for null.

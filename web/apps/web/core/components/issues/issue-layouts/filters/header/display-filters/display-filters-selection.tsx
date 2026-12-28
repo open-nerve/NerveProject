@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { isEmpty } from "lodash-es";
 import { observer } from "mobx-react";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, ILayoutDisplayFiltersOptions } from "@nerve/types";

@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,65 +18,16 @@ import (
 	notificationapp "github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// newTestFanout is the notification module's fan-out over pool as New builds it from notificationDeps, its
+// newTestFanout is the notification module's fan-out over pool as New builds it from its Deps, its
 // transactions the work item's writes' (testIssueConfig's lock timeout).
 func newTestFanout(pool *pgxpool.Pool) *notificationapp.Fanout {
-	d := notificationDeps(pool, config.Config{Database: testDatabaseConfig, Issue: testIssueConfig})
+	d := composedOn(pool, moduleConfig).notificationDeps()
 	return notificationapp.NewFanout(notificationapp.FanoutDeps{Lock: d.Issues, Issues: d.Issues, Projects: d.Projects, Readers: d.Readers,
 		GuestRule: d.Issues, Rows: notificationpg.New(pool), Tx: d.JobTx, Logger: slog.New(slog.DiscardHandler)})
-}
-
-// sentNotification is a notification as the table holds it, its id aside: its receiver, sender, position and snapshot,
-// and the columns every notification of one fan-out shares.
-type sentNotification struct {
-	Receiver                     uuid.UUID
-	Sender                       string
-	Seq                          int16
-	Data                         notificationdomain.Data
-	Workspace, Project, Issue    uuid.UUID
-	Event                        uuid.UUID
-	TriggeredBy, IssueCreatedBy  *uuid.UUID
-	Created, Updated             time.Time
-	Audit, Read, Archive, Delete bool
-}
-
-// sentNotifications reads the work item's notifications in the order of their events, receivers and positions, and
-// their ids.
-func sentNotifications(t *testing.T, pool *pgxpool.Pool, item uuid.UUID, events ...uuid.UUID) ([]uuid.UUID, []sentNotification) {
-	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), `SELECT id, receiver_id, sender, change_seq, data, workspace_id, project_id, issue_id, event_id, triggered_by_id,
-		issue_created_by_id, created_at, updated_at, created_by_id IS NOT NULL OR updated_by_id IS NOT NULL, read_at IS NOT NULL,
-		archived_at IS NOT NULL OR snoozed_till IS NOT NULL, deleted_at IS NOT NULL
-		FROM notifications WHERE issue_id = $1 ORDER BY array_position($2::uuid[], event_id), receiver_id, change_seq`, item, events)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var ids []uuid.UUID
-	var got []sentNotification
-	for rows.Next() {
-		var id uuid.UUID
-		var n sentNotification
-		var data []byte
-		if err := rows.Scan(&id, &n.Receiver, &n.Sender, &n.Seq, &data, &n.Workspace, &n.Project, &n.Issue, &n.Event, &n.TriggeredBy,
-			&n.IssueCreatedBy, &n.Created, &n.Updated, &n.Audit, &n.Read, &n.Archive, &n.Delete); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(data, &n.Data); err != nil {
-			t.Fatal(err)
-		}
-		n.Created, n.Updated = n.Created.UTC(), n.Updated.UTC()
-		ids, got = append(ids, id), append(got, n)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return ids, got
 }
 
 // positionOf is the position of e's first change of field naming id, failing the test when there is none.

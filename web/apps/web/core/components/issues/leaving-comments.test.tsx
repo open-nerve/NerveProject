@@ -6,10 +6,10 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueCommentCreate } from "@nerve/api-client";
+import { click, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem, type Call } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
-import type { RootStore } from "@/store/root.store";
 import {
   asked,
   at,
@@ -35,22 +35,14 @@ import {
   previewed,
   redrawn,
   reloadAsks,
-  settled,
   showSecond,
   stay,
   text,
-  type,
+  write,
   untilComments,
   ways,
   type LeavingTab,
 } from "./fake-leaving";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -64,7 +56,6 @@ vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -78,7 +69,6 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   tab = await leavingTab();
   // The page's route reads the activities; the peek and the intake read them themselves.
@@ -86,9 +76,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const sent = () =>
@@ -100,7 +87,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   it.each(ways)("by %s asks first about a comment half written", async (_how, leave, to) => {
     await open(kind);
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     expect(reloadAsks(), "the browser, before a reload").toBe(true);
     await leave();
     expect([asked(), at()]).toEqual([true, HERE]);
@@ -115,9 +102,9 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   it("asks nothing about blanks, or a comment erased again", async () => {
     await open(kind);
     await untilComments();
-    await type(composer()!, "   ");
+    await write(composer()!, "   ");
     expect(reloadAsks(), "blanks").toBe(false);
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     expect(reloadAsks(), "words").toBe(true);
     await erase(composer()!, 7);
     expect(composer()!.textContent).toBe("");
@@ -129,9 +116,9 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     const { held, answer } = heldComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await enter(composer()!);
-    await settled();
+    await settle(400);
     expect(held).toHaveLength(1);
     expect(reloadAsks(), "a reload may cut it off").toBe(true);
     await go(-1);
@@ -144,12 +131,12 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     const before = composer();
-    await type(composer()!, "First");
+    await write(composer()!, "First");
     await enter(composer()!);
-    await settled();
+    await settle(400);
     expect([sent(), composer()!.textContent, reloadAsks()]).toEqual([["First"], "", false]);
     expect(composer(), "the same one").toBe(before);
-    await type(composer()!, "Second");
+    await write(composer()!, "Second");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
     await stay();
@@ -165,9 +152,9 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     tab.control.comment = fail;
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await enter(composer()!);
-    await settled();
+    await settle(400);
     await go(-1);
     expect([asked(), at(), sent()]).toEqual([true, HERE, ["Mine"]]);
     await stay();
@@ -178,15 +165,15 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     await edit();
-    await settled();
+    await settle(400);
     expect(reloadAsks(), "the edit, untouched").toBe(false);
-    await type(editing()!, "Mine ");
+    await write(editing()!, "Mine ");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
     await stay();
     expect(editing()!.textContent).toContain("Mine ");
-    await tab.click("common.cancel", card()!);
-    await settled();
+    await click("common.cancel", card()!);
+    await settle(400);
     await go(-1);
     expect([asked(), at(), sent()]).toEqual([false, BEFORE, []]);
   });
@@ -195,10 +182,10 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     await edit();
-    await type(editing()!, "Mine ");
+    await write(editing()!, "Mine ");
     await enter(editing()!);
     await waitForPickerDOM(() => !!card() && !editing(), "the comment as nerve has it");
-    await settled();
+    await settle(400);
     await go(-1);
     expect([asked(), at(), sent().length]).toEqual([false, BEFORE, 1]);
   });
@@ -206,7 +193,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   it("asks while the body is withdrawn, and once it is drawn anew with the comment in it", async () => {
     await open(kind);
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     const redraw = await tab.withdraw();
     expect(composer(), "withdrawn").toBeNull();
     await go(-1);
@@ -223,7 +210,7 @@ describe("a comment sent just before its body was withdrawn", () => {
   const sendAndRedraw = async (field: typeof composer) => {
     const { held, answer } = heldComments();
     await enter(field()!);
-    await settled();
+    await settle(400);
     expect(held).toHaveLength(1);
     const before = field();
     await redrawn();
@@ -241,10 +228,10 @@ describe("a comment sent just before its body was withdrawn", () => {
   it("is sent all the same once nerve has it: nothing is asked, and the composer is empty", async () => {
     await open("detail");
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     const answer = await sendAndRedraw(composer);
     await answer();
-    await settled();
+    await settle(400);
     await untilComments();
     expect([composer()!.textContent, text().includes("content_files.comment.unknown")]).toEqual(["", false]);
     await go(-1);
@@ -253,12 +240,12 @@ describe("a comment sent just before its body was withdrawn", () => {
   it("empties the composer drawn since, without drawing it once more", async () => {
     await open("detail");
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     const answer = await sendAndRedraw(composer);
     const drawn = composer();
     expect(drawn!.textContent).toBe("Mine");
     await answer();
-    await settled();
+    await settle(400);
     expect([composer() === drawn, drawn!.textContent]).toEqual([true, ""]);
   });
   it("takes what was sent off the composer drawn since, and leaves the file chosen in it for the next one", async () => {
@@ -266,27 +253,27 @@ describe("a comment sent just before its body was withdrawn", () => {
     const choose = async (name: string) => {
       const { length } = tab.puts;
       await tab.select([new File(["body"], name, { type: "text/plain" })], form()!);
-      await tab.click("content_files.upload", form()!);
+      await click("content_files.upload", form()!);
       await waitForPickerDOM(() => tab.puts.length > length, "the file's PUT");
       await act(async () => tab.puts[length]!.answer(new Response(null, { status: 200 })));
       await waitForPickerDOM(() => chosen(name), "the file, ready");
     };
     await open("detail");
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await choose("first.txt");
     const answer = await sendAndRedraw(composer);
     await waitForPickerDOM(() => chosen("first.txt"), "the file sent, in the body drawn since");
     await choose("next.txt");
     await answer();
-    await settled();
+    await settle(400);
     expect([composer()!.textContent, chosen("first.txt"), chosen("next.txt")]).toEqual(["", false, true]);
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
     await stay();
-    await type(composer()!, "Next");
+    await write(composer()!, "Next");
     await enter(composer()!);
-    await settled();
+    await settle(400);
     expect(sent()).toEqual(["Mine", "Next"]);
     // Their IDs count the files as they were chosen.
     const files = tab.nerve.calls.flatMap(({ body }) => {
@@ -304,17 +291,17 @@ describe("a comment sent just before its body was withdrawn", () => {
       await open("detail");
       await untilComments();
       if (kind === "edit") await edit();
-      await type(field()!, "Mine ");
+      await write(field()!, "Mine ");
       const answer = await sendAndRedraw(field);
       const drawn = field();
-      await type(drawn!, "More ");
+      await write(drawn!, "More ");
       expect(says(UNKNOWN, REFUSED)).toEqual([true, false]);
       await answer.refuse();
-      await settled();
+      await settle(400);
       expect([field() === drawn, drawn!.textContent!.includes("More ")]).toEqual([true, true]);
       expect(says(UNKNOWN, REFUSED, CONFLICT)).toEqual([false, true, false]);
       await enter(drawn!);
-      await settled();
+      await settle(400);
       expect(sent().at(-1)).toContain("More ");
     }
   );
@@ -322,22 +309,22 @@ describe("a comment sent just before its body was withdrawn", () => {
     await open("detail");
     await untilComments();
     await edit();
-    await type(editing()!, "Mine ");
+    await write(editing()!, "Mine ");
     const answer = await sendAndRedraw(editing);
-    await type(editing()!, "More ");
+    await write(editing()!, "More ");
     await answer();
-    await settled();
+    await settle(400);
     expect(editing()!.textContent).toContain("More ");
     expect(says(UNKNOWN, CONFLICT)).toEqual([false, false]);
   });
   it("leaves the user what was written on since", async () => {
     await open("detail");
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     const answer = await sendAndRedraw(composer);
-    await type(composer()!, "More ");
+    await write(composer()!, "More ");
     await answer();
-    await settled();
+    await settle(400);
     await untilComments();
     expect([composer()!.textContent!.includes("More "), ...says(UNKNOWN)]).toEqual([true, false]);
     await go(-1);
@@ -347,10 +334,10 @@ describe("a comment sent just before its body was withdrawn", () => {
     await open("detail");
     await untilComments();
     await edit();
-    await type(editing()!, "Mine ");
+    await write(editing()!, "Mine ");
     const answer = await sendAndRedraw(editing);
     await answer();
-    await settled();
+    await settle(400);
     await untilComments();
     expect([editing(), card()!.textContent!.includes("Mine Original comment")]).toEqual([null, true]);
     await go(-1);
@@ -360,13 +347,13 @@ describe("a comment sent just before its body was withdrawn", () => {
     await open("detail");
     await untilComments();
     await edit();
-    await type(editing()!, "Mine ");
+    await write(editing()!, "Mine ");
     const answer = await sendAndRedraw(editing);
-    await tab.click("common.cancel", card()!);
+    await click("common.cancel", card()!);
     await edit();
-    await type(editing()!, "Another ");
+    await write(editing()!, "Another ");
     await answer();
-    await settled();
+    await settle(400);
     await untilComments();
     expect(editing()?.textContent).toContain("Another ");
     await go(-1);
@@ -379,7 +366,7 @@ describe("the files of a comment that has no words", () => {
   const arrive = (index = 0) => act(async () => tab.puts[index]!.answer(new Response(null, { status: 200 })));
   const attach = async () => {
     await tab.select([file], form()!);
-    await tab.click("content_files.upload", form()!);
+    await click("content_files.upload", form()!);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file's PUT");
   };
   const paste = async (field = composer()) => {
@@ -397,7 +384,7 @@ describe("the files of a comment that has no words", () => {
     expect([asked(), at()]).toEqual([true, HERE]);
     await arrive();
     await waitForPickerDOM(() => !!form()!.querySelector("img.image-component"), "the image");
-    await settled();
+    await settle(400);
     expect(asked(), "the question stays as the image comes").toBe(true);
     await stay();
     await go(-1);
@@ -413,7 +400,7 @@ describe("the files of a comment that has no words", () => {
     expect([asked(), at()]).toEqual([true, HERE]);
     await arrive();
     await waitForPickerDOM(() => !!card()!.querySelector("img.image-component"), "the image");
-    await settled();
+    await settle(400);
     await stay();
     await go(-1);
     await discard();
@@ -423,16 +410,14 @@ describe("the files of a comment that has no words", () => {
     await paste();
     await act(async () => tab.puts[0]!.fail());
     await waitForPickerDOM(() => !!form()!.querySelector('.image-upload-component [role="alert"]'), "the failure");
-    await settled();
+    await settle(400);
     expect(reloadAsks()).toBe(false);
     const { respond } = tab.nerve;
     tab.nerve.respond = (call) => (call.path.endsWith("/complete") ? undefined : respond?.(call));
-    const press = (label: string) =>
-      act(async () => [...form()!.querySelectorAll("button")].find((one) => one.textContent === label)!.click());
-    await press("common.retry");
+    await click("common.retry", form());
     expect(reloadAsks(), "tried again").toBe(true);
-    await press("common.cancel");
-    await settled();
+    await click("common.cancel", form());
+    await settle(400);
     await go(-1);
     expect([asked(), at()]).toEqual([false, BEFORE]);
   });
@@ -444,11 +429,11 @@ describe("the files of a comment that has no words", () => {
     expect([asked(), at()]).toEqual([true, HERE]);
     await arrive();
     await waitForPickerDOM(() => text().includes("notes.txt") && !!removal(), "the file, ready");
-    await settled();
+    await settle(400);
     expect(asked(), "the question stays as the file comes").toBe(true);
     await stay();
     await act(async () => removal()!.click());
-    await settled();
+    await settle(400);
     await go(-1);
     expect([asked(), at()]).toEqual([false, BEFORE]);
   });
@@ -456,7 +441,7 @@ describe("the files of a comment that has no words", () => {
   it("an attachment that failed is none", async () => {
     await attach();
     await act(async () => tab.puts[0]!.fail());
-    await settled();
+    await settle(400);
     await go(-1);
     expect([asked(), at()]).toEqual([false, BEFORE]);
   });
@@ -465,10 +450,10 @@ describe("the files of a comment that has no words", () => {
 it("asks about a comment that the work item, archived meanwhile, no longer shows", async () => {
   await open("detail");
   await untilComments();
-  await type(composer()!, "Mine");
+  await write(composer()!, "Mine");
   const archived = { ...tab.canonical(), archived_at: "2026-11-30", updated_at: new Date().toISOString() };
   await act(async () => tab.app.issue.issues.acceptRead(archived, tab.app.issue.captureRead()));
-  await settled();
+  await settle(400);
   expect(composer()).toBeNull();
   await go(-1);
   expect([asked(), at()]).toEqual([true, HERE]);
@@ -478,7 +463,7 @@ it("asks nothing about an edit whose comment is deleted elsewhere", async () => 
   await open("detail");
   await untilComments();
   await edit();
-  await type(editing()!, "Mine ");
+  await write(editing()!, "Mine ");
   await go(-1);
   await stay();
   const { respond } = tab.nerve;
@@ -494,7 +479,7 @@ describe.each(Object.entries(closings))("closing the peek by %s", (_how, close) 
   it("asks first about a comment half written", async () => {
     await open("peek");
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     // The editor takes an Escape pressed in it: the peek closes by one pressed beside it.
     const besideEditor = () => act(async () => composer()!.blur());
     await besideEditor();
@@ -520,7 +505,7 @@ it.each(["peek", "intake"] as const)(
   async (kind) => {
     await openPreview(kind);
     await untilComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await showSecond();
     expect([asked(), previewed()]).toEqual([true, "n-first"]);
     await stay();
@@ -534,7 +519,7 @@ it.each(["peek", "intake"] as const)(
 it("selecting another work item of the intake asks first about a comment half written", async () => {
   await open("intake", "?inboxIssueId=one");
   await untilComments();
-  await type(composer()!, "Mine");
+  await write(composer()!, "Mine");
   await go(`${HERE}?inboxIssueId=two`);
   expect([asked(), at()]).toEqual([true, `${HERE}?inboxIssueId=one`]);
 });

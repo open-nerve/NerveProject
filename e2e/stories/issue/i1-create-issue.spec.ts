@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -13,13 +12,20 @@ import {
 } from "../../fixtures/api";
 import { byId, createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
-import { newAccount, shownNameOf } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
+import { shownNameOf } from "../../fixtures/auth";
+import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { createIssue, issueCreated } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
+import { inputTextIncludingControls, recordFocuses, transitionsEnded } from "../../fixtures/browser";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/settings-pages";
 
 test("I1 (page): c opens a named form; field refusals retain it, native controls create one numbered work item with a mention, and a held confirmation cannot be submitted twice", async ({
   api,
@@ -35,41 +41,34 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   const bug = await createLabel(api, seed.member.token, seed.project.id, { name: "Bug" });
   const ui = await createLabel(api, seed.member.token, seed.project.id, { name: "UI" });
   const { watch } = await openIssueList(page, seed);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await page.keyboard.press("c");
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  const form = newIssueDialog(page);
   await expect(form).toHaveCount(1);
   // The description's editor mounts late and moves Save down (M6-M8-13), and a save before it is refused: wait for it.
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  const title = form.getByRole("textbox", { name: "Title", exact: true });
-  const save = form.getByRole("button", { name: "Save", exact: true });
+  await expect(dialogDescription(form)).toBeVisible();
+  const title = titleField(form);
+  const save = saveButton(form);
   const path = `/api/v0/projects/${seed.project.id}/issues`;
   const bodies = await bodiesSentTo(page, "POST", path);
-  await (
-    [
-      ["   ", "Title is required"],
-      ["x".repeat(256), "Too long"],
-    ] as const
-  ).reduce(async (previous, [value, description]) => {
-    await previous;
+  for (const [value, description] of [
+    ["   ", "Title is required"],
+    ["x".repeat(256), "Too long"],
+  ] as const) {
     await title.fill(value!);
     const focuses = await recordFocuses(page);
     await save.click();
     await expect(title).toBeFocused();
     expect((await focuses()).at(-1)).toEqual({ id: "name", invalid: "true", description });
-    await c12Evidence(page, "B11", `creation-${description}`);
     expect(bodies).toEqual([]);
     await expect(title).toBeVisible();
-  }, Promise.resolve());
+  }
   await inputTextIncludingControls(title, "Invalid\u0000title");
   const focuses = await recordFocuses(page);
   expect((await answerTo(page, "POST", path, () => save.click())).status()).toBe(422);
   await expect(title).toBeFocused();
   expect((await focuses()).at(-1)).toEqual({ id: "name", invalid: "true", description: "The format is not valid" });
-  await c12Evidence(page, "B11", "creation-server-refusal");
-  expect(await db.query("SELECT id FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([]);
+  expect(await storedRows(db, "issues", { project_id: seed.project.id }, "id")).toEqual([]);
 
   await title.fill("  Created through the form  ");
   const more = form.getByRole("switch", { name: "Create more", exact: true });
@@ -77,7 +76,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await expect(more).toBeChecked();
   await more.click();
   await expect(more).not.toBeChecked();
-  const editor = form.locator('[contenteditable="true"]');
+  const editor = editable(form);
   await expect(editor).toBeVisible();
   await editor.fill("Notes ");
   await editor.press("End");
@@ -102,13 +101,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await page.getByRole("option", { name: "Bug", exact: true }).click();
   await page.getByRole("option", { name: "UI", exact: true }).click();
   await title.click();
-  await (
-    [
-      ["Start date", 10],
-      ["Due date", 20],
-    ] as const
-  ).reduce(async (previous, [label, day]) => {
-    await previous;
+  for (const [label, day] of [
+    ["Start date", 10],
+    ["Due date", 20],
+  ] as const) {
     await form.getByRole("button", { name: label, exact: true }).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
     await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
@@ -118,7 +114,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
       await expect(title).toBeVisible();
     }
     await calendar.getByRole("button", { name: new RegExp(`November ${day}th, ${year}`) }).click();
-  }, Promise.resolve());
+  }
   expect(
     await form
       .locator("[tabindex]")
@@ -131,10 +127,9 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await expect.poll(() => submissions.length).toBe(1);
   await expect(form.getByRole("button", { name: "Saving", exact: true })).toBeDisabled();
   await expect(form.getByRole("button", { name: "Discard", exact: true })).toBeDisabled();
-  await c12Evidence(page, "B11", "creation-confirmation-pending");
   await expect(title).toBeVisible();
   await expect
-    .poll(() => db.query("SELECT name FROM issues WHERE project_id=$1", [seed.project.id]))
+    .poll(() => storedRows(db, "issues", { project_id: seed.project.id }, "name"))
     .toEqual([{ name: "Created through the form" }]);
   const response = await answerTo(page, "POST", path, release);
   expect(response.status()).toBe(201);
@@ -154,7 +149,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     target_date: `${year}-11-20`,
   });
   await expect(form).toHaveCount(0);
-  const row = page.locator(`[data-issue-id="${issue.id}"]`);
+  const row = issueRow(page, issue.id);
   await expect(row).toContainText("WEB-1");
   await expect(row).toContainText("Created through the form");
   await expectIssueCreated(db, issue.id, {
@@ -176,12 +171,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   const html = (submissions[0] as { description_html: string }).description_html;
   expect(html).toContain(`entity_identifier="${colleague.id}"`);
   await expectInitialDescription(db, issue.id, html, [colleague.id]);
-  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Notes" },
   ]);
-  expect(
-    await db.query("SELECT last_issue_sequence::int AS sequence FROM projects WHERE id=$1", [seed.project.id])
-  ).toEqual([{ sequence: 1 }]);
+  expect(await storedRows(db, "projects", { id: seed.project.id }, "sequence")).toEqual([{ sequence: 1 }]);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],
     errors:
@@ -195,7 +188,15 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
 // its number, the default state and assignee, its assignees, labels and subscribers, the activity of its creation and
 // assignees, the refusals) and P2's (its dates). The page version is P14's.
 
-test("I1 (API): a member creates a work item in a state, of a priority, assigned to two members, labelled twice, from a start date to a target date: numbered 1, first in its state, with its assignees, labels and dates, the creator and the assignees its subscribers, its creation and each assignee in its activity, all at one moment; without a state or assignees, the next is in the default state and assigned to the project's default assignee while he is its member, the one after to no one once he has left; one in a cancelled state is not completed; an account or a label named twice, a priority in another case and a start date after the target date are refused at once (422), and so are a state, a label the project lacks and a guest assigned (422); a guest creates none (403), nor does anyone in an archived project (409)", async ({
+// A member creates a work item in a state, of a priority, assigned to two members, labelled twice, from a start date
+// to a target date: numbered 1, first in its state, with its assignees, labels and dates, the creator and the
+// assignees its subscribers, its creation and each assignee in its activity, all at one moment; without a state or
+// assignees, the next is in the default state and assigned to the project's default assignee while he is its member,
+// the one after to no one once he has left; one in a cancelled state is not completed; an account or a label named
+// twice, a priority in another case and a start date after the target date are refused at once (422), and so are a
+// state, a label the project lacks and a guest assigned (422); a guest creates none (403), nor does anyone in an
+// archived project (409).
+test("I1 (API): a member creates a work item with its state, assignees, labels and dates, and its activity says so", async ({
   api,
   db,
 }, testInfo) => {
@@ -376,3 +377,138 @@ test("I1 (API): a member creates a work item in a state, of a priority, assigned
     code: "project.archived",
   });
 });
+
+test("C4: creation owns dismissal, nested draft confirmation owns its Escape and Tab loop, and date/label portals retain the outer form and its focus", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  await createLabel(api, seed.member.token, seed.project.id, { name: "Visible label" });
+  const { watch } = await openIssueList(page, seed);
+  const create = addIssueButton(page);
+  await create.focus();
+  await page.keyboard.press("Enter");
+  const outer = newIssueDialog(page);
+  await expect(outer).toHaveCount(1);
+  await expect(titleField(outer)).toBeVisible();
+  await transitionsEnded(outer);
+  expect(await pageBehindHidden(page)).toBe(true);
+
+  const date = outer.getByRole("button", { name: "Start date", exact: true });
+  await date.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toBeVisible();
+  expect(await pageBehindHidden(page)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(date).toBeFocused();
+  const labels = outer.getByRole("button", { name: "Labels", exact: true });
+  await labels.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "Visible label", exact: true })).toBeVisible();
+  expect(await pageBehindHidden(page)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(labels).toBeFocused();
+  // A clean form leaves directly, through the same decision used by Escape and its Discard button.
+  await page.mouse.click(1, 1);
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(create).toBeFocused();
+  expect(await pageBehindHidden(page)).toBe(false);
+
+  await create.click();
+  const title = titleField(outer);
+  await title.fill("Keep this input");
+  const discard = outer.getByRole("button", { name: "Discard", exact: true });
+  await discard.focus();
+  await page.keyboard.press("Enter");
+  const inner = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(inner).toHaveCount(1);
+  await transitionsEnded(inner);
+  expect(await pageBehindHidden(page)).toBe(true);
+  const first = inner.getByRole("button", { name: "Discard", exact: true });
+  const last = inner.getByRole("button", { name: "Save to Drafts", exact: true });
+  await first.focus();
+  // Safari on macOS traverses all controls with Option-Tab (the same native path used by C2).
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(last).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inner).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(title).toHaveValue("Keep this input");
+  await expect(discard).toBeFocused();
+
+  // The inner backdrop cancels only the confirmation; the dirty outer still owns the draft.
+  await page.mouse.click(1, 1);
+  await expect(inner).toHaveCount(1);
+  await transitionsEnded(inner);
+  await page.mouse.click(1, 1);
+  await expect(inner).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(title).toHaveValue("Keep this input");
+  await title.focus();
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inner).toHaveCount(1);
+  await inner.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(create).toBeFocused();
+  expect(await pageBehindHidden(page)).toBe(false);
+  expect(
+    watch.apiRequests.filter((request) => request.startsWith("POST /api/v0/projects/") || request.includes("/drafts"))
+  ).toEqual([]);
+  expect(await storedRows(db, "issues", { project_id: seed.project.id }, "id")).toEqual([]);
+  await expectListPageQuiet(page, watch);
+});
+
+for (const dirty of [false, true]) {
+  test(`C4: native parent search owns only its inner Escape and restores a ${dirty ? "dirty" : "clean"} creation form`, async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    await createIssue(api, seed.member.token, seed.project.id, { name: "Candidate parent" });
+    const { watch } = await openIssueList(page, seed);
+    const create = addIssueButton(page);
+    await create.click();
+    const outer = newIssueDialog(page);
+    const title = titleField(outer);
+    await expect(title).toBeVisible();
+    // The description's editor comes in after the title, and moves the buttons below it.
+    await expect(editable(outer)).toBeVisible();
+    if (dirty) await title.fill("Unsaved child");
+    const parent = outer.getByRole("button", { name: "Add parent", exact: true });
+    await parent.focus();
+    const found = await answerTo(page, "GET", `/api/v0/workspaces/${seed.slug}/issue-search`, () =>
+      page.keyboard.press("Enter")
+    );
+    expect(Object.fromEntries(new URL(found.url()).searchParams)).toEqual({ project_id: seed.project.id });
+    const inner = page.getByRole("dialog", { name: "Add parent work item", exact: true });
+    await expect(inner.getByRole("option").filter({ hasText: "Candidate parent" })).toBeVisible();
+    expect(await pageBehindHidden(page)).toBe(true);
+    await inner.getByRole("combobox").focus();
+    await page.keyboard.press("Escape");
+    await expect(modalDialog(page)).toHaveCount(1);
+    await expect(inner).toHaveCount(0);
+    await expect(parent).toBeFocused();
+    await expect(title).toHaveValue(dirty ? "Unsaved child" : "");
+    await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
+    await outer.getByRole("button", { name: "Discard", exact: true }).click();
+    if (dirty)
+      await page
+        .getByRole("dialog", { name: "Save this draft?", exact: true })
+        .getByRole("button", { name: "Discard", exact: true })
+        .click();
+    await expect(modalDialog(page)).toHaveCount(0);
+    await expect(create).toBeFocused();
+    expect(watch.apiRequests.filter((request) => request.startsWith("POST /api/v0/projects/"))).toEqual([]);
+    await expectListPageQuiet(page, watch);
+  });
+}

@@ -1,52 +1,30 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The filters of the projects' page in its two headers, a wide screen's and a narrow one's: a pick in either menu does
-// the same to the page's filters (the store's toggleFilter, whose rules are project_filter.store.test.ts's), and an open
+// the same to the page's filters (the store's toggleFilter, whose rules are project-filter.store.test.ts's), and an open
 // menu takes in the workspace's members as they are read. The menus and the stores are real.
 import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { press } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { ProjectsListMobileHeader } from "@/components/project/mobile-header";
 import { json } from "@/lib/auth/fake-nerve";
 import { membershipOf } from "@/store/member/workspace/fake-members";
-import type { RootStore } from "@/store/root.store";
 import HeaderFilters from "./filters";
-
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "project-filters" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
   await act(async () => tab.app.router.setQuery({ workspaceSlug: "ws" }));
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** How many times the page says text. */
 const said = (text: string) => document.body.textContent!.split(text).length - 1;
-const press = async (name: string) => {
-  await tab.click(name);
-  await act(async () => vi.advanceTimersByTimeAsync(20));
-};
 
 const headers = [
   { header: "a wide screen's", Header: HeaderFilters },

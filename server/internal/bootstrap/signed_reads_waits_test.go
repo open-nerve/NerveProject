@@ -5,12 +5,10 @@ import (
 	"net/http"
 	"sync"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -36,7 +34,6 @@ func TestTheSignedReadsWaitForNoWrite(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
 	f := newSignedFiles(t, w, "alice")
-	waitForFanouts(t, w.pool)
 	holdingSigned(t, w, f, "alice", "FOR UPDATE")
 	for _, read := range w.signedReads(f, "alice") {
 		t.Run(read.name, func(t *testing.T) {
@@ -58,12 +55,9 @@ func TestTheSignedReadsWaitForNoWrite(t *testing.T) {
 // project; then the pool has every connection back, the rows still held.
 func TestTheSignedReadsLeaveThePoolToTheOthers(t *testing.T) {
 	t.Parallel()
-	// A run of the trim, one in two seconds in the other observed worlds, would
-	// wait for Web's row with a connection of the pool.
-	w := newPoolWorld(t, func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = time.Hour })
+	w := newPoolWorld(t)
 	f := newSignedFiles(t, w, "alice")
 	ops := createdProject(t, w.contract, w.base, w.tokens["bob"], "acme", "Ops", "OPS")
-	waitForFanouts(t, w.pool)
 	held := holdingSigned(t, w, f, "alice", "FOR NO KEY UPDATE")
 
 	answers := make([]reply, 60)

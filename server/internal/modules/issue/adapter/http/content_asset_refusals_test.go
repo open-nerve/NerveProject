@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -44,7 +45,7 @@ func TestContentAssetRefusals(t *testing.T) {
 				if op == "comment update" {
 					method, path, body = "PATCH", commentWritePath, `{"comment_html":"<p>Files</p>"}`
 				}
-				res, got := do(t, newServer(t, uc), request(method, path, "alice", body))
+				res, got := apitest.Do(t, newServer(t, uc), apitest.Request(method, path, "alice", body))
 				title := "Not Found"
 				if tc.status == 409 {
 					title = "Conflict"

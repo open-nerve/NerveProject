@@ -4,19 +4,18 @@
 // FieldError under the field, a refused submit giving the field the focus; nerve's refusal of the name there too.
 import {
   answer,
-  button,
   dialogs,
   nameField,
   openModal,
   submission,
   submissions,
   submit,
-  type,
   useCreateModalFixture,
   createModal,
 } from "./fake-create-modal";
 import { act } from "react";
 import { expect, it } from "vitest";
+import { button, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 
@@ -35,7 +34,7 @@ const shown = () => {
 const clear = { invalid: false, message: "" };
 /** Submits from the submit button, which has the focus. */
 async function submitFromButton() {
-  await act(async () => button("create_work_item")!.focus());
+  await act(async () => button("create_work_item").focus());
   await submit();
 }
 
@@ -66,7 +65,7 @@ it("counts the name trimmed: 255 characters with spaces around are not too long 
 it("never disables the submit: one too long is refused, the focus given to the name", async () => {
   await openModal();
   await type(nameField(), "z".repeat(256));
-  expect(button("create_work_item")!.disabled).toBe(false);
+  expect(button("create_work_item").disabled).toBe(false);
   await submitFromButton();
   expect(submissions()).toEqual([]);
   expect(document.activeElement).toBe(nameField());

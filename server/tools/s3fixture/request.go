@@ -34,7 +34,8 @@ func decodeRequest(data []byte) (request, error) {
 	if d.Decode(&r) != nil || d.Decode(new(any)) != io.EOF {
 		return r, errRequest
 	}
-	if !loopbackOrigin(r.Endpoint) || r.Region != "us-east-1" || !ownedBucket.MatchString(r.Bucket) || !ownedPrefix.MatchString(r.Prefix) || !secret(r.AccessKeyID, 256) || !secret(r.SecretAccessKey, 4096) {
+	if !loopbackOrigin(r.Endpoint) || r.Region != "us-east-1" || !ownedBucket.MatchString(r.Bucket) ||
+		!ownedPrefix.MatchString(r.Prefix) || !secret(r.AccessKeyID, 256) || !secret(r.SecretAccessKey, 4096) {
 		return r, errRequest
 	}
 	switch r.Action {

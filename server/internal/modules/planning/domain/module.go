@@ -171,18 +171,3 @@ func checkMemberIDs(ids []uuid.UUID) []*shared.FieldError {
 	}
 	return found
 }
-
-// invalid is the 422 of the problems found, in order, or nil when there is
-// none.
-func invalid(found ...*shared.FieldError) error {
-	var fields []shared.FieldError
-	for _, f := range found {
-		if f != nil {
-			fields = append(fields, *f)
-		}
-	}
-	if len(fields) > 0 {
-		return shared.Invalid(fields...)
-	}
-	return nil
-}

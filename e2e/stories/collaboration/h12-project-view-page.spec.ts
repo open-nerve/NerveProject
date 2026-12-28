@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import type { Page } from "@playwright/test";
-
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { menuEntries } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
+import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import {
   expectDraftControls,
   expectQueryHolds,
@@ -36,12 +39,7 @@ import { savedQuery, viewCalls, viewDefaults } from "../../fixtures/views";
 // views in each of its states (reading, not found, failed, off), and the view's controls once it shows the view. Save
 // as is h12-project-view-saving-page.spec.ts's, the layouts h12-project-view-layouts-page.spec.ts's.
 
-/** Waits for the reads page has out to be answered (recordApi's), as a story does before it moves or changes nerve. */
-async function settled(page: Page, recorded: () => { pending: number }): Promise<void> {
-  await expect.poll(() => recorded().pending, "the reads out answered").toBe(0);
-}
-
-test("H12 (page): alice's view Hot, opened anew, reads the app's start, the workspace's, the project's, the view once and Web's work items under its words, listing Crash alone; its Display button says whether it is open, and Escape gives the focus back to it; its switcher reads Web's views only once it opens; her filters' change sends nothing and offers Update view; left for Web's views and entered again, twice, the draft gone, it reads the view once more each time and lists Crash alone again; on a narrow screen its own row gives the layouts and the display", async ({
+test("H12 (page): alice's view Hot, opened anew, reads the app's start and then the view and its work items once", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -50,93 +48,101 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
   await createIssue(api, w.alice.token, w.web.id, { name: "Typo", priority: "low" });
   const hot = await w.view(w.alice, { name: "Hot", filters: { priority: ["urgent"] } });
 
-  // Opened anew: the app's start, the workspace's, Web's, its resources, the view once, and Web's list under the
-  // view's words with the list's own options.
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  const opened = recordApi(page);
-  await page.goto(viewPath(w.slug, w.web.id, hot.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, opened);
-  const [listRead] = listReads(opened().requests, w.web.id);
-  expect(opened().requests.filter((request) => !request.includes("/issues?"))).toEqual(
-    [
-      ...[...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER, ...VISIT].map((request) =>
-        valued(request, { [w.slug]: "{slug}", [w.web.id]: "{project}" })
-      ),
-      viewRead(hot.id),
-    ].toSorted()
-  );
-  expect(listReads(opened().requests, w.web.id)).toHaveLength(1);
-  expectQueryHolds(listRead ?? new URLSearchParams(), { ...savedQuery(hot), limit: "100" });
-  // The header: the crumbs to Web's views and the view's switcher, the layouts, the list's pressed.
-  await expect(viewsCrumb(page, w.slug, w.web.id)).toBeVisible();
-  await expect(pageMain(page).getByRole("button", { name: "Hot", exact: true })).toBeVisible();
-  await expect(layoutButtons(page)).toHaveCount(4);
-  await expect(pageMain(page).getByRole("button", { name: "List Layout", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  );
-
-  // Display, named so: closed, then open; Escape closes it, the focus back on it.
-  const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
-  await expect(display).toHaveAttribute("aria-expanded", "false");
-  await display.click();
-  await expect(display).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
-  await expect(display).toHaveAttribute("aria-expanded", "false");
-  await expect(display).toBeFocused();
-
-  // The switcher reads Web's views once it opens, and only then, and lists them.
-  const switched = recordApi(page);
-  await pageMain(page).getByRole("button", { name: "Hot", exact: true }).click();
-  await expect(page.getByRole("option", { name: "Hot" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await settled(page, switched);
-  expect(switched().requests).toEqual([viewsRead(w.web.id)]);
-
-  // The filters' change is the draft's: the list read again, nothing sent, Update view offered. Left for Web's views
-  // and entered again, the draft is gone: the view read once more, Crash alone; then again: read once more. Whether an
-  // entry falls within SWR's dedupe window of the read before (in which a mount's plain read would not read it again)
-  // is the real time's, not the story's: use-view-page-read.test.tsx pins an entry within it (review m2).
-  const change = async () => {
-    await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/issues`, () =>
-      pageMain(page).getByRole("button", { name: "Remove filter", exact: true }).click()
+  const { page, watch } =
+    await test.step("Opened anew: the app's start, the workspace's, Web's, its resources, the view once", async () => {
+      // And Web's list under the view's words with the list's own options.
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      const opened = recordApi(page);
+      await page.goto(viewPath(w.slug, w.web.id, hot.id));
+      await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
+      await readsSettled(opened);
+      const [listRead] = listReads(opened().requests, w.web.id);
+      expect(opened().requests.filter((request) => !request.includes("/issues?"))).toEqual(
+        [
+          ...[...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER, ...VISIT].map((request) =>
+            valued(request, { [w.slug]: "{slug}", [w.web.id]: "{project}" })
+          ),
+          viewRead(hot.id),
+        ].toSorted()
+      );
+      expect(listReads(opened().requests, w.web.id)).toHaveLength(1);
+      expectQueryHolds(listRead ?? new URLSearchParams(), { ...savedQuery(hot), limit: "100" });
+      return { page, watch };
+    });
+  await test.step("The header: the crumbs to Web's views and the view's switcher, the layouts, the list's pressed", async () => {
+    await expect(viewsCrumb(page, w.slug, w.web.id)).toBeVisible();
+    await expect(pageMain(page).getByRole("button", { name: "Hot", exact: true })).toBeVisible();
+    await expect(layoutButtons(page)).toHaveCount(4);
+    await expect(pageMain(page).getByRole("button", { name: "List Layout", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
     );
-    await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-    await expect(rowButton(page, "Update view")).toBeVisible();
-  };
-  const reenter = async () => {
-    const again = recordApi(page);
-    await viewsCrumb(page, w.slug, w.web.id).click();
-    const link = page.getByRole("link", { name: "Hot", exact: true });
-    await expect(link).toBeVisible();
-    await settled(page, again);
-    await answerTo(page, "GET", `/api/v0/views/${hot.id}`, () => link.click());
-    await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-    await settled(page, again);
-    expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-    await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
-    await expect(rowButton(page, "Update view")).toHaveCount(0);
-  };
-  await change();
-  await reenter();
-  await reenter();
-  // the entry into Web recorded once: the moves among its pages record nothing more (M7/P7 spec 2.13)
-  expect(watch.apiRequests.filter((request) => !request.startsWith("GET ")).toSorted()).toEqual(
-    [...VISIT, "POST /api/v0/auth/refresh"].toSorted()
-  );
+  });
 
-  // A narrow screen: the page's own row gives the layouts and the display.
-  await page.setViewportSize({ width: 700, height: 720 });
-  await expect(pageMain(page).getByRole("button", { name: "Layout", exact: true })).toBeVisible();
-  await expect(pageMain(page).getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  await test.step("Display, named so: closed, then open; Escape closes it, the focus back on it", async () => {
+    const display = displayButton(pageMain(page));
+    await expect(display).toHaveAttribute("aria-expanded", "false");
+    await display.click();
+    await expect(display).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(display).toHaveAttribute("aria-expanded", "false");
+    await expect(display).toBeFocused();
+  });
 
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("The switcher reads Web's views once it opens, and only then, and lists them", async () => {
+    const switched = recordApi(page);
+    await pageMain(page).getByRole("button", { name: "Hot", exact: true }).click();
+    await expect(page.getByRole("option", { name: "Hot" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await readsSettled(switched);
+    expect(switched().requests).toEqual([viewsRead(w.web.id)]);
+  });
+
+  await test.step("The filters' change is the draft's: the list read again, nothing sent, Update view offered", async () => {
+    // Left for Web's views and entered again, the draft is gone: the view read once more, Crash alone; then again:
+    // read once more. Whether an entry falls within SWR's dedupe window of the read before (in which a mount's
+    // plain read would not read it again) is the real time's, not the story's: use-view-page-read.test.tsx pins an
+    // entry within it (review m2).
+    const change = async () => {
+      await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/issues`, () =>
+        removeFilterButtons(pageMain(page)).click()
+      );
+      await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
+      await expect(rowButton(page, "Update view")).toBeVisible();
+    };
+    const reenter = async () => {
+      const again = recordApi(page);
+      await viewsCrumb(page, w.slug, w.web.id).click();
+      const link = page.getByRole("link", { name: "Hot", exact: true });
+      await expect(link).toBeVisible();
+      await readsSettled(again);
+      await answerTo(page, "GET", `/api/v0/views/${hot.id}`, () => link.click());
+      await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
+      await readsSettled(again);
+      expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
+      await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
+      await expect(rowButton(page, "Update view")).toHaveCount(0);
+    };
+    await change();
+    await reenter();
+    await reenter();
+    // the entry into Web recorded once: the moves among its pages record nothing more (M7/P7 spec 2.13)
+    expect(watch.apiRequests.filter((request) => !request.startsWith("GET ")).toSorted()).toEqual(
+      [...VISIT, "POST /api/v0/auth/refresh"].toSorted()
+    );
+  });
+
+  await test.step("A narrow screen: the page's own row gives the layouts and the display", async () => {
+    await page.setViewportSize({ width: 700, height: 720 });
+    await expect(pageMain(page).getByRole("button", { name: "Layout", exact: true })).toBeVisible();
+    await expect(displayButton(pageMain(page))).toBeVisible();
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("H12 (page): the header of Web's view's page gives the crumbs to Web's views in each state of the page, and the view's switcher, layouts and display once it shows the view: while the view is read; for a view nerve does not have, which says so and goes back to the views; for Ops' view, which is not Web's; for a read that failed, which Retry reads again (Chromium); and for Lab, its views off, which reads none", async ({
+test("H12 (page): the header of a view's page gives the crumbs to the project's views in each state of the page", async ({
   api,
   browserName,
   signedInPage,
@@ -148,90 +154,111 @@ test("H12 (page): the header of Web's view's page gives the crumbs to Web's view
   const lab = await w.project("Lab", "LAB", false);
   const absent = randomUUID();
 
-  // The view's page, then Web's views: their code loaded before any route is (WebKit's preloads).
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  const crumb = viewsCrumb(page, w.slug, w.web.id);
-  await page.goto(viewPath(w.slug, w.web.id, urgent.id));
-  const switcher = pageMain(page).getByRole("button", { name: "Urgent", exact: true });
-  const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
-  await expect(display).toBeVisible();
-  await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/views`, () => crumb.click());
-  await settled(page, recorded);
-  /** The header shows the crumbs alone: Web's views, no view's switcher, layouts or display. */
-  const crumbsAlone = async () => {
-    await expect(crumb).toBeVisible();
-    await expect(switcher).toHaveCount(0);
-    await expect(layoutButtons(page)).toHaveCount(0);
-    await expect(display).toHaveCount(0);
-  };
+  const { page, watch, recorded, switcher, display, crumbsAlone } =
+    await test.step("The view's page, then Web's views: their code loaded before any route is (WebKit's preloads)", async () => {
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      const recorded = recordApi(page);
+      const crumb = viewsCrumb(page, w.slug, w.web.id);
+      await page.goto(viewPath(w.slug, w.web.id, urgent.id));
+      const switcher = pageMain(page).getByRole("button", { name: "Urgent", exact: true });
+      const display = displayButton(pageMain(page));
+      await expect(display).toBeVisible();
+      await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/views`, () => crumb.click());
+      await readsSettled(recorded);
+      /** The header shows the crumbs alone: Web's views, no view's switcher, layouts or display. */
+      const crumbsAlone = async () => {
+        await expect(crumb).toBeVisible();
+        await expect(switcher).toHaveCount(0);
+        await expect(layoutButtons(page)).toHaveCount(0);
+        await expect(display).toHaveCount(0);
+      };
+      return { page, watch, recorded, switcher, display, crumbsAlone };
+    });
 
-  // Read: while the view's answer is held, the crumbs alone; let through, the view's controls.
-  const release = await holdAnswer(page, "GET", `/api/v0/views/${urgent.id}`);
-  await page.getByRole("link", { name: "Urgent", exact: true }).click();
-  await expect(page).toHaveURL(viewPath(w.slug, w.web.id, urgent.id));
-  await expect(pageMain(page).getByRole("button", { name: "Add view", exact: true })).toHaveCount(0);
-  await crumbsAlone();
-  await release();
-  await expect(switcher).toBeVisible();
-  await expect(display).toBeVisible();
-  await settled(page, recorded);
+  await test.step("Read: while the view's answer is held, the crumbs alone; let through, the view's controls", async () => {
+    const release = await holdAnswer(page, "GET", `/api/v0/views/${urgent.id}`);
+    await page.getByRole("link", { name: "Urgent", exact: true }).click();
+    await expectArrival(page, viewPath(w.slug, w.web.id, urgent.id));
+    await expect(pageMain(page).getByRole("button", { name: "Add view", exact: true })).toHaveCount(0);
+    await crumbsAlone();
+    await release();
+    await expect(switcher).toBeVisible();
+    await expect(display).toBeVisible();
+    await readsSettled(recorded);
+  });
 
-  // A view nerve does not have: not found, the crumbs alone; its button goes back to Web's views.
-  await moveWithinApp(page, viewPath(w.slug, w.web.id, absent));
-  await expect(page.getByText("View does not exist", { exact: true })).toBeVisible();
-  await crumbsAlone();
-  await page.getByRole("button", { name: "View other views", exact: true }).click();
-  await expect(page).toHaveURL(viewsPath(w.slug, w.web.id));
-  await settled(page, recorded);
-  // Ops' view, under Web: not Web's, so not found either.
-  await moveWithinApp(page, viewPath(w.slug, w.web.id, opsView.id));
-  await expect(page.getByText("View does not exist", { exact: true })).toBeVisible();
-  await crumbsAlone();
-  await settled(page, recorded);
+  await test.step("A view nerve does not have: not found, the crumbs alone; its button goes back to Web's views", async () => {
+    await moveWithinApp(
+      page,
+      viewPath(w.slug, w.web.id, absent),
+      page.getByText("View does not exist", { exact: true })
+    );
+    await crumbsAlone();
+    await page.getByRole("button", { name: "View other views", exact: true }).click();
+    await expectArrival(page, viewsPath(w.slug, w.web.id));
+    await readsSettled(recorded);
+  });
+  await test.step("Ops' view, under Web: not Web's, so not found either", async () => {
+    await moveWithinApp(
+      page,
+      viewPath(w.slug, w.web.id, opsView.id),
+      page.getByText("View does not exist", { exact: true })
+    );
+    await crumbsAlone();
+    await readsSettled(recorded);
+  });
 
-  // A read that failed (Chromium alone, a route that answers it 500 once): why, the crumbs alone; Retry reads again.
   const failures: string[] = [];
   const errors = failedLoads(browserName, 404);
-  if (browserName === "chromium") {
-    let failed = false;
-    await page.route(
-      (url) => url.pathname === `/api/v0/views/${urgent.id}`,
-      async (route) => {
-        if (failed) return route.fallback();
-        failed = true;
-        return route.fulfill({ status: 500, contentType: "application/problem+json", body: "{}" });
-      }
+  await test.step("A read that failed (Chromium alone, a route that answers it 500 once): why, the crumbs alone", async () => {
+    // Retry reads again.
+    if (browserName === "chromium") {
+      let failed = false;
+      await page.route(
+        (url) => url.pathname === `/api/v0/views/${urgent.id}`,
+        async (route) => {
+          if (failed) return route.fallback();
+          failed = true;
+          return route.fulfill({ status: 500, contentType: "application/problem+json", body: "{}" });
+        }
+      );
+      await moveWithinApp(page, viewPath(w.slug, w.web.id, urgent.id), page.getByRole("alert"));
+      await crumbsAlone();
+      await retryButton(page).click();
+      await expect(display).toBeVisible();
+      failures.push(`500 GET /api/v0/views/${urgent.id}`);
+      errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
+    }
+    await readsSettled(recorded);
+  });
+
+  await test.step("Lab, its views off: the disabled page, its crumbs alone, no view read", async () => {
+    const toLab = recordApi(page);
+    await moveWithinApp(
+      page,
+      viewPath(w.slug, lab.id, absent),
+      page.getByText("Views are not enabled for the project.", { exact: true })
     );
-    await moveWithinApp(page, viewPath(w.slug, w.web.id, urgent.id));
-    await expect(page.getByRole("alert")).toBeVisible();
-    await crumbsAlone();
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect(display).toBeVisible();
-    failures.push(`500 GET /api/v0/views/${urgent.id}`);
-    errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
-  }
-  await settled(page, recorded);
-
-  // Lab, its views off: the disabled page, its crumbs alone, no view read.
-  const toLab = recordApi(page);
-  await moveWithinApp(page, viewPath(w.slug, lab.id, absent));
-  await expect(page.getByText("Views are not enabled for the project.", { exact: true })).toBeVisible();
-  await expect(viewsCrumb(page, w.slug, lab.id)).toBeVisible();
-  await expect(display).toHaveCount(0);
-  await settled(page, toLab);
-  expect(viewReads(toLab().requests)).toEqual([]);
-
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`404 GET /api/v0/views/${absent}`, ...failures],
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, { errors });
+    await expect(viewsCrumb(page, w.slug, lab.id)).toBeVisible();
+    await expect(display).toHaveCount(0);
+    await readsSettled(toLab);
+    expect(viewReads(toLab().requests)).toEqual([]);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`404 GET /api/v0/views/${absent}`, ...failures],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors });
+  });
 });
 
-test("H12 (page): alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is refused: said why, the controls back, the draft and Update view kept", async ({
+// Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says
+// Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it
+// says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a
+// member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is
+// refused: said why, the controls back, the draft and Update view kept.
+test("H12 (page): alice changes the filters of her view and saves them by Update view, which waits for nerve", async ({
   api,
   baseURL,
   browser,
@@ -258,7 +285,7 @@ test("H12 (page): alice's view Mine: her urgent condition is the draft's, offeri
   await page.keyboard.press("Escape");
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await expect(rowButton(page, "Update view")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const before = recorded().requests.length;
 
   // Update view, its answer held: Confirming, and every way to change the draft stopped; let through, said, gone.
@@ -281,13 +308,13 @@ test("H12 (page): alice's view Mine: her urgent condition is the draft's, offeri
   expect(updated).toEqual({ ...mine, ...body, updated_at: updated.updated_at });
   expect(await viewCalls(api).read(w.alice.token, mine.id)).toEqual({ status: 200, view: updated });
   // nerve's answer the page's words as they were: no read follows it.
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(recorded().requests.slice(before)).toEqual([`PATCH ${change}`]);
 
   // bob, a member: his own condition offers him no Update view; the view's menu, no Edit.
   await seenBy(browser, baseURL ?? "", api, w.bob.email, viewPath(w.slug, w.web.id, mine.id), async (other) => {
     await expect.poll(() => shownItems(other)).toEqual(["Crash"]);
-    await other.getByRole("button", { name: "Remove filter", exact: true }).click();
+    await removeFilterButtons(other).click();
     await expect.poll(() => shownItems(other)).toEqual(["Crash", "Typo"]);
     await expect(rowButton(other, "Update view")).toHaveCount(0);
     expect(await menuEntries(other, "Mine")).toEqual(["Open in new tab", "Copy link"]);
@@ -299,7 +326,7 @@ test("H12 (page): alice's view Mine: her urgent condition is the draft's, offeri
   await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Backlog", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect(rowButton(page, "Update view")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await turnViews(api, w.alice.token, w.web, false);
   const refused = await sentHeld(page, "PATCH", change, () => rowButton(page, "Update view").click());
   await expectDraftControls(page, false, 2);

@@ -8,6 +8,6 @@ import { useContext } from "react";
 // mobx store
 import { StoreContext } from "@/hooks/store/store-context";
 // types
-import type { IIssueKanBanViewStore } from "@/store/issue/issue_kanban_view.store";
+import type { IIssueKanBanViewStore } from "@/store/issue/issue-kanban-view.store";
 
 export const useKanbanView = (): IIssueKanBanViewStore => useContext(StoreContext).issue.issueKanBanView;

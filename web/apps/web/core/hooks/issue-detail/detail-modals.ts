@@ -2,10 +2,8 @@
 import { makeAutoObservable, runInAction } from "mobx";
 import type { IssueLink } from "@nerve/api-client";
 import type { TIssueRelationTypes, TWorkItemWidgets } from "@nerve/types";
-export type TIssueRelationModal = {
-  issueId: string | null;
-  relationType: TIssueRelationTypes | null;
-};
+/** Relates existing work items to one, by a kind of relation. */
+type TIssueRelationModal = { issueId: string; relationType: TIssueRelationTypes };
 
 /** Gives the parent sub-work items: a new one, or existing ones. */
 type TSubIssueDialog = { kind: "create" | "existing"; parentIssueId: string };
@@ -14,7 +12,6 @@ type TSubIssueDialog = { kind: "create" | "existing"; parentIssueId: string };
 export class IssueDetailModals {
   active = false;
   private readonly contentDialogs = new Set<symbol>();
-  relationKey: TIssueRelationTypes | null = null;
   issueLinkData: IssueLink | null = null;
   subIssueDialog: TSubIssueDialog | null = null;
   isEditIssueModalOpen = false;
@@ -31,7 +28,6 @@ export class IssueDetailModals {
   retire = () => {
     this.active = false;
     this.contentDialogs.clear();
-    this.relationKey = null;
     this.issueLinkData = null;
     this.subIssueDialog = null;
     this.isEditIssueModalOpen = false;
@@ -48,7 +44,7 @@ export class IssueDetailModals {
       this.isIssueLinkModalOpen ||
       !!this.isParentIssueModalOpen ||
       !!this.isDeleteIssueModalOpen ||
-      !!this.isRelationModalOpen?.issueId
+      !!this.isRelationModalOpen
     );
   }
   retainContentDialog = () => {
@@ -58,9 +54,6 @@ export class IssueDetailModals {
     return () => {
       runInAction(() => this.contentDialogs.delete(token));
     };
-  };
-  setRelationKey = (value: TIssueRelationTypes | null) => {
-    if (this.active) this.relationKey = value;
   };
   setIssueLinkData = (value: IssueLink | null) => {
     if (this.active) this.issueLinkData = value;

@@ -117,8 +117,11 @@ export function CustomImageBlock({
           onMouseDown={(event) => {
             event.stopPropagation();
             const pos = getPos();
-            if (!editor.isDestroyed && pos !== undefined)
-              editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
+            if (editor.isDestroyed || pos === undefined) return;
+            editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
+            // The browser's selection follows only in an editor that has the focus. Left without one until the button is
+            // let go of, Chrome puts a caret at the start of the text, which takes the image's place.
+            editor.view.focus();
           }}
         />
         <ImageToolbarRoot

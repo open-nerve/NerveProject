@@ -92,9 +92,11 @@ func TestEffectiveStatus(t *testing.T) {
 		{"declined", IntakeDeclined, nil, IntakeDeclined},
 		{"duplicate", IntakeDuplicate, nil, IntakeDuplicate},
 	} {
-		if got := EffectiveStatus(tt.stored, tt.till, intakeNow); got != tt.want {
-			t.Errorf("%s: EffectiveStatus() = %q, want %q", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := EffectiveStatus(tt.stored, tt.till, intakeNow); got != tt.want {
+				t.Errorf("EffectiveStatus() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -115,9 +117,11 @@ func TestInTriage(t *testing.T) {
 		{"declined", &IntakeFacts{Status: IntakeDeclined}, true},
 		{"duplicate", &IntakeFacts{Status: IntakeDuplicate, DuplicateToID: &target}, true},
 	} {
-		if got := (Issue{Intake: tt.intake}).InTriage(); got != tt.want {
-			t.Errorf("%s: InTriage() = %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := (Issue{Intake: tt.intake}).InTriage(); got != tt.want {
+				t.Errorf("InTriage() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -160,12 +164,14 @@ func TestCheckTriage(t *testing.T) {
 		{"declined with both", Triage{Status: IntakeDeclined, SnoozedTill: &earlier, DuplicateToID: &target},
 			[]shared.FieldError{tillRefused, targetRefused}},
 	} {
-		err := CheckTriage(tt.in)
-		var se *shared.Error
-		if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
-			!reflect.DeepEqual(se.Fields, tt.want)) {
-			t.Errorf("%s: CheckTriage() = %v, want %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckTriage(tt.in)
+			var se *shared.Error
+			if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
+				!reflect.DeepEqual(se.Fields, tt.want)) {
+				t.Errorf("CheckTriage() = %v, want %+v", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -193,18 +199,20 @@ func TestCheckSnoozedTill(t *testing.T) {
 		{"within a ragged moment's microsecond, after it", ragged.Add(100), ragged, time.Time{}, false},
 		{"earlier", intakeNow.Add(-time.Hour), intakeNow, time.Time{}, false},
 	} {
-		got, err := CheckSnoozedTill(tt.till, tt.now)
-		if tt.accepted {
-			if err != nil || !got.Equal(tt.want) || got.Location() != time.UTC {
-				t.Errorf("%s: CheckSnoozedTill() = %s, %v; want %s", tt.name, got, err, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := CheckSnoozedTill(tt.till, tt.now)
+			if tt.accepted {
+				if err != nil || !got.Equal(tt.want) || got.Location() != time.UTC {
+					t.Errorf("CheckSnoozedTill() = %s, %v; want %s", got, err, tt.want)
+				}
+				return
 			}
-			continue
-		}
-		var se *shared.Error
-		want := []shared.FieldError{{Field: "snoozed_till", Code: "must_be_future", Message: "must be in the future"}}
-		if !errors.As(err, &se) || se.Code != "validation_failed" || !reflect.DeepEqual(se.Fields, want) || !got.IsZero() {
-			t.Errorf("%s: CheckSnoozedTill() = %s, %v; want 422 must_be_future", tt.name, got, err)
-		}
+			var se *shared.Error
+			want := []shared.FieldError{{Field: "snoozed_till", Code: "must_be_future", Message: "must be in the future"}}
+			if !errors.As(err, &se) || se.Code != "validation_failed" || !reflect.DeepEqual(se.Fields, want) || !got.IsZero() {
+				t.Errorf("CheckSnoozedTill() = %s, %v; want 422 must_be_future", got, err)
+			}
+		})
 	}
 }
 

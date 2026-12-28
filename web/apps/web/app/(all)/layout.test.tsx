@@ -3,21 +3,16 @@
 // What the app's two outer layouts begin anew, and when: the guard of what nerve does not have yet with each session,
 // a workspace's frame, dialogs and page with each workspace. What the guard asks: components/common/leave-guard.test.tsx.
 import { act, useState, type ComponentProps, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { useLeaveSession } from "@/components/common/leave-guard";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/hooks/store/store-context";
 import { UnansweredChanges } from "@/store/issue/unanswered-changes";
 import WorkspaceLayout from "./[workspaceSlug]/layout";
 import AppLayout from "./layout";
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 /** What it wraps, as it is. */
 function through({ children }: { children: ReactNode }) {
   return children;
@@ -47,13 +42,9 @@ function Page() {
   return <Mounted what="page" />;
 }
 
-let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mounts = 0;
-  host = document.createElement("div");
-  root = createRoot(host);
   router = createMemoryRouter(
     [
       {
@@ -64,16 +55,8 @@ beforeEach(() => {
     { initialEntries: ["/acme/drafts"] }
   );
 });
-afterEach(async () => act(async () => root.unmount()));
 const session = () => ({ issue: { unanswered: new UnansweredChanges() } });
-const renderIn = (stores: ReturnType<typeof session>) =>
-  act(async () =>
-    root.render(
-      <StoreContext.Provider value={stores as never}>
-        <RouterProvider router={router} />
-      </StoreContext.Provider>
-    )
-  );
+const renderIn = (stores: ReturnType<typeof session>) => draw(<RouterProvider router={router} />, stores as never);
 const shown = () => [...host.querySelectorAll("p")].map((one) => one.textContent);
 
 it("mounts the frame, the dialogs and the page of a workspace afresh as the user goes to another, not within one", async () => {

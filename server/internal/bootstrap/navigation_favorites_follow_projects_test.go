@@ -80,10 +80,8 @@ func followsAProjectsArchive(t *testing.T, w issueWorld) {
 // in it. Its deletion's job for Far held (holdNavigationDeletion), the
 // workspace's own step deletes the folder and the favorite in it, at its
 // deletion's moment, by her, and not her favorite of Far, which Far's job
-// deletes once released, at Far's. The start-time runs have run first, so
-// none queues on the lock the test holds (P2a review §4).
+// deletes once released, at Far's.
 func followsDeletionsThroughTheJob(t *testing.T, w issueWorld) {
-	waitForStartupRuns(t, w.pool)
 	doomed := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Doomed", "DMD")
 	w.makeMember(t, "bob", doomed, shared.RoleMember)
 	w.turnCyclesOn(t, doomed)

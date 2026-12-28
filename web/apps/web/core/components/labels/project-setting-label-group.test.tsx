@@ -15,7 +15,6 @@ import { ProjectSettingLabelGroup } from "./project-setting-label-group";
 // controls. Its session is fake-tab.ts's; the label store, which it does not read, a stand-in.
 
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({}) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/components/labels/label-block/label-item-block", () => ({
   LabelItemBlock: ({ label, disabled }: { label: { name: string }; disabled?: boolean }) =>
     `${label.name}${disabled ? "" : " and its controls"};`,

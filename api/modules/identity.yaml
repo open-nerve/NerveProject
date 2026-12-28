@@ -92,7 +92,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshRequest'
+              $ref: '#/components/schemas/RefreshTokensRequest'
       responses:
         '200':
           description: The session's next tokens.
@@ -418,7 +418,7 @@ components:
           format: email
         password:
           type: string
-    RefreshRequest:
+    RefreshTokensRequest:
       type: object
       additionalProperties: false
       required: [refresh_token]

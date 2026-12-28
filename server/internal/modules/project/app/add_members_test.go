@@ -13,25 +13,26 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newAdd is AddProjectMembers over newGrowth's fakes, its clock logged.
 func newAdd() (*app.AddProjectMembers, *writeFixture) {
 	f := newGrowth()
-	return app.NewAddProjectMembers(app.AddMembersDeps{Locks: f.locks(), Projects: f.store, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f
+	return app.NewAddProjectMembers(app.AddMembersDeps{Locks: f.locks(), Projects: f.store, Tx: f.tx, Clock: f.log.clock()}), f
 }
 
-// beforeTargets are the calls of user's addition of the accounts of in to
-// project, before the targets' check: the transaction, the project's
-// workspace, its lock, the targets' workspace memberships FOR SHARE, the
-// project's lock, the decision, the targets' memberships of the project.
+// beforeTargets are the steps of user's addition of the accounts of in to
+// project, before the targets' check: in the transaction, the targets'
+// workspace memberships FOR SHARE, the project's lock, the decision, the
+// targets' memberships of the project.
 func beforeTargets(user, project uuid.UUID, in []domain.NewMember) []string {
 	ids := make([]uuid.UUID, len(in))
 	for i, m := range in {
 		ids[i] = m.MemberID
 	}
-	return append(lockedTo(project), fmt.Sprintf("ShareMembers %s %v", acme.ID, ids), "LockProject "+project.String(),
-		fmt.Sprintf("Authorize %s %s on %s/%s", user, domain.ActionMemberAdd, acme.ID, project), fmt.Sprintf("Memberships %s %v", project, ids))
+	return append(slices.Insert(decided(user, project, domain.ActionMemberAdd), 1, fmt.Sprintf("ShareMembers %s %v", acme.ID, ids)),
+		fmt.Sprintf("Memberships %s %v", project, ids))
 }
 
 // AddProjectMembers, in one transaction and in the order of M3 design 3.6,
@@ -60,9 +61,10 @@ func TestAddProjectMembers(t *testing.T) {
 	want = append(want, "LowestSortOrder "+acme.ID.String()+" "+ivy.String())
 	want = append(want, grown(ivy, nil, shared.RoleGuest, 65535, bob)...)
 	want = append(want, "ListMembers "+webID.String())
-	if err != nil || !slices.Equal(f.log.calls, want) {
-		t.Fatalf("Execute() = %v, calls\n%q\nwant\n%q", err, f.log.calls, want)
+	if err != nil {
+		t.Fatalf("Execute() = %v", err)
 	}
+	sharedtest.WantWrites(t, f.log.calls, want...)
 	members := f.store.projects[webID].members
 	var answer []domain.Member
 	for _, m := range in {
@@ -92,15 +94,15 @@ func TestAddProjectMembersRefuses(t *testing.T) {
 		id    uuid.UUID
 		in    []domain.NewMember
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"none", as(bob), webID, nil, shared.Invalid(shared.FieldError{Field: "members", Code: "too_short"}), nil},
 		{"a repeated account", as(bob), webID, []domain.NewMember{{MemberID: dave, Role: shared.RoleMember}, {MemberID: dave, Role: shared.RoleAdmin}},
 			shared.Invalid(shared.FieldError{Field: "members[1].member_id", Code: "duplicate"}), nil},
 		{"no caller", context.Background(), webID, erins, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), erins, domain.ErrNotFound, noProject},
-		{"not seen, an invalid target", as(erin), webID, erins, domain.ErrNotFound, beforeTargets(erin, webID, erins)[:6]},
-		{"a project member, an invalid target", as(alice), webID, erins, shared.Forbidden(), beforeTargets(alice, webID, erins)[:6]},
+		{"no project", as(bob), uuid.Nil(), erins, domain.ErrNotFound, underTheLock},
+		{"not seen, an invalid target", as(erin), webID, erins, domain.ErrNotFound, underTheLock},
+		{"a project member, an invalid target", as(alice), webID, erins, shared.Forbidden(), underTheLock},
 		{"the targets", as(bob), webID, mixed, shared.Invalid(
 			shared.FieldError{Field: "members[0].member_id", Code: "not_allowed"}, shared.FieldError{Field: "members[1].member_id", Code: "duplicate"},
 			shared.FieldError{Field: "members[2].role", Code: "not_allowed"}, shared.FieldError{Field: "members[3].role", Code: "not_allowed"}),
@@ -111,8 +113,9 @@ func TestAddProjectMembersRefuses(t *testing.T) {
 			uc, f := newAdd()
 			before := maps.Clone(f.store.projects[webID].members)
 			got, err := uc.Execute(tt.ctx, tt.id, tt.in)
-			if !sameError(err, tt.want) || got != nil || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			if got != nil {
+				t.Errorf("Execute() = %+v, want no members", got)
 			}
 			if !maps.Equal(f.store.projects[webID].members, before) {
 				t.Errorf("the memberships after the refusal: %v, want them as they were", f.store.projects[webID].members)
@@ -145,22 +148,22 @@ func TestAddProjectMembersReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	tests := []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the project's workspace", fail("FindProject"), 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the targets' lock", func(f *writeFixture) { f.members.err = errDisk }, 4},
-		{"the project's lock", fail("LockProject"), 5},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 6},
-		{"the memberships", fail("Memberships"), 7},
-		{"the least place", fail("LowestSortOrder"), 9},
-		{"a new membership", fail("CreateMember"), 10},
-		{"the display settings", fail("EnsurePreferences"), 11},
-		{"a restored membership", fail("RestoreMember"), 13},
-		{"the answer", fail("ListMembers"), 15},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 15},
+		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the targets' lock", func(f *writeFixture) { f.members.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
+		{"the memberships", fail("Memberships"), "Memberships"},
+		{"the least place", fail("LowestSortOrder"), "LowestSortOrder"},
+		{"a new membership", fail("CreateMember"), "CreateMember"},
+		{"the display settings", fail("EnsurePreferences"), "EnsurePreferences"},
+		{"a restored membership", fail("RestoreMember"), "RestoreMember"},
+		{"the answer", fail("ListMembers"), "ListMembers"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "ListMembers"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -171,8 +174,9 @@ func TestAddProjectMembersReturnsEachFailure(t *testing.T) {
 				grown(hank, nil, shared.RoleMember, -10005, bob), []string{"LowestSortOrder " + acme.ID.String() + " " + dave.String()},
 				grown(dave, &daves, shared.RoleMember, 65535, bob), []string{"ListMembers " + webID.String()})
 			got, err := uc.Execute(as(bob), webID, in)
-			if !errors.Is(err, errDisk) || got != nil || !slices.Equal(f.log.calls, all[:tt.calls]) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v after %q", got, err, f.log.calls, errDisk, all[:tt.calls])
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, err, f)
+			if got != nil {
+				t.Errorf("Execute() = %+v, want no members", got)
 			}
 		})
 	}

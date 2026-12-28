@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { ApiError, UnansweredError } from "@/lib/api-error";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { SessionUnavailableError } from "@/lib/auth/token-manager";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
@@ -20,9 +20,6 @@ import { useCreateProject, type ProjectCreationForm } from "./use-create-project
 
 const page = vi.hoisted(() => ({ createProject: vi.fn(), setError: vi.fn() }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ createProject: page.createProject }) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const form: ProjectCreationForm = {
   name: "Web",
@@ -37,11 +34,9 @@ const create = (values = form, current = () => true) =>
   drawnOnce(useCreateProject)("acme", values, page.setError, current);
 
 beforeEach(() => {
-  signedIn();
   page.createProject.mockReset();
   page.createProject.mockResolvedValue(web);
   page.setError.mockReset();
-  toasts.length = 0;
 });
 
 describe("useCreateProject", () => {

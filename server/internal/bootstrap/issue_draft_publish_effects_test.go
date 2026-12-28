@@ -25,8 +25,7 @@ func TestDraftPublishKeepsCreationEffects(t *testing.T) {
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE projects SET default_assignee_id=$2 WHERE id=$1", w.web, w.ids["bob"]); err != nil {
 		t.Fatal(err)
 	}
-	// An hour after the app's business clock: the start-time purge, 60 days
-	// behind it, never takes the draft's tombstone read below.
+	// An hour after the app's business clock.
 	at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 	tracked := &eventCountingClock{base: clockAt(at)}
 	var events []shared.Event

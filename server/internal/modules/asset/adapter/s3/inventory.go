@@ -36,11 +36,8 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 	if err := op.Err(); err != nil {
 		return app.ObjectPage{}, err
 	}
-	next := aws.ToString(out.NextContinuationToken)
-	if out.IsTruncated == nil || len(out.Contents) > limit || len(out.CommonPrefixes) != 0 || len(next) > 8192 ||
-		(*out.IsTruncated && (next == "" || next == token || len(out.Contents) == 0)) || (!*out.IsTruncated && next != "") ||
-		(out.Prefix != nil && *out.Prefix != s.cfg.Prefix) || (out.Name != nil && *out.Name != s.cfg.Bucket) ||
-		(out.KeyCount != nil && int(*out.KeyCount) != len(out.Contents)) || (out.MaxKeys != nil && (*out.MaxKeys < 1 || int(*out.MaxKeys) > limit)) {
+	next, ok := nextPage(out, token)
+	if !ok || !s.asked(out, limit) {
 		return app.ObjectPage{}, invalid
 	}
 	page := app.ObjectPage{Next: next, Objects: make([]domain.ObjectInfo, 0, len(out.Contents))}
@@ -62,6 +59,29 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 		last = key
 	}
 	return page, nil
+}
+
+// nextPage is the token of the page after out, which token asked for, "" for
+// none; false when out does not say, or would have the inventory never end.
+func nextPage(out *awss3.ListObjectsV2Output, token string) (string, bool) {
+	next := aws.ToString(out.NextContinuationToken)
+	switch {
+	case out.IsTruncated == nil, len(next) > 8192:
+		return "", false
+	case !*out.IsTruncated:
+		return "", next == ""
+	}
+	return next, next != "" && next != token && len(out.Contents) > 0
+}
+
+// asked is whether out answers List's question: at most limit objects of the
+// store's bucket and prefix, none folded into a common prefix, and the counts
+// it gives its own.
+func (s *Store) asked(out *awss3.ListObjectsV2Output, limit int) bool {
+	sameStore := (out.Prefix == nil || *out.Prefix == s.cfg.Prefix) && (out.Name == nil || *out.Name == s.cfg.Bucket)
+	sameCount := (out.KeyCount == nil || int(*out.KeyCount) == len(out.Contents)) &&
+		(out.MaxKeys == nil || *out.MaxKeys >= 1 && int(*out.MaxKeys) <= limit)
+	return sameStore && sameCount && len(out.Contents) <= limit && len(out.CommonPrefixes) == 0
 }
 
 func (s *Store) SweepTemporary(ctx context.Context, cutoff time.Time, limit int, token string) (string, int, error) {

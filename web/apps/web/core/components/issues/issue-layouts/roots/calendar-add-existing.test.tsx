@@ -7,45 +7,28 @@
 // the page's cycle or module, no more than two are out at once, and the batch reads the page's progress again once. On
 // the project's page the search and each change are as they were (M4 I4): the day alone. The host holds the dialog,
 // whatever the calendar's days take in or lose meanwhile. The pages, days, menus, dialog, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, dialog } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { C1, M1, cyclePreferencesOf, layouts, modulePreferencesOf, planningPageTab } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; days, cards, menus and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 /** The day added to: in the page's week (Dec 27–Jan 2), with no work item. */
@@ -55,9 +38,6 @@ const BETA = "019a0000-0000-7000-8000-0000000000d2";
 const GAMMA = "019a0000-0000-7000-8000-0000000000d3";
 const LATER = "2027-01-01T09:00:00Z";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** A work item of the project, numbered, with fields. */
@@ -71,7 +51,6 @@ const tileOf = (day: string) => document.querySelector(`button[aria-label="${day
 /** The cards the day shows. */
 const cardsOf = (day: string) =>
   [...(tileOf(day)?.querySelectorAll<HTMLElement>("[data-issue-id]") ?? [])].map((node) => node.dataset.issueId);
-const dialog = () => document.querySelector('[role="dialog"]');
 /** The work items the dialog lists, by name. */
 const listed = () =>
   [...document.querySelectorAll('[role="option"]')].map((node) => node.lastElementChild?.textContent ?? "");
@@ -89,7 +68,6 @@ async function calendarOf(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE
     ...(type === EIssuesStoreType.CYCLE ? { cycleId: C1 } : { moduleId: M1 }),
   };
   page = await planningPageTab(type);
-  bound.app = page.app;
   const preferences = type === EIssuesStoreType.CYCLE ? cyclePreferencesOf : modulePreferencesOf;
   await page.show(preferences(layouts.calendar.display), page.listOf("calendar"));
   await until(() => cardsOf("2026-12-31").length === 1, "the page's work item on its day");
@@ -98,7 +76,6 @@ async function calendarOf(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE
 async function projectCalendar() {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>
@@ -132,8 +109,8 @@ async function searched(day: string, found: Issue[]) {
 }
 /** Chooses each work item listed and adds them. */
 async function addAll() {
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
 }
 const answer = (index: number, response: Response) =>
   act(async () => {

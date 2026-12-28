@@ -18,8 +18,10 @@ func TestTheContractNamesTheLayouts(t *testing.T) {
 	}{
 		{"IssueListDisplayFilters", pages}, {"IssueListCalendar", slices.Sorted(slices.Values(calendarLayouts))},
 	} {
-		if got := slices.Sorted(slices.Values(contract.Enum(t, tt.schema, "layout"))); !slices.Equal(got, tt.takes) {
-			t.Errorf("the contract's words of %s.layout are %q; the server takes %q", tt.schema, got, tt.takes)
-		}
+		t.Run(tt.schema, func(t *testing.T) {
+			if got := slices.Sorted(slices.Values(contract.Enum(t, tt.schema, "layout"))); !slices.Equal(got, tt.takes) {
+				t.Errorf("the contract's words of %s.layout are %q; the server takes %q", tt.schema, got, tt.takes)
+			}
+		})
 	}
 }

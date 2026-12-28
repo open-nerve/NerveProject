@@ -17,7 +17,6 @@ vi.mock("@/hooks/store/use-member", () => ({
     getUserDetails: (id: string) => (id === "u-bob" ? { display_name: "bob", avatar_url: null } : undefined),
   }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 describe("the bar of the projects' filters applied", () => {
   it("names each filter, and each button that removes a filter or one of its values", () => {

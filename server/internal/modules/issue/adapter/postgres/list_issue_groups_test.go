@@ -67,7 +67,7 @@ func TestIssueGroups(t *testing.T) {
 						t.Fatalf("group counts %+v", r)
 					}
 					if r.Issue.AssigneeIDs == nil || r.Issue.LabelIDs == nil {
-						t.Fatal("nil arrays")
+						t.Fatalf("nil arrays: r.Issue.AssigneeIDs = %+v; r.Issue.LabelIDs = %+v", r.Issue.AssigneeIDs, r.Issue.LabelIDs)
 					}
 					if r.Issue.ID == ids[0] && (len(r.Issue.LabelIDs) != 2 || len(r.Issue.AssigneeIDs) != 2) {
 						t.Fatalf("incomplete arrays %+v", r.Issue)

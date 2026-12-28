@@ -24,7 +24,7 @@ import { ProjectsService } from "@/services/project/projects.service";
 import type { RootStore } from "../root.store";
 import type { ProjectRef } from "./project-facts";
 import { ProjectFacts } from "./project-facts";
-import type { IProjectFilterStore } from "./project_filter.store";
+import type { IProjectFilterStore } from "./project-filter.store";
 
 /** A field of a project that is on or off, as nerve's ProjectUpdate changes it: a feature, the guests' view. */
 export type ProjectToggleField = {

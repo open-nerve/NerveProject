@@ -10,7 +10,7 @@ import (
 )
 
 // FavoriteLocks is the one way a write of a favorite takes its locks and
-// its decision (P3c spec 2.7, 2.8), beside the views' Locks, whose
+// its decision (P3c spec 2.7, 2.8), beside ViewLocks, whose
 // workspaces' and projects' ports it shares. Before any lock and outside
 // the write's transaction, its check: a creation's workspace (creation), or
 // a change's or a deletion's favorite (own), decided on, and its target

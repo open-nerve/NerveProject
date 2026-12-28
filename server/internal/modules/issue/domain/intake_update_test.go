@@ -100,6 +100,33 @@ func TestContentIsTheNameAndTheDescriptionAlone(t *testing.T) {
 	})
 }
 
+// An edit's fields are the patch's of the same names, each carried on: one that
+// is not would be taken and lost.
+func TestAnIntakeEditIsThePatchOfItsFields(t *testing.T) {
+	name, html, low, day, some := "Name", "<p>x</p>", PriorityLow, october(19), ids(1)
+	whole := IntakeIssueUpdate{Name: &name, DescriptionHTML: &html, Priority: &low, AssigneeIDs: &some, LabelIDs: &some, SetTargetDate: true, TargetDate: day}
+	parts := IntakeIssueUpdate{AddAssigneeIDs: &some, AddLabelIDs: &some}
+	fewer := IntakeIssueUpdate{RemoveAssigneeIDs: &some, RemoveLabelIDs: &some}
+	given := map[string]bool{}
+	for _, u := range []IntakeIssueUpdate{whole, parts, fewer} {
+		p, err := CheckIntakeIssueUpdate(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for field, v := range reflect.ValueOf(u).Fields() {
+			given[field.Name] = given[field.Name] || !v.IsZero()
+			if got := reflect.ValueOf(p).FieldByName(field.Name); !got.IsValid() || !reflect.DeepEqual(got.Interface(), v.Interface()) {
+				t.Errorf("%s = %v in the patch; want the edit's, %v", field.Name, got, v)
+			}
+		}
+	}
+	for field, ok := range given {
+		if !ok {
+			t.Errorf("no edit here gives %s; give it one", field)
+		}
+	}
+}
+
 // An intake work item is open to a content edit while its row is stored
 // pending or snoozed (spec 2.4, DP-7): accepted, declined and duplicate
 // are closed, 409 issue.intake_closed. The stored status alone decides,

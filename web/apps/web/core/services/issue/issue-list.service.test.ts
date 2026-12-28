@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vitest";
-import type { IssueListPage, operations } from "@nerve/api-client";
+import type { IssuePage, operations } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
@@ -122,7 +122,7 @@ it("sends the member's required relation and narrower filters as one member requ
     ["limit", "1"],
     ["cursor", "next+/="],
   ]);
-  const page: IssueListPage = {
+  const page: IssuePage = {
     total: 2,
     groups: [{ key: "A", total: 2, data: [issueOf("one")], next_cursor: "opaque" }],
   };
@@ -144,7 +144,7 @@ it.each([
       subgroup_totals: [{ key: "none", total: 1 }],
     },
   },
-] satisfies { name: string; page: IssueListPage }[])(
+] satisfies { name: string; page: IssuePage }[])(
   "preserves $name page branches without response conversion",
   async ({ page }) => {
     const nerve = new FakeNerve();

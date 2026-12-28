@@ -14,8 +14,8 @@
 # 失败的规则（M8 设计 §8.7，re-101 I11 ③）：标签推出去而工作流失败——环境原因（查明之后，例如拉取限流）可重跑同一次运行的
 # 失败作业：只重跑失败的作业，不重跑全部（重跑全部会重新构建，推的是另一份字节）；要改代码或工作流则修在 main 上、发下一个
 # 补丁版本（v0.1.1）。公开的标签不删、不移、不重打。publish 里不可重复的一步（gh release create）放在最后：之前任何一步失败，
-# 重跑这个作业时推送的是第一次构建的同一份档案、同样的标签。两道守卫（整分支审查 I1）：publish 先核这一版还没有发布；推每种
-# 架构的镜像之前读远端同名的标签，已是同一份构建即不再推，是另一份构建即停。
+# 重跑这个作业时推送的是第一次构建的同一份档案、同样的标签。两道守卫（整分支审查 I1）在 deploy/release-publish.sh 里：publish 先核
+# 这一版还没有发布；推每种架构的镜像之前读远端同名的标签，已是同一份构建即不再推，是另一份构建即停。
 # 权限：顶层只读；写权限只在 publish（contents、packages、id-token、attestations）与 rehearse（只有 contents）。每个 checkout
 # 都 persist-credentials: false。值的传法（re-119 I3，spec R13）：标签名、base、上游作业的输出、令牌只经 env 进脚本、在 shell
 # 里加双引号读；run 里的表达式只许白名单（tools/keywords.json 的 workflow-untrusted-inline）。结构由 tools/workflows.mjs 核（make lint-web）。
@@ -133,20 +133,12 @@ jobs:
       IMAGE: ghcr.io/open-nerve/nerve
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      # 已发布即停（整分支审查 I1）：只有答 “release not found” 才往下，别的错误也停
-      - name: Not yet released
-        run: |
-          if out=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" 2>&1); then
-            echo "release: v$VERSION is already released" >&2
-            exit 1
-          fi
-          case "$out" in
-            *"release not found"*) echo "release: v$VERSION is not released yet" ;;
-            *) echo "release: cannot tell whether v$VERSION is released: $out" >&2; exit 1 ;;
-          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # 已发布即停，在取发布物、登录与推送之前
+      - name: Not yet released
+        run: sh deploy/release-publish.sh not-released
       - name: Download the release
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -159,32 +151,10 @@ jobs:
           (cd dist && sha256sum --strict -c SHA256SUMS)
       - name: Log in to GHCR
         run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      # 每种架构的档案载入、按架构打标签推送，再合成多架构的 X.Y.Z；每版恰这三个标签，没有 latest（§15 K）。推之前读远端同名的
-      # 标签（整分支审查 I1）：配置摘要等于载入的镜像 Id 是同一份构建，不再推；不等是另一份构建，停；读不到（没有或出错）照推
+      # 每种架构按标签推送，再合成多架构的 X.Y.Z；每版恰这三个标签，没有 latest（§15 K）。输出 digest 给下面的来源证明
       - name: Push the images
         id: images
-        run: |
-          for arch in amd64 arm64; do
-            ref="$IMAGE:$VERSION-$arch"
-            docker load -i "dist/nerve_${VERSION}_linux_${arch}.image.tar"
-            docker tag "nerve:$VERSION-$arch" "$ref"
-            id=$(docker image inspect -f '{{.Id}}' "$ref")
-            if raw=$(docker buildx imagetools inspect --raw "$ref" 2>/dev/null); then
-              pushed=$(printf '%s' "$raw" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("config", {}).get("digest", ""))')
-              if [ "$pushed" != "$id" ]; then
-                echo "release: $ref is already pushed from another build ($pushed, this one is $id); re-run only the failed jobs, never all jobs" >&2
-                exit 1
-              fi
-              echo "release: $ref is already pushed from this build ($id), not pushed again"
-            else
-              docker push "$ref"
-            fi
-          done
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
-          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "release: cannot read the digest of $IMAGE:$VERSION: $digest" >&2; exit 1; }
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "release: $IMAGE:$VERSION is $digest"
+        run: sh deploy/release-publish.sh push-images
       - name: Provenance of the packages
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

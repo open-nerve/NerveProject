@@ -1,27 +1,17 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  projectMembershipOf,
-  projectMemberWrites,
-  slugFor,
-  type Api,
-  type Project,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { projectMembershipOf, projectMemberWrites, type Api, type Project } from "./api";
 import { submitIntakeIssue } from "./intake";
 import type { Issue } from "./issues";
-import { person } from "./notification-pages";
-import { answerTo, expectPopupBesideButton } from "./settings-pages";
+import { descriptionOf, newCommentEditor } from "./locators/issue-detail";
+import { dialogDescription } from "./locators/issue-dialog";
+import { mainSidebar } from "./locators/workspace-menu";
+import { expectPopupBesideButton } from "./menus";
+import { namedPerson } from "./people";
 
 // A project's intake page (M7 P5a spec 2.5–2.8, 2.12), as a person uses it: its address and its list's reads, what a
-// story finds on it by role and name, and the world of its stories. What its stories share with the cycle and the
-// notification pages' (recordApi, toast, dismissToasts, tabKey, tabStops, failedLoads, seenBy; person, zonedDay,
-// zonedMoment) they import from cycle-pages.ts and notification-pages.ts, not copied here; their database reads are
-// assert/intake.ts's.
+// story finds on it by role and name, and the world of its stories. Their database reads are assert/intake.ts's.
 
 /**
  * The world of the intake page's stories: alice's workspace Acme and its project Web, its intake turned on, of which
@@ -29,27 +19,15 @@ import { answerTo, expectPopupBesideButton } from "./settings-pages";
  * member of it until a story makes him a guest (demoteToGuest), once he has submitted. Each is a member of Acme as he
  * is of Web, and named: alice "Alice", bob "Bob", gus "Gus", odo "Odo".
  */
-export async function intakeWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus, odo] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-    person(api, testInfo, "odo", "Odo"),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
-  await inviteAndAccept(api, alice.token, slug, { email: odo.email, token: odo.token }, 15);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, alice.token, web.id, [
-    { member_id: bob.id, role: 15 },
-    { member_id: gus.id, role: 5 },
-    { member_id: odo.id, role: 15 },
-  ]);
-  const turned = await changeProject(api, alice.token, web.id, { intake_view: true });
-  expect(turned.status, `Web's intake turned on: ${JSON.stringify(turned)}`).toBe(200);
-  return { alice, bob, gus, odo, slug, web };
+export function intakeWorld(api: Api, testInfo: TestInfo) {
+  return acmeWorld(
+    api,
+    testInfo,
+    namedPerson,
+    "alice",
+    { bob: [15, 15], gus: [5, 5], odo: [15, 15] },
+    { settings: { intake_view: true } }
+  );
 }
 
 /** Makes the account of memberId a guest of project, as its admin of token. */
@@ -71,10 +49,9 @@ export async function submitInOrder(
   projectId: string,
   bodies: Parameters<typeof submitIntakeIssue>[3][]
 ): Promise<Issue[]> {
-  return bodies.reduce<Promise<Issue[]>>(
-    async (previous, body) => [...(await previous), await submitIntakeIssue(api, token, projectId, body)],
-    Promise.resolve([])
-  );
+  const submitted: Issue[] = [];
+  for (const body of bodies) submitted.push(await submitIntakeIssue(api, token, projectId, body));
+  return submitted;
 }
 
 /**
@@ -94,19 +71,6 @@ export async function submitNamed<const Names extends readonly string[]>(
     names.map((name) => ({ name }))
   );
   return issues as { readonly [K in keyof Names]: Issue };
-}
-
-/**
- * The calendar day, YYYY-MM-DD, days after the one the browser's clock shows (before it when negative), in the browser's
- * time zone (the story's timezoneId), asked of the browser as the story is about to act: the page's today then, not the
- * test process's, which a story reads seconds before the page does (zonedDay), across a midnight of the zone at times.
- */
-export function browserDay(page: Page, days: number): Promise<string> {
-  return page.evaluate((after) => {
-    const now = new Date();
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + after);
-    return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  }, days);
 }
 
 /** The address of the intake page of the project of projectId in the workspace of slug. */
@@ -170,8 +134,7 @@ export async function expectTabs(page: Page, open: string, chosen: "open" | "clo
  * some, its pending work items as nerve counted them (intake_issue.a11y.pending_count).
  */
 export function intakeEntry(page: Page, slug: string, projectId: string, pending = 0): Locator {
-  return page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
+  return mainSidebar(page)
     .getByRole("link", { name: pending === 0 ? "Intake" : `Intake, ${pending} pending`, exact: true })
     .and(page.locator(`a[href="${intakePath(slug, projectId)}"]`));
 }
@@ -273,7 +236,7 @@ export function intakeEditPath(issue: Issue): string {
 
 /** The description of the work item issue on the intake page's detail: the root of its editor, editable or not. */
 export function intakeDescription(page: Page, issue: Issue): Locator {
-  return intakeDetail(page).locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  return descriptionOf(intakeDetail(page), issue.id);
 }
 
 /**
@@ -282,54 +245,10 @@ export function intakeDescription(page: Page, issue: Issue): Locator {
  * form-submission.ts), nothing sent, so a story waits for it before the modal's first submit (M8 P4 spec 2.10).
  */
 export async function descriptionReady(modal: Locator): Promise<void> {
-  await expect(
-    modal.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
+  await expect(dialogDescription(modal)).toBeVisible();
 }
 
 /** The field of a new comment on the work item issue, on the intake page's detail: its editor. */
 export function commentField(page: Page, issue: Issue): Locator {
-  return intakeDetail(page).locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
-}
-
-/** A write of the API that a page sent: "<method> <path>", and its body, as JSON (null for none). */
-export type ApiWrite = { write: string; body: unknown };
-
-/**
- * The writes of the API that page sends from now on, in the order they leave it (the array grows as they do), its
- * session's refreshes aside: each read as it leaves, never stopped. Chromium shows a fetch's body only to a route, so
- * there a route lets each request through; WebKit, its requests routed before the app's code loads, fetches what the
- * app preloaded anew and warns that it went unused (I2), so there, and in Firefox, nothing is routed.
- */
-export async function writesSeen(page: Page, browserName: string): Promise<ApiWrite[]> {
-  const writes: ApiWrite[] = [];
-  if (browserName === "chromium")
-    await page.route(
-      (url) => url.pathname.startsWith("/api/"),
-      (route) => route.fallback()
-    );
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    // a visit's record is not the intake's write: H17 (page) asserts it (M7/P7 spec 2.13, R26)
-    if (request.method() === "POST" && pathname === "/api/v0/me/recent-visits") return;
-    if (request.method() !== "GET" && pathname.startsWith("/api/v0/") && !pathname.startsWith("/api/v0/auth/"))
-      writes.push({ write: `${request.method()} ${pathname}`, body: request.postDataJSON() });
-  });
-  return writes;
-}
-
-/**
- * Resolves, once nerve has answered it, with the body of the write of method to path that act makes page send, as
- * writes (writesSeen's) saw it leave, and the answer's status.
- */
-export async function wrote(
-  page: Page,
-  writes: readonly ApiWrite[],
-  method: string,
-  path: string,
-  act: () => Promise<unknown>
-): Promise<[unknown, number]> {
-  const at = writes.length;
-  const answer = await answerTo(page, method, path, async () => void (await act()));
-  return [writes[at]?.body, answer.status()];
+  return newCommentEditor(intakeDetail(page), issue.id);
 }

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { IssueListPage } from "@nerve/api-client";
+import type { IssuePage } from "@nerve/api-client";
 import { expect, test } from "vitest";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { decodePage, type ListContext, type PageReadMeta } from "./paged-groups";
@@ -45,7 +45,7 @@ function continuation(): PageReadMeta {
   };
 }
 
-test("decodesFlatPageIntoRowsWithoutRetainingIssues", () => {
+test("a page of no groups gives the rows of its work items, which nothing done to the page or to the request changes afterwards", () => {
   const page = issuePageOf([row("a", 1), row("b", 2)], "opaque:do/not/parse");
   page.total = 8;
   const meta = first();
@@ -75,7 +75,7 @@ test("decodesFlatPageIntoRowsWithoutRetainingIssues", () => {
   expect(answer.groups.get("")?.rows[0]).toEqual({ id: "a", key: 1, updatedAt: "2026-10-28T00:00:00Z" });
 });
 
-test("decodesMissingGroupsAsEmpty", () => {
+test("a group and a cell that were asked for and that nerve left out are empty, and read to their end", () => {
   const meta = first();
   meta.rowParts = [{ group: "low" }, { group: "high", subgroup: "missing" }];
   meta.resetCounters = [{ kind: "subgroup", subgroup: "missing" }];
@@ -91,8 +91,8 @@ test("decodesMissingGroupsAsEmpty", () => {
   });
 });
 
-test("selectsGroupedAndLaneBranchesByPresenceEvenWhenEmpty", () => {
-  const page: IssueListPage = {
+test("groups and lanes are read wherever nerve gives them, empty or not, each with its own count", () => {
+  const page: IssuePage = {
     total: 4,
     groups: [
       { key: "high", total: 3, subgroups: [{ key: "label", total: 2, data: [row("a", 1)], next_cursor: "more" }] },
@@ -118,7 +118,7 @@ test("selectsGroupedAndLaneBranchesByPresenceEvenWhenEmpty", () => {
   expect(decodePage({ total: 0, groups: [] }, first(), context).groups.size).toBe(0);
 });
 
-test("selectedGroupAndCellTotalsNeverClaimOuterCounters", () => {
+test("a group's or a cell's page answers for its own count, and for none around it", () => {
   for (const selected of [{ group: "high" }, part]) {
     const meta = first();
     meta.part = selected;
@@ -134,7 +134,7 @@ test("selectedGroupAndCellTotalsNeverClaimOuterCounters", () => {
   }
 });
 
-test("separatesCursorAndDisplayBoundary", () => {
+test("where the next page starts is kept apart from where the rows that are shown end", () => {
   const answer = decodePage(issuePageOf([row("a", 11)], "next"), continuation(), context);
   const group = answer.groups.get("high")!.subgroups!.get("label")!;
   // A later confirmed drop can extend the display window without changing the response proof or cursor.
@@ -147,7 +147,7 @@ test("separatesCursorAndDisplayBoundary", () => {
   });
 });
 
-test("lastPageDoesNotCoverEarlierRows", () => {
+test("the last page tells of what is past the one before it, and of nothing earlier, whatever becomes of the request", () => {
   const meta = continuation();
   const answer = decodePage(issuePageOf([row("a", 11)]), meta, context);
   expect(answer.read.ranges.get(partKey)).toEqual({
@@ -161,7 +161,7 @@ test("lastPageDoesNotCoverEarlierRows", () => {
   expect(answer.read.part).toEqual(part);
 });
 
-test("emptyContinuationKeepsCursorBoundaryAndOnlyItsOwnRange", () => {
+test("an empty last page leaves the end where it was, and tells of its own cell alone", () => {
   const meta = continuation();
   meta.ranges.set(pagePartKey({ group: "other" }), { lower: null, upper: null, complete: true });
   const answer = decodePage(issuePageOf([]), meta, context);
@@ -172,11 +172,11 @@ test("emptyContinuationKeepsCursorBoundaryAndOnlyItsOwnRange", () => {
   expect(answer.groups.get("high")?.subgroups?.get("label")?.nextCursor).toBeNull();
 });
 
-test("continuationRequiresItsOriginalLowerBoundary", () => {
+test("a next page is refused without the place it starts after", () => {
   expect(() => decodePage(issuePageOf([]), { ...continuation(), ranges: new Map() }, context)).toThrow();
 });
 
-test("refusesUnsafeDecodedCounts", () => {
+test("a count too great to be exact is refused, a work item's or a list's", () => {
   const rounded: number = JSON.parse("9007199254740993");
   for (const issue of [
     { ...row("a", 1), sub_issues_count: rounded },
@@ -197,11 +197,11 @@ test("refusesUnsafeDecodedCounts", () => {
     expect(() => decodePage(page, first(), context)).toThrow();
 });
 
-test("rejectsInvalidRowVersionsBeforeTheyBecomeProof", () => {
+test("a work item whose version is no time is refused", () => {
   expect(() => decodePage(issuePageOf([{ ...row("a", 1), updated_at: "bad" }]), first(), context)).toThrow();
 });
 
-test("usesGeneratedMemberQueryAndDefaultOrder", () => {
+test("a member's list that names no order goes by when its work items were created", () => {
   const member: ListContext = {
     scope: "member",
     userID: "member",
@@ -215,7 +215,7 @@ test("usesGeneratedMemberQueryAndDefaultOrder", () => {
   expect(answer.groups.get("")?.rows[0]?.key).toBe("2026-10-28T00:00:00Z");
 });
 
-test("wholeReadOwnsOmittedParentCountersExactlyOnce", () => {
+test("a cell that a read of the whole list leaves out is answered for with its group, each once, whatever becomes of the request", () => {
   const meta = first();
   meta.rowParts = [{ group: "high", subgroup: "missing" }];
   meta.resetCounters = [
@@ -243,7 +243,7 @@ test("wholeReadOwnsOmittedParentCountersExactlyOnce", () => {
   });
 });
 
-test("groupedFlatAnswersKeepIndependentOpaqueCursors", () => {
+test("each group has its own next page, or its own end", () => {
   const answer = decodePage(
     {
       total: 3,

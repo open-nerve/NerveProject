@@ -57,7 +57,7 @@ func lifecycleTree(t *testing.T, w issueWorld, guest bool) (uuid.UUID, []uuid.UU
 
 func lifecycleRows(t *testing.T, w issueWorld, id uuid.UUID) map[string]string {
 	t.Helper()
-	rows := collaborationRows(t, w, id)
+	rows := itemRows(t, w, id)
 	for _, table := range []string{"issue_assignees", "issue_labels", "issue_relations"} {
 		rows[table] = descriptionRows(t, w, table, id)
 	}
@@ -76,8 +76,7 @@ func TestIssueDeletionEvents(t *testing.T) {
 				for _, id := range ids {
 					snapshots[id] = lifecycleRows(t, w, id)
 				}
-				// An hour after the app's business clock: the start-time purge, 60
-				// days behind it, never takes the subtree's tombstones read below.
+				// An hour after the app's business clock.
 				at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 				clock := &eventCountingClock{base: clockAt(at)}
 				var received []shared.Event
@@ -245,7 +244,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 				},
 			})
 			tx := postgres.NewTxManager(pool, cfg.Database.CommitTimeout)
-			module := newIssueModuleWithConfig(t, pool, tx, clock.System{}, events, newWriteGate(cfg.Issue.WriteGate), cfg)
+			module := newIssueModuleWithConfig(pool, tx, clock.System{}, events, newWriteGate(cfg.Issue.WriteGate), cfg)
 			route := newRouteWithTimeout(t, module.Register, cfg.Server.RequestTimeout)
 			route.answerWithin(t, w.contract, http.MethodPatch, "/api/v0/issues/"+ids[0].String(), w.ids["alice"], `{"name":"Event observer control"}`, 200)
 			if issueEventCount(t, w) != 1 {

@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,36 +10,19 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
+	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
 	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
+	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// fanoutOf is the arguments of the one notification.fanout job of the event of type on the work item item: the event
-// as the issue module published it but its HTML (TestTheFanoutJobKeepsTheEventsPositionsWithoutItsHTML), its id, its
-// moment, its actor and every change at its position.
-func fanoutOf(t *testing.T, pool *pgxpool.Pool, eventType string, item uuid.UUID) notificationriver.FanoutArgs {
-	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), `SELECT args FROM river_job WHERE kind = $1 AND args->>'type' = $2 AND args->>'entity_id' = $3`,
-		notificationriver.FanoutKind, eventType, item.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	raws, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
-	if err != nil || len(raws) != 1 {
-		t.Fatalf("the fan-outs of %s on %s: %d, %v; want one", eventType, item, len(raws), err)
-	}
-	var job notificationriver.FanoutArgs
-	if err := json.Unmarshal(raws[0], &job); err != nil {
-		t.Fatal(err)
-	}
-	return job
-}
 
 // fanoutPriority is the River priority of the one notification.fanout job of the event of type on the work item item,
 // as river_job stores it.
@@ -54,18 +36,6 @@ func fanoutPriority(t *testing.T, pool *pgxpool.Pool, eventType string, item uui
 	return priority
 }
 
-// assignedAt is the position of the job's change assigning the account, as positionOf reads an event's; mentionedAt,
-// of its first mention of the account.
-func assignedAt(t *testing.T, job notificationriver.FanoutArgs, account uuid.UUID) int16 {
-	t.Helper()
-	return namingAt(t, job, "assignees", account)
-}
-
-func mentionedAt(t *testing.T, job notificationriver.FanoutArgs, account uuid.UUID) int16 {
-	t.Helper()
-	return namingAt(t, job, "mention", account)
-}
-
 // namingAt is the position of the job's first change of field whose new id is the account.
 func namingAt(t *testing.T, job notificationriver.FanoutArgs, field string, account uuid.UUID) int16 {
 	t.Helper()
@@ -76,49 +46,6 @@ func namingAt(t *testing.T, job notificationriver.FanoutArgs, field string, acco
 	}
 	t.Fatalf("%s has no %s change of %s: %+v", job.Type, field, account, job.Changes)
 	return 0
-}
-
-// madeIt is the change of a work item's creation itself; assigning, of its creation assigning it to the account of
-// the name (spec 2.3).
-var madeIt = notificationdomain.ChangeSnapshot{Field: "issue", Verb: "created"}
-
-func assigning(name *string, account *uuid.UUID) notificationdomain.ChangeSnapshot {
-	return notificationdomain.ChangeSnapshot{Field: "assignees", Verb: "created", NewValue: name, NewID: account}
-}
-
-// sending is a notification a fan-out sends: its receiver, its sender, its position and its change.
-type sending struct {
-	receiver uuid.UUID
-	sender   string
-	seq      int16
-	change   notificationdomain.ChangeSnapshot
-}
-
-// sentOf are the rows job's fan-out sends of the work item creator made, showing it as issue, written by actor, nil
-// for nerve: sends, each in Web of acme at the event's moment, with no audit account, unread, live.
-func (w issueWorld) sentOf(job notificationriver.FanoutArgs, actor, creator *uuid.UUID, issue notificationdomain.IssueSnapshot,
-	sends ...sending) []sentNotification {
-	rows := make([]sentNotification, len(sends))
-	for i, s := range sends {
-		rows[i] = sentNotification{Receiver: s.receiver, Sender: s.sender, Seq: s.seq, Data: notificationdomain.Data{Issue: issue, Change: s.change},
-			Workspace: w.acme, Project: w.web, Issue: issue.ID, Event: job.EventID, TriggeredBy: actor, IssueCreatedBy: creator,
-			Created: job.OccurredAt.UTC(), Updated: job.OccurredAt.UTC()}
-	}
-	return rows
-}
-
-// assertSent checks that the work item's notifications, deleted or not, are want and no other, in the order
-// sentNotifications reads them: by event, in the order of events, then by receiver and position.
-func assertSent(t *testing.T, pool *pgxpool.Pool, item uuid.UUID, events []uuid.UUID, want []sentNotification) {
-	t.Helper()
-	slices.SortStableFunc(want, func(a, b sentNotification) int {
-		return cmp.Or(cmp.Compare(slices.Index(events, a.Event), slices.Index(events, b.Event)), a.Receiver.Compare(b.Receiver), cmp.Compare(a.Seq, b.Seq))
-	})
-	if _, got := sentNotifications(t, pool, item, events...); !reflect.DeepEqual(got, want) {
-		shown, _ := json.Marshal(got)
-		wanted, _ := json.Marshal(want)
-		t.Errorf("the notifications of %s\n%s\nwant\n%s", item, shown, wanted)
-	}
 }
 
 // sentData is the snapshot of the one notification of the event to the receiver of the change at seq, as the table
@@ -135,26 +62,6 @@ func sentData(t *testing.T, pool *pgxpool.Pool, event, receiver uuid.UUID, seq i
 		t.Fatal(err)
 	}
 	return data
-}
-
-// webState is one of Web's states: its id, name and group.
-type webState struct {
-	id          uuid.UUID
-	name, group string
-}
-
-// itemMade is the work item the account by creates in Web through the API, named name, in the state s and assigned to
-// the assignees, as its notifications show it.
-func (w issueWorld) itemMade(t *testing.T, by, name string, s webState, assignees ...uuid.UUID) notificationdomain.IssueSnapshot {
-	t.Helper()
-	var answer struct {
-		ID         uuid.UUID `json:"id"`
-		SequenceID int       `json:"sequence_id"`
-	}
-	body := fmt.Sprintf(`{"name":%q,"state_id":%q,"assignee_ids":%s}`, name, s.id, idArray(assignees...))
-	decodeAnswer(t, w.send(t, by, http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", body, http.StatusCreated), &answer)
-	return notificationdomain.IssueSnapshot{ID: answer.ID, Name: name, SequenceID: answer.SequenceID, Identifier: "WEB", StateName: s.name,
-		StateGroup: s.group}
 }
 
 // changed is a change of field an update notifies of, verb updated, with the values and ids it has, nil for none.
@@ -239,8 +146,7 @@ func TestWorkItemWritesNotifyThroughTheApp(t *testing.T) {
 	w.send(t, "alice", http.MethodPost, "/api/v0/issues/"+archived.ID.String()+"/archive", "", http.StatusOK)
 	w.send(t, "alice", http.MethodPost, "/api/v0/issues/"+archived.ID.String()+"/unarchive", "", http.StatusOK)
 	// nerve's own archiving (M4's autoArchiveOn, with the app's subscribers, archivePublishers' with), 20 days ahead:
-	// auto, done 40 days before, is the one work item due then; on the real clock, which the app's start-time run
-	// reads, it is not due.
+	// auto, done 40 days before, is the one work item due then.
 	at := time.Now().Add(20 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET updated_at = $2 WHERE id = $1", auto.ID, at.Add(-40*24*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -389,4 +295,26 @@ func TestWorkItemWritesThatNotifyNoOne(t *testing.T) {
 	if again, rows := sentNotifications(t, w.pool, item); !slices.Equal(again, sent) {
 		t.Errorf("the work item's notifications %v %+v; want its creation's alone, %v", again, rows, sent)
 	}
+}
+
+// archivePublishers are the app's publisher over pool, its subscribers as
+// newApp registers them, and the same without the notification module's.
+func archivePublishers(t *testing.T, pool *pgxpool.Pool) (without, with shared.EventBatchPublisher) {
+	t.Helper()
+	client, err := jobs.NewInserter(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inserter := jobInserter{client: client}
+	others := slices.Concat(issue.Subscribers(issue.Provide(pool, protectedAssetReferences()), inserter), planning.Subscribers(inserter),
+		asset.Subscribers(asset.Provide(pool), inserter))
+	plain, err := newDispatcher(eventTypes(), others)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := newDispatcher(eventTypes(), slices.Concat(others, notification.Subscribers(notification.Provide(pool), inserter)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plain, full
 }

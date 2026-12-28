@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
@@ -34,9 +34,6 @@ beforeEach(() => {
   handed.length = 0;
   response.current = {};
   tab.current = favoritesTab();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;

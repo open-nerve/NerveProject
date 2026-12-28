@@ -27,7 +27,7 @@ func readSigningKey(path string) ([]byte, error) {
 	if path == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's, from the configuration
 	if err != nil {
 		var pathErr *fs.PathError
 		if errors.As(err, &pathErr) {

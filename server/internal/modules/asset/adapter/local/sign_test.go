@@ -195,7 +195,7 @@ func TestSignedTransferRejectsAmbiguousQuery(t *testing.T) {
 		" " + string(data), strings.TrimSuffix(string(data), "}") + `,"v":1}`, strings.TrimSuffix(string(data), "}") + `,"unknown":true}`,
 	} {
 		if changed == string(data) {
-			t.Fatal("payload mutation did not change the input")
+			t.Fatalf("payload mutation did not change the input: changed = %q", changed)
 		}
 		tag := testMAC("upload-test-key").Tag([]byte(changed))
 		query := "payload=" + base64.RawURLEncoding.EncodeToString([]byte(changed)) + "&tag=" + base64.RawURLEncoding.EncodeToString(tag[:])
@@ -215,7 +215,7 @@ func TestSignedTransferRejectsAmbiguousQuery(t *testing.T) {
 	largeTag := testMAC("upload-test-key").Tag(largeData)
 	largeQuery := "payload=" + base64.RawURLEncoding.EncodeToString(largeData) + "&tag=" + base64.RawURLEncoding.EncodeToString(largeTag[:])
 	if len(largeQuery) <= 4096 {
-		t.Fatal("oversized-query fixture did not exceed its limit")
+		t.Fatalf("oversized-query fixture did not exceed its limit: len(largeQuery) = %d", len(largeQuery))
 	}
 	if _, err := s.VerifyUpload(string(grant.Key), largeQuery, "PUT"); !errors.Is(err, domain.ErrInvalidSignature) {
 		t.Fatalf("oversized canonical query = %v", err)

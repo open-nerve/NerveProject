@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The workspace the inbox tests' slug "acme" names and its projects WEB and OPS; the work items their notifications'
@@ -42,35 +43,18 @@ func note(at time.Time, change domain.ChangeSnapshot) app.Notification {
 		Data: domain.Data{Issue: snapshot, Change: change}, CreatedAt: at}
 }
 
-// callIn is a call as inboxPorts records it when it is made in the transaction tx.
-func callIn(tx, name string, args ...any) string { return callLine(name, args...) + " in " + tx }
-
-// inboxTx is a transaction named name: its beginning and its end, "failed" when fn fails, are recorded among the
-// ports' calls, and the calls fn makes know they are made in it.
-type inboxTx struct {
-	f    *inboxPorts
-	name string
-}
-
-func (t inboxTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	t.f.calls = append(t.f.calls, "begin "+t.name)
-	err := fn(context.WithValue(ctx, txKey{}, t.name))
-	end := "end " + t.name
-	if err != nil {
-		end += " failed"
-	}
-	t.f.calls = append(t.f.calls, end)
-	return err
+// callOutside is a call as inboxPorts records it when it is made outside the transactions.
+func callOutside(name string, args ...any) string {
+	return callLine(name, args...) + sharedtest.OutsideTx
 }
 
 // inboxPorts are every port of the inbox's use cases as fakes: the workspace "acme" is acme; the decision answers
 // authErr; the projects alice reads are grants; the clock reads inboxNow; the list answers rows, at most its limit of
 // them; the counts are counts; the single read and the lock answer stored and locked, nil for not found; the batches
 // answer marks in turn, a batch past them marks none, and the failBatch-th, from 1, fails with errInboxPort; the work
-// items read are refs; the guest rule is the issue
-// module's: a work item is hidden from an own-only account unless its creator is known and is he. Each call is
-// recorded in order, with its arguments and the transaction it is made in; the call named fail fails with
-// errInboxPort.
+// items read are refs; the guest rule is the issue module's: a work item is hidden from an own-only account unless its
+// creator is known and is he. Each call is recorded in order, with its arguments, marked when it is made outside the
+// transactions (sharedtest.Note); the call named fail fails with errInboxPort.
 type inboxPorts struct {
 	authErr   error
 	grants    []shared.ProjectGrant
@@ -96,22 +80,20 @@ func newInboxPorts() *inboxPorts {
 }
 
 func (f *inboxPorts) call(ctx context.Context, name string, args ...any) error {
-	line := callLine(name, args...)
-	if tx, ok := ctx.Value(txKey{}).(string); ok {
-		line += " in " + tx
-	}
-	f.calls = append(f.calls, line)
+	sharedtest.Note(ctx, &f.calls, "%s", callLine(name, args...))
 	if name == f.fail {
 		return errInboxPort
 	}
 	return nil
 }
 
-func (f *inboxPorts) readTx() inboxTx  { return inboxTx{f: f, name: "read"} }
-func (f *inboxPorts) writeTx() inboxTx { return inboxTx{f: f, name: "write"} }
+func (f *inboxPorts) readTx() *sharedtest.Tx  { return &sharedtest.Tx{Log: &f.calls, Name: "read"} }
+func (f *inboxPorts) writeTx() *sharedtest.Tx { return &sharedtest.Tx{Log: &f.calls, Name: "write"} }
+
+func (f *inboxPorts) clock() sharedtest.Clock { return sharedtest.Clock{At: inboxNow, Log: &f.calls} }
 
 func (f *inboxPorts) inbox() app.InboxDeps {
-	return app.InboxDeps{Workspaces: f, Authorizer: f, Readable: f, Clock: f}
+	return app.InboxDeps{Workspaces: f, Authorizer: f, Readable: f, Clock: f.clock()}
 }
 
 func (f *inboxPorts) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
@@ -133,11 +115,6 @@ func (f *inboxPorts) Readable(ctx context.Context, actor shared.Actor, workspace
 		return nil, err
 	}
 	return f.grants, nil
-}
-
-func (f *inboxPorts) Now() time.Time {
-	f.calls = append(f.calls, "Now")
-	return inboxNow
 }
 
 func (f *inboxPorts) ListNotifications(ctx context.Context, r app.ListRead) ([]app.Notification, error) {

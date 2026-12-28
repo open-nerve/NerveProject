@@ -82,10 +82,12 @@ func TestReactivateMember(t *testing.T) {
 				name            string
 				workspace, user uuid.UUID
 			}{{"carol in beta", beta.ID, carol}, {"bob in gamma", gamma.ID, bob}, {"bob in acme, active", acme.ID, bob}} {
-				if err := s.ReactivateMember(context.Background(), pair.workspace, pair.user, later.Add(time.Hour)); err == nil ||
-					errors.Is(err, app.ErrNotFound) {
-					t.Errorf("ReactivateMember() of %s = %v, want an error that is not app.ErrNotFound", pair.name, err)
-				}
+				t.Run(pair.name, func(t *testing.T) {
+					if err := s.ReactivateMember(context.Background(), pair.workspace, pair.user, later.Add(time.Hour)); err == nil ||
+						errors.Is(err, app.ErrNotFound) {
+						t.Errorf("ReactivateMember() of %s = %v, want an error that is not app.ErrNotFound", pair.name, err)
+					}
+				})
 			}
 			if after := tableRows(t, pool, "workspace_members", nil); after != before {
 				t.Errorf("the memberships after reactivating none:\n%s\nwant them as they were:\n%s", after, before)

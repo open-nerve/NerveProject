@@ -11,6 +11,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // invitationsLocked are the ids the fake's LockInvitationsToDelete returns
@@ -24,9 +26,9 @@ var invitationsLocked = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
 // the last step of that transaction (M3 design 3.9). user is the account
 // deactivated, at his address; the invitations' lock finds
 // invitationsLocked.
-func deactivating(f *membersFixture, tx *fakeTx, user app.AccountState) error {
-	f.workspaces.invitations = invitationsLocked
-	d := app.NewDeactivator(f.workspaces, f.projects, clockAt{clockNow, f.log})
+func deactivating(f *membersFixture, tx *sharedtest.Tx, user app.AccountState) error {
+	f.workspaces.leaving = invitationsLocked
+	d := app.NewDeactivator(f.workspaces, f.projects, f.log.clock())
 	return tx.WithinTx(context.Background(), func(ctx context.Context) error { return d.DeactivateMemberships(ctx, user.ID, user.Email) })
 }
 
@@ -39,6 +41,7 @@ func deactivating(f *membersFixture, tx *fakeTx, user app.AccountState) error {
 func deactivationCalls(user app.AccountState, workspaces ...uuid.UUID) []string {
 	at := clockNow.Format(time.RFC3339Nano)
 	return []string{
+		"Begin",
 		"LockMemberWorkspaces " + user.ID.String(),
 		fmt.Sprintf("SoleAdmin %v %s", workspaces, user.ID),
 		fmt.Sprintf("LockInvitationsToDelete %v %s %s", workspaces, user.ID, user.Email),
@@ -63,18 +66,21 @@ func TestDeactivateMembershipsEndsEveryMembership(t *testing.T) {
 		user       app.AccountState
 		workspaces []uuid.UUID
 	}{{bob, []uuid.UUID{acme.ID, beta.ID}}, {carol, nil}} {
-		f, tx := newMembers(), &fakeTx{}
+		t.Run(tt.user.Email, func(t *testing.T) {
+			f := newMembers()
+			tx := &sharedtest.Tx{Log: &f.log.calls}
 
-		err := deactivating(f, tx, tt.user)
+			err := deactivating(f, tx, tt.user)
 
-		if want := deactivationCalls(tt.user, tt.workspaces...); err != nil || !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: DeactivateMemberships() = %v, calls\n%q\nwant nil,\n%q", tt.user.Email, err, f.log.calls, want)
-		}
-		for _, w := range tt.workspaces {
-			if m, found, err := f.workspaces.MemberOf(context.Background(), w, tt.user.ID); err != nil || !found || m.IsActive {
-				t.Errorf("%s's membership of %s after the deactivation: %+v, %v, %v; want it ended", tt.user.Email, w, m, found, err)
+			if want := deactivationCalls(tt.user, tt.workspaces...); err != nil || !slices.Equal(f.log.calls, want) {
+				t.Errorf("DeactivateMemberships() = %v, calls\n%q\nwant nil,\n%q", err, f.log.calls, want)
 			}
-		}
+			for _, w := range tt.workspaces {
+				if m, found, err := f.workspaces.MemberOf(context.Background(), w, tt.user.ID); err != nil || !found || m.IsActive {
+					t.Errorf("the membership of %s after the deactivation: %+v, %v, %v; want it ended", w, m, found, err)
+				}
+			}
+		})
 	}
 }
 
@@ -84,15 +90,16 @@ func TestDeactivateMembershipsEndsEveryMembership(t *testing.T) {
 // 2), before the invitations' lock, before the clock is read and before
 // any write; her membership stays.
 func TestDeactivateMembershipsRefusesTheOnlyAdmin(t *testing.T) {
-	f, tx := newMembers(), &fakeTx{}
+	f := newMembers()
+	tx := &sharedtest.Tx{Log: &f.log.calls}
 
 	err := deactivating(f, tx, alice)
 
 	if !errors.Is(err, domain.ErrSoleAdmin) {
 		t.Errorf("DeactivateMemberships() = %v; want %v", err, domain.ErrSoleAdmin)
 	}
-	answeredAs(t, "the only admin", err, domain.ErrSoleAdmin)
-	if want := deactivationCalls(alice, acme.ID)[:2]; !slices.Equal(f.log.calls, want) {
+	answeredAs(t, err, domain.ErrSoleAdmin)
+	if want := sharedtest.Through(deactivationCalls(alice, acme.ID), "SoleAdmin"); !slices.Equal(f.log.calls, want) {
 		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
 	}
 	if m, _, _ := f.workspaces.MemberOf(context.Background(), acme.ID, alice.ID); !m.IsActive {
@@ -107,34 +114,35 @@ func TestDeactivateMembershipsFailsAtEachStep(t *testing.T) {
 	failure := errors.New("connection reset")
 	calls := deactivationCalls(bob, acme.ID, beta.ID)
 	for _, tt := range []struct {
-		name  string
-		set   func(f *membersFixture)
-		want  error
-		calls []string
+		name string
+		set  func(f *membersFixture)
+		want error
+		at   string // the call that fails, the last
 	}{
-		{"the lock", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"LockMemberWorkspaces": failure} }, failure, calls[:1]},
-		{"the check", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"SoleAdmin": failure} }, failure, calls[:2]},
+		{"the lock", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"LockMemberWorkspaces": failure} }, failure, "LockMemberWorkspaces"},
+		{"the check", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"SoleAdmin": failure} }, failure, "SoleAdmin"},
 		{"the invitations' lock", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"LockInvitationsToDelete": failure} },
-			failure, calls[:3]},
-		{"the invitations", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"DeleteInvitations": failure} }, failure,
-			calls[:5]},
-		{"the memberships", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"EndWorkspaceMemberships": failure} }, failure,
-			calls[:6]},
-		{"the projects' step", func(f *membersFixture) { f.projects.errs = map[string]error{"EndMemberships": failure} }, failure, calls},
+			failure, "LockInvitationsToDelete"},
+		{"the invitations", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"DeleteInvitations": failure} }, failure, "DeleteInvitations"},
+		{"the memberships", func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"EndWorkspaceMemberships": failure} }, failure, "EndWorkspaceMemberships"},
+		{"the projects' step", func(f *membersFixture) { f.projects.errs = map[string]error{"EndMemberships": failure} }, failure, "EndMemberships"},
 		{"the only admin of a project", func(f *membersFixture) { f.projects.errs = map[string]error{"EndMemberships": projectSoleAdmin} },
-			projectSoleAdmin, calls},
+			projectSoleAdmin, "EndMemberships"},
 	} {
-		f, tx := newMembers(), &fakeTx{}
-		tt.set(f)
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			tx := &sharedtest.Tx{Log: &f.log.calls}
+			tt.set(f)
 
-		err := deactivating(f, tx, bob)
+			err := deactivating(f, tx, bob)
 
-		if !errors.Is(err, tt.want) {
-			t.Errorf("%s failing: DeactivateMemberships() = %v; want %v", tt.name, err, tt.want)
-		}
-		answeredAs(t, tt.name, err, tt.want)
-		if !slices.Equal(f.log.calls, tt.calls) {
-			t.Errorf("%s failing: calls\n%q\nwant\n%q", tt.name, f.log.calls, tt.calls)
-		}
+			if !errors.Is(err, tt.want) {
+				t.Errorf("DeactivateMemberships() = %v; want %v", err, tt.want)
+			}
+			answeredAs(t, err, tt.want)
+			if want := sharedtest.Through(calls, tt.at); !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
+			}
+		})
 	}
 }

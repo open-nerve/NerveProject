@@ -110,8 +110,10 @@ func TestAnInvitationCreatedAfterADeactivationsLockIsNotItsToDelete(t *testing.T
 		{"x", x, "deleted at " + at(t, pool, bobsAt) + " at " + at(t, pool, bobsAt) + " by " + bob.String()},
 		{"z", z, "deleted at " + at(t, pool, carolsAt) + " at " + at(t, pool, carolsAt) + " by " + carol.String()},
 	} {
-		if got := stamp(t, pool, "workspace_member_invites", tt.id); got != tt.want {
-			t.Errorf("%s: %s, want %s", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := stamp(t, pool, "workspace_member_invites", tt.id); got != tt.want {
+				t.Errorf("%s, want %s", got, tt.want)
+			}
+		})
 	}
 }

@@ -7,11 +7,12 @@
 // caller gives the dialog since; left as they were, neither goes. nerve's refusal of the cycle or of a module shows
 // under its field, which takes the focus; one that names neither is said. The page, the row's dialog, the form and its
 // fields, the stores and HTTP are real.
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 import { fieldRefused, refusedAs } from "@/components/issues/issue-modal/fake-dialog";
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
@@ -22,7 +23,6 @@ import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
@@ -34,32 +34,16 @@ import {
   layouts,
   moduleField,
   modulePreferencesOf,
-  pick,
+  pickFrom,
   planningPageTab,
   rowShown,
   type PlanningLists,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form and its fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
@@ -78,9 +62,6 @@ const GONE = "019a0000-0000-7000-8000-0000000000d9";
 const LATER = "2026-12-31T13:00:00Z";
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** Each page: its route, its preferences. */
@@ -118,12 +99,11 @@ const detailOf = (fields: Partial<Issue>): IssueDetail => ({ ...issueDetailOf("f
  * Shows the page of type to a member, nerve listing its one work item "first" in the cycle and the modules fields say,
  * after what the test puts before the page; nerve answers each read of the project's lists.
  */
-async function shown(type: PlanningPageStoreType, fields: Partial<Issue>, before?: ReactNode) {
-  bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[type].params };
-  page = await planningPageTab(type, { role: 15 });
-  bound.app = page.app;
+async function shown(kind: PlanningPageStoreType, fields: Partial<Issue>, before?: ReactNode) {
+  bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[kind].params };
+  page = await planningPageTab(kind, { role: 15 });
   answeringPlanningLists(listed(page.project));
-  await page.show(pages[type].preferences(layouts.list.display), layouts.list.page(true, workItem(fields)), before);
+  await page.show(pages[kind].preferences(layouts.list.display), layouts.list.page(true, workItem(fields)), before);
 }
 /** The reads of the work item itself: the dialog's, then the checks that follow a change of it. */
 const reads = () => page.nerve.to("/api/v0/issues/first").filter((call) => call.method === "GET");
@@ -163,12 +143,7 @@ async function sent() {
   return patches()[0]!;
 }
 /** Types name as the work item's title in the open form. */
-const titled = (name: string) =>
-  act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const titled = (name: string) => type(form()!.querySelector<HTMLInputElement>("#name"), name);
 
 it.each<{ page: PlanningPageStoreType; of: string; held: string; fields: Partial<Issue>; shows: string[] }>([
   {
@@ -194,8 +169,8 @@ it.each<{ page: PlanningPageStoreType; of: string; held: string; fields: Partial
   },
 ])(
   "shows on the page of another $of the edited work item's own cycle and modules, $held, never the page's",
-  async ({ page: type, fields, shows }) => {
-    await shown(type, fields);
+  async ({ page: kind, fields, shows }) => {
+    await shown(kind, fields);
     await edit(fields);
     expect([cycleField()?.textContent, moduleField()?.textContent]).toEqual(shows);
   }
@@ -207,20 +182,20 @@ it("takes out of the work item the module taken out in the form, in its turn: on
   expect(moduleField()?.textContent, "the form, as it opened").toBe(
     "common.modules: module.count: Core; Gone, common.archived"
   );
-  await pick(moduleField, "Core");
+  await pickFrom(moduleField, "Core");
   expect(moduleField()?.textContent).toBe("common.modules: Gone, common.archived");
   const change = await sent();
   expect(change.body).toMatchObject({ remove_module_ids: [M1] });
   for (const other of ["cycle_id", "module_ids", "add_module_ids"]) expect(change.body).not.toHaveProperty(other);
   await act(async () => change.answer(json(200, detailOf({ module_ids: [GONE, M2], updated_at: LATER }))));
-  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["success"]);
   expect(patches()).toHaveLength(1);
 });
 
 it("adds to the work item the module added in the form, in its turn, beside the one it joined elsewhere", async () => {
   await shown(MODULE, { module_ids: [M1, GONE] });
   await edit({ module_ids: [M1, GONE, M2], updated_at: LATER });
-  await pick(moduleField, "Side");
+  await pickFrom(moduleField, "Side");
   const change = await sent();
   expect(change.body).toMatchObject({ add_module_ids: [M3] });
   for (const other of ["cycle_id", "module_ids", "remove_module_ids"]) expect(change.body).not.toHaveProperty(other);
@@ -234,7 +209,7 @@ it.each([
   async ({ picked, cycle }) => {
     await shown(MODULE, { cycle_id: C1, module_ids: [M1, GONE] });
     await edit({ cycle_id: C1, module_ids: [M1, GONE, M2], updated_at: LATER });
-    await pick(cycleField, picked);
+    await pickFrom(cycleField, picked);
     const change = await sent();
     expect(change.body).toMatchObject({ cycle_id: cycle });
     for (const other of ["add_module_ids", "remove_module_ids"]) expect(change.body).not.toHaveProperty(other);
@@ -274,7 +249,7 @@ it("works the modules' change out from the form as it opened, not from the work 
   expect(moduleField()?.textContent, "the form, as it opened").toBe(
     "common.modules: module.count: Core; Gone, common.archived"
   );
-  await pick(moduleField, "Core");
+  await pickFrom(moduleField, "Core");
   const change = await sent();
   expect(change.body).toMatchObject({ remove_module_ids: [M1] });
 });
@@ -282,7 +257,7 @@ it("works the modules' change out from the form as it opened, not from the work 
 it("shows nerve's refusal of a module it was sent under the modules, which take the focus", async () => {
   await shown(MODULE, { module_ids: [M1, GONE] });
   await edit({ module_ids: [M1, GONE] });
-  await pick(moduleField, "Side");
+  await pickFrom(moduleField, "Side");
   const change = await sent();
   expect(change.body).toMatchObject({ add_module_ids: [M3] });
   await act(async () => change.answer(fieldRefused("add_module_ids[0]")));
@@ -305,7 +280,7 @@ it.each([
   async ({ answer, message }) => {
     await shown(MODULE, { module_ids: [M1] });
     await edit({ module_ids: [M1] });
-    await pick(cycleField, "Next");
+    await pickFrom(cycleField, "Next");
     const change = await sent();
     await act(async () => change.answer(answer()));
     expect(refusedAs(cycleField())).toEqual({ invalid: "true", message });
@@ -319,7 +294,7 @@ it.each([
 it("says why nerve refused a module it was sent when nerve names no field (planning.archived), no field refused", async () => {
   await shown(MODULE, { module_ids: [M1] });
   await edit({ module_ids: [M1] });
-  await pick(moduleField, "Side");
+  await pickFrom(moduleField, "Side");
   const change = await sent();
   await act(async () => change.answer(problem(409, "planning.archived")));
   expect(toasts).toEqual([expect.objectContaining({ type: "error", message: "errors.planning_archived" })]);

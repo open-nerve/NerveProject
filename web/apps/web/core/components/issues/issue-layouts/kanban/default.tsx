@@ -8,7 +8,7 @@ import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
-import type { MutableRefObject } from "react";
+import { useContext, type MutableRefObject } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import type { IGroupByColumn, TIssueKanbanFilters, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
@@ -18,6 +18,7 @@ import { ContentWrapper } from "@nerve/ui";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { KanbanColumnLoader } from "@/components/ui/loader/layouts/kanban-layout-loader";
 // hooks
+import { StoreContext } from "@/hooks/store/store-context";
 import { useKanbanView } from "@/hooks/store/use-kanban-view";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // parent components
@@ -74,6 +75,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   const { displayProperties } = useRowCapabilities();
   const { t } = useTranslation();
   // store hooks
+  const stores = useContext(StoreContext);
   const storeType = listPageOf(useIssueStoreType());
   const { workspaceSlug, projectId } = useParams();
   const issueKanBanView = useKanbanView();
@@ -83,6 +85,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   const groupIds = nonEmptyGroups(groups);
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   const list = getGroupByColumns({
+    stores,
     t,
     groupBy: group_by,
     includeNone: true,
@@ -97,6 +100,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     sub_group_id === undefined
       ? undefined
       : getGroupByColumns({
+          stores,
           t,
           groupBy: sub_group_by,
           includeNone: true,

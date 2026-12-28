@@ -55,7 +55,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 					draftExec(t, holder, "UPDATE draft_issues SET project_id=$2 WHERE id=$1", d.ID, next)
 				}
 				expected := draftTerminalRows(t, holder)
-				issues := collaborationState(t, w)
+				issues := allItemRows(t, w)
 				path, body := draftPath(d.ID), ""
 				if method == "PATCH" {
 					body = `{"payload":{"name":"Forbidden"}}`
@@ -72,15 +72,14 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 				collect := requestBackground(t, send, func() { requestRelease(t, holder) })
 				requestBlocked(t, w.pool, tx, holder.Conn().PgConn().PID(), "workspaces")
 				// The request's and the holder's own locks, of which the holder's
-				// move takes Ops FOR KEY SHARE: a start-time run locks each project
-				// in turn (waitForStartupRuns).
+				// move takes Ops FOR KEY SHARE.
 				if lock := requestFixtureRowLock(t, w.pool, w.pool, tx, holder, "projects WHERE id = $1", next); lock != "no lock" && lock != "FOR KEY SHARE" {
 					t.Fatal("request took a new project lock while waiting W", lock)
 				}
 				draftCommit(t, holder)
 				collect()
 				w.refused(t, e, want, code)
-				if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(issues, collaborationState(t, w)) {
+				if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(issues, allItemRows(t, w)) {
 					t.Fatal("request changed terminal resource/role/counter/issue state")
 				}
 				records := trace.take("terminal")
@@ -129,8 +128,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 			var e exchange
 			collect := requestBackground(t, draftWrite(t, w, tx, &e, "PATCH", draftPath(d.ID), `{"payload":{}}`), func() { requestRelease(t, holder) })
 			requestBlocked(t, w.pool, tx, holder.Conn().PgConn().PID(), "workspaces")
-			// The request's own lock: a start-time run locks each project in turn
-			// (waitForStartupRuns).
+			// The request's own lock.
 			if requestRowLock(t, w.pool, w.pool, tx, "projects WHERE id = $1", w.web) != "no lock" {
 				t.Fatal("unexpected projects row lock")
 			}
@@ -189,12 +187,12 @@ func testDraftPDTerminal(t *testing.T) {
 						draftExec(t, holder, "UPDATE draft_issues SET deleted_at=now() WHERE id=$1", d.ID)
 					}
 					expected := draftTerminalRows(t, holder)
-					effects := collaborationState(t, w)
+					effects := allItemRows(t, w)
 					draftCommit(t, holder)
 					collect()
 					w.refused(t, e, want, code)
 					requestRelease(t, newP)
-					if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(effects, collaborationState(t, w)) {
+					if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(effects, allItemRows(t, w)) {
 						t.Fatal("P/D terminal refusal wrote state")
 					}
 					if change == "moved" {

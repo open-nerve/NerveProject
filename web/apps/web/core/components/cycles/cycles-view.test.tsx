@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
+import { draw, host, settle } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { rowOf } from "@/store/planning/fake-cycles";
-import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
+import { CycleFilterStore } from "@/store/planning/cycle-filter.store";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclesView } from "./cycles-view";
@@ -24,7 +24,6 @@ const held = vi.hoisted(() => ({
   filters: undefined as unknown as CycleFilterStore,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
@@ -103,53 +102,31 @@ const rows: CycleListItem[] = [
   }),
 ];
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let location: Location | undefined;
 function Where() {
   location = useLocation();
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 21, 30) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   held.cycles = listedCycles();
   held.filters = new CycleFilterStore();
   held.cycles.show("cycles", web.id, rows);
   held.cycles.show("cycles", ops.id, [
     rowOf(cycleOf(ops, "O1", { status: "upcoming", ...week("2026-11-16", "2026-11-22") })),
   ]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
-          <CyclesView workspaceSlug="acme" projectId={web.id} />
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
+        <CyclesView workspaceSlug="acme" projectId={web.id} />
+        <Where />
+      </MemoryRouter>
+    </SWRConfig>
   );
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const section = (label: string) => host.querySelector<HTMLElement>(`section[aria-label="${label}"]`);
 const UPCOMING = "project_cycles.upcoming_cycle.label";
 const COMPLETED = "project_cycles.completed_cycle.label";

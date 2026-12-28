@@ -28,13 +28,15 @@ func TestMatchIdentifierFindsWhatTheSamplesSay(t *testing.T) {
 		t.Fatal("identifier-fold.json has no case")
 	}
 	for _, c := range samples.Cases {
-		i, ok := MatchIdentifier(c.Asked, c.Identifiers)
-		switch {
-		case c.Want == nil && ok:
-			t.Errorf("%s: MatchIdentifier(%q, %q) = %s, want none", c.Name, c.Asked, c.Identifiers, c.Identifiers[i])
-		case c.Want != nil && (!ok || c.Identifiers[i] != *c.Want):
-			t.Errorf("%s: MatchIdentifier(%q, %q) = %d, %v; want %s", c.Name, c.Asked, c.Identifiers, i, ok, *c.Want)
-		}
+		t.Run(c.Name, func(t *testing.T) {
+			i, ok := MatchIdentifier(c.Asked, c.Identifiers)
+			switch {
+			case c.Want == nil && ok:
+				t.Errorf("MatchIdentifier(%q, %q) = %s, want none", c.Asked, c.Identifiers, c.Identifiers[i])
+			case c.Want != nil && (!ok || c.Identifiers[i] != *c.Want):
+				t.Errorf("MatchIdentifier(%q, %q) = %d, %v; want %s", c.Asked, c.Identifiers, i, ok, *c.Want)
+			}
+		})
 	}
 }
 

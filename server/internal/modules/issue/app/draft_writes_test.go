@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func sameError(a, b error) bool { return reflect.DeepEqual(a, b) }
@@ -22,10 +23,9 @@ func TestDraftCRUD(t *testing.T) {
 		if err != nil || d.ID == (uuid.UUID{}) || d.WorkspaceID != acme || d.CreatedByID != alice || !d.CreatedAt.Equal(clockNow) || d.ProjectID != nil || string(d.Payload) != "{}" {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
-		want := []string{line("Workspace", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatalf("calls=%q want=%q", w.log.calls, want)
-		}
+		want := []string{line("WorkspaceBySlug", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
+		sharedtest.WantWrites(t, w.log.calls, want...)
+		sharedtest.WantNone(t, w.log.calls, "ShareMany", "LockDraft")
 	})
 	t.Run("replace payload and clear project", func(t *testing.T) {
 		w := newDraftWorld()
@@ -48,11 +48,8 @@ func TestDraftCRUD(t *testing.T) {
 		if err != nil || w.s.deleted.ID != w.s.row.ID || w.s.deleted.By != alice || !w.s.deleted.At.Equal(clockNow) {
 			t.Fatalf("delete=%+v err=%v", w.s.deleted, err)
 		}
-		for _, call := range w.log.calls {
-			if call == line("Enter", web, "outside tx") {
-				t.Fatal("delete entered gate")
-			}
-		}
+		sharedtest.WantWrites(t, w.log.calls, "Begin", line("LockDraft", w.s.row.ID), "Now", "DeleteDraft", "DeleteDraftAssets")
+		sharedtest.WantNone(t, w.log.calls, "Enter")
 	})
 	for _, op := range []string{"create", "update"} {
 		t.Run("NUL before reads "+op, func(t *testing.T) {

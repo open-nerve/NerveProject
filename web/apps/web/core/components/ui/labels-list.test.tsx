@@ -6,6 +6,9 @@ import { saidIn } from "@/lib/fake-languages";
 import { labelOf, projectOf } from "@/store/project/fake-projects";
 import { IssueLabelsList } from "./labels-list";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // The hint opens on a pointer's hover; here it is the element's title.
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ label, children }: { label: string; children: ReactNode }) => <div title={label}>{children}</div>,

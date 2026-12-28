@@ -7,7 +7,7 @@ import (
 	"time"
 	"uuid"
 
-	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
@@ -24,16 +24,16 @@ type assetParentFact struct {
 	by *uuid.UUID
 }
 
-func (r assetParentReader) Deletions(ctx context.Context, parents []assetdomain.ParentKey) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
-	var kinds []assetdomain.ScopeKind
-	byKind := map[assetdomain.ScopeKind][]uuid.UUID{}
+func (r assetParentReader) Deletions(ctx context.Context, parents []asset.ParentKey) (map[asset.ParentKey]asset.DeletionStamp, error) {
+	var kinds []asset.ScopeKind
+	byKind := map[asset.ScopeKind][]uuid.UUID{}
 	for _, parent := range parents {
 		if byKind[parent.Kind] == nil {
 			kinds = append(kinds, parent.Kind)
 		}
 		byKind[parent.Kind] = append(byKind[parent.Kind], parent.ID)
 	}
-	result := map[assetdomain.ParentKey]assetdomain.DeletionStamp{}
+	result := map[asset.ParentKey]asset.DeletionStamp{}
 	for _, kind := range kinds {
 		ids := sortedAssetParents(byKind[kind])
 		if len(ids) > 1000 {
@@ -56,7 +56,7 @@ func (r assetParentReader) Deletions(ctx context.Context, parents []assetdomain.
 				if row.at.IsZero() {
 					return nil, errors.New("asset parent has invalid deletion time")
 				}
-				result[assetdomain.ParentKey{Kind: kind, ID: row.id}] = assetdomain.DeletionStamp{At: *row.at, By: row.by}
+				result[asset.ParentKey{Kind: kind, ID: row.id}] = asset.DeletionStamp{At: *row.at, By: row.by}
 			}
 		}
 		if len(pending) > 0 {
@@ -65,10 +65,10 @@ func (r assetParentReader) Deletions(ctx context.Context, parents []assetdomain.
 	}
 	return result, nil
 }
-func (r assetParentReader) read(ctx context.Context, kind assetdomain.ScopeKind, ids []uuid.UUID) ([]assetParentFact, error) {
+func (r assetParentReader) read(ctx context.Context, kind asset.ScopeKind, ids []uuid.UUID) ([]assetParentFact, error) {
 	out := make([]assetParentFact, 0, len(ids))
 	switch kind {
-	case assetdomain.ScopeWorkspace:
+	case asset.ScopeWorkspace:
 		rows, err := r.workspaces.AssetWorkspaceFacts(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -76,7 +76,7 @@ func (r assetParentReader) read(ctx context.Context, kind assetdomain.ScopeKind,
 		for _, row := range rows {
 			out = append(out, assetParentFact{row.ID, row.DeletedAt, row.DeletedByID})
 		}
-	case assetdomain.ScopeProject:
+	case asset.ScopeProject:
 		rows, err := r.projects.AssetProjectFacts(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -84,7 +84,7 @@ func (r assetParentReader) read(ctx context.Context, kind assetdomain.ScopeKind,
 		for _, row := range rows {
 			out = append(out, assetParentFact{row.ID, row.DeletedAt, row.DeletedByID})
 		}
-	case assetdomain.ScopeIssue:
+	case asset.ScopeIssue:
 		rows, err := r.issues.AssetIssueFacts(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -92,7 +92,7 @@ func (r assetParentReader) read(ctx context.Context, kind assetdomain.ScopeKind,
 		for _, row := range rows {
 			out = append(out, assetParentFact{row.ID, row.DeletedAt, row.DeletedByID})
 		}
-	case assetdomain.ScopeComment:
+	case asset.ScopeComment:
 		rows, err := r.issues.AssetCommentFacts(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -100,7 +100,7 @@ func (r assetParentReader) read(ctx context.Context, kind assetdomain.ScopeKind,
 		for _, row := range rows {
 			out = append(out, assetParentFact{row.ID, row.DeletedAt, row.DeletedByID})
 		}
-	case assetdomain.ScopeDraft:
+	case asset.ScopeDraft:
 		rows, err := r.issues.AssetDraftFacts(ctx, ids)
 		if err != nil {
 			return nil, err

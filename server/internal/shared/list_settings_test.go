@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -24,14 +25,16 @@ func TestDefaultListDisplaySettings(t *testing.T) {
 		{"display properties", shared.DefaultListDisplayProperties(),
 			`{"assignee":true,"start_date":true,"due_date":true,"labels":true,"key":true,"priority":true,"state":true,"sub_issue_count":true,"link":true,"attachment_count":true,"created_on":true,"updated_on":true,"cycle":true,"modules":true}`},
 	} {
-		written, err := json.Marshal(tc.value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got, want map[string]any
-		if err := errors.Join(json.Unmarshal(written, &got), json.Unmarshal([]byte(tc.want), &want)); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("%s = %s, %v; want %s", tc.name, written, err, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			written, err := json.Marshal(tc.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got, want map[string]any
+			if err := errors.Join(json.Unmarshal(written, &got), json.Unmarshal([]byte(tc.want), &want)); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s = %s, %v; want %s", tc.name, written, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -53,15 +56,19 @@ func TestListFiltersKeepOmittedApartFromEmpty(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"label_id":[]}`), &read); err != nil || read.LabelID == nil || len(read.LabelID) != 0 || read.Priority != nil {
 		t.Fatalf("read %#v, %v", read, err)
 	}
-	// Every key, by the name JSON gives it.
-	all := shared.ListFilters{StateID: []string{"1"}, StateGroup: []string{"2"}, Priority: []string{"3"}, LabelID: []string{"4"}, AssigneeID: []string{"5"},
-		CreatedByID: []string{"6"}, MentionID: []string{"7"}, SubscriberID: []string{"8"}, StartDate: []string{"9"}, TargetDate: []string{"10"}}
+	// Every key, by the name JSON gives it: one that Map leaves out is one
+	// whose atoms nothing checks.
+	var all shared.ListFilters
+	fields := reflect.ValueOf(&all).Elem()
+	for n := range fields.NumField() {
+		fields.Field(n).Set(reflect.ValueOf([]string{strconv.Itoa(n)}))
+	}
 	b, err := json.Marshal(all)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var byJSON map[string][]string
-	if err := json.Unmarshal(b, &byJSON); err != nil || len(byJSON) != 10 || !reflect.DeepEqual(all.Map(), byJSON) {
+	if err := json.Unmarshal(b, &byJSON); err != nil || len(byJSON) != fields.NumField() || !reflect.DeepEqual(all.Map(), byJSON) {
 		t.Fatalf("Map() = %v; JSON %s", all.Map(), b)
 	}
 }

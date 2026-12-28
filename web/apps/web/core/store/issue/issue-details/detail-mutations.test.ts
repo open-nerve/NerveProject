@@ -8,9 +8,8 @@ import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { accountOf } from "@/store/member/fake-users";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { issueCommentOf, issueDetailOf, issueLinkOf, issueReactionOf, issueStoreTab } from "../fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { issueCommentOf, issueDetailOf, issueLinkOf, issueReactionOf } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const detail = () => tab.app.issue.issueDetail;
 const commands = {
@@ -91,7 +90,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each(names)("%s changes no held facts before confirmation or after a native refusal", async (name) => {
   const before = facts();

@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // listing is newRelate's world with more work items: shelved, bob's,
@@ -107,9 +107,7 @@ func TestListIssueRelationsListsWhatTheCallerSees(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}
-			if calls := listed(id, l); !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantOrder(t, w.log.calls, listed(id, l)...)
 		})
 	}
 }
@@ -122,47 +120,43 @@ func TestListIssueRelationsListsWhatTheCallerSees(t *testing.T) {
 // none.
 func TestListIssueRelationsRefusals(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world, rel *fakeRelations, id uuid.UUID) uuid.UUID // the work item asked for
-		want  error
-		calls int // of listed's
+		name string
+		set  func(w *world, rel *fakeRelations, id uuid.UUID) uuid.UUID // the work item asked for
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no work item", func(*world, *fakeRelations, uuid.UUID) uuid.UUID { return uuid.NewV7() }, domain.ErrIssueNotFound, 2},
+		{"no work item", func(*world, *fakeRelations, uuid.UUID) uuid.UUID { return uuid.NewV7() }, domain.ErrIssueNotFound, "GetIssue"},
 		{"a project not seen", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID {
 			w.auth.answers = []error{shared.ErrNotVisible}
 			return id
-		}, domain.ErrIssueNotFound, 3},
+		}, domain.ErrIssueNotFound, "Authorize"},
 		{"another's, to a guest who sees only his own", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID {
 			w.auth.grants = []shared.Grant{ownOnly}
 			return id
-		}, domain.ErrIssueNotFound, 3},
+		}, domain.ErrIssueNotFound, "Authorize"},
 		{"a role not allowed", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID {
 			w.auth.answers = []error{shared.Forbidden()}
 			return id
-		}, shared.Forbidden(), 3},
-		{"the source read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "GetIssue"; return id }, errDisk, 2},
-		{"the source decision fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Authorize"; return id }, errDisk, 3},
-		{"the relations' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Relations"; return id }, errDisk, 4},
+		}, shared.Forbidden(), "Authorize"},
+		{"the source read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "GetIssue"; return id }, errDisk, "GetIssue"},
+		{"the source decision fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Authorize"; return id }, errDisk, "Authorize"},
+		{"the relations' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Relations"; return id }, errDisk, "Relations"},
 		{"the others' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID {
 			w.log.fail = "UnfilteredIssueSummaries"
 			return id
-		}, errDisk, 5},
-		{"the projects' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Visible"; return id }, errDisk, 6},
-		{"the count fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "SubIssueCounts"; return id }, errDisk, 7},
-		{"no relations", func(_ *world, rel *fakeRelations, id uuid.UUID) uuid.UUID { rel.relations = nil; return id }, nil, 4},
+		}, errDisk, "UnfilteredIssueSummaries"},
+		{"the projects' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Visible"; return id }, errDisk, "Visible"},
+		{"the count fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "SubIssueCounts"; return id }, errDisk, "SubIssueCounts"},
+		{"no relations", func(_ *world, rel *fakeRelations, id uuid.UUID) uuid.UUID { rel.relations = nil; return id }, nil, "Relations"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			uc, w, rel, id, l := newListing()
+			uc, w, rel, id, _ := newListing()
 			asked := tt.set(w, rel, id)
 			got, err := uc.Execute(as(alice), asked)
 			if !reflect.DeepEqual(err, tt.want) || len(got) != 0 {
 				t.Errorf("Execute() = %+v, %v; want none and %v", got, err, tt.want)
 			}
-			calls := listed(id, l)[:tt.calls]
-			calls[1] = line("GetIssue", asked)
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 }

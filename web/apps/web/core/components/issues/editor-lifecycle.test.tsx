@@ -1,36 +1,23 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "editors" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "editors" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
@@ -43,8 +30,6 @@ vi.mock("@/components/core/description-versions", () => ({
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 function Host() {
   const issueOperations = useIssueOperations("ws", "A", "x");
   return (
@@ -61,51 +46,28 @@ function Host() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   tab.nerve.respond = (call) => {
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Host />
-          </IssueDetailHost>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Host />
+      </IssueDetailHost>
+    </SWRConfig>,
+    tab.app
   );
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const field = (index: number) => host.querySelectorAll("textarea")[index];
-const edit = (index: number, value: string) =>
-  act(async () => {
-    const input = field(index)!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-const leave = () => act(async () => renderer.render(null));
+const edit = (index: number, value: string) => type(field(index), value);
+const leave = () => draw(null);
 const answer = (index: number, html: string) =>
   act(async () =>
     writes()[index]!.answer(

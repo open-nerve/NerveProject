@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, ProjectRole } from "@nerve/api-client";
+import { button, dialog, draw, escape, host, settle, type } from "@/lib/fake-dom";
 import { calendarDay, clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
@@ -29,9 +29,6 @@ const ui = vi.hoisted(() => ({
   project: undefined as Picker | undefined,
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({
   useCycles: () => ({ getCycleById: (id: string) => ui.cycles.get(id), create: ui.create, update: ui.update }),
 }));
@@ -63,8 +60,6 @@ const sprint: Cycle = {
 };
 const close = vi.fn();
 let sent: HeldChange<Cycle>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   // the caller, the admin of acme, writes the cycles of A (its member), B (its admin) and S (its guest, S showing its
@@ -74,33 +69,12 @@ beforeEach(async () => {
     projectOf(id, acme.id, { id, member_role, guest_view_all_features });
   const projects = [project("A", 15), project("B", 20), project("G", 5), project("S", 5, true)];
   ui.permissions = (await permissionsOver([acme], projects)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   ui.cycles = new Map([[sprint.id, sprint]]);
   ui.project = undefined;
   sent = heldChange<Cycle>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A page with the control that opens the dialog, of project A: a new cycle's, or the change of the cycle of cycleId. */
@@ -124,14 +98,10 @@ function Page({ cycleId }: { cycleId?: string }) {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const opener = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "opener")!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const opener = () => [...host.querySelectorAll("button")].find((found) => found.textContent === "opener")!;
 const field = (name: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === name)!;
 async function open(cycleId?: string) {
-  await act(async () => root.render(<Page cycleId={cycleId} />));
+  await draw(<Page cycleId={cycleId} />);
   await act(async () => {
     opener().focus();
     opener().click();
@@ -140,15 +110,10 @@ async function open(cycleId?: string) {
   expect(dialog()).not.toBeNull();
 }
 async function fill(name: string, value: string) {
-  await act(async () => {
-    const input = field(name);
-    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(field(name), value);
 }
 /** Presses days of November 2026, one after the other, in the calendar of the dates. */
-const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const pickDates = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 async function submit() {
   await act(async () =>
     dialog()!
@@ -157,14 +122,6 @@ async function submit() {
   );
   await settle();
 }
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 const answer = async (cycle: Cycle) => {
   await act(async () => sent.answer(cycle));
   await settle();
@@ -203,7 +160,7 @@ it("creates a dated cycle in a project the caller writes: its two calendar days 
   await act(async () => ui.project!.onChange("B"));
   await fill("name", "Sprint 2");
   await fill("description", "Ship the release");
-  await pick(16, 22);
+  await pickDates(16, 22);
   // the calendar offers the days from the browser's today on
   expect(["2026-11-10", "2026-11-11"].map((day) => calendarDay(day).disabled)).toEqual([true, false]);
   await submit();
@@ -215,7 +172,7 @@ it("creates a dated cycle in a project the caller writes: its two calendar days 
 it.each([
   ["its name", async () => fill("name", "Sprint 9"), { name: "Sprint 9" }],
   ["its description", async () => fill("description", ""), { description: "" }],
-  ["its end, sent with its start", async () => pick(16, 29), { start_date: "2026-11-16", end_date: "2026-11-29" }],
+  ["its end, sent with its start", async () => pickDates(16, 29), { start_date: "2026-11-16", end_date: "2026-11-29" }],
   [
     "its dates, cleared together",
     async () => act(async () => clearButton()!.click()),
@@ -234,7 +191,7 @@ it.each([
   expect(close).not.toHaveBeenCalled();
   await answer({ ...sprint, ...body });
   expect(close).toHaveBeenCalledOnce();
-  expect(toasts.map(({ type, message }) => [type, message])).toEqual([
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([
     ["success", "project_cycles.action.update.success.description"],
   ]);
 });
@@ -244,7 +201,7 @@ it("ends a cycle in progress on the one day picked, its start gone by and kept",
     [sprint.id, { ...sprint, status: "current", start_date: "2026-11-09", end_date: "2026-11-15" }],
   ]);
   await open("c1");
-  await pick(20);
+  await pickDates(20);
   await submit();
   expect(ui.update.mock.calls).toStrictEqual([["c1", { start_date: "2026-11-09", end_date: "2026-11-20" }]]);
 });
@@ -252,7 +209,7 @@ it("ends a cycle in progress on the one day picked, its start gone by and kept",
 it("keeps a day picked alone as its calendar closes, which nerve then asks the other of", async () => {
   await open();
   await fill("name", "Sprint 1");
-  await pick(16);
+  await pickDates(16);
   await act(async () => datesButton().click());
   await settle();
   expect(datesButton().textContent).toBe("Nov 16, 2026project_cycles.end_date");
@@ -269,7 +226,7 @@ it.each([
 ])("keeps the dialog and what it holds when nerve refuses a cycle %s, saying why in a toast", async (_, error, why) => {
   await open();
   await fill("name", "Sprint 3");
-  await pick(16, 22);
+  await pickDates(16, 22);
   await submit();
   await refuse(error);
   expect(close).not.toHaveBeenCalled();
@@ -283,7 +240,7 @@ it.each([
   expect(ui.create).toHaveBeenCalledTimes(2);
   await answer({ ...sprint, name: "Sprint 3" });
   expect(close).toHaveBeenCalledOnce();
-  expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["error", "success"]);
 });
 
 it.each([
@@ -345,8 +302,8 @@ async function clickOutside() {
   const backdrop = document.querySelector<HTMLElement>('[class*="bg-backdrop"]');
   expect(backdrop).not.toBeNull();
   await act(async () => {
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
-      backdrop!.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    for (const kind of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+      backdrop!.dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true }));
     backdrop!.click();
   });
   await settle();
@@ -373,7 +330,7 @@ it("closes on Escape and a click outside through its handleClose, giving the foc
   await submit();
   await escape();
   await clickOutside();
-  expect(button("common.cancel").disabled).toBe(true);
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
 });
@@ -385,7 +342,7 @@ it.each([
   await open();
   await fill("name", "Sprint 6");
   await submit();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => settleIt(sent));
   await settle();
   expect(ui.create).toHaveBeenCalledOnce();

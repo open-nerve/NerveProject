@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // moduleDeletions is the lock world with its module store for a deletion: each statement it ran, as "name module at
@@ -18,7 +18,7 @@ import (
 type moduleDeletions struct{ *lockWorld }
 
 func (w moduleDeletions) deletes(ctx context.Context, name string, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("%s %t %t %t", name, id == lockModule, at.Equal(w.now), by == lockEditor))
+	w.log(ctx, fmt.Sprintf("%s %t %t %t", name, id == lockModule, at.Equal(w.clock.At), by == lockEditor))
 	return nil
 }
 
@@ -49,12 +49,9 @@ func TestDeleteModule(t *testing.T) {
 		if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockModule); err != nil {
 			t.Fatalf("archived=%t: %v", archived, err)
 		}
-		want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.delete outside tx", "Enter 1 outside tx", "Begin", "Lock",
-			"GetModule", "Authorize module.delete", "Now", "DeleteModule true true true", "DeleteModuleMemberRows true true true",
-			"DeleteModuleLinkRows true true true", "DeleteModulePreferenceRows true true true", "Publish planning.module_deleted", "End", "Leave"}
-		if !slices.Equal(w.calls, want) {
-			t.Fatalf("archived=%t: calls\n%q\nwant\n%q", archived, w.calls, want)
-		}
+		sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleDelete, "Now", "DeleteModule true true true",
+			"DeleteModuleMemberRows true true true", "DeleteModuleLinkRows true true true", "DeleteModulePreferenceRows true true true",
+			"Publish planning.module_deleted")...)
 		for _, target := range w.targets {
 			if target.CreatorID != lockModuleCreator {
 				t.Fatalf("archived=%t: target %+v, want the module's creator", archived, target)
@@ -81,7 +78,5 @@ func TestDeleteModulePublishesItsDeletion(t *testing.T) {
 	if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockModule); !errors.Is(err, events.refusal) {
 		t.Fatalf("Execute() = %v, want the publication's error", err)
 	}
-	if want := []string{"DeleteModulePreferenceRows true true true", "Publish planning.module_deleted", "End", "Leave"}; !slices.Equal(w.calls[len(w.calls)-4:], want) {
-		t.Errorf("calls %q, want them to end %q", w.calls, want)
-	}
+	sharedtest.WantStoppedAt(t, w.calls, "DeleteModulePreferenceRows true true true", "Publish planning.module_deleted", "End", "Leave")
 }

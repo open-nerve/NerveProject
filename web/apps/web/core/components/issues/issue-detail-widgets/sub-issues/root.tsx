@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { Collapsible } from "@makeplane/propel/components/collapsible";
@@ -19,11 +18,13 @@ type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
+  /** Those nerve has given: the section is of what has been read. */
+  subIssueIds: string[];
   disabled?: boolean;
 };
 
 export const SubIssuesCollapsible = observer(function SubIssuesCollapsible(props: Props) {
-  const { workspaceSlug, projectId, issueId, disabled = false } = props;
+  const { workspaceSlug, projectId, issueId, subIssueIds, disabled = false } = props;
   // store hooks
   const { openWidgets, toggleOpenWidget } = useIssueDetail();
   // derived values
@@ -33,7 +34,7 @@ export const SubIssuesCollapsible = observer(function SubIssuesCollapsible(props
     <Collapsible
       open={isCollapsibleOpen}
       onOpenChange={() => toggleOpenWidget("sub-work-items")}
-      trigger={<SubIssuesCollapsibleTitle parentIssueId={issueId} />}
+      trigger={<SubIssuesCollapsibleTitle parentIssueId={issueId} subIssueIds={subIssueIds} />}
       trailing={
         isCollapsibleOpen ? (
           <SubWorkItemTitleActions projectId={projectId} parentId={issueId} disabled={disabled} />

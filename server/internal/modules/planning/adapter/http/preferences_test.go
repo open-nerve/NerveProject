@@ -11,6 +11,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -118,23 +119,25 @@ func bobsModule() domain.ModulePreferences {
 // omitted filter key left out and an empty one kept.
 func TestGetPagePreferences(t *testing.T) {
 	for _, tt := range []struct {
-		path, call string
-		f          pagePreferences
-		want       string
+		name, path, call string
+		f                pagePreferences
+		want             string
 	}{
-		{"/api/v0/me/cycles/", "get cycle", pagePreferences{cycle: domain.DefaultPreferences[domain.CycleFilters]()}, pageDefaultsJSON},
-		{"/api/v0/me/cycles/", "get cycle", pagePreferences{cycle: bobsCycle()}, cycleCustomJSON},
-		{"/api/v0/me/modules/", "get module", pagePreferences{module: domain.DefaultPreferences[domain.ModuleFilters]()}, pageDefaultsJSON},
-		{"/api/v0/me/modules/", "get module", pagePreferences{module: bobsModule()}, moduleCustomJSON},
+		{"a cycle, never set", "/api/v0/me/cycles/", "get cycle", pagePreferences{cycle: domain.DefaultPreferences[domain.CycleFilters]()}, pageDefaultsJSON},
+		{"a cycle, set", "/api/v0/me/cycles/", "get cycle", pagePreferences{cycle: bobsCycle()}, cycleCustomJSON},
+		{"a module, never set", "/api/v0/me/modules/", "get module", pagePreferences{module: domain.DefaultPreferences[domain.ModuleFilters]()}, pageDefaultsJSON},
+		{"a module, set", "/api/v0/me/modules/", "get module", pagePreferences{module: bobsModule()}, moduleCustomJSON},
 	} {
-		f := tt.f
-		res, body := do(t, f.server(t), request(http.MethodGet, tt.path+webID.String()+"/preferences", "alice", ""))
-		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-			t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
-		}
-		if want := []string{tt.call + " " + aliceID.String() + " " + webID.String()}; !slices.Equal(f.calls, want) {
-			t.Errorf("GET %s: calls %q, want %q", tt.path, f.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := tt.f
+			res, body := apitest.Do(t, f.server(t), apitest.Request(http.MethodGet, tt.path+webID.String()+"/preferences", "alice", ""))
+			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+				t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
+			}
+			if want := []string{tt.call + " " + aliceID.String() + " " + webID.String()}; !slices.Equal(f.calls, want) {
+				t.Errorf("GET %s: calls %q, want %q", tt.path, f.calls, want)
+			}
+		})
 	}
 }
 
@@ -158,12 +161,12 @@ func TestUpdatePagePreferencesPassesTheChange(t *testing.T) {
 	f := pagePreferences{cycle: bobsCycle(), module: bobsModule()}
 	h := f.server(t)
 	for _, body := range bodies("module_id") {
-		if res, got := do(t, h, request(http.MethodPatch, "/api/v0/me/cycles/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != cycleCustomJSON+"\n" {
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/cycles/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != cycleCustomJSON+"\n" {
 			t.Errorf("PATCH cycle %s = %d %s, want 200 %s", body, res.StatusCode, got, cycleCustomJSON)
 		}
 	}
 	for _, body := range bodies("cycle_id") {
-		if res, got := do(t, h, request(http.MethodPatch, "/api/v0/me/modules/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != moduleCustomJSON+"\n" {
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/modules/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != moduleCustomJSON+"\n" {
 			t.Errorf("PATCH module %s = %d %s, want 200 %s", body, res.StatusCode, got, moduleCustomJSON)
 		}
 	}
@@ -197,12 +200,14 @@ func TestPagePreferencesHoldTheBodyToItsStructure(t *testing.T) {
 		`{"display_properties":{"assignee":true}}`, `{"display_properties":` + propertiesDefaultJSON[:len(propertiesDefaultJSON)-1] + `,"link_count":true}}`,
 		`{"display_filters":` + displayDefaultJSON[:len(displayDefaultJSON)-1] + `,"extra":true}}`, `{"display_filters":{"layout":"list"}}`, `[]`}
 	for page, own := range map[string]string{"cycles": "cycle_id", "modules": "module_id"} {
-		for _, body := range append([]string{`{"filters":{"` + own + `":[]}}`, `{"filters":{"` + own + `":["none"]}}`}, common...) {
-			res, got := do(t, h, request(http.MethodPatch, "/api/v0/me/"+page+"/"+webID.String()+"/preferences", "alice", body))
-			if res.StatusCode != http.StatusBadRequest {
-				t.Errorf("PATCH %s %s = %d %s, want 400", page, body, res.StatusCode, got)
+		t.Run("PATCH "+page, func(t *testing.T) {
+			for _, body := range append([]string{`{"filters":{"` + own + `":[]}}`, `{"filters":{"` + own + `":["none"]}}`}, common...) {
+				res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/"+page+"/"+webID.String()+"/preferences", "alice", body))
+				if res.StatusCode != http.StatusBadRequest {
+					t.Errorf("PATCH %s %s = %d %s, want 400", page, body, res.StatusCode, got)
+				}
 			}
-		}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %q, want nothing", f.calls)
@@ -237,15 +242,17 @@ func TestPagePreferencesRefusals(t *testing.T) {
 			{"a busy project", http.MethodPatch, shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 			{"a failure", http.MethodPatch, errGone, http.StatusInternalServerError, internalErrorJSON},
 		} {
-			f := pagePreferences{err: tt.err}
-			body := ""
-			if tt.method == http.MethodPatch {
-				body = `{"filters":{"state_id":["x"]}}`
-			}
-			res, got := do(t, f.server(t), request(tt.method, page.path+uuid.NewV7().String()+"/preferences", "alice", body))
-			if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-				t.Errorf("%s %s%s: %d %s; want %d %s", tt.name, tt.method, page.path, res.StatusCode, got, tt.status, tt.want)
-			}
+			t.Run(tt.method+" "+page.path+", "+tt.name, func(t *testing.T) {
+				f := pagePreferences{err: tt.err}
+				body := ""
+				if tt.method == http.MethodPatch {
+					body = `{"filters":{"state_id":["x"]}}`
+				}
+				res, got := apitest.Do(t, f.server(t), apitest.Request(tt.method, page.path+uuid.NewV7().String()+"/preferences", "alice", body))
+				if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+					t.Errorf("%s %s%s: %d %s; want %d %s", tt.name, tt.method, page.path, res.StatusCode, got, tt.status, tt.want)
+				}
+			})
 		}
 	}
 }

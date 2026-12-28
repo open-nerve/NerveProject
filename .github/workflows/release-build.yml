@@ -1,7 +1,7 @@
 # 发布物的构建与冒烟（M8 设计 §8.7 作业 1–2，M8 P7a spec §2.12；负责人 2026-12-12 Q1 (A′)）。
 # - 推送（改到下面 paths 里发布相关的文件或依赖；GitHub 按每次推送的两点差算，没有改到就不起运行）与手动（版本可空）只跑
 #   check 与 runtime：check 两种架构各在自己的原生 runner 上 make dist、make image、冒烟（deploy/smoke.sh）；runtime 在 amd64
-#   上自己构建，再跑 compose 的四条、演练、内存实测与四个基准（M8 设计 §8.7 作业 3，M8 P7c spec §2.12）。都不上传任何东西。
+#   上自己构建，再跑 compose 的五条、演练、内存实测与四个基准（M8 设计 §8.7 作业 3，M8 P7c spec §2.12）。都不上传任何东西。
 # - 只有 release.yml 以 upload 为真调用时才跑 build、smoke 与 runtime-release：在一个 runner 上构建一次，上传一个制品
 #   release（两个包、SHA256SUMS、两个镜像档案，保留天数由调用者给），再在两种 runner 上下载它、冒烟的就是将要发布的那一份；
 #   runtime-release 下载它跑与 runtime 同样的几步，实测超线即红、发布不走（负责人 2026-12-16 对 P7c Q1 的回答 (B)）。
@@ -10,7 +10,7 @@
 # 固定、行尾写版本，release.yml 之外只许七个 actions/…（tools/keywords.json 的 pinned-actions 与 workflow-* 规则守）。
 # 值的传法（re-119 I3，spec R13）：输入只经 env 进脚本、在 shell 里加双引号读；run 里的表达式只许 github.sha、
 # github.run_number、矩阵这类白名单里的（workflow-untrusted-inline）。版本是输入的 version，空时为 0.0.0-check.<运行编号>；
-# 提交是 github.sha；两者都经环境交给 make（check-version 照语义化版本与 40 位小写十六进制核）与冒烟脚本。
+# 提交是 github.sha；两者写在下面的 env 里。
 name: release-build
 
 on:
@@ -82,7 +82,10 @@ concurrency:
 permissions:
   contents: read
 
+# 版本与提交，各步都从环境读。make dist、make image 的第一个前置（check-version）照语义化版本与 40 位十六进制核它们；只下载
+# 制品的两个作业排在 build 之后，核过的就是这同一个值
 env:
+  VERSION: ${{ inputs.version || format('0.0.0-check.{0}', github.run_number) }}
   COMMIT: ${{ github.sha }}
 
 jobs:
@@ -106,15 +109,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # 版本先经 make check-version 核过，才写进之后各步的环境
-      - name: Version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
-          VERSION="$version" make check-version
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "release-build: version $version, commit $COMMIT"
       # 三次 Go 构建（本机的 bin/nerve 与两种 linux）都是 -trimpath 的静态编译、本来就冷；不开缓存，免得与 ci.yml 抢同一个键、
       # 存下对测试没用的对象（re-119 m3）
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -161,14 +155,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
-          VERSION="$version" make check-version
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "release-build: version $version, commit $COMMIT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
@@ -231,14 +217,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
-          VERSION="$version" make check-version
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "release-build: version $version, commit $COMMIT"
       - name: Download the release
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -254,21 +232,13 @@ jobs:
     name: runtime (amd64)
     if: ${{ !inputs.upload }}
     runs-on: ubuntu-24.04
-    # 起草的估计 25–29 分钟：准备约 1、构建约 2、Chromium 与系统库 1–2、compose 的四条与演练约 4、实测 16–18（回落至多
+    # 起草的估计 25–29 分钟：准备约 1、构建约 2、Chromium 与系统库 1–2、compose 的五条与演练约 4、实测 16–18（回落至多
     # 3）、基准 1–2（Go 冷编译），spec §2.13
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Version (runtime)
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
-          VERSION="$version" make check-version
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "release-build: version $version, commit $COMMIT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
@@ -293,7 +263,7 @@ jobs:
       - name: Image (runtime)
         run: make image ARCH=amd64
       # 共同几步（负责人接受的条件一）：先核发布物（release-inputs.sh 以 SHA256SUMS 核包、镜像里的 /nerve 与核过的程序逐字节
-      # 相同，写出 NERVE_RELEASE_PROGRAM、NERVE_RELEASE_IMAGE 与两个原件目录）；之后 compose 的四条与演练先跑、实测与基准再跑，
+      # 相同，写出 NERVE_RELEASE_PROGRAM、NERVE_RELEASE_IMAGE 与两个原件目录）；之后 compose 的五条与演练先跑、实测与基准再跑，
       # 每步只看发布物核过没有（!cancelled()），前一步红了后一步照跑，作业仍因任一步红而红；印原件 always()：作业到期限按
       # 取消处理，那正是实测卡住、最要原件的时候（re-124 o8）。步骤名带作业的后缀（re-124 m6）
       - name: Release inputs (runtime)
@@ -347,14 +317,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Version (runtime-release)
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
-          VERSION="$version" make check-version
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "release-build: version $version, commit $COMMIT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version

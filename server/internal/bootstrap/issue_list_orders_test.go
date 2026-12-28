@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -82,8 +83,7 @@ func TestIssueListAllOrders(t *testing.T) {
 			if sc.Order == "sub_issues_count" {
 				// A live child created by another person does not count for a guest.
 				for n, row := range sc.Rows {
-					listSeedSQL(t, w, `INSERT INTO issues(id,workspace_id,project_id,state_id,sequence_id,name,created_by_id,parent_id)
-						VALUES($1,$2,$3,$4,$5,'Hidden child',$6,$7)`, uuid.NewV7(), w.acme, w.web, w.todo, 2000+n, w.ids["alice"], row.ID)
+					insertIssue(t, w.pool, uuid.NewV7(), issuePlace{w.acme, w.web, w.todo}, 2000+n, "Hidden child", columns{"created_by_id": w.ids["alice"], "parent_id": row.ID})
 				}
 				listSeedSQL(t, w, "UPDATE project_members SET role=5 WHERE project_id=$1 AND member_id=$2", w.web, w.ids["bob"])
 				for _, order := range []string{"sub_issues_count", "-sub_issues_count"} {
@@ -126,14 +126,13 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 		if sc.Order == "state_name" && string(r.Key) == "null" {
 			continue // Every admitted state has a name.
 		}
-		listSeedSQL(t, w, `INSERT INTO issues(id,workspace_id,project_id,state_id,sequence_id,name,created_by_id)
-			VALUES($1,$2,$3,$4,$5,'Fixed order',$6)`, r.ID, w.acme, w.web, backlog, 100+n, w.ids["bob"])
+		insertIssue(t, w.pool, r.ID, issuePlace{w.acme, w.web, backlog}, 100+n, "Fixed order", columns{"created_by_id": w.ids["bob"]})
 		keys[r.ID] = r.Key
 		want := listRowWant{}
 		switch sc.Order {
 		case "state_name":
 			state := uuid.NewV7()
-			listSeedSQL(t, w, `INSERT INTO states(id,workspace_id,project_id,name,color,"group") VALUES($1,$2,$3,$4,'#000000','backlog')`, state, w.acme, w.web, r.Names[0])
+			insertState(t, w.pool, state, w.acme, w.web, r.Names[0])
 			listSeedSQL(t, w, "UPDATE issues SET state_id=$2 WHERE id=$1", r.ID, state)
 		case "label_name", "assignee_name":
 			for _, name := range r.Names {
@@ -157,7 +156,7 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 					listSeedSQL(t, w, "INSERT INTO issue_labels(id,workspace_id,project_id,issue_id,label_id) VALUES($1,$2,$3,$4,$5)", uuid.NewV7(), w.acme, w.web, r.ID, target)
 					want.labels = append(want.labels, target)
 				} else {
-					listSeedSQL(t, w, "INSERT INTO users(id,email,password,display_name) VALUES($1,$2,'x',$3)", target, target.String()+"@example.com", name)
+					insertUser(t, w.pool, target, name, columns{"email": target.String() + "@example.com"})
 					listSeedSQL(t, w, "INSERT INTO issue_assignees(id,workspace_id,project_id,issue_id,assignee_id) VALUES($1,$2,$3,$4,$5)", uuid.NewV7(), w.acme, w.web, r.ID, target)
 					want.assignees = append(want.assignees, target)
 				}
@@ -219,10 +218,14 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 			want.children = []int{0, 0, 1, 2}[n]
 			keys[r.ID] = json.RawMessage(strconv.Itoa(want.children)) // Huge integers are tested by the actual SQL CASE probe.
 			for child := 0; child < want.children+2; child++ {
-				id := uuid.NewV7()
-				listSeedSQL(t, w, `INSERT INTO issues(id,workspace_id,project_id,state_id,sequence_id,name,created_by_id,parent_id,archived_at,deleted_at)
-					VALUES($1,$2,$3,$4,$5,'Child',$6,$7,CASE WHEN $8 THEN now() END,CASE WHEN $9 THEN now() END)`,
-					id, w.acme, w.web, backlog, 1000+n*10+child, w.ids["bob"], r.ID, child == want.children, child == want.children+1)
+				more := columns{"created_by_id": w.ids["bob"], "parent_id": r.ID}
+				switch child {
+				case want.children:
+					more["archived_at"] = time.Now()
+				case want.children + 1:
+					more["deleted_at"] = time.Now()
+				}
+				insertIssue(t, w.pool, uuid.NewV7(), issuePlace{w.acme, w.web, backlog}, 1000+n*10+child, "Child", more)
 			}
 		}
 		// A deleted relation must not remove the none group or alter a name key.

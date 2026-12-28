@@ -14,14 +14,14 @@ import (
 
 // ListCycles is the lock world's list: the project's cycles, archived or not as asked, in the map's id order (a
 // store orders them; the use case keeps its order).
-func (w *lockWorld) ListCycles(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Cycle, error) {
+func (s *storedCycles) ListCycles(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Cycle, error) {
 	if archived {
-		w.log(ctx, "ListCycles archived")
+		s.log(ctx, "ListCycles archived")
 	} else {
-		w.log(ctx, "ListCycles")
+		s.log(ctx, "ListCycles")
 	}
 	var out []domain.Cycle
-	for _, c := range w.cycles {
+	for _, c := range s.cycles {
 		if c.ProjectID == project && (c.ArchivedAt != nil) == archived {
 			out = append(out, c)
 		}
@@ -56,14 +56,12 @@ func TestGetCycle(t *testing.T) {
 	c.Dates = domain.Dates{Start: date(t, "2026-11-08"), End: date(t, "2026-11-14")}
 	w.cycles[lockCycle] = c
 	// 2026-11-07 17:00 UTC is the 8th in Shanghai: current there, upcoming in UTC.
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	got, err := w.get(lockCycle)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "Now", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "Now")
 	if got.ID != lockCycle || got.Status != domain.StatusCurrent {
 		t.Fatalf("got %+v, want the cycle, current", got)
 	}
@@ -87,32 +85,31 @@ func TestListCycles(t *testing.T) {
 	elsewhere := uuid.NewV7()
 	w.cycles[elsewhere] = domain.Cycle{ID: elsewhere, ProjectID: uuid.NewV7()}
 	// 2026-11-06 17:00 UTC is the 7th in Shanghai: the cycle of the 7th is current there, upcoming in UTC.
-	w.now = time.Date(2026, 11, 6, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 6, 17, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
 		archived bool
 		list     string
 		want     []uuid.UUID
 		status   domain.Status
 	}{{false, "ListCycles", []uuid.UUID{lockCycle}, domain.StatusCurrent}, {true, "ListCycles archived", []uuid.UUID{other}, domain.StatusCompleted}} {
-		w.calls = nil
-		got, err := w.list(lockProject, tt.archived)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := []string{"Begin", "Facts", "Authorize cycle.read", tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts",
-			"Now", "End"}; !slices.Equal(w.calls, want) {
-			t.Fatalf("archived=%t: calls\n%q\nwant\n%q", tt.archived, w.calls, want)
-		}
-		var ids []uuid.UUID
-		for _, c := range got {
-			ids = append(ids, c.ID)
-			if c.Status != tt.status {
-				t.Errorf("archived=%t: %s is %s, want %s", tt.archived, c.ID, c.Status, tt.status)
+		t.Run(tt.list, func(t *testing.T) {
+			w.calls = nil
+			got, err := w.list(lockProject, tt.archived)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		if !slices.Equal(ids, tt.want) {
-			t.Errorf("archived=%t: cycles %v, want %v", tt.archived, ids, tt.want)
-		}
+			w.wantRead(t, domain.ActionCycleRead, tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
+			var ids []uuid.UUID
+			for _, c := range got {
+				ids = append(ids, c.ID)
+				if c.Status != tt.status {
+					t.Errorf("%s is %s, want %s", c.ID, c.Status, tt.status)
+				}
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("cycles %v, want %v", ids, tt.want)
+			}
+		})
 	}
 	// A project without cycles lists none, as an empty list.
 	empty := uuid.NewV7()
@@ -140,15 +137,17 @@ func TestReadsRefuse(t *testing.T) {
 		{"archived project", func(w *lockWorld) { f := w.facts[lockProject]; f.Archived = true; w.facts[lockProject] = f }, nil, nil},
 		{"cycles off", func(w *lockWorld) { f := w.facts[lockProject]; f.CycleView = false; w.facts[lockProject] = f }, nil, nil},
 	} {
-		w := newLockWorld()
-		tt.change(w)
-		if _, err := w.get(lockCycle); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
-			t.Errorf("%s: get = %v, want %v", tt.name, err, tt.getWant)
-		}
-		w = newLockWorld()
-		tt.change(w)
-		if _, err := w.list(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
-			t.Errorf("%s: list = %v, want %v", tt.name, err, tt.listWant)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newLockWorld()
+			tt.change(w)
+			if _, err := w.get(lockCycle); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
+				t.Errorf("get = %v, want %v", err, tt.getWant)
+			}
+			w = newLockWorld()
+			tt.change(w)
+			if _, err := w.list(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
+				t.Errorf("list = %v, want %v", err, tt.listWant)
+			}
+		})
 	}
 }

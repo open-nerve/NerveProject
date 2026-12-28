@@ -50,11 +50,13 @@ func TestAWorkItemsAncestry(t *testing.T) {
 		{"x, in a loop", x, []uuid.UUID{x, y}},
 		{"no work item", uuid.NewV7(), nil},
 	} {
-		got, err := s.Ancestry(ctx, tt.id)
-		if want := slices.SortedFunc(slices.Values(tt.want), uuid.UUID.Compare); err != nil ||
-			!slices.Equal(slices.SortedFunc(slices.Values(got), uuid.UUID.Compare), want) {
-			t.Errorf("Ancestry(%s) = %v, %v; want %v in any order", tt.name, got, err, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.Ancestry(ctx, tt.id)
+			if want := slices.SortedFunc(slices.Values(tt.want), uuid.UUID.Compare); err != nil ||
+				!slices.Equal(slices.SortedFunc(slices.Values(got), uuid.UUID.Compare), want) {
+				t.Errorf("Ancestry(%s) = %v, %v; want %v in any order", tt.name, got, err, want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(context.Background())
 	stop()

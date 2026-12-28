@@ -72,11 +72,3 @@ func TestArchiveCycleThroughTheApp(t *testing.T) {
 		w.refusedPost(t, "bob", path(old, action), http.StatusConflict, "project.archived")
 	}
 }
-
-// refusedPost has the account name POST path, without a body, and checks it is refused with status and code.
-func (w issueWorld) refusedPost(t *testing.T, name, path string, status int, code string) {
-	t.Helper()
-	if got := refusalOf(t, []byte(w.send(t, name, http.MethodPost, path, "", status)), false); got != code {
-		t.Errorf("POST %s as %s = %s, want %s", path, name, got, code)
-	}
-}

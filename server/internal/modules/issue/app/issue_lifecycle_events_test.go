@@ -15,14 +15,14 @@ func TestIssueDeletionEvents(t *testing.T) {
 			_, w, id := newDelete()
 			w.issues.subtree = []uuid.UUID{uuid.NewV7(), id, uuid.NewV7()}
 			p := &recordedEvents{t: t, before: func(shared.Event) {
-				if len(w.issues.deletions) != 14 || w.issues.relationWrites != 1 {
-					t.Fatal("event preceded complete subtree batch writes")
+				if len(w.issues.deletions) != len(stepTables) || w.issues.relationWrites != 1 {
+					t.Fatalf("event preceded complete subtree batch writes: len(w.issues.deletions) = %d, want %d; w.issues.relationWrites = %d, want 1", len(w.issues.deletions), len(stepTables), w.issues.relationWrites)
 				}
 			}}
 			if fail {
 				p.fail = errDisk
 			}
-			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: p, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
+			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: w.log.clock(), Delete: removalOver(w, p)})
 			err := uc.Execute(as(alice), id)
 			if fail {
 				if !errors.Is(err, errDisk) || len(p.rows) != 1 {
@@ -62,13 +62,13 @@ func TestIssueArchivalEvents(t *testing.T) {
 					}
 					p := &recordedEvents{t: t, before: func(shared.Event) {
 						if w.issues.archival == nil || len(w.issues.activities) != 1 {
-							t.Fatal("event preceded archival and activity writes")
+							t.Fatalf("event preceded archival and activity writes: w.issues.archival = %+v; len(w.issues.activities) = %d, want 1", w.issues.archival, len(w.issues.activities))
 						}
 					}}
 					if fail {
 						p.fail = errDisk
 					}
-					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: w.log.clock()}
 					execute := app.NewUnarchiveIssue(d).Execute
 					kind := "issue.unarchived"
 					changes := []shared.Change{{Field: "archived_at", Old: evptr("archive"), New: evptr("restore")}}

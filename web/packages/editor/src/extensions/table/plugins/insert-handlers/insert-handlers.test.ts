@@ -119,6 +119,15 @@ describe.each([
     drop();
   });
 
+  it("leaves one with nothing but images in it", async () => {
+    const image =
+      '<td><image-component src="11111111-1111-4111-8111-111111111111" id="one" width="100px"></image-component></td>';
+    const { editor, move, drop } = await show(`<td><p>a</p></td>${image}`, image + image);
+    move(-far);
+    drop();
+    expect(tableRows(editor)).toEqual(["a _", "_ _"]);
+  });
+
   it("does nothing for another button of the mouse", async () => {
     const { editor, button, drop } = await show(CELLS["a b"], CELLS["c _"]);
     drop();

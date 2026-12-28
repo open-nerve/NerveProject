@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Asset, Content } from "@nerve/api-client";
+import type { Asset, AssetContent } from "@nerve/api-client";
 import { settle, track, until } from "./auth/fake-time";
 import { downloadAsset } from "./asset-download";
 
@@ -20,7 +20,7 @@ const asset: Asset = {
   created_at: "2026-11-05T00:00:00Z",
   updated_at: "2026-11-05T00:00:00Z",
 };
-const content: Content = {
+const content: AssetContent = {
   url: "/assets/storage/local/file?signature=a%2Fb+c&x=1&x=2",
   expires_at: new Date(now + 60_000).toISOString(),
 };
@@ -49,9 +49,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 function wire() {

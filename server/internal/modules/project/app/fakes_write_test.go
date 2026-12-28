@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeProject is a project as fakeStore holds it: its workspace, whether it
@@ -39,11 +40,11 @@ var bobsTabs = domain.Preferences{Navigation: domain.Navigation{DefaultTab: "mod
 // writeFixture is a write use case's fakes, sharing one log.
 type writeFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	store      *fakeStore
 	workspaces *fakeWorkspaces
 	members    *fakeMembers
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	issues     *fakeIssues
 	events     *fakeProjectEvents
 }
@@ -54,7 +55,7 @@ type writeFixture struct {
 // other caller sees nothing.
 func newWrites() *writeFixture {
 	log := &callLog{}
-	return &writeFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
+	return &writeFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
 		issues: &fakeIssues{log: log}, events: &fakeProjectEvents{log: log},
 		store: &fakeStore{log: log, projects: map[uuid.UUID]*fakeProject{
 			webID: {workspace: acme.ID, updated: now, members: map[uuid.UUID]app.Membership{
@@ -67,9 +68,7 @@ func newWrites() *writeFixture {
 				bob: {ID: bobInOps, Role: shared.RoleAdmin, Active: true},
 			}},
 		}},
-		auth: &fakeAuthorizer{log: log,
-			grants: map[grantKey]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}},
-			errs:   map[grantKey]error{{alice, acme.ID}: shared.Forbidden()}},
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}}, Errs: map[sharedtest.Who]error{{alice, acme.ID}: shared.Forbidden()}},
 	}
 }
 
@@ -102,22 +101,26 @@ func (f *fakeWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (
 	return acme, true, nil
 }
 
-// lockedTo are the calls of Locks on project before its own lock: the
-// transaction, the project's workspace, acme's row FOR SHARE.
-func lockedTo(project uuid.UUID) []string {
-	return []string{"Begin", "FindProject " + project.String(), "ShareWorkspaceByID " + acme.ID.String()}
-}
+// lockPath are the calls of Locks in a write's transaction, and the reads of
+// the row a write names among them; their order is lock_test.go's.
+var lockPath = sharedtest.LockPath{"FindProject", "ShareWorkspaceByID", "ShareMembers", "LockProject", "ShareProject", "MemberByID", "StateByID",
+	"LabelByID", "Authorize"}
 
-// lockedDecision are the calls of a write on project by user before its
-// checks: its locks (the workspace's, the project's FOR NO KEY UPDATE) and
-// the decision on action.
-func lockedDecision(user, project uuid.UUID, action shared.Action) []string {
-	return append(lockedTo(project), "LockProject "+project.String(), fmt.Sprintf("Authorize %s %s on %s/%s", user, action, acme.ID, project))
-}
+// How far a write got that Locks refused, or that refuses what they read,
+// before a call of its own after them (lockPath.WantGotTo): underTheLock, of a
+// write that begins with them; underHisLock, of one that locks its caller's
+// account first, checked at a first reading of the clock.
+var (
+	underTheLock = []string{sharedtest.UnderTheLock}
+	underHisLock = []string{"Now", "LockCaller", sharedtest.UnderTheLock}
+)
 
-// noProject are the calls of a write on a project that is not there: the
-// transaction, the project's workspace, which finds none.
-var noProject = []string{"Begin", "FindProject " + uuid.Nil().String()}
+// decided are the steps of a write by user on project, or on a row under it,
+// up to its decision on action: in its transaction, the project's lock, FOR
+// NO KEY UPDATE, then the decision.
+func decided(user, project uuid.UUID, action shared.Action) []string {
+	return []string{"Begin", "LockProject " + project.String(), fmt.Sprintf("Authorize %s %s on %s/%s", user, action, acme.ID, project)}
+}
 
 // fakeStore is the project store of the writes on a project: it logs each
 // call with its arguments, holds the projects by id, writes what it is
@@ -135,6 +138,13 @@ type fakeStore struct {
 	lowest   map[uuid.UUID]*float64
 	moved    uuid.UUID
 	deleted  bool // each project's lock finds nothing, as if it was deleted while the lock waited
+	changed  bool // UpdateProject has run
+	// readBack is what GetProject answers once UpdateProject has run: err
+	// fails it, and gone finds nothing, as if the project was lost.
+	readBack struct {
+		err  error
+		gone bool
+	}
 	// The reads of a row under a project by its id, a membership's
 	// (fakes_member_test.go), a state's (fakes_state_test.go) or a label's
 	// (fakes_label_test.go): how many ran, how those after the first answer,
@@ -192,12 +202,6 @@ func readRow[R any](ctx context.Context, f *fakeStore, name string, id uuid.UUID
 		*rowID = f.answersAs
 	}
 	return row, true, nil
-}
-
-// rowLocked are the calls of lockRowAndDecide by caller on the row id of project, read by read, up to its decision.
-func rowLocked(read string, id, project, caller uuid.UUID, action shared.Action) []string {
-	return []string{"Begin", read + " " + id.String(), "ShareWorkspaceByID " + acme.ID.String(), "LockProject " + project.String(),
-		read + " " + id.String(), fmt.Sprintf("Authorize %s %s on %s/%s", caller, action, acme.ID, project)}
 }
 
 func (f *fakeStore) fail(name string) error {
@@ -265,7 +269,7 @@ func (f *fakeStore) UpdateProject(ctx context.Context, id uuid.UUID, p domain.Pr
 	if err := f.fail("UpdateProject"); err != nil {
 		return err
 	}
-	f.projects[id].updated, f.projects[id].columns = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p)
+	f.projects[id].updated, f.projects[id].columns, f.changed = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p), true
 	return nil
 }
 
@@ -351,8 +355,11 @@ func (f *fakeStore) GetProject(ctx context.Context, id, userID uuid.UUID) (domai
 	if err := f.fail("GetProject"); err != nil {
 		return domain.Project{}, false, err
 	}
+	if f.changed && f.readBack.err != nil {
+		return domain.Project{}, false, f.readBack.err
+	}
 	p, ok := f.projects[id]
-	if !ok || f.missing {
+	if !ok || f.missing || f.changed && f.readBack.gone {
 		return domain.Project{}, false, nil
 	}
 	out := p.columns

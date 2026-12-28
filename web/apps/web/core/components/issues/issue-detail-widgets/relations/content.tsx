@@ -27,13 +27,14 @@ import { DetailResourceError } from "../resource-error";
 type Props = {
   workspaceSlug: string;
   issueId: string;
+  relations: Record<TIssueRelationTypes, string[]>;
   disabled: boolean;
 };
 
 type TRowDialog = { kind: "update" | "delete"; issue: Issue };
 
 export const RelationsCollapsibleContent = observer(function RelationsCollapsibleContent(props: Props) {
-  const { workspaceSlug, issueId, disabled = false } = props;
+  const { workspaceSlug, issueId, relations, disabled = false } = props;
   // nerve hooks
   const { t } = useTranslation();
   // state
@@ -41,7 +42,7 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
 
   // store hooks
   const {
-    relation: { getRelationsByIssueId, getError, retry, getProjectId },
+    relation: { getError, retry, getProjectId },
   } = useIssueDetail();
   const { toggleEditIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
 
@@ -49,7 +50,7 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
   const issueOperations = useRelationOperations(workspaceSlug, issueId);
 
   // derived values
-  const relations = getRelationsByIssueId(issueId);
+  const projectId = getProjectId(issueId);
 
   const openRowDialog = (kind: TRowDialog["kind"], issue: Issue) => {
     setRowDialog({ kind, issue });
@@ -61,19 +62,6 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
     toggleEditIssueModal(false);
     toggleDeleteIssueModal(null);
   };
-
-  // if relations are not available, return null
-  const projectId = getProjectId(issueId);
-  const error = (
-    <DetailResourceError
-      error={getError(issueId)}
-      workspaceSlug={workspaceSlug}
-      projectId={projectId}
-      issueId={issueId}
-      retry={() => (projectId ? retry(workspaceSlug, projectId, issueId) : Promise.resolve())}
-    />
-  );
-  if (!relations) return error;
 
   // map relations to array
   const relationsArray = (Object.keys(relations) as TIssueRelationTypes[])
@@ -95,7 +83,13 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
 
   return (
     <>
-      {error}
+      <DetailResourceError
+        error={getError(issueId)}
+        workspaceSlug={workspaceSlug}
+        projectId={projectId}
+        issueId={issueId}
+        retry={() => (projectId ? retry(workspaceSlug, projectId, issueId) : Promise.resolve())}
+      />
       <div className="flex flex-col">
         {filteredRelationsArray.map((relation) => (
           <div key={relation.relationKey}>

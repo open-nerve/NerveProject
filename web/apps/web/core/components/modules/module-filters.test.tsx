@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { button, draw, find, host, key, press, type } from "@/lib/fake-dom";
+import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module-filter.store";
 import { ModuleAppliedFiltersList } from "./applied-filters/root";
 import { membersAtAnotherRouter } from "./fake-module-members";
 import { ModuleViewHeader } from "./module-view-header";
@@ -16,7 +16,7 @@ import { ModuleViewHeader } from "./module-view-header";
 // applied, each removable, all clearable. The days are the project's calendar days, in a zone behind UTC.
 
 const held = vi.hoisted(() => ({
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   members: undefined as unknown as () => unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -32,59 +32,22 @@ vi.mock("@/components/assets/profile-image", () => ({
 const WEB = "p-web";
 const OPS = "p-ops";
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 21, 30) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   localStorage.clear();
   held.filters = new ModuleFilterStore();
   held.members = (await membersAtAnotherRouter()).useMember;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const render = (node: ReactNode) => act(async () => root.render(node));
+const render = (node: ReactNode) => draw(node);
 /** The header of web's list, or of its archive, at an address of acme. */
 const header = (list: ModuleListKind) => render(<ModuleViewHeader workspaceSlug="acme" projectId={WEB} list={list} />);
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const field = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
-/** Types text into input, as a person does. */
-async function type(input: HTMLInputElement | null, text: string) {
-  await act(async () => {
-    if (!input) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-const press = (input: HTMLInputElement | null, key: string) =>
-  act(async () => input?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
 /** The filters' button, named by its title. */
-const filtersButton = () => button("common.filters");
-async function openFilters() {
-  await act(async () => filtersButton()?.click());
-  await settle();
-}
+const filtersButton = () => find("button", "common.filters");
+const openFilters = () => press(filtersButton());
 /** Each filter of the menu, in its order: its title (its header's button) and the options under it. */
 const sections = () =>
   [...host.querySelectorAll("button[aria-expanded]")]
@@ -106,25 +69,25 @@ const option = (title: string, text: string) =>
 
 it("searches the project's list as typed; Escape clears the search, then closes it", async () => {
   await header("default");
-  await act(async () => button("common.search.label")?.click());
+  await act(async () => button("common.search.label").click());
   expect(document.activeElement).toBe(field("common.search.label"));
   await type(field("common.search.label"), "Auth");
   expect(held.filters.getSearchQuery(WEB, "default")).toBe("Auth");
   expect(held.filters.getSearchQuery(WEB, "archived")).toBe("");
   expect(held.filters.getSearchQuery(OPS, "default")).toBe("");
-  await press(field("common.search.label"), "Escape");
+  await key("Escape", {}, field("common.search.label"));
   expect(held.filters.getSearchQuery(WEB, "default")).toBe("");
   expect(field("common.search.label")).not.toBeNull();
-  await press(field("common.search.label"), "Escape");
+  await key("Escape", {}, field("common.search.label"));
   expect(field("common.search.label")).toBeNull();
-  expect(button("common.search.label")).not.toBeUndefined();
+  expect(find("button", "common.search.label")).not.toBeUndefined();
 });
 
 it("keeps the archive's search open on its search kept from before; its clear closes it", async () => {
   held.filters.updateSearchQuery(WEB, "archived", "Old");
   await header("archived");
   expect(field("common.search.label")?.value).toBe("Old");
-  await act(async () => button("common.search.clear")?.click());
+  await act(async () => button("common.search.clear").click());
   expect(held.filters.getSearchQuery(WEB, "archived")).toBe("");
   expect(field("common.search.label")).toBeNull();
 });
@@ -229,13 +192,13 @@ it("says the filters applied, by translated names, each removable, and clears th
     "date_filter.before_day Nov 30, 2026",
   ])
     expect(said).toContain(name);
-  await act(async () => button("common.remove_item project_modules.status.planned")?.click());
+  await act(async () => button("common.remove_item project_modules.status.planned").click());
   expect(held.filters.getFilters(WEB, "default").status).toEqual(["completed"]);
-  await act(async () => button("common.remove_item Bob")?.click());
+  await act(async () => button("common.remove_item Bob").click());
   expect(held.filters.getFilters(WEB, "default").members).toEqual(["u-gone"]);
-  await act(async () => button("common.remove_item due_date")?.click());
+  await act(async () => button("common.remove_item due_date").click());
   expect(held.filters.getFilters(WEB, "default").target_date).toEqual([]);
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(held.filters.getFilters(WEB, "default")).toEqual({});
   expect(held.filters.getFilters(WEB, "archived")).toEqual({ start_date: ["1_weeks;after;fromnow"] });
   expect(host.innerHTML).toBe("");

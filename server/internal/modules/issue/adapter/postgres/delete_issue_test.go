@@ -24,6 +24,17 @@ func insertOf(t *testing.T, table string) inserter {
 	return batchStatements[i].insert
 }
 
+// issueStep runs the step of table in the deletion of a work item over s, no
+// project deleted.
+func issueStep(ctx context.Context, s *postgresadapter.Store, table string, d app.IssueDeletion) error {
+	for _, step := range s.IssueDeletion(app.NewRelationDeletions(s, relationDeletionProjects{})) {
+		if step.Table == table {
+			return step.Delete(ctx, d)
+		}
+	}
+	return errors.New("no step deletes " + table)
+}
+
 // A work item's subtree (M4 design 3.6, 3.9) is it and each undeleted work
 // item under it, however deep, archived ones too, in id order. In web, the
 // work item root has under it a, archived, and b; a has c under it; b has
@@ -66,10 +77,12 @@ func TestTheSubtreeOfAWorkItem(t *testing.T) {
 		{"d, deleted", d, nil},
 		{"no work item", uuid.NewV7(), nil},
 	} {
-		got, err := s.Subtree(ctx, tt.id)
-		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("Subtree(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.Subtree(ctx, tt.id)
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("Subtree(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(context.Background())
 	stop()
@@ -93,26 +106,14 @@ func TestTheSubtreeOfAWorkItem(t *testing.T) {
 // o its row as it was; every other column of every row is kept. Each
 // statement answers a failed write as its failure.
 func TestTheStatementsOfADeletedSubtreeDeleteItsRows(t *testing.T) {
-	for _, st := range []struct {
-		table  string
-		method func(*postgresadapter.Store, context.Context, app.IssueDeletion) error
-	}{
-		{"issues", (*postgresadapter.Store).DeleteIssueRows},
-		// intake_issues, one undeleted row a work item: TestTheIntakeStatementOfADeletedSubtreeDeletesItsRows.
-		{"issue_assignees", (*postgresadapter.Store).DeleteIssueAssigneeRows},
-		{"issue_labels", (*postgresadapter.Store).DeleteIssueLabelRows},
-		// cycle_issues, one undeleted row a work item: TestTheCycleStatementOfADeletedSubtreeDeletesItsRows.
-		{"module_issues", (*postgresadapter.Store).DeleteIssueModuleRows},
-		{"issue_links", (*postgresadapter.Store).DeleteIssueLinkRows},
-		{"issue_subscribers", (*postgresadapter.Store).DeleteIssueSubscriberRows},
-		{"issue_mentions", (*postgresadapter.Store).DeleteIssueMentionRows},
-		{"issue_description_versions", (*postgresadapter.Store).DeleteIssueDescriptionVersionRows},
-		{"issue_comments", (*postgresadapter.Store).DeleteIssueCommentRows},
-		{"issue_reactions", (*postgresadapter.Store).DeleteIssueReactionRows},
-		{"comment_reactions", (*postgresadapter.Store).DeleteIssueCommentReactionRows},
-		{"issue_activities", (*postgresadapter.Store).DeleteIssueActivityRows},
-	} {
-		t.Run(st.table, func(t *testing.T) {
+	for _, step := range postgresadapter.New(nil).IssueDeletion(nil) {
+		// A relation goes by which project owns it (delete_relations_test.go),
+		// and a work item has one undeleted intake row and one cycle row, so
+		// those have tests of their own below.
+		if slices.Contains([]string{"issue_relations", "intake_issues", "cycle_issues"}, step.Table) {
+			continue
+		}
+		t.Run(step.Table, func(t *testing.T) {
 			s, pool := newStore(t)
 			alice, bob := newAccount(t, pool, "alice@corp.com"), newAccount(t, pool, "bob@corp.com")
 			web := newProject(t, pool, newWorkspace(t, pool, "acme"), "WEB")
@@ -121,9 +122,9 @@ func TestTheStatementsOfADeletedSubtreeDeleteItsRows(t *testing.T) {
 				newIssue(t, pool, web, id, n+1, alice)
 			}
 			deleted, earlier := []uuid.UUID{item, sub}, []uuid.UUID{gone}
-			if st.table != "issues" {
+			if step.Table != "issues" {
 				a, b, c, d, g, o := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-				insert := insertOf(t, st.table)
+				insert := insertOf(t, step.Table)
 				for n, row := range []struct{ issue, id uuid.UUID }{{item, a}, {item, b}, {item, c}, {sub, d}, {gone, g}, {other, o}} {
 					insert(t, pool, web, row.issue, row.id, alice, n)
 				}
@@ -131,28 +132,28 @@ func TestTheStatementsOfADeletedSubtreeDeleteItsRows(t *testing.T) {
 			}
 			before, later := now.Add(-time.Hour), now.Add(time.Hour)
 			for _, id := range earlier {
-				exec(t, pool, "UPDATE "+st.table+" SET deleted_at = $2, updated_at = $2, updated_by_id = $3 WHERE id = $1", id, before, alice)
+				exec(t, pool, "UPDATE "+step.Table+" SET deleted_at = $2, updated_at = $2, updated_by_id = $3 WHERE id = $1", id, before, alice)
 			}
-			rows, stamps := rowsAsText(t, pool, st.table), audits(t, pool, st.table)
+			rows, stamps := rowsAsText(t, pool, step.Table), audits(t, pool, step.Table)
 
-			if err := st.method(s, context.Background(), app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
+			if err := issueStep(context.Background(), s, step.Table, app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
 				t.Fatal(err)
 			}
 
-			if after := rowsAsText(t, pool, st.table); !maps.Equal(after, rows) {
+			if after := rowsAsText(t, pool, step.Table); !maps.Equal(after, rows) {
 				t.Errorf("the rows but their audit columns:\n%v\nwant them as they were:\n%v", after, rows)
 			}
 			want := maps.Clone(stamps)
 			for _, id := range deleted {
 				want[id] = deletion(later, bob)
 			}
-			if after := audits(t, pool, st.table); !maps.Equal(after, want) {
+			if after := audits(t, pool, step.Table); !maps.Equal(after, want) {
 				t.Errorf("the audit columns:\n%v\nwant\n%v", after, want)
 			}
 
 			cancelled, cancel := context.WithCancel(context.Background())
 			cancel()
-			if err := st.method(s, cancelled, app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
+			if err := issueStep(cancelled, s, step.Table, app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
 				t.Errorf("the statement on a cancelled context = %v; want context.Canceled", err)
 			}
 		})
@@ -192,7 +193,7 @@ func TestTheCycleStatementOfADeletedSubtreeDeletesItsRows(t *testing.T) {
 	}
 	rows, stamps := rowsAsText(t, pool, "cycle_issues"), audits(t, pool, "cycle_issues")
 
-	if err := s.DeleteIssueCycleRows(context.Background(), app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
+	if err := issueStep(context.Background(), s, "cycle_issues", app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,7 +209,7 @@ func TestTheCycleStatementOfADeletedSubtreeDeletesItsRows(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.DeleteIssueCycleRows(cancelled, app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
+	if err := issueStep(cancelled, s, "cycle_issues", app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
 		t.Errorf("the statement on a cancelled context = %v; want context.Canceled", err)
 	}
 }
@@ -248,7 +249,7 @@ func TestTheIntakeStatementOfADeletedSubtreeDeletesItsRows(t *testing.T) {
 	}
 	rows, stamps := rowsAsText(t, pool, "intake_issues"), audits(t, pool, "intake_issues")
 
-	if err := s.DeleteIssueIntakeRows(context.Background(), app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
+	if err := issueStep(context.Background(), s, "intake_issues", app.IssueDeletion{IssueIDs: []uuid.UUID{sub, item, gone}, By: bob, At: later}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -264,7 +265,7 @@ func TestTheIntakeStatementOfADeletedSubtreeDeletesItsRows(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.DeleteIssueIntakeRows(cancelled, app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
+	if err := issueStep(cancelled, s, "intake_issues", app.IssueDeletion{IssueIDs: []uuid.UUID{other}, By: bob, At: later}); !errors.Is(err, context.Canceled) {
 		t.Errorf("the statement on a cancelled context = %v; want context.Canceled", err)
 	}
 }

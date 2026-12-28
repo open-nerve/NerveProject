@@ -6,22 +6,14 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
-import type { RootStore } from "@/store/root.store";
+import { click, key } from "@/lib/fake-dom";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { bodyImagesTab } from "./fake-body-images";
 import { contentAssetOf, imageFile } from "@/store/asset/fake-assets";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -37,22 +29,12 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {
       readonly clipboardData = null;
     }
   );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
@@ -64,9 +46,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const text = () => document.body.textContent ?? "";
@@ -198,7 +177,7 @@ it("another's description is offered while an image of the stored one lacks its 
   await tab.render();
   await priorityAnsweredWith({ description_html: theirBody });
   expect(text()).toContain("content_files.input.busy");
-  await tab.click("content_files.input.latest");
+  await click("content_files.input.latest");
   expect(tab.editor()!.textContent).toBe("Don't touch");
   expect(text()).not.toContain("content_files.input");
   await tab.debounce();
@@ -299,7 +278,7 @@ it.each(["pasted into the description", "picked for an image the stored descript
     expect(text(), "now that it is input").toContain("content_files.input.conflict");
     expect(offers()).toEqual([true, true]);
     expect(tab.patches(), "nor is theirs overwritten unasked").toHaveLength(1);
-    await tab.click("content_files.input.keep");
+    await click("content_files.input.keep");
     await waitForPickerDOM(() => tab.patches().length === 2, "the user's choice saved");
     const [id] = [...tab.assets.keys()];
     expect(tab.patches()[1]!.body).toMatchObject({ description_html: expect.stringContaining(`src="${id}"`) });
@@ -311,7 +290,7 @@ it("choosing the latest saved content shows another's description and saves noth
   await tab.typeBody("Mine ");
   await priorityAnsweredWith({ description_html: theirBody });
   expect(text()).toContain("content_files.input.conflict");
-  await tab.click("content_files.input.latest");
+  await click("content_files.input.latest");
   expect(tab.editor()!.textContent).toBe("Don't touch");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
@@ -353,14 +332,7 @@ it("undoing after another's description was taken over neither brings the old on
   expect(tab.patches()).toHaveLength(1);
   await priorityAnsweredWith({ description_html: theirBody });
   expect(shown()).toBe("Don't touch");
-  const undo = () =>
-    act(async () =>
-      tab
-        .editor()!
-        .dispatchEvent(
-          new KeyboardEvent("keydown", { key: "z", keyCode: 90, ctrlKey: true, bubbles: true, cancelable: true })
-        )
-    );
+  const undo = () => key("z", { keyCode: 90, ctrlKey: true }, tab.editor());
   await undo();
   await undo();
   await tab.debounce();

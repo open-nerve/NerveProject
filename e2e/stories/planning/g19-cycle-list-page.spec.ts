@@ -1,23 +1,19 @@
 import type { Page, Response } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { anotherTabSignsIn, shownNameOf } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
-import {
-  cyclePath,
-  cycleSection,
-  cyclesPath,
-  dayFromToday,
-  recordApi,
-  tabKey,
-  tabStops,
-  toast,
-  turnCycles,
-} from "../../fixtures/cycle-pages";
+import { cyclePath, cycleSection, cyclesPath, turnCycles } from "../../fixtures/cycle-pages";
 import { changeCyclePreferences, createCycle, cyclePreferencesRead } from "../../fixtures/cycles";
+import { dayFromToday } from "../../fixtures/days";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { tabKey, tabStops } from "../../fixtures/keys";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
   chooseFromRow,
   cycleListWorld,
@@ -30,9 +26,9 @@ import {
   rowOptions,
   shownItems,
 } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // G19, a cycle's page's work items (M6 P5b spec 2.1, 2.7, 2.8, 2.10; M4 handoff M6-02; v0 design 7.7), as mem and
 // Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late answer never
@@ -56,7 +52,10 @@ async function lateAnswerAway(page: Page, late: { release: () => Promise<Respons
   expect(await shownWithin(rowOptions(page, name)), `${name}, of the late answer`).toBe(false);
 }
 
-test("G19 (page): on Next's page the header's layouts, filters, display and new work item are reached by Tab, each by its name; Now's list read is held as the switcher opens Now and Next again, as Back and Forward come back to Next, and as Ops's Launch opens: each page lists its own work items, and Now's late answer comes to none", async ({
+// On Next's page the header's layouts, filters, display and new work item are reached by Tab, each by its name; Now's
+// list read is held as the switcher opens Now and Next again, as Back and Forward come back to Next, and as Ops's
+// Launch opens: each page lists its own work items, and Now's late answer comes to none.
+test("G19 (page): a cycle's page is worked by the keyboard, each control by its name", async ({
   api,
   browserName,
   signedInPage,
@@ -92,9 +91,9 @@ test("G19 (page): on Next's page the header's layouts, filters, display and new 
   // The switcher opens Now, whose list's answer nerve gives and the page waits for, then Next again: Next's page lists
   // Ship alone, and counts it; Now's answer comes to it late, and is not shown.
   const switched = await sentHeld(page, "GET", listed(w.web.id), () => switchCycle(page, "Next", "Now"));
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await switchCycle(page, "Now", "Next");
-  await expect(page).toHaveURL(w.path(next.id));
+  await expectArrival(page, w.path(next.id));
   await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
   await lateAnswerAway(page, switched, "Build");
   await expect(headerCount(page, "Next")).toHaveText("1");
@@ -103,10 +102,10 @@ test("G19 (page): on Next's page the header's layouts, filters, display and new 
   const back = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   await page.goForward();
-  await expect(page).toHaveURL(w.path(next.id));
+  await expectArrival(page, w.path(next.id));
   await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
   await lateAnswerAway(page, back, "Build");
   expect(await shownItems(page), "Next's work items, after Now's late answer").toEqual(["Ship"]);
@@ -116,15 +115,20 @@ test("G19 (page): on Next's page the header's layouts, filters, display and new 
   const away = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
-  await moveWithinApp(page, cyclePath(w.slug, ops.id, launch.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Deploy"]);
+  await expectArrival(page, w.path(now.id));
+  await moveWithinApp(page, cyclePath(w.slug, ops.id, launch.id), () =>
+    expect.poll(() => shownItems(page)).toEqual(["Deploy"])
+  );
   await lateAnswerAway(page, away, "Build");
   await expect(headerCount(page, "Launch")).toHaveText("1");
   await quiet();
 });
 
-test("G19 (page): Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build out of Now and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web again and Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and nothing fails", async ({
+// Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build out of Now
+// and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web again and
+// Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and nothing
+// fails.
+test("G19 (page): a cycle's page reading its list again keeps what it shows, and a late answer goes nowhere", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -141,16 +145,15 @@ test("G19 (page): Now's page reads its list again and nerve's answer is held; th
   await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan"]);
 
   // Web's cycles, then Back to Now, counted 2 as nerve answered, its list read again, nerve's answer held.
-  await moveWithinApp(page, cyclesPath(w.slug, w.web.id));
-  await expect(cycleSection(page, "Upcoming cycle")).toBeVisible();
+  await moveWithinApp(page, cyclesPath(w.slug, w.web.id), cycleSection(page, "Upcoming cycle"));
   const late = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   const membership = await projectMembershipOf(api, w.token, w.web.id, w.mem.id);
   // Whatever else is read of Web is answered while mem is still in it: all but the one held.
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect(await projectMemberWrites(api, w.web.id).remove(w.token, membership), "mem removed from Web").toEqual({
     status: 204,
   });
@@ -177,7 +180,11 @@ test("G19 (page): Now's page reads its list again and nerve's answer is held; th
   await expectListPageQuiet(page, watch);
 });
 
-test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items alone: the page follows her and lists her own, counted 1, and mem's late answer comes to nothing; as Acme's admin she may make a work item and takes hers out of Now; gus, Web's guest, signed in next, sees his own alone, counted 1, with neither a new work item nor a removal", async ({
+// Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items alone: the
+// page follows her and lists her own, counted 1, and mem's late answer comes to nothing; as Acme's admin she may make
+// a work item and takes hers out of Now; gus, Web's guest, signed in next, sees his own alone, counted 1, with neither
+// a new work item nor a removal.
+test("G19 (page): a list read held as another account signs in is not shown to it", async ({
   api,
   context,
   signedInPage,
@@ -205,7 +212,7 @@ test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's 
   expect(await shownItems(page)).toEqual(["Wanda's own"]);
   // Acme's admin, she may make a work item of Now and take hers out of it, as on Web's page (spec 2.6): nerve takes
   // both from the workspace's admin (issue.create, issue.update), whose project role is a guest's.
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await expect(quickAddButton(page)).toBeVisible();
   expect(await rowEntries(page, "Wanda's own")).toEqual([
     "Edit",
@@ -223,30 +230,32 @@ test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's 
   await (await anotherTabSignsIn(context, api, gus.email)).close();
   await expect.poll(() => shownItems(page)).toEqual(["Gus's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   expect(await rowEntries(page, "Gus's own")).toEqual(["Open in new tab", "Copy link"]);
   await quiet();
 });
 
-test("G19 (page): the card of Now, in progress, lists its 31 urgent and high work items by their own read, the newest first, 30 then the last by its cursor; Hot 31's row opens Now's page of the urgent and high ones, mem's own filters replaced, previewing Hot 31; there the sidebar's row of mem adds him to the filters and takes him out again; back on the card, mem's row of the assignees, once nerve keeps its change, opens Now's page of his work items, kept after a reload", async ({
+// The card of Now, in progress, lists its 31 urgent and high work items by their own read, the newest first, 30 then
+// the last by its cursor; Hot 31's row opens Now's page of the urgent and high ones, mem's own filters replaced,
+// previewing Hot 31; there the sidebar's row of mem adds him to the filters and takes him out again; back on the card,
+// mem's row of the assignees, once nerve keeps its change, opens Now's page of his work items, kept after a reload.
+test("G19 (page): the card of the cycle in progress lists its urgent and high work items by their own read", async ({
   api,
   signedInPage,
 }, testInfo) => {
   const w = await cycleListWorld(api, testInfo);
   const now = await w.cycle("Now", { start_date: dayFromToday(-3), end_date: dayFromToday(3) });
   // Hot 01 to Hot 30, high; Hot 31, urgent, mem's; Calm, low, the admin's; made in that order
-  const made = await Array.from({ length: 31 }, (_, n) => `Hot ${String(n + 1).padStart(2, "0")}`).reduce(
-    async (before, name, n) => [
-      ...(await before),
-      await w.item(name, {
+  const made: Issue[] = [];
+  for (let n = 1; n <= 31; n++)
+    made.push(
+      await w.item(`Hot ${String(n).padStart(2, "0")}`, {
         cycle_id: now.id,
-        priority: n === 30 ? "urgent" : "high",
-        assignee_ids: n === 30 ? [w.mem.id] : [],
-      }),
-    ],
-    Promise.resolve([] as Issue[])
-  );
+        priority: n === 31 ? "urgent" : "high",
+        assignee_ids: n === 31 ? [w.mem.id] : [],
+      })
+    );
   await w.item("Calm", { cycle_id: now.id, priority: "low", assignee_ids: [w.admin.id] });
   const token = w.mem.tokens.access_token;
   // mem's own filters of Now's page, which the card's read does not take, and its row replaces
@@ -278,12 +287,12 @@ test("G19 (page): the card of Now, in progress, lists its 31 urgent and high wor
 
   // Hot 31's row: Now's page of the urgent and high work items, mem's own filters replaced, Hot 31 previewed there.
   await rows.filter({ hasText: "Hot 31" }).click();
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("31");
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Hot 31");
+  const peek = peekView(page);
+  await expect(issueTitle(peek)).toHaveValue("Hot 31");
   expect(await filters()).toEqual({ priority: ["urgent", "high"] });
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peek).click();
 
   // The sidebar's row of mem adds him to the page's filters, said pressed, and takes him out again.
   const details = page.getByRole("button", { name: "Toggle details", exact: true });
@@ -302,7 +311,7 @@ test("G19 (page): the card of Now, in progress, lists its 31 urgent and high wor
   // Back on the card, mem's row of the assignees: its one change replaces the page's filters by him, and while nerve's
   // answer is held the card stays; once nerve answers, Now's page lists his work item alone, still after a reload.
   await page.goBack();
-  await expect(page).toHaveURL(list);
+  await expectArrival(page, list);
   await tab("Assignees").click();
   const mine = card
     .getByRole("tabpanel")
@@ -311,9 +320,9 @@ test("G19 (page): the card of Now, in progress, lists its 31 urgent and high wor
   const assigned = await sentHeld(page, "PATCH", preferences, () => mine.click());
   expect(assigned.body).toEqual({ filters: { assignee_id: [w.mem.id] } });
   expect(await shownWithin(details), "Now's page").toBe(false);
-  await expect(page).toHaveURL(list);
+  await expectArrival(page, list);
   expect((await assigned.release()).status()).toBe(200);
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect.poll(() => shownItems(page)).toEqual(["Hot 31"]);
   await page.reload();
   await expect.poll(() => shownItems(page)).toEqual(["Hot 31"]);

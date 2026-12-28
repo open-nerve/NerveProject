@@ -42,9 +42,6 @@ const shown = ({ filters, ...choices }: Chosen) =>
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
 });
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("viewsShown", () => {
   it("shows every view as the page opens, the last changed first", () => {

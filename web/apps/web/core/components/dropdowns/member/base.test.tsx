@@ -1,99 +1,60 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyShown, shown } from "@/lib/fake-controls";
+import type { ComponentProps } from "react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { FakeNerve } from "@/lib/auth/fake-nerve";
+import { RootStore } from "@/store/root.store";
 import { MemberDropdownBase } from "./base";
 
-// What the member dropdown keeps for its callers (M4–M7's rows among them) now that a CustomSearchSelect is under it
-// (M3 design 7.7, P10 spec 3): it renders on the server with a stand-in for the select (fake-controls.ts), which keeps
-// the props it was given, on a desktop unless the test says a phone.
+// The button of the member dropdown as a form's field: the one control Tab reaches, and the one its message is about.
+// Whom its list offers is dropdown.test.tsx, where the focus goes as it opens ../phone.test.tsx.
 
-const device = vi.hoisted(() => ({ isMobile: false }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
-vi.mock("@/hooks/store/use-member", () => ({
-  useMember: () => ({ getUserDetails: () => undefined, workspace: { isUserSuspended: () => false } }),
-}));
-vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
-
-/** Renders the lead's dropdown, given a tabIndex or not; gives its markup. */
-function render(tabIndex?: number) {
-  emptyShown();
-  return renderToStaticMarkup(
-    <MemberDropdownBase
-      getUserDetails={() => undefined}
-      memberIds={["u-me"]}
-      multiple={false}
-      value={null}
-      onChange={() => {}}
-      buttonVariant="border-with-text"
-      placeholder="Lead"
-      tabIndex={tabIndex}
-    />
-  );
-}
-
+let app: RootStore;
 beforeEach(() => {
-  device.isMobile = false;
+  app = new RootStore(new FakeNerve().client());
+});
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
 });
 
-describe("MemberDropdownBase", () => {
-  it("is a select, its one native trigger's content no control", () => {
-    const markup = render();
-    const button = renderToStaticMarkup(shown.searchSelects[0]?.customButton);
-    expect([
-      markup,
-      shown.searchSelects.length,
-      button.includes(">Lead</span>") && !button.includes("<button"),
-    ]).toEqual(["", 1, true]);
-  });
-
-  it("focuses the search as the list opens on a desktop, not on a phone", () => {
-    render();
-    const desktop = shown.searchSelects[0]?.focusSearchOnOpen;
-    device.isMobile = true;
-    render();
-    expect([desktop, shown.searchSelects[0]?.focusSearchOnOpen]).toEqual([true, false]);
-  });
-
-  it("gives the caller's tabIndex to the select's only native trigger", () => {
-    render(3);
-    const button = renderToStaticMarkup(shown.searchSelects[0]?.customButton);
-    expect([shown.searchSelects[0]?.tabIndex, button.includes("tabindex=")]).toEqual([3, false]);
-  });
-
-  // a form's field (a module's lead and members, P6a spec 2.7): its message describes the select, which nerve refused
-  it("gives the select what its form says of it: refused, and described by the message", () => {
-    emptyShown();
-    renderToStaticMarkup(
+/** Draws the lead's dropdown, no one picked; gives its button. */
+async function lead(props: Pick<ComponentProps<typeof MemberDropdownBase>, "tabIndex" | "invalid" | "describedBy">) {
+  await draw(
+    <MemoryRouter>
       <MemberDropdownBase
         getUserDetails={() => undefined}
         memberIds={["u-me"]}
-        multiple
-        value={[]}
+        multiple={false}
+        value={null}
         onChange={() => {}}
         buttonVariant="border-with-text"
-        invalid
-        describedBy="members-message"
+        placeholder="Lead"
+        {...props}
       />
-    );
-    const field = shown.searchSelects.map(({ invalid, describedBy }) => [invalid, describedBy]);
-    render();
-    const plain = shown.searchSelects.map(({ invalid, describedBy }) => [invalid, describedBy]);
-    expect([field, plain]).toEqual([[[true, "members-message"]], [[undefined, undefined]]]);
-  });
+    </MemoryRouter>,
+    app
+  );
+  return host.querySelector("button")!;
+}
 
-  it("keeps its list 12 pixels inside the window", () => {
-    render();
-    expect(shown.searchSelects[0]?.popperModifiers).toEqual([{ name: "preventOverflow", options: { padding: 12 } }]);
-  });
+it("is one native button that says whom it picks, and takes the caller's place in the Tab order", async () => {
+  const button = await lead({ tabIndex: 3 });
+  expect([button.textContent, button.tabIndex]).toEqual(["Lead", 3]);
+  expect(host.querySelectorAll("button, input, [tabindex]")).toHaveLength(1);
 });
 
-vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "w-acme" }) }));
+/** Whether a button says that it is refused, and by which message. */
+const says = (button: Element) => [button.getAttribute("aria-invalid"), button.getAttribute("aria-describedby")];
+
+// a form's field (a module's lead and members, P6a spec 2.7): its message describes the select, which nerve refused
+it("says of its form's refusal that it is refused, and by which message", async () => {
+  expect(says(await lead({}))).toEqual([null, null]);
+  expect(says(await lead({ invalid: true, describedBy: "members-message" }))).toEqual(["true", "members-message"]);
+});

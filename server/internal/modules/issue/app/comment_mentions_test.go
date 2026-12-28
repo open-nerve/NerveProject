@@ -32,7 +32,7 @@ func TestCommentCreatedEventMentions(t *testing.T) {
 	_, w, f, id := newComment()
 	w.project.mentionVisibility = []app.MemberVisibility{{ID: gus, Role: shared.RoleGuest, OwnOnly: true}, {ID: bob, Role: shared.RoleMember}}
 	p := &recordedEvents{t: t}
-	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
+	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: w.log.clock()})
 	html := "<p>Hi</p>" + mentioning(out, gus, bob, bob)
 	got, err := uc.Execute(as(alice), id, domain.NewComment{HTML: html})
 	if err != nil {
@@ -70,7 +70,7 @@ func TestCommentUpdatedEventMentions(t *testing.T) {
 			locked := "<p>Locked</p>" + mentioning(tc.locked...)
 			w.project.waited = func() { f.current.HTML = locked }
 			p := &recordedEvents{t: t}
-			u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
+			u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: w.log.clock()})
 			html := "<p>After</p>" + mentioning(tc.next...)
 			if _, err := u.Execute(as(alice), f.current.ID, html); err != nil {
 				t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A test delivery that cannot go ends in a few steps, sending nothing (M8 P2d spec §2.7 step 4 a, R10): its owner no
@@ -24,20 +25,22 @@ func TestATestDeliveryThatCannotGoEnds(t *testing.T) {
 		{"its secret not opening", func(w *drainWorld) { w.openErr = errDrainFailed }},
 		{"off, its owner refused", func(w *drainWorld) { w.hook.Active, w.refuse[bob] = false, shared.Forbidden() }},
 	} {
-		w := newDrainWorld(0)
-		w.addPing()
-		tt.set(w)
-		outcomes := []app.DrainOutcome{}
-		for range 3 {
-			outcome, err := w.work(t)
-			if outcomes = append(outcomes, outcome); err != nil || outcome == app.DrainDone {
-				break
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(0)
+			w.addPing()
+			tt.set(w)
+			outcomes := []app.DrainOutcome{}
+			for range 3 {
+				outcome, err := w.work(t)
+				if outcomes = append(outcomes, outcome); err != nil || outcome == app.DrainDone {
+					break
+				}
 			}
-		}
-		if outcomes[len(outcomes)-1] != app.DrainDone || len(w.rows) != 0 || len(w.sent) != 0 {
-			t.Errorf("%s: answered %v, rows %d, sent %d; want DrainDone within three steps, the test delivery ended unsent", tt.name, outcomes,
-				len(w.rows), len(w.sent))
-		}
+			if outcomes[len(outcomes)-1] != app.DrainDone || len(w.rows) != 0 || len(w.sent) != 0 {
+				t.Errorf("answered %v, rows %d, sent %d; want DrainDone within three steps, the test delivery ended unsent", outcomes,
+					len(w.rows), len(w.sent))
+			}
+		})
 	}
 }
 
@@ -51,9 +54,9 @@ func TestADisableThatDidNotWriteReadsAgain(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.disabled) != 0 || len(w.logs) != 1 || w.logs[0].OwnerID != alice {
 		t.Fatalf("Work = %v, %v, disabled %v, logged %+v; want DrainDone, on, the test delivery logged as alice's", outcome, err, w.disabled, w.logs)
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainRecheck, []string{"authorize bob webhook.write acme",
-		"disable owner_not_admin", "end write"}, drainRecheck, []string{"authorize alice webhook.write acme", "open", "end write", "post",
-		"begin write", "holds", "log alice", "finish ping", "end write"}, drainIdle, []string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainRecheck, []string{"Authorize bob webhook.write acme",
+		"DisableForOwner", "Commit write"}, drainRecheck, []string{"Authorize alice webhook.write acme", "Open", "Commit write", "Post outside tx",
+		"Begin write", "HoldsChain", "InsertLog alice", "Finish ping", "Commit write"}, drainIdle, []string{"Release slow=false"})...)
 }
 
 // Every step makes progress (M8 P2d spec §2.7, R12): stepping a chain again and again, a minute apart, whatever its
@@ -154,6 +157,7 @@ func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 || len(w.logs) != 0 {
 		t.Errorf("Work = %v, %v, rows %d, logged %d; want DrainMore, the row ended, no log row", outcome, err, len(w.rows), len(w.logs))
 	}
+	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "RecordStepError r1", "Finish r1", "Commit write")
 	if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) || !strings.Contains(lines[0], hook.String()) ||
 		!strings.Contains(lines[0], "failed") {
 		t.Errorf("ERROR lines %q; want one naming the webhook, the delivery and the error", lines)
@@ -174,13 +178,15 @@ func TestErrorsNotOnARowAreTheCallers(t *testing.T) {
 			w.renderErr, w.stepErr = func(domain.Resource) error { return errDrainFailed }, unrecorded
 		}, unrecorded},
 	} {
-		w := newDrainWorld(1)
-		tt.set(w)
-		if _, err := w.work(t); !errors.Is(err, errDrainFailed) || len(w.rows) != 1 || w.rows[0].Errors != 0 || len(w.sent) != 0 {
-			t.Errorf("%s: %v, rows %d; want the error, the row as it was", tt.name, err, len(w.rows))
-		} else if tt.also != nil && !errors.Is(err, tt.also) {
-			t.Errorf("%s: %v; want it to say why the record failed too", tt.name, err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(1)
+			tt.set(w)
+			if _, err := w.work(t); !errors.Is(err, errDrainFailed) || len(w.rows) != 1 || w.rows[0].Errors != 0 || len(w.sent) != 0 {
+				t.Errorf("%v, rows %d; want the error, the row as it was", err, len(w.rows))
+			} else if tt.also != nil && !errors.Is(err, tt.also) {
+				t.Errorf("%v; want it to say why the record failed too", err)
+			}
+		})
 	}
 }
 
@@ -197,17 +203,19 @@ func TestARowThatDoesNotReadEndsAtOnce(t *testing.T) {
 		{"a change of an unknown field", func(r *drainRow) { r.Changes = []byte(`[{"field": "name", "colour": "red"}]`) }},
 		{"its changes not a list", func(r *drainRow) { r.Changes = []byte(`{"field": "name"}`) }},
 	} {
-		w := newDrainWorld(2)
-		tt.set(w.rows[0])
-		id := w.rows[0].ID.String()
-		if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 ||
-			slices.Contains(w.calls, "step-error r1") {
-			t.Errorf("%s: Work = %v, %v, rows %d, sent %d, calls %q; want r1 ended, no step error, r2 sent", tt.name, outcome, err, len(w.rows),
-				len(w.sent), w.calls)
-		}
-		if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) {
-			t.Errorf("%s: ERROR lines %q; want one naming r1", tt.name, lines)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(2)
+			tt.set(w.rows[0])
+			id := w.rows[0].ID.String()
+			if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 {
+				t.Errorf("Work = %v, %v, rows %d, sent %d, backoffs %v; want r1 ended, no step error, r2 sent", outcome, err, len(w.rows),
+					len(w.sent), w.backoffs)
+			}
+			sharedtest.WantNone(t, w.calls, "RecordStepError")
+			if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) {
+				t.Errorf("ERROR lines %q; want one naming r1", lines)
+			}
+		})
 	}
 }
 

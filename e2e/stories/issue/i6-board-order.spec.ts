@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   createProject,
@@ -15,8 +14,12 @@ import {
   expectIssueUpdated,
   madeBy,
 } from "../../fixtures/assert/issue";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import {
   issueListProject,
@@ -25,7 +28,6 @@ import {
   expectListPageQuiet,
   expectListOrder,
 } from "../../fixtures/issue-list-page";
-import { registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { dragOnto } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -118,7 +120,7 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
   const { watch } = await openIssueList(page, memberSeed);
   const doneColumn = page.locator(`[id^="${done}__"]`);
   const todoColumn = page.locator(`[id^="${todo}__"]`);
-  const card = (id: string) => page.locator(`[id^="issue_${id}_"]`);
+  const card = (id: string) => issueBlock(page, id);
   await expectListOrder(doneColumn, [left.id, right.id]);
   await expectListOrder(todoColumn, [move.id]);
   const path = `/api/v0/issues/${move.id}`;
@@ -126,7 +128,6 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
     dragOnto(page, card(move.id), card(move.id), card(right.id), { x: 100, y: 4 })
   );
   expect(held.body).toEqual({ state_id: done, sort_order: 200 });
-  await c12Evidence(page, "B02", "drag-pending");
   await expectListOrder(doneColumn, [left.id, right.id]);
   await expectListOrder(todoColumn, [move.id]);
   expect(await held.release().then((response) => response.status())).toBe(200);
@@ -181,7 +182,6 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
   await expectListOrder(doneColumn, [move.id, right.id, left.id]);
   await expectListOrder(todoColumn, []);
   await expect(page.getByText("Your role does not allow this.", { exact: true })).toBeVisible();
-  await c12Evidence(page, "B02", "drag-refused");
   await page.reload();
   await expectListOrder(doneColumn, [move.id, right.id, left.id]);
   await expectListOrder(todoColumn, []);
@@ -197,3 +197,45 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
         : [],
   });
 });
+
+for (const sign of [1, -1]) {
+  test(`C12 (review): board drag retains a finite midpoint between extreme neighbors, sign=${sign}`, async ({
+    api,
+    db,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const { Done: done, Todo: todo } = seed.states;
+    const left = await createIssue(api, seed.member.token, seed.project.id, { name: "Extreme left", state_id: done });
+    const right = await createIssue(api, seed.member.token, seed.project.id, { name: "Extreme right", state_id: done });
+    const moving = await createIssue(api, seed.member.token, seed.project.id, {
+      name: "Move between extremes",
+      state_id: todo,
+    });
+    await updateIssue(api, seed.member.token, left.id, { sort_order: sign > 0 ? 1e308 : -1.6e308 });
+    await updateIssue(api, seed.member.token, right.id, { sort_order: sign > 0 ? 1.6e308 : -1e308 });
+    const prefs = await readProjectPreferences(api, seed.member.token, seed.project.id);
+    await saveListPreferences(api, seed, {
+      display_filters: {
+        ...prefs.display_filters,
+        layout: "kanban",
+        group_by: "state_id",
+        sub_group_by: null,
+        order_by: "sort_order",
+        show_empty_groups: true,
+      },
+    });
+    const { watch } = await openIssueList(page, seed);
+    const column = page.locator(`[id^="${done}__"]`);
+    const card = (id: string) => issueBlock(page, id);
+    await expectListOrder(column, [left.id, right.id]);
+    const held = await sentHeld(page, "PATCH", `/api/v0/issues/${moving.id}`, () =>
+      dragOnto(page, card(moving.id), card(moving.id), card(right.id), { x: 100, y: 4 })
+    );
+    expect(held.body).toEqual({ state_id: done, sort_order: sign * 1.3e308 });
+    expect((await held.release()).status()).toBe(200);
+    await expectListOrder(column, [left.id, moving.id, right.id]);
+    expect(await storedRows(db, "issues", { id: moving.id }, "sort_order")).toEqual([{ sort_order: sign * 1.3e308 }]);
+    await expectListPageQuiet(page, watch);
+  });
+}

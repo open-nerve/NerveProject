@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"testing"
@@ -11,35 +10,6 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
-
-func draftAsset(t *testing.T, w issueWorld, draft uuid.UUID, image bool) preparedAssetAnswer {
-	t.Helper()
-	purpose, name, mime, data := "DRAFT_ISSUE_ATTACHMENT", "file.txt", "text/plain", []byte("draft bytes")
-	if image {
-		purpose, name, mime, data = "DRAFT_ISSUE_DESCRIPTION", "image.png", "image/png", assetTestPNG(t)
-	}
-	return uploadedAssetHTTP(t, w, "alice", purpose, attachmentScope("draft", draft), name, mime, data)
-}
-
-func draftPayloadBody(t *testing.T, payload map[string]any) string {
-	t.Helper()
-	raw, err := json.Marshal(map[string]any{"payload": payload})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
-func draftAssetSnapshot(t *testing.T, w issueWorld) map[string]string {
-	t.Helper()
-	out := publishSnapshot(t, w)
-	var rows string
-	if err := w.pool.QueryRow(t.Context(), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]'::jsonb)::text FROM file_assets r").Scan(&rows); err != nil {
-		t.Fatal(err)
-	}
-	out["file_assets"] = rows
-	return out
-}
 
 // Saving partial content binds its references without normalizing the stored
 // JSON or enforcing publication's business values. Project moves include even

@@ -5,9 +5,9 @@
  */
 
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { useRefusedFocus } from "./refused-focus";
 
 // The focus a form gives the field it shows refused (M3 closeout, C11-1), in a browser's document (jsdom): a form of
@@ -27,8 +27,6 @@ const FIELDS: readonly (keyof Values)[] = ["first", "second"];
 /** What a control said of itself as it took the focus: whether it was invalid, and its description. */
 type FocusTaken = { invalid: string | null; description: string };
 
-let root: Root;
-let container: HTMLElement;
 let form: UseFormReturn<Values> | undefined;
 
 function Harness({ onForm }: { onForm: (methods: UseFormReturn<Values>) => void }) {
@@ -66,7 +64,7 @@ function renderedForm(): UseFormReturn<Values> {
 
 /** The control of the field name. */
 function control(name: keyof Values): HTMLInputElement {
-  const input = container.querySelector<HTMLInputElement>(`#${name}`);
+  const input = host.querySelector<HTMLInputElement>(`#${name}`);
   if (!input) throw new Error(`no control for ${name}`);
   return input;
 }
@@ -98,18 +96,11 @@ async function send(onValid: () => Promise<void> | void = () => undefined): Prom
 }
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => {
-    root.render(<Harness onForm={(each) => (form = each)} />);
-  });
+  await draw(<Harness onForm={(each) => (form = each)} />);
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await takeDown();
   form = undefined;
 });
 

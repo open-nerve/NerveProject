@@ -11,10 +11,11 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftUpdate, IssueDraftPayload, Project } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
+import { settle } from "@/lib/fake-dom";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
+import { offered } from "@/components/common/fake-quick-actions";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import type { IssuesModalProps } from "@/components/issues/issue-modal/modal";
 import { draftOf } from "@/store/issue/fake-issues";
@@ -23,22 +24,11 @@ import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-rows" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-rows" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
 // give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
@@ -54,7 +44,6 @@ let drafts: Draft[];
 let holding: (call: Call) => boolean;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   projectB = projectOf("B", tab.workspace.id, { id: "B" });
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, projectB]);
   drafts = [];
@@ -72,7 +61,6 @@ beforeEach(async () => {
     else states?.(call);
   };
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 
@@ -127,7 +115,6 @@ const readsOf = (project: string, domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/${project}/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const saves = (draft: string) =>
   tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path === `/api/v0/drafts/${draft}`);
 /** Opens the row's control of the field; its list shows once the project's list is read again. */
@@ -167,6 +154,25 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   );
   await act(async () => copy!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");
+});
+
+/** The items a menu shows. */
+const itemsOf = (menu: ParentNode | null) => [
+  ...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
+];
+it("offers of a draft, by its button and by a right click: changing it, copying it, moving it to the work items, deleting it", async () => {
+  await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
+  const row = document.querySelector<HTMLElement>('[data-issue-id="bare"]')!;
+  const items = ["common.actions.edit", "common.actions.make_a_copy", "move_to_project", "common.actions.delete"];
+  const button = row.querySelector<HTMLButtonElement>('button[aria-label="common.item_options Bare"]')!;
+  await act(async () => button.click());
+  await settle();
+  expect(offered(itemsOf(document.getElementById(button.getAttribute("aria-controls") ?? "")))).toEqual(items);
+  await act(async () =>
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }))
+  );
+  await settle();
+  expect(offered(itemsOf(document.querySelector('[data-context-menu="true"]')))).toEqual(items);
 });
 
 it("names the drafts' archived cycle and modules with their caption, each project's lists read once for all its drafts", async () => {

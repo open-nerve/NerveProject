@@ -17,7 +17,6 @@ let release: () => void;
 let host: HTMLDivElement, root: Root;
 /** What the probes saw: each value useRouterChange gave as the probe drew, and the reader useRouterNow gave. */
 const seen = { changes: [] as unknown[], now: undefined as (() => RouterState) | undefined, draws: 0 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function Changes() {
   seen.changes.push(useRouterChange());

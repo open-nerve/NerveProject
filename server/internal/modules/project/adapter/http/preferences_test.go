@@ -8,7 +8,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -23,7 +25,7 @@ type fakePreferences struct {
 }
 
 func (f *fakePreferences) Execute(ctx context.Context, projectID uuid.UUID) (domain.Preferences, error) {
-	f.calls = append(f.calls, "get "+caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, "get "+accounts.Caller(ctx)+" "+projectID.String())
 	return f.answer, f.err
 }
 
@@ -31,9 +33,14 @@ func (f *fakePreferences) Execute(ctx context.Context, projectID uuid.UUID) (dom
 type fakeUpdatePreferences struct{ *fakePreferences }
 
 func (f fakeUpdatePreferences) Execute(ctx context.Context, projectID uuid.UUID, p domain.PreferencesPatch) (domain.Preferences, error) {
-	f.calls = append(f.calls, "update "+caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, "update "+accounts.Caller(ctx)+" "+projectID.String())
 	f.got = append(f.got, p)
 	return f.answer, f.err
+}
+
+// preferencesOf is both of the preferences' use cases, f.
+func preferencesOf(f *fakePreferences) httpadapter.UseCases {
+	return httpadapter.UseCases{GetPreferences: f, UpdatePreferences: fakeUpdatePreferences{f}}
 }
 
 var (
@@ -56,8 +63,8 @@ func TestGetProjectPreferences(t *testing.T) {
 		{domain.Preferences{Navigation: domain.Navigation{DefaultTab: "work_items"}, SortOrder: 65535, DisplayFilters: domain.DefaultPreferences().DisplayFilters, DisplayProperties: domain.DefaultPreferences().DisplayProperties}, defaults},
 	} {
 		prefs := &fakePreferences{answer: tt.answer}
-		h := newServer(t, fakes{prefs: prefs})
-		if res, body := do(t, h, request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+		h := newServer(t, preferencesOf(prefs))
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.want)
 		}
 		if want := []string{"get bob " + webID.String()}; !slices.Equal(prefs.calls, want) {
@@ -71,7 +78,7 @@ func TestGetProjectPreferences(t *testing.T) {
 // field left out nil. The answer is 200 with the settings it answers.
 func TestUpdateProjectPreferencesPassesTheChange(t *testing.T) {
 	prefs := &fakePreferences{answer: bobsTabs}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	path := "/api/v0/me/projects/" + webID.String() + "/preferences"
 	for _, body := range []string{
 		`{"navigation":{"default_tab":"cycles","hide_in_more_menu":["intake","views"]},"sort_order":-2.5}`,
@@ -79,7 +86,7 @@ func TestUpdateProjectPreferencesPassesTheChange(t *testing.T) {
 		`{"navigation":{"default_tab":"pages","hide_in_more_menu":[]}}`,
 		`{"sort_order":0}`,
 	} {
-		if res, got := do(t, h, request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, tabsJSON)
 		}
 	}
@@ -102,13 +109,15 @@ func TestUpdateProjectPreferencesPassesTheChange(t *testing.T) {
 // the use case.
 func TestUpdateProjectPreferencesHoldsTheBodyToItsStructure(t *testing.T) {
 	prefs := &fakePreferences{answer: bobsTabs}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	for _, body := range []string{`{"pages":{}}`, `{"navigation":{"default_tab":"views"}}`, `{"navigation":{"hide_in_more_menu":[]}}`,
 		`{"navigation":null}`, `{"sort_order":null}`, `{"sort_order":"1"}`, `{"navigation":{"default_tab":"views","hide_in_more_menu":"views"}}`,
 		`{"navigation":{"default_tab":"views","hide_in_more_menu":[],"pages":[]}}`, `[]`} {
-		if res, got := do(t, h, request(http.MethodPatch, "/api/v0/me/projects/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusBadRequest {
-			t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/projects/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusBadRequest {
+				t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(prefs.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", prefs.calls)
@@ -135,13 +144,15 @@ func TestProjectPreferencesRefusals(t *testing.T) {
 				`"errors":[{"field":"navigation.default_tab","code":"invalid_format","message":"is not one of work_items, cycles, modules, views, intake"}]}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{prefs: &fakePreferences{err: tt.err}})
-		body := ""
-		if tt.method == http.MethodPatch {
-			body = `{"sort_order":1}`
-		}
-		if res, got := do(t, h, request(tt.method, path, "alice", body)); res.StatusCode != tt.status || got != tt.want+"\n" {
-			t.Errorf("%s %s = %d %s, want %d %s", tt.name, tt.method, res.StatusCode, got, tt.status, tt.want)
-		}
+		t.Run(tt.method+", "+tt.name, func(t *testing.T) {
+			h := newServer(t, preferencesOf(&fakePreferences{err: tt.err}))
+			body := ""
+			if tt.method == http.MethodPatch {
+				body = `{"sort_order":1}`
+			}
+			if res, got := apitest.Do(t, h, apitest.Request(tt.method, path, "alice", body)); res.StatusCode != tt.status || got != tt.want+"\n" {
+				t.Errorf("%s %s = %d %s, want %d %s", tt.name, tt.method, res.StatusCode, got, tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -5,8 +5,8 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMembersAdd, ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import { emptyShown, pick, shown, submitModalForm } from "@/lib/fake-controls";
+import type { AddProjectMembersRequest, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { emptyShown, chooseIn, shown, submitModalForm } from "@/lib/fake-controls";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberDetailsOf, projectOf } from "@/store/project/fake-projects";
 import { AddProjectMembersModal } from "./add-project-members-modal";
@@ -29,7 +29,7 @@ import { AccountTypeColumn } from "./settings/member-columns";
 const web = projectOf("WEB", "w-acme");
 const ann = membershipOf("ann");
 const store = vi.hoisted(() => ({
-  bulkAddMembersToProject: vi.fn((_projectId: string, _data: ProjectMembersAdd) => Promise.resolve([])),
+  bulkAddMembersToProject: vi.fn((_projectId: string, _data: AddProjectMembersRequest) => Promise.resolve([])),
   updateMemberRole: vi.fn((_projectId: string, _userId: string, _role: ProjectRole) => Promise.resolve()),
 }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
@@ -50,11 +50,8 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByI
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // the workspace members' fakes build the account's store, which imports the tab's session; a role's change is
 // followed in it
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** Each role a select offers: its name; the key the selects show it by (ROLE_DETAILS's, translated); its number. */
 const roles: { label: string; key: string; role: ProjectRole }[] = [
@@ -76,7 +73,7 @@ describe("the project's role selects", () => {
     const [roleSelect] = shown.selects;
     if (!members || !roleSelect) throw new Error("the modal showed no member or no role select");
     members.onChange(ann.member.id);
-    pick(roleSelect, key);
+    chooseIn(roleSelect, key);
     await submitModalForm();
     expect(store.bulkAddMembersToProject.mock.calls).toEqual([
       [web.id, { members: [{ member_id: ann.member.id, role }] }],
@@ -94,7 +91,7 @@ describe("the project's role selects", () => {
     );
     const [roleSelect] = shown.selects;
     if (!roleSelect) throw new Error("the column showed no role select");
-    pick(roleSelect, key);
+    chooseIn(roleSelect, key);
     expect(store.updateMemberRole.mock.calls).toEqual([[web.id, ann.member.id, role]]);
   });
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // recordedEvents records the events published to it, each checked in the
@@ -29,7 +31,7 @@ type recordedEvents struct {
 
 func (p *recordedEvents) Publish(ctx context.Context, e shared.Event) error {
 	p.t.Helper()
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		p.t.Fatal("event lost business transaction context")
 	}
 	if p.before != nil {
@@ -49,10 +51,10 @@ func (p *recordedEvents) PublishAll(ctx context.Context, events []shared.Event) 
 	return nil
 }
 func eventCreate(w *world, p shared.EventPublisher) *app.CreateIssue {
-	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}, Sanitizer: descriptionSanitizer{}})})
+	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock(), Sanitizer: descriptionSanitizer{}})})
 }
 func eventUpdate(w *world, p shared.EventPublisher) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: descriptionSanitizer{}})})
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: descriptionSanitizer{}})})
 }
 func evptr[T any](v T) *T { return &v }
 func wantIssueEvent(t *testing.T, p *recordedEvents, kind string, id uuid.UUID, changes []shared.Change) shared.Event {
@@ -78,7 +80,7 @@ func TestIssueCreatedEvent(t *testing.T) {
 			_, w := newCreate()
 			p := &recordedEvents{t: t, before: func(e shared.Event) {
 				if len(w.issues.versions) != 1 {
-					t.Fatal("create event preceded initial version")
+					t.Fatalf("create event preceded initial version: len(w.issues.versions) = %d, want 1", len(w.issues.versions))
 				}
 			}}
 			in := domain.NewIssue{Name: "  Fix  "}
@@ -116,6 +118,25 @@ func TestIssueCreatedEvent(t *testing.T) {
 				t.Fatalf("clock reads = %d, want one", n)
 			}
 		})
+	}
+}
+
+// Every field of a new work item's row is a change of issue.created, given or
+// not, but those the event has itself and the description's text.
+func TestIssueCreatedEventSaysEveryFieldOfTheRow(t *testing.T) {
+	change := map[string]string{"Name": "name", "DescriptionHTML": "description", "StateID": "state", "Priority": "priority", "StartDate": "start_date",
+		"TargetDate": "target_date", "ParentID": "parent", "SortOrder": "sort_order", "SequenceID": "sequence_id", "CompletedAt": "completed_at"}
+	leftOut := []string{"ID", "WorkspaceID", "ProjectID", "By", "At", "DescriptionStripped"}
+	_, w := newCreate()
+	p := &recordedEvents{t: t}
+	if _, err := eventCreate(w, p).Execute(as(alice), web, domain.NewIssue{Name: "Fix"}); err != nil {
+		t.Fatal(err)
+	}
+	for field := range reflect.TypeFor[app.IssueRow]().Fields() {
+		said := slices.ContainsFunc(p.rows[0].Changes, func(c shared.Change) bool { return c.Field == change[field.Name] })
+		if said == slices.Contains(leftOut, field.Name) {
+			t.Errorf("%s: said by the event %v; want it said, or left out here", field.Name, said)
+		}
 	}
 }
 
@@ -190,7 +211,7 @@ func TestIssueUpdatedEventSortOrder(t *testing.T) {
 		seen[e.ID] = true
 	}
 	if len(w.issues.activities) != 0 {
-		t.Fatal("sort-only event added activity")
+		t.Fatalf("sort-only event added activity: len(w.issues.activities) = %d, want 0", len(w.issues.activities))
 	}
 }
 
@@ -204,7 +225,7 @@ func TestIssueUpdatedEventDescriptionWindow(t *testing.T) {
 			p := &recordedEvents{t: t, before: func(e shared.Event) {
 				v := w.issues.versions[len(w.issues.versions)-1]
 				if v.HTML != "<p>New</p>" {
-					t.Fatal("published before description version")
+					t.Fatalf(`published before description version: v.HTML = %q, want "<p>New</p>"`, v.HTML)
 				}
 			}}
 			if _, err := eventUpdate(w, p).Execute(as(alice), id, domain.IssuePatch{DescriptionHTML: evptr("<p>New</p>")}); err != nil {
@@ -251,11 +272,11 @@ func TestIssueCreatedEventUniqueAndFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(p.rows) != 1 {
-			t.Fatal("missing create event")
+			t.Fatalf("missing create event: len(p.rows) = %d, want 1", len(p.rows))
 		}
 		e := p.rows[0]
 		if e.ID == (uuid.UUID{}) || e.ID == got.ID || seen[e.ID] {
-			t.Fatal("invalid or reused event ID")
+			t.Fatalf("invalid or reused event ID: e.ID = %+v; got.ID = %+v; seen[e.ID] = %t", e.ID, got.ID, seen[e.ID])
 		}
 		seen[e.ID] = true
 	}

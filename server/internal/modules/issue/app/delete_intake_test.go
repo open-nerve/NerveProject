@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // keptIntake is the intake rows' fake that keeps each deletion of an
@@ -45,10 +46,10 @@ func newIntakeDelete(t *testing.T) *intakeDeleteWorld {
 	w.issues.issue.StateID = triage.ID
 	intake := &keptIntake{fakeIntake: &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: {Status: domain.IntakePending}}}}
 	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
-	w.answers = app.NewAnswers(intake, noIssueAttachments{}, fixedAt(clockNow))
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, sharedtest.Clock{At: clockNow})
 	events := &recordedEvents{t: t}
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: events, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})
-	uc := app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: w.locks, Delete: removal, Intake: intake, Clock: clockAt{at: clockNow, log: w.log}})
+	removal := removalOver(w, events)
+	uc := app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: w.locks, Delete: removal, Intake: intake, Clock: w.log.clock()})
 	return &intakeDeleteWorld{world: w, uc: uc, intake: intake, events: events, id: id}
 }
 
@@ -75,11 +76,9 @@ func TestDeleteIntakeIssueDeletesAWorkItemNotAccepted(t *testing.T) {
 			if err := w.uc.Execute(as(alice), w.id); err != nil {
 				t.Fatal(err)
 			}
-			if calls := slices.Concat(deletedOn(w.id), []string{line("Subtree", w.id), "Now"}, deletingRows([]uuid.UUID{w.id})); !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
-			deletion := app.IssueDeletion{IssueIDs: []uuid.UUID{w.id}, By: alice, At: clockNow}
-			if want := slices.Repeat([]app.IssueDeletion{deletion}, 14); !reflect.DeepEqual(w.issues.deletions, want) {
+			sharedtest.WantWrites(t, w.log.calls, slices.Concat(deletedOn(w.id), []string{line("Subtree", w.id), "Now"}, deletingRows([]uuid.UUID{w.id}))...)
+			deletion := app.IssueDeletion{ProjectID: web, IssueIDs: []uuid.UUID{w.id}, By: alice, At: clockNow}
+			if want := slices.Repeat([]app.IssueDeletion{deletion}, len(stepTables)); !reflect.DeepEqual(w.issues.deletions, want) {
 				t.Errorf("the deletions %+v, want %+v", w.issues.deletions, want)
 			}
 			wantIssueEvent(t, w.events, domain.EventIssueDeleted, w.id, nil)
@@ -108,9 +107,7 @@ func TestDeleteIntakeIssueDeletesOnlyTheIntakeRowOfAnAcceptedItem(t *testing.T) 
 			if err := w.uc.Execute(as(alice), w.id); err != nil {
 				t.Fatal(err)
 			}
-			if calls := append(deletedOn(w.id), "Now", line("DeleteIntake", w.id)); !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, append(deletedOn(w.id), "Now", line("DeleteIntake", w.id))...)
 			if want := []app.IntakeDeletion{{IssueID: w.id, By: alice, At: clockNow}}; !reflect.DeepEqual(w.intake.deletions, want) {
 				t.Errorf("the intake rows deleted %+v, want %+v", w.intake.deletions, want)
 			}
@@ -164,37 +161,37 @@ func TestDeleteIntakeIssueRefusalOrder(t *testing.T) {
 		set    func(w *intakeDeleteWorld)
 		random bool
 		want   error
-		calls  int // of deletedOn's
+		at     string // as wantGotTo has it
 	}{
-		{"a work item not there", plain, true, domain.ErrIntakeNotFound, 1},
-		{"a project not seen", func(w *intakeDeleteWorld) { plain(w); w.auth.answers = []error{shared.ErrNotVisible} }, false, domain.ErrIntakeNotFound, 2},
+		{"a work item not there", plain, true, domain.ErrIntakeNotFound, "GetIssue outside tx"},
+		{"a project not seen", func(w *intakeDeleteWorld) { plain(w); w.auth.answers = []error{shared.ErrNotVisible} }, false, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"hidden by the guest rule, a role not allowed", func(w *intakeDeleteWorld) {
 			plain(w)
 			w.auth.answers, w.auth.grants = []error{shared.Forbidden()}, []shared.Grant{ownOnly}
-		}, false, domain.ErrIntakeNotFound, 2},
-		{"a role not allowed, no intake row", func(w *intakeDeleteWorld) { plain(w); w.auth.answers = []error{shared.Forbidden()} }, false, shared.Forbidden(), 2},
-		{"a role not allowed, its intake row", func(w *intakeDeleteWorld) { shut(w); w.auth.answers = []error{shared.Forbidden()} }, false, shared.Forbidden(), 2},
+		}, false, domain.ErrIntakeNotFound, "Authorize outside tx"},
+		{"a role not allowed, no intake row", func(w *intakeDeleteWorld) { plain(w); w.auth.answers = []error{shared.Forbidden()} }, false, shared.Forbidden(), "Authorize outside tx"},
+		{"a role not allowed, its intake row", func(w *intakeDeleteWorld) { shut(w); w.auth.answers = []error{shared.Forbidden()} }, false, shared.Forbidden(), "Authorize outside tx"},
 		{"a guest's own work item, a role not allowed", func(w *intakeDeleteWorld) {
 			shut(w)
 			w.issues.issue.By, w.auth.answers, w.auth.grants = alice, []error{shared.Forbidden()}, []shared.Grant{ownOnly}
-		}, false, shared.Forbidden(), 2},
-		{"no intake row", plain, false, domain.ErrIntakeNotFound, 2},
+		}, false, shared.Forbidden(), "Authorize outside tx"},
+		{"no intake row", plain, false, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"deleted while the lock waited", func(w *intakeDeleteWorld) { shut(w); w.project.waited = func() { w.issues.issue = nil } }, false,
-			domain.ErrIntakeNotFound, 5},
-		{"no longer allowed", func(w *intakeDeleteWorld) { shut(w); w.auth.answers = []error{nil, shared.Forbidden()} }, false, shared.Forbidden(), 6},
+			domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
+		{"no longer allowed", func(w *intakeDeleteWorld) { shut(w); w.auth.answers = []error{nil, shared.Forbidden()} }, false, shared.Forbidden(), sharedtest.UnderTheLock},
 		{"its intake row deleted while the lock waited", func(w *intakeDeleteWorld) {
 			shut(w)
 			w.project.waited = func() { delete(w.intake.facts, w.id) }
-		}, false, domain.ErrIntakeNotFound, 6},
-		{"archived, its intake off", shut, false, domain.ErrProjectArchived, 6},
-		{"its intake off", func(w *intakeDeleteWorld) { w.project.locked.IntakeView = false }, false, domain.ErrIntakeDisabled, 6},
+		}, false, domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
+		{"archived, its intake off", shut, false, domain.ErrProjectArchived, sharedtest.UnderTheLock},
+		{"its intake off", func(w *intakeDeleteWorld) { w.project.locked.IntakeView = false }, false, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
 		{"its intake turned off while the lock waited", func(w *intakeDeleteWorld) {
 			w.project.waited = func() { w.project.locked.IntakeView = false }
-		}, false, domain.ErrIntakeDisabled, 6},
+		}, false, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
 		{"accepted, its intake off", func(w *intakeDeleteWorld) {
 			w.intake.facts[w.id] = domain.IntakeFacts{Status: domain.IntakeAccepted}
 			w.project.locked.IntakeView = false
-		}, false, domain.ErrIntakeDisabled, 6},
+		}, false, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newIntakeDelete(t)
@@ -204,7 +201,7 @@ func TestDeleteIntakeIssueRefusalOrder(t *testing.T) {
 				id = uuid.NewV7()
 			}
 			err := w.uc.Execute(as(alice), id)
-			wantRefusal(t, w.world, err, tt.want, deletedOn(id)[:tt.calls])
+			wantRefusal(t, w.world, err, tt.want, tt.at)
 			var se *shared.Error
 			if tt.want == domain.ErrIntakeNotFound && (!errors.As(err, &se) || se != domain.ErrIntakeNotFound) {
 				t.Errorf("Execute() = %#v, want the very value a random id answers, %#v", err, domain.ErrIntakeNotFound)
@@ -225,7 +222,7 @@ func TestDeleteIntakeIssueStopsAtAFailingPort(t *testing.T) {
 		stored domain.IntakeStatus
 	}{
 		{"GetIssue", domain.IntakePending}, {"Authorize", domain.IntakePending}, {"Lock", domain.IntakePending}, {"Subtree", domain.IntakePending},
-		{"DeleteIssueIntakeRows", domain.IntakeDeclined}, {"DeleteIntake", domain.IntakeAccepted},
+		{"DeleteRows:intake_issues", domain.IntakeDeclined}, {"DeleteIntake", domain.IntakeAccepted},
 	} {
 		t.Run(tt.port, func(t *testing.T) {
 			w := newIntakeDelete(t)

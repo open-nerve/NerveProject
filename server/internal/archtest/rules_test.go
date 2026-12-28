@@ -39,9 +39,10 @@ func rules() []rule {
 		{"modules do not import each other", modulesAreIsolated},
 		{"platform does not import modules, bootstrap or internal/shared", platformIsBusinessFree},
 		{"only bootstrap imports modules", onlyBootstrapImportsModules},
+		{"bootstrap uses a module through its root, but for the adapters it builds itself", bootstrapStaysAtModuleRoots},
 		{"generated code is imported only by its own adapter", generatedCodeStaysInAdapter},
-		{"platform packages do not import each other, except config", platformPackagesAreIndependent},
-		{"test helpers (pgtest, apitest, clocktest, storagetest, s3test) are imported only by tests", testHelpersOnlyInTests},
+		{"platform packages do not import each other, except config and containertest", platformPackagesAreIndependent},
+		{"test helpers are imported only by tests and by each other", testHelpersOnlyInTests},
 		{"module packages live in domain, app or adapter, or at the module root", moduleLayoutIsKnown},
 		{"internal/shared imports only the standard library (not net/http or database/sql) and internal/shared", sharedKernelIsPure},
 	}
@@ -223,6 +224,26 @@ func onlyBootstrapImportsModules(from, to string) bool {
 		!inModuleDir(from, "internal/modules") && !inModuleDir(from, "internal/bootstrap")
 }
 
+// builtByBootstrap are the adapters that bootstrap builds itself, to give the
+// asset module: the drivers of the storage, of which it opens the one the
+// config names before any module exists, and the check of a file's content.
+var builtByBootstrap = []string{
+	"internal/modules/asset/adapter/content",
+	"internal/modules/asset/adapter/local",
+	"internal/modules/asset/adapter/s3",
+}
+
+// bootstrapStaysAtModuleRoots holds bootstrap to what a module exports at its
+// root, as the modules' types there say it, so that the layers behind it
+// change without the composition root.
+func bootstrapStaysAtModuleRoots(from, to string) bool {
+	if !inModuleDir(from, "internal/bootstrap") {
+		return false
+	}
+	_, layer, ok := moduleOf(to)
+	return ok && layer != "" && !slices.ContainsFunc(builtByBootstrap, func(dir string) bool { return inModuleDir(to, dir) })
+}
+
 // generatedCodeStaysInAdapter lets only an adapter import its own generated
 // code: modules/<m>/adapter/<a>/gen (oapi-codegen for http, sqlc for
 // postgres) is imported by modules/<m>/adapter/<a> and its own subpackages.
@@ -256,14 +277,26 @@ func platformPackagesAreIndependent(from, to string) bool {
 		return false
 	}
 	tp, ok := platformOf(to)
-	return ok && tp != fp && tp != "config"
+	return ok && tp != fp && tp != "config" && tp != "containertest"
 }
 
-func testHelpersOnlyInTests(_, to string) bool {
-	// The graph holds no test files, so any importer is production code.
-	return inModuleDir(to, "internal/platform/postgres/pgtest") ||
-		inModuleDir(to, "internal/platform/httpserver/apitest") ||
-		inModuleDir(to, "internal/platform/clock/clocktest") ||
-		inModuleDir(to, "internal/platform/s3test") ||
-		inModuleDir(to, "internal/modules/asset/adapter/storagetest")
+// testHelpers are the packages that only help tests.
+var testHelpers = []string{
+	"internal/platform/clock/clocktest",
+	"internal/platform/containertest",
+	"internal/platform/httpserver/apitest",
+	"internal/platform/postgres/pgtest",
+	"internal/platform/purge/purgetest",
+	"internal/platform/s3test",
+	"internal/shared/sharedtest",
+	"internal/modules/asset/adapter/storagetest",
+}
+
+func testHelpersOnlyInTests(from, to string) bool {
+	// The graph holds no test files: an importer is production code, or a
+	// test helper itself.
+	helper := func(path string) bool {
+		return slices.ContainsFunc(testHelpers, func(dir string) bool { return inModuleDir(path, dir) })
+	}
+	return helper(to) && !helper(from)
 }

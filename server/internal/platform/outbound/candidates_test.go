@@ -80,24 +80,26 @@ func TestSilentCandidatesOfOneKindLeaveTheOtherItsTurn(t *testing.T) {
 		{"IPv6", six, "1.1.1.1", "1.1.1.1:80"},
 		{"IPv4", four, "2606:4700::1111", "[2606:4700::1111]:80"},
 	} {
-		deps := fixtureDeps(t, server.Listener.Addr().String())
-		candidates(&deps, append(slices.Clone(tt.silent), tt.answers)...)
-		var silent []string
-		for _, address := range tt.silent {
-			silent = append(silent, net.JoinHostPort(address, "80"))
-		}
-		dialled := make(chan string, 8)
-		silentDial(&deps, dialled, silent...)
+		t.Run(tt.name, func(t *testing.T) {
+			deps := fixtureDeps(t, server.Listener.Addr().String())
+			candidates(&deps, append(slices.Clone(tt.silent), tt.answers)...)
+			var silent []string
+			for _, address := range tt.silent {
+				silent = append(silent, net.JoinHostPort(address, "80"))
+			}
+			dialled := make(chan string, 8)
+			silentDial(&deps, dialled, silent...)
 
-		response, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", testLimits())
+			response, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", testLimits())
 
-		if err != nil || string(response.Body) != "reached" {
-			t.Errorf("silent %s: Get() = %q, %v; want the answer of the one other address", tt.name, response.Body, err)
-			continue
-		}
-		if len(dialled) != 2 || <-dialled != silent[0] || <-dialled != tt.then {
-			t.Errorf("silent %s: want its first address dialled, and then the other kind's", tt.name)
-		}
+			if err != nil || string(response.Body) != "reached" {
+				t.Errorf("silent %s: Get() = %q, %v; want the answer of the one other address", tt.name, response.Body, err)
+				return
+			}
+			if len(dialled) != 2 || <-dialled != silent[0] || <-dialled != tt.then {
+				t.Errorf("silent %s: want its first address dialled, and then the other kind's", tt.name)
+			}
+		})
 	}
 }
 

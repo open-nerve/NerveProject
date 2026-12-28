@@ -1,3 +1,5 @@
+import { newProjectCover } from "../../fixtures/assert/storage";
+import { wholeRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { expectImageBytes, imageRows, imageSHA } from "../../fixtures/profile-images";
@@ -30,23 +32,12 @@ test("F7 (API): one project POST binds its final cover and complete graph, refus
   const project = made.data;
   expect(project).toMatchObject({ cover_image_asset_id: prepared.id, cover_builtin_id: null });
   await expectImageBytes(baseURL, project.cover_image_url, project.cover_image_url_expires_at);
-  expect(
-    await db.query<{ valid: boolean }>(
-      `SELECT p.cover_image_asset_id=$2 AND a.project_id=p.id AND a.workspace_id=p.workspace_id AND a.scope_kind='project'
-      AND a.bound_at=p.created_at AND a.updated_at=p.created_at AND a.storage_metadata->'final'->>'sha256'=$3
-      AND (SELECT count(*) FROM project_members m WHERE m.project_id=p.id AND m.created_at=p.created_at)=1
-      AND (SELECT count(*) FROM project_user_properties m WHERE m.project_id=p.id AND m.created_at=p.created_at)=1
-      AND (SELECT count(*) FROM states s WHERE s.project_id=p.id AND s.created_at=p.created_at)=6 AS valid
-      FROM projects p JOIN file_assets a ON a.id=p.cover_image_asset_id WHERE p.id=$1`,
-      [project.id, prepared.id, imageSHA]
-    )
-  ).toEqual([{ valid: true }]);
+  expect(await newProjectCover(db, project.id, prepared.id, imageSHA)).toEqual([{ valid: true }]);
   const snapshot = () =>
-    db.query(
-      `SELECT (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM projects p WHERE workspace_id=$1) AS projects,
-    (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM file_assets a WHERE workspace_id=$1) AS assets`,
-      [w.workspace.id]
-    );
+    Promise.all([
+      wholeRows(db, "projects", { workspace_id: w.workspace.id }),
+      wholeRows(db, "file_assets", { workspace_id: w.workspace.id }),
+    ]);
   const before = await snapshot();
   const refused = await api.POST("/api/v0/workspaces/{slug}/projects", {
     params: { path: { slug } },

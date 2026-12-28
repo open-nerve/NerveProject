@@ -8,8 +8,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 // The rows of the permission matrix of one's own favorites (M7 P3c spec
@@ -167,11 +165,6 @@ func (s seeded) favorite(c caller) uuid.UUID {
 func seedMatrixFavorites(t *testing.T, pool *pgxpool.Pool, s seeded, at time.Time) {
 	t.Helper()
 	for _, c := range workspaceColumns {
-		tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO user_favorites (id, workspace_id, user_id, entity_type, name, sequence, created_by_id,
-				updated_by_id, created_at, updated_at)
-			VALUES ($1, $2, $3, 'folder', $4, 65535, $3, $3, $5, $5)`, s.favorite(c), s.workspace(workspaceOf(c)), s.account(c), ownFolder(c), at)
-		if err != nil || tag.RowsAffected() != 1 {
-			t.Fatalf("seeding %s's folder in %s: %d rows, %v; want 1", c, workspaceOf(c), tag.RowsAffected(), err)
-		}
+		insertFavorite(t, pool, s.favorite(c), s.workspace(workspaceOf(c)), s.account(c), "folder", columns{"name": ownFolder(c), "created_at": at, "updated_at": at})
 	}
 }

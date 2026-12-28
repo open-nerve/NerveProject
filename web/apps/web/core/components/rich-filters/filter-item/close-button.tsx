@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { CloseOutline } from "@makeplane/propel/icons";

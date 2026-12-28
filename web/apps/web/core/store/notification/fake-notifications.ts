@@ -8,14 +8,11 @@
 // nerve listed acme and beta, and the fetches that load a workspace's list or count into the store.
 
 import type { Notification, NotificationPage, NotificationUnreadCount, Workspace } from "@nerve/api-client";
+import { RootStore } from "@/store/root.store";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
-import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import type { NotificationFilters } from "@/lib/notification/filters";
 import type { WorkspaceRef } from "@/lib/workspace-ref";
 import type { INotificationStore } from "@/store/notification/notification.store";
-import { NotificationStore } from "@/store/notification/notification.store";
-import { RouterStore } from "@/store/router.store";
-import { WorkspaceRootStore } from "@/store/workspace";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 
 export const acme = workspaceOf("acme");
@@ -85,24 +82,15 @@ export const notificationRequests = {
   at: (notification: Pick<Notification, "id">) => `/api/v0/notifications/${notification.id}`,
 };
 
-/**
- * A notification store on the stores of a tab at acme's address, whose caller's acme and beta nerve listed; the
- * requests so far are forgotten. The router store is the tab's, for a test whose route names another workspace.
- */
+/** The stores of a tab at acme's address, whose caller's acme and beta nerve listed; the requests so far are forgotten. */
 export async function notificationTab() {
   const nerve = new FakeNerve();
   const api = nerve.client();
-  const router = new RouterStore();
-  const workspaceRoot = new WorkspaceRootStore(
-    fakeRoot({ observeProfileRead: withoutImageObservation, router }),
-    api,
-    () => () => true
-  );
-  router.setQuery({ workspaceSlug: acme.slug });
-  await loadWorkspaces(nerve, workspaceRoot, [acme, beta]);
+  const app = new RootStore(api);
+  app.router.setQuery({ workspaceSlug: acme.slug });
+  await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);
   nerve.calls.length = 0;
-  const store = new NotificationStore(fakeRoot({ workspaceRoot }), api);
-  return { nerve, api, router, workspaceRoot, store };
+  return { nerve, api, app, router: app.router, workspaceRoot: app.workspaceRoot, store: app.notification };
 }
 
 /** The store fetches the workspace's unread counts, and nerve gives count. */

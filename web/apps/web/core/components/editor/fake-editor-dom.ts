@@ -8,14 +8,6 @@ import { vi } from "vitest";
  */
 export function editorDOM() {
   vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.stubGlobal(
     "IntersectionObserver",
     class {
       constructor(private readonly report: IntersectionObserverCallback) {}
@@ -34,7 +26,6 @@ export function editorDOM() {
       readonly clipboardData = null;
     }
   );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {

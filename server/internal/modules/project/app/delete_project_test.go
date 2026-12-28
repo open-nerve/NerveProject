@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -11,19 +10,20 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newDelete is DeleteProject over newWrites' fakes, its clock logged.
 func newDelete() (*app.DeleteProject, *writeFixture) {
 	f := newWrites()
-	return app.NewDeleteProject(app.DeleteProjectDeps{Projects: f.store, Events: f.events, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f
+	return app.NewDeleteProject(app.DeleteProjectDeps{Projects: f.store, Events: f.events, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock()}), f
 }
 
-// deleted are the calls of bob's deletion of project: the locks, the
+// deleted are the steps of bob's deletion of project: the locks, the
 // decision, the clock, the five steps on that project alone, then its
 // transactional event.
 func deleted(project uuid.UUID) []string {
-	return slices.Concat(lockedDecision(bob, project, domain.ActionDelete), []string{"Now"},
+	return slices.Concat(decided(bob, project, domain.ActionDelete), []string{"Now"},
 		deletionSteps(acme.ID, project.String(), bob, clockNow),
 		[]string{fmt.Sprintf("Publish project.deleted %s by %s at %s", project, bob, clockNow.Format(timeFormat))})
 }
@@ -36,9 +36,10 @@ func deleted(project uuid.UUID) []string {
 func TestDeleteProject(t *testing.T) {
 	for _, project := range []uuid.UUID{webID, opsID} {
 		uc, f := newDelete()
-		if err := uc.Execute(as(bob), project); err != nil || !slices.Equal(f.log.calls, deleted(project)) {
-			t.Errorf("Execute(%s) = %v, calls\n%q\nwant\n%q", project, err, f.log.calls, deleted(project))
+		if err := uc.Execute(as(bob), project); err != nil {
+			t.Errorf("Execute(%s) = %v", project, err)
 		}
+		sharedtest.WantWrites(t, f.log.calls, deleted(project)...)
 		if len(f.events.events) != 1 {
 			t.Fatal("event count", f.events.events)
 		}
@@ -58,19 +59,17 @@ func TestDeleteProjectRefuses(t *testing.T) {
 		ctx   context.Context
 		id    uuid.UUID
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webID, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), domain.ErrNotFound, noProject},
-		{"not seen", as(erin), webID, domain.ErrNotFound, lockedDecision(erin, webID, domain.ActionDelete)},
-		{"a project member", as(alice), webID, shared.Forbidden(), lockedDecision(alice, webID, domain.ActionDelete)},
+		{"no project", as(bob), uuid.Nil(), domain.ErrNotFound, underTheLock},
+		{"not seen", as(erin), webID, domain.ErrNotFound, underTheLock},
+		{"a project member", as(alice), webID, shared.Forbidden(), underTheLock},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newDelete()
-			if err := uc.Execute(tt.ctx, tt.id); !sameError(err, tt.want) || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %v, calls %q; want %v, calls %q", err, f.log.calls, tt.want, tt.calls)
-			}
+			outcome{tt.name, tt.want, tt.steps}.check(t, uc.Execute(tt.ctx, tt.id), f)
 			if len(f.events.events) != 0 {
 				t.Fatal("refusal published", f.events.events)
 			}
@@ -83,27 +82,26 @@ func TestDeleteProjectRefuses(t *testing.T) {
 func TestDeleteProjectReturnsEachFailure(t *testing.T) {
 	all := deleted(webID)
 	tests := []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of all's ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, 4},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, 5},
-		{"the projects", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjects": errDisk} }, 7},
-		{"the members", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectMembers": errDisk} }, 8},
-		{"the display settings", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectPreferences": errDisk} }, 9},
-		{"the states", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteStates": errDisk} }, 10},
-		{"the labels", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteLabels": errDisk} }, 11},
-		{"the event", func(f *writeFixture) { f.events.err = errDisk }, 12},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 12},
+		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
+		{"the projects", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjects": errDisk} }, "DeleteProjects"},
+		{"the members", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectMembers": errDisk} }, "DeleteProjectMembers"},
+		{"the display settings", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectPreferences": errDisk} },
+			"DeleteProjectPreferences"},
+		{"the states", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteStates": errDisk} }, "DeleteStates"},
+		{"the labels", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteLabels": errDisk} }, "DeleteLabels"},
+		{"the event", func(f *writeFixture) { f.events.err = errDisk }, "Publish"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "Publish"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newDelete()
 			tt.fail(f)
-			if err := uc.Execute(as(bob), webID); !errors.Is(err, errDisk) || !slices.Equal(f.log.calls, all[:tt.calls]) {
-				t.Errorf("Execute() = %v, calls %q; want %v after %q", err, f.log.calls, errDisk, all[:tt.calls])
-			}
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, uc.Execute(as(bob), webID), f)
 		})
 	}
 }

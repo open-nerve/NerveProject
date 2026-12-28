@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { observable } from "mobx";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { Where } from "@/components/common/fake-quick-actions";
 import Layout from "./layout";
 import Page from "./page";
@@ -23,18 +24,20 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
 /** A project's views list at path, as the app's routes lay it out. */
 export function ListPages({ path }: { path: string }) {
   return (
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path=":workspaceSlug/projects/:projectId/views" element={<RouteOf Component={routeOf(Layout)} />}>
-            <Route index element={<RouteOf Component={routeOf(Page)} />} />
-          </Route>
-          <Route path=":workspaceSlug/settings/projects/:projectId/features/views" element={<p>the features</p>} />
-          <Route path="*" element={<p>elsewhere</p>} />
-        </Routes>
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path=":workspaceSlug/projects/:projectId/views" element={<RouteOf Component={routeOf(Layout)} />}>
+              <Route index element={<RouteOf Component={routeOf(Page)} />} />
+            </Route>
+            <Route path=":workspaceSlug/settings/projects/:projectId/features/views" element={<p>the features</p>} />
+            <Route path="*" element={<p>elsewhere</p>} />
+          </Routes>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 

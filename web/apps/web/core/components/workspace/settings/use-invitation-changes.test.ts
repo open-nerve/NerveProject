@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -27,9 +27,6 @@ vi.mock("@/hooks/store/use-member", () => ({
     },
   }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Each change the page makes, by its store change: the role's and the deletion's. */
 const changes = [
@@ -46,13 +43,11 @@ const changes = [
 ];
 
 beforeEach(() => {
-  signedIn();
   for (const store of [page.updateMemberInvitation, page.deleteMemberInvitation]) {
     store.mockReset();
     store.mockResolvedValue(undefined);
   }
   page.closeDialog.mockReset();
-  toasts.length = 0;
 });
 
 describe("useInvitationChanges", () => {

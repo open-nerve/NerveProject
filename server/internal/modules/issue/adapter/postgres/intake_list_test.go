@@ -215,17 +215,19 @@ func TestTheIntakeListSelectsItsRows(t *testing.T) {
 		{"no one's but an unknown creator's", map[string][]string{"status": {"declined"}}, f.guest, true, nil},
 		{"the guest who sees all", nil, f.guest, false, ids(f.all...)},
 	} {
-		rows := f.list(t, tc.raw, tc.actor, tc.ownOnly)
-		got := make([]uuid.UUID, len(rows))
-		for k, r := range rows {
-			got[k] = r.Issue.ID
-			if r.Total != int64(len(tc.want)) {
-				t.Errorf("%s: row %s total %d, want %d", tc.name, r.Issue.ID, r.Total, len(tc.want))
+		t.Run(tc.name, func(t *testing.T) {
+			rows := f.list(t, tc.raw, tc.actor, tc.ownOnly)
+			got := make([]uuid.UUID, len(rows))
+			for k, r := range rows {
+				got[k] = r.Issue.ID
+				if r.Total != int64(len(tc.want)) {
+					t.Errorf("row %s total %d, want %d", r.Issue.ID, r.Total, len(tc.want))
+				}
 			}
-		}
-		if slices.SortFunc(got, uuid.UUID.Compare); !slices.Equal(got, tc.want) {
-			t.Errorf("%s: rows %v, want %v", tc.name, got, tc.want)
-		}
+			if slices.SortFunc(got, uuid.UUID.Compare); !slices.Equal(got, tc.want) {
+				t.Errorf("rows %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

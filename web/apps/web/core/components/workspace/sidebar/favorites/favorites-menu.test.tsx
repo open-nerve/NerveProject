@@ -3,10 +3,10 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
+import { click, key, settle, type } from "@/lib/fake-dom";
 import { AppSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/sidebar";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { acme, at, favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
 import {
@@ -14,8 +14,6 @@ import {
   buttonNamed,
   mount,
   newTab,
-  press,
-  settle,
   shown,
   shownLinks,
   shownNames,
@@ -23,6 +21,7 @@ import {
   toggle,
   unmount,
 } from "./fake-favorites-sidebar";
+import { isSeen, look } from "@/lib/fake-look";
 
 // The sidebar's favorites section (M7/P7 spec 2.3, R5–R8): one toggle, named Favorites, says whether it is open, which
 // the browser keeps (closed at first); a new folder is offered where the pointer or the focus is in the section. Its
@@ -47,31 +46,14 @@ vi.mock("@/components/sidebar/sidebar-wrapper", () => import("./fake-favorites-s
 vi.mock("@/components/workspace/sidebar/sidebar-menu-items", () => import("./fake-favorites-sidebar"));
 vi.mock("@/components/workspace/sidebar/projects-list", () => import("./fake-favorites-sidebar"));
 vi.mock("@/components/workspace/sidebar/quick-actions", () => import("./fake-favorites-sidebar"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   newTab(15);
 });
 afterEach(async () => {
   await unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 // Later, a folder, holds Sprint (a cycle) and Board (a workspace's view); Web (a project) is at the top, below it.
@@ -85,7 +67,7 @@ const listed = [later, board, sprint, web];
 async function opened(list = listed) {
   await mount(AppSidebar);
   await answerRead(0, list);
-  if (toggle()?.getAttribute("aria-expanded") !== "true") await press(toggle());
+  if (toggle()?.getAttribute("aria-expanded") !== "true") await click(toggle());
 }
 /** The requests sent since the list was read. */
 const sent = () => sidebar.tab.nerve.calls.slice(1);
@@ -103,7 +85,7 @@ async function menu(name: string) {
 async function choose(name: string, item: string) {
   const chosen = (await menu(name)).find((one) => one.textContent?.trim() === item);
   if (!chosen) throw new Error(`the menu ${name} offers no ${item}`);
-  await press(chosen);
+  await click(chosen);
   await settle();
 }
 
@@ -112,7 +94,7 @@ it("has one toggle, named favorites, that says whether it is open, closed at fir
   await answerRead(0, listed);
   expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
   expect(shownNames()).toEqual([]);
-  await press(toggle());
+  await click(toggle());
   expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
   expect(JSON.parse(window.localStorage.getItem(IS_FAVORITE_MENU_OPEN) ?? "null")).toBe(true);
   await unmount();
@@ -125,7 +107,7 @@ it("lists the tree in nerve's order, each row a link to its target's page, a fol
   await opened();
   const folder = buttonNamed("Later")!;
   expect(folder.getAttribute("aria-expanded")).toBe("false");
-  await press(folder);
+  await click(folder);
   expect(folder.getAttribute("aria-expanded")).toBe("true");
   expect(shownNames()).toEqual(["Later", "Board", "Sprint", "Web"]);
   expect(shownLinks()).toEqual([
@@ -139,9 +121,10 @@ it("offers a new folder where the pointer or the focus is in the section, which 
   await mount(AppSidebar);
   await answerRead(0, listed);
   const create = buttonNamed("aria_labels.projects_sidebar.create_favorites_folder")!;
-  expect(create.className).toMatch(/group-hover\/favorites:opacity-100/);
-  expect(create.className).toMatch(/group-focus-within\/favorites:opacity-100/);
-  await press(create);
+  expect([isSeen(create), isSeen(create, { over: toggle()! })]).toEqual([false, true]);
+  await act(async () => toggle()!.focus());
+  expect(isSeen(create)).toBe(true);
+  await click(create);
   expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
   const line = shown().querySelector<HTMLInputElement>(
     'input[aria-label="aria_labels.projects_sidebar.enter_folder_name"]'
@@ -167,7 +150,7 @@ it("says why nerve refused a row's removal, and keeps the row", async () => {
   await until(() => sent().length === 1, "the deletion");
   await act(async () => sent()[0]!.answer(problem(403, "forbidden")));
   await settle();
-  expect(toasts.map(({ type }) => type)).toEqual(["error"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["error"]);
   expect(shownNames()).toEqual(["Later", "Web"]);
 });
 
@@ -197,30 +180,22 @@ const line = () =>
   shown().querySelector<HTMLInputElement>('input[aria-label="aria_labels.projects_sidebar.enter_folder_name"]');
 /** Types name into the folder's line and submits it by Enter, as the form does. */
 async function named(name: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(line(), name);
-    line()!.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(line(), name);
   await act(async () => {
     line()!.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
 }
-/** Presses Escape where the focus is. */
-const escape = () =>
-  act(async () => {
-    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  });
 
 it("gives the focus back to the new folder as its line closes, by Escape and once nerve made the folder", async () => {
   await opened();
   const create = buttonNamed("aria_labels.projects_sidebar.create_favorites_folder")!;
   await act(async () => create.focus());
-  await press(create);
+  await click(create);
   expect(document.activeElement).toBe(line());
-  await escape();
+  await key("Escape");
   expect(line()).toBeNull();
   expect(document.activeElement).toBe(create);
-  await press(create);
+  await click(create);
   await named("Soon");
   await until(() => sent().length === 1, "the creation");
   await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon", sequence: 85535 }))));
@@ -231,6 +206,12 @@ it("gives the focus back to the new folder as its line closes, by Escape and onc
 
 it("gives the focus back to the folder's menu once nerve renamed it, the row drawn as with its menu closed", async () => {
   await opened();
+  const ground = (row: HTMLElement) => look(row, "background-color");
+  const row = buttonNamed("Later")!.parentElement!;
+  const closed = ground(row);
+  await click(buttonNamed("common.item_options Later"));
+  expect(ground(row), "with its menu open").not.toBe(closed);
+  await key("Escape");
   await choose("common.item_options Later", "favorite_folder.rename");
   expect(document.activeElement).toBe(line());
   await named("Someday");
@@ -240,11 +221,9 @@ it("gives the focus back to the folder's menu once nerve renamed it, the row dra
   expect(line()).toBeNull();
   const options = buttonNamed("common.item_options Someday");
   expect(document.activeElement).toBe(options);
-  // no menu open: the row's background is not the open menu's, its options shown by the pointer or the focus alone
-  const row = buttonNamed("Someday")?.parentElement;
-  const menuShown = options?.closest('[data-main-menu="true"]');
-  expect([row?.classList.contains("bg-surface-2"), menuShown?.classList.contains("opacity-100")]).toEqual([
-    false,
-    false,
-  ]);
+  // no menu open: its options shown by the pointer or the focus alone
+  expect(ground(buttonNamed("Someday")!.parentElement!)).toBe(closed);
+  expect(isSeen(options!)).toBe(true);
+  await act(async () => options!.blur());
+  expect([isSeen(options!), isSeen(options!, { over: options! })]).toEqual([false, true]);
 });

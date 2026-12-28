@@ -46,7 +46,7 @@ func (w readWorld) inbox() app.Inbox {
 		Grants: []shared.ProjectGrant{{ProjectID: w.project}, {ProjectID: w.ops, OwnOnly: true}, {ProjectID: w.elsewhere}}}
 }
 
-// note is a notification a read test writes: purgeID(n), of the work item purgeID(1000+n), created at created (n
+// note is a notification a read test writes: numberedID(n), of the work item numberedID(1000+n), created at created (n
 // minutes before now when zero), of sender, in project (Web when zero) of workspace (the world's when zero), for
 // receiver (bob when zero), whose work item's creator is creator (nil: not known), sent by by (nil: nerve); read,
 // archived and deleted a minute before now when it says so; snoozed till snoozed.
@@ -93,7 +93,7 @@ func put(t *testing.T, pool *pgxpool.Pool, w readWorld, notes ...note) {
 		exec(t, pool, `INSERT INTO notifications (id, workspace_id, project_id, receiver_id, triggered_by_id, issue_id, issue_created_by_id, sender, data,
 			event_id, change_seq, read_at, archived_at, snoozed_till, created_at, updated_at, deleted_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, gen_random_uuid(), 0, $10, $11, $12, $13, $13, $14)`,
-			purgeID(n.n), workspace, project, receiver, n.by, purgeID(1000+n.n), n.creator, string(n.sender), data, at(n.read), at(n.archived), n.snoozed,
+			numberedID(n.n), workspace, project, receiver, n.by, numberedID(1000+n.n), n.creator, string(n.sender), data, at(n.read), at(n.archived), n.snoozed,
 			created, at(n.deleted))
 	}
 }
@@ -101,7 +101,7 @@ func put(t *testing.T, pool *pgxpool.Pool, w readWorld, notes ...note) {
 // noteData is the snapshot of note n.
 func noteData(n int) domain.Data {
 	done := "Done"
-	return domain.Data{Issue: domain.IssueSnapshot{ID: purgeID(1000 + n), Name: fmt.Sprintf("item %d", n), SequenceID: n, Identifier: "WEB", StateName: "Todo",
+	return domain.Data{Issue: domain.IssueSnapshot{ID: numberedID(1000 + n), Name: fmt.Sprintf("item %d", n), SequenceID: n, Identifier: "WEB", StateName: "Todo",
 		StateGroup: "unstarted"}, Change: domain.ChangeSnapshot{Field: "state", Verb: domain.VerbUpdated, NewValue: &done}}
 }
 
@@ -137,7 +137,7 @@ func readNotes(w readWorld) []note {
 func noteIDs(ns ...int) []uuid.UUID {
 	ids := make([]uuid.UUID, len(ns))
 	for i, n := range ns {
-		ids[i] = purgeID(n)
+		ids[i] = numberedID(n)
 	}
 	return ids
 }
@@ -196,7 +196,7 @@ func TestListNotifications(t *testing.T) {
 	page, err := s.ListNotifications(context.Background(), app.ListRead{Inbox: w.inbox(), Limit: 50,
 		Filter: domain.ListFilter{Filter: domain.Filter{Senders: mentions, Archived: true, Snoozed: true}}})
 	later := now.Add(time.Hour)
-	want := []app.Notification{{ID: purgeID(17), WorkspaceID: w.workspace, ProjectID: w.project, IssueID: purgeID(1017), Sender: domain.SenderMentioned,
+	want := []app.Notification{{ID: numberedID(17), WorkspaceID: w.workspace, ProjectID: w.project, IssueID: numberedID(1017), Sender: domain.SenderMentioned,
 		TriggeredByID: &w.alice, Data: noteData(17), State: domain.State{ReadAt: &minuteAgo, ArchivedAt: &minuteAgo, SnoozedTill: &later},
 		CreatedAt: now.Add(-17 * time.Minute)}}
 	if err != nil || !reflect.DeepEqual(page, want) {

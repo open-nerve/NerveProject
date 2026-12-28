@@ -29,30 +29,6 @@ func laterApp(t *testing.T, cfg config.Config, ahead time.Duration) string {
 	return server.URL
 }
 
-// markedBy is how many of the account name's notifications in acme his
-// mark-all-read with body marks, as its answer, {marked} and no other
-// key, says.
-func (w issueWorld) markedBy(t *testing.T, name, body string) int {
-	t.Helper()
-	answer := w.send(t, name, http.MethodPost, inboxPath+"/mark-all-read", body, http.StatusOK)
-	var marked int
-	decodeAnswer(t, string(listKeys(t, []byte(answer), "marked")["marked"]), &marked)
-	return marked
-}
-
-// unreadRows are the ids of the account name's undeleted unread
-// notifications in acme as stored, whether he reads them now or not,
-// sorted.
-func (w issueWorld) unreadRows(t *testing.T, name string) []string {
-	t.Helper()
-	var ids []string
-	for _, id := range queryIDs(t, w.pool, `SELECT id FROM notifications WHERE receiver_id = $1 AND workspace_id = $2 AND read_at IS NULL
-		AND deleted_at IS NULL`, w.ids[name], w.acme) {
-		ids = append(ids, id.String())
-	}
-	return slices.Sorted(slices.Values(ids))
-}
-
 // sortedIDs are ids, sorted.
 func sortedIDs(ids ...string) []string { return slices.Sorted(slices.Values(ids)) }
 

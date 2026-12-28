@@ -28,10 +28,12 @@ func TestChangesOfTheCycle(t *testing.T) {
 		{"joined", out, IssuePatch{SetCycleID: true, CycleID: &b}, &CycleChange{To: &b}},
 		{"none left", out, IssuePatch{SetCycleID: true}, nil},
 	} {
-		c := ChangesOf(tt.i, tt.p)
-		if !reflect.DeepEqual(c.Cycle, tt.want) || c.None() != (tt.want == nil) {
-			t.Errorf("%s: ChangesOf().Cycle = %+v, None() %t; want %+v, %t", tt.name, c.Cycle, c.None(), tt.want, tt.want == nil)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			c := ChangesOf(tt.i, tt.p)
+			if !reflect.DeepEqual(c.Cycle, tt.want) || c.None() != (tt.want == nil) {
+				t.Errorf("ChangesOf().Cycle = %+v, None() %t; want %+v, %t", c.Cycle, c.None(), tt.want, tt.want == nil)
+			}
+		})
 	}
 }
 
@@ -59,9 +61,11 @@ func TestCycleActivity(t *testing.T) {
 		{"moved", Changed[*Named]{Old: &sprint, New: &next}, moved},
 		{"left", Changed[*Named]{Old: &next}, left},
 	} {
-		if got := UpdateActivity(Update{Cycle: &tt.change}); !reflect.DeepEqual(got, []Activity{tt.want}) {
-			t.Errorf("%s: UpdateActivity() = %+v, want %+v", tt.name, got, []Activity{tt.want})
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := UpdateActivity(Update{Cycle: &tt.change}); !reflect.DeepEqual(got, []Activity{tt.want}) {
+				t.Errorf("UpdateActivity() = %+v, want %+v", got, []Activity{tt.want})
+			}
+		})
 	}
 	rows := UpdateActivity(Update{Name: &Changed[string]{Old: "Fix", New: "Mend"}, AssigneesRemoved: []Assignee{{ID: uuid.NewV7(), DisplayName: "bob"}},
 		Cycle: &Changed[*Named]{Old: &sprint, New: &next}})

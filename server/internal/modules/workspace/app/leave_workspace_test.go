@@ -3,28 +3,22 @@ package app_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newLeave is LeaveWorkspace over membersFixture's fakes: in acme alice is
 // the admin, bob a member, carol's membership has ended; in beta bob is a
 // guest.
-func newLeave() (*app.LeaveWorkspace, *membersFixture, *fakeTx) {
+func newLeave() (*app.LeaveWorkspace, *membersFixture, *sharedtest.Tx) {
 	f := newMembers()
-	tx := &fakeTx{}
-	return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{at: clockNow}}), f, tx
-}
-
-// leavingCalls are the calls up to the decision on user's leaving of w: the
-// workspace's lock by its slug, the decision on workspace.leave.
-func leavingCalls(user app.AccountState, w domain.Workspace) []string {
-	return lockedDecision(user, w, "LockWorkspaceBySlug", domain.ActionLeave)
+	tx := &sharedtest.Tx{Log: &f.log.calls}
+	return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: sharedtest.Clock{At: clockNow}}), f, tx
 }
 
 // otherAdmin is the call that asks whether w has an active admin other than
@@ -45,24 +39,27 @@ func TestLeaveWorkspaceLocksDecidesThenEnds(t *testing.T) {
 		user app.AccountState
 		w    domain.Workspace
 		set  func(f *membersFixture)
-		want []string
+		want []string // its steps after the decision
 	}{
-		{"a member", bob, acme, nil, slices.Concat(leavingCalls(bob, acme), endingCalls(acme.ID, bob, bob.ID))},
-		{"a guest", bob, beta, nil, slices.Concat(leavingCalls(bob, beta), endingCalls(beta.ID, bob, bob.ID))},
+		{"a member", bob, acme, nil, endingCalls(acme.ID, bob, bob.ID)},
+		{"a guest", bob, beta, nil, endingCalls(beta.ID, bob, bob.ID)},
 		{"an admin, beside another", alice, acme, func(f *membersFixture) {
 			f.workspaces.memberships[acme.ID] = append(f.workspaces.memberships[acme.ID],
 				domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: dave.ID, Role: shared.RoleAdmin, IsActive: true})
-		}, slices.Concat(leavingCalls(alice, acme), []string{otherAdmin(alice, acme)}, endingCalls(acme.ID, alice, alice.ID))},
+		}, append([]string{otherAdmin(alice, acme)}, endingCalls(acme.ID, alice, alice.ID)...)},
 	}
 	for _, tt := range tests {
-		uc, f, tx := newLeave()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		err := uc.Execute(as(tt.user), tt.w.Slug)
-		if err != nil || !slices.Equal(f.log.calls, tt.want) || tx.calls != 1 {
-			t.Errorf("%s: Execute() = %v, calls\n%q\nin %d transactions; want nil,\n%q\nin one", tt.name, err, f.log.calls, tx.calls, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f, tx := newLeave()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			err := uc.Execute(as(tt.user), tt.w.Slug)
+			if err != nil || tx.Calls != 1 {
+				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, append(lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionLeave), tt.want...)...)
+		})
 	}
 }
 
@@ -81,43 +78,46 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 		slug  string
 		set   func(f *membersFixture)
 		want  error
-		calls []string
+		steps []string // how far it got, as lockPath.WantGotTo has it
 	}{
-		{"no such workspace", bob, "gone", nil, domain.ErrNotFound, []string{"LockWorkspaceBySlug gone"}},
+		{"no such workspace", bob, "gone", nil, domain.ErrNotFound, underTheLock},
 		{"deleted while the lock waited", bob, "acme", func(f *membersFixture) { f.workspaces.lockErrs = map[string]error{"acme": app.ErrNotFound} },
-			domain.ErrNotFound, []string{"LockWorkspaceBySlug acme"}},
-		{"not a member", carol, "acme", nil, domain.ErrNotFound, leavingCalls(carol, acme)},
-		{"the only admin", alice, "acme", nil, domain.ErrSoleAdmin, append(leavingCalls(alice, acme), otherAdmin(alice, acme))},
+			domain.ErrNotFound, underTheLock},
+		{"not a member", carol, "acme", nil, domain.ErrNotFound, underTheLock},
+		{"the only admin", alice, "acme", nil, domain.ErrSoleAdmin, []string{"Authorize", otherAdmin(alice, acme)}},
 		{"the only admin, alone", alice, "acme",
 			func(f *membersFixture) { f.workspaces.memberships[acme.ID] = []domain.Membership{aliceInAcme} }, domain.ErrSoleAdmin,
-			append(leavingCalls(alice, acme), otherAdmin(alice, acme))},
+			[]string{"Authorize", otherAdmin(alice, acme)}},
 		{"the lock failed", bob, "acme", func(f *membersFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} }, failure,
-			[]string{"LockWorkspaceBySlug acme"}},
-		{"the Authorizer failed", bob, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: failure} }, failure,
-			leavingCalls(bob, acme)},
+			underTheLock},
+		{"the Authorizer failed", bob, "acme", func(f *membersFixture) { f.auth.Fail(bob.ID, acme.ID, failure) }, failure,
+			underTheLock},
 		{"the question of another admin failed", alice, "acme",
 			func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"HasOtherAdmin": failure} }, failure,
-			append(leavingCalls(alice, acme), otherAdmin(alice, acme))},
+			[]string{"Authorize", otherAdmin(alice, acme)}},
 	}
 	for _, tt := range tests {
-		f := newMembers()
-		tx := &fakeTx{}
-		uc := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{clockNow, f.log}})
-		if tt.set != nil {
-			tt.set(f)
-		}
-		err := uc.Execute(as(tt.user), tt.slug)
-		if !errors.Is(err, tt.want) || !tx.answered(err) {
-			t.Errorf("%s: Execute() = %v, the transaction's function returned %v; want %v from it", tt.name, err, tx.returned, tt.want)
-		}
-		answeredAs(t, tt.name, err, tt.want)
-		if !slices.Equal(f.log.calls, tt.calls) || tx.calls != 1 {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in one", tt.name, f.log.calls, tx.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			tx := &sharedtest.Tx{Log: &f.log.calls}
+			uc := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: f.log.clock()})
+			if tt.set != nil {
+				tt.set(f)
+			}
+			err := uc.Execute(as(tt.user), tt.slug)
+			if !errors.Is(err, tt.want) || !tx.Answered(err) {
+				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.Returned, tt.want)
+			}
+			answeredAs(t, err, tt.want)
+			if tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", tx.Calls)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
+		})
 	}
 	uc, f, tx := newLeave()
-	if err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.calls != 0 {
-		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.calls)
+	if err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.Calls != 0 {
+		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.Calls)
 	}
 }
 
@@ -127,10 +127,12 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 // database then rolls back, the steps before with it (endingFailures,
 // endingFailure.check).
 func TestLeaveWorkspaceFailsWithinTheTransaction(t *testing.T) {
-	calls := slices.Concat(leavingCalls(bob, acme), endingCalls(acme.ID, bob, bob.ID))
-	for _, tt := range endingFailures(calls, len(leavingCalls(bob, acme))) {
-		uc, f, tx := newLeave()
-		tt.set(f, tx)
-		tt.check(t, uc.Execute(as(bob), "acme"), f, tx)
+	for _, tt := range endingFailures() {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f, tx := newLeave()
+			tt.set(f, tx)
+			tt.check(t, uc.Execute(as(bob), "acme"), f, tx, append(lockedDecision(bob, acme, "LockWorkspaceBySlug", domain.ActionLeave),
+				endingCalls(acme.ID, bob, bob.ID)...))
+		})
 	}
 }

@@ -23,7 +23,6 @@ import type { TTabChanges } from "./use-tab-preferences";
 // test reads each item and clicks it.
 
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A tab of Web's header, as the header lists it. */
 const tabOf = (key: ProjectTab): TNavigationItem => ({

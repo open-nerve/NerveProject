@@ -206,7 +206,7 @@ func TestAWorkspaceDeletionAndTwoDeactivationsAllGoThrough(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			var update *pgconn.PgConn
-			commit := hold(t, tx, func(ctx context.Context) (err error) {
+			commit := pgtest.Hold(t, tx, func(ctx context.Context) (err error) {
 				if update, err = connOf(ctx, pool); err != nil {
 					return err
 				}

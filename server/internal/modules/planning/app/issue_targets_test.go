@@ -80,21 +80,23 @@ func (w *targetWorld) issueTargets() *IssueTargets { return NewIssueTargets(w, w
 func TestIssueTargetsAnswerTheTogglesAndTheTargets(t *testing.T) {
 	c1, c2, m1 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for _, on := range []struct{ cycles, modules bool }{{true, false}, {false, true}} {
-		w := newTargetWorld()
-		w.facts[targetProject] = ProjectFacts{Timezone: "UTC", CycleView: on.cycles, ModuleView: on.modules}
-		w.cycleTargets = []IssueTarget{{ID: c1, Name: "Sprint 1"}, {ID: c2, Name: "Sprint 2", Archived: true}}
-		w.moduleTargets = []IssueTarget{{ID: m1, Name: "Core"}}
-		got, err := w.issueTargets().Targets(context.Background(), targetProject, []uuid.UUID{c1, c2}, []uuid.UUID{m1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := IssueTargetFacts{CyclesEnabled: on.cycles, ModulesEnabled: on.modules, Cycles: w.cycleTargets, Modules: w.moduleTargets}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("Targets() = %+v\nwant %+v", got, want)
-		}
-		if want := []string{"Facts", "CycleTargets true 2", "ModuleTargets true 1"}; !slices.Equal(w.calls, want) {
-			t.Errorf("calls %q, want %q", w.calls, want)
-		}
+		t.Run(fmt.Sprintf("cycles %t, modules %t", on.cycles, on.modules), func(t *testing.T) {
+			w := newTargetWorld()
+			w.facts[targetProject] = ProjectFacts{Timezone: "UTC", CycleView: on.cycles, ModuleView: on.modules}
+			w.cycleTargets = []IssueTarget{{ID: c1, Name: "Sprint 1"}, {ID: c2, Name: "Sprint 2", Archived: true}}
+			w.moduleTargets = []IssueTarget{{ID: m1, Name: "Core"}}
+			got, err := w.issueTargets().Targets(context.Background(), targetProject, []uuid.UUID{c1, c2}, []uuid.UUID{m1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := IssueTargetFacts{CyclesEnabled: on.cycles, ModulesEnabled: on.modules, Cycles: w.cycleTargets, Modules: w.moduleTargets}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("Targets() = %+v\nwant %+v", got, want)
+			}
+			if want := []string{"Facts", "CycleTargets true 2", "ModuleTargets true 1"}; !slices.Equal(w.calls, want) {
+				t.Errorf("calls %q, want %q", w.calls, want)
+			}
+		})
 	}
 }
 
@@ -166,19 +168,21 @@ func TestOpenTargetsOnTheProjectsDay(t *testing.T) {
 		{"UTC", "2026-11-07", shanghaiNextDay},
 		{"America/New_York", "2026-11-07", newYorkDayLeft},
 	} {
-		w := newTargetWorld()
-		w.facts[targetProject] = ProjectFacts{Timezone: c.zone}
-		w.openCycles, w.openModules = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, []uuid.UUID{uuid.NewV7()}
-		cycles, modules, err := w.issueTargets().OpenTargets(context.Background(), targetProject, c.now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Equal(cycles, w.openCycles) || !slices.Equal(modules, w.openModules) {
-			t.Errorf("%s: OpenTargets() = %v, %v; want %v, %v", c.zone, cycles, modules, w.openCycles, w.openModules)
-		}
-		if want := []string{"Facts", "OpenCycleIDs true " + c.day, "OpenModuleIDs true " + c.day}; !slices.Equal(w.calls, want) {
-			t.Errorf("%s: calls %q, want %q", c.zone, w.calls, want)
-		}
+		t.Run(c.zone, func(t *testing.T) {
+			w := newTargetWorld()
+			w.facts[targetProject] = ProjectFacts{Timezone: c.zone}
+			w.openCycles, w.openModules = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, []uuid.UUID{uuid.NewV7()}
+			cycles, modules, err := w.issueTargets().OpenTargets(context.Background(), targetProject, c.now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(cycles, w.openCycles) || !slices.Equal(modules, w.openModules) {
+				t.Errorf("OpenTargets() = %v, %v; want %v, %v", cycles, modules, w.openCycles, w.openModules)
+			}
+			if want := []string{"Facts", "OpenCycleIDs true " + c.day, "OpenModuleIDs true " + c.day}; !slices.Equal(w.calls, want) {
+				t.Errorf("calls %q, want %q", w.calls, want)
+			}
+		})
 	}
 }
 

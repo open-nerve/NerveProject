@@ -1,39 +1,28 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/hooks/store/store-context";
+import { button, click, draw, allNamed, names, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { IssueListRetry, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { HeaderFilters } from "../../filters";
 import { ProjectIssuesMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/mobile-header";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown, toast: vi.fn() }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "preferences" } }, publicClient: {} }));
+/** The property that the rows show or not; the list is grouped and ordered by it further down. */
+const priority = () => allNamed("button", "common.priority")[0]!;
+const fixture = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: fixture.toast, TOAST_TYPE: { ERROR: "error" } }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const initial = preferencesOf({
   display_filters: { ...preferencesOf().display_filters, calendar: { layout: "week", show_weekends: false } },
 });
@@ -50,26 +39,10 @@ const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
     </>
   );
 });
-const button = (name: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>("button")].find(
-    (item) => item.getAttribute("aria-label") === name || item.textContent === name
-  )!;
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-const click = (name: string) => act(async () => button(name).click());
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
-  fixture.app = tab.app;
   fixture.toast.mockClear();
   const pref = await requestedIssue(tab.nerve, () => tab.app.issue.projectIssuesFilter.fetchFilters("ws", "A"), [
     "GET",
@@ -84,24 +57,11 @@ beforeEach(async () => {
   );
   list.call.answer(json(200, issuePageOf([issueOf("saved")])));
   await list.promise;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <View />
-      </StoreContext.Provider>
-    )
-  );
+  await draw(<View />, tab.app);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("waits for confirmed property values and serializes two changes without losing the first answer", async () => {
@@ -120,10 +80,10 @@ it("waits for confirmed property values and serializes two changes without losin
     "common.sort.created_on",
     "common.sort.updated_on",
   ])
-    expect(button(name), name).toBeDefined();
-  await click("common.priority");
+    expect(names("button")).toContain(name);
+  await click(priority());
   await act(async () => until(() => patches().length === 1, "priority patch"));
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("true");
+  expect(priority().getAttribute("aria-pressed")).toBe("true");
   await click("common.state");
   expect(patches()).toHaveLength(1);
   const confirmed = { ...initial.display_properties, priority: false, labels: false };
@@ -132,7 +92,7 @@ it("waits for confirmed property values and serializes two changes without losin
     await until(() => patches().length === 2, "queued state patch");
   });
   expect(patches()[1].body).toEqual({ display_properties: { ...confirmed, state: false } });
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("false");
+  expect(priority().getAttribute("aria-pressed")).toBe("false");
   expect(button("common.state").getAttribute("aria-pressed")).toBe("true");
   await act(async () =>
     patches()[1].answer(json(200, preferencesOf({ ...initial, display_properties: { ...confirmed, state: false } })))
@@ -149,7 +109,7 @@ it("keeps other fields, null grouping, false and nested calendar settings when i
   expect(button("issue.layouts.title.list").getAttribute("aria-pressed")).toBe("true");
   expect(button("issue.layouts.title.spreadsheet").getAttribute("aria-pressed")).toBe("false");
   await click("common.display");
-  await click("common.priority");
+  await click(priority());
   await act(async () => until(() => patches().length === 2, "independent property patch"));
   await act(async () =>
     patches()[1].answer(
@@ -189,10 +149,10 @@ it("the attachments control saves the whole property set and a reloaded preferen
 
 it("keeps the confirmed controls and shows one refusal when the save is rejected", async () => {
   await click("common.display");
-  await click("common.priority");
+  await click(priority());
   await act(async () => until(() => patches().length === 1, "rejected property patch"));
   await act(async () => patches()[0].answer(problem(403, "forbidden")));
-  expect(button("common.priority").getAttribute("aria-pressed")).toBe("true");
+  expect(priority().getAttribute("aria-pressed")).toBe("true");
   expect(fixture.toast).toHaveBeenCalledTimes(1);
   expect(tab.nerve.calls.filter((call) => call.method === "GET" && call.path.endsWith("/issues"))).toHaveLength(1);
 });
@@ -220,13 +180,7 @@ it("keeps a saved display setting when its new list read fails and retries only 
 });
 
 async function mountMobile() {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <View mobile />
-      </StoreContext.Provider>
-    )
-  );
+  await draw(<View mobile />, tab.app);
 }
 
 it.each(["layout", "property", "display"] as const)(
@@ -238,7 +192,7 @@ it.each(["layout", "property", "display"] as const)(
       await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')!.click());
     } else {
       await click("common.display");
-      await click(control === "property" ? "common.priority" : "issue.display.extra.show_sub_issues");
+      await click(control === "property" ? priority() : "issue.display.extra.show_sub_issues");
     }
     await act(async () => until(() => patches().length === 1, "mobile preference patch"));
     await act(async () => patches()[0].answer(problem(403, "forbidden")));

@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 
 // The work-item editor's chunks in the web app's build, and a hold on its implementation (M4 C10; M7 P5b spec 2.8, R8):
-// moved from stories/issue/editor-loading.spec.ts, whose stories and H8 (page)'s close story use them.
+// used by stories/issue/i2-editor-loading.spec.ts and by H8 (page)'s close story.
 
 // Identify the actual build by production code in it, not an assumed bundler filename.
 // These are the editor's own suggestion plugin and ProseMirror's state implementation.

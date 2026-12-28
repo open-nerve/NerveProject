@@ -63,7 +63,7 @@ func TestKeysMACIsThePurposes(t *testing.T) {
 		t.Error("another purpose gives the workspace-invitation tag of the same message")
 	}
 	if ephemeral := tagOf(nil, "workspace-invitation"); ephemeral == tag || tagOf(nil, "workspace-invitation") == ephemeral {
-		t.Error("an ephemeral key gives the file's tag, or two ephemeral keys the same")
+		t.Errorf("an ephemeral key gives the file's tag, or two ephemeral keys the same: ephemeral = %+v; tag = %+v", ephemeral, tag)
 	}
 }
 

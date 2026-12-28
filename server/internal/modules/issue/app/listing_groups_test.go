@@ -2,12 +2,13 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func groupRecord(id uuid.UUID, key string, total int64, parent *uuid.UUID) app.ListRecord {
@@ -40,12 +41,10 @@ func TestIssueGroupListing(t *testing.T) {
 	if page.Groups[1].Key != "none" || page.Groups[1].Total != 2 || page.Groups[1].NextCursor != "" || page.Groups[1].Data[0].ID != third || page.Groups[1].Data[0].ParentID != nil {
 		t.Fatalf("last group %+v", page.Groups[1])
 	}
-	if !slices.Equal(f.calls, []string{"states", "groups", "parents"}) {
-		t.Fatalf("calls %v", f.calls)
-	}
+	sharedtest.WantOrder(t, f.calls, "states", "groups", "parents")
 	page.Groups[0].Data[0].AssigneeIDs[0] = carol
 	if f.pages[0][0].Issue.AssigneeIDs[0] != bob || f.pages[0][0].Issue.ParentID == nil {
-		t.Fatal("mutated repository row")
+		t.Fatalf("mutated repository row: f.pages = %+v", f.pages)
 	}
 }
 func TestIssueGroupContinuation(t *testing.T) {
@@ -84,7 +83,7 @@ func TestIssueGroupContinuation(t *testing.T) {
 					t.Fatalf("selected envelope %+v", page)
 				}
 				if !reflect.DeepEqual(in.Query, before) {
-					t.Fatal("query mutated")
+					t.Fatalf("query mutated: in.Query = %+v, want %+v", in.Query, before)
 				}
 				if empty {
 					wantRead := f.reads[0]

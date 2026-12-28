@@ -17,7 +17,7 @@ it("counts the pending work items of a workspace's intakes by its slug and gives
   const counts = countsOf({ "p-web": 3, "p-api": 0 });
   nerve.respond = (call) => call.answer(json(200, counts));
   const service = new IntakeService(nerve.client());
-  expect((await settle(service.counts("acme"), "the counts")).value).toEqual(counts);
+  expect((await settle(service.getCounts("acme"), "the counts")).value).toEqual(counts);
   expect(nerve.calls.map(({ method, path, query, body }) => ({ method, path, query, body }))).toEqual([
     { method: "GET", path: "/api/v0/workspaces/acme/intake-counts", query: {}, body: undefined },
   ]);
@@ -27,7 +27,7 @@ it("hands nerve's refusal of the counts to the caller", async () => {
   const nerve = new FakeNerve();
   nerve.respond = (call) => call.answer(problem(404, "workspace.not_found"));
   const service = new IntakeService(nerve.client());
-  const read = await settle(service.counts("gone"), "the counts");
+  const read = await settle(service.getCounts("gone"), "the counts");
   expect(read.error).toBeInstanceOf(ApiError);
   expect(read.error).toMatchObject({ status: 404, problem: { code: "workspace.not_found" } });
 });

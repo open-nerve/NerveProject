@@ -1,43 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ControlLink, ModalCore, ModalTitle } from "@nerve/ui";
+import { draw, host, strike, type } from "@/lib/fake-dom";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { DateDropdown } from "./date";
 import { DateRangeDropdown } from "./date-range";
 import { clearButton } from "./fake-calendar";
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn(),
   closed = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   changed.mockClear();
   closed.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const popup = () =>
   document.querySelector('[role="dialog"][aria-label="Due date"]') ?? document.querySelector('[role="listbox"]');
@@ -45,38 +23,19 @@ const trigger = () =>
   (host.querySelector<HTMLButtonElement>('button[aria-label="Due date"]') ??
     host.querySelector<HTMLButtonElement>("button"))!;
 async function render(props: Partial<ComponentProps<typeof DateDropdown>> = {}) {
-  await act(async () =>
-    root.render(
-      <>
-        <DateDropdown
-          buttonVariant="border-with-text"
-          placeholder="Due date"
-          value="2026-10-30"
-          onChange={changed}
-          onClose={closed}
-          {...props}
-        />
-        <button>After</button>
-      </>
-    )
+  await draw(
+    <>
+      <DateDropdown
+        buttonVariant="border-with-text"
+        placeholder="Due date"
+        value="2026-10-30"
+        onChange={changed}
+        onClose={closed}
+        {...props}
+      />
+      <button>After</button>
+    </>
   );
-}
-async function press(element: Element, key: string, composing = false) {
-  await act(async () => {
-    const down = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(down);
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(up);
-    // jsdom does not perform a native button's keyboard default action. The browser stories use real keypresses.
-    if (
-      !composing &&
-      !down.defaultPrevented &&
-      !up.defaultPrevented &&
-      (key === "Enter" || key === " ") &&
-      element instanceof HTMLButtonElement
-    )
-      element.click();
-  });
 }
 
 const day = (n: string) => document.querySelector<HTMLButtonElement>(`[data-day="${n}"] button`)!;
@@ -88,17 +47,17 @@ it.each(["Enter", " "])(
     expect(popup()).toBeNull();
     expect(trigger()).not.toBeNull();
     await act(async () => trigger().focus());
-    await press(trigger(), key);
+    await strike(trigger(), key);
     expect(popup()).not.toBeNull();
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    await press(day("2026-10-30"), "Escape", true);
+    await strike(day("2026-10-30"), "Escape", { isComposing: true });
     expect(popup()).not.toBeNull();
-    await press(day("2026-10-30"), "Escape");
+    await strike(day("2026-10-30"), "Escape");
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(popup()).toBeNull();
     expect(document.activeElement).toBe(trigger());
     expect(closed).toHaveBeenCalledTimes(1);
-    await press(trigger(), key);
+    await strike(trigger(), key);
     expect(popup()).not.toBeNull();
   }
 );
@@ -164,22 +123,20 @@ it("pointer dismissal and focus leaving the calendar close its only state", asyn
 it.each([false, true])(
   "opening the adjacent picker dismisses its predecessor without stealing the new focus (range=%s)",
   async (range) => {
-    await act(async () =>
-      root.render(
-        <>
-          {range ? (
-            <DateRangeDropdown
-              buttonVariant="border-with-text"
-              customTooltipHeading="Due date"
-              value={{ from: undefined, to: undefined }}
-              onSelect={changed}
-            />
-          ) : (
-            <DateDropdown buttonVariant="border-with-text" placeholder="Due date" value={null} onChange={changed} />
-          )}
-          <DateDropdown buttonVariant="border-with-text" placeholder="Start date" value={null} onChange={changed} />
-        </>
-      )
+    await draw(
+      <>
+        {range ? (
+          <DateRangeDropdown
+            buttonVariant="border-with-text"
+            customTooltipHeading="Due date"
+            value={{ from: undefined, to: undefined }}
+            onSelect={changed}
+          />
+        ) : (
+          <DateDropdown buttonVariant="border-with-text" placeholder="Due date" value={null} onChange={changed} />
+        )}
+        <DateDropdown buttonVariant="border-with-text" placeholder="Start date" value={null} onChange={changed} />
+      </>
     );
     await act(async () => {
       trigger().focus();
@@ -196,7 +153,7 @@ it.each([false, true])(
     expect(popup()).toBeNull();
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     // A pointer click need not focus the button (Safari); Escape must still return to the calendar's own trigger.
-    await press(document.querySelector('[role="dialog"]')!, "Escape");
+    await strike(document.querySelector('[role="dialog"]')!, "Escape");
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(document.activeElement).toBe(other);
   }
@@ -214,7 +171,7 @@ function InsideModal() {
   );
 }
 it("a calendar inside ModalCore stays usable and does not release the outer background", async () => {
-  await act(async () => root.render(<InsideModal />));
+  await draw(<InsideModal />);
   await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
   const dateTrigger = (document.querySelector<HTMLButtonElement>('button[aria-label="Due date"]') ??
     document.querySelector<HTMLButtonElement>('[role="dialog"][aria-modal="true"] button'))!;
@@ -242,7 +199,7 @@ it("clearing is a named keyboard button that emits once without opening the cale
   expect(document.activeElement).not.toBe(trigger());
   const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
   await act(async () => clear.focus());
-  await press(clear, " ");
+  await strike(clear, " ");
   expect(changed.mock.calls).toEqual([[null]]);
   expect(popup()).toBeNull();
   expect(closed).not.toHaveBeenCalled();
@@ -255,10 +212,10 @@ function KeepsTheDay() {
 it.each(["Enter", " "])(
   "the button that clears the date, pressed by %s, leaves the focus on the date's",
   async (key) => {
-    await act(async () => root.render(<KeepsTheDay />));
+    await draw(<KeepsTheDay />);
     const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
     await act(async () => clear.focus());
-    await press(clear, key);
+    await strike(clear, key);
     expect(clear.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger());
   }
@@ -274,27 +231,20 @@ it.each([
   "the button that clears $what in a row's link does not follow the link, pressed with $keys",
   async ({ what, keys }) => {
     const followed = vi.fn();
-    await act(async () =>
-      root.render(
-        <ControlLink href="/work-item" onClick={followed}>
-          {what === "a range" ? (
-            <DateRangeDropdown
-              buttonVariant="border-with-text"
-              customTooltipHeading="Due date"
-              isClearable
-              value={{ from: new Date(2026, 9, 30), to: new Date(2026, 9, 31) }}
-              onSelect={changed}
-            />
-          ) : (
-            <DateDropdown
-              buttonVariant="border-with-text"
-              placeholder="Due date"
-              value="2026-10-30"
-              onChange={changed}
-            />
-          )}
-        </ControlLink>
-      )
+    await draw(
+      <ControlLink href="/work-item" onClick={followed}>
+        {what === "a range" ? (
+          <DateRangeDropdown
+            buttonVariant="border-with-text"
+            customTooltipHeading="Due date"
+            isClearable
+            value={{ from: new Date(2026, 9, 30), to: new Date(2026, 9, 31) }}
+            onSelect={changed}
+          />
+        ) : (
+          <DateDropdown buttonVariant="border-with-text" placeholder="Due date" value="2026-10-30" onChange={changed} />
+        )}
+      </ControlLink>
     );
     let follows = true;
     await act(async () => {
@@ -309,18 +259,13 @@ it.each([
 
 it("the real API token form keeps tomorrow as its minimum and submits the custom day at the current local time", async () => {
   const submitted = vi.fn<ComponentProps<typeof CreateApiTokenForm>["onSubmit"]>(async () => undefined);
-  await act(async () =>
-    root.render(
-      <ModalCore isOpen handleClose={() => undefined}>
-        <CreateApiTokenForm handleClose={() => undefined} busy={false} onSubmit={submitted} />
-      </ModalCore>
-    )
+  await draw(
+    <ModalCore isOpen handleClose={() => undefined}>
+      <CreateApiTokenForm handleClose={() => undefined} busy={false} onSubmit={submitted} />
+    </ModalCore>
   );
   const input = document.querySelector<HTMLInputElement>('input[aria-label="title"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "deploy");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "deploy");
   const expiry = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
     b.textContent?.includes("account_settings.api_tokens.expiry.set")
   )!;

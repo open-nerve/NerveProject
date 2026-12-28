@@ -240,7 +240,7 @@ func TestSearchHTTPContract(t *testing.T) {
 		{"for=parent", "issue_id", "required"}, {"q=%00", "q", "invalid_format"},
 		{"q=%FF", "q", "invalid_format"}, {"q=" + url.QueryEscape(strings.Repeat("界", 101)), "q", "too_long"},
 	} {
-		t.Run(tc.query, func(t *testing.T) { searchHTTPField(t, w, tc.query, tc.field, tc.code) })
+		t.Run(caseName(tc.query, map[uuid.UUID]string{source: "source"}), func(t *testing.T) { searchHTTPField(t, w, tc.query, tc.field, tc.code) })
 	}
 	for _, query := range []string{"q=%GG", "q=a&q=b&bad=%GG", "limit=1&limit=2&bad=%GG", "limit=x&bad=%GG"} {
 		t.Run("malformed/"+query, func(t *testing.T) { draftRequest(t, w, "alice", "GET", searchPath+"?"+query, "", 400) })

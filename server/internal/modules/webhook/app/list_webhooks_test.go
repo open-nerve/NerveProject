@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // list runs alice's list of the webhooks of the workspace slug names, in w.
@@ -36,7 +37,7 @@ func TestListingTheWebhooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "begin read", "slug acme", "authorize alice webhook.read acme", "list acme", "end read")
+	wantCalls(t, w, "Begin read", "WorkspaceBySlug acme", "Authorize alice webhook.read acme", "ListWebhooks acme", "Commit read")
 	want := []app.View{{Webhook: later, SecretAvailable: false}, {Webhook: bobsHook(), SecretAvailable: true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("listed %+v\nwant %+v", got, want)
@@ -76,9 +77,10 @@ func TestTheRefusalsOfAList(t *testing.T) {
 			tt.world(w)
 			got, err := list(t, w, "acme")
 			tt.want(t, err)
-			if got != nil || called(w, "list ") {
-				t.Errorf("listed %+v (calls %q)", got, w.calls)
+			if got != nil {
+				t.Errorf("listed %+v", got)
 			}
+			sharedtest.WantNone(t, w.calls, "ListWebhooks")
 		})
 	}
 }

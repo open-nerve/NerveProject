@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { acme, beta, favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
@@ -28,9 +28,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   emptyStores();
   tab.current = favoritesTab();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;

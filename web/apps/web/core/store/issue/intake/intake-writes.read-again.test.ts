@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IntakeTriage, IssueIntake } from "@nerve/api-client";
+import type { IssueIntake, TriageIntakeIssueRequest } from "@nerve/api-client";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -15,22 +15,17 @@ import {
   countsOf,
   countsPath,
   detailOf,
-  holdDetail,
   intakeIssueOf,
   loadCounts,
   loadList,
-  loadProjectList,
   open,
   pageOf,
   shownList,
   snoozedToo,
-  writesTab,
 } from "@/store/issue/intake/fake-intake";
+import { holdDetail, loadProjectList, writesTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
-
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The writes of a work item of an intake that read it again in their turn (P5a spec 2.4, R4, R34; re-94 I1). A triage:
 // nerve's answer goes to the intake lists, then the work item is read again from after the triage, so that a read sent
@@ -69,10 +64,9 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
-const triage = (body: IntakeTriage) => track(tab.root.writes.triageIntake("i-x", body, tab.scope));
+const triage = (body: TriageIntakeIssueRequest) => track(tab.root.writes.triageIntake("i-x", body, tab.scope));
 
 /** p-web's open tab (x, y) and closed tab (none) held, and acme's counts; the requests so far forgotten. */
 async function intakeHeld() {
@@ -83,7 +77,7 @@ async function intakeHeld() {
 }
 
 /** The triage's kinds: the body sent, the intake row held before it, the one nerve answers. */
-const kinds: [string, IntakeTriage, IssueIntake, IssueIntake][] = [
+const kinds: [string, TriageIntakeIssueRequest, IssueIntake, IssueIntake][] = [
   ["declined", { status: "declined" }, pending, declined],
   ["snoozed", { status: "snoozed", snoozed_till: TOMORROW }, pending, snoozed],
   ["duplicate", { status: "duplicate", duplicate_to_id: "i-y" }, pending, duplicate],
@@ -253,7 +247,7 @@ it.each(["snoozed", "accepted"] as const)(
     await loadList(tab.nerve, tab.store, "p-web", every, pageOf([x, y]));
     tab.nerve.calls.length = 0;
     const activity = vi.spyOn(tab.root.issueDetail, "refreshAfterChange");
-    const body: IntakeTriage = status === "snoozed" ? { status, snoozed_till: TOMORROW } : { status };
+    const body: TriageIntakeIssueRequest = status === "snoozed" ? { status, snoozed_till: TOMORROW } : { status };
     const triaging = triage(body);
     await inTurn(tab.nerve, 0, ["POST", TRIAGE], json(200, triaged(status === "snoozed" ? snoozed : accepted)));
     await inTurn(tab.nerve, 1, ["GET", ISSUE], problem(404, "issue.not_found"));

@@ -12,14 +12,14 @@ import { DescriptionVersionsStore } from "./description-versions.store";
 import { IssueActivityStore } from "./activity.store";
 import type { IIssueRootStore } from "../root.store";
 import { IssueCommentStore } from "./comment.store";
-import { IssueCommentReactionStore } from "./comment_reaction.store";
+import { IssueCommentReactionStore } from "./comment-reaction.store";
 import { IssueStore } from "./issue.store";
 import type { IIssueStore } from "./issue.store";
 import { IssueLinkStore } from "./link.store";
 import { IssueReactionStore } from "./reaction.store";
 import { IssueRelationStore } from "./relation.store";
 import { IssueSubscriptionStore } from "./subscription.store";
-import { IssueSubIssuesStore } from "./sub_issues.store";
+import { IssueSubIssuesStore } from "./sub-issues.store";
 
 export type TPeekIssue = {
   workspaceSlug: string;

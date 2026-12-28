@@ -5,22 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-func (w *lockWorld) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(w.now), by == lockEditor))
-	delete(w.cycles, id)
+func (s *storedCycles) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(s.clock.At), by == lockEditor))
+	delete(s.cycles, id)
 	return nil
 }
 
-func (w *lockWorld) DeleteCyclePreferenceRows(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(w.now), by == lockEditor))
+func (s *storedCycles) DeleteCyclePreferenceRows(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(s.clock.At), by == lockEditor))
 	return nil
 }
 
@@ -37,25 +38,23 @@ func TestDeleteCycle(t *testing.T) {
 		completedSprint(w)
 	}
 	for name, change := range map[string]func(*lockWorld){"current": nil, "completed and archived": archived} {
-		w := sprintWorld(t)
-		if change != nil {
-			change(w)
-		}
-		uc := NewDeleteCycle(DeleteCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
-		if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.delete outside tx", "Enter 1 outside tx", "Begin", "Lock",
-			"GetCycle", "Authorize cycle.delete", "Now", "DeleteCycle true true true", "DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted",
-			"End", "Leave"}
-		if !slices.Equal(w.calls, want) {
-			t.Fatalf("%s: calls\n%q\nwant\n%q", name, w.calls, want)
-		}
-		for _, target := range w.targets {
-			if target.CreatorID != lockCreator {
-				t.Fatalf("%s: target %+v, want its creator", name, target)
+		t.Run(name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if change != nil {
+				change(w)
 			}
-		}
+			uc := NewDeleteCycle(DeleteCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
+			if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); err != nil {
+				t.Fatal(err)
+			}
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleDelete, "Now", "DeleteCycle true true true",
+				"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted")...)
+			for _, target := range w.targets {
+				if target.CreatorID != lockCreator {
+					t.Fatalf("target %+v, want its creator", target)
+				}
+			}
+		})
 	}
 }
 
@@ -82,7 +81,7 @@ func wantDeletion(t *testing.T, events *deletionEvents, kind string, entity shar
 	}
 	got := events.published[0]
 	editor := lockEditor
-	want := shared.Event{ID: got.ID, Type: kind, OccurredAt: events.now, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &editor,
+	want := shared.Event{ID: got.ID, Type: kind, OccurredAt: events.clock.At, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &editor,
 		Entity: entity, Changes: []shared.Change{{Field: "name", Old: &name}}}
 	if got.ID == uuid.Nil() || !reflect.DeepEqual(got, want) {
 		t.Errorf("published %+v, want %+v", got, want)
@@ -107,7 +106,5 @@ func TestDeleteCyclePublishesItsDeletion(t *testing.T) {
 	if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); !errors.Is(err, events.refusal) {
 		t.Fatalf("Execute() = %v, want the publication's error", err)
 	}
-	if want := []string{"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted", "End", "Leave"}; !slices.Equal(w.calls[len(w.calls)-4:], want) {
-		t.Errorf("calls %q, want them to end %q", w.calls, want)
-	}
+	sharedtest.WantStoppedAt(t, w.calls, "DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted", "End", "Leave")
 }

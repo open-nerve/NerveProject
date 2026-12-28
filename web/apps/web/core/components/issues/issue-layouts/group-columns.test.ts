@@ -21,33 +21,33 @@ import {
 } from "@/store/project/fake-projects";
 import { loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { getGroupByColumns } from "./group-columns";
-
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "A" } }, publicClient: {} }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  bound.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
 /** The page's texts, each its key. */
 const t = (key: string) => key;
+/** The project's page, its texts and its stores. */
+const scope = () =>
+  ({
+    stores: tab.app,
+    t,
+    includeNone: true,
+    isWorkspaceLevel: false,
+    workspaceSlug: "ws",
+    projectId: "A",
+  }) as const;
 const columns = (groupBy: TIssueGroupByOptions, groupIds: string[], isWorkspaceLevel = false) =>
-  getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel, groupIds, workspaceSlug: "ws", projectId: "A" });
+  getGroupByColumns({ ...scope(), groupBy, isWorkspaceLevel, groupIds });
 const shown = (list: IGroupByColumn[] | undefined) =>
   list?.map(({ id, name, payload, archived, refusal }) => ({ id, name, payload, archived, refusal }));
 
@@ -269,22 +269,13 @@ it("gives a label and a state of the answer made since the page read the project
 // A grouping nerve keeps that the web has no columns for, target_date saved through the API, has none: the layouts
 // draw no group rather than throw (M8 P5 spec §2.13, M6-14).
 it("gives no columns to a grouping nerve keeps that the web has none for, target_date, where it gives a priority's", () => {
-  const scope = {
-    t,
-    includeNone: true,
-    isWorkspaceLevel: false,
-    groupIds: ["none"],
-    workspaceSlug: "ws",
-    projectId: "A",
-  };
-  expect(getGroupByColumns({ ...scope, groupBy: "priority" })).toBeDefined();
-  expect(getGroupByColumns({ ...scope, groupBy: "target_date" })).toBeUndefined();
+  expect(columns("priority", ["none"])).toBeDefined();
+  expect(columns("target_date", ["none"])).toBeUndefined();
 });
 
 it("names in the page's language what is no value of the project's: every work item, a group of states, a priority", () => {
-  const scope = { t, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" };
   const names = (groupBy: TIssueGroupByOptions | undefined) =>
-    getGroupByColumns({ ...scope, groupBy, includeNone: true })?.map(({ name }) => name);
+    getGroupByColumns({ ...scope(), groupBy })?.map(({ name }) => name);
   expect(names(undefined)).toEqual(["issue.all"]);
   expect(names("state_detail.group")).toEqual(
     ["backlog", "unstarted", "started", "completed", "cancelled"].map(

@@ -32,7 +32,7 @@ type cascadeLog struct {
 
 func (c *cascadeLog) DeleteFavoritesOfTarget(ctx context.Context, kind domain.FavoriteKind, id uuid.UUID, at time.Time, by uuid.UUID) error {
 	if ctx != c.want {
-		c.t.Error("the publisher's context replaced")
+		c.t.Errorf("the publisher's context replaced: ctx = %+v, want %+v", ctx, c.want)
 	}
 	c.calls = append(c.calls, cascadeCall{kind, id, at, by})
 	return c.err
@@ -40,7 +40,7 @@ func (c *cascadeLog) DeleteFavoritesOfTarget(ctx context.Context, kind domain.Fa
 
 func (c *cascadeLog) DeleteFavoritesOfProject(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error {
 	if ctx != c.want {
-		c.t.Error("the publisher's context replaced")
+		c.t.Errorf("the publisher's context replaced: ctx = %+v, want %+v", ctx, c.want)
 	}
 	c.calls = append(c.calls, cascadeCall{"", project, at, by})
 	return c.err
@@ -100,10 +100,12 @@ func TestFavoriteCascades(t *testing.T) {
 	}
 	failed := errors.New("the favorites' lock timed out")
 	for kind, e := range events {
-		log := &cascadeLog{t: t, want: t.Context(), err: failed}
-		if err := app.NewFavoriteCascades(log).Handle(t.Context(), e); !errors.Is(err, failed) {
-			t.Errorf("%s: the port's failure = %v; want it, the publisher's", kind, err)
-		}
+		t.Run(kind+", failing", func(t *testing.T) {
+			log := &cascadeLog{t: t, want: t.Context(), err: failed}
+			if err := app.NewFavoriteCascades(log).Handle(t.Context(), e); !errors.Is(err, failed) {
+				t.Errorf("the port's failure = %v; want it, the publisher's", err)
+			}
+		})
 	}
 }
 

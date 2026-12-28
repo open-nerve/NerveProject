@@ -12,9 +12,26 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// Stage is what a sweep is at. A cleanup goes through StageRows, StageObjects
+// and StageTemporary to StageDone; the deletion of a scope's files has
+// StageScope alone. The words are kept in the jobs' rows between their runs.
+type Stage string
+
+const (
+	StageRows      Stage = "rows"
+	StageObjects   Stage = "objects"
+	StageTemporary Stage = "tmp"
+	StageDone      Stage = "done"
+	StageScope     Stage = "scope"
+)
+
+// SweepCursor is where a sweep stands: After is the last row of StageRows and
+// of StageScope, Token the store's page of StageObjects and of StageTemporary,
+// ObjectAfter the last object of that page. Cutoff is the business moment the
+// rows are held to, RuntimeCutoff the wall clock's that the store's files are.
 type SweepCursor struct {
 	Version       int              `json:"version"`
-	Stage         string           `json:"stage"`
+	Stage         Stage            `json:"stage"`
 	After         uuid.UUID        `json:"after"`
 	Token         string           `json:"token"`
 	ObjectAfter   domain.ObjectKey `json:"object_after"`
@@ -67,7 +84,7 @@ func (u *Cleanup) Execute(ctx context.Context, cursor SweepCursor) (SweepResult,
 		if cursor != (SweepCursor{}) {
 			return result, errors.New("uninitialized asset sweep has state")
 		}
-		cursor = SweepCursor{Version: 1, Stage: "rows", Cutoff: u.d.Clock.Now().UTC(), RuntimeCutoff: u.d.RuntimeNow().Add(-24 * time.Hour).UTC()}
+		cursor = SweepCursor{Version: 1, Stage: StageRows, Cutoff: u.d.Clock.Now().UTC(), RuntimeCutoff: u.d.RuntimeNow().Add(-24 * time.Hour).UTC()}
 	}
 	if !cursor.ValidCleanup() {
 		return result, errors.New("invalid asset sweep cursor")
@@ -85,13 +102,13 @@ func (u *Cleanup) Execute(ctx context.Context, cursor SweepCursor) (SweepResult,
 		}
 		var err error
 		switch result.Cursor.Stage {
-		case "rows":
+		case StageRows:
 			err = u.cleanRowsPage(work, &result, until)
-		case "objects":
+		case StageObjects:
 			err = u.cleanInventoryPage(work, &result)
-		case "tmp":
+		case StageTemporary:
 			err = u.cleanTemporaryPage(work, &result)
-		case "done":
+		case StageDone:
 			result.Complete = true
 			return result, nil
 		}
@@ -110,7 +127,7 @@ func (u *Cleanup) cleanRowsPage(ctx context.Context, result *SweepResult, until 
 		return err
 	}
 	if len(rows) == 0 {
-		result.Cursor.Stage, result.Cursor.After = "objects", uuid.Nil()
+		result.Cursor.Stage, result.Cursor.After = StageObjects, uuid.Nil()
 		return nil
 	}
 	if len(rows) > u.d.Batch {

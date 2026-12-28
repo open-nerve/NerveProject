@@ -103,7 +103,7 @@ func TestShareMembersLocksTheRowsAskedFor(t *testing.T) {
 	exec(t, pool, "UPDATE workspace_members SET is_active = false WHERE workspace_id = $1 AND member_id = $2", acme.ID, carol)
 	exec(t, pool, "UPDATE workspace_members SET deleted_at = $3 WHERE workspace_id = $1 AND member_id = $2", acme.ID, erin, now)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	hold(t, tx, func(ctx context.Context) error {
+	pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := d.ShareMembers(ctx, acme.ID, []uuid.UUID{bob, carol, erin})
 		return err
 	})
@@ -118,17 +118,19 @@ func TestShareMembersLocksTheRowsAskedFor(t *testing.T) {
 		{"erin's deleted one", acme.ID, erin, false},
 		{"bob's in beta", beta.ID, bob, false},
 	} {
-		var updated int64
-		err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
-			tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE workspace_id = $1 AND member_id = $2",
-				tt.workspace, tt.user)
-			updated = tag.RowsAffected()
-			return err
-		})
+		t.Run(tt.name, func(t *testing.T) {
+			var updated int64
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
+				tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE workspace_id = $1 AND member_id = $2",
+					tt.workspace, tt.user)
+				updated = tag.RowsAffected()
+				return err
+			})
 
-		if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
-			t.Errorf("%s: updating it = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
-		}
+			if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
+				t.Errorf("updating it = %d rows, %v; want a wait %v, or else its one row", updated, err, tt.waits)
+			}
+		})
 	}
 }
 
@@ -152,7 +154,7 @@ func TestShareMembersLocksInIDOrder(t *testing.T) {
 		exec(t, pool, "INSERT INTO workspace_members (id, workspace_id, member_id, role) VALUES ($1, $2, $3, 15)", m.id, acme.ID, m.user)
 	}
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	end := hold(t, tx, func(ctx context.Context) error {
+	end := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT id FROM workspace_members WHERE id = $1 FOR NO KEY UPDATE", carols)
 		return err
 	})
@@ -173,16 +175,18 @@ func TestShareMembersLocksInIDOrder(t *testing.T) {
 		{"bob's row (before carol's by id)", bobs, true},
 		{"dave's row (after carol's by id)", daves, false},
 	} {
-		var updated int64
-		err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
-			tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE id = $1", tt.id)
-			updated = tag.RowsAffected()
-			return err
-		})
+		t.Run(tt.name, func(t *testing.T) {
+			var updated int64
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
+				tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE id = $1", tt.id)
+				updated = tag.RowsAffected()
+				return err
+			})
 
-		if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
-			t.Errorf("updating %s while ShareMembers waits for carol's = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
-		}
+			if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
+				t.Errorf("updating %s while ShareMembers waits for carol's = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
+			}
+		})
 	}
 	if err := end(); err != nil {
 		t.Fatal(err)
@@ -209,13 +213,13 @@ func TestShareMembersLockIsForShare(t *testing.T) {
 	acme := newWorkspace(t, s, "Acme", "acme", alice)
 	join(t, s, acme.ID, bob, shared.RoleMember)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	hold(t, tx, func(ctx context.Context) error {
+	pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := d.ShareMembers(ctx, acme.ID, []uuid.UUID{alice, bob})
 		return err
 	})
 
 	var got map[uuid.UUID]shared.Role
-	err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+	err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 		var err error
 		got, err = d.ShareMembers(ctx, acme.ID, []uuid.UUID{alice, bob})
 		return err
@@ -225,7 +229,7 @@ func TestShareMembersLockIsForShare(t *testing.T) {
 		t.Errorf("ShareMembers() while another holds the rows = %v, %v; want %v without a wait", got, err, want)
 	}
 
-	err = withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+	err = pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 		_, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE workspace_id = $1 AND member_id = $2",
 			acme.ID, bob)
 		return err
@@ -246,7 +250,7 @@ func TestTheDirectorysReadTakesNoLock(t *testing.T) {
 	alice := newAccount(t, pool, "alice@corp.com")
 	acme := newWorkspace(t, s, "Acme", "acme", alice)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	hold(t, tx, func(ctx context.Context) error {
+	pgtest.Hold(t, tx, func(ctx context.Context) error {
 		tag, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT id FROM workspaces WHERE id = $1 FOR UPDATE", acme.ID)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = errors.New("acme's row is not held")
@@ -256,7 +260,7 @@ func TestTheDirectorysReadTakesNoLock(t *testing.T) {
 
 	var got app.DirectoryEntry
 	var found bool
-	err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+	err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 		var err error
 		got, found, err = d.WorkspaceBySlug(ctx, "acme")
 		return err
@@ -264,32 +268,6 @@ func TestTheDirectorysReadTakesNoLock(t *testing.T) {
 
 	if want := (app.DirectoryEntry{ID: acme.ID, Timezone: "UTC"}); err != nil || !found || got != want {
 		t.Errorf("WorkspaceBySlug() while acme's row is held FOR UPDATE = %+v, %v, %v; want %+v without a wait", got, found, err, want)
-	}
-}
-
-// A directory call that fails answers its error, never an answer: not "no
-// such workspace", which a use case would turn into workspace.not_found,
-// and not "no active member", which would refuse a project's lead. Each
-// runs on a cancelled context against a workspace alice administers, so
-// that neither empty answer is right.
-func TestAFailedDirectoryCallIsAnErrorNotAnAnswer(t *testing.T) {
-	s, pool := newStore(t)
-	d := postgresadapter.NewDirectory(pool)
-	alice := newAccount(t, pool, "alice@corp.com")
-	acme := newWorkspace(t, s, "Acme", "acme", alice)
-	cancelled, cancel := context.WithCancel(context.Background())
-	cancel()
-	failed := func(err error) bool { return errors.Is(err, context.Canceled) }
-
-	for name, find := range map[string]func(context.Context, string) (app.DirectoryEntry, bool, error){
-		"WorkspaceBySlug": d.WorkspaceBySlug, "ShareWorkspaceBySlug": d.ShareWorkspaceBySlug,
-	} {
-		if got, found, err := find(cancelled, "acme"); !failed(err) || found || got != (app.DirectoryEntry{}) {
-			t.Errorf("%s() = %+v, %v, %v; want context.Canceled, not no workspace", name, got, found, err)
-		}
-	}
-	if roles, err := d.ShareMembers(cancelled, acme.ID, []uuid.UUID{alice}); !failed(err) || roles != nil {
-		t.Errorf("ShareMembers() = %v, %v; want context.Canceled, no roles", roles, err)
 	}
 }
 

@@ -6,56 +6,35 @@
 // that the move shows before it is sent; a module's page shows none (joining a module leaves no other). Once each work
 // item nerve found is already in the page's cycle or module the dialog says so, not that it found none. The page, its
 // empty state, the dialog, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   M1,
   answeringPlanningLists,
-  buttonOf,
   cyclePreferencesOf,
   layouts,
   modulePreferencesOf,
   planningPageTab,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 const ARCHIVED = "2026-10-20T09:00:00Z";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 const pages = {
@@ -81,7 +60,6 @@ type PageName = keyof typeof pages;
 async function emptyPage(name: PageName) {
   bound.params = { workspaceSlug: "ws", projectId: "A", ...pages[name].params };
   page = await planningPageTab(pages[name].type);
-  bound.app = page.app;
   await page.show(pages[name].preferences(layouts.list.display), page.listOf("list", false));
   const cycles = {
     now: cycleOf(page.project, "Now", { id: C1, status: "current" }),
@@ -99,7 +77,7 @@ async function emptyPage(name: PageName) {
 }
 /** Opens the dialog from the empty state; nerve answers its search with the work items. */
 async function searched(name: PageName, found: Issue[]) {
-  await act(async () => buttonOf(`${pages[name].empty}.cta_secondary`)!.click());
+  await act(async () => button(`${pages[name].empty}.cta_secondary`).click());
   await until(() => page.searches().length === 1, "the dialog's search");
   await act(async () => page.searches()[0]!.answer(json(200, { data: found })));
 }

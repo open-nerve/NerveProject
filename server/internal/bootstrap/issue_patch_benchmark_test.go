@@ -1,10 +1,10 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -16,21 +16,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// measuredScale answers the evidence directory of a scale measurement,
-// NERVE_SCALE_EVIDENCE's, and skips the test unless NERVE_MEASURE_SCALE is
-// set: opt-in, as the deletions' and the freeze's scale.
-func measuredScale(t *testing.T) string {
-	t.Helper()
-	if os.Getenv("NERVE_MEASURE_SCALE") == "" {
-		t.Skip("NERVE_MEASURE_SCALE is not set: explicit scale measurement required")
-	}
-	dir, err := filepath.Abs(os.Getenv("NERVE_SCALE_EVIDENCE"))
-	if err != nil || os.Getenv("NERVE_SCALE_EVIDENCE") == "" {
-		t.Fatalf("NERVE_SCALE_EVIDENCE must name the evidence directory: %v", err)
-	}
-	return dir
-}
 
 // patchBenchmarkSubscribers subscribe to the benchmark's probe besides
 // alice, its creator, each a member of Web of the role given: wanda, acme's
@@ -56,15 +41,13 @@ var patchBenchmarkSubscribers = []struct {
 // base has, so that it runs there as it is.
 func TestThePatchBenchmark(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("patch benchmark evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	var effective config.Config
 	w := newIssueWorldOn(t, db, openPool(t, db), func(c *config.Config) {
 		c.Auth.AccessTokenTTL = time.Hour
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = "patch-benchmark-v1: alice's probe work item of Web, four subscribers besides her"

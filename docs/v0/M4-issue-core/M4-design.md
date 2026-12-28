@@ -598,7 +598,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 
 - 逗号分隔的列表是"属于其中之一"，不同参数之间是 AND（v0 3.3）。`none` 可以与 id 并列（`label_id=none,<id>`：没有标签，或有这个标签）。
 - 日期是不带时区的日期（工作项的日期本来就是），不涉及时区。Plane 的富筛选对 `created_at`、`updated_at` 的单日按用户的时区算（`API/utils/filters/filterset.py:171-189`），页面没有启用这两个筛选（R4 第 B.1 节），Nerve 不提供。
-- 取值不合格（不是 id、不认识的词）422，`errors[].field` 是参数名、`code` 是 `not_allowed`；日期写错、范围倒置 422，`code` 是 `invalid_format`，`errors[].field` 指到第几个条件（`start_date[1]`），搜索与存下的筛选相同（M8 批十一起，之前列表答 `not_allowed`，指着参数名）。同一个非日期参数出现两次 422。
+- 取值不合格（不是 id、不认识的词）422，`errors[].field` 是参数名、`code` 是 `not_allowed`；日期写错、范围倒置 422，`code` 是 `invalid_format`，`errors[].field` 指到第几个条件（`start_date[1]`），`none` 与同一字段的另一个条件同放时只指第一个 `none`，`code` 是 `not_allowed`，别的条件写得对不对不再说；搜索与存下的筛选都由同一个函数判，说的一样（M8 批十一起，之前列表答 `not_allowed`，指着参数名）。同一个非日期参数出现两次 422。
 - 公共API客户端为这两条列表GET默认将普通数组编码为单键CSV，日期保留重复键；显式serializer覆盖仍优先，故事不维护私有副本。绑定成功后的strict列表边界显式ParseQuery，损坏的百分号转义/裸分号返回400/bad_request，不丢字段后继续查询；成功解码后的非法词仍422。原绑定/认证顺序及其他接口保持，详见[P5追加整审](../../reviews/re-02-M4P5整体审核.md)。
 - 迭代、模块的筛选（`cycle_id`、`module_id`）在 M6 随它们的表加入；在 M4 是未知的参数。
 - Plane 的富筛选只生成"条件的 AND"，每个条件是等于、属于、范围（R4 第 B.1 节），上面的写法完整表达它；前端的 store 把筛选的表达式翻译成这些参数（3.22），接口不接收表达式。
@@ -1169,7 +1169,7 @@ issue_comments
 
 | 方法与路径 | operationId | 请求 | 成功 | 主要错误 |
 |---|---|---|---|---|
-| `GET /api/v0/projects/{project_id}/issues` | `listIssues` | 查询：3.16 的筛选、`group_by`、`sub_group_by`、`group_key`、`sub_group_key`、`order_by`、`archived`、`limit`、`cursor` | 200 `IssueListPage` | 404 `project.not_found`；403 F（`archived=true` 的访客）；422 V |
+| `GET /api/v0/projects/{project_id}/issues` | `listIssues` | 查询：3.16 的筛选、`group_by`、`sub_group_by`、`group_key`、`sub_group_key`、`order_by`、`archived`、`limit`、`cursor` | 200 `IssuePage` | 404 `project.not_found`；403 F（`archived=true` 的访客）；422 V |
 | `POST /api/v0/projects/{project_id}/issues` | `createIssue` | `IssueCreate {name, description_html?, state_id?, priority?, assignee_ids?, label_ids?, start_date?, target_date?, parent_id?}` | 201 `IssueDetail` | 404 `project.not_found`；403 F；422 V；409 `project.archived` |
 | `GET /api/v0/issues/{issue_id}` | `getIssue` | — | 200 `IssueDetail` | 404 `issue.not_found`；403 F |
 | `PATCH /api/v0/issues/{issue_id}` | `updateIssue` | `IssueUpdate {name?, description_html?, state_id?, priority?, assignee_ids?, label_ids?, start_date?, target_date?, parent_id?, sort_order?}`（三个可空的用 `nullable.Nullable`） | 200 `IssueDetail` | 404；403 F；422 V；409 IA；409 PA |
@@ -1178,7 +1178,7 @@ issue_comments
 | `POST /api/v0/issues/{issue_id}/archive` | `archiveIssue` | — | 200 `IssueDetail` | 404；403 F；409 `issue.not_archivable`；409 PA |
 | `POST /api/v0/issues/{issue_id}/unarchive` | `unarchiveIssue` | — | 200 `IssueDetail` | 404；403 F；409 PA |
 | `GET /api/v0/issues/{issue_id}/sub-issues` | `listSubIssues` | — | 200 `IssueList` | 404；403 F |
-| `POST /api/v0/issues/{issue_id}/sub-issues` | `addSubIssues` | `SubIssuesAdd {sub_issue_ids}`（1–100） | 200 `IssueList` | 404；403 F；422 V（`sub_issue_ids[i]`）；409 IA；409 PA |
+| `POST /api/v0/issues/{issue_id}/sub-issues` | `addSubIssues` | `AddSubIssuesRequest {sub_issue_ids}`（1–100） | 200 `IssueList` | 404；403 F；422 V（`sub_issue_ids[i]`）；409 IA；409 PA |
 | `GET /api/v0/issues/{issue_id}/relations` | `listIssueRelations` | — | 200 `IssueRelationList` | 404；403 F |
 | `POST /api/v0/issues/{issue_id}/relations` | `createIssueRelations` | `IssueRelationsCreate {relation_type, issue_ids}`（1–20） | 201 `IssueRelationList` | 404；403 F；422 V（`issue_ids[i]` 的 `not_allowed`、`duplicate`）；409 IA；409 PA |
 | `DELETE /api/v0/issue-relations/{relation_id}` | `deleteIssueRelation` | — | 204 | 404 `issue.relation_not_found`；403 F；409 IA；409 PA |
@@ -1204,7 +1204,7 @@ issue_comments
 | `PATCH /api/v0/drafts/{draft_id}` | `updateDraft` | `DraftUpdate {project_id?, payload?}` | 200 `Draft` | 404 `issue.draft_not_found`；403 F；422 V；409 `issue.draft_changed` |
 | `DELETE /api/v0/drafts/{draft_id}` | `deleteDraft` | — | 204 | 404 `issue.draft_not_found`；403 F；409 `issue.draft_changed` |
 | `POST /api/v0/drafts/{draft_id}/publish` | `publishDraft` | — | 201 `IssueDetail` | 404 `issue.draft_not_found`；404 `project.not_found`；403 F；400（载荷的结构，与 `createIssue` 相同）；422 V；409 `issue.draft_changed`；409 `project.archived` |
-| `GET /api/v0/workspaces/{slug}/members/{user_id}/issues` | `listMemberIssues` | 查询：`relation`、3.16 的筛选（个人主页的那些）、`group_by`、`group_key`、`order_by`、`limit`、`cursor` | 200 `IssueListPage` | 404 `workspace.not_found`；404 `workspace.member_not_found`；403 F；422 V |
+| `GET /api/v0/workspaces/{slug}/members/{user_id}/issues` | `listMemberIssues` | 查询：`relation`、3.16 的筛选（个人主页的那些）、`group_by`、`group_key`、`order_by`、`limit`、`cursor` | 200 `IssuePage` | 404 `workspace.not_found`；404 `workspace.member_not_found`；403 F；422 V |
 | `GET /api/v0/workspaces/{slug}/issue-search` | `searchIssues` | 查询：`q`（可选）、`project_id`、`for`、`issue_id`、`start_date`、`target_date`、`limit` | 200 `IssueList` | 404 `workspace.not_found`；404 `project.not_found`；404 `issue.not_found`；422 V |
 
 **改动的 `project` 操作**：
@@ -1223,7 +1223,7 @@ issue_comments
 - **`Issue`**（列表行）：`{id, workspace_id, project_id, sequence_id, name, state_id, priority, start_date, target_date, parent_id, sort_order, completed_at, archived_at, assignee_ids, label_ids, sub_issues_count, link_count, created_by_id, updated_by_id, created_at, updated_at}`。日期是 `format: date`，时间是 `date-time`。没有 Plane 的 `estimate_point`、`cycle_id`、`module_ids`、`attachment_count`、`is_draft`、`is_intake`、`is_subscribed`、`state__group`（3.2；状态组由页面从状态目录读）。字段随它的数据进入接口（第 12 节约束 5）：`start_date`、`target_date` 在 P2，`sub_issues_count` 在 P3，`link_count` 在 P8，其余在 P1a（随 `createIssue`）。
 - **`IssueDetail`** = `Issue` 加 `description_html`（取单个、创建、修改、归档、恢复、发布）。不用 `allOf`（生成器不支持，M2 设计 3.11），字段写两遍，`apitest` 的一个检查核对 `IssueDetail` 的字段是 `Issue` 的加一个。描述在 P4 才进入接口（3.7，第 12 节约束 5）：P1–P3 的 `IssueDetail` 与 `Issue` 同形，`IssueCreate`、`IssueUpdate` 没有 `description_html`；P4 加上它和这个检查。
 - **`IssueCreate`**：`name`（必填，1–255）、`description_html`（≤ 500000）、`state_id`、`priority`、`assignee_ids`、`label_ids`（各 ≤ 100，`uniqueItems` 不用：重复由用例答 422 `duplicate`，路径带下标）、`start_date`、`target_date`、`parent_id`。**`IssueUpdate`**：同样的字段都可选，加 `sort_order`；`start_date`、`target_date`、`parent_id` 可清空。2026-12-27 起名单另可按增减改：`add_assignee_ids`、`remove_assignee_ids`、`add_label_ids`、`remove_label_ids`、`add_module_ids`、`remove_module_ids`（各 ≤ 100；收集箱的内容编辑收前四个）。同一样东西同时给整份与增减，或同一个 `id` 又加又减，都答 422；加已有的、减没有的不算改动；加的照整份的规则核，问题报在新字段的下标上，加完超过 100 个答 422（`too_long`）；减的不核。写下的行、动态与事件和整份改法相同。**`IssueDraftPayload`**：`IssueCreate` 的字段全部可选，`name` 可以为空串（3.15）。
-- **`IssueListPage`**：`{total, data?, next_cursor?, groups?, subgroup_totals?}`：不带 `group_by`、或带 `group_key`（一组的"加载更多"）时有 `data`、`next_cursor`，否则有 `groups`；子分组时另有 `subgroup_totals`（3.16）。不用 `oneOf`（同上），接口描述写明哪一种出现；前端按 `groups` 是否存在分支（7.2）。`IssueListGroup {key, total, data?, next_cursor?, subgroups?}`、`IssueListSubgroup {key, total, data, next_cursor}`、`IssueListTotal {key, total}`。
+- **`IssuePage`**：`{total, data?, next_cursor?, groups?, subgroup_totals?}`：不带 `group_by`、或带 `group_key`（一组的"加载更多"）时有 `data`、`next_cursor`，否则有 `groups`；子分组时另有 `subgroup_totals`（3.16）。不用 `oneOf`（同上），接口描述写明哪一种出现；前端按 `groups` 是否存在分支（7.2）。`IssueListGroup {key, total, data?, next_cursor?, subgroups?}`、`IssueListSubgroup {key, total, data, next_cursor}`、`IssueListTotal {key, total}`。
 - **`IssueList`**、`IssueRelationList`、`IssueLinkList`、`IssueReactionList`：`{data: [...]}`（集合型，3.16）。
 - **`IssueRelation`**：`{id, relation_type, issue: Issue, created_at}`：`relation_type` 是 `relates_to`、`duplicate`、`blocked_by`、`blocking`，从路径里的工作项看；`issue` 是对方（3.10）。**`IssueRelationsCreate`**：`{relation_type, issue_ids}`。
 - **`IssueLink`**：`{id, issue_id, url, title, metadata, created_by_id, created_at, updated_at}`；**`IssueLinkMetadata`**：封闭的对象，字段 `title`、`favicon`、`url`、`favicon_url`、`error` 都可选、可为 `null`（`error` 是枚举 `blocked`、`failed`），`{}` 表示还没有抓取（3.11）。
@@ -1509,7 +1509,7 @@ modules/issue/
 | Plane 类型（`web/packages/types/src/`） | 生成的类型 | 说明 |
 |---|---|---|
 | `TIssue`、`TBaseIssue`、`TIssueMap` | `Issue`、`IssueDetail` | 关联字段带 `_id`（`created_by` → `created_by_id`）；没有 `estimate_point`、`cycle_id`、`module_ids`、`attachment_count`、`is_draft`、`is_intake`、`is_subscribed`、`is_epic`、`type_id`、`description_binary`（3.2，M1-P2、M1-P3 交接） |
-| `TIssuesResponse`、`TGroupedIssues`、`TSubGroupedIssues`、`TGroupedIssueCount`、`TIssuePaginationData`、`TPaginationData` | `IssueListPage`、`IssueListGroup`、`IssueListSubgroup`；本地的 `PagedGroups`（3.22） | 页面按 `groups` 是否存在分支（5.2） |
+| `TIssuesResponse`、`TGroupedIssues`、`TSubGroupedIssues`、`TGroupedIssueCount`、`TIssuePaginationData`、`TPaginationData` | `IssuePage`、`IssueListGroup`、`IssueListSubgroup`；本地的 `PagedGroups`（3.22） | 页面按 `groups` 是否存在分支（5.2） |
 | `TIssueOrderByOptions`、`TIssueGroupByOptions`、`TIssuePriorities`、`TIssueRelationTypes` | `IssueListOrder`、`IssueListGroupField`、`IssuePriority`、`IssueRelationType` | 键名改为 3.16 的（`state_name`、`label_name`、`assignee_name`、`created_by_id`、`label_id`……）；`EIssueGroupByToServerOptions`、`EServerGroupByToFilterOptions` 删除 |
 | `IIssueDisplayProperties`、`IIssueDisplayFilterOptions`、`IIssueFilters`、`IIssueFiltersResponse`、`TWorkItemFilterExpression` 的存储 | `ProjectDisplayProperties`、`ProjectDisplayFilters`、`ProjectIssueFilters`（`ProjectPreferences` 的三个字段） | 表达式只留在富筛选的 store 里，保存值用 `ProjectIssueFilters`；完整请求消费生成operation的query类型（3.17、3.22） |
 | `TIssueComment`、`TIssueCommentReaction`、`TIssueReaction` | `IssueComment`、`CommentReaction`、`IssueReaction` | 没有 `actor_detail`、`access`、`comment_json`、`is_member`、`issue_detail`、`project_detail`、`workspace_detail`；`JSONContent` 删除（M1 收尾交接） |
@@ -2226,7 +2226,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
   6. 分组静态 SQL（`ROWS FROM`、`filtered AS MATERIALIZED`、窄键CTE、窗口总数、日期键、多值/none）；组续页保留原筛选。
   7. 子分组静态 SQL 与 `subgroup_totals`；组、泳道、格各自去重，格续页不改变原筛选。
   8. `sort_order` PATCH 全链：同值无改动、零值、审计、状态与排序同改；排序不增动态字段，`skip_activity` 出现即不能与排序混用。
-  9. `listIssues`/`IssueListPage`：活/归档权限分支、三种响应与组格续页、严格局部的重复query错误映射；读取从首次授权起就在同快照。
+  9. `listIssues`/`IssuePage`：活/归档权限分支、三种响应与组格续页、严格局部的重复query错误映射；读取从首次授权起就在同快照。
   10. `listMemberIssues`：三种关系、目标成员存在目录、`member_issue.list`；关系的目标成员ID与调用者的可见性/OwnOnly分开传递。
   11. P3 关联列表改用普通可见目录；保留已授权归档源项目的同项目目标，清理无消费者的 `seeEach`/`ArchivedProjects`，不改变历史引用目录。
   12. 每个排序码/方向、全部项目7种和个人5种分组及合法子分组字段、每个筛选参数的实际SQL/翻页；游标篡改、访客计数与"管理员·访客"；同快照交错；1万/10万规模和最终生产SQL计划、索引及已知代价。
@@ -2335,7 +2335,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 - **预检任务顺序细化**：T1 准备薄服务及直接测试，不提前移除仍有消费者的旧形状或发布无读者导出；T5 同任务切旧形状、生产接线、全部消费者和必要 query 纯函数，并实现根写协调入口、同代列表注册/确认、发出前 before/pending/队列和会话退役检查；T6 收口 canonical，T11 完成拖放，T12 扩全矩阵而非首次接线；T8 完成否定层删除与完整筛选语义验证。canonical 的旧详情写者在 T6 同步收口；不提前扩展 P11 的完整详情资源。
 - **目标**：列表的 services 和 stores 改接新接口；`reconciled.ts` 的扩展和 `paged-groups.ts`；项目页挂载时不再请求旧接口。
 - **任务**：
-  1. `issue`、`issue-list` 的 service，换掉旧 `issue.service.ts` 的列表方法和 `issue_archive.service.ts`（7.2 的过渡在列表一侧结束）；项目显示设置的三个字段并入 `preferences` 的 service；列表的形状和枚举换型（`IssueListPage`、`IssueListOrder`、`IssueListGroupField`、`IssuePriority`；`TIssuesResponse` 一类、`EIssueGroupByToServerOptions`、`EServerGroupByToFilterOptions` 删除）。
+  1. `issue`、`issue-list` 的 service，换掉旧 `issue.service.ts` 的列表方法和 `issue_archive.service.ts`（7.2 的过渡在列表一侧结束）；项目显示设置的三个字段并入 `preferences` 的 service；列表的形状和枚举换型（`IssuePage`、`IssueListOrder`、`IssueListGroupField`、`IssuePriority`；`TIssuesResponse` 一类、`EIssueGroupByToServerOptions`、`EServerGroupByToFilterOptions` 删除）。
   2. `Reconciled.fetchPart` 和 vitest。
   3. `paged-groups.ts` 的数据模型：组的行 `{id, key, updatedAt}`、固定的 `boundary`、没有回答的组按空的建出、`subgroupTotals`；全序逐个码位比较，读 `issue-order.json`。
   4. `paged-groups.ts` 的修改和重做：旧属、新属、拖放的落点、重做的三种判断、`stale`；3.22 的 vitest 表（含对抗性评审 I2 的九个反例）。

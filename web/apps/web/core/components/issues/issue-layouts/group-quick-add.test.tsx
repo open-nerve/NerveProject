@@ -7,16 +7,16 @@
 // neither its header's "+" nor a quick add, nor does a cell of a lane it refuses. The hosts, headers, quick add, stores
 // and HTTP are real.
 import { act } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueCreate, IssueListPage } from "@nerve/api-client";
+import type { IssueCreate, IssuePage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, projectOf, stateOf } from "@/store/project/fake-projects";
@@ -25,20 +25,6 @@ import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
 import { FakeRows } from "./fake-row-capabilities";
 
-const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext(undefined),
-  get rootStore() {
-    return bound.app;
-  },
-}));
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "groups" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "groups" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -48,11 +34,6 @@ vi.mock("@/hooks/use-issue-layout-store", () => ({
   useIssuesStore: () => ({ issues: tab.app.issue.projectIssues }),
 }));
 vi.mock("../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
-// Viewport geometry and the drag transport are the browser's; the rows are not what is under test.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./list/blocks-list", () => ({ IssueBlocksList: () => null }));
 vi.mock("./kanban/blocks-list", () => ({ KanbanIssueBlocksList: () => null }));
 
@@ -61,26 +42,16 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
   tab = await issueStoreTab();
-  bound.app = tab.app;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
@@ -110,7 +81,7 @@ async function directory() {
   return { todo: states[0]!.id, doing: states[1]!.id, sprint: sprint.id, ended: ended.id, old: old.id, alpha, gamma };
 }
 /** nerve's list of the project, grouped as query says, the page it answers. */
-async function list(query: Record<string, string>, page: IssueListPage) {
+async function list(query: Record<string, string>, page: IssuePage) {
   await answered(
     tab.nerve,
     () =>
@@ -148,20 +119,18 @@ type Grouping = "state" | "cycle" | "module";
 /** Shows the project's list grouped by grouping in the host, its groups as nerve answered them. */
 const show = (layout: "list" | "board", grouping: Grouping) => {
   const groups = tab.app.issue.projectIssues.groups!;
-  return act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            {layout === "list" ? (
-              <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
-            ) : (
-              <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
-            )}
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  return draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          {layout === "list" ? (
+            <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
+          ) : (
+            <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
+          )}
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 };
 /** Sends a new work item named New from the quick add in at (the board's cell, else the page) and gives nerve's request. */
@@ -170,10 +139,7 @@ async function quickAdd(at: ParentNode = host) {
   expect(open, "one quick add").toHaveLength(1);
   await act(async () => open[0]!.click());
   const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, "New");
   await act(async () => input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await act(async () => until(() => tab.nerve.calls.length === 1, "the creation"));
   const call = tab.nerve.calls[0]!;
@@ -226,21 +192,19 @@ it("sends a board cell's cycle and module from its quick add, its column's and i
       subgroup_totals: [{ key: ids.alpha.id, total: 1 }],
     }
   );
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <KanBanSwimLanes
-              {...boardProps}
-              groups={tab.app.issue.projectIssues.groups!}
-              group_by="cycle"
-              sub_group_by="module"
-            />
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <KanBanSwimLanes
+            {...boardProps}
+            groups={tab.app.issue.projectIssues.groups!}
+            group_by="cycle"
+            sub_group_by="module"
+          />
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   expect(await quickAdd(cell(ids.sprint, ids.alpha.id))).toEqual({
     name: "New",
@@ -263,7 +227,7 @@ it.each((["list", "board"] as const).flatMap((layout) => [true, false].map((on) 
     await show(layout, "cycle");
     const joins = on ? ["+", "quick add"] : [];
     expect(offered()).toEqual(["Sprint", ...joins, "Ended", "Old, common.archived", "common.none", "+", "quick add"]);
-    await act(async () => view.render(null));
+    await draw(null);
     await list(
       { group_by: "module_id" },
       { total: 3, groups: [ids.alpha.id, ids.gamma.id, "none"].map((key) => group(key)) }
@@ -289,21 +253,19 @@ it("offers a quick add in no cell of a board's lane or column nerve refuses", as
       ],
     }
   );
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <KanBanSwimLanes
-              {...boardProps}
-              groups={tab.app.issue.projectIssues.groups!}
-              group_by="cycle"
-              sub_group_by="module"
-            />
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <KanBanSwimLanes
+            {...boardProps}
+            groups={tab.app.issue.projectIssues.groups!}
+            group_by="cycle"
+            sub_group_by="module"
+          />
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   const pluses = [...host.querySelectorAll('button[aria-label^="create_work_item: "]')].map((button) =>
     button.getAttribute("aria-label")

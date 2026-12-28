@@ -145,16 +145,18 @@ func TestEmailAddressVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(vectors.Valid) == 0 || len(vectors.Invalid) == 0 || len(vectors.Normalized) == 0 {
-		t.Fatal("email-address.json lacks a list")
+		t.Fatalf("email-address.json lacks a list: len(vectors.Valid) = %d; len(vectors.Invalid) = %d; len(vectors.Normalized) = %d", len(vectors.Valid), len(vectors.Invalid), len(vectors.Normalized))
 	}
 	for _, list := range []struct {
 		want bool
 		rows []row
 	}{{true, vectors.Valid}, {false, vectors.Invalid}} {
 		for _, r := range list.rows {
-			if got := shared.ValidEmail(shared.NormalizeEmail(r.Raw)); got != list.want {
-				t.Errorf("%s: ValidEmail(NormalizeEmail(%+q)) = %v, want %v", r.Name, r.Raw, got, list.want)
-			}
+			t.Run(r.Name, func(t *testing.T) {
+				if got := shared.ValidEmail(shared.NormalizeEmail(r.Raw)); got != list.want {
+					t.Errorf("ValidEmail(NormalizeEmail(%+q)) = %v, want %v", r.Raw, got, list.want)
+				}
+			})
 		}
 	}
 	for _, p := range vectors.Normalized {

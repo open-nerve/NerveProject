@@ -11,9 +11,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle } from "../../fixtures/cycles";
 import { createIssue, listIssues } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createProjectView, savedQuery, viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
 
@@ -28,7 +29,13 @@ import { createProjectView, savedQuery, viewCalls, viewDefaults, viewOf, viewRow
 // and the interleavings are the bootstrap tests' (TestProjectViewsThroughTheApp, TestViewWritesInterleave) and the
 // permission matrix's; the pages are P6a's.
 
-test("H12 (API): Web's views, off until alice, its admin, turns them on; bob, its member, makes a view, the defaults filling the rest, lists it, reads it, renames it and saves urgent work items of Sprint in it, which Web's list takes back; carl, a member, neither changes nor deletes it; gus, a guest who sees only his own, lists his own alone and olga, no member of Web, private, sees none, bob's answering each as an id that never was; turned off, Web's views refuse the writes and are read as before; alice deletes bob's view, the deletion hers as stored; with personal access tokens and browser sessions alike", async ({
+// Web's views, off until alice, its admin, turns them on; bob, its member, makes a view, the defaults filling the
+// rest, lists it, reads it, renames it and saves urgent work items of Sprint in it, which Web's list takes back; carl,
+// a member, neither changes nor deletes it; gus, a guest who sees only his own, lists his own alone and olga, no
+// member of Web, private, sees none, bob's answering each as an id that never was; turned off, Web's views refuse the
+// writes and are read as before; alice deletes bob's view, the deletion hers as stored; with personal access tokens
+// and browser sessions alike.
+test("H12 (API): Web's views, off until its admin turns them on, are made, read, changed and deleted by whom may", async ({
   api,
   db,
 }, testInfo) => {

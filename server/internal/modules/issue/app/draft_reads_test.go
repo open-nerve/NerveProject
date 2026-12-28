@@ -2,14 +2,15 @@ package app_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Moving directories/authorization/total outside ReadTx, filtering by project
@@ -22,12 +23,10 @@ func TestDraftReadVisibility(t *testing.T) {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
 		want := []string{"Begin", line("GetDraft", d.ID), line("Find", web), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{})}
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatalf("calls=%q", w.log.calls)
-		}
+		sharedtest.WantOrder(t, w.log.calls, want...)
 	})
 	for _, guest := range []bool{false, true} {
-		t.Run("other owner", func(t *testing.T) {
+		t.Run(fmt.Sprintf("other owner, a guest %t", guest), func(t *testing.T) {
 			w := newDraftWorld()
 			w.s.row.CreatedByID = bob
 			want := error(domain.ErrDraftNotFound)
@@ -67,10 +66,8 @@ func TestDraftReadVisibility(t *testing.T) {
 		if err != nil || cursor.ID != w.s.row.ID || !cursor.At.Equal(earlier) {
 			t.Fatalf("cursor=%+v err=%v", cursor, err)
 		}
-		want := []string{"Begin", line("Workspace", "acme"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), line("UndeletedIDs", acme), "ListDrafts"}
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatalf("calls=%q", w.log.calls)
-		}
+		want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), line("UndeletedIDs", acme), "ListDrafts"}
+		sharedtest.WantOrder(t, w.log.calls, want...)
 		w.s.rows = nil
 		page, err = u.Execute(as(alice), "acme", nil, page.NextCursor)
 		if err != nil || page.Data == nil || len(page.Data) != 0 || page.Total != 7 || page.NextCursor != nil || w.s.list.After == nil || w.s.list.Limit != 51 {

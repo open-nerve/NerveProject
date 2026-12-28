@@ -10,39 +10,19 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { find } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
-import {
-  buttonOf,
-  C1,
-  cyclePreferencesOf,
-  layouts,
-  M1,
-  modulePreferencesOf,
-  planningPageTab,
-} from "./fake-planning-page";
+import { C1, cyclePreferencesOf, layouts, M1, modulePreferencesOf, planningPageTab } from "./fake-planning-page";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the filters row and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("../../peek-overview", () => ({ IssuePeekOverview: () => null }));
 
 /** The page's conditions: its work items of high priority. */
@@ -64,7 +44,6 @@ afterEach(async () => {
 /** A cycle's or a module's page of A, shown with the page's conditions to caller (an admin unless given). */
 async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODULE, caller: Caller = ADMIN) {
   const page = await planningPageTab(type, caller);
-  bound.app = page.app;
   close = page.close;
   const cycle = type === EIssuesStoreType.CYCLE;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...(cycle ? { cycleId: C1 } : { moduleId: M1 }) };
@@ -75,7 +54,6 @@ async function planningPage(type: EIssuesStoreType.CYCLE | EIssuesStoreType.MODU
 /** The project A's work items page, shown with the page's conditions to caller (an admin unless given). */
 async function projectPage(caller: Caller = ADMIN) {
   const tab = await issueSelectionTab();
-  bound.app = tab.app;
   close = tab.close;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({
@@ -109,8 +87,8 @@ it.each([
 ])("offers Save view on %s, its conditions shown to an admin, its project's views on", async (_, open) => {
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(500));
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeDefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeDefined();
 });
 
 it.each([
@@ -123,6 +101,6 @@ it.each([
 ])("offers no Save view %s, the page's conditions shown", async (_, open) => {
   await open();
   await act(async () => vi.advanceTimersByTimeAsync(500));
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
-  expect(buttonOf("common.filter_options.save_view")).toBeUndefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.filter_options.save_view")).toBeUndefined();
 });

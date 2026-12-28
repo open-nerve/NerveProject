@@ -135,16 +135,18 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 		name            string
 		group, subgroup domain.ListGroup
 	}{{"Flat", "", ""}, {"Groups", "priority", ""}, {"Subgroups", "priority", "state_group"}} {
-		rows, err := s.List(ctx, app.ListRead{ActorID: alice, Directories: dirs, Query: domain.ListQuery{Order: "sort_order", Limit: 100,
-			GroupBy: list.group, SubGroupBy: list.subgroup, Filters: domain.ListFilters{SubIssues: true}}})
-		if err != nil {
-			t.Fatalf("%s: %v", list.name, err)
-		}
-		issues := make([]domain.IssueSummary, len(rows))
-		for n, r := range rows {
-			issues[n] = r.Issue
-		}
-		check(t, list.name, issues, 4)
+		t.Run(list.name, func(t *testing.T) {
+			rows, err := s.List(ctx, app.ListRead{ActorID: alice, Directories: dirs, Query: domain.ListQuery{Order: "sort_order", Limit: 100,
+				GroupBy: list.group, SubGroupBy: list.subgroup, Filters: domain.ListFilters{SubIssues: true}}})
+			if err != nil {
+				t.Fatalf("%v", err)
+			}
+			issues := make([]domain.IssueSummary, len(rows))
+			for n, r := range rows {
+				issues[n] = r.Issue
+			}
+			check(t, list.name, issues, 4)
+		})
 	}
 }
 

@@ -52,24 +52,26 @@ func TestNavigationTargets(t *testing.T) {
 				{"each kind", []uuid.UUID{live, archived, deleted, other, elsewhere, uuid.NewV7(), live}, all},
 				{"none", nil, map[uuid.UUID]app.NavigationTarget{}},
 			} {
-				err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-					got, err := c.read(ctx, tt.ids)
-					if err != nil {
-						return err
-					}
-					if !reflect.DeepEqual(got, tt.want) {
-						t.Errorf("%s: read = %+v; want %+v", tt.name, got, tt.want)
-					}
-					for id := range tt.want {
-						if pgtest.RowWaits(t, pool, c.table, id, "FOR UPDATE") {
-							t.Errorf("%s: a FOR UPDATE of %s waits; want no lock", tt.name, id)
+				t.Run(tt.name, func(t *testing.T) {
+					err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
+						got, err := c.read(ctx, tt.ids)
+						if err != nil {
+							return err
 						}
+						if !reflect.DeepEqual(got, tt.want) {
+							t.Errorf("read = %+v; want %+v", got, tt.want)
+						}
+						for id := range tt.want {
+							if pgtest.RowWaits(t, pool, c.table, id, "FOR UPDATE") {
+								t.Errorf("a FOR UPDATE of %s waits; want no lock", id)
+							}
+						}
+						return nil
+					})
+					if err != nil {
+						t.Fatal(err)
 					}
-					return nil
 				})
-				if err != nil {
-					t.Fatal(err)
-				}
 			}
 		})
 	}

@@ -31,7 +31,7 @@ type forgetLog struct {
 
 func (f *forgetLog) ForgetWorkspace(ctx context.Context, workspace uuid.UUID, at time.Time, by uuid.UUID) error {
 	if ctx != f.want {
-		f.t.Error("the publisher's context replaced")
+		f.t.Errorf("the publisher's context replaced: ctx = %+v, want %+v", ctx, f.want)
 	}
 	f.calls = append(f.calls, forgetCall{workspace, at, by})
 	return f.err

@@ -15,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // adminFixture is the administrator's use cases over fakeAdmin, sharing
@@ -22,14 +23,14 @@ import (
 type adminFixture struct {
 	log    *callLog
 	store  *fakeAdmin
-	tx     *fakeTx
+	tx     *sharedtest.Tx
 	hasher *fakeHasher
 	logs   *bytes.Buffer
 }
 
 func newAdminFixture() *adminFixture {
 	log := &callLog{}
-	return &adminFixture{log: log, store: newFakeAdmin(log), tx: &fakeTx{}, hasher: &fakeHasher{}, logs: &bytes.Buffer{}}
+	return &adminFixture{log: log, store: newFakeAdmin(log), tx: &sharedtest.Tx{}, hasher: &fakeHasher{}, logs: &bytes.Buffer{}}
 }
 
 func (f *adminFixture) logger() *slog.Logger { return slog.New(slog.NewJSONHandler(f.logs, nil)) }
@@ -59,8 +60,8 @@ func TestResetPassword(t *testing.T) {
 		"revoke password_reset sessions of " + userID.String() + " but " + uuid.Nil().String(),
 		"revoke the tokens of " + userID.String(),
 	}
-	if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now, now}) || f.hasher.calls != 1 {
-		t.Errorf("calls %q in %d transactions at %v after %d hashes; want %q in one at %v after one", f.log.calls, f.tx.calls, f.store.writtenAt, f.hasher.calls, want, now)
+	if !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now, now}) || f.hasher.calls != 1 {
+		t.Errorf("calls %q in %d transactions at %v after %d hashes; want %q in one at %v after one", f.log.calls, f.tx.Calls, f.store.writtenAt, f.hasher.calls, want, now)
 	}
 	logs := f.logs.String()
 	if !strings.Contains(logs, `"msg":"password reset","user_id":"`+userID.String()+`","revoked_sessions":1,"revoked_api_tokens":3,"by":"cli"`) {
@@ -131,7 +132,7 @@ func TestResetPasswordWhenTheHasherIsBusy(t *testing.T) {
 
 	_, err := f.resetPassword().Execute(context.Background(), "alice@corp.com", newPassword)
 
-	if !errors.Is(err, shared.ServerBusy(0)) || f.tx.calls != 0 || len(f.log.calls) != 0 {
-		t.Errorf("Execute() = %v after %d transactions, calls %q; want server_busy before any", err, f.tx.calls, f.log.calls)
+	if !errors.Is(err, shared.ServerBusy(0)) || f.tx.Calls != 0 || len(f.log.calls) != 0 {
+		t.Errorf("Execute() = %v after %d transactions, calls %q; want server_busy before any", err, f.tx.Calls, f.log.calls)
 	}
 }

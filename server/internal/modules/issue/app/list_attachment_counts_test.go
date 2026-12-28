@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ func TestListAttachmentCountDirectory(t *testing.T) {
 		counts[n] = app.AttachmentCount{IssueID: uuid.MustParse(fmt.Sprintf("00000000-0000-0000-0000-%012x", n+1)), Count: int64(n + 1)}
 	}
 	for _, fault := range []string{"", "first error", "second error", "duplicate", "negative", "zero count", "zero ID", "unsorted", "oversized", "cross-page duplicate"} {
-		t.Run(fault, func(t *testing.T) {
+		t.Run(cmp.Or(fault, "no fault"), func(t *testing.T) {
 			f.reads = nil
 			calls := 0
 			catalog := listAttachmentCatalogFunc(func(ctx context.Context, projects []uuid.UUID, after uuid.UUID, size int) ([]app.AttachmentCount, error) {

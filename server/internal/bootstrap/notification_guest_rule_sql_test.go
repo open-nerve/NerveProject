@@ -49,16 +49,11 @@ func TestNotificationGuestRuleSQLIsHiddenFrom(t *testing.T) {
 	pool := openPool(t, pgtest.NewDatabase(t))
 	ctx := context.Background()
 	gail, alice, acme := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for id, name := range map[uuid.UUID]string{gail: "gail", alice: "alice"} {
-		exec("INSERT INTO users (id, email, password, display_name) VALUES ($1, $2, 'x', $3)", id, name+"@example.com", name)
+		insertUser(t, pool, id, name)
 	}
-	exec("INSERT INTO workspaces (id, name, slug) VALUES ($1, 'acme', 'acme')", acme)
+	insertWorkspace(t, pool, acme, "acme")
+	made := time.Now().Add(-time.Hour)
 	var cells []guestCell
 	for _, own := range []bool{true, false} {
 		for _, c := range []struct {
@@ -67,12 +62,9 @@ func TestNotificationGuestRuleSQLIsHiddenFrom(t *testing.T) {
 		}{{"not known", nil}, {"gail", &gail}, {"alice", &alice}} {
 			cell := guestCell{name: fmt.Sprintf("created by %s, own-only %t", c.name, own), creator: c.creator, ownOnly: own,
 				project: uuid.NewV7(), note: uuid.NewV7()}
-			exec("INSERT INTO projects (id, workspace_id, name, identifier) VALUES ($1, $2, $3, $3)", cell.project, acme, fmt.Sprintf("P%d", len(cells)))
-			exec(`INSERT INTO notifications (id, workspace_id, project_id, receiver_id, issue_id, issue_created_by_id, sender, data, event_id, change_seq,
-					created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, 'subscribed', jsonb_build_object('issue', jsonb_build_object('id', $5::uuid, 'name', 'Fix', 'sequence_id', 1),
-					'change', jsonb_build_object('field', 'name', 'verb', 'updated')), $7, 0, now() - interval '1 hour', now() - interval '1 hour')`,
-				cell.note, acme, cell.project, gail, uuid.NewV7(), cell.creator, uuid.NewV7())
+			insertProject(t, pool, cell.project, acme, fmt.Sprintf("P%d", len(cells)))
+			insertNotification(t, pool, cell.note, gail, notedIssue{workspace: acme, project: cell.project, issue: uuid.NewV7(), creator: cell.creator,
+				snapshot: map[string]any{"name": "Fix", "sequence_id": 1}}, columns{"created_at": made, "updated_at": made})
 			cells = append(cells, cell)
 		}
 	}

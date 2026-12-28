@@ -255,9 +255,11 @@ func TestLocalHTTPUploadContract(t *testing.T) {
 		}
 	})
 	for _, path := range []string{"/static", "/static/", "/static/unknown/key", "/static/local/key/extra"} {
-		response, data := request(t, w, "GET", path, nil, nil)
-		if response.StatusCode != 404 || response.Header.Get("Content-Type") != httpserver.ContentTypeProblem || bytes.Contains(data, []byte("SPA")) {
-			t.Fatalf("fallback %s = %d %s", path, response.StatusCode, data)
-		}
+		t.Run(path, func(t *testing.T) {
+			response, data := request(t, w, "GET", path, nil, nil)
+			if response.StatusCode != 404 || response.Header.Get("Content-Type") != httpserver.ContentTypeProblem || bytes.Contains(data, []byte("SPA")) {
+				t.Fatalf("fallback %s = %d %s", path, response.StatusCode, data)
+			}
+		})
 	}
 }

@@ -22,8 +22,6 @@ func testDraftPrecheckResources(t *testing.T) {
 	resources := &collaborationWriteResources{}
 	route := newIssueRouteWithGate(t, one, resources, clock.System{}, discardIssueEvents{}, resources)
 	before := publishSnapshot(t, w)
-	// R10 (03-rules-and-pitfalls §5): no work item is written before these locks today; the fan-out of one written later is waited out here (M7-M8-07.1).
-	waitForFanouts(t, w.pool)
 	holder := lockedTables(t, w.pool, issueTables, "EXCLUSIVE")
 	for _, row := range []struct {
 		who, method, path, body string
@@ -102,8 +100,7 @@ func testDraftGateConnection(t *testing.T) {
 	if tx.pid.Load() != 0 {
 		t.Errorf("gate waiter opened request transaction PID %d", tx.pid.Load())
 	}
-	// Without a transaction (above) the waiter holds no row; Web's would not
-	// tell, as a start-time run locks each project in turn (waitForStartupRuns).
+	// Without a transaction (above) the waiter holds no row.
 	draftNoLock(t, w, "workspaces", w.acme)
 	draftNoLock(t, w, "draft_issues", d.ID)
 	leave()

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 func TestCommentAssetsBodyShape(t *testing.T) {
@@ -23,7 +24,7 @@ func TestCommentAssetsBodyShape(t *testing.T) {
 	} {
 		t.Run(tc.body, func(t *testing.T) {
 			f := &fakeCommentCreate{}
-			res, body := do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), request("POST", commentsPath, "alice", tc.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), apitest.Request("POST", commentsPath, "alice", tc.body))
 			if res.StatusCode != 400 || f.calls != 0 || !strings.Contains(body, `"field":"`+tc.field+`"`) || strings.Contains(body, "private-invalid") {
 				t.Fatal("unstable structural rejection", res.StatusCode, body, f.calls)
 			}
@@ -31,13 +32,13 @@ func TestCommentAssetsBodyShape(t *testing.T) {
 	}
 	for _, body := range []string{`{"comment_html":"x"}`, `{"comment_html":"x","attachment_ids":[]}`} {
 		f := &fakeCommentCreate{}
-		res, got := do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), request("POST", commentsPath, "alice", body))
+		res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), apitest.Request("POST", commentsPath, "alice", body))
 		if res.StatusCode != 201 || f.calls != 1 {
 			t.Fatal("absent/empty attachment list rejected", res.StatusCode, got)
 		}
 	}
 	f := &fakeCommentUpdate{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{UpdateIssueComment: f}), request("PATCH", commentWritePath, "alice", `{"comment_html":"x","attachment_ids":[]}`))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssueComment: f}), apitest.Request("PATCH", commentWritePath, "alice", `{"comment_html":"x","attachment_ids":[]}`))
 	if res.StatusCode != 400 || f.calls != 0 {
 		t.Fatal("PATCH accepted replacement attachment list", res.StatusCode, body)
 	}
@@ -46,7 +47,7 @@ func TestCommentAssetsBodyShape(t *testing.T) {
 func TestCommentAssetsHTTPInput(t *testing.T) {
 	f := &fakeCommentCreate{}
 	body := fmt.Sprintf(`{"comment_html":"x","attachment_ids":[%q,%q]}`, bobComment, webSixID)
-	res, got := do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), request("POST", commentsPath, "alice", body))
+	res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), apitest.Request("POST", commentsPath, "alice", body))
 	if res.StatusCode != 201 || f.actor != aliceID || f.id != webSixID || !slices.Equal(f.attachments, []uuid.UUID{bobComment, webSixID}) {
 		t.Fatal("attachment identities lost in adapter", res.StatusCode, got, f)
 	}

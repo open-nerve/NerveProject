@@ -23,9 +23,11 @@ func TestCheckNewModuleLink(t *testing.T) {
 		{"a title of 255 characters", domain.NewModuleLink{URL: "https://nerve.dev", Title: ptr(strings.Repeat("链", 255))},
 			domain.NewModuleLink{URL: "https://nerve.dev", Title: ptr(strings.Repeat("链", 255))}},
 	} {
-		if got, err := domain.CheckNewModuleLink(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := domain.CheckNewModuleLink(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 	for _, tt := range []struct {
 		name string
@@ -39,10 +41,12 @@ func TestCheckNewModuleLink(t *testing.T) {
 		{"a NUL title", domain.NewModuleLink{URL: "https://nerve.dev", Title: ptr("a\x00")}, []string{"title invalid_format"}},
 		{"both", domain.NewModuleLink{URL: "javascript://x", Title: ptr("\x00")}, []string{"url not_allowed", "title invalid_format"}},
 	} {
-		got, err := domain.CheckNewModuleLink(tt.in)
-		if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.NewModuleLink{}) {
-			t.Errorf("%s: %q, %+v; want %q", tt.name, fields, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.CheckNewModuleLink(tt.in)
+			if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.NewModuleLink{}) {
+				t.Errorf("%q, %+v; want %q", fields, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -61,9 +65,11 @@ func TestCheckModuleLinkPatch(t *testing.T) {
 		{"both", domain.ModuleLinkPatch{URL: ptr("https://nerve.dev/a"), SetTitle: true, Title: ptr("")},
 			domain.ModuleLinkPatch{URL: ptr("https://nerve.dev/a"), SetTitle: true, Title: ptr("")}},
 	} {
-		if got, err := domain.CheckModuleLinkPatch(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := domain.CheckModuleLinkPatch(tt.in); err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 	for _, tt := range []struct {
 		name string
@@ -72,12 +78,14 @@ func TestCheckModuleLinkPatch(t *testing.T) {
 	}{
 		{"a bad address", domain.ModuleLinkPatch{URL: ptr("mailto://x")}, []string{"url not_allowed"}},
 		{"a long title", domain.ModuleLinkPatch{SetTitle: true, Title: ptr(strings.Repeat("x", 256))}, []string{"title too_long"}},
-		{"both", domain.ModuleLinkPatch{URL: ptr(""), SetTitle: true, Title: ptr("\x00")}, []string{"url not_allowed", "title invalid_format"}},
+		{"both refused", domain.ModuleLinkPatch{URL: ptr(""), SetTitle: true, Title: ptr("\x00")}, []string{"url not_allowed", "title invalid_format"}},
 	} {
-		got, err := domain.CheckModuleLinkPatch(tt.in)
-		if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.ModuleLinkPatch{}) {
-			t.Errorf("%s: %q, %+v; want %q", tt.name, fields, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.CheckModuleLinkPatch(tt.in)
+			if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.ModuleLinkPatch{}) {
+				t.Errorf("%q, %+v; want %q", fields, got, tt.want)
+			}
+		})
 	}
 	// A title not given is not checked: an absent title is not a null one.
 	if got, err := domain.CheckModuleLinkPatch(domain.ModuleLinkPatch{Title: ptr(strings.Repeat("x", 300))}); err != nil || got.SetTitle {

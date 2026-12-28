@@ -10,12 +10,13 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-func (w *lockWorld) UpdateCycle(ctx context.Context, c domain.Cycle) error {
-	w.log(ctx, "UpdateCycle")
-	w.cycles[c.ID] = c
-	w.updated = append(w.updated, c)
+func (s *storedCycles) UpdateCycle(ctx context.Context, c domain.Cycle) error {
+	s.log(ctx, "UpdateCycle")
+	s.cycles[c.ID] = c
+	s.updated = append(s.updated, c)
 	return nil
 }
 
@@ -37,7 +38,7 @@ func sprintWorld(t *testing.T) *lockWorld {
 	w.cycles[lockCycle] = domain.Cycle{ID: lockCycle, ProjectID: lockProject, WorkspaceID: lockWorkspace, Name: "Sprint", SortOrder: 5,
 		Dates: domain.Dates{Start: date(t, "2026-11-02"), End: date(t, "2026-11-13")}, OwnedByID: &lockCreator, CreatedAt: made, UpdatedAt: made,
 		CreatedByID: &lockCreator, UpdatedByID: &lockCreator}
-	w.now = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	return w
 }
 
@@ -50,15 +51,12 @@ func TestUpdateCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "Now", "ProjectCycleDates", "UpdateCycle", "Publish planning.cycle_updated", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "ProjectCycleDates", "UpdateCycle",
+		"Publish planning.cycle_updated")...)
 	stored := w.updated[0]
 	old := sprintWorld(t).cycles[lockCycle]
 	if stored.Name != "Sprint 2" || stored.Dates.End.String() != "2026-11-20" || stored.Dates.Start.String() != "2026-11-02" ||
-		!stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor || *stored.OwnedByID != lockCreator ||
+		!stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor || *stored.OwnedByID != lockCreator ||
 		*stored.CreatedByID != lockCreator || !stored.CreatedAt.Equal(old.CreatedAt) || stored.SortOrder != 5 {
 		t.Fatalf("stored %+v", stored)
 	}
@@ -115,11 +113,11 @@ func TestUpdateCycleOverlap(t *testing.T) {
 func TestUpdateCycleRefusals(t *testing.T) {
 	shanghai := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true}
-		w.now = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 	}
 	losAngeles := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "America/Los_Angeles", CycleView: true}
-		w.now = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
 	}
 	archived := func(w *lockWorld) {
 		c := w.cycles[lockCycle]
@@ -132,33 +130,36 @@ func TestUpdateCycleRefusals(t *testing.T) {
 		change func(w *lockWorld)
 		p      domain.CyclePatch
 		want   string // the error's code, "" for none
+		unread bool   // refused by the values given, before anything is read
 	}{
-		{"an empty name, completed", shanghai, domain.CyclePatch{Name: str(" ")}, "validation_failed"},
-		{"archived, nothing given", archived, domain.CyclePatch{}, "planning.archived"},
-		{"archived and completed", func(w *lockWorld) { archived(w); shanghai(w) }, domain.CyclePatch{Name: str("x")}, "planning.archived"},
-		{"completed in Shanghai, a name", shanghai, domain.CyclePatch{Name: str("x")}, "planning.cycle_completed"},
-		{"completed, its own name", shanghai, domain.CyclePatch{Name: str("Sprint")}, "planning.cycle_completed"},
-		{"completed, its sort order", shanghai, domain.CyclePatch{SortOrder: ptrTo(1.0)}, ""},
-		{"completed, nothing given", shanghai, domain.CyclePatch{}, ""},
-		{"current in Los Angeles, a name", losAngeles, domain.CyclePatch{Name: str("x")}, ""},
-		{"the start alone after the end", nil, domain.CyclePatch{SetStart: true, Start: date(t, "2026-11-14")}, "validation_failed"},
+		{"an empty name, completed", shanghai, domain.CyclePatch{Name: str(" ")}, "validation_failed", true},
+		{"archived, nothing given", archived, domain.CyclePatch{}, "planning.archived", false},
+		{"archived and completed", func(w *lockWorld) { archived(w); shanghai(w) }, domain.CyclePatch{Name: str("x")}, "planning.archived", false},
+		{"completed in Shanghai, a name", shanghai, domain.CyclePatch{Name: str("x")}, "planning.cycle_completed", false},
+		{"completed, its own name", shanghai, domain.CyclePatch{Name: str("Sprint")}, "planning.cycle_completed", false},
+		{"completed, its sort order", shanghai, domain.CyclePatch{SortOrder: ptrTo(1.0)}, "", false},
+		{"completed, nothing given", shanghai, domain.CyclePatch{}, "", false},
+		{"current in Los Angeles, a name", losAngeles, domain.CyclePatch{Name: str("x")}, "", false},
+		{"the start alone after the end", nil, domain.CyclePatch{SetStart: true, Start: date(t, "2026-11-14")}, "validation_failed", false},
 	} {
-		w := sprintWorld(t)
-		if tt.change != nil {
-			tt.change(w)
-		}
-		_, err := w.update(t, tt.p)
-		var e *shared.Error
-		switch {
-		case tt.want == "" && err != nil:
-			t.Errorf("%s: %v, want none", tt.name, err)
-		case tt.want != "" && (!errors.As(err, &e) || e.Code != tt.want):
-			t.Errorf("%s: %v, want %s", tt.name, err, tt.want)
-		case tt.want != "" && len(w.updated) != 0:
-			t.Errorf("%s: stored %v", tt.name, w.updated)
-		}
-		if tt.name == "an empty name, completed" && len(w.calls) != 0 {
-			t.Errorf("a value's problem read %q", w.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if tt.change != nil {
+				tt.change(w)
+			}
+			_, err := w.update(t, tt.p)
+			var e *shared.Error
+			switch {
+			case tt.want == "" && err != nil:
+				t.Errorf("%v, want none", err)
+			case tt.want != "" && (!errors.As(err, &e) || e.Code != tt.want):
+				t.Errorf("%v, want %s", err, tt.want)
+			case tt.want != "" && len(w.updated) != 0:
+				t.Errorf("stored %v", w.updated)
+			}
+			if tt.unread && len(w.calls) != 0 {
+				t.Errorf("a value's problem read %q", w.calls)
+			}
+		})
 	}
 }

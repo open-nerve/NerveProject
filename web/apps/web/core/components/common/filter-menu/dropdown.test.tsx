@@ -10,8 +10,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FiltersDropdown } from "./dropdown";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 // The button of a filters' popover given no button of its own (M3 closeout spec 2.9): one button, Headless UI's
 // Popover.Button itself, named by the title whatever it shows (a narrow header shows the mini icon alone), and saying
 // whether the panel is open; closed, the panel is out of the page. The first case preserves the server-rendered
@@ -37,9 +35,7 @@ describe("FiltersDropdown's own button", () => {
 describe("FiltersDropdown's actual button and panel", () => {
   let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
   beforeEach(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
-    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
     vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
     vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(720);
     host = document.createElement("div");
@@ -49,8 +45,6 @@ describe("FiltersDropdown's actual button and panel", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
   });
   for (const custom of [false, true]) {
     it(`${custom ? "custom" : "default"} follows a shifted anchor while open and releases it when closed`, async () => {

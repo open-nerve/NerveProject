@@ -8,7 +8,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -22,7 +24,7 @@ type fakeAdd struct {
 }
 
 func (f *fakeAdd) Execute(ctx context.Context, projectID uuid.UUID, in []domain.NewMember) ([]domain.Member, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+projectID.String())
 	f.got = append(f.got, in)
 	return f.list, f.err
 }
@@ -32,9 +34,9 @@ func (f *fakeAdd) Execute(ctx context.Context, projectID uuid.UUID, in []domain.
 // list the use case answers.
 func TestAddProjectMembersPassesTheMembers(t *testing.T) {
 	add := &fakeAdd{list: []domain.Member{aliceInWeb, bobInWeb}}
-	h := newServer(t, fakes{add: add})
+	h := newServer(t, httpadapter.UseCases{AddMembers: add})
 	body := `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001","role":20},{"member_id":"0199a2b4-0000-7000-8000-000000000002","role":10}]}`
-	res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body))
+	res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body))
 	if res.StatusCode != http.StatusCreated || got != membersJSON+"\n" {
 		t.Errorf("POST = %d %s, want 201 %s", res.StatusCode, got, membersJSON)
 	}
@@ -49,14 +51,16 @@ func TestAddProjectMembersPassesTheMembers(t *testing.T) {
 // as bad_request before the use case.
 func TestAddProjectMembersHoldsTheBodyToItsStructure(t *testing.T) {
 	add := &fakeAdd{}
-	h := newServer(t, fakes{add: add})
+	h := newServer(t, httpadapter.UseCases{AddMembers: add})
 	for _, body := range []string{`{}`, `{"members":null}`, `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001"}]}`,
 		`{"members":[{"role":15}]}`, `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001","role":15,"email":"a@b.c"}]}`,
 		`{"members":[{"member_id":"alice","role":15}]}`, `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001","role":"15"}]}`,
 		`{"members":{}}`, `{"members":[],"role":15}`} {
-		if res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body)); res.StatusCode != http.StatusBadRequest {
-			t.Errorf("POST %s = %d %s, want 400", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body)); res.StatusCode != http.StatusBadRequest {
+				t.Errorf("POST %s = %d %s, want 400", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(add.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", add.calls)
@@ -83,11 +87,13 @@ func TestAddProjectMembersRefusals(t *testing.T) {
 				`as an admin, a guest as a guest"}]}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{add: &fakeAdd{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "alice",
-			`{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000002","role":15}]}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{AddMembers: &fakeAdd{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "alice",
+				`{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000002","role":15}]}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

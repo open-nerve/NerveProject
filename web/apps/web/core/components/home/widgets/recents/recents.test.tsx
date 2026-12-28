@@ -7,7 +7,7 @@
 import { act } from "react";
 import { unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { button, find } from "@/lib/fake-dom";
 import { projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { acme, beta, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -22,13 +22,6 @@ import { RecentsWidget } from ".";
 // show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
 // title and the filter it shows.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: ({ title }: { title: string }) => <p data-empty>{title}</p>,
 }));
@@ -42,25 +35,11 @@ const visitedItem = issueVisitOf(web, 12, {}, 7);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
-  // what the filter's menu (Headless UI) asks of the browser, which jsdom lacks
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   page = await recentsPage(<RecentsWidget />);
 });
 afterEach(async () => {
   await page.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** The widget's region, named by its title. */
@@ -70,8 +49,6 @@ const rows = () => [...page.host.querySelectorAll("section li a")].map((link) =>
 const skeleton = () => widget()?.querySelector('[role="status"]') ?? null;
 const empty = () => widget()?.querySelector("[data-empty]")?.textContent;
 const failure = () => widget()?.querySelector('[role="alert"]')?.textContent;
-const button = (name: string) =>
-  [...page.host.querySelectorAll("button")].find((candidate) => candidate.textContent === name);
 /** The filter's button, named by the widget's title and the filter it shows. */
 const filterButton = () => page.host.querySelector<HTMLButtonElement>("section h3 ~ div button");
 /** Chooses the filter of option by the filter's menu. */
@@ -96,10 +73,10 @@ describe("RecentsWidget's read", () => {
       page = await recentsPage(<RecentsWidget />, [workspaceOf("acme", { role: value }), beta]);
       await page.open();
       const read = await page.read(1);
-      expect([
-        read.query,
-        page.cache.has(unstable_serialize(["RECENT_VISITS", "one", acme.id, "acme", "all"])),
-      ]).toEqual([{}, true]);
+      expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "x", acme.id, "acme", "all"]))]).toEqual([
+        {},
+        true,
+      ]);
       await page.answer(read, [visitedWeb]);
       expect(rows()).toEqual([`/acme/projects/${web.id}/issues`]);
     }
@@ -123,9 +100,10 @@ describe("RecentsWidget's read", () => {
     await page.answer(await page.read(1), [visitedItem, visitedWeb]);
     await choose(option);
     const read = await page.read(2);
-    expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "one", acme.id, "acme", filter]))]).toEqual(
-      [query, true]
-    );
+    expect([read.query, page.cache.has(unstable_serialize(["RECENT_VISITS", "x", acme.id, "acme", filter]))]).toEqual([
+      query,
+      true,
+    ]);
     expect(filterButton()?.getAttribute("aria-label")).toBe(`home.recents.title ${option}`);
   });
 });
@@ -142,10 +120,14 @@ describe("RecentsWidget's list", () => {
   it("says why the read failed while nothing is held, with a retry that reads again", async () => {
     await page.open();
     await page.refuse(await page.read(1));
-    expect([skeleton(), failure(), button("common.retry") !== undefined]).toEqual([null, "home.recents.failed", true]);
-    await act(async () => button("common.retry")?.click());
+    expect([skeleton(), failure(), find("button", "common.retry") !== undefined]).toEqual([
+      null,
+      "home.recents.failed",
+      true,
+    ]);
+    await act(async () => button("common.retry").click());
     await page.answer(await page.read(2), [visitedWeb]);
-    expect([failure(), button("common.retry"), rows()]).toEqual([
+    expect([failure(), find("button", "common.retry"), rows()]).toEqual([
       undefined,
       undefined,
       [`/acme/projects/${web.id}/issues`],
@@ -162,7 +144,7 @@ describe("RecentsWidget's list", () => {
     const again = await page.read(3);
     expect([again.query, rows()]).toEqual([{}, ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`]]);
     await page.refuse(again);
-    expect([rows(), failure(), button("common.retry"), skeleton()]).toEqual([
+    expect([rows(), failure(), find("button", "common.retry"), skeleton()]).toEqual([
       ["/acme/browse/WEB-12", `/acme/projects/${web.id}/issues`],
       undefined,
       undefined,

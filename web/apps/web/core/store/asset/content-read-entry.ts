@@ -1,11 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Asset, Content } from "@nerve/api-client";
+import type { Asset, AssetContent } from "@nerve/api-client";
 import { capabilityFailure } from "@/lib/asset-capability";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { AssetService } from "@/services/asset.service";
 import type { ContentView } from "./content-view";
 import { matchesContent } from "./content-target";
-export type ContentRead = { asset: Asset; content: Content };
+export type ContentRead = { asset: Asset; content: AssetContent };
 export type ContentSnapshot =
   | { status: "loading" | "unavailable"; stamp: number; error?: unknown }
   | ({ status: "ready"; stamp: number; error?: undefined } & ContentRead);

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { Where, settle, where } from "@/components/common/fake-quick-actions";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { draw, settle } from "@/lib/fake-dom";
+import { Where, where } from "@/components/common/fake-quick-actions";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import type { ViewContainer } from "@/store/views/view-container";
@@ -24,9 +24,6 @@ import { CreateUpdateViewModal } from "./modal";
 // modal-fields.test.tsx).
 
 const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), update: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));
@@ -67,54 +64,29 @@ const SPREADSHEET: Pick<View, "display_filters" | "display_properties"> = {
 };
 
 let sent: HeldChange<View>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   closed.mockReset();
   ui.views = new Map([[roadmap.id, roadmap]]);
   sent = heldChange<View>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The workspace's dialog, open on its views list: the change of viewId; none, a new view's, of content if given. */
 async function open(viewId?: string, content?: ViewContent) {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[list]}>
-        <CreateUpdateViewModal
-          isOpen
-          handleClose={closed}
-          workspaceSlug="acme"
-          container={inAcme}
-          viewId={viewId}
-          content={content}
-        />
-        <Where />
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[list]}>
+      <CreateUpdateViewModal
+        isOpen
+        handleClose={closed}
+        workspaceSlug="acme"
+        container={inAcme}
+        viewId={viewId}
+        content={content}
+      />
+      <Where />
+    </MemoryRouter>
   );
   await settle();
 }

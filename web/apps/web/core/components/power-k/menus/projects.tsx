@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // components
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 // nerve imports

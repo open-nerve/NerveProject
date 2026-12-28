@@ -11,35 +11,31 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 )
 
-// fakeWorkspaces is the repositories: it logs every call with its
-// arguments, answers from the workspaces it holds, and fails a call with
-// the error set for it; a read fails for the argument its error is set
-// for, wrapped as the store wraps it, so the use case must match with
-// errors.Is. The workspaces' methods are here; the members' and the display
-// settings' are in fakes_members_test.go and fakes_preferences_test.go.
+// fakeWorkspaces is the repositories: each part logs every call with its
+// arguments, answers from what it holds, and fails a call with the error set
+// for it; a read fails for the argument its error is set for, wrapped as the
+// store wraps it, so the use case must match with errors.Is. The workspaces
+// and their locks are here; what touches none of them is of parts of their own.
 type fakeWorkspaces struct {
-	log         *callLog
-	workspaces  []domain.Workspace // by slug for WorkspaceBySlug, SlugTaken and the locks; by id for UpdateWorkspace
-	lists       map[uuid.UUID][]domain.Workspace
-	createErr   error
-	memberErr   error               // for CreateMember, which then stores nothing
-	updateErr   error               // for UpdateWorkspace
-	deleteErrs  map[string]error    // by step, e.g. "DeleteWorkspaceMembers"
-	listErrs    map[uuid.UUID]error // by user, for ListWorkspaces
-	slugErrs    map[string]error    // by slug, for WorkspaceBySlug and SlugTaken
-	lockErrs    map[string]error    // by slug, for the locks
-	members     []app.MemberRow
-	memberships map[uuid.UUID][]domain.Membership // by workspace, for ListMembers, MemberByID and MemberOf
-	membersErr  error                             // for ListMembers, MemberByID and MemberOf
-	roleErr     error                             // for UpdateMemberRole
-	restoreErr  error                             // for ReactivateMember
-	endErrs     map[string]error                  // by method, for the endings' and the deactivation's statements
-	invitations []uuid.UUID                       // what LockInvitationsToDelete and LockWorkspaceInvitations return: the ids they locked
-	onLock      func()                            // run by LockWorkspace once it has locked: what changed while it waited
-	prefs       map[prefsKey]domain.Preferences
-	prefIDs     map[prefsKey]uuid.UUID // the id each row UpsertPreferences inserted took
-	prefsErr    error                  // for Preferences and UpsertPreferences
-	upserts     []app.PreferencesRow
+	*fakeDeletion
+	*fakeMembers
+	*fakePreferences
+	log        *callLog
+	workspaces []domain.Workspace // by slug for WorkspaceBySlug, SlugTaken and the locks; by id for UpdateWorkspace
+	lists      map[uuid.UUID][]domain.Workspace
+	createErr  error
+	memberErr  error               // for CreateMember, which then stores nothing
+	updateErr  error               // for UpdateWorkspace
+	listErrs   map[uuid.UUID]error // by user, for ListWorkspaces
+	slugErrs   map[string]error    // by slug, for WorkspaceBySlug and SlugTaken
+	lockErrs   map[string]error    // by slug, for the locks
+	members    []app.MemberRow
+	onLock     func() // run by LockWorkspace once it has locked: what changed while it waited
+}
+
+func newFakeWorkspaces(log *callLog, workspaces ...domain.Workspace) *fakeWorkspaces {
+	return &fakeWorkspaces{fakeDeletion: &fakeDeletion{log: log}, fakeMembers: &fakeMembers{log: log}, fakePreferences: &fakePreferences{log: log},
+		log: log, workspaces: workspaces}
 }
 
 func (f *fakeWorkspaces) CreateWorkspace(ctx context.Context, w app.WorkspaceRow) (domain.Workspace, error) {
@@ -130,6 +126,9 @@ func (f *fakeWorkspaces) UpdateWorkspace(ctx context.Context, id uuid.UUID, p do
 	if p.Timezone != nil {
 		w.Timezone = *p.Timezone
 	}
+	if p.SetLogo {
+		w.LogoAssetID = p.LogoAssetID
+	}
 	w.UpdatedAt = stored(now)
 	return w, nil
 }
@@ -139,35 +138,24 @@ func (f *fakeWorkspaces) ShareWorkspaceBySlug(ctx context.Context, slug string) 
 	return f.lock(slug)
 }
 
-func (f *fakeWorkspaces) DeleteWorkspace(ctx context.Context, id, by uuid.UUID, now time.Time) error {
-	return f.deleteStep(ctx, "DeleteWorkspace", id, by, now)
+// LockWorkspace answers as the slug locks do, for the workspace with id.
+func (f *fakeWorkspaces) LockWorkspace(ctx context.Context, id uuid.UUID) error {
+	f.log.add(ctx, "LockWorkspace %s", id)
+	return f.lockByID(id)
 }
 
-// LockWorkspaceInvitations logs its call and returns the ids the fixture
-// gave it (invitations), a copy, or fails with the error set for it in
-// deleteErrs, wrapped as the store wraps it.
-func (f *fakeWorkspaces) LockWorkspaceInvitations(ctx context.Context, workspaceID uuid.UUID) ([]uuid.UUID, error) {
-	f.log.add(ctx, "LockWorkspaceInvitations %s", workspaceID)
-	if err := f.deleteErrs["LockWorkspaceInvitations"]; err != nil {
-		return nil, fmt.Errorf("lock workspace invitations: %w", err)
+// lockByID answers as lock does, for the workspace with id; once locked, it
+// runs onLock.
+func (f *fakeWorkspaces) lockByID(id uuid.UUID) error {
+	i := slices.IndexFunc(f.workspaces, func(w domain.Workspace) bool { return w.ID == id })
+	if i < 0 {
+		return app.ErrNotFound
 	}
-	return slices.Clone(f.invitations), nil
-}
-
-func (f *fakeWorkspaces) DeleteWorkspaceMembers(ctx context.Context, workspaceID, by uuid.UUID, now time.Time) error {
-	return f.deleteStep(ctx, "DeleteWorkspaceMembers", workspaceID, by, now)
-}
-
-func (f *fakeWorkspaces) DeleteWorkspacePreferences(ctx context.Context, workspaceID, by uuid.UUID, now time.Time) error {
-	return f.deleteStep(ctx, "DeleteWorkspacePreferences", workspaceID, by, now)
-}
-
-// deleteStep logs a step of the deletion and fails it with the error set
-// for it, wrapped as the store wraps it.
-func (f *fakeWorkspaces) deleteStep(ctx context.Context, step string, id, by uuid.UUID, now time.Time) error {
-	f.log.add(ctx, "%s %s by %s at %s", step, id, by, now.Format(time.RFC3339Nano))
-	if err := f.deleteErrs[step]; err != nil {
-		return fmt.Errorf("%s: %w", step, err)
+	if _, err := f.lock(f.workspaces[i].Slug); err != nil {
+		return err
+	}
+	if f.onLock != nil {
+		f.onLock()
 	}
 	return nil
 }

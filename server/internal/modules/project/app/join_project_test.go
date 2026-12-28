@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newJoin is JoinProject over newGrowth's fakes, its clock logged, each
@@ -21,18 +22,17 @@ func newJoin() (*app.JoinProject, *writeFixture) {
 	f := newGrowth()
 	for user, g := range map[uuid.UUID]shared.Grant{gina: {WorkspaceRole: shared.RoleAdmin}, hank: {WorkspaceRole: shared.RoleMember},
 		dave: {WorkspaceRole: shared.RoleMember}, carol: {WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest}} {
-		f.auth.grants[grantKey{user, acme.ID}] = g
+		f.auth.Grants[sharedtest.Who{user, acme.ID}] = g
 	}
-	return app.NewJoinProject(app.JoinProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Images: noProjectImages{}}), f
+	return app.NewJoinProject(app.JoinProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Images: noProjectImages{}}), f
 }
 
-// beforeJoin are the calls of user's joining project before it writes:
-// the transaction, the project's workspace, its lock, his workspace
-// membership FOR SHARE, the project's lock, the decision, his membership
-// of the project.
+// beforeJoin are the steps of user's joining project before it writes: in
+// the transaction, his account's lock, his workspace membership FOR SHARE,
+// the project's lock, the decision, his membership of the project.
 func beforeJoin(user, project uuid.UUID) []string {
-	return append(withImageCaller(user, lockedTo(project)), fmt.Sprintf("ShareMembers %s [%s]", acme.ID, user), "LockProject "+project.String(),
-		fmt.Sprintf("Authorize %s %s on %s/%s", user, domain.ActionJoin, acme.ID, project), fmt.Sprintf("Memberships %s [%s]", project, user))
+	return append(slices.Insert(decidedAfterHim(user, project, domain.ActionJoin), 3, fmt.Sprintf("ShareMembers %s [%s]", acme.ID, user)),
+		fmt.Sprintf("Memberships %s [%s]", project, user))
 }
 
 // JoinProject, in one transaction and in the order of M3 design 3.6, reads
@@ -60,7 +60,7 @@ func TestJoinProject(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newJoin()
-			f.auth.grants[grantKey{tt.user, acme.ID}] = shared.Grant{WorkspaceRole: tt.workspace}
+			f.auth.Grants[sharedtest.Who{tt.user, acme.ID}] = shared.Grant{WorkspaceRole: tt.workspace}
 			var ended *app.Membership
 			if tt.ended != nil {
 				m := f.store.projects[webID].members[tt.user]
@@ -73,11 +73,9 @@ func TestJoinProject(t *testing.T) {
 
 			want := slices.Concat(beforeJoin(tt.user, webID), []string{"Now"}, grown(tt.user, ended, tt.want, 65535, tt.user),
 				[]string{fmt.Sprintf("GetProject %s for %s", webID, tt.user)})
-			if err != nil || !slices.Equal(f.log.calls, want) {
-				t.Fatalf("Execute() = %v, calls\n%q\nwant\n%q", err, f.log.calls, want)
-			}
-			if got.ID != webID || got.MemberRole == nil || *got.MemberRole != tt.want {
-				t.Errorf("Execute() = %+v, want Web with his role %d", got, tt.want)
+			sharedtest.WantWrites(t, f.log.calls, want...)
+			if err != nil || got.ID != webID || got.MemberRole == nil || *got.MemberRole != tt.want {
+				t.Errorf("Execute() = %+v, %v; want Web with his role %d", got, err, tt.want)
 			}
 		})
 	}
@@ -89,9 +87,9 @@ func TestJoinProjectLeavesAnActiveMemberAsHeIs(t *testing.T) {
 	uc, f := newJoin()
 	before := maps.Clone(f.store.projects[webID].members)
 	got, err := uc.Execute(as(bob), webID)
-	want := append(beforeJoin(bob, webID), fmt.Sprintf("GetProject %s for %s", webID, bob))
-	if err != nil || !slices.Equal(f.log.calls, want) || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
-		t.Errorf("Execute() = %+v, %v, calls %q; want Web, bob its admin, calls %q", got, err, f.log.calls, want)
+	sharedtest.WantWrites(t, f.log.calls, append(beforeJoin(bob, webID), fmt.Sprintf("GetProject %s for %s", webID, bob))...)
+	if err != nil || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
+		t.Errorf("Execute() = %+v, %v; want Web, bob its admin", got, err)
 	}
 	if !maps.Equal(f.store.projects[webID].members, before) {
 		t.Errorf("the memberships: %v, want them as they were", f.store.projects[webID].members)
@@ -111,15 +109,15 @@ func TestJoinProjectRefuses(t *testing.T) {
 		id    uuid.UUID
 		setup func(f *writeFixture)
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webID, nil, shared.Unauthenticated(), nil},
-		{"no project", as(hank), uuid.Nil(), nil, domain.ErrNotFound, withImageCaller(hank, noProject)},
-		{"not seen", as(erin), webID, nil, domain.ErrNotFound, beforeJoin(erin, webID)[:8]},
-		{"a workspace guest, the project's member", as(carol), webID, nil, shared.Forbidden(), beforeJoin(carol, webID)[:8]},
+		{"no project", as(hank), uuid.Nil(), nil, domain.ErrNotFound, underHisLock},
+		{"not seen", as(erin), webID, nil, domain.ErrNotFound, underHisLock},
+		{"a workspace guest, the project's member", as(carol), webID, nil, shared.Forbidden(), underHisLock},
 		{"a workspace role above the three", as(erin), webID, func(f *writeFixture) {
-			f.auth.grants[grantKey{erin, acme.ID}] = shared.Grant{WorkspaceRole: 25}
-		}, shared.Forbidden(), beforeJoin(erin, webID)[:8]},
+			f.auth.Grants[sharedtest.Who{erin, acme.ID}] = shared.Grant{WorkspaceRole: 25}
+		}, shared.Forbidden(), underHisLock},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -129,8 +127,9 @@ func TestJoinProjectRefuses(t *testing.T) {
 			}
 			before := maps.Clone(f.store.projects[webID].members)
 			got, err := uc.Execute(tt.ctx, tt.id)
-			if !sameError(err, tt.want) || got.ID != uuid.Nil() || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			if got.ID != uuid.Nil() {
+				t.Errorf("Execute() = %+v, want no project", got)
 			}
 			if !maps.Equal(f.store.projects[webID].members, before) {
 				t.Errorf("the memberships after the refusal: %v, want them as they were", f.store.projects[webID].members)
@@ -165,31 +164,32 @@ func TestJoinProjectReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	tests := []struct {
-		name  string
-		user  uuid.UUID
-		fail  func(f *writeFixture)
-		calls int // how many of the calls ran
+		name string
+		user uuid.UUID
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the project's workspace", hank, fail("FindProject"), 2},
-		{"the workspace's lock", hank, func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"his membership's lock", hank, func(f *writeFixture) { f.members.err = errDisk }, 4},
-		{"the project's lock", hank, fail("LockProject"), 5},
-		{"the decision", hank, func(f *writeFixture) { f.auth.errs[grantKey{hank, acme.ID}] = errDisk }, 6},
-		{"his membership", hank, fail("Memberships"), 7},
-		{"a new membership", hank, fail("CreateMember"), 9},
-		{"the display settings", hank, fail("EnsurePreferences"), 10},
-		{"a restored membership", dave, fail("RestoreMember"), 9},
-		{"the answer", hank, fail("GetProject"), 11},
-		{"the commit", hank, func(f *writeFixture) { f.tx.commitErr = errDisk }, 11},
+		{"the project's workspace", hank, fail("FindProject"), sharedtest.UnderTheLock},
+		{"the workspace's lock", hank, func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"his membership's lock", hank, func(f *writeFixture) { f.members.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", hank, fail("LockProject"), sharedtest.UnderTheLock},
+		{"the decision", hank, func(f *writeFixture) { f.auth.Fail(hank, acme.ID, errDisk) }, sharedtest.UnderTheLock},
+		{"his membership", hank, fail("Memberships"), "Memberships"},
+		{"a new membership", hank, fail("CreateMember"), "CreateMember"},
+		{"the display settings", hank, fail("EnsurePreferences"), "EnsurePreferences"},
+		{"a restored membership", dave, fail("RestoreMember"), "RestoreMember"},
+		{"the answer", hank, fail("GetProject"), "GetProject"},
+		{"the commit", hank, func(f *writeFixture) { f.tx.CommitErr = errDisk }, "GetProject"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newJoin()
 			tt.fail(f)
-			want := all(f, tt.user)[:tt.calls+2]
+			steps := lockPath.Stopped(all(f, tt.user), tt.at)
 			got, err := uc.Execute(as(tt.user), webID)
-			if !errors.Is(err, errDisk) || got.ID != uuid.Nil() || !slices.Equal(f.log.calls, want) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v after %q", got, err, f.log.calls, errDisk, want)
+			outcome{tt.name, errDisk, steps}.check(t, err, f)
+			if got.ID != uuid.Nil() {
+				t.Errorf("Execute() = %+v, want no project", got)
 			}
 		})
 	}

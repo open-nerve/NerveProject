@@ -44,10 +44,12 @@ func TestActiveRoles(t *testing.T) {
 		{"beta, no one asked", f.beta.ID, nil, map[uuid.UUID]shared.Role{}},
 	}
 	for _, tt := range tests {
-		got, err := f.s.ActiveRoles(context.Background(), tt.workspace, tt.accounts)
-		if err != nil || got == nil || !maps.Equal(got, tt.want) {
-			t.Errorf("%s: ActiveRoles() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := f.s.ActiveRoles(context.Background(), tt.workspace, tt.accounts)
+			if err != nil || got == nil || !maps.Equal(got, tt.want) {
+				t.Errorf("ActiveRoles() = %v, %v; want %v", got, err, tt.want)
+			}
+		})
 	}
 }
 

@@ -18,30 +18,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type answeredLink struct {
-	ID          uuid.UUID           `json:"id"`
-	IssueID     uuid.UUID           `json:"issue_id"`
-	URL         string              `json:"url"`
-	Title       *string             `json:"title"`
-	Metadata    shared.LinkMetadata `json:"metadata"`
-	CreatedByID *uuid.UUID          `json:"created_by_id"`
-	CreatedAt   time.Time           `json:"created_at"`
-	UpdatedAt   time.Time           `json:"updated_at"`
-}
-
-func linksOf(id uuid.UUID) string { return "/api/v0/issues/" + id.String() + "/links" }
 func linkBody(url string, title *string) string {
 	b, _ := json.Marshal(struct {
 		URL   string  `json:"url"`
 		Title *string `json:"title"`
 	}{url, title})
 	return string(b)
-}
-func createLink(t *testing.T, w issueWorld, who string, id uuid.UUID, url string) answeredLink {
-	t.Helper()
-	var got answeredLink
-	decodeAnswer(t, w.send(t, who, http.MethodPost, linksOf(id), linkBody(url, nil), 201), &got)
-	return got
 }
 
 // High-entropy Unicode data exceeds PostgreSQL's inline index tuple limit

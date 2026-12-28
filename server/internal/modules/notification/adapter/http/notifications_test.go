@@ -121,7 +121,7 @@ func TestListNotifications(t *testing.T) {
 	} {
 		f := newFakes()
 		f.list.answer = app.NotificationPage{Data: []app.NotificationView{fullView(), bareView()}, NextCursor: &next}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath+tt.query, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, listPath+tt.query, "alice", ""))
 		if want := `{"data":[` + fullJSON + `,` + bareJSON + `],"next_cursor":"next-page"}`; res.StatusCode != http.StatusOK || body != want+"\n" {
 			t.Errorf("GET %s = %d %s, want 200 %s", tt.query, res.StatusCode, body, want)
 		}
@@ -159,7 +159,7 @@ func TestTheContractNamesTheGroupsOfAStateAndTriage(t *testing.T) {
 	v.Data.Issue.StateGroup = "triage"
 	f := newFakes()
 	f.list.answer = app.NotificationPage{Data: []app.NotificationView{v}}
-	if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath, "alice", "")); res.StatusCode != http.StatusOK ||
+	if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, listPath, "alice", "")); res.StatusCode != http.StatusOK ||
 		!strings.Contains(body, `"state_group":"triage"`) {
 		t.Errorf("GET of a submission's notification = %d %s, want 200 with its state's group, triage", res.StatusCode, body)
 	}
@@ -177,7 +177,7 @@ func TestListNotificationsLastAndEmptyPages(t *testing.T) {
 	} {
 		f := newFakes()
 		f.list.answer = tt.page
-		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath, "alice", "")); res.StatusCode != http.StatusOK ||
+		if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, listPath, "alice", "")); res.StatusCode != http.StatusOK ||
 			body != tt.want+"\n" {
 			t.Errorf("GET of %+v = %d %s, want 200 %s", tt.page, res.StatusCode, body, tt.want)
 		}
@@ -194,7 +194,7 @@ func TestListNotificationsRefusals(t *testing.T) {
 	for _, tt := range cases {
 		f := newFakes()
 		f.list.err = tt.err
-		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath+"?cursor=nope", "alice", "")); res.StatusCode != tt.status ||
+		if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, listPath+"?cursor=nope", "alice", "")); res.StatusCode != tt.status ||
 			body != tt.want+"\n" {
 			t.Errorf("%s: GET = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -206,7 +206,7 @@ func TestListNotificationsRefusals(t *testing.T) {
 func TestGetNotificationUnreadCount(t *testing.T) {
 	f := newFakes()
 	f.count.answer = app.UnreadCounts{All: 3, Mentions: 1}
-	if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, countPath, "alice", "")); res.StatusCode != http.StatusOK ||
+	if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, countPath, "alice", "")); res.StatusCode != http.StatusOK ||
 		body != `{"all":3,"mentions":1}`+"\n" {
 		t.Errorf("GET = %d %s, want 200 {all: 3, mentions: 1}", res.StatusCode, body)
 	}
@@ -219,7 +219,7 @@ func TestGetNotificationUnreadCount(t *testing.T) {
 		}
 		f := newFakes()
 		f.count.err = tt.err
-		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, countPath, "alice", "")); res.StatusCode != tt.status ||
+		if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, countPath, "alice", "")); res.StatusCode != tt.status ||
 			body != tt.want+"\n" {
 			t.Errorf("%s: GET = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -245,7 +245,7 @@ func TestMarkAllNotificationsRead(t *testing.T) {
 	} {
 		f := newFakes()
 		f.mark.answer = 7
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, markPath, "alice", tt.body))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, markPath, "alice", tt.body))
 		if res.StatusCode != http.StatusOK || body != `{"marked":7}`+"\n" {
 			t.Errorf("POST %s = %d %s, want 200 {marked: 7}", tt.body, res.StatusCode, body)
 		}
@@ -263,7 +263,7 @@ func TestMarkAllNotificationsReadRefusals(t *testing.T) {
 		refusal{"a lock not had in time", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy}) {
 		f := newFakes()
 		f.mark.err = tt.err
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, markPath, "alice", `{"tab":"mentions","type":["assigned"]}`))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, markPath, "alice", `{"tab":"mentions","type":["assigned"]}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 		}
@@ -298,7 +298,7 @@ func TestUpdateNotification(t *testing.T) {
 	} {
 		f := newFakes()
 		f.update.answer = fullView()
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPatch, updatePath, "alice", tt.body))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, updatePath, "alice", tt.body))
 		if res.StatusCode != http.StatusOK || body != fullJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, fullJSON)
 		}
@@ -309,7 +309,7 @@ func TestUpdateNotification(t *testing.T) {
 	}
 	f := newFakes()
 	f.update.answer = bareView()
-	if res, body := do(t, newServer(t, f.useCases()), request(http.MethodPatch, updatePath, "alice", `{}`)); res.StatusCode != http.StatusOK ||
+	if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, updatePath, "alice", `{}`)); res.StatusCode != http.StatusOK ||
 		body != bareJSON+"\n" {
 		t.Errorf("PATCH of a bare notification = %d %s, want 200 %s", res.StatusCode, body, bareJSON)
 	}
@@ -323,7 +323,7 @@ func TestUpdateNotificationHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, f.useCases())
 	for _, body := range []string{`[]`, `{"read":null}`, `{"archived":null}`, `{"read":"true"}`, `{"archived":1}`, `{"snoozed_till":"tomorrow"}`,
 		`{"snoozed_till":1}`, `{"snoozed":true}`} {
-		res, got := do(t, h, request(http.MethodPatch, updatePath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, updatePath, "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -349,7 +349,7 @@ func TestUpdateNotificationRefusals(t *testing.T) {
 	} {
 		f := newFakes()
 		f.update.err = tt.err
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPatch, updatePath, "alice", `{"snoozed_till":"2026-11-18T10:00:00Z"}`))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, updatePath, "alice", `{"snoozed_till":"2026-11-18T10:00:00Z"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: PATCH = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 		}

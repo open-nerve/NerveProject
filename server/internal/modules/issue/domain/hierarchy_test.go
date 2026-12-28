@@ -20,9 +20,11 @@ func TestLoops(t *testing.T) {
 		id   uuid.UUID
 		want bool
 	}{{"the parent", parent, true}, {"one above it", grandparent, true}, {"another", other, false}, {"the work item", item, false}} {
-		if got := Loops(tt.id, ancestry); got != tt.want {
-			t.Errorf("%s: Loops() = %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Loops(tt.id, ancestry); got != tt.want {
+				t.Errorf("Loops() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 	if Loops(item, nil) {
 		t.Error("Loops() under no ancestry = true, want false")
@@ -49,12 +51,14 @@ func TestCheckSubIssueIDs(t *testing.T) {
 			{Field: "sub_issue_ids[2]", Code: "duplicate", Message: "is listed before"},
 			{Field: "sub_issue_ids[3]", Code: "duplicate", Message: "is listed before"}}},
 	} {
-		err := CheckSubIssueIDs(tt.ids)
-		var se *shared.Error
-		if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
-			!reflect.DeepEqual(se.Fields, tt.want)) {
-			t.Errorf("%s: CheckSubIssueIDs() = %v, want %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckSubIssueIDs(tt.ids)
+			var se *shared.Error
+			if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
+				!reflect.DeepEqual(se.Fields, tt.want)) {
+				t.Errorf("CheckSubIssueIDs() = %v, want %+v", err, tt.want)
+			}
+		})
 	}
 	if got, want := SubIssueNotAllowed(4), (shared.FieldError{Field: "sub_issue_ids[4]", Code: "not_allowed",
 		Message: "must be a work item of the project that you see, not archived, and neither this one nor above it"}); got != want {

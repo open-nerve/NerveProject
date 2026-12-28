@@ -6,11 +6,10 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
+import { issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { wholeView } from "../fake-issue-tab";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -21,7 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 const load = () => loadProjectPage({ app, nerve });
 

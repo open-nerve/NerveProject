@@ -8,9 +8,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/content"
-	assethttp "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/local"
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
@@ -19,19 +17,19 @@ import (
 // Only the composition root aggregates ports; each consumer still owns its
 // small interface. The concrete driver never reaches business use cases.
 type assetStore interface {
-	assetapp.UploadSigner
-	assetapp.ReadSigner
-	assetapp.ObjectInspector
-	assetapp.ObjectReader
-	assetapp.ObjectSealer
-	assetapp.ObjectDeleter
-	assetapp.ObjectLister
-	assetapp.TemporaryCleaner
+	asset.UploadSigner
+	asset.ReadSigner
+	asset.ObjectInspector
+	asset.ObjectReader
+	asset.ObjectSealer
+	asset.ObjectDeleter
+	asset.ObjectLister
+	asset.TemporaryCleaner
 }
 type assetComponents struct {
 	store      assetStore
-	transfer   *assethttp.Deps
-	sealing    assetapp.SealingDeps
+	transfer   *asset.TransferDeps
+	sealing    asset.SealingDeps
 	runtimeNow func() time.Time
 	origin     string
 	close      func() error
@@ -55,7 +53,7 @@ func newAssets(ctx context.Context, files config.FilesConfig, keys *identity.Key
 		return components, err
 	}
 	components.runtimeNow = time.Now
-	components.sealing = assetapp.SealingDeps{Inspector: components.store, Reader: components.store, Sealer: components.store, Validator: content.Validator{}}
+	components.sealing = asset.SealingDeps{Inspector: components.store, Reader: components.store, Sealer: components.store, Validator: content.Validator{}}
 	return components, nil
 }
 
@@ -71,7 +69,7 @@ func newLocalAssets(files config.FilesConfig, keys *identity.Keys, logger *slog.
 	if !store.SyncsDirectories() {
 		logger.Warn("file storage cannot sync directories: a power cut may take the files confirmed just before it")
 	}
-	transfer := assethttp.Deps{
+	transfer := asset.TransferDeps{
 		UploadVerifier: store, ReadVerifier: store, Uploader: store, Reader: store,
 		Files: files.TransferConfig, RuntimeNow: time.Now, Errors: httpserver.NewAPIErrors(logger),
 	}
@@ -80,7 +78,7 @@ func newLocalAssets(files config.FilesConfig, keys *identity.Keys, logger *slog.
 
 // assetMACs is the only composition point that selects file MAC purposes.
 // It uses already loaded keys; no storage adapter reads credentials or key files.
-func assetMACs(keys *identity.Keys) (upload, read assetapp.MAC, err error) {
+func assetMACs(keys *identity.Keys) (upload, read asset.MAC, err error) {
 	upload, err = keys.MAC(asset.UploadMACPurpose)
 	if err != nil {
 		return nil, nil, err

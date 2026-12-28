@@ -3,26 +3,15 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
-import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
+import { button } from "@/lib/fake-dom";
+import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import {
-  issueSelectionTab,
-  clickSelection,
-  searchSelection,
-  selectionButton,
-} from "@/components/core/modals/fake-issue-selection";
+import { issueSelectionTab, clickSelection, searchSelection } from "@/components/core/modals/fake-issue-selection";
 import { SelectDuplicateIntakeIssueModal } from "./select-duplicate";
 
 // the work item and its project, as the intake's detail gives them (P5a spec 2.8: by prop, never the address's)
 let route = { workspaceSlug: "ws", projectId: "A", issueId: "intake-source" };
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "duplicate" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const submit = vi.fn<(id: string) => void>();
 const close = vi.fn();
@@ -115,7 +104,7 @@ it("names the dialog, shows a read refusal and retries only the read", async () 
   await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(document.querySelector('[role="listbox"] button')).toBeNull();
-  await act(async () => selectionButton("common.retry").click());
+  await act(async () => button("common.retry").click());
   await answer("Recovered");
   expect(document.querySelector('[role="alert"]')).toBeNull();
   const dialog = document.querySelector('[role="dialog"]')!;

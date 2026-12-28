@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Asset, Content } from "@nerve/api-client";
+import type { Asset, AssetContent } from "@nerve/api-client";
 import { capabilityFailure } from "./asset-capability";
 
 type DownloadFailureKind =
@@ -24,7 +24,7 @@ class DownloadFailure extends Error {
 
 /** This byte transport has no API middleware and never persists the capability URL. */
 export async function downloadAsset(
-  { asset, content }: { asset: Asset; content: Content },
+  { asset, content }: { asset: Asset; content: AssetContent },
   signal: AbortSignal
 ): Promise<void> {
   if (signal.aborted) throw new DownloadFailure("cancelled");

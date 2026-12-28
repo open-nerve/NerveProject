@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -13,9 +14,9 @@ import (
 // path.
 func TestGetWorkspacePreferences(t *testing.T) {
 	prefs := &fakePrefs{answer: domain.Preferences{NavigationControl: "TABBED", NavigationProjectLimit: 0}}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	for _, c := range []struct{ token, slug string }{{"alice", "acme"}, {"bob", "beta"}} {
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/me/workspaces/"+c.slug+"/preferences", c.token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/me/workspaces/"+c.slug+"/preferences", c.token, ""))
 		if want := `{"navigation_control_preference":"TABBED","navigation_project_limit":0}` + "\n"; res.StatusCode != http.StatusOK || body != want {
 			t.Errorf("%s: GET = %d %s, want 200 %s", c.token, res.StatusCode, body, want)
 		}
@@ -29,9 +30,9 @@ func TestGetWorkspacePreferences(t *testing.T) {
 // the settings as stored.
 func TestUpdateWorkspacePreferences(t *testing.T) {
 	prefs := &fakePrefs{answer: domain.Preferences{NavigationControl: "ACCORDION", NavigationProjectLimit: 3}}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	for _, body := range []string{`{"navigation_control_preference":"TABBED","navigation_project_limit":3}`, `{"navigation_project_limit":0}`, `{}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/me/workspaces/beta/preferences", "bob", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/workspaces/beta/preferences", "bob", body))
 		if want := `{"navigation_control_preference":"ACCORDION","navigation_project_limit":3}` + "\n"; res.StatusCode != http.StatusOK || got != want {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, want)
 		}
@@ -74,15 +75,17 @@ func TestWorkspacePreferencesRefusals(t *testing.T) {
 				`"errors":[{"field":"navigation_project_limit","code":"out_of_range","message":"must be between 0 and 2147483647"}]}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{prefs: &fakePrefs{err: tt.err}})
-		res, body := do(t, h, request(tt.method, "/api/v0/me/workspaces/acme/preferences", "alice", tt.body))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, preferencesOf(&fakePrefs{err: tt.err}))
+			res, body := apitest.Do(t, h, apitest.Request(tt.method, "/api/v0/me/workspaces/acme/preferences", "alice", tt.body))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("%s = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 	prefs := &fakePrefs{}
-	h := newServer(t, fakes{prefs: prefs})
-	if res, _ := do(t, h, request(http.MethodPatch, "/api/v0/me/workspaces/acme/preferences", "alice", `{"navigation_project_limit":2.5}`)); res.StatusCode != http.StatusBadRequest || len(prefs.calls) != 0 {
+	h := newServer(t, preferencesOf(prefs))
+	if res, _ := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/workspaces/acme/preferences", "alice", `{"navigation_project_limit":2.5}`)); res.StatusCode != http.StatusBadRequest || len(prefs.calls) != 0 {
 		t.Errorf("PATCH with a fraction = %d, calls %q; want 400 and no call", res.StatusCode, prefs.calls)
 	}
 }

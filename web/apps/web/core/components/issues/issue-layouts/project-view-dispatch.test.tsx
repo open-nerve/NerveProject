@@ -10,11 +10,11 @@ import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, click, find } from "@/lib/fake-dom";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
-import { clickSelection, issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
+import { clickSelection, issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
-import type { RootStore } from "@/store/root.store";
 import { CalendarQuickAddIssueActions } from "./calendar/quick-add-issue-actions";
 import { IssueListCommandHost } from "./command-host";
 import { LIST_PAGE_PARTS } from "./list-page-parts";
@@ -22,13 +22,6 @@ import { HeaderGroupByCard } from "./list/headers/group-by-card";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string>, opened: [] as unknown[] }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
@@ -65,8 +58,6 @@ const onPage = (type: EIssuesStoreType | undefined, children: ReactNode) =>
   );
 /** The store types the work item's dialog was opened with, each once (a dialog renders again as the host does). */
 const openedWith = () => [...new Set(bound.opened)];
-const buttonOf = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === text);
 /** The work item filters of a page: the project page's of project A, and a view page's of V, as each page made them. */
 function pageFilters(viewApplies: boolean) {
   const changes = { project: vi.fn(), view: vi.fn() };
@@ -88,9 +79,9 @@ function pageFilters(viewApplies: boolean) {
 it("offers the clearing of the view page's filters while any applies on a view's page with no work items", async () => {
   const { changes, view } = pageFilters(true);
   await onPage(EIssuesStoreType.PROJECT_VIEW, <EmptyState />);
-  const clear = buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text");
+  const clear = find("button", "project_issues.empty_state.issues_empty_filter.secondary_button.text");
   expect(clear, "the clearing of the page's filters").toBeDefined();
-  expect(buttonOf("project_empty_state.work_items.cta_primary")).toBeUndefined();
+  expect(find("button", "project_empty_state.work_items.cta_primary")).toBeUndefined();
   await act(async () => clear!.click());
   expect(view.hasActiveFilters).toBe(false);
   expect(changes.view).toHaveBeenCalled();
@@ -100,7 +91,7 @@ it("offers the clearing of the view page's filters while any applies on a view's
 it("offers a new work item of the view's page on a view's page with no work items and no filter applied", async () => {
   pageFilters(false);
   await onPage(EIssuesStoreType.PROJECT_VIEW, <EmptyState />);
-  const create = buttonOf("project_empty_state.work_items.cta_primary");
+  const create = find("button", "project_empty_state.work_items.cta_primary");
   expect(create?.disabled, "a member's new work item").toBe(false);
   await act(async () => create!.click());
   expect(tab.app.commandPalette.isCreateIssueModalOpen).toBe(true);
@@ -140,10 +131,10 @@ it.each([
     />
   );
   const choose = (name: string) =>
-    act(async () =>
-      [...document.querySelectorAll<HTMLElement>('[data-context-menu="true"] [role="menuitem"]')]
-        .find((node) => node.textContent === name)!
-        .click()
+    click(
+      [...document.querySelectorAll<HTMLElement>('[data-context-menu="true"] [role="menuitem"]')].find(
+        (node) => node.textContent === name
+      )
     );
   await choose("common.actions.edit");
   expect(openedWith(), "the edit's dialog").toEqual([writes]);
@@ -168,8 +159,8 @@ it("adds a calendar day's existing work items on a view's page through the view 
     project_id: "A",
   });
   await act(async () => tab.searches()[0]!.answer(json(200, { data: [issueOf("first")] })));
-  await act(async () => selectionButton("issue.select.select_all").click());
-  await act(async () => selectionButton("issue.select.add_selected").click());
+  await act(async () => button("issue.select.select_all").click());
+  await act(async () => button("issue.select.add_selected").click());
   const writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
   expect(writes.map((call) => [call.path, call.body])).toEqual([
     ["/api/v0/issues/first", { target_date: "2026-11-01" }],

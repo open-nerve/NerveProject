@@ -1,10 +1,19 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { runInAction } from "mobx";
 import { expect, vi } from "vitest";
-import type { Asset, Attachment, Draft, IssueComment, IssueDetail, NewAsset, PreparedAsset } from "@nerve/api-client";
+import type {
+  Asset,
+  AssetCreate,
+  Attachment,
+  Draft,
+  IssueComment,
+  IssueDetail,
+  PreparedAsset,
+} from "@nerve/api-client";
 import { answered, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { draftOf, issueCommentOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draftOf, issueCommentOf, issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -37,7 +46,7 @@ export const imageFile = (name = "picture.png", bytes = 4, type = "image/png") =
   new File([new Uint8Array(bytes)], name, { type });
 export const avatarTarget = { purpose: "USER_AVATAR", scope: { kind: "user" } } as const;
 
-function preparedAsset(id: string, input: NewAsset): PreparedAsset {
+function preparedAsset(id: string, input: AssetCreate): PreparedAsset {
   return {
     asset: {
       ...input,
@@ -54,6 +63,33 @@ function preparedAsset(id: string, input: NewAsset): PreparedAsset {
       url: `/static/${id}?token=private`,
       headers: [{ name: "Content-Type", value: input.content_type }],
       expires_at: new Date(Date.now() + 60_000).toISOString(),
+    },
+  };
+}
+
+/**
+ * nerve's side of a page's files (server/internal/modules/asset): each prepared, then uploaded, with the address to read
+ * it by, kept in assets as it then is. Which of them is bound to what is the business of the page's own server.
+ */
+export function assetService(assets: Map<string, Asset>, id: () => string) {
+  let grants = 0;
+  return {
+    prepare(call: Call) {
+      const prepared = preparedAsset(id(), call.body as AssetCreate);
+      assets.set(prepared.asset.id, prepared.asset);
+      call.answer(json(201, prepared));
+    },
+    /** The file is there; gives it as nerve now has it. */
+    complete(call: Call, asset: Asset, bound: boolean) {
+      const row: Asset = { ...asset, state: "uploaded", is_bound: bound, width: 2, height: 2 };
+      assets.set(row.id, row);
+      call.answer(json(200, row));
+      return row;
+    },
+    /** Another address at each reading. */
+    content(call: Call, assetId: string) {
+      const expires_at = new Date(Date.now() + 60_000).toISOString();
+      call.answer(json(200, { url: `/static/${assetId}?grant=${++grants}`, expires_at }));
     },
   };
 }
@@ -82,7 +118,7 @@ export async function assetTab() {
   let number = 0;
   const answer = (call: Call) => {
     if (call.path === "/api/v0/assets") {
-      const prepared = preparedAsset(`asset-${++number}`, call.body as NewAsset);
+      const prepared = preparedAsset(`asset-${++number}`, call.body as AssetCreate);
       assets.set(prepared.asset.id, prepared.asset);
       call.answer(json(201, prepared));
     } else if (call.path.endsWith("/complete")) {

@@ -12,24 +12,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
-
-var (
-	// The invitees: dave (declined in acme, daveToAcme), erin, whose
-	// membership of acme, an admin's, has ended, and frank, never a member.
-	dave       = app.AccountState{ID: uuid.NewV7(), Email: "dave@corp.com", Active: true}
-	erin       = app.AccountState{ID: uuid.NewV7(), Email: "erin@corp.com", Active: true}
-	frank      = app.AccountState{ID: uuid.NewV7(), Email: "frank@corp.com", Active: true}
-	erinInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: erin.ID, Role: shared.RoleAdmin, CreatedAt: now}
-	// frankToAcme is the invitation the refusals answer, unless a case
-	// names another.
-	frankToAcme = invitationTo(frank, acme, shared.RoleMember)
-)
-
-// invitationTo is a pending invitation of user's address to w as role.
-func invitationTo(user app.AccountState, w domain.Workspace, role shared.Role) domain.Invitation {
-	return domain.Invitation{ID: uuid.NewV7(), WorkspaceID: w.ID, Email: user.Email, Role: role, CreatedAt: now, CreatedByID: &alice.ID}
-}
 
 // responding is invitationsFixture holding inv too, erin's ended membership
 // of acme, the accounts: alice, bob, carol (deactivated), dave, erin and
@@ -45,15 +29,7 @@ func responding(inv ...domain.Invitation) *invitationsFixture {
 
 func (f *invitationsFixture) accept() *app.AcceptWorkspaceInvitation {
 	return app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects,
-		Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
-}
-
-// respondedCalls are the calls up to the answer to inv by user: the token,
-// the account's lock, the invitation's read, the workspace's lock by
-// lockName, the invitation's lock.
-func respondedCalls(user app.AccountState, inv domain.Invitation, lockName string) []string {
-	return []string{"Verify " + inv.ID.String(), "ShareAccount " + user.ID.String(), "InvitationByID " + inv.ID.String(),
-		lockName + " " + inv.WorkspaceID.String(), "LockInvitation " + inv.ID.String()}
+		Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac})
 }
 
 // Accepting never changes an active membership (M3 design 3.8, 9.1): bob,
@@ -99,165 +75,148 @@ func TestAcceptWorkspaceInvitation(t *testing.T) {
 			[]string{created(frank, acme, shared.RoleGuest)}},
 	}
 	for _, tt := range tests {
-		f := responding(tt.inv)
-		got, err := f.accept().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-		want := tt.w
-		want.Role = tt.role
-		if err != nil || got != want {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
-		wantCalls := slices.Concat(acceptedCalls(tt.user, tt.inv, "LockWorkspace"), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
-			tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
-		if !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in one", tt.name, f.log.calls, f.tx.calls, wantCalls)
-		}
-		if slices.ContainsFunc(f.invitations.invitations, func(inv domain.Invitation) bool { return inv.ID == tt.inv.ID }) {
-			t.Errorf("%s: the invitation is still there", tt.name)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := responding(tt.inv)
+			got, err := f.accept().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
+			want := tt.w
+			want.Role = tt.role
+			if err != nil || got != want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			wantCalls := slices.Concat(afterHisCredential(tt.user, answering(tt.user, tt.inv, "LockWorkspace")), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
+				tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+			if slices.ContainsFunc(f.invitations.invitations, func(inv domain.Invitation) bool { return inv.ID == tt.inv.ID }) {
+				t.Error("the invitation is still there")
+			}
+		})
 	}
 }
 
-// responseRefusals are the refusals accepting and declining share, each
-// with the calls it makes (M3 design 3.8, 8.2): a wrong token reads nothing
-// and opens no transaction; an account deactivated or gone, read under its
-// lock, is 401 before the invitation is read; an invitation not there,
-// deleted meanwhile, of a workspace deleted meanwhile, or of another
+// responseRefusals are the refusals accepting and declining share (M3 design
+// 3.8, 8.2), each under the locks of the answer, but a wrong token's, which
+// reads nothing and opens no transaction: an account deactivated or gone, read
+// under its lock, is 401 before the invitation is read; an invitation not
+// there, deleted meanwhile, of a workspace deleted meanwhile, or of another
 // workspace when read again under the lock (M3 design 3.6 convention 2) is
 // workspace.invitation_not_found; another address is
 // workspace.invitation_email_mismatch, also for a declined invitation; a
 // declined one, also declined meanwhile, workspace.invitation_responded.
-// None writes. lockName is the workspace's lock.
-func responseRefusals(lockName string) []responseRefusal {
+// None writes.
+func responseRefusals() []responseRefusal {
 	stranger := app.AccountState{ID: uuid.NewV7(), Email: "stranger@corp.com", Active: true}
-	decided := respondedCalls(frank, frankToAcme, lockName)
-	nobodys := uuid.NewV7()
 	return []responseRefusal{
-		{"another invitation's token", frank, frankToAcme.ID, tokenOf(fakeMAC{key: "the instance's key"}, carolToAcme.ID), nil,
-			domain.ErrInvitationNotFound, decided[:1]},
-		{"a deactivated account", carol, carolToAcme.ID, "", nil, shared.Unauthenticated(), respondedCalls(carol, carolToAcme, lockName)[:2]},
-		{"an account gone", stranger, frankToAcme.ID, "", nil, shared.Unauthenticated(), respondedCalls(stranger, frankToAcme, lockName)[:2]},
-		{"no such invitation", frank, nobodys, "", nil, domain.ErrInvitationNotFound,
-			[]string{"Verify " + nobodys.String(), "ShareAccount " + frank.ID.String(), "InvitationByID " + nobodys.String()}},
-		{"acme deleted while the lock waited", frank, frankToAcme.ID, "",
-			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": app.ErrNotFound} }, domain.ErrInvitationNotFound, decided[:4]},
-		{"deleted while the lock waited", frank, frankToAcme.ID, "",
-			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.invitations = nil } }, domain.ErrInvitationNotFound, decided},
-		{"of beta when read again under the lock", frank, frankToAcme.ID, "",
+		{"a deactivated account", carol, carolToAcme.ID, nil, shared.Unauthenticated()},
+		{"an account gone", stranger, frankToAcme.ID, nil, shared.Unauthenticated()},
+		{"no such invitation", frank, uuid.NewV7(), nil, domain.ErrInvitationNotFound},
+		{"acme deleted while the lock waited", frank, frankToAcme.ID,
+			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": app.ErrNotFound} }, domain.ErrInvitationNotFound},
+		{"deleted while the lock waited", frank, frankToAcme.ID,
+			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.invitations = nil } }, domain.ErrInvitationNotFound},
+		{"of beta when read again under the lock", frank, frankToAcme.ID,
 			func(f *invitationsFixture) {
 				f.invitations.onLock = func() { f.invitations.invitations[len(f.invitations.invitations)-1].WorkspaceID = beta.ID }
 			},
-			domain.ErrInvitationNotFound, decided},
-		{"another address", alice, frankToAcme.ID, "", nil, domain.ErrInvitationEmailMismatch, respondedCalls(alice, frankToAcme, lockName)},
-		{"another address, declined", alice, daveToAcme.ID, "", nil, domain.ErrInvitationEmailMismatch, respondedCalls(alice, daveToAcme, lockName)},
-		{"declined", dave, daveToAcme.ID, "", nil, domain.ErrInvitationResponded, respondedCalls(dave, daveToAcme, lockName)},
-		{"declined while the lock waited", frank, frankToAcme.ID, "",
+			domain.ErrInvitationNotFound},
+		{"another address", alice, frankToAcme.ID, nil, domain.ErrInvitationEmailMismatch},
+		{"another address, declined", alice, daveToAcme.ID, nil, domain.ErrInvitationEmailMismatch},
+		{"declined", dave, daveToAcme.ID, nil, domain.ErrInvitationResponded},
+		{"declined while the lock waited", frank, frankToAcme.ID,
 			func(f *invitationsFixture) {
 				f.invitations.onLock = func() { f.invitations.invitations[len(f.invitations.invitations)-1].RespondedAt = &declined }
 			},
-			domain.ErrInvitationResponded, decided},
+			domain.ErrInvitationResponded},
 	}
 }
 
 type responseRefusal struct {
-	name  string
-	user  app.AccountState
-	id    uuid.UUID
-	token string // "" for the invitation's
-	set   func(f *invitationsFixture)
-	want  error
-	calls []string
+	name string
+	user app.AccountState
+	id   uuid.UUID
+	set  func(f *invitationsFixture)
+	want error
 }
 
 // responseFailures are the failures accepting and declining share before
 // they write, each the error injected, never a problem of the contract.
-func responseFailures(failure error, lockName string) []responseRefusal {
-	decided := respondedCalls(frank, frankToAcme, lockName)
+func responseFailures(failure error) []responseRefusal {
 	return []responseRefusal{
-		{"the account's lock failed", frank, frankToAcme.ID, "", func(f *invitationsFixture) { f.accounts.err = failure }, failure, decided[:2]},
-		{"the read failed", frank, frankToAcme.ID, "", func(f *invitationsFixture) { f.invitations.readErr = failure }, failure, decided[:3]},
-		{"the workspace's lock failed", frank, frankToAcme.ID, "",
-			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} }, failure, decided[:4]},
-		{"the invitation's lock failed", frank, frankToAcme.ID, "",
-			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure, decided},
+		{"the account's lock failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.accounts.err = failure }, failure},
+		{"the read failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.invitations.readErr = failure }, failure},
+		{"the workspace's lock failed", frank, frankToAcme.ID,
+			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} }, failure},
+		{"the invitation's lock failed", frank, frankToAcme.ID,
+			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure},
 	}
 }
 
 // Each refusal and failure is the answer, and nothing is written: see
 // responseRefusals and responseFailures; a failure of a write, erin's
 // restore and her projects' step among them, of the answer's read or of the
-// commit is itself too, and no workspace is answered. Without a caller it
-// is 401 and nothing is read.
+// commit is itself too, and no workspace is answered. Another invitation's
+// token is workspace.invitation_not_found and opens no transaction; without a
+// caller it is 401 and nothing is read.
 func TestAcceptWorkspaceInvitationRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	cases := append(responseRefusals("LockWorkspace"), responseFailures(failure, "LockWorkspace")...)
-	decided := append(respondedCalls(frank, frankToAcme, "LockWorkspace"), "MemberOf "+acme.ID.String()+" "+frank.ID.String())
-	at := clockNow.Format(time.RFC3339Nano)
-	created := fmt.Sprintf("CreateMember %s in %s as %d by %s at %s", frank.ID, acme.ID, shared.RoleMember, frank.ID, at)
-	accepted := fmt.Sprintf("AcceptInvitation %s by %s at %s", frankToAcme.ID, frank.ID, at)
-	for _, step := range []struct {
-		name  string
-		set   func(f *invitationsFixture)
-		calls []string
-	}{
-		{"MemberOf", func(f *invitationsFixture) { f.invitations.failing = map[string]error{"MemberOf": failure} }, decided},
-		{"CreateMember", func(f *invitationsFixture) { f.invitations.memberErr = failure }, append(slices.Clone(decided), created)},
-		{"AcceptInvitation", func(f *invitationsFixture) { f.invitations.failing = map[string]error{"AcceptInvitation": failure} },
-			append(slices.Clone(decided), created, accepted)},
-		{"WorkspaceByID", func(f *invitationsFixture) { f.invitations.failing = map[string]error{"WorkspaceByID": failure} },
-			append(slices.Clone(decided), created, accepted, "WorkspaceByID "+acme.ID.String())},
-	} {
-		cases = append(cases, responseRefusal{step.name + " failed", frank, frankToAcme.ID, "", step.set, failure, step.calls})
-	}
 	erinToAcme := invitationTo(erin, acme, shared.RoleGuest)
-	cases = append(cases,
-		responseRefusal{"RestoreMember failed", erin, erinToAcme.ID, "", func(f *invitationsFixture) {
-			f.invitations.invitations = append(f.invitations.invitations, erinToAcme)
-			f.invitations.failing = map[string]error{"RestoreMember": failure}
-		}, failure, append(respondedCalls(erin, erinToAcme, "LockWorkspace"), "MemberOf "+acme.ID.String()+" "+erin.ID.String(),
-			fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at))},
-		responseRefusal{"DemoteToGuest failed", erin, erinToAcme.ID, "", func(f *invitationsFixture) {
-			f.invitations.invitations = append(f.invitations.invitations, erinToAcme)
-			f.projects.errs = map[string]error{"DemoteToGuest": failure}
-		}, failure, append(respondedCalls(erin, erinToAcme, "LockWorkspace"), "MemberOf "+acme.ID.String()+" "+erin.ID.String(),
-			fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at),
-			fmt.Sprintf("DemoteToGuest %s %s by %s at %s", acme.ID, erin.ID, erin.ID, at))},
-		responseRefusal{"the commit failed", frank, frankToAcme.ID, "", func(f *invitationsFixture) { f.tx.commitErr = failure }, failure,
-			append(slices.Clone(decided), created, accepted, "WorkspaceByID "+acme.ID.String())})
-	for _, tt := range cases {
-		f := responding(frankToAcme)
+	check := func(t *testing.T, tt responseRefusal, steps []string) {
+		t.Helper()
+		f := responding(erinToAcme, frankToAcme) // his the last, which onLock changes
 		if tt.set != nil {
 			tt.set(f)
 		}
-		token := tt.token
-		if token == "" {
-			token = tokenOf(f.mac, tt.id)
-		}
-		got, err := f.accept().Execute(as(tt.user), tt.id, token)
+		got, err := f.accept().Execute(as(tt.user), tt.id, tokenOf(f.mac, tt.id))
 		if !errors.Is(err, tt.want) || got != (domain.Workspace{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want no workspace and %v", tt.name, got, err, tt.want)
+			t.Errorf("Execute() = %+v, %v; want no workspace and %v", got, err, tt.want)
 		}
 		var se *shared.Error
 		if tt.want == failure && errors.As(err, &se) {
-			t.Errorf("%s: Execute() = %v, which is also a problem of the contract", tt.name, err)
+			t.Errorf("Execute() = %v, which is also a problem of the contract", err)
 		}
-		wantTx := 1
-		if len(tt.calls) == 1 {
-			wantTx = 0
-		}
-		if wantTx == 1 {
-			tt.calls = slices.Insert(slices.Clone(tt.calls), 1, callerImageCall(tt.user))
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != wantTx {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in %d", tt.name, f.log.calls, f.tx.calls, tt.calls, wantTx)
-		}
+		lockPath.WantGotTo(t, f.log.calls, steps...)
+	}
+	for _, tt := range append(responseRefusals(), responseFailures(failure)...) {
+		t.Run(tt.name, func(t *testing.T) { check(t, tt, underHisLock) })
+	}
+	at := clockNow.Format(time.RFC3339Nano)
+	accepting := func(user app.AccountState, inv domain.Invitation, writes ...string) []string {
+		return slices.Concat(afterHisCredential(user, answering(user, inv, "LockWorkspace")), []string{"MemberOf " + acme.ID.String() + " " + user.ID.String()},
+			writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", inv.ID, user.ID, at), "WorkspaceByID " + acme.ID.String()})
+	}
+	franks := accepting(frank, frankToAcme, fmt.Sprintf("CreateMember %s in %s as %d by %s at %s", frank.ID, acme.ID, shared.RoleMember, frank.ID, at))
+	erins := accepting(erin, erinToAcme, fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at),
+		fmt.Sprintf("DemoteToGuest %s %s by %s at %s", acme.ID, erin.ID, erin.ID, at))
+	step := func(name string) func(f *invitationsFixture) {
+		return func(f *invitationsFixture) { f.invitations.failing = map[string]error{name: failure} }
+	}
+	for _, tt := range []struct {
+		responseRefusal
+		all []string // its steps when nothing fails
+		at  string   // the one that fails, the last
+	}{
+		{responseRefusal{"MemberOf failed", frank, frankToAcme.ID, step("MemberOf"), failure}, franks, "MemberOf"},
+		{responseRefusal{"CreateMember failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.invitations.memberErr = failure }, failure}, franks,
+			"CreateMember"},
+		{responseRefusal{"AcceptInvitation failed", frank, frankToAcme.ID, step("AcceptInvitation"), failure}, franks, "AcceptInvitation"},
+		{responseRefusal{"WorkspaceByID failed", frank, frankToAcme.ID, step("WorkspaceByID"), failure}, franks, "WorkspaceByID"},
+		{responseRefusal{"the commit failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.tx.CommitErr = failure }, failure}, franks, "WorkspaceByID"},
+		{responseRefusal{"RestoreMember failed", erin, erinToAcme.ID, step("RestoreMember"), failure}, erins, "RestoreMember"},
+		{responseRefusal{"DemoteToGuest failed", erin, erinToAcme.ID,
+			func(f *invitationsFixture) { f.projects.errs = map[string]error{"DemoteToGuest": failure} }, failure}, erins, "DemoteToGuest"},
+	} {
+		t.Run(tt.name, func(t *testing.T) { check(t, tt.responseRefusal, lockPath.Stopped(tt.all, tt.at)) })
 	}
 	f := responding(frankToAcme)
+	if _, err := f.accept().Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, carolToAcme.ID)); !errors.Is(err, domain.ErrInvitationNotFound) {
+		t.Errorf("Execute() with another invitation's token = %v, want %v", err, domain.ErrInvitationNotFound)
+	}
+	lockPath.WantGotTo(t, f.log.calls, "Verify")
+	f = responding(frankToAcme)
 	if _, err := f.accept().Execute(context.Background(), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID)); !errors.Is(err, shared.Unauthenticated()) ||
 		len(f.log.calls) != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and nothing", err, f.log.calls)
 	}
-}
-
-func acceptedCalls(user app.AccountState, inv domain.Invitation, lockName string) []string {
-	return slices.Insert(respondedCalls(user, inv, lockName), 1, callerImageCall(user))
 }

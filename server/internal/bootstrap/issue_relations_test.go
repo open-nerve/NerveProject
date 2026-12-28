@@ -8,30 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// relationsOf is the path of the relations of the work item id.
-func relationsOf(id uuid.UUID) string {
-	return "/api/v0/issues/" + id.String() + "/relations"
-}
-
-// relating is the body that relates a work item, as kind, to the work
-// items ids, in their order.
-func relating(kind string, ids ...uuid.UUID) string {
-	return `{"relation_type":"` + kind + `","issue_ids":` + idArray(ids...) + `}`
-}
-
-// answeredRelation is a relation as an answer has it.
-type answeredRelation struct {
-	ID           uuid.UUID    `json:"id"`
-	RelationType string       `json:"relation_type"`
-	Issue        countedIssue `json:"issue"`
-	CreatedAt    time.Time    `json:"created_at"`
-}
 
 // othersOf are the other work items of relations, in their order.
 func othersOf(relations []answeredRelation) []countedIssue {
@@ -40,74 +18,6 @@ func othersOf(relations []answeredRelation) []countedIssue {
 		others[n] = r.Issue
 	}
 	return others
-}
-
-// storedRelations are the undeleted relations, sorted, each as "<work
-// item> <type> <work item>, in <project's identifier>, by <maker>, <last
-// writer> at <moment>", the work items by their names, an account by its
-// name in the world, the moment "the moment" when it was made and changed
-// last at at, else "another moment".
-func (w issueWorld) storedRelations(t *testing.T, at time.Time) []string {
-	t.Helper()
-	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT i.name, r.relation_type, o.name, p.identifier, r.created_by_id, r.updated_by_id,
-		r.created_at, r.updated_at FROM issue_relations r JOIN issues i ON i.id = r.issue_id JOIN issues o ON o.id = r.related_issue_id
-		JOIN projects p ON p.id = r.project_id WHERE r.deleted_at IS NULL`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := w.names()
-	lines, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
-		var from, kind, to, project string
-		var madeBy, changedBy uuid.UUID
-		var madeAt, changedAt time.Time
-		if err := row.Scan(&from, &kind, &to, &project, &madeBy, &changedBy, &madeAt, &changedAt); err != nil {
-			return "", err
-		}
-		when := "at the moment"
-		if !madeAt.Equal(at) || !changedAt.Equal(at) {
-			when = "at another moment"
-		}
-		return from + " " + kind + " " + to + ", in " + project + ", by " + names[madeBy] + ", " + names[changedBy] + " " + when, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return slices.Sorted(slices.Values(lines))
-}
-
-// relationRows are the rows of the work item item's activity on its
-// relations (rows 20–23 of M4 design 3.13), in their ids' order, each as
-// "<actor>: <verb> <field> <old value> → <new value>, <old work item> →
-// <new work item>, in <project's identifier>, <comment>", a work item by
-// its name, none for NULL, and " at the moment" when it was made at at.
-func (w issueWorld) relationRows(t *testing.T, item uuid.UUID, at time.Time) []string {
-	t.Helper()
-	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT a.actor_id, a.verb, a.field, a.old_value, a.new_value, coalesce(o.name, 'none'),
-		coalesce(n.name, 'none'), p.identifier, a.comment, a.created_at FROM issue_activities a JOIN projects p ON p.id = a.project_id
-		LEFT JOIN issues o ON o.id = a.old_identifier LEFT JOIN issues n ON n.id = a.new_identifier
-		WHERE a.issue_id = $1 AND a.field IN ('relates_to', 'duplicate', 'blocked_by', 'blocking') ORDER BY a.id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := w.names()
-	said, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
-		var actor uuid.UUID
-		var verb, field, oldValue, newValue, oldItem, newItem, project, comment string
-		var madeAt time.Time
-		if err := row.Scan(&actor, &verb, &field, &oldValue, &newValue, &oldItem, &newItem, &project, &comment, &madeAt); err != nil {
-			return "", err
-		}
-		line := names[actor] + ": " + verb + " " + field + " " + oldValue + " → " + newValue + ", " + oldItem + " → " + newItem + ", in " +
-			project + ", " + comment
-		if madeAt.Equal(at) {
-			line += " at the moment"
-		}
-		return line, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return said
 }
 
 // Relations as bootstrap wires them (M4 design 3.5, 3.7, 3.10, 3.13).

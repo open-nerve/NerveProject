@@ -11,13 +11,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -77,6 +73,7 @@ func TestWorkspaceIssueList(t *testing.T) {
 	t.Run("filters", func(t *testing.T) {
 		// w1, in Web and not his, is urgent, dated and labelled as a2 is,
 		// and mentions bob as a3 does; w4, bob's, is assigned to bob as a7.
+		names := map[uuid.UUID]string{w.alpha: "alpha", w.web: "web", w.alphaDone: "done", w.ops: "ops", w.bug: "bug", w.ids["bob"]: "bob", w.ids["walt"]: "walt"}
 		for _, tc := range []struct {
 			query string
 			want  []uuid.UUID
@@ -97,7 +94,7 @@ func TestWorkspaceIssueList(t *testing.T) {
 			{"sub_issue=false", []uuid.UUID{w.a3, w.a2, w.a1}},
 			{"project_id=" + w.alpha.String() + "&assignee_id=me", []uuid.UUID{w.a2}},
 		} {
-			t.Run(tc.query, func(t *testing.T) {
+			t.Run(caseName(tc.query, names), func(t *testing.T) {
 				w.listed(t, "walt", tc.query, int64(len(tc.want)), false, tc.want...)
 			})
 		}
@@ -165,10 +162,9 @@ func workspaceListSnapshot(t *testing.T, w workspaceListWorld, want []uuid.UUID)
 	t.Helper()
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
+	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
-	store := issuepg.New(one)
-	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
+	listing := listingOn(one)
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
 	u := issueapp.NewListWorkspaceIssues(issueapp.ListWorkspaceIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Projects: dirs, Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)

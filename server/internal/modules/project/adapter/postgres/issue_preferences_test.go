@@ -83,7 +83,7 @@ func TestProjectIssuePreferencesStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after := tableRows(t, pool, "project_user_properties", uuid.Nil()); after != all {
-		t.Fatal("Ensure overwrote existing values or audit")
+		t.Fatalf("Ensure overwrote existing values or audit: after = %q, want %q", after, all)
 	}
 	// Each new top-level field must also be honored on the INSERT branch.
 	for i, patch := range []domain.PreferencesPatch{{Filters: &filters}, {DisplayFilters: &display}, {DisplayProperties: &properties}} {

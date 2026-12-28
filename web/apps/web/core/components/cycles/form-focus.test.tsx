@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ModalCore, ModalTitle } from "@nerve/ui";
+import { draw } from "@/lib/fake-dom";
 import { CycleForm } from "./form";
 import { ModuleForm } from "../modules/form";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user/use-user-permissions", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true, canWriteModules: () => true }),
 }));
@@ -22,29 +21,8 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
 vi.mock("@/components/modules/select/status", () => ({
   ModuleStatusSelect: () => <button type="button">Status</button>,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 for (const kind of ["cycle", "module"] as const) {
   it(`${kind}: the existing modal owns initial name focus even with a preceding project selector`, async () => {
@@ -58,24 +36,22 @@ for (const kind of ["cycle", "module"] as const) {
       onSubmit: submitted,
       onCancel: closed,
     };
-    await act(async () =>
-      root.render(
-        <ModalCore isOpen handleClose={closed}>
-          <ModalTitle>{kind}</ModalTitle>
-          {kind === "cycle" ? (
-            <CycleForm
-              workspaceSlug="ws"
-              projectId="project"
-              editing={false}
-              busy={false}
-              onSubmit={submitted}
-              onCancel={closed}
-            />
-          ) : (
-            <ModuleForm {...props} />
-          )}
-        </ModalCore>
-      )
+    await draw(
+      <ModalCore isOpen handleClose={closed}>
+        <ModalTitle>{kind}</ModalTitle>
+        {kind === "cycle" ? (
+          <CycleForm
+            workspaceSlug="ws"
+            projectId="project"
+            editing={false}
+            busy={false}
+            onSubmit={submitted}
+            onCancel={closed}
+          />
+        ) : (
+          <ModuleForm {...props} />
+        )}
+      </ModalCore>
     );
     await act(async () => vi.advanceTimersByTimeAsync(100));
     const input = document.querySelector<HTMLInputElement>('input[name="name"]');

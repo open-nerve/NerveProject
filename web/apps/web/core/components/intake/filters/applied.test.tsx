@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { press } from "@/components/workspace-notifications/sidebar/fake-header-menus";
+import { button, strike } from "@/lib/fake-dom";
 import { defaultFilters, presetRange } from "@/lib/intake/filters";
 import { IntakeAppliedFilters } from "./applied";
 import { changeFilters, filterState, renderFilterPart } from "./fake-filter-state";
@@ -32,7 +32,6 @@ vi.mock("@/hooks/store/use-label", () => ({
 let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
 const now = new Date("2026-11-23T20:00:00Z");
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now });
   vi.stubEnv("TZ", "America/Los_Angeles");
@@ -44,9 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 const render = (search?: string) =>
@@ -60,10 +57,6 @@ const shown = () =>
       chip.querySelector("button")?.getAttribute("aria-label") ?? null,
     ]),
   ]);
-const button = (name: string, within: ParentNode = host) =>
-  [...within.querySelectorAll("button")].find(
-    (found) => (found.getAttribute("aria-label") ?? found.textContent) === name
-  );
 const group = (title: string) =>
   [...host.querySelectorAll<HTMLElement>('[role="group"]')].find(
     (found) => document.getElementById(found.getAttribute("aria-labelledby") ?? "")?.textContent === title
@@ -148,11 +141,11 @@ describe("IntakeAppliedFilters", () => {
     await changeFilters({ assignees: ["u-ann", "u-bob"], created: { from: "2026-10-01" }, priorities: ["low"] });
     const buttons = [...host.querySelectorAll("button")];
     expect(buttons.every((found) => found.type === "button" && found.tabIndex === 0)).toBe(true);
-    await press(button(removing("Ann"), group("common.assignees"))!, "Enter");
+    await strike(button(removing("Ann"), group("common.assignees")), "Enter");
     expect(filterState.current.filters.assignees).toEqual(["u-bob"]);
-    await press(button(removing("intake_issue.filters.after Oct 01, 2026"))!, " ");
+    await strike(button(removing("intake_issue.filters.after Oct 01, 2026")), " ");
     expect(filterState.current.filters.created).toBeUndefined();
-    await act(async () => button(removing("low"))!.click());
+    await act(async () => button(removing("low")).click());
     expect(filterState.current.filters).toEqual({ ...defaultFilters("open"), assignees: ["u-bob"] });
     expect(submitted).not.toHaveBeenCalled();
   });
@@ -160,7 +153,7 @@ describe("IntakeAppliedFilters", () => {
   it("gives the last status no button: a list names a status always (R9)", async () => {
     await render();
     await changeFilters({ statuses: ["pending", "snoozed"] });
-    await act(async () => button(removing("intake_issue.status.snoozed.title"))!.click());
+    await act(async () => button(removing("intake_issue.status.snoozed.title")).click());
     expect(filterState.current.filters.statuses).toEqual(["pending"]);
     // the open tab's first statuses: nothing applied
     expect(host.textContent).toBe("");
@@ -176,13 +169,13 @@ describe("IntakeAppliedFilters", () => {
       order: "sequence_id",
       updated: { to: "2026-11-01" },
     });
-    await act(async () => button("common.clear_all")!.click());
+    await act(async () => button("common.clear_all").click());
     expect(filterState.current.filters).toEqual({ ...defaultFilters("open"), order: "sequence_id" });
     expect(host.textContent).toBe("");
 
     await render("?currentTab=closed");
     await changeFilters({ statuses: ["declined"] });
-    await act(async () => button("common.clear_all")!.click());
+    await act(async () => button("common.clear_all").click());
     expect(filterState.current.filters).toEqual(defaultFilters("closed"));
     expect(submitted).not.toHaveBeenCalled();
   });

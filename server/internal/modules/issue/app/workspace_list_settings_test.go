@@ -1,11 +1,13 @@
 package app_test
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -33,14 +35,56 @@ func refusedPaths(t *testing.T, v settingsValidator, filters map[string][]string
 	return paths
 }
 
-// dateCode is what refusedPaths says of a wrong value of the filter key beside
-// its place: the code of a condition on a date that cannot be read, nothing of
-// another filter's value, not_allowed.
-func dateCode(key string) string {
+// refusal is what refusedPaths says of value as the only one saved for the
+// filter key, "" when a list takes it: a condition on a date that cannot be
+// read has a code of its own.
+func refusal(key, value string) string {
+	place := "filters." + key + "[0]"
 	if key == "start_date" || key == "target_date" {
-		return " invalid_format"
+		if _, err := domain.ParseListDateFilter(value); err != nil {
+			return place + " invalid_format"
+		}
+		return ""
+	}
+	if !domain.ListFilterValueAllowed(key, value) {
+		return place
 	}
 	return ""
+}
+
+// A page's saved conditions on a date are refused word for word as the ones a
+// list's query gives, each at its place under filters.
+func TestASavedConditionOnADateIsRefusedAsAListsIs(t *testing.T) {
+	for page, tc := range map[string]struct {
+		validator settingsValidator
+		scope     domain.ListScope
+	}{
+		"a project's":        {app.ListSettings{}, domain.ProjectList},
+		"a workspace view's": {app.WorkspaceListSettings{}, domain.WorkspaceList},
+	} {
+		for _, key := range []string{"start_date", "target_date"} {
+			for _, values := range [][]string{
+				{"bad", "none"}, {"none", "bad"}, {"none", "none"}, {"2026-10-27", "none"},
+				{"bad", "2026-10-27", ".."}, {"2026-10-28..2026-10-27"}, {""},
+			} {
+				t.Run(fmt.Sprintf("%s/%s/%q", page, key, values), func(t *testing.T) {
+					filters := map[string][]string{key: values}
+					_, err := domain.ParseListQuery(filters, tc.scope, uuid.NewV7())
+					var refused *shared.Error
+					if !errors.As(err, &refused) || len(refused.Fields) == 0 {
+						t.Fatalf("a list answers %v; want the fields it refuses", err)
+					}
+					want := slices.Clone(refused.Fields)
+					for i := range want {
+						want[i].Field = "filters." + want[i].Field
+					}
+					if got := tc.validator.Validate(filters, nil); !slices.Equal(got, want) {
+						t.Errorf("refused %#v; want as a list %#v", got, want)
+					}
+				})
+			}
+		}
+	}
 }
 
 // The saved filter keys of the two kinds of views (M7/P3b spec 2.3, re-90
@@ -103,8 +147,8 @@ func TestWorkspaceListSettings(t *testing.T) {
 		for _, value := range []string{id, "me", "none", "high", "started", "true", "2026-10-25", "..2026-10-25", "2026-10-24..2026-10-25", "2026-02-30", "..", "future", id + "," + id} {
 			t.Run(key+"/"+value, func(t *testing.T) {
 				var want []string
-				if !domain.ListFilterValueAllowed(key, value) {
-					want = []string{"filters." + key + "[0]" + dateCode(key)}
+				if said := refusal(key, value); said != "" {
+					want = []string{said}
 				}
 				check(t, map[string][]string{key: {value}}, nil, want...)
 			})

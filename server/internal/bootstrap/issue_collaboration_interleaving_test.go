@@ -85,7 +85,7 @@ func TestCommentAndReactionsSerialize(t *testing.T) {
 					neighbor = w.newComment(t, "alice", id)
 					old = addCommentReaction(t, w, "alice", c.ID, "1")
 					w.send(t, "alice", http.MethodDelete, commentReactionsOf(c.ID)+"/1", "", 204)
-					oldRow = collaborationRows(t, w, id)["comment_reactions"]
+					oldRow = itemRows(t, w, id)["comment_reactions"]
 					neighborRow = commentRow(t, w, neighbor.ID)
 					if removeReaction {
 						addCommentReaction(t, w, "alice", c.ID, "128077")
@@ -184,7 +184,7 @@ func TestCommentWritesAndArchivalSerialize(t *testing.T) {
 						c = w.newComment(t, "bob", id)
 					}
 					// Keep full snapshots; only a work-item archival may change its own issue and activity.
-					before = collaborationRows(t, w, id)
+					before = itemRows(t, w, id)
 					beforeActivities = before["issue_activities"]
 					if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT (to_jsonb(i)-'archived_at'-'updated_at'-'updated_by_id')::text FROM issues i WHERE id=$1", id).Scan(&beforeIssue); err != nil {
 						t.Fatal(err)
@@ -223,7 +223,7 @@ func TestCommentWritesAndArchivalSerialize(t *testing.T) {
 							code = "project.archived"
 						}
 						w.refused(t, b, 409, code)
-						after := collaborationRows(t, w, id)
+						after := itemRows(t, w, id)
 						if !project {
 							var afterIssue, keptActivities string
 							var stamped bool
@@ -269,25 +269,10 @@ func TestCommentWritesAndArchivalSerialize(t *testing.T) {
 	}
 }
 
-// collaborationRows complements workItemStamps with values and row identities.
-func collaborationRows(t *testing.T, w issueWorld, id uuid.UUID) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	for _, table := range []string{"issues", "issue_links", "issue_assignees", "issue_labels", "issue_relations", "issue_subscribers", "issue_mentions", "issue_comments", "issue_reactions", "issue_activities", "issue_description_versions"} {
-		out[table] = descriptionRows(t, w, table, id)
-	}
-	var reactions string
-	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]')::text FROM comment_reactions r WHERE comment_id IN (SELECT id FROM issue_comments WHERE issue_id=$1)`, id).Scan(&reactions); err != nil {
-		t.Fatal(err)
-	}
-	out["comment_reactions"] = reactions
-	return out
-}
-
 // sameCollaborationRows also checks the older work-item tables' audit stamps.
 func sameCollaborationRows(t *testing.T, w issueWorld, id uuid.UUID, rows map[string]string, stamps []string) {
 	t.Helper()
-	if !maps.Equal(rows, collaborationRows(t, w, id)) || !slices.Equal(stamps, w.workItemStamps(t, id)) {
+	if !maps.Equal(rows, itemRows(t, w, id)) || !slices.Equal(stamps, w.workItemStamps(t, id)) {
 		t.Fatal("refused collaboration write changed rows or audit")
 	}
 }

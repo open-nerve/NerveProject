@@ -8,7 +8,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueComment, IssueCommentCreate, IssueCommentUpdate, IssueDetail } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
+import { click, key, settle } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -21,14 +21,6 @@ import type { IntakeSelectionPort } from "../intake/content/selection-port";
 import { IssueDetailRoot } from "../issues/issue-detail/root";
 import { IssuePeekOverview } from "../issues/peek-overview/root";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "host" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
@@ -56,7 +48,6 @@ let issues: IssueDetail[];
 let comments: IssueComment[];
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   editorDOM();
   tab = await fixture();
@@ -81,9 +72,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The intake page's selection of the work item, which leaves it for nothing. */
@@ -143,12 +131,10 @@ const composer = () => document.querySelector<Field>(`form[aria-label="issue.com
 const card = () => document.getElementById(`comment-${tab.comment.id}`);
 const editing = () => card()?.querySelector<Field>(writable) ?? null;
 const text = () => document.body.textContent ?? "";
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 /** What the user types at the field's caret. */
-const type = (field: Field, words: string) =>
+const write = (field: Field, words: string) =>
   act(async () => field.editor.view.dispatch(field.editor.state.tr.insertText(words)));
-const enter = (field: Field) =>
-  act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+const enter = (field: Field) => key("Enter", {}, field);
 const sent = (method: "POST" | "PATCH") =>
   tab.nerve.calls.filter((call) => call.method === method && call.path.includes("comments"));
 /** Chooses Edit in the comment's menu. */
@@ -219,7 +205,7 @@ it.each(KINDS)("%s: Enter in the composer of the second work item opened sends i
   issues.push({ ...tab.issue, id: "issue-2", name: "Second" });
   await show(kind);
   await show(kind, issues[1]);
-  await type(composer()!, "Hello");
+  await write(composer()!, "Hello");
   await enter(composer()!);
   await enter(composer()!);
   await act(async () => until(() => sent("POST").length > 0, "the comment"));
@@ -233,7 +219,7 @@ it.each(KINDS)("%s: a comment sent gives the focus back to the composer, empty, 
   await show(kind);
   const field = composer()!;
   field.focus();
-  await type(field, "First");
+  await write(field, "First");
   await enter(field);
   await act(async () => until(() => sent("POST").length === 1, "the comment"));
   inert(field);
@@ -244,7 +230,7 @@ it.each(KINDS)("%s: a comment sent gives the focus back to the composer, empty, 
   expect(composer(), "the same editor").toBe(field);
   expect(document.activeElement).toBe(field);
   expect(field.textContent).toBe("");
-  await type(field, "Second");
+  await write(field, "Second");
   await enter(field);
   await act(async () => until(() => sent("POST").length === 2, "the next comment"));
 });
@@ -253,7 +239,7 @@ it("the composer is free for the next comment as soon as nerve has the one sent,
   await show("page");
   const field = composer()!;
   field.focus();
-  await type(field, "First");
+  await write(field, "First");
   await enter(field);
   await act(async () => until(() => sent("POST").length === 1, "the comment"));
   inert(field);
@@ -262,7 +248,7 @@ it("the composer is free for the next comment as soon as nerve has the one sent,
   await settle();
   const free = () => [composer() === field, field.closest("[inert]"), document.activeElement === field];
   expect([...free(), field.textContent]).toEqual([true, null, true, ""]);
-  await type(field, "Second");
+  await write(field, "Second");
   await enter(field);
   await settle();
   expect(sent("POST"), "in its turn").toHaveLength(1);
@@ -283,7 +269,7 @@ it.each(["sent", "followed"] as const)(
     onTestFinished(() => chosen.remove());
     await show("page");
     composer()!.focus();
-    await type(composer()!, "First");
+    await write(composer()!, "First");
     await enter(composer()!);
     await act(async () => until(() => sent("POST").length === 1, "the comment"));
     inert(composer()!);
@@ -307,7 +293,7 @@ it.each(["sent", "followed"] as const)(
 
 it("a comment whose answer was lost is not sent again by Enter", async () => {
   await show("page");
-  await type(composer()!, "Perhaps");
+  await write(composer()!, "Perhaps");
   await enter(composer()!);
   await act(async () => until(() => sent("POST").length === 1, "the comment"));
   await act(async () => sent("POST")[0]!.fail());
@@ -321,7 +307,7 @@ it("a comment whose answer was lost is not sent again by Enter", async () => {
 it.each(KINDS)("%s: an edit whose answer was lost is not sent again by Enter", async (kind) => {
   await show(kind);
   await edit();
-  await type(editing()!, "Mine ");
+  await write(editing()!, "Mine ");
   await enter(editing()!);
   await act(async () => until(() => sent("PATCH").length === 1, "the edit"));
   await act(async () => sent("PATCH")[0]!.fail());
@@ -335,13 +321,13 @@ it.each(KINDS)("%s: an edit whose answer was lost is not sent again by Enter", a
 it("an edit in conflict with the comment written elsewhere is not sent by Enter until the user chooses", async () => {
   await show("page");
   await edit();
-  await type(editing()!, "Mine ");
+  await write(editing()!, "Mine ");
   await writtenElsewhere("<p>Elsewhere</p>");
   expect(text()).toContain("content_files.input.conflict");
   await enter(editing()!);
   await settle();
   expect(sent("PATCH")).toEqual([]);
-  await tab.click("content_files.input.keep_editing");
+  await click("content_files.input.keep_editing");
   await enter(editing()!);
   await act(async () => until(() => sent("PATCH").length === 1, "the edit kept"));
   expect((sent("PATCH")[0]!.body as IssueCommentUpdate).comment_html).toContain("Mine ");
@@ -357,7 +343,7 @@ it("an edit begun in the menu and left as it was starts from the comment written
   await settle();
   expect(editing()!.textContent).toBe("Elsewhere");
   expect(text()).not.toContain("content_files.input");
-  await type(editing()!, "Then mine: ");
+  await write(editing()!, "Then mine: ");
   await enter(editing()!);
   await act(async () => until(() => sent("PATCH").length === 1, "the edit"));
   const { comment_html } = sent("PATCH")[0]!.body as IssueCommentUpdate;

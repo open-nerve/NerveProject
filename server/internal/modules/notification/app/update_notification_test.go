@@ -13,7 +13,7 @@ import (
 )
 
 func updateNotification(f *inboxPorts) *app.UpdateNotification {
-	return app.NewUpdateNotification(app.UpdateNotificationDeps{Authorizer: f, Readable: f, GuestRule: f, Clock: f, Rows: f, Refs: f, Tx: f.writeTx()})
+	return app.NewUpdateNotification(app.UpdateNotificationDeps{Authorizer: f, Readable: f, GuestRule: f, Clock: f.clock(), Rows: f, Refs: f, Tx: f.writeTx()})
 }
 
 // stored is n as its row stores it, of a work item creator created, nil for not known; the single read and the lock
@@ -27,8 +27,8 @@ func stored(f *inboxPorts, n app.Notification, creator *uuid.UUID) {
 // reachedCalls are the calls of steps 1 to 3 (spec 2.7) for alice's notification id, of a work item creator created
 // ("-" for not known), in a project she reads, own-only or not: without a lock and outside any transaction.
 func reachedCalls(id uuid.UUID, creator string, ownOnly bool) []string {
-	return []string{callLine("GetNotification", id, alice), callLine("Authorize", alice, domain.ActionNotificationWrite, shared.Target{WorkspaceID: acme}),
-		callLine("Readable", alice, acme), callLine("HiddenFrom", creator, alice, ownOnly)}
+	return []string{callOutside("GetNotification", id, alice), callOutside("Authorize", alice, domain.ActionNotificationWrite, shared.Target{WorkspaceID: acme}),
+		callOutside("Readable", alice, acme), callLine("HiddenFrom", creator, alice, ownOnly)}
 }
 
 // A change follows spec 2.7's seven steps: the row read without a lock, the decision on its workspace, the projects
@@ -43,8 +43,8 @@ func TestUpdateNotificationDecidesBeforeTheLockAndReadsTheClockAfterIt(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "begin write", callIn("write", "LockNotification", n.ID, alice), "Now",
-		callIn("write", "UpdateNotification", n.ID, alice), callIn("write", "IssueRefs", alice, f.grants, []uuid.UUID{parentItem}), "end write"))
+	sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "Begin write", callLine("LockNotification", n.ID, alice), "Now",
+		callLine("UpdateNotification", n.ID, alice), callLine("IssueRefs", alice, f.grants, []uuid.UUID{parentItem}), "Commit write"))
 	read := domain.State{ReadAt: &inboxNow}
 	if want := []app.StateWrite{{ID: n.ID, ReceiverID: alice, State: read, At: inboxNow}}; !reflect.DeepEqual(f.writes, want) {
 		t.Fatalf("wrote %+v, want %+v", f.writes, want)
@@ -68,7 +68,7 @@ func TestUpdateNotificationThatChangesNothingAnswersTheLockedRow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "begin write", callIn("write", "LockNotification", n.ID, alice), "Now", "end write"))
+			sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "Begin write", callLine("LockNotification", n.ID, alice), "Now", "Commit write"))
 			if want := viewOf(f.locked.Notification, nil); !reflect.DeepEqual(v, want) {
 				t.Fatalf("answered %+v, want the locked row %+v", v, want)
 			}
@@ -85,8 +85,8 @@ func TestEveryNotificationSheCannotReachIsTheSameNotFound(t *testing.T) {
 	past := inboxNow.Add(-time.Minute)
 	patch := domain.Patch{Read: new(true), SetSnoozed: true, SnoozedTill: &past}
 	n := note(anHourAgo, parentChange)
-	get, auth := callLine("GetNotification", n.ID, alice), callLine("Authorize", alice, domain.ActionNotificationWrite, shared.Target{WorkspaceID: acme})
-	readable := callLine("Readable", alice, acme)
+	get, auth := callOutside("GetNotification", n.ID, alice), callOutside("Authorize", alice, domain.ActionNotificationWrite, shared.Target{WorkspaceID: acme})
+	readable := callOutside("Readable", alice, acme)
 	for _, c := range []struct {
 		name    string
 		creator *uuid.UUID
@@ -101,7 +101,7 @@ func TestEveryNotificationSheCannotReachIsTheSameNotFound(t *testing.T) {
 		{"of a work item of no known creator where she sees her own", nil, func(f *inboxPorts) { f.grants = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}} },
 			reachedCalls(n.ID, "-", true)},
 		{"deleted between the read and the lock", &bob, func(f *inboxPorts) { f.locked = nil },
-			append(reachedCalls(n.ID, bob.String(), false), "begin write", callIn("write", "LockNotification", n.ID, alice), "end write failed")},
+			append(reachedCalls(n.ID, bob.String(), false), "Begin write", callLine("LockNotification", n.ID, alice), "Rollback write")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newInboxPorts()
@@ -128,8 +128,8 @@ func TestUpdateNotificationOfHerOwnWorkItemWhereSheSeesHerOwn(t *testing.T) {
 	if _, err := updateNotification(f).Execute(readerOf(alice), n.ID, domain.Patch{Archived: new(true)}); err != nil {
 		t.Fatal(err)
 	}
-	sameCalls(t, f.calls, append(reachedCalls(n.ID, alice.String(), true), "begin write", callIn("write", "LockNotification", n.ID, alice), "Now",
-		callIn("write", "UpdateNotification", n.ID, alice), "end write"))
+	sameCalls(t, f.calls, append(reachedCalls(n.ID, alice.String(), true), "Begin write", callLine("LockNotification", n.ID, alice), "Now",
+		callLine("UpdateNotification", n.ID, alice), "Commit write"))
 }
 
 // A snoozed_till not after the moment read under the lock is the 422, checked only there (step 6), and nothing is
@@ -143,8 +143,8 @@ func TestUpdateNotificationRefusesAPastSnoozeOnlyUnderTheLock(t *testing.T) {
 	if !errors.As(err, &problem) || len(problem.Fields) != 1 || problem.Fields[0].Field != "snoozed_till" || problem.Fields[0].Code != shared.FieldMustBeFuture {
 		t.Fatalf("Execute = %v, want 422 must_be_future on snoozed_till", err)
 	}
-	sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "begin write", callIn("write", "LockNotification", n.ID, alice), "Now",
-		"end write failed"))
+	sameCalls(t, f.calls, append(reachedCalls(n.ID, bob.String(), false), "Begin write", callLine("LockNotification", n.ID, alice), "Now",
+		"Rollback write"))
 }
 
 // A refusal other than not seeing the workspace, and every port's failure, is answered as it is, not as the 404.

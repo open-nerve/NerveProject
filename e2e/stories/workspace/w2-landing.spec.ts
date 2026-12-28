@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -15,18 +16,11 @@ import {
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { furnishWorkspace } from "../../fixtures/furnish";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded, signInAnew } from "../../fixtures/people";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import {
-  deleteFromGeneralPage,
-  endMembership,
-  pickRole,
-  signInAnew,
-  switchWorkspace,
-} from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { deleteFromGeneralPage, endMembership, pickRole, switchWorkspace } from "../../fixtures/workspace-pages";
 
 // W2, where an account lands once signed in (M3 design 2). The landing rule is the web app's: the page version
 // follows it; the API version checks the list it rests on.
@@ -39,7 +33,9 @@ const entry = (w: Workspace, role: number, members: number) => ({
   created_at: w.created_at,
 });
 
-test("W2 (API): an account's workspaces are those it is an active member of, with its role, members and creation time; one fewer once it deletes one, none once it leaves the other after making a member its admin", async ({
+// An account's workspaces are those it is an active member of, with its role, members and creation time; one fewer
+// once it deletes one, none once it leaves the other after making a member its admin.
+test("W2 (API): an account's workspaces are those it is an active member of, with its role, members and creation time", async ({
   api,
   db,
 }, testInfo) => {
@@ -122,7 +118,9 @@ test("W2 (API): an account's workspaces are those it is an active member of, wit
   expect(await listed(bob)).toEqual([entry(secondWorkspace, 20, 1)]);
 });
 
-test("W2 (page): signed in, an account lands on the workspace it opened last; once that is deleted, on its other one; once it has made a member that one's admin and left it, on the page that creates one; no request fails", async ({
+// Signed in, an account lands on the workspace it opened last; once that is deleted, on its other one; once it has
+// made a member that one's admin and left it, on the page that creates one; no request fails.
+test("W2 (page): signed in, an account lands on the workspace it opened last", async ({
   api,
   baseURL,
   browser,
@@ -142,8 +140,8 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   const signIn = async (landing: string) => {
     const signedIn = await signInAnew(browser, baseURL ?? "", aliceEmail);
     const recorded = recordApi(signedIn.page);
-    await expect(signedIn.page).toHaveURL(landing);
-    await settled(signedIn.page, recorded);
+    await expectArrival(signedIn.page, landing);
+    await readsSettled(recorded);
     return { ...signedIn, recorded };
   };
   /** Nothing failed in the signed-in browser; then it closes. */
@@ -158,7 +156,7 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   const one = await signIn(`/${first}`);
   const switched = await switchWorkspace(one.page, secondWorkspace.id);
   expect([switched.answer.status(), switched.body]).toEqual([200, { last_workspace_id: secondWorkspace.id }]);
-  await expect(one.page).toHaveURL(`/${second}`);
+  await expectArrival(one.page, `/${second}`);
   expect(await lastWorkspaceOf(db, aliceEmail)).toBe(secondWorkspace.id);
   await nothingFailed(one);
 
@@ -166,9 +164,9 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   // lands her on First.
   const two = await signIn(`/${second}`);
   await two.page.goto(`/${second}/settings`);
-  await settled(two.page, two.recorded);
+  await readsSettled(two.recorded);
   expect((await deleteFromGeneralPage(two.page, second, "Second")).status()).toBe(204);
-  await expect(two.page).toHaveURL(`/${first}`);
+  await expectArrival(two.page, `/${first}`);
   await nothingFailed(two);
 
   // Signed in again, she lands on First. She makes bob its admin, and leaves it: the root lands her on the page that
@@ -177,10 +175,10 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   await three.page.goto(`/${first}/settings/members`);
   const promoted = await pickRole(three.page, bobEmail, bobsMembership, { from: "Member", to: "Admin" });
   expect([promoted.answer.status(), promoted.body]).toEqual([200, { role: 20 }]);
-  await settled(three.page, three.recorded);
+  await readsSettled(three.recorded);
   const leaving = { method: "POST", path: `/api/v0/workspaces/${first}/leave` };
   expect((await endMembership(three.page, aliceEmail, "Leave", leaving)).status()).toBe(204);
-  await expect(three.page).toHaveURL("/create-workspace");
+  await expectArrival(three.page, "/create-workspace");
   await nothingFailed(three);
   await nothingFailed(await signIn("/create-workspace"));
 });

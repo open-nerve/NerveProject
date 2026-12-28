@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, container, first, a, b, c, mount, payload, send, visible } from "./fake-kanban";
+import { tab, first, a, b, c, mount, send, visible } from "./fake-kanban";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
-import { getDestinationFromDropPayload, getSourceFromDropPayload, handleGroupDragDrop } from "../group-drop";
+import { handleGroupDragDrop } from "../group-drop";
+import { host } from "@/lib/fake-dom";
 
 it.each([
   [false, "b", ["a", "first", "b", "c"], 2500],
@@ -16,21 +17,14 @@ it.each([
   "real card produces below=%s target=%s, then moves once after confirmation",
   async (below, target, expected, order) => {
     await mount();
-    const data = payload("first", "todo", target, "done", below);
-    expect(getSourceFromDropPayload(data as never)).toMatchObject({ groupId: "todo", id: "first" });
-    expect(getDestinationFromDropPayload(data as never)).toMatchObject({
-      groupId: "done",
-      id: target,
-      canAddIssueBelow: below,
-    });
-    const call = await send("first", "todo", target, below);
+    const call = await send("first", target, below);
     expect(call.body).toEqual({ state_id: "done", sort_order: order });
     expect(visible("todo")).toEqual(["first"]);
     expect(visible("done")).toEqual(["a", "b", "c"]);
     expect(tab.app.issue.projectIssues.getGroupIssueCount("todo")).toBe(1);
     expect(tab.app.issue.projectIssues.getGroupIssueCount("done")).toBe(3);
     await act(async () => vi.advanceTimersByTimeAsync(250));
-    expect(container.querySelector(".highlight")).toBeNull();
+    expect(host.querySelector(".highlight")).toBeNull();
     await act(async () =>
       call.answer(
         json(200, {
@@ -50,7 +44,7 @@ it.each([
 );
 it.each([false, true])("same-column removes source before resolving neighbors, below=%s", async (below) => {
   await mount();
-  const call = await send("a", "done", "b", below);
+  const call = await send("a", "b", below);
   expect(call.body).toEqual({ sort_order: below ? 3500 : -62535 });
   await act(async () =>
     call.answer(
@@ -66,7 +60,7 @@ it.each([false, true])("same-column removes source before resolving neighbors, b
 });
 it("empty destination uses the native initial sort order", async () => {
   await mount([]);
-  const call = await send("first", "todo", undefined);
+  const call = await send("first", undefined);
   expect(call.body).toEqual({ state_id: "done", sort_order: 65535 });
   await act(async () =>
     call.answer(
@@ -77,7 +71,7 @@ it("empty destination uses the native initial sort order", async () => {
 });
 it.each([403, 422])("refused %s drop leaves cards, canonical and counts unchanged", async (status) => {
   await mount();
-  const call = await send("first", "todo", "b", true);
+  const call = await send("first", "b", true);
   await act(async () => call.answer(problem(status, status === 403 ? "forbidden" : "validation_failed")));
   expect(visible("todo")).toEqual(["first"]);
   expect(visible("done")).toEqual(["a", "b", "c"]);
@@ -102,7 +96,7 @@ it("an older read cannot reset a confirmed tail; refused refresh retries only th
   await mount();
   const binding = tab.app.issue.projectIssues.currentList!;
   const stale = await requestedIssue(tab.nerve, () => binding.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
-  const call = await send("first", "todo", undefined);
+  const call = await send("first", undefined);
   await act(async () =>
     call.answer(
       json(200, { ...issueDetailOf("first"), updated_at: "2026-10-29T00:00:00Z", state_id: "done", sort_order: 69535 })
@@ -129,7 +123,7 @@ it("an older read cannot reset a confirmed tail; refused refresh retries only th
     await expect(reload.promise).rejects.toBeDefined();
   });
   expect(visible("done")).toEqual(["a", "b", "c", "first"]);
-  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
+  const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
   expect(retry).toBeDefined();
   const count = tab.nerve.calls.length;
   await act(async () => {

@@ -45,7 +45,12 @@ func (s *Store) CreateAsset(ctx context.Context, a domain.Asset) (domain.Asset, 
 		return domain.Asset{}, err
 	}
 	p := a.Placement
-	row, err := s.queries(ctx).CreateAsset(ctx, gen.CreateAssetParams{ID: a.ID, UserID: p.UserID, WorkspaceID: optionalID(p.WorkspaceID), ProjectID: optionalID(p.ProjectID), IssueID: optionalID(p.IssueID), CommentID: optionalID(p.CommentID), DraftIssueID: optionalID(p.DraftID), EntityType: string(a.Purpose), ScopeKind: string(p.Scope.Kind), Attributes: attributes, Size: a.Size, IsUploaded: a.Uploaded, IsDeleted: a.DeletedAt != nil, BoundAt: a.BoundAt, UploadExpiresAt: a.UploadExpiresAt, StorageMetadata: metadata, StorageRevision: a.StorageRevision, CreatedByID: a.CreatedByID, UpdatedByID: a.UpdatedByID, DeletedByID: a.DeletedByID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, DeletedAt: a.DeletedAt})
+	row, err := s.queries(ctx).CreateAsset(ctx, gen.CreateAssetParams{ID: a.ID, UserID: p.UserID, WorkspaceID: optionalID(p.WorkspaceID),
+		ProjectID: optionalID(p.ProjectID), IssueID: optionalID(p.IssueID), CommentID: optionalID(p.CommentID), DraftIssueID: optionalID(p.DraftID),
+		EntityType: string(a.Purpose), ScopeKind: string(p.Scope.Kind), Attributes: attributes, Size: a.Size, IsUploaded: a.Uploaded,
+		IsDeleted: a.DeletedAt != nil, BoundAt: a.BoundAt, UploadExpiresAt: a.UploadExpiresAt, StorageMetadata: metadata, StorageRevision: a.StorageRevision,
+		CreatedByID: a.CreatedByID, UpdatedByID: a.UpdatedByID, DeletedByID: a.DeletedByID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		DeletedAt: a.DeletedAt})
 	if err != nil {
 		return domain.Asset{}, err
 	}

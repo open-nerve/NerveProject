@@ -121,7 +121,7 @@ func TestPermittedTagsAreBlockOrInline(t *testing.T) {
 	}
 	permitted := table("elsAndAttrs")
 	if len(permitted) == 0 || permitted[0].Kind() != reflect.String {
-		t.Fatal("bluemonday's Policy no longer keeps the permitted tags by name in elsAndAttrs")
+		t.Fatalf("bluemonday's Policy no longer keeps the permitted tags by name in elsAndAttrs: len(permitted) = %d", len(permitted))
 	}
 	if len(permitted) != len(blocks)+len(inlines) {
 		t.Errorf("the policy permits %d tags, the lists have %d", len(permitted), len(blocks)+len(inlines))

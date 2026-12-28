@@ -3,29 +3,15 @@
 // The planning page fake's own rule (P7c spec 2.8, R11; re-71 M1): its helpers act on the page planningPageTab opened
 // last, and on none once that page's tab has closed, so that a test that forgot to open its page is told so instead of
 // acting on a tab an earlier test closed; closing a tab opened before it leaves that page to them.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
 import { answeringPlanningLists, creates, planningPageTab } from "./fake-planning-page";
-
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 type Tab = Awaited<ReturnType<typeof planningPageTab>>;
 const left: Tab[] = [];
 /** Opens the store type's page; a tab the test leaves open is closed after it. */
 async function open(type: Parameters<typeof planningPageTab>[0]) {
   const tab = await planningPageTab(type);
-  bound.app = tab.app;
   left.push(tab);
   return tab;
 }

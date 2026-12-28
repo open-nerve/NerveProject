@@ -23,6 +23,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Every problem code the module's operation declares must be answered by a
@@ -35,18 +36,11 @@ var (
 	logged  = time.Date(2026, 12, 8, 10, 0, 0, 123456000, time.UTC)
 )
 
+// accounts are the callers, each by his name as the token.
+var accounts = sharedtest.Accounts{"alice": aliceID}
+
 // callsPath is listApiCalls's path.
 const callsPath = "/api/v0/me/api-calls"
-
-// fakeAuth accepts the token "alice" as a session of her account.
-type fakeAuth struct{}
-
-func (fakeAuth) Authenticate(ctx context.Context, token string) (context.Context, string, error) {
-	if token == "alice" {
-		return shared.WithActor(ctx, shared.Actor{UserID: aliceID, SessionID: uuid.NewV7()}), "session:alice", nil
-	}
-	return nil, "", shared.Unauthenticated()
-}
 
 // newServer serves the module's API over uc, as bootstrap mounts it.
 func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
@@ -55,7 +49,7 @@ func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
-		Logger: logger, Authenticator: fakeAuth{}, MaxBodyBytes: 4096, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
+		Logger: logger, Authenticator: accounts, MaxBodyBytes: 4096, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
 		Anonymous: limit, Authenticated: limit, AuthFailure: limit,
 	})
 	if err != nil {
@@ -214,25 +208,27 @@ func TestAQueryValueIsReadOrRefused(t *testing.T) {
 		{"limit", asked{Caller: aliceID, Limit: &seven},
 			[]string{"7", "+7", "007"}, []string{"x", "", " 7", "7.0", "7e0", "0x7", "7_0", "９", "9223372036854775808", "-9223372036854775809"}},
 	} {
-		for _, value := range tt.taken {
-			f := &fakeList{}
-			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
-			if want := []asked{tt.asked}; res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.asked, want) {
-				t.Errorf("%s=%q = %d %s, asked %+v; want 200, asked %+v", tt.name, value, res.StatusCode, body, f.asked, want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, value := range tt.taken {
+				f := &fakeList{}
+				res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+				if want := []asked{tt.asked}; res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.asked, want) {
+					t.Errorf("%s=%q = %d %s, asked %+v; want 200, asked %+v", tt.name, value, res.StatusCode, body, f.asked, want)
+				}
 			}
-		}
-		for _, value := range tt.refused {
-			f := &fakeList{}
-			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
-			var p struct {
-				Code   string
-				Errors []struct{ Field, Code string }
+			for _, value := range tt.refused {
+				f := &fakeList{}
+				res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+				var p struct {
+					Code   string
+					Errors []struct{ Field, Code string }
+				}
+				if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" ||
+					len(p.Errors) != 1 || p.Errors[0].Field != tt.name || p.Errors[0].Code != "invalid_format" || len(f.asked) != 0 {
+					t.Errorf("%s=%q = %d %s, asked %+v; want 422 invalid_format on it, never asked", tt.name, value, res.StatusCode, body, f.asked)
+				}
 			}
-			if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" ||
-				len(p.Errors) != 1 || p.Errors[0].Field != tt.name || p.Errors[0].Code != "invalid_format" || len(f.asked) != 0 {
-				t.Errorf("%s=%q = %d %s, asked %+v; want 422 invalid_format on it, never asked", tt.name, value, res.StatusCode, body, f.asked)
-			}
-		}
+		})
 	}
 }
 

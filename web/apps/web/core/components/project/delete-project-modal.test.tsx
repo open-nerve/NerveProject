@@ -1,138 +1,146 @@
 // @vitest-environment jsdom
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, shown, submitModalForm } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
+import { draw, get, key, press, settle, takeDown, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf } from "@/store/project/fake-projects";
+import { loadProjects, projectOf } from "@/store/project/fake-projects";
+import { RootStore } from "@/store/root.store";
+import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { DeleteProjectModal } from "./delete-project-modal";
 
-// What the deletion of a project sends and does on the page (M3 design 7.1, 9.5): the modal renders on the server,
-// with stand-ins for its inputs and buttons (fake-controls.ts), which keep the props they were given; the test types
-// as a person would, through the inputs' onChange, and submits the form. Its session is fake-tab.ts's; the address's
-// params are params'.
+// What the deletion of a project sends and does on the page (M3 design 7.1, 9.5): the dialog, its form and the stores
+// are real, over a fake nerve; the test types and presses as a person would.
 
-const store = vi.hoisted(() => ({ deleteProject: vi.fn() }));
-const navigate = vi.hoisted(() => vi.fn());
-const params = vi.hoisted((): { workspaceSlug?: string; projectId?: string } => ({}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ deleteProject: store.deleteProject }) }));
-vi.mock("react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
-const web = projectOf("WEB", "w-acme", { name: "Web" });
-
-/** Renders the modal of Web, types name and words into its two inputs, and submits it; gives onClose. */
-async function confirm(name: string, words: string) {
-  const onClose = vi.fn();
-  renderToStaticMarkup(<DeleteProjectModal isOpen project={web} onClose={onClose} />);
-  const [nameInput, wordsInput] = shown.inputs;
-  nameInput?.onChange({ target: { value: name } });
-  wordsInput?.onChange({ target: { value: words } });
-  await submitModalForm();
-  return onClose;
+const acme = workspaceOf("acme");
+const web = projectOf("WEB", acme.id, { name: "Web" });
+const WORDS = "project_dialogs.delete";
+/** A page of the project's own. */
+const ITS = `/acme/projects/${web.id}/settings`;
+const onClose = vi.fn();
+let nerve: FakeNerve, app: RootStore, address: string;
+function Address() {
+  address = useLocation().pathname;
+  return null;
 }
-
-beforeEach(() => {
-  signedIn();
-  store.deleteProject.mockReset();
-  store.deleteProject.mockResolvedValue(undefined);
-  navigate.mockClear();
-  Object.assign(params, { workspaceSlug: "acme", projectId: web.id });
-  toasts.length = 0;
-  emptyShown();
+beforeEach(async () => {
+  vi.useFakeTimers();
+  onClose.mockClear();
+  nerve = new FakeNerve();
+  app = new RootStore(nerve.client());
+  await loadWorkspaces(nerve, app.workspaceRoot, [acme]);
+  await loadProjects(nerve, app.projectRoot.project, acme, [web]);
+  nerve.calls.length = 0;
+});
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
 });
 
-const deleted = { type: "success", title: "toast.success", message: "project_dialogs.delete.deleted" };
+const show = async (isOpen = true, at = ITS) => {
+  await draw(
+    <MemoryRouter initialEntries={[at]}>
+      <Address />
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId?/*"
+          element={<DeleteProjectModal isOpen={isOpen} project={web} onClose={onClose} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+    app
+  );
+  await settle();
+};
+const field = (which: "projectName" | "confirmDelete") =>
+  document.querySelector<HTMLInputElement>(`input[name="${which}"]`)!;
+/** Types name and words into the two inputs, and submits the form as Enter in it does. */
+async function confirm(name: string, words = `${WORDS}.confirmation`, at = ITS) {
+  await show(true, at);
+  await type(field("projectName"), name);
+  await type(field("confirmDelete"), words);
+  await act(async () => field("confirmDelete").form!.requestSubmit());
+  await settle();
+}
+const answer = async (response: Response) => {
+  await act(async () => nerve.calls[0]!.answer(response));
+  await settle();
+};
+
+const DELETED = { type: "success", title: "toast.success", message: "project_dialogs.delete.deleted" };
 
 describe("DeleteProjectModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    vi.useFakeTimers();
-    const root = createRoot(document.createElement("div"));
-    const show = (isOpen: boolean) =>
-      act(async () => root.render(<DeleteProjectModal isOpen={isOpen} project={web} onClose={() => {}} />));
-    // the name's input as it was rendered last, before the words'
-    const name = () => shown.inputs.at(-2) as { value?: string; onChange: (event: object) => void };
-    const type = (text: string) => act(async () => name().onChange({ target: { value: text } }));
-    const cancel = () =>
-      act(async () =>
-        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
-      );
-    await show(true);
-    await type("We");
-    await cancel();
+    await show();
+    await type(field("projectName"), "We");
+    await press("cancel");
+    expect(onClose).toHaveBeenCalledTimes(1);
     await show(false);
-    await act(async () => vi.advanceTimersByTimeAsync(100));
-    await show(true);
-    await type("Web");
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    expect(name().value).toBe("Web");
-    await cancel();
+    await show();
+    await type(field("projectName"), "Web");
+    await settle(1_000);
+    expect(field("projectName").value).toBe("Web");
+    await press("cancel");
     await show(false);
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    await show(true);
-    expect(name().value).toBe("");
-    await act(async () => root.unmount());
-    vi.useRealTimers();
+    await settle(1_000);
+    await show();
+    expect(field("projectName").value).toBe("");
   });
 
   it("deletes the project once its name and the words are typed; its own page gives way to the projects", async () => {
-    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
-    expect(store.deleteProject.mock.calls).toEqual([[web]]);
-    expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, [["/acme/projects"]]]);
-    expect(toasts).toEqual([deleted]);
+    await confirm("Web");
+    expect(nerve.calls).toMatchObject([{ method: "DELETE", path: `/api/v0/projects/${web.id}` }]);
+    expect([onClose.mock.calls.length, address, toasts]).toEqual([0, ITS, []]);
+    await answer(noContent());
+    expect([onClose.mock.calls.length, address]).toEqual([1, "/acme/projects"]);
+    expect(toasts).toEqual([DELETED]);
+    expect(app.projectRoot.project.getProjectById(web.id)).toBeUndefined();
   });
 
   it.each([
-    { page: "the archived projects'", projectId: undefined },
-    { page: "another project's", projectId: "p-ops" },
-  ])("stays on a page that is not the project's, $page, and says so", async ({ projectId }) => {
-    params.projectId = projectId;
-    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
-    expect(store.deleteProject.mock.calls).toEqual([[web]]);
-    expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, []]);
-    expect(toasts).toEqual([deleted]);
+    { page: "the archived projects'", at: "/acme/projects" },
+    { page: "another project's", at: "/acme/projects/p-ops/settings" },
+  ])("stays on a page that is not the project's, $page, and says so", async ({ at }) => {
+    await confirm("Web", undefined, at);
+    await answer(noContent());
+    expect([onClose.mock.calls.length, address, toasts]).toEqual([1, at, [DELETED]]);
   });
 
   it.each([
-    { typed: "another name", name: "Web app", words: "project_dialogs.delete.confirmation" },
+    { typed: "another name", name: "Web app", words: undefined },
     { typed: "other words", name: "Web", words: "delete it" },
-  ])("deletes nothing when the form has $typed", async ({ name, words }) => {
-    const onClose = await confirm(name, words);
-    expect([store.deleteProject.mock.calls, onClose.mock.calls, navigate.mock.calls, toasts]).toEqual([[], [], [], []]);
+  ])("deletes nothing when the form has $typed, and offers no deletion", async ({ name, words }) => {
+    await confirm(name, words);
+    expect((get("button", `${WORDS}.title`) as HTMLButtonElement).disabled).toBe(true);
+    expect([nerve.calls, onClose.mock.calls, address, toasts]).toEqual([[], [], ITS, []]);
   });
 
-  it("shows nerve's reason when it refuses, and stays", async () => {
-    store.deleteProject.mockRejectedValueOnce(refusal(403, "forbidden"));
-    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
-    expect([onClose.mock.calls, navigate.mock.calls]).toEqual([[], []]);
+  it("cannot be dismissed while the deletion is out; shows nerve's reason when it refuses, and stays", async () => {
+    await confirm("Web");
+    expect((get("button", "cancel") as HTMLButtonElement).disabled).toBe(true);
+    expect((get("button", "deleting") as HTMLButtonElement).disabled).toBe(true);
+    await key("Escape");
+    expect(onClose).not.toHaveBeenCalled();
+    await answer(problem(403, "forbidden"));
+    expect([onClose.mock.calls, address]).toEqual([[], ITS]);
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
+    await key("Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it.each(lateSettlings)(
+  it.each([
+    { settles: "is answered", response: noContent },
+    { settles: "is refused", response: () => problem(403, "forbidden") },
+  ])(
     "neither moves nor speaks when the deletion $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const deletion = heldChange<undefined>();
-      store.deleteProject.mockReturnValueOnce(deletion.sent);
-      const submitted = confirm("Web", "project_dialogs.delete.confirmation");
-      await vi.waitFor(() => expect(store.deleteProject).toHaveBeenCalledTimes(1));
-      switchAccount();
-      settle(deletion);
-      const onClose = await submitted;
-      expect([onClose.mock.calls, navigate.mock.calls, toasts]).toEqual([[], [], []]);
+    async ({ response }) => {
+      await confirm("Web");
+      await act(async () => switchAccount());
+      await answer(response());
+      expect([onClose.mock.calls, address, toasts]).toEqual([[], ITS, []]);
     }
   );
 });

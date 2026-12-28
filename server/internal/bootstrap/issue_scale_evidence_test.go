@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -224,6 +226,22 @@ func (w issueWorld) scaleProcessingSamples(t *testing.T, probe uuid.UUID, name s
 	t.Logf("SP2 %s real processing job=%d markers committed %d -> %d -> %d pending_after=%d", name, selected.ID, before.Deleted, after.Deleted, continued.Deleted, after.Pending)
 }
 
+// scaleEvidence is the directory a measurement writes what it saw to,
+// NERVE_SCALE_EVIDENCE's, which make test-scale gives.
+func scaleEvidence(t *testing.T) string {
+	t.Helper()
+	dir := os.Getenv("NERVE_SCALE_EVIDENCE")
+	if dir == "" {
+		t.Fatal("NERVE_SCALE_EVIDENCE must name the evidence directory")
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("evidence:", dir)
+	return dir
+}
+
 func scaleEnvironment(t *testing.T, w issueWorld, c config.Config) map[string]any {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -235,7 +253,7 @@ func scaleEnvironment(t *testing.T, w issueWorld, c config.Config) map[string]an
 		"server": c.Server, "database": map[string]any{"max_conns": c.Database.MaxConns, "commit_timeout": c.Database.CommitTimeout},
 		"jobs": c.Jobs, "issue": c.Issue, "cleanup": c.Cleanup, "token_ttl": c.Auth.AccessTokenTTL,
 		"assertion_pool_max_conns": w.pool.Config().MaxConns, "assertion_pool_params": w.pool.Config().ConnConfig.RuntimeParams,
-		"argv": os.Args, "NERVE_MEASURE_SCALE": os.Getenv("NERVE_MEASURE_SCALE"),
+		"argv": os.Args,
 	}
 	var raw json.RawMessage
 	if err := w.pool.QueryRow(ctx, `SELECT row_to_json(s) FROM (SELECT version() postgres,current_user role,current_setting('shared_buffers') shared_buffers,current_setting('work_mem') work_mem,current_setting('max_connections') max_connections,current_setting('jit') assertion_jit,current_setting('plan_cache_mode') assertion_plan_cache_mode,current_setting('TimeZone') timezone,current_setting('server_encoding') encoding) s`).Scan(&raw); err != nil {

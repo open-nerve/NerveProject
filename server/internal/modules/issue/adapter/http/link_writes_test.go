@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -46,13 +47,13 @@ func TestUpdateIssueLinkHTTP(t *testing.T) {
 		patch domain.LinkPatch
 	}{{`{}`, domain.LinkPatch{}}, {`{"title":null}`, domain.LinkPatch{SetTitle: true}}, {`{"title":""}`, domain.LinkPatch{SetTitle: true, Title: linkString("")}}, {`{"url":"169.254.169.254/P","title":"  Named  "}`, domain.LinkPatch{URL: linkString("169.254.169.254/P"), SetTitle: true, Title: linkString("  Named  ")}}} {
 		f := &fakeLinkUpdate{}
-		res, body := do(t, newServer(t, httpadapter.UseCases{UpdateIssueLink: f}), request(http.MethodPatch, linkWritePath, "alice", tc.body))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssueLink: f}), apitest.Request(http.MethodPatch, linkWritePath, "alice", tc.body))
 		if res.StatusCode != 200 || f.id != bobComment || f.actor != aliceID || !reflect.DeepEqual(f.patch, tc.patch) {
 			t.Fatal(res.StatusCode, body, f)
 		}
 	}
 	f := &fakeLinkDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteIssueLink: f}), request(http.MethodDelete, linkWritePath, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteIssueLink: f}), apitest.Request(http.MethodDelete, linkWritePath, "alice", ""))
 	if res.StatusCode != 204 || body != "" || f.id != bobComment || f.actor != aliceID {
 		t.Fatal(res.StatusCode, body, f)
 	}
@@ -61,23 +62,23 @@ func TestUpdateIssueLinkHTTPBinding(t *testing.T) {
 	f, d := &fakeLinkUpdate{}, &fakeLinkDelete{}
 	h := newServer(t, httpadapter.UseCases{UpdateIssueLink: f, DeleteIssueLink: d})
 	for _, body := range []string{`{"url":null}`, `{"url":1}`, `{"title":1}`, `{"metadata":{}}`, `{"created_by_id":null}`} {
-		res, got := do(t, h, request(http.MethodPatch, linkWritePath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, linkWritePath, "alice", body))
 		if res.StatusCode != 400 {
 			t.Fatal(res.StatusCode, got)
 		}
 	}
 	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
-		res, _ := do(t, h, request(method, linkWritePath, "", `{}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, linkWritePath, "", `{}`))
 		if res.StatusCode != 401 {
 			t.Fatal(res.StatusCode)
 		}
-		res, _ = do(t, h, request(method, "/api/v0/issue-links/no-id", "alice", `{}`))
+		res, _ = apitest.Do(t, h, apitest.Request(method, "/api/v0/issue-links/no-id", "alice", `{}`))
 		if res.StatusCode != 400 {
 			t.Fatal(res.StatusCode)
 		}
 	}
 	if f.calls != 0 || d.calls != 0 {
-		t.Fatal("invalid request reached use case")
+		t.Fatalf("invalid request reached use case: f.calls = %d, want 0; d.calls = %d, want 0", f.calls, d.calls)
 	}
 }
 func TestUpdateIssueLinkHTTPRefusals(t *testing.T) {
@@ -95,7 +96,7 @@ func TestUpdateIssueLinkHTTPRefusals(t *testing.T) {
 		}
 		for _, method := range methods {
 			f, d := &fakeLinkUpdate{err: tc.err}, &fakeLinkDelete{err: tc.err}
-			res, body := do(t, newServer(t, httpadapter.UseCases{UpdateIssueLink: f, DeleteIssueLink: d}), request(method, linkWritePath, "alice", `{}`))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssueLink: f, DeleteIssueLink: d}), apitest.Request(method, linkWritePath, "alice", `{}`))
 			if res.StatusCode != tc.status {
 				t.Fatal(method, tc.err, res.StatusCode, body)
 			}

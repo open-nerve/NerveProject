@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeStore's reads and writes of one project membership: it logs each
@@ -132,7 +133,7 @@ func newMemberWrites() *writeFixture {
 	web.members[frank] = app.Membership{ID: frankInWeb, Role: shared.RoleAdmin, Active: true}
 	web.members[ivy] = app.Membership{ID: ivyInWeb, Role: shared.RoleGuest, Active: true}
 	f.members.roles[acme.ID][frank] = shared.RoleMember
-	f.auth.grants[grantKey{gina, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin, ProjectRole: shared.RoleMember, ProjectAdmin: true}
+	f.auth.Grants[sharedtest.Who{gina, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin, ProjectRole: shared.RoleMember, ProjectAdmin: true}
 	return f
 }
 
@@ -141,28 +142,14 @@ func (f *writeFixture) memberOf(project, user uuid.UUID) uuid.UUID {
 	return f.store.projects[project].members[user].ID
 }
 
-// memberLocked are the calls of a write by caller on the membership id,
-// user's of project, up to its decision on action: the transaction, the
-// membership read, acme's row FOR SHARE, user's membership of acme FOR
-// SHARE when target is set, the project FOR NO KEY UPDATE, the membership
-// read again, the decision.
-func memberLocked(id, user, project, caller uuid.UUID, action shared.Action, target bool) []string {
-	calls := []string{"Begin", "MemberByID " + id.String(), "ShareWorkspaceByID " + acme.ID.String()}
-	if target {
-		calls = append(calls, fmt.Sprintf("ShareMembers %s %v", acme.ID, []uuid.UUID{user}))
-	}
-	return append(calls, "LockProject "+project.String(), "MemberByID "+id.String(),
-		fmt.Sprintf("Authorize %s %s on %s/%s", caller, action, acme.ID, project))
-}
-
 // outcome is how a write ends in a case: want is the refusal the API
 // answers (a *shared.Error), a failure that comes back as itself (errDisk),
-// or nil for the write's own error, neither of them: a 500. calls are the
-// calls up to the end.
+// or nil for the write's own error, neither of them: a 500. steps are how far
+// it got, as lockPath.WantGotTo has them: none, before any port is called.
 type outcome struct {
 	name  string
 	want  error
-	calls []string
+	steps []string
 }
 
 // check fails the test unless err, the write's answer, is tt's: a refusal
@@ -170,7 +157,8 @@ type outcome struct {
 // want's kind, code and fields (sameError); a failure is want, and the
 // write's own error is an error, each with no *shared.Error in the chain.
 // Once the write began its transaction, err is what came out of it
-// (fakeTx.answered). The calls are tt.calls, each once, in order.
+// (fakeTx.answered). It got as far as tt.steps, and wrote nothing they do not
+// name.
 func (tt outcome) check(t *testing.T, err error, f *writeFixture) {
 	t.Helper()
 	var se, refusal *shared.Error
@@ -184,11 +172,9 @@ func (tt outcome) check(t *testing.T, err error, f *writeFixture) {
 	case err == nil, tt.want != nil && !errors.Is(err, tt.want):
 		t.Errorf("%s: Execute() = %v; want %v, or an error of the write's own for nil", tt.name, err, tt.want)
 	}
-	if len(tt.calls) > 0 && !f.tx.answered(err) {
+	if slices.Contains(f.log.calls, "Begin") && !f.tx.Answered(err) {
 		t.Errorf("%s: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come out "+
-			"of the transaction as itself", tt.name, err, f.tx.returned, f.tx.commitErr)
+			"of the transaction as itself", tt.name, err, f.tx.Returned, f.tx.CommitErr)
 	}
-	if !slices.Equal(f.log.calls, tt.calls) {
-		t.Errorf("%s: calls\n%q\nwant\n%q", tt.name, f.log.calls, tt.calls)
-	}
+	lockPath.WantGotTo(t, f.log.calls, tt.steps...)
 }

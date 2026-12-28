@@ -12,6 +12,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -81,7 +82,7 @@ func TestDraftHTTPRefusals(t *testing.T) {
 				case "delete":
 					method, path = "DELETE", "/api/v0/drafts/"+webID.String()
 				}
-				res, got := do(t, newServer(t, uc), request(method, path, "alice", body))
+				res, got := apitest.Do(t, newServer(t, uc), apitest.Request(method, path, "alice", body))
 				if res.StatusCode != tc.status || got != tc.body+"\n" {
 					t.Fatalf("%s = %d %s, want %d %s", op, res.StatusCode, got, tc.status, tc.body)
 				}
@@ -114,9 +115,11 @@ func TestADraftWithAnUnreadableFieldIsAnsweredWithoutIt(t *testing.T) {
 		"/api/v0/workspaces/acme/drafts":      `{"data":[` + shown(`{"name":"First"}`) + `,` + shown(readable) + `,` + shown(`{}`) + `],"next_cursor":null,"total":3}`,
 		"/api/v0/drafts/" + webSixID.String(): shown(readable),
 	} {
-		if res, got := do(t, server, request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
-			t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
-		}
+		t.Run(path, func(t *testing.T) {
+			if res, got := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
+				t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
+			}
+		})
 	}
 }
 
@@ -139,13 +142,15 @@ func TestTheFieldsADraftIsAnsweredWithoutAreLogged(t *testing.T) {
 	server := newLoggingServer(t, httpadapter.UseCases{ListDrafts: draftList{page}, GetDraft: draftGet{old}}, logger)
 	want := `{"level":"WARN","msg":"draft answered without the fields it cannot read","draft_id":"` + webSixID.String() + `","fields":["assignee_ids","estimate","start_date"]}` + "\n"
 	for _, path := range []string{"/api/v0/workspaces/acme/drafts", "/api/v0/drafts/" + webSixID.String()} {
-		logs.Reset()
-		if res, body := do(t, server, request("GET", path, "alice", "")); res.StatusCode != 200 {
-			t.Fatalf("%s = %d %s", path, res.StatusCode, body)
-		}
-		if got := logs.String(); got != want {
-			t.Errorf("%s logged\n%swant\n%s", path, got, want)
-		}
+		t.Run(path, func(t *testing.T) {
+			logs.Reset()
+			if res, body := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 {
+				t.Fatalf("%s = %d %s", path, res.StatusCode, body)
+			}
+			if got := logs.String(); got != want {
+				t.Errorf("%s logged\n%swant\n%s", path, got, want)
+			}
+		})
 	}
 }
 

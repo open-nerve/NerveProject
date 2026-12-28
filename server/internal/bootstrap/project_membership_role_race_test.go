@@ -62,8 +62,7 @@ func TestAWriteOnAProjectMembershipDecidesOnWhatItReadUnderItsLocks(t *testing.T
 			w.contract.CheckRequest(t, req)
 			probe := w.requests.observe(req)
 			answered := sendInBackground(req)
-			// The write's own wait, behind other: a start-time run queues on Web
-			// too (waitForStartupRuns).
+			// The write's own wait, behind other.
 			requestBlocked(t, w.pool, probe, other.Conn().PgConn().PID(), "projects")
 			if err := other.Commit(pgtest.Soon(t)); err != nil {
 				t.Fatal(err)

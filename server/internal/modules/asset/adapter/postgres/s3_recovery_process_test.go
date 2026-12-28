@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -26,6 +25,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/s3test"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type s3RecoveryProcessInput struct {
@@ -38,7 +38,7 @@ type s3RecoveryProcessInput struct {
 func startS3RecoveryRunner(t *testing.T, pool *pgxpool.Pool, s *assets3.Store, d app.ObjectDeleter, in s3RecoveryProcessInput) *jobs.Runner {
 	t.Helper()
 	rows := New(pool)
-	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: cleanupClock(in.Business), RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
+	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: sharedtest.Clock{At: in.Business}, RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
 	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 50 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -129,9 +129,8 @@ func s3ProcessRecovery(t *testing.T, b *s3test.Bucket) {
 		t.Fatal(err)
 	}
 	in := s3RecoveryProcessInput{Database: w.pool.Config().ConnString(), Storage: cfg, Business: firstInfo.ModifiedAt, Runtime: firstInfo.ModifiedAt.Add(25 * time.Hour), JobID: insertS3Sweep(t, w.pool)}
-	var calls atomic.Int32
 	blocking := deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
-		if calls.Add(1) > 3 {
+		if key > keys[2] {
 			<-ctx.Done()
 			return ctx.Err()
 		}
@@ -141,7 +140,7 @@ func s3ProcessRecovery(t *testing.T, b *s3test.Bucket) {
 	var position app.SweepResult
 	awaitS3Sweep(t, func() bool {
 		_, position = readS3Sweep(t, w.pool, in.JobID)
-		return position.Cursor.Stage == "objects" && position.Cursor.Token != "" && position.Cursor.ObjectAfter == keys[2]
+		return position.Cursor.Stage == app.StageObjects && position.Cursor.Token != "" && position.Cursor.ObjectAfter == keys[2]
 	})
 	if position.Complete || !position.Cursor.Cutoff.Equal(in.Business) || !position.Cursor.RuntimeCutoff.Equal(in.Runtime.Add(-24*time.Hour)) {
 		t.Fatalf("partial page cutoffs lost: %+v", position)
@@ -224,11 +223,11 @@ func TestS3RecoveryProcess(t *testing.T) {
 	decoder := json.NewDecoder(io.LimitReader(os.Stdin, 1<<20))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&in); err != nil {
-		t.Fatal("invalid recovery process fixture")
+		t.Fatalf("invalid recovery process fixture: %v", err)
 	}
 	pool, err := pgxpool.New(t.Context(), in.Database)
 	if err != nil {
-		t.Fatal("open owned recovery database")
+		t.Fatalf("open owned recovery database: %v", err)
 	}
 	t.Cleanup(pool.Close)
 	s := openRecoveryS3(t, in.Storage)

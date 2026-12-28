@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -9,8 +9,9 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
+import { descriptionHistory } from "../../fixtures/assert/issue";
 import { expectDescriptionActivity } from "../../fixtures/assert/issue-collaboration";
-import { newAccount } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
 import {
   activityPage,
   createIssue,
@@ -21,28 +22,43 @@ import {
   type IssueUpdate,
 } from "../../fixtures/issues";
 import { instantKey } from "../../fixtures/instant";
+import { retryButton, saveButton } from "../../fixtures/locators/controls";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList, type ListProject } from "../../fixtures/issue-list-page";
 import { composeSpelled, spellIn } from "../../fixtures/dialogs";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { answerTo, bodiesSentTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 
 /** The description, its versions and its activity, read without losing the database's sub-millisecond precision. */
 async function descriptionAuditRows(db: Database, id: string) {
   return Promise.all([
-    db.query("SELECT description_html, description_stripped, updated_at::text, updated_by_id FROM issues WHERE id=$1", [
-      id,
-    ]),
-    db.query(
-      "SELECT id, description_html, last_saved_at::text, updated_at::text FROM issue_description_versions WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY id",
-      [id]
+    storedRows(db, "issues", { id }, "description_html", "description_stripped", "updated_at", "updated_by_id"),
+    storedRows(
+      db,
+      "issue_description_versions",
+      { issue_id: id, deleted: false },
+      "id",
+      "description_html",
+      "last_saved_at",
+      "updated_at"
     ),
-    db.query(
-      "SELECT id, field, old_value, new_value, created_at::text FROM issue_activities WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY id",
-      [id]
+    storedRows(
+      db,
+      "issue_activities",
+      { issue_id: id, deleted: false },
+      "id",
+      "field",
+      "old_value",
+      "new_value",
+      "created_at"
     ),
   ]);
 }
@@ -84,7 +100,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
     if (request.method() === "PATCH" && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON());
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await expect(editor).toHaveText("First");
   expect(
     (
@@ -141,31 +157,16 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   ).toBe(503);
   await expect(editor).toHaveText("Second final");
   await expect(page.getByRole("alert")).toContainText("The server is busy. Please try again later.");
-  await c12Evidence(page, "B14", "refused-description-keeps-input");
   expect(await descriptionAuditRows(db, issue.id)).toEqual(beforeUndo);
-  expect(
-    (
-      await answerTo(page, "PATCH", path, () => page.getByRole("button", { name: "Retry", exact: true }).click())
-    ).status()
-  ).toBe(200);
-  await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
-  await c12Evidence(page, "B14", "description-retry-confirmed");
+  expect((await answerTo(page, "PATCH", path, () => retryButton(page).click())).status()).toBe(200);
+  await expect(retryButton(page)).toHaveCount(0);
   expect(bodies).toHaveLength(3);
   const last = bodies[2] as IssueUpdate;
   expect(bodies[1]).toEqual(last);
   expect(Object.keys(last)).toEqual(["description_html"]);
   expect(last.description_html).toContain(">Second final</p>");
   await expectDescriptionActivity(db, issue.id);
-  expect(
-    await db.query(
-      `SELECT i.description_html, i.description_stripped, i.updated_at > i.created_at AS changed,
-       (SELECT count(*)::int FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL) AS versions,
-       EXISTS (SELECT 1 FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL
-         AND v.description_html=i.description_html AND v.last_saved_at=i.updated_at) AS version_matches
-     FROM issues i WHERE i.id=$1`,
-      [issue.id]
-    )
-  ).toEqual([
+  expect(await descriptionHistory(db, issue.id)).toEqual([
     {
       description_html: last.description_html,
       description_stripped: "Second final",
@@ -194,7 +195,7 @@ async function projectWithAuthor(api: Api, info: TestInfo) {
 
 /**
  * Opens the work item issue and, once its description shows what shown checks, clicks into it and out again, and waits
- * twice as long as an edit waits for its save: the page sends none, and the description, its versions and its activity
+ * past an edit's save (pastAutosave): the page sends none, and the description, its versions and its activity
  * are what they were, to the letter. Then ends the paragraph that reads text with more words, and resolves with the
  * description as that edit's save stored it.
  */
@@ -209,13 +210,13 @@ async function readThenEdited(
   const before = await descriptionAuditRows(db, issue.id);
   const watch = await openIssueDetail(page, seed, issue);
   const saves = () => watch.apiRequests.filter((request) => request === `PATCH ${path}`);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await shown(editor);
   await editor.locator("p").first().click();
   await expect(editor).toBeFocused();
-  await page.getByRole("textbox", { name: "Work item title", exact: true }).click();
+  await issueTitle(page).click();
   await expect(editor).not.toBeFocused();
-  await page.waitForTimeout(3_500);
+  await pastAutosave(page);
   expect(saves()).toEqual([]);
   expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
 
@@ -237,7 +238,10 @@ const asWritten = (html: string) =>
     .replace(/ (?:class|target|rel|spellcheck)="[^"]*"/g, "")
     .replace(/<\/?span>/g, "");
 
-test("I2 (page): opening a description that another member wrote through the API, clicking into it and out again saves nothing, and what is stored, its versions and its activity stay to the letter; an edit of its last paragraph keeps the rest: its code with an empty line and highlighting, its code in a link and struck through, its image without a size", async ({
+// Opening a description that another member wrote through the API, clicking into it and out again saves nothing, and
+// what is stored, its versions and its activity stay to the letter; an edit of its last paragraph keeps the rest: its
+// code with an empty line and highlighting, its code in a link and struck through, its image without a size.
+test("I2 (page): opening another member's description, clicking into it and out saves nothing", async ({
   api,
   db,
   page,
@@ -265,14 +269,17 @@ test("I2 (page): opening a description that another member wrote through the API
   });
   const shown = async (editor: Locator) => {
     await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
   };
   const stored = await readThenEdited({ db, page }, seed, issue, shown, ["After", " all"]);
   expect(asWritten(stored)).toBe(asWritten(issue.description_html).replace("<p>After</p>", "<p>After all</p>"));
   expect(stored).toContain('<code class="language-go">');
 });
 
-test("I2 (page): a description in which another member put plain images through the API, one at an address of nerve's own and one of another site, is opened, edited, saved, read in its history and left without the page asking for either, and both stay in it", async ({
+// A description in which another member put plain images through the API, one at an address of nerve's own and one of
+// another site, is opened, edited, saved, read in its history and left without the page asking for either, and both
+// stay in it.
+test("I2 (page): plain images another member wrote through the API show and are kept", async ({
   api,
   db,
   page,
@@ -298,12 +305,17 @@ test("I2 (page): a description in which another member put plain images through 
   await expect(history.getByText("After", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(history).toHaveCount(0);
-  await moveWithinApp(page, seed.path);
-  await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
+  await moveWithinApp(
+    page,
+    seed.path,
+    page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })
+  );
   expect(asked).toEqual([]);
 });
 
-test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, shows which of its items are done and saves nothing; an edit of one of them keeps that", async ({
+// Opening a task list that another member wrote through the API, as a Markdown library renders it without a class,
+// shows which of its items are done and saves nothing; an edit of one of them keeps that.
+test("I2 (page): opening a task list another member wrote through the API changes nothing until it is ticked", async ({
   api,
   db,
   page,
@@ -332,7 +344,51 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
-test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, or beside an emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
+// The description has not had the focus yet. The mention is of someone who is no member: a member's is a link to their
+// page. Without the caret there, what is typed next is lost, or is at the start of the text. A double click picks letters
+// of the name, where nothing can be typed either: it selects the mention, for what is typed next to replace.
+test("I2 (page): what is typed after a press on a to-do's checkbox or on a mention, held or double too, is there", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const mention =
+    '<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>';
+  const written = {
+    description_html:
+      '<p>First</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Do</p></li></ul>' +
+      `<p>See ${mention} later</p>`,
+  };
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Pressed first", ...written });
+  await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  const checkbox = editor.getByRole("checkbox");
+  const pressThenType = async (press: () => Promise<void>, after: string[], ticks = false) => {
+    await updateIssue(api, seed.member.token, issue.id, written);
+    await page.reload();
+    await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
+    const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
+      await press();
+      // the caret comes a moment after the focus
+      await expect.poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode))).toBe(true);
+      await page.keyboard.type("X");
+    });
+    expect(saved.status()).toBe(200);
+    await expect(editor.locator("p")).toHaveText(after);
+    await expect(checkbox).toBeChecked({ checked: ticks });
+  };
+  const mentioned = editor.getByText("@suspended user");
+  for (const held of [undefined, { delay: 600 }]) {
+    await pressThenType(() => checkbox.click(held), ["First", "DoX", "See @suspended user later"], true);
+    await pressThenType(() => mentioned.click(held), ["First", "Do", "See @suspended userX later"]);
+  }
+  await pressThenType(() => mentioned.dblclick(), ["First", "Do", "See X later"]);
+});
+
+// The very first character typed into an empty description, a new work item's description or a comment, or beside an
+// emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter
+// of the spelling left beside it.
+test("I2 (page): the first character composed in an empty description or comment is the one picked", async ({
   api,
   db,
   page,
@@ -355,46 +411,45 @@ test("I2 (page): the very first character typed into an empty description, a new
     await page.keyboard.insertText("文");
     await expect(field).toHaveText(`${after}中文`);
   };
-  const editorOf = ({ id }: Issue) => page.locator(`[id="editor-container-${id}"] [contenteditable="true"]`);
+  const editorOf = ({ id }: Issue) => descriptionEditor(page, id);
   const expectStored = ({ id }: Issue, html: RegExp) =>
     expect
-      .poll(
-        async () =>
-          (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [id]))[0]
-            ?.description_html
-      )
+      .poll(async () => (await storedRows(db, "issues", { id }, "description_html"))[0]?.description_html)
       .toMatch(html);
 
   const { watch } = await openIssueList(page, seed);
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Described at once");
-  await type(form.locator('[contenteditable="true"]'));
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
+  await titleField(form).fill("Described at once");
+  await type(editable(form));
   const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
+    saveButton(form).click()
   );
   expect(created.status()).toBe(201);
   expect((await created.json()).description_html).toMatch(only);
   await expect(form).toHaveCount(0);
 
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, editorOf(issue));
   await type(editorOf(issue));
   await expectStored(issue, only);
 
-  await type(page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`));
+  await type(newCommentEditor(page, issue.id));
   const commented = await answerTo(page, "POST", `/api/v0/issues/${issue.id}/comments`, () =>
     page.getByRole("button", { name: "Comment", exact: true }).click()
   );
   expect(commented.status()).toBe(201);
   expect((await commented.json()).comment_html).toMatch(only);
 
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`);
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`, editorOf(launch));
   await type(editorOf(launch), "Live 🚀");
   await expectStored(launch, /^<p[^>]*>Live 🚀中文<\/p>$/);
   await expectListPageQuiet(page, watch);
 });
 
-test("I2 (page): while the user of an input method looks for the characters, the title and the description are not saved as they are spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled as the user goes to another work item is saved as it was seen", async ({
+// While the user of an input method looks for the characters, the title and the description are not saved as they are
+// spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled
+// as the user goes to another work item is saved as it was seen.
+test("I2 (page): nothing is saved while the user of an input method looks for the characters", async ({
   api,
   db,
   page,
@@ -410,8 +465,8 @@ test("I2 (page): while the user of an input method looks for the characters, the
   const watch = await openIssueDetail(page, seed, issue);
   const path = `/api/v0/issues/${issue.id}`;
   const bodies = await bodiesSentTo(page, "PATCH", path);
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
-  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const title = issueTitle(page);
+  const description = descriptionEditor(page, issue.id);
   const compose = async (field: Locator) => {
     await field.click();
     await page.keyboard.press("End");
@@ -431,15 +486,16 @@ test("I2 (page): while the user of an input method looks for the characters, the
 
   await spellIn(description, "zaijian");
   const left = await answerTo(page, "PATCH", path, () =>
-    moveWithinApp(page, `/${seed.slug}/browse/WEB-${other.sequence_id}`)
+    moveWithinApp(page, `/${seed.slug}/browse/WEB-${other.sequence_id}`, () => expect(title).toHaveValue("Another"))
   );
   expect(left.status()).toBe(200);
-  await expect(title).toHaveValue("Another");
   expect(bodies.slice(2)).toEqual([{ description_html: expect.stringContaining(">Start你好zaijian<") }]);
   await expectListPageQuiet(page, watch);
 });
 
-test("I2 (page): a word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity", async ({
+// A word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no
+// sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity.
+test("I2 (page): a word still being spelled ten seconds after its last letter is saved as it is seen", async ({
   api,
   db,
   page,
@@ -453,7 +509,7 @@ test("I2 (page): a word of a description that is still being spelled ten seconds
   });
   const watch = await openIssueDetail(page, seed, issue);
   const path = `/api/v0/issues/${issue.id}`;
-  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const description = descriptionEditor(page, issue.id);
   /** The versions, each with what it says, and the activity's entries of the description. */
   const recorded = async () => {
     const [, versions, activity] = await descriptionAuditRows(db, issue.id);

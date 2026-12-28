@@ -1,4 +1,5 @@
 import { sessionOf } from "../../fixtures/assert/session";
+import { storedRows } from "../../fixtures/assert/stored";
 import { emailFor, login, register } from "../../fixtures/auth";
 import { expect, test } from "../../fixtures/test";
 
@@ -14,7 +15,7 @@ test("A14: the cleanup job deletes an expired session and keeps the live one", a
   await db.query("UPDATE auth_sessions SET expires_at = now() - interval '1 minute' WHERE id = $1", [id]);
 
   await expect
-    .poll(async () => (await db.query("SELECT id FROM auth_sessions WHERE id = $1", [id])).length, {
+    .poll(async () => (await storedRows(db, "auth_sessions", { id }, "id")).length, {
       message: "the expired session is deleted",
       timeout: 15_000,
     })

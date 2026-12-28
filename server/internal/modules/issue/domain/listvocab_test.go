@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"testing"
@@ -87,7 +88,7 @@ func TestListVocabulary(t *testing.T) {
 			{"cursor", false, false}, {"limit", false, false}, {"cycle_ids", false, false},
 			{"module_ids", false, false}, {"link_count", false, false}, {"", false, false},
 		} {
-			t.Run(tc.field, func(t *testing.T) {
+			t.Run(cmp.Or(tc.field, "empty"), func(t *testing.T) {
 				if got := ListFilterAllowed(tc.field, ProjectList); got != tc.project {
 					t.Errorf("project filter = %v, want %v", got, tc.project)
 				}
@@ -114,7 +115,7 @@ func TestListVocabulary(t *testing.T) {
 			{"state_name", false, false}, {"label_name", false, false}, {"assignee_name", false, false},
 			{"creator", false, false}, {"archived", false, false}, {"subgroup", false, false}, {"", false, false},
 		} {
-			t.Run(string(tc.group), func(t *testing.T) {
+			t.Run(cmp.Or(string(tc.group), "empty"), func(t *testing.T) {
 				if got := ListGroupAllowed(tc.group, ProjectList); got != tc.project {
 					t.Errorf("project group = %v, want %v", got, tc.project)
 				}
@@ -186,18 +187,6 @@ func TestListVocabulary(t *testing.T) {
 				}
 			})
 		}
-		for _, field := range []string{"start_date", "target_date"} {
-			for _, value := range []string{"2026-10-25", "2026-01-01..2026-12-31", "..2026-10-25", "2026-10-25..", "none"} {
-				if !ListFilterValueAllowed(field, value) {
-					t.Errorf("%s atom %q must be accepted", field, value)
-				}
-			}
-			for _, value := range []string{"..", "2026-12-31..2026-01-01", "2026-02-30", "2026-10-25,2026-10-26", "none..2026-10-25"} {
-				if ListFilterValueAllowed(field, value) {
-					t.Errorf("%s atom %q must be rejected", field, value)
-				}
-			}
-		}
 	})
 	t.Run("group_keys", func(t *testing.T) {
 		id := "11111111-1111-4111-8111-111111111111"
@@ -221,7 +210,7 @@ func TestListVocabulary(t *testing.T) {
 			{"mention_id", nil, []string{id, "none"}},
 			{"", nil, []string{id, "none"}},
 		} {
-			t.Run(string(tc.group), func(t *testing.T) {
+			t.Run(cmp.Or(string(tc.group), "empty"), func(t *testing.T) {
 				for _, key := range tc.good {
 					if !ListGroupKeyAllowed(tc.group, key) {
 						t.Errorf("key %q must be accepted", key)

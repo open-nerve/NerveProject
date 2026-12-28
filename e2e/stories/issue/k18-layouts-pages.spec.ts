@@ -2,23 +2,23 @@
 import type { Page } from "@playwright/test";
 
 import { readProjectPreferences } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { login } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import { shownWithin } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListOrder,
   issueListProject,
-  listGroup,
   saveListPreferences,
   type ListProject,
 } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
-import { answerTo } from "../../fixtures/settings-pages";
+import { listGroup } from "../../fixtures/locators/issue-list";
+import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.13, §2.14 item 3; M6-14): a grouping nerve keeps that the
 // layouts have no columns for (target_date, which only the API saves) draws no group and never throws: the list, the
@@ -29,10 +29,12 @@ import { settled } from "../../fixtures/workspace-view-pages";
 
 /** The grouping and sub-grouping of the list of seed's project that nerve keeps for its member. */
 async function groupingKept(db: Database, seed: ListProject) {
-  const [row] = await db.query<{ group_by: string | null; sub_group_by: string | null }>(
-    `SELECT display_filters->>'group_by' AS group_by, display_filters->>'sub_group_by' AS sub_group_by
-       FROM project_user_properties WHERE project_id = $1 AND user_id = $2`,
-    [seed.project.id, seed.member.id]
+  const [row] = await storedRows(
+    db,
+    "project_user_properties",
+    { project_id: seed.project.id, user_id: seed.member.id },
+    "group_by",
+    "sub_group_by"
   );
   return row;
 }
@@ -50,7 +52,7 @@ async function drawnWithout(
   groupBy: string,
   of: string
 ) {
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const read = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -59,7 +61,7 @@ async function drawnWithout(
   });
   await page.goto(seed.path);
   expect.soft((await read).status(), `${of}: the work items read`).toBe(200);
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  await expect(displayButton(page)).toBeVisible();
   expect
     .soft(await shownWithin(page.getByText("Something went wrong", { exact: true })), `${of}: Something went wrong`)
     .toBe(false);
@@ -71,7 +73,10 @@ async function drawnWithout(
     .toEqual([]);
 }
 
-test("K18 (page): Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without Something went wrong and log no crash of a region; States chosen in the display panel's Group by brings the groups back, Fix in Backlog, and nerve keeps it", async ({
+// Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without
+// Something went wrong and log no crash of a region; States chosen in the display panel's Group by brings the groups
+// back, Fix in Backlog, and nerve keeps it.
+test("K18 (page): layouts grouped by target date draw without crashing", async ({
   api,
   db,
   signedInPage,
@@ -98,7 +103,7 @@ test("K18 (page): Web's list, its board and its board's sub-groups, each saved t
 
   // States chosen in the display panel: the groups back, Fix in Backlog; nerve keeps it.
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   const chosen = await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () =>
     groupBy.locator("../..").getByRole("button", { name: "States", exact: true }).click()

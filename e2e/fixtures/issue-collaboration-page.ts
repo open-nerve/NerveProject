@@ -1,7 +1,8 @@
 import { networkInterfaces } from "node:os";
-import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { Database } from "./db";
 import { lanAddress } from "./lan-address";
+import { newBrowser } from "./people";
 import { startNerve } from "./server";
 import type { PageWatch } from "./browser";
 
@@ -9,28 +10,21 @@ import type { PageWatch } from "./browser";
 export async function collaborationLANPage(browser: Browser, db: Database, info: TestInfo) {
   const address = lanAddress(networkInterfaces(), process.env.NERVE_E2E_LAN_ADDRESS);
   const nerve = await startNerve(db.url, info.outputPath("lan-http.log"), { NERVE_SERVER__ADDR: `${address}:0` });
-  let context: BrowserContext | undefined;
   try {
-    context = await browser.newContext({ baseURL: nerve.baseURL });
-    const owned = context;
-    const page = await owned.newPage();
+    const own = await newBrowser(browser, nerve.baseURL);
     return {
-      page,
+      page: own.page,
       origin: nerve.baseURL,
       close: async () => {
         try {
-          await owned.close();
+          await own.close();
         } finally {
           await nerve.stop();
         }
       },
     };
   } catch (error) {
-    try {
-      await context?.close();
-    } finally {
-      await nerve.stop();
-    }
+    await nerve.stop();
     throw error;
   }
 }

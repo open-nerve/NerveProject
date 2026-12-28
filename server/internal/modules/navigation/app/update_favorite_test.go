@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // into is a change of a favorite's folder to parent, nil for none.
@@ -18,8 +19,8 @@ func into(parent *uuid.UUID) domain.FavoritePatch {
 // into another at another sequence; its sequence alone; a folder renamed without its surrounding white space, renamed
 // to its own name in another case, which is no conflict, or to the name of another's folder, of her deleted one and
 // of her folder in another workspace; a folder's sequence and name. It is written, last changed by her at the one
-// moment read after the last lock, and answered with its target's name and icon now. Its locks are spec 2.8's: the
-// target's project's and view's FOR SHARE, the new parent's FOR SHARE, then its own FOR UPDATE.
+// moment read after the last lock, and answered with its target's name and icon now. The new parent is locked before
+// its own row.
 func TestChangeAFavorite(t *testing.T) {
 	for _, tt := range []struct {
 		name, row string
@@ -70,9 +71,9 @@ func TestChangeAFavorite(t *testing.T) {
 			}
 			var before []string
 			if tt.parent != "" {
-				before = []string{"share folder " + tt.parent}
+				before = []string{"ShareFolder " + tt.parent}
 			}
-			wantCalls(t, s.world, rowCalls(tt.row, before, nil, "now", "update favorite "+tt.row+" by alice")...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before, "Now", "UpdateFavorite "+tt.row+" by alice", "Commit write")...)
 		})
 	}
 }
@@ -112,9 +113,9 @@ func TestChangeAFavoriteLeavingItAsItIs(t *testing.T) {
 			wroteNoFavorite(t, s)
 			var before []string
 			if tt.parent != "" {
-				before = []string{"share folder " + tt.parent}
+				before = []string{"ShareFolder " + tt.parent}
 			}
-			wantCalls(t, s.world, rowCalls(tt.row, before, nil)...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before, "Commit write")...)
 		})
 	}
 }
@@ -128,7 +129,7 @@ func TestChangeAFolderToATakenName(t *testing.T) {
 	if len(s.changed) != 0 || !reflect.DeepEqual(s.storedOf(a.home.ID), a.home) {
 		t.Errorf("changed %+v; want nothing", s.changed)
 	}
-	wantCalls(t, s.world, rowCalls("home", nil, nil, "now", "update favorite home by alice")...)
+	sharedtest.WantWrites(t, s.calls, rowSteps("home", nil, "Now", "UpdateFavorite home by alice", "Rollback write")...)
 }
 
 // The parent a change names is one of her own undeleted folders in the workspace (spec 2.5), as its lock under the
@@ -156,7 +157,7 @@ func TestChangeAFavoriteIntoAParentSheMayNot(t *testing.T) {
 				t.Errorf("fields %+v; want %+v", fields, parentNotAllowed)
 			}
 			wroteNoFavorite(t, s)
-			wantCalls(t, s.world, rowCalls("mod", []string{"share folder " + s.name(tt.parent(a))}, nil)...)
+			sharedtest.WantWrites(t, s.calls, rowSteps("mod", []string{"ShareFolder " + s.name(tt.parent(a))}, "Rollback write")...)
 		})
 	}
 	t.Run("a folder", func(t *testing.T) {
@@ -167,7 +168,7 @@ func TestChangeAFavoriteIntoAParentSheMayNot(t *testing.T) {
 			t.Errorf("fields %+v; want %+v", fields, want)
 		}
 		wroteNoFavorite(t, s)
-		wantCalls(t, s.world, checked("work")...)
+		wantStoppedAt(t, s.world, "Authorize alice favorite.write acme/- outside tx")
 	})
 }
 
@@ -186,7 +187,7 @@ func TestChangeAFavoriteRefusals(t *testing.T) {
 				_, err := s.updateFavorite().Execute(as(t), tt.row(a), p)
 				wantRefused(t, err, tt.want)
 				wroteNoFavorite(t, s)
-				wantCalls(t, s.world, tt.calls...)
+				wantStoppedAt(t, s.world, tt.at+sharedtest.OutsideTx)
 			})
 		}
 	}
@@ -198,7 +199,7 @@ func TestChangeAFavoriteRefusals(t *testing.T) {
 			t.Errorf("fields %+v; want sequence and name", fields)
 		}
 		wroteNoFavorite(t, s)
-		wantCalls(t, s.world, checked("proj")...)
+		wantStoppedAt(t, s.world, "Readable alice acme outside tx")
 	})
 }
 

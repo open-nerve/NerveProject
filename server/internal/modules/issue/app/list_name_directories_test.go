@@ -57,8 +57,12 @@ func TestListNameDirectories(t *testing.T) {
 					t.Fatal(err)
 				}
 				reads, want := names(f, order)
-				if calls := slices.Concat([]string{"states"}, reads, []string{"flat"}); !slices.Equal(f.calls, calls) {
-					t.Fatalf("calls %v; want %v", f.calls, calls)
+				// The names an order needs are read before the rows, and no other names.
+				made := slices.DeleteFunc(slices.Clone(f.calls), func(call string) bool {
+					return !slices.Contains([]string{"labels", "assignees", "profiles", "cycles", "modules", "flat"}, call)
+				})
+				if wantMade := append(slices.Clone(reads), "flat"); !slices.Equal(made, wantMade) {
+					t.Fatalf("of the names and the rows, read %q; want %q", made, wantMade)
 				}
 				got := f.reads[0].Directories
 				want.Projects, want.States = in.Projects, got.States

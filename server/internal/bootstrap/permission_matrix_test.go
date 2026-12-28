@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -147,14 +146,6 @@ func every(answer cell) map[caller]cell {
 // sameRequest is the request of a row whose callers all send the same.
 func sameRequest(method, path, body string) func(caller, seeded) (string, string, string) {
 	return func(caller, seeded) (string, string, string) { return method, path, body }
-}
-
-// decodeAnswer decodes a cell's answer into v for a row's check.
-func decodeAnswer(t *testing.T, answer string, v any) {
-	t.Helper()
-	if err := json.Unmarshal([]byte(answer), v); err != nil {
-		t.Fatalf("the answer %s: %v", answer, err)
-	}
 }
 
 // matrixRows are the rows, each module's from its file.

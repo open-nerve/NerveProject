@@ -113,6 +113,12 @@ func (e StateGroup) Valid() bool {
 	}
 }
 
+// AddProjectMembersRequest defines model for AddProjectMembersRequest.
+type AddProjectMembersRequest struct {
+	// Members 1–100 accounts, each named once.
+	Members []ProjectMemberNew `json:"members"`
+}
+
 // IdentifierAvailability defines model for IdentifierAvailability.
 type IdentifierAvailability struct {
 	Available bool `json:"available"`
@@ -318,12 +324,6 @@ type ProjectMemberNew struct {
 type ProjectMemberUpdate struct {
 	// Role A member's role in a project, 5 guest, 15 member, 20 admin.
 	Role ProjectRole `json:"role"`
-}
-
-// ProjectMembersAdd defines model for ProjectMembersAdd.
-type ProjectMembersAdd struct {
-	// Members 1–100 accounts, each named once.
-	Members []ProjectMemberNew `json:"members"`
 }
 
 // ProjectNavigation The tab bar of a project's header, as the caller has it: the tab the project opens on, and the tabs moved under "more", each once and never work_items.
@@ -565,7 +565,7 @@ type UpdateProjectJSONRequestBody = ProjectUpdate
 type CreateLabelJSONRequestBody = LabelCreate
 
 // AddProjectMembersJSONRequestBody defines body for AddProjectMembers for application/json ContentType.
-type AddProjectMembersJSONRequestBody = ProjectMembersAdd
+type AddProjectMembersJSONRequestBody = AddProjectMembersRequest
 
 // CreateStateJSONRequestBody defines body for CreateState for application/json ContentType.
 type CreateStateJSONRequestBody = StateCreate

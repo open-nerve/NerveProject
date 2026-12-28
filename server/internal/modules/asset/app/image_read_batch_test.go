@@ -61,7 +61,7 @@ func TestReadBoundImagesBatch(t *testing.T) {
 			}
 			slices.SortFunc(all, uuid.UUID.Compare)
 			if len(all) != count || len(slices.Compact(all)) != count || len(f.locks) != 0 || len(f.writes) != 0 {
-				t.Fatal("duplicated/incomplete reads, a lock or DML")
+				t.Fatalf("duplicated/incomplete reads, a lock or DML: len(all) = %d, want %d; len(f.locks) = %d, want 0; len(f.writes) = %d, want 0", len(all), count, len(f.locks), len(f.writes))
 			}
 		})
 	}

@@ -73,7 +73,6 @@ func TestImageStorageContract(t *testing.T) {
 					if !maps.Equal(expectedScope, gotScope) {
 						t.Fatal("asset did not retain or migrate to its final scope", gotScope, expectedScope)
 					}
-					waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 					beforeRead := imageStorageSnapshot(t, w)
 					checkImageStorageReply(t, w, origin, w.send(t, "alice", "GET", path, "", 200), tc.field, old, data)
 					if imageStorageSnapshot(t, w) != beforeRead {
@@ -118,7 +117,6 @@ func imageStorageSnapshot(t *testing.T, w issueWorld) string {
 
 func imageStorageCommitFailure(t *testing.T, w issueWorld, table, operation, method, path, body string) {
 	t.Helper()
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	before := imageStorageSnapshot(t, w)
 	if _, err := w.pool.Exec(t.Context(), `CREATE OR REPLACE FUNCTION reject_image_storage_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'image deferred commit rejected'; END $$;
 CREATE CONSTRAINT TRIGGER reject_image_storage_commit AFTER `+operation+" ON "+table+" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_image_storage_commit()"); err != nil {

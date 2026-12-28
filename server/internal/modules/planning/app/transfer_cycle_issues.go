@@ -23,7 +23,7 @@ type TransferCycleIssuesDeps struct {
 	Locks  Locks
 	Cycles TransferStore
 	Groups StateGroupReader
-	Stats  IssueStats
+	Items  CycleItemsReader
 	Issues IssueTransfer
 	Clock  Clock
 }
@@ -116,6 +116,6 @@ func (u *TransferCycleIssues) freeze(ctx context.Context, at freezing, c domain.
 	if err != nil || len(frozen) > 0 {
 		return err
 	}
-	_, err = at.freeze(ctx, u.d.Stats, u.d.Cycles, c)
+	_, err = at.freeze(ctx, u.d.Items, u.d.Cycles, c)
 	return err
 }

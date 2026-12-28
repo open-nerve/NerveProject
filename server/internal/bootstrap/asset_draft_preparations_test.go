@@ -21,25 +21,13 @@ type preparationPageHTTP struct {
 
 func preparationsPath(id uuid.UUID) string { return draftPath(id) + "/asset-preparations" }
 
-func preparationsHTTP(t *testing.T, w issueWorld, who string, id uuid.UUID, query string) preparationPageHTTP {
-	t.Helper()
-	raw := assetAPICall(t, w, who, "GET", preparationsPath(id)+query, "", 200)
-	listKeys(t, []byte(raw), "data", "next_cursor")
-	var page preparationPageHTTP
-	decodeAnswer(t, raw, &page)
-	if page.Data == nil {
-		t.Fatal("empty preparation list must be []")
-	}
-	return page
-}
-
 func TestDraftAssetPreparationsHTTP(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
 	for _, who := range []string{"alice", "bob", "walt"} {
 		// Walt is a workspace member but has not joined this project.
 		for _, project := range []string{"null", fmt.Sprintf("%q", w.web)} {
-			t.Run(who+"/"+project, func(t *testing.T) {
+			t.Run(caseName(who+"/"+project, map[uuid.UUID]string{w.web: "web"}), func(t *testing.T) {
 				d := createDraftHTTP(t, w, who, `{"project_id":`+project+`,"payload":{}}`)
 				if page := preparationsHTTP(t, w, who, d.ID, ""); len(page.Data) != 0 || page.NextCursor != nil {
 					t.Fatal(page)

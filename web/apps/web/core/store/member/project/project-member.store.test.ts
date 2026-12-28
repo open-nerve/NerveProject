@@ -4,8 +4,8 @@
  */
 import { seedAccount } from "@/store/user/fake-account";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AddProjectMembersRequest, ProjectMember } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
@@ -28,9 +28,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // caller is ann, the admin of acme and of web, whose address the tab has; ops is acme's other project, and his other
 // workspace, beta, has lab.
 
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-
 const acme = workspaceOf("acme", { role: 20 });
 const beta = workspaceOf("beta");
 const web = projectOf("WEB", acme.id, { member_role: 20, member_ids: ["u-ann", "u-bob", "u-cat"] });
@@ -45,7 +42,7 @@ const dee = projectMemberOf(web, "dee");
 /** Bob's membership as nerve answers his change to a guest: its created_at, which only nerve gives, is not the list's. */
 const demoted: ProjectMember = { ...projectMemberOf(web, "bob", 5), created_at: "2026-10-03T09:00:00Z" };
 /** Dee, a member of the workspace, added to web. */
-const adding: ProjectMembersAdd = { members: [{ member_id: "u-dee", role: 15 }] };
+const adding: AddProjectMembersRequest = { members: [{ member_id: "u-dee", role: 15 }] };
 const membership = (name: string) => `/api/v0/project-members/pm-${web.id}-${name}`;
 
 /** The store of a tab at web's address, whose caller is ann, and whose projects nerve listed: acme's and beta's. */
@@ -80,9 +77,6 @@ async function loaded() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("ProjectMemberStore, the members", () => {

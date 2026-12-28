@@ -80,13 +80,13 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 	t.Parallel()
 	t.Run("project archive", func(t *testing.T) {
 		var before map[string]string
-		inBothOrders(t, func(t *testing.T, w issueWorld) { aWorkItem(t, w); before = sortRows(t, w, w.workItem(t)) }, "sort", changesIssue("bob", sortBody(0)), "archive", archivesWeb,
+		inBothOrders(t, func(t *testing.T, w issueWorld) { aWorkItem(t, w); before = itemRows(t, w, w.workItem(t)) }, "sort", changesIssue("bob", sortBody(0)), "archive", archivesWeb,
 			func(t *testing.T, w issueWorld, sortFirst bool, sorted, archived exchange) {
 				w.answered(t, archived, 200)
 				id := w.workItem(t)
 				if !sortFirst {
 					w.refused(t, sorted, 409, "project.archived")
-					if !maps.Equal(before, sortRows(t, w, id)) {
+					if !maps.Equal(before, itemRows(t, w, id)) {
 						t.Fatal("refused sort changed raw rows")
 					}
 					return
@@ -96,7 +96,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 				if stored.SortOrder != 0 || !stored.UpdatedAt.Equal(got.UpdatedAt) || *stored.UpdatedByID != w.ids["bob"] {
 					t.Fatal("sort lost after project archive", got, stored)
 				}
-				after := sortRows(t, w, id)
+				after := itemRows(t, w, id)
 				sortUnchangedColumns(t, before["issues"], after["issues"], "sort_order", "updated_at", "updated_by_id")
 				delete(before, "issues")
 				delete(after, "issues")
@@ -110,7 +110,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 		var initial storedIssue
 		inBothOrders(t, func(t *testing.T, w issueWorld) {
 			id := w.doneWorkItem(t)
-			before = sortRows(t, w, id)
+			before = itemRows(t, w, id)
 			initial = sortStored(t, w, id)
 		}, "sort", changesIssue("bob", sortBody(0)), "archive", archivesIssue("alice"),
 			func(t *testing.T, w issueWorld, sortFirst bool, sorted, archived exchange) {
@@ -129,7 +129,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 				if stored.SortOrder != want || archive.SortOrder != want || stored.StateID != w.done || !reflect.DeepEqual(stored.CompletedAt, initial.CompletedAt) || stored.ArchivedAt == nil || !stored.UpdatedAt.Equal(archive.UpdatedAt) || *stored.UpdatedByID != w.ids["alice"] {
 					t.Fatal("archive/sort final state", stored, archive)
 				}
-				after := sortRows(t, w, id)
+				after := itemRows(t, w, id)
 				sortUnchangedColumns(t, before["issues"], after["issues"], "sort_order", "updated_at", "updated_by_id", "archived_at")
 				sortAddedActivity(t, before["issue_activities"], after["issue_activities"], "archived_at", w.ids["alice"], archive.UpdatedAt)
 				delete(before, "issues")
@@ -156,7 +156,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 					} else {
 						aWorkItem(t, w)
 					}
-					before = sortRows(t, w, w.workItem(t))
+					before = itemRows(t, w, w.workItem(t))
 				}, "sort", changesIssue("bob", sortBody(-7)), change.name, change.write,
 					func(t *testing.T, w issueWorld, sortFirst bool, sorted, membership exchange) {
 						w.answered(t, membership, change.status)
@@ -167,7 +167,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 								status, code = 403, "forbidden"
 							}
 							w.refused(t, sorted, status, code)
-							if !maps.Equal(before, sortRows(t, w, id)) {
+							if !maps.Equal(before, itemRows(t, w, id)) {
 								t.Fatal("refused sort changed raw rows")
 							}
 							return
@@ -177,7 +177,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 						if stored.SortOrder != -7 || !stored.UpdatedAt.Equal(got.UpdatedAt) || *stored.UpdatedByID != w.ids["bob"] {
 							t.Fatal("successful sort lost on membership change", got, stored)
 						}
-						after := sortRows(t, w, id)
+						after := itemRows(t, w, id)
 						sortUnchangedColumns(t, before["issues"], after["issues"], "sort_order", "updated_at", "updated_by_id")
 						delete(before, "issues")
 						delete(after, "issues")
@@ -195,7 +195,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 			if state {
 				second = changesIssue("alice", func(_ *testing.T, w issueWorld) string { return fmt.Sprintf(`{"state_id":%q}`, w.done) })
 			}
-			inBothOrders(t, func(t *testing.T, w issueWorld) { bobsWorkItem(t, w); before = sortRows(t, w, w.workItem(t)) }, "bob sort", changesIssue("bob", sortBody(0)), "alice write", second,
+			inBothOrders(t, func(t *testing.T, w issueWorld) { bobsWorkItem(t, w); before = itemRows(t, w, w.workItem(t)) }, "bob sort", changesIssue("bob", sortBody(0)), "alice write", second,
 				func(t *testing.T, w issueWorld, bobFirst bool, bob, alice exchange) {
 					b := sortAnswer(t, w.answered(t, bob, 200))
 					a := sortAnswer(t, w.answered(t, alice, 200))
@@ -218,7 +218,7 @@ func TestIssueSortOrderInterleaving(t *testing.T) {
 					if stored.SortOrder != want || last.SortOrder != want || !stored.UpdatedAt.Equal(last.UpdatedAt) || !reflect.DeepEqual(stored.UpdatedByID, last.UpdatedByID) {
 						t.Fatal("lost concurrent write", stored, last)
 					}
-					after := sortRows(t, w, id)
+					after := itemRows(t, w, id)
 					allowed := []string{"sort_order", "updated_at", "updated_by_id"}
 					if state {
 						if stored.StateID != w.done || stored.CompletedAt == nil || !stored.CompletedAt.Equal(a.UpdatedAt) {

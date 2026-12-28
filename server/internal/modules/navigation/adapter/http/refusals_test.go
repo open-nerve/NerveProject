@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -72,7 +73,7 @@ func TestTheRefusalsOfEachOperation(t *testing.T) {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &fakes{err: tt.err}
-			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(op.method, op.path, "alice", op.body))
 			if !tt.answers(res, body) {
 				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
@@ -109,16 +110,20 @@ func TestABodyHeldToItsStructure(t *testing.T) {
 	f := &fakes{}
 	h := newServer(t, f.useCases())
 	for _, path := range []string{projectPath, workspacePath} {
-		for _, body := range append(broken, `{}`, `{"description":"Open bugs"}`) {
-			if res, got := do(t, h, request(http.MethodPost, path, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-				t.Errorf("POST %s %s = %d %s, want 400 bad_request", path, body, res.StatusCode, got)
+		t.Run("POST "+path, func(t *testing.T) {
+			for _, body := range append(broken, `{}`, `{"description":"Open bugs"}`) {
+				if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+					t.Errorf("POST %s %s = %d %s, want 400 bad_request", path, body, res.StatusCode, got)
+				}
 			}
-		}
+		})
 	}
 	for _, body := range broken {
-		if res, got := do(t, h, request(http.MethodPatch, viewPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, viewPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

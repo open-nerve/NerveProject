@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   accept,
   addProjectMembers,
@@ -9,10 +10,15 @@ import {
   membershipOf,
   slugFor,
 } from "../../fixtures/api";
-import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
+import {
+  expectMembership,
+  expectMembershipEnded,
+  expectWrittenLastBy,
+  projectRoles,
+} from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
 import {
   announced,
   closedByEscape,
@@ -21,30 +27,20 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, askToEndMembership, endMembership, memberRow, pickRole } from "../../fixtures/workspace-pages";
+import { askToEndMembership, endMembership, memberRow, pickRole } from "../../fixtures/workspace-pages";
 
 // W7, the members' management (M3 design 2).
 
-/**
- * The memberships of the account of email of the projects of the workspace of slug, ended ones too: each one's role,
- * whether it is active, and who wrote it last.
- */
-const projectRoles = (db: Database, slug: string, email: string) =>
-  db.query(
-    `SELECT p.identifier, m.role, m.is_active, b.email AS by
-       FROM project_members m JOIN projects p ON p.id = m.project_id JOIN workspaces w ON w.id = p.workspace_id
-       JOIN users u ON u.id = m.member_id JOIN users b ON b.id = m.updated_by_id
-      WHERE w.slug = $1 AND u.email = $2 AND m.deleted_at IS NULL ORDER BY p.identifier COLLATE "C"`,
-    [slug, email]
-  );
-
-test("W7 (API): the admin makes a member a guest in every project, removes another, ending her project memberships and no other invitation, and invites her back as a guest; nobody changes or removes his own membership, and the only admin cannot leave", async ({
-  api,
-  db,
-}, testInfo) => {
+// The admin makes a member a guest in every project, removes another, ending her project memberships and no other
+// invitation, and invites her back as a guest; nobody changes or removes his own membership, and the only admin cannot
+// leave.
+test("W7 (API): the admin changes and removes the workspace's members", async ({ api, db }, testInfo) => {
   const adminEmail = emailFor(testInfo, "admin");
   const admin = (await registeredPAT(api, adminEmail)).token;
   const slug = slugFor(testInfo);
@@ -174,16 +170,14 @@ test("W7 (API): the admin makes a member a guest in every project, removes anoth
   expect([refused.response.status, refused.error?.code]).toEqual([409, "project.sole_admin"]);
   await expectMembership(db, slug, carol.email, { role: 15, is_active: true });
   expect(await join(docs.id, admin), "the admin joins Docs").toBe(200);
-  const invitations = () =>
-    db.query("SELECT to_jsonb(i) AS row FROM workspace_member_invites i WHERE i.id = ANY ($1) ORDER BY i.id", [
-      [revoked.id, elsewhere.id, eves.id],
-    ]);
+  const invitations = () => wholeRows(db, "workspace_member_invites", { id: [revoked.id, elsewhere.id, eves.id] });
   const untouched = await invitations();
   expect(
-    await db.query(
-      `SELECT email FROM workspace_member_invites
-        WHERE id = ANY ($1) AND responded_at IS NULL AND deleted_at IS NULL ORDER BY email`,
-      [[elsewhere.id, eves.id]]
+    await storedRows(
+      db,
+      "workspace_member_invites",
+      { id: [elsewhere.id, eves.id], responded: false, deleted: false },
+      "email"
     ),
     "the invitations to carol in Other and to eve in acme, pending before the removal"
   ).toEqual([{ email: carol.email }, { email: emailFor(testInfo, "eve") }]);
@@ -242,7 +236,7 @@ test("W7 (API): the admin makes a member a guest in every project, removes anoth
   ]);
 });
 
-test("W7 (page): the admin makes a member a guest, in the workspace and in each of his projects, and removes another, who comes back by a new invitation; his own row offers no role and no removal, and his leaving, as the only admin, sent by the keyboard, is refused with the reason, the focus kept in the dialog while it is out and given back to its button; a member sees the roles and changes none", async ({
+test("W7 (page): the admin changes and removes the workspace's members", async ({
   api,
   baseURL,
   browser,
@@ -268,125 +262,143 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   const membership = (id: string) => membershipOf(api, admin.access_token, slug, id);
   const members = `/${slug}/settings/members`;
 
-  // carol, a member, sees each role as text; her own row's menu offers her leaving, and so does the workspace menu.
-  const theMember = await anotherBrowser(browser, baseURL ?? "", carol.tokens);
-  const memberWatch = await watchPage(theMember.page);
-  await theMember.page.goto(members);
-  await expect(memberRow(theMember.page, bob.email)).toContainText("Member");
-  await expect(memberRow(theMember.page, bob.email).locator("button")).toHaveCount(0);
-  await expect(memberRow(theMember.page, adminEmail).locator("button")).toHaveCount(0);
-  await memberRow(theMember.page, carol.email).locator("button").first().click();
-  await expect(theMember.page.getByRole("menuitem", { name: "Leave", exact: true })).toBeVisible();
-  await theMember.page.keyboard.press("Escape");
-  await expect(theMember.page.getByRole("menu")).toHaveCount(0);
-  await theMember.page.getByRole("button", { name: "Open workspace switcher" }).click();
-  await expect(theMember.page.getByRole("menuitem", { name: "Leave workspace" })).toBeVisible();
-  expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(theMember.page, memberWatch);
-  await theMember.close();
+  const { page, watch } = await test.step("carol, a member, sees each role as text", async () => {
+    // Her own row's menu offers her leaving, and so does the workspace menu.
+    const theMember = await anotherBrowser(browser, baseURL ?? "", carol.tokens);
+    const memberWatch = await watchPage(theMember.page);
+    await theMember.page.goto(members);
+    await expect(memberRow(theMember.page, bob.email)).toContainText("Member");
+    await expect(memberRow(theMember.page, bob.email).locator("button")).toHaveCount(0);
+    await expect(memberRow(theMember.page, adminEmail).locator("button")).toHaveCount(0);
+    await memberRow(theMember.page, carol.email).locator("button").first().click();
+    await expect(theMember.page.getByRole("menuitem", { name: "Leave", exact: true })).toBeVisible();
+    await theMember.page.keyboard.press("Escape");
+    await expect(theMember.page.getByRole("menu")).toHaveCount(0);
+    await workspaceMenuButton(theMember.page).click();
+    await expect(theMember.page.getByRole("menuitem", { name: "Leave workspace" })).toBeVisible();
+    expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(theMember.page, memberWatch);
+    await theMember.close();
+    const page = await signedInPage(admin);
+    const watch = await watchPage(page);
+    await page.goto(members);
+    return { page, watch };
+  });
+  await test.step("The search, focused as the page opens, is marked", async () => {
+    const search = page.getByPlaceholder("Search...", { exact: true });
+    await expect(search).toBeFocused();
+    await expect(search.locator("..")).not.toHaveCSS("box-shadow", "none");
+  });
+  await test.step("His own row: his role as text, nothing to pick", async () => {
+    await expect(memberRow(page, adminEmail)).toContainText("Admin");
+    await expect(memberRow(page, adminEmail).getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
+  });
 
-  const page = await signedInPage(admin);
-  const watch = await watchPage(page);
-  await page.goto(members);
-  // The search, focused as the page opens, is marked.
-  const search = page.getByPlaceholder("Search...", { exact: true });
-  await expect(search).toBeFocused();
-  await expect(search.locator("..")).not.toHaveCSS("box-shadow", "none");
-  // His own row: his role as text, nothing to pick.
-  await expect(memberRow(page, adminEmail)).toContainText("Admin");
-  await expect(memberRow(page, adminEmail).getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
-
-  // bob's row menu, named by him, shows, and is marked, as Tab reaches it from his avatar.
   const bobsMenu = memberRow(page, bob.email).getByRole("button", { name: `${shownNameOf(bob.email)} options` });
-  await memberRow(page, bob.email).getByRole("link").first().focus();
-  await page.keyboard.press("Tab");
-  await expect(bobsMenu).toBeFocused();
-  await expect(bobsMenu).toHaveCSS("opacity", "1");
-  await expect(bobsMenu).not.toHaveCSS("outline-style", "none");
-  // By the keyboard alone: Enter opens it, the arrow keys and Enter choose Remove, and the dialog that asks, cancelled,
-  // gives the focus back to the menu; opened again, Escape closes it.
-  await chooseByKeyboard(page, bobsMenu, "Remove");
-  await expect(modalDialog(page)).toHaveAccessibleName(`Remove ${shownNameOf(bob.email)}?`);
-  const cancel = modalDialog(page).getByRole("button", { name: "Cancel" });
-  await expect(cancel).toBeVisible();
-  await cancel.press("Enter");
-  await expect(bobsMenu).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Remove", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(bobsMenu).toBeFocused();
-  // The table's sort menus, each named by its column, are Tab stops, marked as Tab reaches them, and worked by the
-  // keyboard: from Full name, Tab reaches Display name, then Email, whose Z to A puts carol first and the admin last.
-  await page.getByRole("button", { name: "Full name", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Display name", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  const byEmail = page.getByRole("button", { name: "Email", exact: true });
-  await expect(byEmail).toBeFocused();
-  await expect(byEmail).not.toHaveCSS("outline-style", "none");
-  await chooseByKeyboard(page, byEmail, "Z A");
-  await expect(page.locator("tbody tr").first()).toContainText(carol.email);
-  await expect(page.locator("tbody tr").last()).toContainText(adminEmail);
+  await test.step("bob's row menu, named by him, shows, and is marked, as Tab reaches it from his avatar", async () => {
+    await memberRow(page, bob.email).getByRole("link").first().focus();
+    await page.keyboard.press("Tab");
+    await expect(bobsMenu).toBeFocused();
+    await expect(bobsMenu).toHaveCSS("opacity", "1");
+    await expect(bobsMenu).not.toHaveCSS("outline-style", "none");
+  });
+  await test.step("By the keyboard alone", async () => {
+    // Enter opens it, the arrow keys and Enter choose Remove, and the dialog that asks, cancelled, gives the focus
+    // back to the menu; opened again, Escape closes it.
+    await chooseByKeyboard(page, bobsMenu, "Remove");
+    await expect(modalDialog(page)).toHaveAccessibleName(`Remove ${shownNameOf(bob.email)}?`);
+    const cancel = cancelButton(modalDialog(page));
+    await expect(cancel).toBeVisible();
+    await cancel.press("Enter");
+    await expect(bobsMenu).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Remove", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(bobsMenu).toBeFocused();
+  });
+  await test.step("The table's sort menus, each named by its column, are Tab stops, marked as Tab reaches them", async () => {
+    // And worked by the keyboard: from Full name, Tab reaches Display name, then Email, whose Z to A puts carol
+    // first and the admin last.
+    await page.getByRole("button", { name: "Full name", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Display name", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    const byEmail = page.getByRole("button", { name: "Email", exact: true });
+    await expect(byEmail).toBeFocused();
+    await expect(byEmail).not.toHaveCSS("outline-style", "none");
+    await chooseByKeyboard(page, byEmail, "Z A");
+    await expect(page.locator("tbody tr").first()).toContainText(carol.email);
+    await expect(page.locator("tbody tr").last()).toContainText(adminEmail);
+  });
 
-  // bob becomes a guest: the page sends the role's number (nerve refuses a string), and so is he in each project.
-  const demoted = await pickRole(page, bob.email, await membership(bob.id), { from: "Member", to: "Guest" });
-  expect([demoted.answer.status(), demoted.body]).toEqual([200, { role: 5 }]);
-  await expect(memberRow(page, bob.email).getByRole("button", { name: "Guest", exact: true })).toBeVisible();
-  await expectMembership(db, slug, bob.email, { role: 5, is_active: true });
-  expect(await projectRoles(db, slug, bob.email)).toEqual([
-    { identifier: "OPS", role: 5, is_active: true, by: adminEmail },
-    { identifier: "WEB", role: 5, is_active: true, by: adminEmail },
-  ]);
+  await test.step("bob becomes a guest", async () => {
+    // The page sends the role's number (nerve refuses a string), and so is he in each project.
+    const demoted = await pickRole(page, bob.email, await membership(bob.id), { from: "Member", to: "Guest" });
+    expect([demoted.answer.status(), demoted.body]).toEqual([200, { role: 5 }]);
+    await expect(memberRow(page, bob.email).getByRole("button", { name: "Guest", exact: true })).toBeVisible();
+    await expectMembership(db, slug, bob.email, { role: 5, is_active: true });
+    expect(await projectRoles(db, slug, bob.email)).toEqual([
+      { identifier: "OPS", role: 5, is_active: true, by: adminEmail },
+      { identifier: "WEB", role: 5, is_active: true, by: adminEmail },
+    ]);
+  });
 
-  // carol is removed: her membership ends, its row kept; a new invitation brings her back, with its role.
-  const carols = await membership(carol.id);
-  const removal = { method: "DELETE", path: `/api/v0/workspace-members/${carols}` };
-  // While the removal is out the dialog that asked cannot be dismissed: Cancel is disabled, and Escape leaves it open.
-  // The page mounts the dialog only while it is open: the page behind it is hidden all the same.
-  const release = await holdAnswer(page, removal.method, removal.path);
-  const removed = endMembership(page, carol.email, "Remove", removal);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
-  expect(await pageBehindHidden(page)).toBe(true);
-  expect(await closedByEscape(page)).toBe(false);
-  await release();
-  expect((await removed).status()).toBe(204);
-  await expect(memberRow(page, carol.email)).toContainText("Suspended");
-  await expectMembershipEnded(db, slug, carol.email, adminEmail, 15, []);
-  await inviteAndAccept(api, admin.access_token, slug, { email: carol.email, token: carol.tokens.access_token }, 5);
-  await expectMembership(db, slug, carol.email, { role: 5, is_active: true });
+  const removal =
+    await test.step("carol is removed: her membership ends, its row kept; a new invitation brings her back, with its role", async () => {
+      const carols = await membership(carol.id);
 
-  // His leaving, as the only admin, by the keyboard: while it is out its button is disabled under the focus, which
-  // stays in the dialog, an Escape meanwhile too (ModalCore stops it before Headless UI's Dialog, which would blur the
-  // dialog itself); nerve refuses it, the focus goes back to the button, and the page says why, read beside the
-  // dialog, which stays until Cancel closes it.
-  const leaving = { method: "POST", path: `/api/v0/workspaces/${slug}/leave` };
-  await askToEndMembership(page, adminEmail, "Leave");
-  await expect(modalDialog(page)).toHaveAccessibleName("Leave workspace?");
-  const leave = modalDialog(page).getByRole("button", { name: "Leave", exact: true });
-  const releaseLeaving = await holdAnswer(page, leaving.method, leaving.path);
-  const refused = answerTo(page, leaving.method, leaving.path, () => leave.press("Enter"));
-  await expect(modalDialog(page).getByRole("button", { name: "Leaving", exact: true })).toBeDisabled();
-  expect(await focusInDialog(page)).toBe(true);
-  expect(await closedByEscape(page)).toBe(false);
-  expect(await focusInDialog(page)).toBe(true);
-  await releaseLeaving();
-  expect((await refused).status()).toBe(409);
-  await expect(leave).toBeFocused();
-  const reason = page.getByText("The workspace would be left without an admin. Make another member an admin first.");
-  await expect(reason).toBeVisible();
-  expect(await announced(reason)).toBe(true);
-  expect(await closedWithin(page)).toBe(false);
-  await modalDialog(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(modalDialog(page)).toHaveCount(0);
-  await expect(page).toHaveURL(members);
-  await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`409 ${leaving.method} ${leaving.path}`],
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, {
-    errors: ["Failed to load resource: the server responded with a status of 409 (Conflict)"],
+      return { method: "DELETE", path: `/api/v0/workspace-members/${carols}` };
+    });
+  await test.step("While the removal is out the dialog that asked cannot be dismissed", async () => {
+    // Cancel is disabled, and Escape leaves it open. The page mounts the dialog only while it is open: the page
+    // behind it is hidden all the same.
+    const release = await holdAnswer(page, removal.method, removal.path);
+    const removed = endMembership(page, carol.email, "Remove", removal);
+    await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
+    expect(await pageBehindHidden(page)).toBe(true);
+    expect(await closedByEscape(page)).toBe(false);
+    await release();
+    expect((await removed).status()).toBe(204);
+    await expect(memberRow(page, carol.email)).toContainText("Suspended");
+    await expectMembershipEnded(db, slug, carol.email, adminEmail, 15, []);
+    await inviteAndAccept(api, admin.access_token, slug, { email: carol.email, token: carol.tokens.access_token }, 5);
+    await expectMembership(db, slug, carol.email, { role: 5, is_active: true });
+  });
+
+  await test.step("His leaving, as the only admin, by the keyboard", async () => {
+    // While it is out its button is disabled under the focus, which stays in the dialog, an Escape meanwhile too
+    // (ModalCore stops it before Headless UI's Dialog, which would blur the dialog itself); nerve refuses it, the
+    // focus goes back to the button, and the page says why, read beside the dialog, which stays until Cancel
+    // closes it.
+    const leaving = { method: "POST", path: `/api/v0/workspaces/${slug}/leave` };
+    await askToEndMembership(page, adminEmail, "Leave");
+    await expect(modalDialog(page)).toHaveAccessibleName("Leave workspace?");
+    const leave = modalDialog(page).getByRole("button", { name: "Leave", exact: true });
+    const releaseLeaving = await holdAnswer(page, leaving.method, leaving.path);
+    const refused = answerTo(page, leaving.method, leaving.path, () => leave.press("Enter"));
+    await expect(modalDialog(page).getByRole("button", { name: "Leaving", exact: true })).toBeDisabled();
+    expect(await focusInDialog(page)).toBe(true);
+    expect(await closedByEscape(page)).toBe(false);
+    expect(await focusInDialog(page)).toBe(true);
+    await releaseLeaving();
+    expect((await refused).status()).toBe(409);
+    await expect(leave).toBeFocused();
+    const reason = page.getByText("The workspace would be left without an admin. Make another member an admin first.");
+    await expect(reason).toBeVisible();
+    expect(await announced(reason)).toBe(true);
+    expect(await closedWithin(page)).toBe(false);
+    await cancelButton(modalDialog(page)).click();
+    await expect(modalDialog(page)).toHaveCount(0);
+    await expectArrival(page, members);
+    await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`409 ${leaving.method} ${leaving.path}`],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, {
+      errors: ["Failed to load resource: the server responded with a status of 409 (Conflict)"],
+    });
   });
 });

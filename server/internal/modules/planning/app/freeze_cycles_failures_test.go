@@ -84,7 +84,7 @@ func TestFreezeCyclesStopsAtItsContextsEnd(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tx := &cancelling{freezeWorld: w, left: 2, cancel: cancel}
-	n, err := NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Stats: w, Tx: tx, Clock: w}).Execute(ctx)
+	n, err := NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Items: w, Tx: tx, Clock: w}).Execute(ctx)
 	if n != 2 || !errors.Is(err, w.failure) || !strings.Contains(err.Error(), mid.String()) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute = %d, %v; want Shanghai's 2, Mid's failure with its id %s and the context's end", n, err, mid)
 	}
@@ -105,7 +105,7 @@ func TestFreezeCyclesBoundsItsError(t *testing.T) {
 		w.candidates = append(w.candidates, id)
 		locks.errs[id] = fmt.Errorf("P%d's lock fails", i)
 	}
-	n, err := NewFreezeCycles(FreezeCyclesDeps{Projects: locks, Groups: w, Cycles: w, Stats: w, Tx: w, Clock: w}).Execute(context.Background())
+	n, err := NewFreezeCycles(FreezeCyclesDeps{Projects: locks, Groups: w, Cycles: w, Items: w, Tx: w, Clock: w}).Execute(context.Background())
 	if n != 0 || err == nil {
 		t.Fatalf("Execute = %d, %v; want none frozen and the failures", n, err)
 	}

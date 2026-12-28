@@ -8,6 +8,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // draftV1 is a draft's payload as the first version stores it, each of its
@@ -33,7 +34,7 @@ func TestTheFirstVersionsDraftsAreAnsweredAndPublished(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := newServer(t, httpadapter.UseCases{GetDraft: draftGet{domain.Draft{ID: webSixID, WorkspaceID: acmeID, CreatedByID: aliceID, Payload: json.RawMessage(stored), CreatedAt: created, UpdatedAt: created}}})
-		res, body := do(t, h, request("GET", "/api/v0/drafts/"+webSixID.String(), "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request("GET", "/api/v0/drafts/"+webSixID.String(), "alice", ""))
 		var got struct{ Payload any }
 		if err := json.Unmarshal([]byte(body), &got); err != nil || res.StatusCode != 200 || !reflect.DeepEqual(got.Payload, want) {
 			t.Errorf("answered %d %s\nwant the payload stored, %s", res.StatusCode, body, stored)

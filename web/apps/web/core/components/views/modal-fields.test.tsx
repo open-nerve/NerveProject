@@ -4,8 +4,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { dialog } from "@/components/common/fake-quick-actions";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { dialog } from "@/lib/fake-dom";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WEB, field, fill, iconButton, open, openIconPicker, submit } from "./fake-view-dialog";
@@ -17,9 +17,6 @@ import { WEB, field, fill, iconButton, open, openIconPicker, submit } from "./fa
 // one nerve refuses is said under it; either takes the focus. Its views' store is a stand-in (fake-tab.ts's changes).
 
 const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), update: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));
@@ -70,20 +67,8 @@ const bugs: View = {
 
 let sent: HeldChange<View>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   ui.views = new Map([[bugs.id, bugs]]);
   sent = heldChange<View>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
@@ -95,9 +80,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The dialog's controls a person reaches, in the document's order, each by its name. */

@@ -40,14 +40,14 @@ func (s *Store) DeleteModulePreferenceRows(ctx context.Context, module uuid.UUID
 // cycle's page; found is false while he has none (app.PreferencesReader).
 func (s *Store) CyclePreferences(ctx context.Context, cycle, user uuid.UUID) (domain.CyclePreferences, bool, error) {
 	r, err := s.queries(ctx).CyclePreferences(ctx, gen.CyclePreferencesParams{CycleID: cycle, UserID: user})
-	return foundPreferences[domain.CycleFilters](r.Filters, r.DisplayFilters, r.DisplayProperties, err, "cycle", cycle)
+	return foundPreferences[domain.CycleFilters]("cycle", cycle, preferenceColumns(r), err)
 }
 
 // ModulePreferences reads the account's undeleted display settings on the
 // module's page; found is false while he has none (app.PreferencesReader).
 func (s *Store) ModulePreferences(ctx context.Context, module, user uuid.UUID) (domain.ModulePreferences, bool, error) {
 	r, err := s.queries(ctx).ModulePreferences(ctx, gen.ModulePreferencesParams{ModuleID: module, UserID: user})
-	return foundPreferences[domain.ModuleFilters](r.Filters, r.DisplayFilters, r.DisplayProperties, err, "module", module)
+	return foundPreferences[domain.ModuleFilters]("module", module, preferenceColumns(r), err)
 }
 
 // UpsertCyclePreferences applies c.Patch to the account's undeleted row of
@@ -61,13 +61,13 @@ func (s *Store) UpsertCyclePreferences(ctx context.Context, c app.PreferencesCha
 	}
 	r, err := s.queries(ctx).UpsertCyclePreferences(ctx, gen.UpsertCyclePreferencesParams{
 		ID: c.ID, WorkspaceID: c.WorkspaceID, ProjectID: c.ProjectID, CycleID: c.Page, UserID: c.UserID, Now: c.Now,
-		Filters: v.filters, DisplayFilters: v.displayFilters, DisplayProperties: v.displayProperties,
+		Filters: v.Filters, DisplayFilters: v.DisplayFilters, DisplayProperties: v.DisplayProperties,
 		SetFilters: c.Patch.Filters != nil, SetDisplayFilters: c.Patch.DisplayFilters != nil, SetDisplayProperties: c.Patch.DisplayProperties != nil,
 	})
 	if err != nil {
 		return domain.CyclePreferences{}, fmt.Errorf("write the display settings on cycle %s: %w", c.Page, err)
 	}
-	return preferencesOf[domain.CycleFilters](r.Filters, r.DisplayFilters, r.DisplayProperties)
+	return preferencesOf[domain.CycleFilters](preferenceColumns(r))
 }
 
 // UpsertModulePreferences is UpsertCyclePreferences of the module's page.
@@ -78,17 +78,18 @@ func (s *Store) UpsertModulePreferences(ctx context.Context, c app.PreferencesCh
 	}
 	r, err := s.queries(ctx).UpsertModulePreferences(ctx, gen.UpsertModulePreferencesParams{
 		ID: c.ID, WorkspaceID: c.WorkspaceID, ProjectID: c.ProjectID, ModuleID: c.Page, UserID: c.UserID, Now: c.Now,
-		Filters: v.filters, DisplayFilters: v.displayFilters, DisplayProperties: v.displayProperties,
+		Filters: v.Filters, DisplayFilters: v.DisplayFilters, DisplayProperties: v.DisplayProperties,
 		SetFilters: c.Patch.Filters != nil, SetDisplayFilters: c.Patch.DisplayFilters != nil, SetDisplayProperties: c.Patch.DisplayProperties != nil,
 	})
 	if err != nil {
 		return domain.ModulePreferences{}, fmt.Errorf("write the display settings on module %s: %w", c.Page, err)
 	}
-	return preferencesOf[domain.ModuleFilters](r.Filters, r.DisplayFilters, r.DisplayProperties)
+	return preferencesOf[domain.ModuleFilters](preferenceColumns(r))
 }
 
-// preferenceColumns are a page's settings as their three jsonb columns.
-type preferenceColumns struct{ filters, displayFilters, displayProperties []byte }
+// preferenceColumns are a page's settings as their three jsonb columns, as
+// every statement here answers them.
+type preferenceColumns struct{ Filters, DisplayFilters, DisplayProperties []byte }
 
 // preferencesValues are the columns of the row c inserts: the defaults with
 // its change applied. A row it updates takes those of them c gives.
@@ -105,15 +106,14 @@ func preferencesValues[F domain.PageFilters](c app.PreferencesChange[F]) (prefer
 
 // foundPreferences are the settings a row read of page holds, found when
 // there was one; err is the read's.
-func foundPreferences[F domain.PageFilters](filters, displayFilters, displayProperties []byte, err error, what string, page uuid.UUID) (
-	domain.Preferences[F], bool, error) {
+func foundPreferences[F domain.PageFilters](what string, page uuid.UUID, row preferenceColumns, err error) (domain.Preferences[F], bool, error) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return domain.Preferences[F]{}, false, nil
 	case err != nil:
 		return domain.Preferences[F]{}, false, fmt.Errorf("read the display settings on %s %s: %w", what, page, err)
 	}
-	p, err := preferencesOf[F](filters, displayFilters, displayProperties)
+	p, err := preferencesOf[F](row)
 	if err != nil {
 		return domain.Preferences[F]{}, false, err
 	}
@@ -121,14 +121,14 @@ func foundPreferences[F domain.PageFilters](filters, displayFilters, displayProp
 }
 
 // preferencesOf are the settings a row's three jsonb columns hold.
-func preferencesOf[F domain.PageFilters](filters, displayFilters, displayProperties []byte) (domain.Preferences[F], error) {
+func preferencesOf[F domain.PageFilters](row preferenceColumns) (domain.Preferences[F], error) {
 	var p domain.Preferences[F]
 	for _, field := range []struct {
 		name string
 		data []byte
 		into any
 	}{
-		{"filters", filters, &p.Filters}, {"display_filters", displayFilters, &p.DisplayFilters}, {"display_properties", displayProperties, &p.DisplayProperties},
+		{"filters", row.Filters, &p.Filters}, {"display_filters", row.DisplayFilters, &p.DisplayFilters}, {"display_properties", row.DisplayProperties, &p.DisplayProperties},
 	} {
 		if err := json.Unmarshal(field.data, field.into); err != nil {
 			return domain.Preferences[F]{}, fmt.Errorf("read the %s of a page's display settings: %w", field.name, err)

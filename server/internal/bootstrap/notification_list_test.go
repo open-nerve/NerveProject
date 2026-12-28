@@ -16,35 +16,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// inboxPath is the path of the caller's notifications in acme.
-const inboxPath = "/api/v0/workspaces/acme/notifications"
-
 // inboxPage is a page of an account's notifications in acme as the API
 // answers it: each notification decoded with every key it is answered
 // with, and the next page's cursor, nil on the last.
 type inboxPage struct {
 	rows []map[string]any
 	next *string
-}
-
-// inbox is the page of the account name's notifications in acme that
-// query asks for: its two keys and no other.
-func (w issueWorld) inbox(t *testing.T, name, query string) inboxPage {
-	t.Helper()
-	req := newRequest(t, http.MethodGet, w.base+inboxPath+query, w.tokens[name], nil)
-	w.contract.CheckRequest(t, req)
-	res, raw := send(t, req)
-	w.contract.CheckResponse(t, req, res)
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("GET %s as %s = %d %s, want 200", inboxPath+query, name, res.StatusCode, raw)
-	}
-	listKeys(t, raw, "data", "next_cursor")
-	var page struct {
-		Data []map[string]any `json:"data"`
-		Next *string          `json:"next_cursor"`
-	}
-	decodeAnswer(t, string(raw), &page)
-	return inboxPage{page.Data, page.Next}
 }
 
 // refusedList is the account bob's list of acme's notifications with

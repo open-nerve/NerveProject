@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { addProjectMembers, createProject, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { wholeRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileStory } from "../../fixtures/file-story";
 import { fileWorld } from "../../fixtures/file-world";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { jobsAtRest } from "../../fixtures/jobs";
 import { duplicateFile, filePixel, readFile, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
@@ -27,7 +29,6 @@ fileStory(
       [w.issue, otherIssue],
       [otherIssue, w.issue],
     ]) {
-      // eslint-disable-next-line no-await-in-loop
       const original = await storedFile(
         api,
         w.owner.token,
@@ -38,31 +39,23 @@ fileStory(
         "source.png",
         uploadStatus
       );
-      // eslint-disable-next-line no-await-in-loop
       await updateIssue(api, w.owner.token, source!.id, { description_html: imageHTML(original.id) });
-      // eslint-disable-next-line no-await-in-loop
       const before = await assetRows(db, [original.id]);
-      // eslint-disable-next-line no-await-in-loop
       const copy = await duplicateFile(api, w.owner.token, original.id, {
         purpose: "ISSUE_DESCRIPTION",
         scope: { kind: "issue", id: target!.id },
       });
       expect(copy.id).not.toBe(original.id);
       expect(copy.is_bound).toBe(false);
-      // eslint-disable-next-line no-await-in-loop
       const rows = await assetRows(db, [copy.id]);
       const copiedMetadata = rows[0]?.storage_metadata as { origin: string; final: { key: string; sha256: string } };
       const sourceMetadata = before[0]?.storage_metadata as { final: { key: string; sha256: string } };
       expect(copiedMetadata.origin).toBe("copy");
       expect(copiedMetadata.final.key).not.toBe(sourceMetadata.final.key);
       expect(copiedMetadata.final.sha256).toBe(sourceMetadata.final.sha256);
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.owner.token, copy.id)).toEqual(filePixel);
-      // eslint-disable-next-line no-await-in-loop
       await updateIssue(api, w.owner.token, target!.id, { description_html: imageHTML(copy.id) });
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.other.token, copy.id)).toEqual(filePixel);
-      // eslint-disable-next-line no-await-in-loop
       expect(await assetRows(db, [original.id])).toEqual(before);
     }
     const source = await storedFile(
@@ -93,7 +86,8 @@ fileStory(
           ? { purpose: "PROJECT_COVER", scope: { kind: "project", id: second.id } }
           : { purpose: "ISSUE_ATTACHMENT", scope: { kind: "issue", id: w.issue.id } },
       });
-    const before = await db.query("SELECT to_jsonb(a) AS row FROM file_assets a ORDER BY id");
+    await jobsAtRest(db);
+    const before = await wholeRows(db, "file_assets");
     const targetDenied = await request(source.id, true);
     expect(targetDenied.response.status).toBe(403);
     const absent = await request(randomUUID(), true);
@@ -105,7 +99,7 @@ fileStory(
       expect(hidden.response.status).toBe(404);
       expect(hidden.error).toEqual(absent.error);
     }
-    expect(await db.query("SELECT to_jsonb(a) AS row FROM file_assets a ORDER BY id")).toEqual(before);
+    expect(await wholeRows(db, "file_assets")).toEqual(before);
     const copy = await duplicateFile(api, w.other.token, source.id, {
       purpose: "ISSUE_ATTACHMENT",
       scope: { kind: "issue", id: w.issue.id },

@@ -9,9 +9,10 @@
 import { act } from "react";
 import type { View, WorkspaceRole } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, EIssuesStoreType } from "@nerve/types";
+import { settle } from "@/lib/fake-dom";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/page";
-import { settle, where } from "@/components/common/fake-quick-actions";
+import { where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";

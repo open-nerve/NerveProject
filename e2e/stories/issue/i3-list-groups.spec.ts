@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
   readProjectPreferences,
@@ -9,8 +8,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
+import { groupHeaders, listGroup } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -18,7 +19,6 @@ import {
   issueListProject,
   saveListPreferences,
   openIssueList,
-  listGroup,
   expectListOrder,
   scrollToLastListRow,
   expectListPageQuiet,
@@ -43,16 +43,13 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
   const both = [a, c].toSorted(byId).map((v) => v.id);
   const people = [x, y].toSorted(byId).map((v) => v.id);
   const rows: Awaited<ReturnType<typeof createIssue>>[] = [];
-  await (
-    [
-      ["p1", both, people, todo, "high", 10],
-      ["pC", [c.id], [x.id], todo, "high", 20],
-      ["p2", both, [x.id], todo, "high", 30],
-      ["pA", [a.id], [y.id], done, "low", 40],
-      ["p0", [], [], done, "low", 50],
-    ] as const
-  ).reduce(async (before, [name, labels, assignees, state, priority, sort]) => {
-    await before;
+  for (const [name, labels, assignees, state, priority, sort] of [
+    ["p1", both, people, todo, "high", 10],
+    ["pC", [c.id], [x.id], todo, "high", 20],
+    ["p2", both, [x.id], todo, "high", 30],
+    ["pA", [a.id], [y.id], done, "low", 40],
+    ["p0", [], [], done, "low", 50],
+  ] as const) {
     const issue = await createIssue(api, x.token, project.id, {
       name,
       label_ids: [...labels],
@@ -62,7 +59,7 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
     });
     await updateIssue(api, x.token, issue.id, { sort_order: sort });
     rows.push(issue);
-  }, Promise.resolve());
+  }
   const [p1, pc, p2, pa, p0] = rows;
   if (!p1 || !pc || !p2 || !pa || !p0) throw new Error("missing fixture issue");
   const read = (query: IssueQuery) =>
@@ -71,24 +68,20 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
   expect(Object.keys(grouped).toSorted()).toEqual(["groups", "total"]);
   expect(grouped.total).toBe(5);
   expect(grouped.groups?.map((g) => g.key)).toEqual([todo, done].toSorted());
-  await (
-    [
-      [todo, [p1.id, pc.id, p2.id]],
-      [done, [pa.id, p0.id]],
-    ] as const
-  ).reduce(async (before, [key, ids]) => {
-    await before;
+  for (const [key, ids] of [
+    [todo, [p1.id, pc.id, p2.id]],
+    [done, [pa.id, p0.id]],
+  ] as const) {
     const group = grouped.groups?.find((g) => g.key === key);
     expect(group).toMatchObject({ total: ids.length, data: [{ id: ids[0] }], next_cursor: expect.any(String) });
     let cursor = group?.next_cursor;
-    await ids.slice(1).reduce(async (previous, id, index) => {
-      await previous;
+    for (const [index, id] of ids.slice(1).entries()) {
       if (!cursor) throw new Error("group omitted a real cursor");
       const page = await read({ group_by: "state_id", group_key: key, cursor });
       expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
       cursor = page.next_cursor;
-    }, Promise.resolve());
-  }, Promise.resolve());
+    }
+  }
   const lanes = await read({ group_by: "priority", sub_group_by: "label_id" });
   expect(Object.keys(lanes).toSorted()).toEqual(["groups", "subgroup_totals", "total"]);
   expect(lanes.total).toBe(5);
@@ -98,30 +91,26 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
   ]);
   const labelKeys = [a.id, c.id].toSorted();
   expect(lanes.subgroup_totals).toEqual([...labelKeys.map((key) => ({ key, total: 3 })), { key: "none", total: 1 }]);
-  await (
+  for (const [priority, cells] of [
     [
+      "high",
       [
-        "high",
-        [
-          [a.id, [p1.id, p2.id]],
-          [c.id, [p1.id, pc.id, p2.id]],
-        ],
+        [a.id, [p1.id, p2.id]],
+        [c.id, [p1.id, pc.id, p2.id]],
       ],
+    ],
+    [
+      "low",
       [
-        "low",
-        [
-          [a.id, [pa.id]],
-          ["none", [p0.id]],
-        ],
+        [a.id, [pa.id]],
+        ["none", [p0.id]],
       ],
-    ] as const
-  ).reduce(async (before, [priority, cells]) => {
-    await before;
+    ],
+  ] as const) {
     const group = lanes.groups?.find((g) => g.key === priority);
     expect(group && Object.keys(group).toSorted()).toEqual(["key", "subgroups", "total"]);
     expect(group?.subgroups?.map((g) => g.key)).toEqual(cells.map(([key]) => key).toSorted());
-    await cells.reduce(async (previous, [key, ids]) => {
-      await previous;
+    for (const [key, ids] of cells) {
       const cell = group?.subgroups?.find((g) => g.key === key);
       expect(cell).toMatchObject({
         total: ids.length,
@@ -129,8 +118,7 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
         next_cursor: ids.length > 1 ? expect.any(String) : null,
       });
       let cursor = cell?.next_cursor;
-      await ids.slice(1).reduce(async (prior, id, index) => {
-        await prior;
+      for (const [index, id] of ids.slice(1).entries()) {
         if (!cursor) throw new Error("cell omitted cursor");
         const page = await read({
           group_by: "priority",
@@ -141,9 +129,9 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
         });
         expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
         cursor = page.next_cursor;
-      }, Promise.resolve());
-    }, Promise.resolve());
-  }, Promise.resolve());
+      }
+    }
+  }
   const expanded = await listIssues(api, x.token, project.id, {
     group_by: "label_id",
     sub_group_by: "assignee_id",
@@ -208,8 +196,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
   const c = await createLabel(api, member.token, project.id, { name: "Label C" });
   const labels = [a, c].toSorted(byId).map((label) => label.id);
   const rows: Awaited<ReturnType<typeof createIssue>>[] = [];
-  await Array.from({ length: 51 }, (_, index) => index).reduce(async (prior, index) => {
-    await prior;
+  for (const index of Array.from({ length: 51 }, (_, index) => index)) {
     rows.push(
       await createIssue(api, member.token, project.id, {
         name: `Both ${String(index + 1).padStart(2, "0")}`,
@@ -218,7 +205,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
         priority: "high",
       })
     );
-  }, Promise.resolve());
+  }
   const cOnly = await createIssue(api, member.token, project.id, {
     name: "C only outside A",
     state_id: states.Todo,
@@ -251,7 +238,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
     todo,
     rows.slice(0, 50).map((row) => row.id)
   );
-  await expect(todo.locator('[class~="group/list-header"]')).toHaveText("Todo52");
+  await expect(groupHeaders(todo)).toHaveText("Todo52");
   const labelsButton = todo
     .getByRole("button", { name: "Labels: Both 01", exact: true })
     .filter({ hasText: "Label A" });
@@ -267,7 +254,6 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
     [...rows, cOnly].map((row) => row.id)
   );
   await expect(todo.getByRole("button", { name: "Load more" })).toHaveCount(0);
-  await c12Evidence(page, "B01", "continuation-complete");
   expect(Object.fromEntries(queries.find((query) => query.has("cursor"))!)).toMatchObject({
     group_by: "state_id",
     group_key: states.Todo,
@@ -292,7 +278,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
     cGroup,
     rows.map((row) => row.id)
   );
-  await expect(cGroup.locator('[class~="group/list-header"]')).toHaveText("Label C51");
+  await expect(groupHeaders(cGroup)).toHaveText("Label C51");
   const cQuery = queries.find((query) => query.get("group_key") === c.id && query.has("cursor"));
   expect(cQuery && Object.fromEntries(cQuery)).toMatchObject({
     label_id: a.id,
@@ -330,7 +316,6 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
   await page.reload();
   await expect(page.getByRole("button", { name: "Label A 52", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Label C 52", exact: true })).toBeVisible();
-  await c12Evidence(page, "B02", "label-priority-lanes");
   expect(
     queries.some(
       (query) =>

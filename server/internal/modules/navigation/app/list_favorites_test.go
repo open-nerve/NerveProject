@@ -40,8 +40,8 @@ func TestListFavoritesNamedByTheirTargets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("listed:\n got %+v\nwant %+v", got, want)
 	}
-	wantCalls(t, s.world, "begin read", "slug acme", "authorize alice favorite.read acme/-", "favorites alice acme", "cycles sprint", "modules docs",
-		"view targets "+s.idsOf([]uuid.UUID{theirs, board}), "project targets "+s.idsOf([]uuid.UUID{web, ops}), "readable alice acme", "end read")
+	wantRead(t, s.world, "favorite.read", "acme/-", "Favorites alice acme", "Cycles sprint", "Modules docs",
+		"ViewTargets "+s.idsOf([]uuid.UUID{theirs, board}), "ProjectTargets "+s.idsOf([]uuid.UUID{web, ops}), "Readable alice acme")
 	wroteNothing(t, s.world)
 }
 
@@ -57,7 +57,7 @@ func TestListFavoritesOfFoldersAlone(t *testing.T) {
 	if got, err := s.listFavorites().Execute(as(t), "acme"); err != nil || len(got) != 1 || got[0].Name != "Pinned" {
 		t.Fatalf("listed %+v, %v; want the folder", got, err)
 	}
-	wantCalls(t, s.world, "begin read", "slug acme", "authorize alice favorite.read acme/-", "favorites alice acme", "end read")
+	wantRead(t, s.world, "favorite.read", "acme/-", "Favorites alice acme")
 }
 
 // visibleRows are spec 2.5's table, row by row: a favorite of each target as alice sees it (listed) or not, alike for
@@ -153,15 +153,17 @@ func TestListFavoritesSheSees(t *testing.T) {
 // not see, also when her role would be refused; a role refused on one she sees is the Authorizer's 403. Neither reads a
 // favorite.
 func TestListFavoritesRefusals(t *testing.T) {
+	notFound := wantErr(domain.ErrWorkspaceNotFound)
 	for _, tt := range []struct {
 		name   string
 		slug   string
 		decide func(shared.Action, shared.Target, bool) (shared.Grant, error)
-		calls  []string
+		want   func(*testing.T, error)
+		at     string // where it stopped
 	}{
-		{"no workspace", "nowhere", nil, []string{"begin read", "slug nowhere", "end read"}},
-		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
-		{"a guest", "acme", refuse(shared.Forbidden()), []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
+		{"no workspace", "nowhere", nil, notFound, "WorkspaceBySlug nowhere"},
+		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, "Authorize alice favorite.read acme/-"},
+		{"a guest", "acme", refuse(shared.Forbidden()), want403, "Authorize alice favorite.read acme/-"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newShelf()
@@ -169,12 +171,8 @@ func TestListFavoritesRefusals(t *testing.T) {
 				s.decide = tt.decide
 			}
 			_, err := s.listFavorites().Execute(as(t), tt.slug)
-			if tt.name == "a guest" {
-				wantForbidden(t, err)
-			} else {
-				wantSame(t, err, domain.ErrWorkspaceNotFound)
-			}
-			wantCalls(t, s.world, tt.calls...)
+			tt.want(t, err)
+			wantStoppedAt(t, s.world, "Begin read", tt.at)
 		})
 	}
 }

@@ -20,7 +20,8 @@ type deadlinePresigner struct {
 // The SDK supplies its actual signing time. Set the exact whole-second
 // deadline before the official signer signs the query; never rewrite a signed
 // URL or fake the signing clock to compensate for duration truncation.
-func (p deadlinePresigner) PresignHTTP(ctx context.Context, c aws.Credentials, req *http.Request, hash, service, region string, at time.Time, options ...func(*v4.SignerOptions)) (string, http.Header, error) {
+func (p deadlinePresigner) PresignHTTP(ctx context.Context, c aws.Credentials, req *http.Request, hash, service, region string, at time.Time,
+	options ...func(*v4.SignerOptions)) (string, http.Header, error) {
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}

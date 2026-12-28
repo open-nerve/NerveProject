@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRole, Workspace, WorkspaceRole } from "@nerve/api-client";
 import { emptyShown } from "@/lib/fake-controls";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
@@ -35,14 +35,10 @@ vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails:
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 
 beforeEach(() => {
   vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /**

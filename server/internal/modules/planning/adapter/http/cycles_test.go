@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -91,15 +92,17 @@ func TestCreateCycle(t *testing.T) {
 		{`{"name":"Half","end_date":"2026-11-13"}`, domain.NewCycle{Name: "Half", Dates: domain.Dates{End: day(t, "2026-11-13")}}, backlog,
 			backlogJSON},
 	} {
-		create := &fakeCreate{answer: tt.answer}
-		res, body := do(t, newServer(t, httpadapter.UseCases{CreateCycle: create}), request(http.MethodPost, path, "alice", tt.body))
-		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
-			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
-		}
-		if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
-			!reflect.DeepEqual(create.got, []domain.NewCycle{tt.in}) {
-			t.Errorf("POST %s: the use case got %q %+v, want %q %+v", tt.body, create.calls, create.got, want, tt.in)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			create := &fakeCreate{answer: tt.answer}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateCycle: create}), apitest.Request(http.MethodPost, path, "alice", tt.body))
+			if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
+				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
+			}
+			if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
+				!reflect.DeepEqual(create.got, []domain.NewCycle{tt.in}) {
+				t.Errorf("POST %s: the use case got %q %+v, want %q %+v", tt.body, create.calls, create.got, want, tt.in)
+			}
+		})
 	}
 }
 
@@ -114,11 +117,13 @@ func TestCreateCycleHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","owned_by_id":"0199a2b4-0000-7000-8000-000000000001"}`, `{"name":"A","description":null}`,
 		`{"name":"A","start_date":null,"end_date":null}`, `{"name":"A","start_date":"2026-02-30","end_date":"2026-03-02"}`,
 		`{"name":"A","start_date":"2026-11-02","end_date":"2026-11-13T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/cycles", "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/cycles", "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -150,11 +155,13 @@ func TestCreateCycleRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{CreateCycle: &fakeCreate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/cycles", "alice", `{"name":"A"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
-				tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CreateCycle: &fakeCreate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/cycles", "alice", `{"name":"A"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
+					tt.want)
+			}
+		})
 	}
 }

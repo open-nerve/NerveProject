@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { draw, host, press, settle, type } from "@/lib/fake-dom";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WebhookEditForm } from "./webhook-edit-form";
@@ -15,9 +15,6 @@ import { WebhookEditForm } from "./webhook-edit-form";
 // a stand-in whose change nerve settles when the test says (fake-tab.ts).
 
 const ui = vi.hoisted(() => ({ update: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ updateWebhook: ui.update }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ workspace: { getMemberships: () => undefined } }) }));
@@ -41,25 +38,12 @@ const hook: Webhook = {
   updated_at: "2026-11-30T09:00:00Z",
 };
 let sent: HeldChange<Webhook>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  signedIn();
-  toasts.length = 0;
   sent = heldChange<Webhook>();
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const url = () => host.querySelector<HTMLInputElement>("input[inputmode='url']")!;
 const save = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "save")!;
 const kind = (name: string) =>
@@ -67,19 +51,10 @@ const kind = (name: string) =>
     `[role="switch"][aria-label="workspace_settings.settings.webhooks.events.${name}.label"]`
   )!;
 async function render(webhook = hook) {
-  await act(async () => root.render(<WebhookEditForm webhook={webhook} />));
+  await draw(<WebhookEditForm webhook={webhook} />);
   await settle();
 }
-async function fill(value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), value);
-    url().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-async function press(control: HTMLElement) {
-  await act(async () => control.click());
-  await settle();
-}
+const fill = (value: string) => type(url(), value);
 async function submit() {
   await act(async () => host.querySelector("form")!.requestSubmit());
   await settle();

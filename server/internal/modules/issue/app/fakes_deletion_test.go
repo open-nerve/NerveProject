@@ -6,15 +6,24 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// fakeIssues as deleteIssue reads and writes the work items
-// (app.IssueRowsDeleter): the subtree it is told, and each deletion's
-// arguments kept, each call logged.
+// fakeDeletions is the work items' store as deleteIssue reads and writes it
+// (app.SubtreeReader, app.RelationDeletionRows and the steps), each call
+// logged: subtree is the work item's subtree, nil for the work item alone;
+// deletions are the steps' arguments, one a table but the relations', in
+// order; relationWrites counts the deletions of relations' rows.
+type fakeDeletions struct {
+	log            *callLog
+	subtree        []uuid.UUID
+	deletions      []app.IssueDeletion
+	relationWrites int
+}
 
 // Subtree logs the read and answers subtree, or the work item id alone
 // when subtree is nil.
-func (f *fakeIssues) Subtree(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeDeletions) Subtree(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	if err := f.log.add(ctx, "Subtree", id); err != nil {
 		return nil, err
 	}
@@ -24,88 +33,41 @@ func (f *fakeIssues) Subtree(ctx context.Context, id uuid.UUID) ([]uuid.UUID, er
 	return f.subtree, nil
 }
 
-// deleteRows logs a deletion of name's rows, d's work items', and keeps d,
-// or answers the failure.
-func (f *fakeIssues) deleteRows(ctx context.Context, name string, d app.IssueDeletion) error {
-	if err := f.log.add(ctx, name, d.IssueIDs); err != nil {
-		return err
+// stepTables are the tables removalOver deletes from, around the relations'.
+// Which tables there are and in what order is the store's to say
+// (TestDeletionOrder).
+var stepTables = []string{"issues", "intake_issues", "issue_links"}
+
+// removalOver is the deletion core over w's work items: a step for each of
+// stepTables, the relations' own before the last.
+func removalOver(w *world, events shared.EventPublisher) *app.IssueRemoval {
+	var steps []app.IssueRowStep
+	for _, table := range stepTables {
+		steps = append(steps, app.IssueRowStep{Table: table, Delete: func(ctx context.Context, d app.IssueDeletion) error {
+			if err := w.log.add(ctx, "DeleteRows:"+table, d.IssueIDs); err != nil {
+				return err
+			}
+			w.issues.deletions = append(w.issues.deletions, d)
+			return nil
+		}})
 	}
-	f.deletions = append(f.deletions, d)
-	return nil
+	relations := app.IssueRowStep{Table: "issue_relations", Delete: app.NewRelationDeletions(w.issues, w.project).ForIssues}
+	return app.NewIssueRemoval(app.IssueRemovalDeps{Events: events, Issues: w.issues, Rows: []app.IssueRowStep{steps[0], steps[1], relations, steps[2]}})
 }
 
-func (f *fakeIssues) DeleteIssueRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueAssigneeRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueAssigneeRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueLabelRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueLabelRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueIntakeRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueIntakeRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueCycleRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueCycleRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueModuleRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueModuleRows", d)
-}
-
-func (f *fakeIssues) LockIssueRelationRows(ctx context.Context, d app.IssueDeletion) ([]app.RelationDeletionRow, error) {
+func (f *fakeDeletions) LockIssueRelationRows(ctx context.Context, d app.IssueDeletion) ([]app.RelationDeletionRow, error) {
 	if err := f.log.add(ctx, "LockIssueRelationRows", d.IssueIDs); err != nil {
 		return nil, err
 	}
 	return []app.RelationDeletionRow{{ID: d.IssueIDs[0], ProjectID: web, RelatedProjectID: web}}, nil
 }
-func (f *fakeIssues) LockProjectRelationRows(context.Context, app.RowBatch) ([]app.RelationDeletionRow, error) {
+func (f *fakeDeletions) LockProjectRelationRows(context.Context, app.RowBatch) ([]app.RelationDeletionRow, error) {
 	panic("unused")
 }
-func (f *fakeIssues) DeleteLockedRelationRows(ctx context.Context, ids []uuid.UUID, by uuid.UUID, at time.Time) (int, error) {
+func (f *fakeDeletions) DeleteLockedRelationRows(ctx context.Context, ids []uuid.UUID, by uuid.UUID, at time.Time) (int, error) {
 	if err := f.log.add(ctx, "DeleteLockedRelationRows", ids); err != nil {
 		return 0, err
 	}
 	f.relationWrites++
 	return len(ids), nil
-}
-
-func (f *fakeIssues) DeleteIssueSubscriberRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueSubscriberRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueActivityRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueActivityRows", d)
-}
-
-// DeleteIssueCommentRows soft-deletes comment rows in the existing deletion sequence.
-func (f *fakeIssues) DeleteIssueCommentRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueCommentRows", d)
-}
-
-// DeleteIssueReactionRows soft-deletes reaction rows in the existing deletion sequence.
-func (f *fakeIssues) DeleteIssueReactionRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueReactionRows", d)
-}
-
-// DeleteIssueCommentReactionRows soft-deletes reaction rows in the existing deletion sequence.
-func (f *fakeIssues) DeleteIssueCommentReactionRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueCommentReactionRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueMentionRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueMentionRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueDescriptionVersionRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueDescriptionVersionRows", d)
-}
-
-func (f *fakeIssues) DeleteIssueLinkRows(ctx context.Context, d app.IssueDeletion) error {
-	return f.deleteRows(ctx, "DeleteIssueLinkRows", d)
 }

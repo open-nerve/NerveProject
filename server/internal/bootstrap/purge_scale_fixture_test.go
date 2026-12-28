@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -47,10 +49,6 @@ func preparePurgeScale(t *testing.T, roles splitRoles, dir string) purgeScaleFix
 	started := time.Now()
 	if !t.Run("prepare", func(t *testing.T) {
 		w := newIssueWorldOn(t, roles.serverURL, roles.owner, func(c *config.Config) { c.Auth.AccessTokenTTL = time.Hour })
-		waitForCompletedKinds(t, roles.owner, map[string]int{
-			"identity.cleanup_expired_sessions": 1, "issue.auto_archive": 1,
-			"cleanup.purge_deleted": 1, "issue.trim_description_versions": 1, "planning.freeze_cycles": 1,
-		}, &lockedBuffer{})
 		w.makeMember(t, "walt", w.web, shared.RoleMember)
 		w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/labels", `{"name":"Feature"}`, 201)
 		f.Seed, f.Analyze = w.seedAtScale(t, []uuid.UUID{w.web})
@@ -90,8 +88,9 @@ func preparePurgeScale(t *testing.T, roles splitRoles, dir string) purgeScaleFix
 		t.Fatal("purge scale preparation failed")
 	}
 	// Subtest cleanups have stopped and joined the preparation app and workers.
+	// Its idle schedules' jobs, not due for a century, are no work left.
 	var pending int
-	if err := roles.owner.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE state NOT IN ('completed','cancelled','discarded')").Scan(&pending); err != nil || pending != 0 {
+	if err := roles.owner.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE state NOT IN ('completed','cancelled','discarded') AND scheduled_at < now() + interval '1 year'").Scan(&pending); err != nil || pending != 0 {
 		t.Fatalf("preparation left pending work: jobs=%d err=%v", pending, err)
 	}
 	f.Anchor = time.Now().UTC().Truncate(time.Microsecond)

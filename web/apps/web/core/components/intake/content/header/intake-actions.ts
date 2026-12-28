@@ -4,7 +4,7 @@
  */
 
 // nerve imports
-import type { IntakeTriage, IssueDetail, Project } from "@nerve/api-client";
+import type { IssueDetail, Project, TriageIntakeIssueRequest } from "@nerve/api-client";
 // lib
 import { statusNow } from "@/lib/intake/status";
 // local imports
@@ -68,7 +68,7 @@ export type IntakeActions = {
    */
   close: () => void;
   /**
-   * Accepts the work item, the accept modal's beforeFormSubmit, and nothing else: one this modal accepted, or one held
+   * Accepts the work item, the accept modal's onAccept, and nothing else: one this modal accepted, or one held
    * out of the intake (another accepted it, R29), is not triaged again, one not held (its read again failed) is; a refusal
    * is said and rejects, so that no update follows, a conflict closing the modal.
    */
@@ -77,7 +77,7 @@ export type IntakeActions = {
    * Triages the work item from its modal or its header: once nerve confirms, the modal closes and the selection leaves
    * it (R14), but for a duplicate; a refusal rejects, said unless underField shows it under the modal's field.
    */
-  triage: (body: IntakeTriage, underField?: (error: unknown) => boolean) => Promise<void>;
+  triage: (body: TriageIntakeIssueRequest, underField?: (error: unknown) => boolean) => Promise<void>;
   /**
    * Deletes the work item: once nerve confirms, the selection leaves it for none; rejects on a refusal, which is said,
    * one saying it is gone from the intake closing the modal, the selection left for none (nerve's conflict).

@@ -16,7 +16,8 @@ import (
 // InsertComment writes the sanitized content and the creation audit stamp.
 func (s *Store) InsertComment(ctx context.Context, w app.CommentWrite) error {
 	c := w.Comment
-	err := s.queries(ctx).InsertComment(ctx, gen.InsertCommentParams{ID: c.ID, WorkspaceID: c.WorkspaceID, ProjectID: c.ProjectID, IssueID: c.IssueID, ActorID: c.ActorID, CommentHtml: c.HTML, CommentStripped: c.Text, By: &w.By, At: w.At})
+	err := s.queries(ctx).InsertComment(ctx, gen.InsertCommentParams{ID: c.ID, WorkspaceID: c.WorkspaceID, ProjectID: c.ProjectID, IssueID: c.IssueID,
+		ActorID: c.ActorID, CommentHtml: c.HTML, CommentStripped: c.Text, By: &w.By, At: w.At})
 	if err != nil {
 		return fmt.Errorf("insert comment %s: %w", c.ID, err)
 	}
@@ -52,7 +53,8 @@ func (s *Store) GetComment(ctx context.Context, id uuid.UUID) (domain.Comment, b
 	return commentOf(gen.CommentsRow(r)), true, nil
 }
 func commentOf(r gen.CommentsRow) domain.Comment {
-	return domain.Comment{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID, HTML: r.CommentHtml, Text: r.CommentStripped, EditedAt: r.EditedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Reactions: []domain.CommentReaction{}}
+	return domain.Comment{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID, HTML: r.CommentHtml,
+		Text: r.CommentStripped, EditedAt: r.EditedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Reactions: []domain.CommentReaction{}}
 }
 
 // UpdateComment updates only mutable content and edit audit fields.

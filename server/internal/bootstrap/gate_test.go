@@ -163,7 +163,7 @@ func TestARequestsTransactionAnswersHowItEnded(t *testing.T) {
 // once, and a job's as PostgreSQL's error alone.
 func TestABusyTransactionInsideAnotherIsTheOuterOnes(t *testing.T) {
 	alone(t, limitsAreShort)
-	pool := openPool(t, pgtest.NewEmptyDatabase(t))
+	pool := openPool(t, pgtest.NewDatabase(t))
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE held (id int); INSERT INTO held VALUES (1)"); err != nil {
 		t.Fatal(err)
 	}
@@ -232,9 +232,6 @@ func TestAProjectTooBusyForAWriteAnswersServerBusy(t *testing.T) {
 		creations = append(creations, create)
 	}
 
-	// The work item's notification fan-out takes Web's row FOR KEY SHARE as
-	// it inserts: it ends before the hold (R10).
-	waitForFanouts(t, w.pool)
 	held := holding(t, w.pool, "SELECT 1 FROM projects WHERE id = $1 FOR UPDATE", w.web)
 	start := time.Now()
 	changeProbe := w.observe(change)
@@ -359,11 +356,6 @@ func TestEachWriteOnAWorkItemOfAProjectTooBusyAnswersServerBusy(t *testing.T) {
 		changes++
 		change := newRequest(t, http.MethodPatch, w.base+"/api/v0/issues/"+item.String(), w.tokens["alice"], fmt.Appendf(nil, `{"name":"Mend %d"}`, changes))
 		w.contract.CheckRequest(t, change)
-		// The earlier writes' notification fan-outs insert rows whose foreign
-		// key takes Web's row FOR KEY SHARE: one still pending would queue on
-		// the hold, keeping one of the app's connections till its lock
-		// timeout and retrying into the next probe's hold (R10).
-		waitForFanouts(t, w.pool)
 		held := holding(t, w.pool, "SELECT 1 FROM projects WHERE id = $1 FOR UPDATE", w.web)
 		changeProbe := w.observe(change)
 		changed := sendInBackground(change)
@@ -475,9 +467,6 @@ func TestAWriteWhoseRequestEndsWhileItWaitsAtTheGateIsServerBusy(t *testing.T) {
 	w.contract.CheckRequest(t, change)
 	create := newRequest(t, http.MethodPost, w.base+"/api/v0/projects/"+w.web.String()+"/issues", w.tokens["alice"], []byte(`{"name":"Fix"}`))
 	w.contract.CheckRequest(t, create)
-	// The work item's notification fan-out takes Web's row FOR KEY SHARE as
-	// it inserts: it ends before the holds (R10).
-	waitForFanouts(t, w.pool)
 
 	labels := lockedTables(t, w.pool, "issue_labels", "ACCESS EXCLUSIVE")
 	changeProbe, createProbe := w.observe(change), w.observe(create)
@@ -518,14 +507,4 @@ func TestAWriteWhoseRequestEndsWhileItWaitsAtTheGateIsServerBusy(t *testing.T) {
 	release(t, row)
 	w.send(t, "bob", http.MethodPatch, path, `{"name":"Mend"}`, http.StatusOK)
 	w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", `{"name":"Fix"}`, http.StatusCreated)
-}
-
-// wantBusy checks that res, the answer to req with body, is as the
-// contract declares it and is 503 server_busy with Retry-After: 1.
-func (w issueWorld) wantBusy(t *testing.T, what string, req *http.Request, res *http.Response, body []byte) {
-	t.Helper()
-	w.contract.CheckResponse(t, req, res)
-	if res.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != shared.CodeServerBusy || res.Header.Get("Retry-After") != "1" {
-		t.Errorf("%s = %d %s, Retry-After %q; want 503 server_busy, Retry-After 1", what, res.StatusCode, body, res.Header.Get("Retry-After"))
-	}
 }

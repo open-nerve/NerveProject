@@ -5,10 +5,9 @@ import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { draftOf, issueDetailOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { draftOf, issueDetailOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { IssueListBinding } from "../helpers/issue-list-binding";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.workspaceDraftIssues;
 const path = "/api/v0/workspaces/ws/drafts";
@@ -21,7 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function loaded(rows: Draft[] = [row], cursor: string | null = null, total = rows.length) {
   const sent = await requestedIssue(tab.nerve, read, ["GET", path]);

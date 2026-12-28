@@ -1,5 +1,5 @@
 /** Browser-only compatibility fixture. It mounts production controls, never a product route. */
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";

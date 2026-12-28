@@ -14,37 +14,24 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, preferencesOf } from "@/store/project/fake-projects";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
 import { useIssuesActions, type IssueActions } from "./use-issues-actions";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  session: { loginId: "one" },
   params: {} as Record<string, string>,
   actions: undefined as IssueActions | undefined,
   follow: undefined as ReturnType<typeof useListPreferencesFollow> | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -69,10 +56,8 @@ const cyclePreferences = () => {
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
-  fixture.session.loginId = "one";
+  signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  toasts.length = 0;
   const read = await requestedIssue(tab.nerve, () => tab.app.issue.cycleIssuesFilter.fetchFilters("ws", C1), [
     "GET",
     `/api/v0/me/cycles/${C1}/preferences`,
@@ -94,7 +79,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The page changes its display filters by its actions, as a layout or its header does; nerve holds the change. */
@@ -187,7 +171,7 @@ for (const ending of ["another cycle and back", "another session", "a permission
         await render();
         fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
         await render();
-      } else if (ending === "another session") fixture.session.loginId = "two";
+      } else if (ending === "another session") signedIn("two");
       else if (ending === "a permission lost and regained") {
         await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
         await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

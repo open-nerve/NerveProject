@@ -364,3 +364,103 @@ export async function expectWrittenLastBy(
     `who wrote last the memberships of ${email} in ${slug}`
   ).toEqual(writers);
 }
+
+/** The membership of the account of email of the workspace: its id, role, whether it is active, and who wrote it last. */
+export function workspaceMembershipRow(db: Database, slug: string, email: string) {
+  return db.query(
+    `SELECT m.id, m.role, m.is_active, w.email AS by FROM workspace_members m JOIN workspaces s ON s.id = m.workspace_id
+         JOIN users u ON u.id = m.member_id JOIN users w ON w.id = m.updated_by_id WHERE s.slug = $1 AND u.email = $2`,
+    [slug, email]
+  );
+}
+
+/** The workspace's details, and whether the account of email wrote them last. */
+export function workspaceDetails(db: Database, slug: string, email: string) {
+  return db.query(
+    `SELECT w.name, w.organization_size, w.timezone, w.updated_by_id = u.id AS written_by_them
+         FROM workspaces w JOIN users u ON u.email = $2 WHERE w.slug = $1`,
+    [slug, email]
+  );
+}
+
+/** The labels of the project, and whether each was deleted at its workspace's deletion, by who deleted that. */
+export function labelsDeletedWith(db: Database, projectId: string) {
+  return db.query(
+    `SELECT l.name, l.deleted_at = w.deleted_at AS at_acmes_moment, l.updated_by_id = w.updated_by_id AS by_acmes_deleter
+         FROM labels l JOIN workspaces w ON w.id = l.workspace_id WHERE l.project_id = $1 ORDER BY l.sort_order`,
+    [projectId]
+  );
+}
+
+/** Whether the draft has no project, and whether it was deleted at its workspace's deletion, by the account by. */
+export function draftDeletedWith(db: Database, draftId: string, by: string) {
+  return db.query(
+    `SELECT d.project_id IS NULL AS projectless,
+              d.deleted_at = w.deleted_at AND d.updated_at = w.deleted_at AS same_moment,
+              d.updated_by_id = w.updated_by_id AND d.updated_by_id = $2::uuid AS same_actor
+         FROM draft_issues d JOIN workspaces w ON w.id = d.workspace_id WHERE d.id = $1`,
+    [draftId, by]
+  );
+}
+
+/**
+ * The memberships of the account and the invitations of its address not accepted: whether each is active, who wrote it last,
+ * and at how many moments all were written.
+ */
+export function membershipsEnded(db: Database, accountId: string, email: string) {
+  return db.query(
+    `WITH r AS (
+         SELECT w.slug AS place, m.is_active AS active, b.email AS by, m.updated_at AS written
+           FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id JOIN users b ON b.id = m.updated_by_id
+          WHERE m.member_id = $1
+         UNION ALL SELECT p.identifier, m.is_active, b.email, m.updated_at
+           FROM project_members m JOIN projects p ON p.id = m.project_id JOIN users b ON b.id = m.updated_by_id WHERE m.member_id = $1
+         UNION ALL SELECT 'invitation to ' || w.slug, i.deleted_at IS NULL, b.email, i.deleted_at
+           FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id JOIN users b ON b.id = i.updated_by_id
+          WHERE i.email = $2 AND NOT coalesce(i.deleted_at = i.responded_at, false))
+       SELECT place, active, by, (SELECT count(DISTINCT written) FROM r) AS moments FROM r ORDER BY place COLLATE "C"`,
+    [accountId, email]
+  );
+}
+
+/** The accepted invitations of the address accepted and all of the address open, each with its workspace, and whether it is deleted. */
+export function invitationsBefore(db: Database, accepted: string, open: string) {
+  return db.query(
+    `SELECT i.email, w.slug, i.deleted_at IS NOT NULL AS deleted
+         FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
+        WHERE (i.email = $1 AND i.deleted_at = i.responded_at) OR i.email = $2 ORDER BY i.id`,
+    [accepted, open]
+  );
+}
+
+/** Whether the invitation was deleted as the membership of accountId of the workspace ended, and who wrote it last. */
+export function invitationEndedWith(db: Database, invitationId: string, slug: string, accountId: string) {
+  return db.query(
+    `SELECT i.deleted_at = m.updated_at AS with_his_membership, b.email AS by
+         FROM workspace_member_invites i JOIN users b ON b.id = i.updated_by_id,
+              workspace_members m JOIN workspaces w ON w.id = m.workspace_id
+        WHERE i.id = $1 AND w.slug = $2 AND m.member_id = $3`,
+    [invitationId, slug, accountId]
+  );
+}
+
+/** The invitations to the workspace of slug that nerve keeps, undeleted, each by its address. */
+export const invitationsTo = (db: Database, slug: string) =>
+  db.query<{ email: string }>(
+    `SELECT i.email FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
+      WHERE w.slug = $1 AND i.deleted_at IS NULL ORDER BY i.email`,
+    [slug]
+  );
+
+/**
+ * The memberships of the account of email of the projects of the workspace of slug, ended ones too: each one's role,
+ * whether it is active, and who wrote it last.
+ */
+export const projectRoles = (db: Database, slug: string, email: string) =>
+  db.query(
+    `SELECT p.identifier, m.role, m.is_active, b.email AS by
+       FROM project_members m JOIN projects p ON p.id = m.project_id JOIN workspaces w ON w.id = p.workspace_id
+       JOIN users u ON u.id = m.member_id JOIN users b ON b.id = m.updated_by_id
+      WHERE w.slug = $1 AND u.email = $2 AND m.deleted_at IS NULL ORDER BY p.identifier COLLATE "C"`,
+    [slug, email]
+  );

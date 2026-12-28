@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { SWRConfig, useSWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
+import { click, draw, host, press, settle } from "@/lib/fake-dom";
+import { signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { answerLeave, GuardedPage, heldInput, leaveQuestion, View } from "@/components/common/fake-held-input";
@@ -37,13 +38,7 @@ const fixture = vi.hoisted(() => ({
   /** The caller's login and his permissions' identity, which a test changes (observable, set before each test). */
   session: undefined as unknown as ReturnType<typeof sessionOf>,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({ getProjectRoleByWorkspaceSlugAndProjectId: () => 15 }),
@@ -114,7 +109,7 @@ const heldRead = (id: string, resolve: () => void, fail: (error: unknown) => voi
   },
   fail,
 });
-const sessionOf = () => observable({ loginId: "one", identity: "permissions-1" });
+const sessionOf = () => observable({ identity: "permissions-1" });
 
 function storeOf() {
   const peek = observable.box<TPeekIssue | undefined>(undefined, { deep: false });
@@ -167,8 +162,7 @@ function List() {
   );
 }
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let cache: Map<string, unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.reads = [];
@@ -178,37 +172,23 @@ beforeEach(async () => {
   peeks = [];
   runInAction(() => canonical.clear());
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <NotificationPageStateProvider>
-          <List />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <NotificationPageStateProvider>
+        <List />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
-});
 
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 /** Presses the card of the notification: the page selects it. */
-async function open(notificationId: string) {
-  await act(async () => cardOf(notificationId)!.click());
-  await settled();
-}
+const open = (notificationId: string) => press(cardOf(notificationId));
 /** Past SWR's dedupe window, the browser reconnects: SWR revalidates a timer's turn later, by each key's first hook. */
 async function reconnect() {
   await act(async () => void (await vi.advanceTimersByTimeAsync(2500)));
   await act(async () => void window.dispatchEvent(new Event("online")));
-  await settled();
+  await settle();
 }
 const cardOf = (notificationId: string) =>
   host.querySelector<HTMLElement>(`[data-notification-id="${notificationId}"] button`);
@@ -220,7 +200,7 @@ async function readOf(id: string, n = 1) {
 /** The n-th read of the work item id answers its intake row, and the page follows. */
 async function answered(id: string, intake: IssueIntake | null, n = 1) {
   (await readOf(id, n)).answer(intake);
-  await settled();
+  await settle();
 }
 const intakeOf = (status: IssueIntake["status"]): IssueIntake => ({
   status,
@@ -232,8 +212,6 @@ const peek = () => host.querySelector<HTMLElement>("section[data-peek]");
 const embed = () => host.querySelector<HTMLElement>("section[data-triage]");
 const loading = () => preview()?.querySelector('[role="status"]');
 const alert = () => preview()?.querySelector('[role="alert"]') ?? null;
-const press = (text: string) =>
-  act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === text)!.click());
 /** Types text into the input named name, as a user's unsent comment. */
 const typeInto = (name: string, text: string) =>
   Object.assign(host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!, { value: text });
@@ -279,7 +257,7 @@ describe("the preview's judgement, by its own read of the work item (R16)", () =
     await open("n-pending");
     await answered("i-x", intakeOf("declined"));
     expect(embed()).not.toBeNull();
-    await press("embed close");
+    await click("embed close");
     // another notification of the same work item: the stores hold it declined, this read is out
     await open("n-again");
     await readOf("i-x", 2);
@@ -294,7 +272,7 @@ describe("the preview's judgement, by its own read of the work item (R16)", () =
     await answered("i-x", intakeOf("pending"));
     const embedded = embed();
     runInAction(() => canonical.set("i-x", { ...canonical.get("i-x")!, intake: intakeOf("accepted") }));
-    await settled();
+    await settle();
     expect(embed()).toBe(embedded);
     expect([peek(), peeks]).toEqual([null, []]);
   });
@@ -303,7 +281,7 @@ describe("the preview's judgement, by its own read of the work item (R16)", () =
     await open("n-plain");
     await answered("i-y", null);
     expect(peek()).not.toBeNull();
-    await settled();
+    await settle();
     expect(fixture.reads.map((read) => read.id)).toEqual(["i-y"]);
   });
 });
@@ -328,7 +306,7 @@ describe("once judged, the preview's read leaves the key (R27; re-95 I4)", () =>
     const input = typeInto("embed input", "unsent");
     await reconnect();
     await act(async () => void swr.mutate((key) => Array.isArray(key) && key.includes("i-x")));
-    await settled();
+    await settle();
     expect(fixture.reads).toHaveLength(1);
     expect(embed()).toBe(embedded);
     expect(input.isConnected && input.value).toBe("unsent");
@@ -339,7 +317,7 @@ describe("once judged, the preview's read leaves the key (R27; re-95 I4)", () =>
     await answered("i-y", null);
     const peeked = peek();
     const input = typeInto("peek input", "unsent");
-    await press("peek retry");
+    await click("peek retry");
     await readOf("i-y", 2);
     expect([peek(), loading()]).toEqual([peeked, null]);
     await answered("i-y", null, 2);
@@ -351,7 +329,7 @@ describe("once judged, the preview's read leaves the key (R27; re-95 I4)", () =>
 describe("the judgement's generation (R27; re-95 m10)", () => {
   it.each<[string, () => void]>([
     ["permissions' identity", () => (fixture.session.identity = "permissions-2")],
-    ["login", () => (fixture.session.loginId = "two")],
+    ["login", () => signedIn("two")],
   ])("is judged anew by a new read once the caller's %s changes", async (_, change) => {
     await open("n-pending");
     await answered("i-x", intakeOf("pending"));
@@ -368,13 +346,13 @@ describe("a read that fails (O-1 乙)", () => {
   it("shows the preview's own failure, kept as the browser reconnects; its retry reads again, judging once settled", async () => {
     await open("n-plain");
     (await readOf("i-y")).fail(refusal(503, "service.unavailable"));
-    await settled();
+    await settle();
     expect(preview()?.contains(alert())).toBe(true);
     expect([peek(), embed(), peeks]).toEqual([null, null, []]);
     await reconnect();
     expect(fixture.reads).toHaveLength(1);
     expect(preview()?.contains(alert())).toBe(true);
-    await press("common.retry");
+    await click("common.retry");
     await answered("i-y", null, 2);
     expect(alert()).toBeNull();
     expect(peek()?.dataset.peek).toBe("i-y");
@@ -383,11 +361,11 @@ describe("a read that fails (O-1 乙)", () => {
   it("closes through the page's landing: the selection cleared, the focus on the card's main button", async () => {
     await open("n-plain");
     (await readOf("i-y")).fail(refusal(503, "service.unavailable"));
-    await settled();
+    await settle();
     const close = preview()?.querySelector<HTMLElement>('[aria-label="common.close_peek_view"]');
     expect(close).toBeTruthy();
     await act(async () => close!.click());
-    await settled();
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-plain"));
   });
@@ -402,8 +380,8 @@ describe("closing the preview, through the page's landing (R26; re-95 O7)", () =
     await open(note);
     await answered(note === "n-plain" ? "i-y" : "i-x", intake);
     expect(peek() ?? embed()).not.toBeNull();
-    await press(button);
-    await settled();
+    await click(button);
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf(note));
   });
@@ -411,33 +389,31 @@ describe("closing the preview, through the page's landing (R26; re-95 O7)", () =
 
 it("the embed's close asks before input held in the preview is lost (leave-guard.tsx); an action's end does not", async () => {
   const input = heldInput();
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <GuardedPage at="/acme/notifications">
-          <NotificationPageStateProvider>
-            <List />
-            <NotificationsRoot />
-            <View input={input} endsWith={isPreview} />
-          </NotificationPageStateProvider>
-        </GuardedPage>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <GuardedPage at="/acme/notifications">
+        <NotificationPageStateProvider>
+          <List />
+          <NotificationsRoot />
+          <View input={input} endsWith={isPreview} />
+        </NotificationPageStateProvider>
+      </GuardedPage>
+    </SWRConfig>
   );
   await open("n-pending");
   await answered("i-x", intakeOf("pending"));
-  await press("embed close");
-  await settled();
+  await click("embed close");
+  await settle();
   expect([leaveQuestion() === undefined, pageState?.selected?.notificationId]).toEqual([false, "n-pending"]);
   await answerLeave("common.cancel");
   expect(embed()).not.toBeNull();
-  await press("embed close");
-  await settled();
+  await click("embed close");
+  await settle();
   await answerLeave("discard");
   expect([pageState?.selected, document.activeElement]).toEqual([undefined, cardOf("n-pending")]);
   await open("n-pending");
   await answered("i-x", intakeOf("pending"), 2);
-  await press("embed leave");
-  await settled();
+  await click("embed leave");
+  await settle();
   expect([leaveQuestion(), pageState?.selected]).toEqual([undefined, undefined]);
 });

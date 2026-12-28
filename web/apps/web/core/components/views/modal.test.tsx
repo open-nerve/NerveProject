@@ -5,18 +5,17 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { dialog, settle, where } from "@/components/common/fake-quick-actions";
+import { button, dialog, escape, settle } from "@/lib/fake-dom";
+import { where } from "@/components/common/fake-quick-actions";
 import { ProjectLevelModals } from "@/components/modals/project-level";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { CommandPaletteStore } from "@/store/command-palette.store";
 import {
   WEB,
-  button,
   clickOutside,
   closed,
-  escape,
   field,
   fill,
   open,
@@ -33,9 +32,6 @@ import {
 // sent in. Its views' store is a stand-in whose changes nerve settles when the test says (fake-tab.ts); the dialog real.
 
 const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), update: vi.fn(), palette: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));
@@ -84,20 +80,8 @@ const made = (name: string): View => ({ ...bugs, id: "v-made", name });
 
 let sent: HeldChange<View>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   closed.mockReset();
   ui.views = new Map([[bugs.id, bugs]]);
   sent = heldChange<View>();
@@ -110,9 +94,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const answer = async (view: View) => {
@@ -146,7 +127,7 @@ it("closes on Escape, a click outside and Cancel through its handleClose while n
   expect([closed.mock.calls.length, dialog()]).toEqual([2, null]);
   await act(async () => opener()?.click());
   await settle();
-  await act(async () => button("common.cancel").click());
+  await act(async () => button("common.cancel", dialog()).click());
   await settle();
   expect([closed.mock.calls.length, dialog()]).toEqual([3, null]);
   expect(ui.create).not.toHaveBeenCalled();
@@ -159,8 +140,8 @@ it("lets nothing close it while what it sent is out (Escape, a click outside, Ca
   expect(ui.create).toHaveBeenCalledOnce();
   await escape();
   await clickOutside();
-  expect(button("common.cancel").disabled).toBe(true);
-  await act(async () => button("common.cancel").click());
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
+  await act(async () => button("common.cancel", dialog()).click());
   await settle();
   expect([closed.mock.calls.length, dialog() === null]).toEqual([0, false]);
   // the focus stays in the dialog
@@ -185,7 +166,7 @@ it("takes an Escape that ends an input method's composition in the name as the m
   await open(root);
   await fill("name", "視");
   await act(async () => field("name").focus());
-  await escape(true);
+  await escape({ isComposing: true });
   expect([closed.mock.calls.length, dialog() === null]).toEqual([0, false]);
   expect(field("name").value).toBe("視");
 });
@@ -226,7 +207,7 @@ it.each([
   await refuse(refusal(each.status, each.code));
   expect([closed.mock.calls.length, dialog() === null, field("name").value]).toEqual([0, false, "Release"]);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: `errors.${each.code.replace(".", "_")}` }]);
-  expect(button("common.cancel").disabled).toBe(false);
+  expect(button("common.cancel", dialog()).disabled).toBe(false);
 });
 
 it.each([
@@ -293,7 +274,7 @@ it("is the new view's dialog that create_view opens on the project's dialogs' ho
   await act(async () => palette.toggleCreateViewModal(true));
   await settle();
   expect([title(), field("name").value]).toEqual(["view.create.label", ""]);
-  await act(async () => button("common.cancel").click());
+  await act(async () => button("common.cancel", dialog()).click());
   await settle();
   expect([palette.isCreateViewModalOpen, dialog()]).toEqual([false, null]);
 });

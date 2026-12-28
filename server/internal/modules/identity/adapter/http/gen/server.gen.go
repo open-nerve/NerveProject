@@ -256,8 +256,8 @@ type ProfileUpdate struct {
 	Theme          *Theme          `json:"theme,omitempty"`
 }
 
-// RefreshRequest defines model for RefreshRequest.
-type RefreshRequest struct {
+// RefreshTokensRequest defines model for RefreshTokensRequest.
+type RefreshTokensRequest struct {
 	// RefreshToken The refresh_token of the last AuthTokens of the session.
 	RefreshToken string `json:"refresh_token"`
 }
@@ -352,7 +352,7 @@ type LoginJSONRequestBody = LoginRequest
 type LogoutJSONRequestBody = LogoutRequest
 
 // RefreshTokensJSONRequestBody defines body for RefreshTokens for application/json ContentType.
-type RefreshTokensJSONRequestBody = RefreshRequest
+type RefreshTokensJSONRequestBody = RefreshTokensRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest

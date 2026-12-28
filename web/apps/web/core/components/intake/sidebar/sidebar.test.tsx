@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { button, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { acme, intakeIssueOf, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageStateProvider, useIntakePageState } from "../page-state";
@@ -35,20 +36,12 @@ const held = vi.hoisted(() => ({
   readAgain: undefined as undefined | (() => Promise<unknown>),
   observers: [] as { callback: IntersectionObserverCallback; element?: Element }[],
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p data-empty-state>{props.title}</p>,
 }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 const Page = observer(function Page() {
@@ -73,8 +66,7 @@ const Page = observer(function Page() {
 });
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let cache: Map<string, unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal(
@@ -94,7 +86,6 @@ beforeEach(async () => {
       disconnect() {}
     }
   );
-  toasts.length = 0;
   held.opened = 0;
   held.observers = [];
   tab = await intakeTab();
@@ -103,38 +94,30 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const render = (search = "?currentTab=open") =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/intake"
+            element={
+              <IntakePageStateProvider>
+                <Page />
+              </IntakePageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 /** The read of p-web's list nerve receives after the `before` reads it received so far. */
 async function listRead(before: number): Promise<Call> {
   await act(async () => until(() => tab.nerve.to(listPath("p-web")).length > before, `list read ${before + 1}`));
@@ -142,7 +125,7 @@ async function listRead(before: number): Promise<Call> {
 }
 async function answer(call: Call, page: IntakeIssuePage) {
   call.answer(json(200, page));
-  await settled();
+  await settle();
 }
 const one = intakeIssueOf("One", { sequence_id: 1 });
 const two = intakeIssueOf("Two", { sequence_id: 2 });
@@ -155,7 +138,6 @@ const rowNames = () => rows().map((row) => row.getAttribute("aria-label"));
 const placeholder = () => host.querySelector('[role="status"]');
 const failure = () => host.querySelector('[role="alert"]');
 const emptyState = () => host.querySelector("[data-empty-state]")?.textContent;
-const button = (name: string) => [...host.querySelectorAll("button")].find((found) => found.textContent === name);
 /** The list's end comes into view, as the browser tells its observer. */
 const scrolledToEnd = () =>
   act(async () => {
@@ -204,7 +186,7 @@ describe("IntakeSidebar's list", () => {
     expect(first.query).toEqual({ status: "pending", order_by: "-created_at", limit: "50" });
     await answer(first, pageOf([one]));
     await act(async () => tabs()[1]!.click());
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web")).map((call) => call.query)).toEqual([
       { status: "pending", order_by: "-created_at", limit: "50" },
       { status: "accepted,declined,duplicate", order_by: "-created_at", limit: "50" },
@@ -224,10 +206,10 @@ describe("IntakeSidebar's list", () => {
   it("says why nerve could not read the list, waiting no more, and reads it again on retry", async () => {
     await render();
     (await listRead(0)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect(placeholder()).toBeNull();
-    await act(async () => button("common.retry")!.click());
+    await act(async () => button("common.retry").click());
     await answer(await listRead(1), pageOf([one]));
     expect(failure()).toBeNull();
     expect(rowNames()).toEqual(["WEB-1 One"]);
@@ -262,12 +244,12 @@ describe("IntakeSidebar's list", () => {
     expect(next.query).toEqual({ status: "pending", order_by: "-created_at", limit: "50", cursor: "c-1" });
     // the end in view again while the next page is out reads nothing more
     await scrolledToEnd();
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web"))).toHaveLength(2);
     await answer(next, pageOf([three], null, 3));
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two", "WEB-3 Three"]);
     await scrolledToEnd();
-    await settled();
+    await settle();
     expect(tab.nerve.to(listPath("p-web"))).toHaveLength(2);
   });
 
@@ -305,12 +287,12 @@ describe("IntakeSidebar's list", () => {
     expect(placeholder()).not.toBeNull();
     await scrolledToEnd();
     (await listRead(1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(failure()?.textContent).toContain("errors.server_busy");
     expect([placeholder(), toasts]).toEqual([null, []]);
     expect(rowNames()).toEqual(["WEB-1 One"]);
     // the end has been in view all along: the browser says nothing of it
-    await act(async () => button("common.retry")!.click());
+    await act(async () => button("common.retry").click());
     const again = await listRead(2);
     expect(again.query).toMatchObject({ cursor: "c-1" });
     expect(failure()).toBeNull();
@@ -324,7 +306,7 @@ describe("IntakeSidebar's list", () => {
     await answer(await listRead(0), pageOf([], "c-1", 1));
     await scrolledToEnd();
     (await listRead(1)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     await scrolledToEnd();
     await answer(await listRead(2), pageOf([one], null, 1));
     expect(failure()).toBeNull();

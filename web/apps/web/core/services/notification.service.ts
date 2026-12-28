@@ -5,8 +5,8 @@
 
 import type {
   ApiClient,
+  MarkAllNotificationsReadRequest,
   Notification,
-  NotificationMarkAllRead,
   NotificationPage,
   NotificationsMarked,
   NotificationUnreadCount,
@@ -47,7 +47,7 @@ export class NotificationService {
    * Marks read the caller's unread notifications in the workspace slug names that body's filters select; the answer is
    * how many it marked. nerve marks them in batches: when one fails, those before it stay marked.
    */
-  async markAllRead(slug: string, body: NotificationMarkAllRead): Promise<NotificationsMarked> {
+  async markAllRead(slug: string, body: MarkAllNotificationsReadRequest): Promise<NotificationsMarked> {
     return unwrap(
       await this.api.POST("/api/v0/workspaces/{slug}/notifications/mark-all-read", { params: { path: { slug } }, body })
     );

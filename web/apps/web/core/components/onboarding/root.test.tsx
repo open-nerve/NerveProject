@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
-import { heldChange, lateSettlings, pageSettled, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
 import { fetchHanded, handed, response } from "@/lib/fake-session-swr";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -63,9 +63,6 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("@/hooks/store/use-workspace", () => import("@/hooks/store/fake-store-hooks"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const alpha = workspaceOf("alpha");
 const zeta = workspaceOf("zeta", { role: 20 });
@@ -92,7 +89,6 @@ function opened(workspaces: Workspace[]): Ends {
 }
 
 beforeEach(() => {
-  signedIn();
   emptyStores();
   handed.length = 0;
   response.current = {};
@@ -102,7 +98,6 @@ beforeEach(() => {
   page.updateUserProfile.mockResolvedValue({});
   page.finishUserOnboarding.mockReset();
   page.finishUserOnboarding.mockResolvedValue(undefined);
-  toasts.length = 0;
 });
 
 describe("OnboardingRoot", () => {

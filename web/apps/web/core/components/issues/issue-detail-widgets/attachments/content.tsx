@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useContext, useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useContentView } from "@/hooks/use-content-assets";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
@@ -7,6 +7,8 @@ import { StoreContext } from "@/hooks/store/store-context";
 import { Attachments } from "@/components/assets/attachments/root";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
 import type { ContentView } from "@/store/asset/content-view";
+/** The height that the collapsible panel slides to, in its style; "auto" once it is open. */
+const PANEL_HEIGHT = "--collapsible-panel-height";
 export const IssueAttachmentsContent = observer(function IssueAttachmentsContent({
   issueId,
   disabled,
@@ -29,7 +31,29 @@ export const IssueAttachmentsContent = observer(function IssueAttachmentsContent
     setHeld({ view, resource });
     return () => resource.dispose();
   }, [root, view]);
-  return view?.current && held?.view === view ? (
-    <Attachments view={view} resource={held.resource} readOnly={disabled} onDialogOpened={modals.retainContentDialog} />
-  ) : null;
+  const content = useRef<HTMLDivElement>(null);
+  // The panel measures what is in it once, as it starts to slide open: that is before the resource is held here, and
+  // before its files are read. What comes in meanwhile has it slide on to the height it then has.
+  useLayoutEffect(() => {
+    const panel = content.current?.closest<HTMLElement>(`[style*="${PANEL_HEIGHT}"]`);
+    if (!content.current || !panel) return;
+    const growth = new ResizeObserver(() => {
+      if (panel.style.getPropertyValue(PANEL_HEIGHT) !== "auto")
+        panel.style.setProperty(PANEL_HEIGHT, `${panel.scrollHeight}px`);
+    });
+    growth.observe(content.current);
+    return () => growth.disconnect();
+  }, []);
+  return (
+    <div ref={content}>
+      {view?.current && held?.view === view && (
+        <Attachments
+          view={view}
+          resource={held.resource}
+          readOnly={disabled}
+          onDialogOpened={modals.retainContentDialog}
+        />
+      )}
+    </div>
+  );
 });

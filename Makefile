@@ -176,20 +176,12 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 	cd server && $(GOLANGCI_LINT) run ./...
 	cd server/tools && $(GOLANGCI_LINT) run --config ../.golangci.yml ./...
 
-# 关键词守卫（tools/keywords.mjs，规则在 tools/keywords.json）检查整个仓库，翻译键的检查（tools/i18n-keys.mjs）读 web
-# 应用和它的几个包，对等验收的检查（tools/parity.mjs，理由在 tools/parity.json）读各 M 设计与 e2e 的故事，三种浏览器的核
-# （tools/browsers.mjs，理由在它里面）以 playwright --list 核每条页面故事都在某一份三浏览器的配置里，不开浏览器，oxlint 名单的核（tools/oxlint-files.mjs）
-# 核 .oxlintrc.json 按文件生效的规则列的每一项都还对得上文件（oxlint 自己不说），并拿两个互相导入的样本核经别名的循环
-# 导入会被拦下，导入规则的核（tools/import-rules.mjs，例外与理由在它里面）先判它的样本、再核用注释关掉 no-restricted-imports 的
-# 每一处都登记过、登记的都还在，并拦下 oxlint 不看的 import("…")，web 应用的分层（tools/web-layers.mjs，v0 设计
-# 7.8）先判它的样本、再核每个文件只从自己这一层和下面的层导入，发布闸
-# （tools/release-gate.mjs，release.yml 的 gate 作业跑它）在这里只判自己的样本、不发请求，工作流的结构核
-# （tools/workflows.mjs，以 yaml 读 .github/workflows，M8 P7a 整分支审查 I2）核真的工作流、再判它的样本，部署文档的核
-# （tools/deploy-docs.mjs，M8 P7b spec §2.4）先判它的样本、再核 README 的安装步骤与配置参考对 config.yaml、compose
-# 与 Dockerfile，propel 的对应源码的核（tools/propel-source.mjs，M8 P7c spec §2.9）先判它的样本、再核
-# third_party/makeplane-propel-0.3.0 与锁定的 npm 包一致，都不属于任何工作区包，所以不经过 turbo
+# tools/ 下的脚本：先跑它们自己的测试（tools/*.test.mjs：每条规则都有判错与判对的样本；不在这里运行的几个也测，make audit、
+# make dist 与发布闸用的，还有发布作业调的 deploy/release-publish.sh），再拿守卫核这个仓库。各核什么，写在脚本开头。都不属于
+# 任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；页面故事都进三种浏览器或有理由；oxlint 名单的每一项都对得上文件；导入规则的例外都登记过；web 应用每一层只从下面的层导入；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## tools/ 下各守卫的测试与它们对仓库的核（关键词、翻译键、故事编号、导入与分层、工作流、部署文档……），前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+	node --test --test-reporter=dot "tools/*.test.mjs"
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
@@ -197,13 +189,8 @@ lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两�
 	node tools/oxlint-files.mjs
 	node tools/import-rules.mjs
 	node tools/web-layers.mjs
-	node tools/release-gate.mjs --self-check
-	node tools/audit-pnpm.mjs --self-check
 	node tools/workflows.mjs
-	node tools/workflows.mjs --self-check
-	node tools/deploy-docs.mjs --self-check
 	node tools/deploy-docs.mjs
-	node tools/propel-source.mjs --self-check
 	node tools/propel-source.mjs
 	$(TURBO) run check:types check:lint check:format check:sync $(TURBO_QUIET) --continue
 
@@ -240,6 +227,18 @@ $(TEST_SHARDS): test-shard-%:
 .PHONY: test-shard
 test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试（持续集成 server 任务）
 	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)" -v
+
+# 规模测量与演练带构建标签 scale，不在 make test 与持续集成里跑；改了别处之后还能不能编译，由 lint-go 与架构测试看着。
+# 一次只跑一个，旁边不要跑别的：它们量的是时间，几分钟到一小时
+SCALE_TIMEOUT ?= 60m
+EVIDENCE ?= $(BIN_DIR)/scale/$(NAME)
+.PHONY: test-scale
+test-scale: ## 跑一个规模测量或演练：NAME=<测试名>，证据写进 EVIDENCE（默认 bin/scale/<测试名>）；不给 NAME 时列出名字（需要 Docker）
+	@files=$$(grep -rlx --include='*_test.go' '//go:build scale' server/internal); \
+	if [ -z "$(NAME)" ]; then grep -hoE '^func Test[A-Za-z0-9]+' $$files | sed 's/^func //' | sort; exit 0; fi; \
+	file=$$(grep -lE '^func $(NAME)\(' $$files) || { echo "没有叫 $(NAME) 的规模测量；make test-scale 列出名字" >&2; exit 2; }; \
+	mkdir -p "$(EVIDENCE)" && cd "$$(dirname "$$file")" && \
+		NERVE_SCALE_EVIDENCE="$(abspath $(EVIDENCE))" go test -tags=scale -count=1 -v -timeout="$(SCALE_TIMEOUT)" -run '^$(NAME)$$' .
 
 .PHONY: test-web
 test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）
@@ -322,6 +321,16 @@ E2E_SHARD ?=
 .PHONY: e2e
 e2e: build build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
 	cd e2e && NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
+
+# 平常不跑，持续集成也不跑。该跑的时候：改了会展开、弹出或晚到的界面；或持续集成偶尔红一次，样子是“点了没反应”。
+# Playwright 按下就抬起，按着时控件被挪走只偶尔碰上；这里每次点击按住 250 毫秒，碰上的就红。红了先看按着时什么在动：故事漏了等，就补上
+# 等待；产品不该动，就修产品。本来就不该按久的一次点击在故事里写 click({ delay: 0 })，并写明理由，就不按住它（e2e/fixtures/held-clicks.ts）。
+# STORIES 原样交给 Playwright：文件、目录，也可以带 --workers=3 一类的选项；不给时跑全部故事。
+STORIES ?=
+
+.PHONY: e2e-held
+e2e-held: build build-s3-fixture ## 每次点击都按住 250 毫秒跑故事，找按着时会被挪走的控件（平常不跑）：make e2e-held STORIES="stories/issue stories/files"
+	cd e2e && E2E_HOLD_CLICKS=250 NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test --project=chromium --no-deps $(STORIES)
 
 .PHONY: plane-schema
 plane-schema: ## 重新生成 Plane 表结构快照（需要 Docker，见 tools/plane-schema/README.md）

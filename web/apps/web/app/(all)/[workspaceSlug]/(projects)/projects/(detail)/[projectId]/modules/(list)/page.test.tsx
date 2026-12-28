@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { button, draw, find, host, settle } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 import { moduleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -30,14 +29,13 @@ import Page from "./page";
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("@/components/modules/fake-module-lists").listedModules>,
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as ProjectStore | undefined,
   toggle: vi.fn(),
   setLayout: undefined as ((layout: "list" | "board") => void) | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-command-palette", () => ({
@@ -90,40 +88,15 @@ function Layouts() {
   return null;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
   held.toggle.mockReset();
   held.modules = listedModules();
   held.filters = new ModuleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 const loading = () => host.querySelector('[role="status"]')?.textContent;
 
 /** The caller of a role in acme and in web, at web's modules list, web being as project says. */
@@ -135,27 +108,25 @@ async function opened(caller: Caller, project: Partial<Project> = {}) {
     project
   );
   Object.assign(held, { permissions, projects });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/modules"
-              element={
-                <>
-                  <Layouts />
-                  <RouteOf Component={routeOf(Layout)} />
-                </>
-              }
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/settings/projects/:projectId/features/modules" element={<p>the features</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
+        <Routes>
+          <Route
+            path=":workspaceSlug/projects/:projectId/modules"
+            element={
+              <>
+                <Layouts />
+                <RouteOf Component={routeOf(Layout)} />
+              </>
+            }
+          >
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+          <Route path=":workspaceSlug/settings/projects/:projectId/features/modules" element={<p>the features</p>} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   return { acme, web };
@@ -170,7 +141,7 @@ it.each([
     await opened(caller, { module_view: false });
     expect(text()).toContain("disabled_project.empty_state.module.title");
     expect(held.modules.asked()).toEqual([]);
-    const manage = button("disabled_project.empty_state.module.primary_button.text");
+    const manage = find("button", "disabled_project.empty_state.module.primary_button.text");
     expect(manage?.disabled).toBe(!may);
     await act(async () => manage?.click());
     expect(text().includes("the features")).toBe(may);
@@ -196,7 +167,7 @@ it("says why nerve could not list them, waiting no more, and lists them again on
   await settle();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(loading()).toBeUndefined();
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.modules.asked()).toEqual([`modules of ${web.id}`, `modules of ${web.id}`]);
   await held.modules.answer("modules", [moduleRowOf(moduleOf(web, "Auth"))]);
@@ -219,7 +190,7 @@ it.each([
     await settle();
     expect(text()).toContain("project_empty_state.modules.title");
     expect(text()).not.toContain("the modules of");
-    const first = button("project_empty_state.modules.cta_primary");
+    const first = find("button", "project_empty_state.modules.cta_primary");
     expect(first?.disabled).toBe(!may);
     await act(async () => first?.click());
     expect(held.toggle.mock.calls).toEqual(may ? [[true]] : []);
@@ -265,15 +236,15 @@ it("shows the filters applied to the list above it, the list's own, which clear 
   const { web } = await opened(its.guest);
   await held.modules.answer("modules", [moduleRowOf(moduleOf(web, "Auth"))]);
   await settle();
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
   await act(async () => held.filters.updateFilters(web.id, "default", { status: ["planned"] }));
   expect(text()).toContain("project_modules.status.planned");
   expect(text()).toContain(`the modules of ${web.id}`);
   // the archive's filters are its own: not the list's
   await act(async () => held.filters.updateFilters(web.id, "archived", { start_date: ["1_weeks;after;fromnow"] }));
   expect(text()).not.toContain("date_filter.one_week_from_now");
-  await act(async () => button("common.clear_all")?.click());
+  await act(async () => button("common.clear_all").click());
   expect(held.filters.getFilters(web.id, "default")).toEqual({});
   expect(held.filters.getFilters(web.id, "archived")).toEqual({ start_date: ["1_weeks;after;fromnow"] });
-  expect(button("common.clear_all")).toBeUndefined();
+  expect(find("button", "common.clear_all")).toBeUndefined();
 });

@@ -5,38 +5,21 @@
 // nerve could not read the preferences, with a retry; the cycles' turned-off state, reading nothing, while the
 // project's cycles are off; a change of its filters followed as the project page's: nerve confirms it, then the list is
 // read again with the pages it has.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
+import { button, find } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { C1, buttonOf, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { C1, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 // The page's preview: a stand-in that says the host it was given and the store type it is under.
 vi.mock("../../peek-overview", async () => {
@@ -54,7 +37,6 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 /** A tab at the cycle's page of project A, as planningPageTab, whose stores the page uses. */
 async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
   page = await planningPageTab(EIssuesStoreType.CYCLE, fields);
-  bound.app = page.app;
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
@@ -69,6 +51,7 @@ function shown(): Layout | undefined {
   if (document.querySelector("button[aria-pressed]")) return "calendar";
   if (document.querySelector(".horizontal-scrollbar")) return "kanban";
   if (document.querySelector('a[data-issue-id="first"]')) return "list";
+  return undefined;
 }
 
 it.each(Object.keys(layouts) as Layout[])(
@@ -88,7 +71,7 @@ it("shows the conditions of the page's filters, and opens its preview in the pag
   await opened();
   await page.show(cyclePreferencesOf({}, { priority: ["high"] }), layouts.list.page());
   expect(page.lists()[0]!.query).toMatchObject({ cycle_id: C1, priority: "high" });
-  expect(buttonOf("common.clear_all"), "the row of the page's conditions").toBeDefined();
+  expect(find("button", "common.clear_all"), "the row of the page's conditions").toBeDefined();
   expect(JSON.parse(bound.peek!.hostScope)).toEqual(["cycle", "ws", "A", C1]);
 });
 
@@ -99,7 +82,7 @@ it("says why nerve could not read the page's preferences, and reads them again o
   await act(async () => page.preferences()[0]!.answer(problem(503, "server_busy")));
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(page.lists()).toEqual([]);
-  await act(async () => buttonOf("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await until(() => page.preferences().length === 2, "the preferences again");
   await act(async () => page.preferences()[1]!.answer(json(200, cyclePreferencesOf())));
   await until(() => page.lists().length === 1, "the page's list");
@@ -121,7 +104,7 @@ it("clears its filters from its empty state, and once nerve confirms reads the c
   await page.show(cyclePreferencesOf(layouts.list.display, { priority: ["high"] }), layouts.list.page(false));
   expect(page.lists()[0]!.query).toMatchObject({ cycle_id: C1, priority: "high", limit: "50" });
   expect(text()).toContain("common_empty_state.search.title");
-  await act(async () => buttonOf("project_issues.empty_state.issues_empty_filter.secondary_button.text")?.click());
+  await act(async () => button("project_issues.empty_state.issues_empty_filter.secondary_button.text").click());
   await until(() => page.preferences().length === 2, "the change of the page's filters");
   expect(page.preferences()[1]).toMatchObject({ method: "PATCH", body: { filters: {} } });
   expect(page.lists()).toHaveLength(1);

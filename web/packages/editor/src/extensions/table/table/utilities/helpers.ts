@@ -9,8 +9,6 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Selection, Transaction } from "@tiptap/pm/state";
 import { CellSelection, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
 import type { Rect } from "@tiptap/pm/tables";
-// constants
-import { CORE_EXTENSIONS } from "@/constants/extension";
 
 /**
  * @description Check if the selection is a cell selection
@@ -19,30 +17,9 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
  */
 export const isCellSelection = (selection: Selection): selection is CellSelection => selection instanceof CellSelection;
 
-/**
- * @description Check if a cell is empty
- * @param {ProseMirrorNode | null} cell - The cell to check
- * @returns {boolean} True if the cell is empty, false otherwise
- */
-export const isCellEmpty = (cell: ProseMirrorNode | null): boolean => {
-  if (!cell || cell.content.size === 0) {
-    return true;
-  }
-
-  // Check if cell has any non-empty content
-  let hasContent = false;
-  cell.content.forEach((node) => {
-    if (node.type.name === CORE_EXTENSIONS.PARAGRAPH) {
-      if (node.content.size > 0) {
-        hasContent = true;
-      }
-    } else if (node.content.size > 0 || node.isText) {
-      hasContent = true;
-    }
-  });
-
-  return !hasContent;
-};
+/** Whether a cell holds nothing but blocks without a text. An image and a rule have none, and are something. */
+export const isCellEmpty = (cell: ProseMirrorNode | null): boolean =>
+  !cell?.content.content.some((block) => block.isAtom || block.content.size > 0);
 
 export type TableNodeLocation = {
   pos: number;

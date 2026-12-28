@@ -1,14 +1,15 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createLabel } from "../../fixtures/api";
 import { contentOf, intakeNamesOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, transitionsEnded, watchPage } from "../../fixtures/browser";
+import { browserDay } from "../../fixtures/days";
+import { modalDialog } from "../../fixtures/dialogs";
 import {
   EMPTY_INTAKE,
   createMore,
   createModal,
-  descriptionEditor,
   modalButton,
   nameField,
   openCreateModal,
@@ -18,7 +19,6 @@ import {
   submitted,
 } from "../../fixtures/intake-create";
 import {
-  browserDay,
   expectHeaderOf,
   intakeEntry,
   intakePath,
@@ -26,11 +26,12 @@ import {
   rowName,
   selecting,
   shownRows,
-  writesSeen,
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
-import { answerTo } from "../../fixtures/settings-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
+import { editable } from "../../fixtures/locators/editor";
+import { anotherBrowser } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, writesSeen } from "../../fixtures/requests";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { expect, test } from "../../fixtures/test";
 
 // H8's page version, submitting a work item to a project's intake through its create modal (M7 design 2, 3.5; P5b
@@ -64,7 +65,7 @@ async function expectSelected(
   pending: number
 ) {
   await expect(createModal(page)).toHaveCount(0);
-  await expect(page).toHaveURL(selecting(issue));
+  await expectArrival(page, selecting(issue));
   await expectHeaderOf(page, issue);
   await expect(toast(page, CREATED)).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual(rows.map(rowName));
@@ -76,7 +77,12 @@ function pendingOf(submitterId: string) {
   return { status: "pending", snoozed_till: null, duplicate_to_id: null, written_by: submitterId };
 }
 
-test("H8 (page): alice, Web's admin, is refused a name too long as she types it, an empty one and one of spaces as she submits, nothing sent and the name focused; she submits Crash on save with a description, a priority, an assignee, a label and tomorrow as its due date, the body exactly the form's, her pending intake row and the work item made, the page selecting it, the list and the sidebar's count reading it; with Create more on, her next submission empties the form and keeps it open", async ({
+// Alice, Web's admin, is refused a name too long as she types it, an empty one and one of spaces as she submits,
+// nothing sent and the name focused; she submits Crash on save with a description, a priority, an assignee, a label
+// and tomorrow as its due date, the body exactly the form's, her pending intake row and the work item made, the page
+// selecting it, the list and the sidebar's count reading it; with Create more on, her next submission empties the form
+// and keeps it open.
+test("H8 (page): alice submits a work item to the intake, a name too long, empty or blank refused first", async ({
   api,
   browserName,
   db,
@@ -91,7 +97,7 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   await openCreateModal(page);
   const name = nameField(page);
-  const description = descriptionEditor(page);
+  const description = editable(createModal(page));
   const create = modalButton(page, "Create work item");
   await expect(description).toHaveCount(1);
 
@@ -161,6 +167,8 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   await dismissToasts(page);
   await openCreateModal(page);
   const more = createMore(page);
+  // The switch is small, and moves by about half of itself as the dialog comes in.
+  await transitionsEnded(modalDialog(page));
   await more.click();
   await expect(more).toBeChecked();
   await more.click();
@@ -186,7 +194,7 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   // Emptied, it closes by Escape; the page still selects Crash on save, its list and count read Login is slow too.
   await page.keyboard.press("Escape");
   await expect(createModal(page)).toHaveCount(0);
-  await expect(page).toHaveURL(selecting(crash.issue));
+  await expectArrival(page, selecting(crash.issue));
   await expect.poll(() => shownRows(page)).toEqual([login.issue, crash.issue].map(rowName));
   await expect(intakeEntry(page, slug, web.id, 2)).toBeVisible();
   expect(
@@ -198,7 +206,10 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   await expectQuietConsole(page, watch);
 });
 
-test("H8 (page): bob, a member, and gus, a guest, each submit a work item from his own browser, the body exactly the form's, his pending intake row, the page selecting it and the list and the sidebar's count reading what he sees; with Web's intake turned off while gus's modal is open, his next submission is refused with the intake's toast, the form kept", async ({
+// Bob, a member, and gus, a guest, each submit a work item from his own browser, the body exactly the form's, his
+// pending intake row, the page selecting it and the list and the sidebar's count reading what he sees; with Web's
+// intake turned off while gus's modal is open, his next submission is refused with the intake's toast, the form kept.
+test("H8 (page): bob, a member, and gus, a guest, each submit a work item to the intake", async ({
   api,
   baseURL,
   browser,
@@ -215,7 +226,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
   await page.goto(intakePath(slug, web.id));
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   await openCreateModal(page);
-  await expect(descriptionEditor(page)).toHaveCount(1);
+  await expect(editable(createModal(page))).toHaveCount(1);
   await nameField(page).fill("Login is slow");
   const login = await submitted(page, writes, web.id);
   expect(login.body).toEqual({
@@ -250,7 +261,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
     await guest.goto(intakePath(slug, web.id));
     await expect(guest.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
     await openCreateModal(guest);
-    await expect(descriptionEditor(guest)).toHaveCount(1);
+    await expect(editable(createModal(guest))).toHaveCount(1);
     await nameField(guest).fill("Typo on the home page");
     await modalButton(guest, "Priority: None").click();
     await guest.getByRole("option", { name: "Low", exact: true }).click();
@@ -269,9 +280,9 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
     // Web's intake turned off by alice while his modal is open, the page's reads answered first: nerve refuses his
     // next submission, the toast says why, and the form stays as he left it.
     await openCreateModal(guest);
-    await expect(descriptionEditor(guest)).toHaveCount(1);
+    await expect(editable(createModal(guest))).toHaveCount(1);
     await nameField(guest).fill("Dark mode");
-    await expect.poll(() => reads().pending).toBe(0);
+    await readsSettled(reads);
     expect((await changeProject(api, alice.token, web.id, { intake_view: false })).status).toBe(200);
     const path = submitPath(web.id);
     const before = submissions(sent, web.id).length;

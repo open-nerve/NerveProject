@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (w assetWorld) preparedImage(t *testing.T, kind domain.ScopeKind, purpose domain.Purpose) domain.Asset {
@@ -29,7 +30,7 @@ func (w assetWorld) preparedImage(t *testing.T, kind domain.ScopeKind, purpose d
 	return a
 }
 func (w assetWorld) imageBinder() *app.ImageBinder {
-	return app.NewImageBindings(app.ImageBindingDeps{Locks: w.store, Writer: w.store, Bindings: w.store, Clock: cleanupClock(w.now)})
+	return app.NewImageBindings(app.ImageBindingDeps{Locks: w.store, Writer: w.store, Bindings: w.store, Clock: sharedtest.Clock{At: w.now}})
 }
 func (w assetWorld) putImage(t *testing.T, a domain.Asset) domain.Asset {
 	t.Helper()
@@ -121,14 +122,14 @@ func TestImageBindingsAtomicReplacement(t *testing.T) {
 				}
 				if fail {
 					if !reflect.DeepEqual(gotOld, old[i]) || !reflect.DeepEqual(gotNext, next[i]) || avatar != old[0].ID || cover != old[1].ID {
-						t.Fatal("failed transaction left partial owner/asset changes")
+						t.Fatalf("failed transaction left partial owner/asset changes: gotOld = %+v; gotNext = %+v; avatar = %+v; cover = %+v", gotOld, gotNext, avatar, cover)
 					}
 				} else {
 					if avatar != next[0].ID || cover != next[1].ID || gotOld.DeletedAt == nil || !gotOld.DeletedAt.Equal(w.now) || gotNext.BoundAt == nil || !gotNext.BoundAt.Equal(w.now) || gotNext.StorageRevision != next[i].StorageRevision+1 {
 						t.Fatalf("binding/audit mismatch old=%+v new=%+v", gotOld, gotNext)
 					}
 					if gotOld.Placement != old[i].Placement || gotNext.Placement != next[i].Placement || !reflect.DeepEqual(gotOld.Metadata, old[i].Metadata) || !reflect.DeepEqual(gotNext.Metadata, next[i].Metadata) {
-						t.Fatal("binding changed applicant, parent or recovery metadata")
+						t.Fatalf("binding changed applicant, parent or recovery metadata: gotOld.Placement = %+v; gotNext.Placement = %+v; gotOld.Metadata = %+v; gotNext.Metadata = %+v", gotOld.Placement, gotNext.Placement, gotOld.Metadata, gotNext.Metadata)
 					}
 				}
 			}
@@ -182,28 +183,24 @@ func TestImageBindingsProjectInsertThenBind(t *testing.T) {
 	}
 }
 func TestImageBindingsWriterRejectsInvalidState(t *testing.T) {
-	for _, name := range []string{"pending", "deleted", "bound", "wrong revision", "non-image", "missing final", "reclaiming"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		set   assetState
+		stale bool // the write's revision is not the row's
+	}{
+		{"pending", pending, false}, {"deleted", deleted, false}, {"bound", bound, false}, {"wrong revision", unchanged, true},
+		{"non-image", func(_ *testing.T, w assetWorld, a *domain.Asset) {
+			*a = w.preparedImage(t, domain.ScopeIssue, domain.IssueAttachment)
+		}, false},
+		{"missing final", missingFinal, false}, {"reclaiming", reclaiming, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			w := newAssetWorld(t)
 			a := w.preparedImage(t, domain.ScopeUser, domain.UserAvatar)
-			switch name {
-			case "pending":
-				a.Uploaded = false
-			case "deleted":
-				a.DeletedAt = &w.now
-				a.DeletedByID = &w.user
-			case "bound":
-				a.BoundAt = &w.now
-			case "non-image":
-				a = w.preparedImage(t, domain.ScopeIssue, domain.IssueAttachment)
-			case "missing final":
-				a.Metadata.Final = nil
-			case "reclaiming":
-				a.Metadata.Final.Phase = domain.ObjectReclaiming
-			}
+			tt.set(t, w, &a)
 			a = w.putImage(t, a)
 			revision := a.StorageRevision
-			if name == "wrong revision" {
+			if tt.stale {
 				revision++
 			}
 			err := postgres.NewTxManager(w.pool, time.Second).WithinTx(t.Context(), func(ctx context.Context) error {

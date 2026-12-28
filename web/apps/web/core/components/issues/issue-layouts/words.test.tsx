@@ -16,13 +16,14 @@ import { SpreadsheetLabelColumn } from "./spreadsheet/columns/label-column";
 import { SpreadsheetStartDateColumn } from "./spreadsheet/columns/start-date-column";
 import { SpreadsheetSubIssueColumn } from "./spreadsheet/columns/sub-issue-column";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // What the lists of work items say beside their rows' own words, in the texts of both languages. A tooltip shows its
 // label beside what it is the tooltip of (fake-controls.ts); the stores and the dropdowns that need them are stand-ins.
 
 const web = projectOf("WEB", "w-acme");
 const labels = ["Bug", "Docs", "Ops"].map((name, n) => labelOf(web, name, n));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@/hooks/store/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => undefined }) }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({ getStateById: () => undefined }) }));
@@ -33,7 +34,7 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({
     rootIssueStore: { sends: { of: () => new Set() } },
-    subIssues: { subIssuesByIssueId: () => ["a", "b"], stateDistributionByIssueId: () => ({ completed: ["a"] }) },
+    subIssues: { stateDistributionByIssueId: () => ({ completed: ["a"] }) },
   }),
 }));
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filter-instance", () => ({
@@ -87,7 +88,7 @@ it.each<{ of: string; node: ReactNode; en: string; zh: string }>([
   { of: "an archive filtered to none", node: <ProjectArchivedEmptyState />, en: "Clear filters", zh: "清除筛选条件" },
   {
     of: "the sub-work items' progress",
-    node: <SubIssuesCollapsibleTitle parentIssueId="x" />,
+    node: <SubIssuesCollapsibleTitle parentIssueId="x" subIssueIds={["a", "b"]} />,
     en: "Sub-work-item progress",
     zh: "子工作项进度",
   },

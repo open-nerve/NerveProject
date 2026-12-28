@@ -30,14 +30,16 @@ func TestTheArchiveRefusesAWriteUnlessItSaysOtherwise(t *testing.T) {
 		{"the other work item", held{instead: end{issue: item}}, domain.ErrIssueArchived, nil, nil},
 		{"the other's project", held{issue: item, instead: end{project: project}}, domain.ErrProjectArchived, domain.ErrProjectArchived, nil},
 	} {
-		if got := archivedRefuses.refuse(tt.h); got != tt.said {
-			t.Errorf("%s archived: a write that says nothing gets %v; want %v", tt.name, got, tt.said)
-		}
-		if got := archivedItemAllows.refuse(tt.h); got != tt.itself {
-			t.Errorf("%s archived: a write that answers for the work item itself gets %v; want %v", tt.name, got, tt.itself)
-		}
-		if got := archivedRefusesLater.refuse(tt.h); got != tt.later {
-			t.Errorf("%s archived: a write that refuses later gets %v; want %v", tt.name, got, tt.later)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := archivedRefuses.refuse(tt.h); got != tt.said {
+				t.Errorf("%s archived: a write that says nothing gets %v; want %v", tt.name, got, tt.said)
+			}
+			if got := archivedItemAllows.refuse(tt.h); got != tt.itself {
+				t.Errorf("%s archived: a write that answers for the work item itself gets %v; want %v", tt.name, got, tt.itself)
+			}
+			if got := archivedRefusesLater.refuse(tt.h); got != tt.later {
+				t.Errorf("%s archived: a write that refuses later gets %v; want %v", tt.name, got, tt.later)
+			}
+		})
 	}
 }

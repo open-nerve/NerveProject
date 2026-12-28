@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -13,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // cancelled is web's state of the cancelled group, which newArchive adds.
@@ -33,7 +33,7 @@ func (f *fakeIssues) SetArchivedAt(ctx context.Context, a app.IssueArchival) err
 // items and states as they are when it is called, their clock at
 // clockNow: after gated rebuilds w's locks, they are over the gated ones.
 func archiveOver(w *world) (*app.ArchiveIssue, *app.UnarchiveIssue) {
-	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: w.log.clock()}
 	return app.NewArchiveIssue(d), app.NewUnarchiveIssue(d)
 }
 
@@ -73,9 +73,7 @@ func TestArchiveIssueArchivesTheWorkItem(t *testing.T) {
 			}
 			calls := append(lockedAs(domain.ActionArchive, id), line("States", web), "Now", line("SetArchivedAt", id), line("InsertActivities", 1),
 				line("GetIssue", id), counted(id))
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			if want := (app.IssueArchival{ID: id, ArchivedAt: &clockNow, By: alice, At: clockNow}); w.issues.archival == nil ||
 				!reflect.DeepEqual(*w.issues.archival, want) {
 				t.Errorf("the archiving written %+v, want %+v", w.issues.archival, want)
@@ -97,9 +95,7 @@ func TestUnarchiveIssueUnarchivesTheWorkItem(t *testing.T) {
 	}
 	calls := append(lockedAs(domain.ActionArchive, id), "Now", line("SetArchivedAt", id), line("InsertActivities", 1), line("GetIssue", id),
 		counted(id))
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 	if want := (app.IssueArchival{ID: id, By: alice, At: clockNow}); w.issues.archival == nil || !reflect.DeepEqual(*w.issues.archival, want) {
 		t.Errorf("the unarchiving written %+v, want %+v", w.issues.archival, want)
 	}
@@ -129,9 +125,9 @@ func TestArchivingAsItIsWritesNothing(t *testing.T) {
 			if want := stored(id, backlog.ID, tt.archivedAt, carol, earlier); err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}
-			if calls := append(lockedAs(domain.ActionArchive, id), counted(id)); !slices.Equal(w.log.calls, calls) || w.issues.archival != nil ||
-				w.issues.activities != nil {
-				t.Errorf("calls:\n%q\nwant\n%q; written %+v and %+v, want nothing", w.log.calls, calls, w.issues.archival, w.issues.activities)
+			sharedtest.WantWrites(t, w.log.calls, append(lockedAs(domain.ActionArchive, id), counted(id))...)
+			if w.issues.archival != nil || w.issues.activities != nil {
+				t.Errorf("written %+v and %+v, want nothing", w.issues.archival, w.issues.activities)
 			}
 		})
 	}
@@ -150,22 +146,25 @@ func TestArchiveIssueRefusals(t *testing.T) {
 		set     func(w *world)
 		ctx     context.Context
 		want    error
-		calls   int // of the archiving's calls (TestArchiveIssueArchivesTheWorkItem), the work item's state read in Done
+		steps   []string // as wantGotTo has them
 	}{
-		{"an archived project", true, func(w *world) { w.project.locked.Archived = true }, as(alice), domain.ErrProjectArchived, 6},
+		{"an archived project", true, func(w *world) { w.project.locked.Archived = true }, as(alice), domain.ErrProjectArchived, []string{sharedtest.UnderTheLock}},
 		{"an archived project, the work item archived", true, func(w *world) {
 			w.project.locked.Archived, w.issues.archivedAt = true, &earlier
-		}, as(alice), domain.ErrProjectArchived, 6},
+		}, as(alice), domain.ErrProjectArchived, []string{sharedtest.UnderTheLock}},
 		{"an archived project, unarchiving", false, func(w *world) {
 			w.project.locked.Archived, w.issues.archivedAt = true, &earlier
-		}, as(alice), domain.ErrProjectArchived, 6},
-		{"a work item in Backlog", true, func(w *world) { w.issues.issue.StateID = backlog.ID }, as(alice), domain.ErrNotArchivable, 7},
-		{"a role that may not", true, func(w *world) { w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(), 2},
-		{"the state's read fails", true, func(w *world) { w.log.fail = "States" }, as(alice), errDisk, 7},
-		{"the archiving's write fails", true, func(w *world) { w.log.fail = "SetArchivedAt" }, as(alice), errDisk, 9},
-		{"the activity's write fails", true, func(w *world) { w.log.fail = "InsertActivities" }, as(alice), errDisk, 10},
-		{"the count fails", true, func(w *world) { w.log.fail = "SubIssueCounts" }, as(alice), errDisk, 12},
-		{"no caller", true, func(*world) {}, context.Background(), shared.Unauthenticated(), 0},
+		}, as(alice), domain.ErrProjectArchived, []string{sharedtest.UnderTheLock}},
+		{"a work item in Backlog", true, func(w *world) { w.issues.issue.StateID = backlog.ID }, as(alice), domain.ErrNotArchivable, []string{"States"}},
+		{"a role that may not", true, func(w *world) { w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(),
+			[]string{"Authorize outside tx"}},
+		{"the state's read fails", true, func(w *world) { w.log.fail = "States" }, as(alice), errDisk, []string{"States"}},
+		{"the archiving's write fails", true, func(w *world) { w.log.fail = "SetArchivedAt" }, as(alice), errDisk, []string{"Now", "SetArchivedAt"}},
+		{"the activity's write fails", true, func(w *world) { w.log.fail = "InsertActivities" }, as(alice), errDisk,
+			[]string{"Now", "SetArchivedAt", "InsertActivities"}},
+		{"the count fails", true, func(w *world) { w.log.fail = "SubIssueCounts" }, as(alice), errDisk,
+			[]string{"Now", "SetArchivedAt", "InsertActivities", "GetIssue", "SubIssueCounts"}},
+		{"no caller", true, func(*world) {}, context.Background(), shared.Unauthenticated(), []string{sharedtest.AtItsInput}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			archive, unarchive, w, id := newArchive()
@@ -180,11 +179,7 @@ func TestArchiveIssueRefusals(t *testing.T) {
 				got.ID != (uuid.UUID{}) {
 				t.Errorf("Execute() = %+v, %v; want no work item and %v", got, err, tt.want)
 			}
-			calls := slices.Concat(lockedAs(domain.ActionArchive, id), []string{line("States", web), "Now", line("SetArchivedAt", id),
-				line("InsertActivities", 1), line("GetIssue", id), counted(id)})[:tt.calls]
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			wantGotTo(t, w, tt.steps...)
 		})
 	}
 }
@@ -201,7 +196,5 @@ func TestArchivingAWorkItemWhoseStateIsNotItsProjectsFails(t *testing.T) {
 	if err == nil || errors.As(err, &se) {
 		t.Errorf("Execute() = %v; want an error that is no refusal", err)
 	}
-	if calls := slices.Concat(lockedAs(domain.ActionArchive, id), []string{line("States", web)}); !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	wantGotTo(t, w, line("States", web))
 }

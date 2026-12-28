@@ -151,12 +151,14 @@ func TestPlanningItems(t *testing.T) {
 				{"Target's in Ops", w.ops.id, w.target, nil, nil},
 				{"Empty's", w.web.id, w.empty, nil, nil},
 			} {
-				got, err := items(context.Background(), q.project, q.target, q.viewer)
-				want := slices.Clone(q.want)
-				slices.SortFunc(want, func(x, y app.PlanningItem) int { return x.ID.Compare(y.ID) })
-				if err != nil || !slices.EqualFunc(got, want, sameItem) {
-					t.Errorf("%s: %s, %v; want %s", q.name, itemsText(got), err, itemsText(want))
-				}
+				t.Run(q.name, func(t *testing.T) {
+					got, err := items(context.Background(), q.project, q.target, q.viewer)
+					want := slices.Clone(q.want)
+					slices.SortFunc(want, func(x, y app.PlanningItem) int { return x.ID.Compare(y.ID) })
+					if err != nil || !slices.EqualFunc(got, want, sameItem) {
+						t.Errorf("%s, %v; want %s", itemsText(got), err, itemsText(want))
+					}
+				})
 			}
 			cancelled, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -199,14 +201,16 @@ func TestPlanningStateCounts(t *testing.T) {
 				{"an empty page", w.web.id, []uuid.UUID{}, nil, nil},
 				{"no page", w.web.id, nil, nil, nil},
 			} {
-				got, err := counts(context.Background(), q.project, q.targets, q.viewer)
-				want := slices.Clone(q.want)
-				slices.SortFunc(want, func(x, y app.PlanningStateCount) int {
-					return cmp.Or(x.TargetID.Compare(y.TargetID), x.StateID.Compare(y.StateID))
+				t.Run(q.name, func(t *testing.T) {
+					got, err := counts(context.Background(), q.project, q.targets, q.viewer)
+					want := slices.Clone(q.want)
+					slices.SortFunc(want, func(x, y app.PlanningStateCount) int {
+						return cmp.Or(x.TargetID.Compare(y.TargetID), x.StateID.Compare(y.StateID))
+					})
+					if err != nil || !slices.Equal(got, want) {
+						t.Errorf("%v, %v; want %v", got, err, want)
+					}
 				})
-				if err != nil || !slices.Equal(got, want) {
-					t.Errorf("%s: %v, %v; want %v", q.name, got, err, want)
-				}
 			}
 			cancelled, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -243,14 +247,16 @@ func TestPlanningCycleAssignees(t *testing.T) {
 		{"an empty page", w.web.id, []uuid.UUID{}, nil, nil},
 		{"no page", w.web.id, nil, nil, nil},
 	} {
-		got, err := w.s.CycleAssignees(context.Background(), q.project, q.cycles, q.viewer)
-		want := slices.Clone(q.want)
-		slices.SortFunc(want, func(x, y app.PlanningAssignee) int {
-			return cmp.Or(x.CycleID.Compare(y.CycleID), x.AssigneeID.Compare(y.AssigneeID))
+		t.Run(q.name, func(t *testing.T) {
+			got, err := w.s.CycleAssignees(context.Background(), q.project, q.cycles, q.viewer)
+			want := slices.Clone(q.want)
+			slices.SortFunc(want, func(x, y app.PlanningAssignee) int {
+				return cmp.Or(x.CycleID.Compare(y.CycleID), x.AssigneeID.Compare(y.AssigneeID))
+			})
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("%v, %v; want %v", got, err, want)
+			}
 		})
-		if err != nil || !slices.Equal(got, want) {
-			t.Errorf("%s: %v, %v; want %v", q.name, got, err, want)
-		}
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()

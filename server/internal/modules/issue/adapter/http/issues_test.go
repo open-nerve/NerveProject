@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -96,15 +97,17 @@ func TestCreateIssue(t *testing.T) {
 		{`{"name":"Fix","assignee_ids":[],"label_ids":[]}`, domain.NewIssue{Name: "Fix", AssigneeIDs: []uuid.UUID{}, LabelIDs: []uuid.UUID{}},
 			webEight, webEightDetailJSON},
 	} {
-		create := &fakeCreate{answer: tt.answer}
-		h := newServer(t, httpadapter.UseCases{CreateIssue: create})
-		if res, body := do(t, h, request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated || body != tt.json+"\n" {
-			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.json)
-		}
-		if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
-			!reflect.DeepEqual(create.got, []domain.NewIssue{tt.want}) {
-			t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, create.calls, create.got, want, tt.want)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			create := &fakeCreate{answer: tt.answer}
+			h := newServer(t, httpadapter.UseCases{CreateIssue: create})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated || body != tt.json+"\n" {
+				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.json)
+			}
+			if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
+				!reflect.DeepEqual(create.got, []domain.NewIssue{tt.want}) {
+				t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, create.calls, create.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -117,7 +120,7 @@ func TestCreateIssueTakesAnEmptyPriorityAsGiven(t *testing.T) {
 	in := domain.NewIssue{Name: "Fix", Priority: &empty}
 	_, refused := domain.CheckNewIssue(in)
 	create := &fakeCreate{err: refused}
-	res, body := do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice",
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice",
 		`{"name":"Fix","priority":""}`))
 	want := `{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.",` +
 		`"errors":[{"field":"priority","code":"invalid_format","message":"must be one of urgent, high, medium, low, none"}]}`
@@ -138,11 +141,13 @@ func TestCreateIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","description_html":null}`, `{"name":"A","state_id":"Backlog"}`, `{"name":"A","state_id":null}`,
 		`{"name":"A","target_date":null}`, `{"name":"A","assignee_ids":"bob"}`, `{"name":"A","label_ids":["Bug"]}`,
 		`{"name":"A","start_date":"2026-02-30"}`, `{"name":"A","target_date":"2026-10-19T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -171,12 +176,14 @@ func TestCreateIssueRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError,
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{CreateIssue: &fakeCreate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", `{"name":"Fix"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
-				tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CreateIssue: &fakeCreate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", `{"name":"Fix"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
+					tt.want)
+			}
+		})
 	}
 }
 
@@ -192,7 +199,7 @@ func TestGetIssue(t *testing.T) {
 		json   string
 	}{{webSeven, webSevenDetailJSON}, {webEight, webEightDetailJSON}} {
 		get := &fakeGet{answer: tt.answer}
-		res, body := do(t, newServer(t, httpadapter.UseCases{GetIssue: get}), request(http.MethodGet, "/api/v0/issues/"+tt.answer.ID.String(),
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetIssue: get}), apitest.Request(http.MethodGet, "/api/v0/issues/"+tt.answer.ID.String(),
 			"alice", ""))
 		if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.json)
@@ -218,10 +225,12 @@ func TestGetIssueRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError,
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{GetIssue: &fakeGet{err: tt.err}})
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: GET = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{GetIssue: &fakeGet{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

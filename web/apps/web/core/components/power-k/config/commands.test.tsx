@@ -6,12 +6,12 @@ import type { Params } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StoreContext } from "@/hooks/store/store-context";
 import { loadFavorites } from "@/store/favorites/fake-favorites";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { accountOf } from "@/store/member/fake-users";
 import { loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { detectContextFromURL } from "@/lib/power-k/context-detector";
@@ -23,23 +23,12 @@ import { RegisteredCommands } from "./registered-commands";
 // page offers at once. The stores are the app's own, over what nerve answers.
 
 const route = vi.hoisted(() => ({ params: {} as Params }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => route.params }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 /** The project's cycle and module, whose pages have commands of their own. */
 let entities: { cycleId: string; moduleId: string };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   const { app, nerve } = tab;
@@ -65,7 +54,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The pages the commands differ by, by their addresses. */

@@ -11,7 +11,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   while (asking.length) asking.pop()!();
-  vi.useRealTimers();
 });
 /** The answers one who keeps asking is given, the first and each time he is told of another. */
 function told<T>(ask: () => T): T[] {

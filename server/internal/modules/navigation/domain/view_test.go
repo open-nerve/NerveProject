@@ -103,6 +103,6 @@ func TestTheModulesErrors(t *testing.T) {
 		}
 	}
 	if errors.Is(domain.ErrViewNotFound, shared.ErrNotVisible) {
-		t.Error("view_not_found is the uncoded ErrNotVisible; the use case answers the code")
+		t.Errorf("view_not_found is the uncoded ErrNotVisible; the use case answers the code: domain.ErrViewNotFound = %+v", domain.ErrViewNotFound)
 	}
 }

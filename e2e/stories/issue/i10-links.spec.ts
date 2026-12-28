@@ -1,4 +1,3 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { TestInfo } from "@playwright/test";
 
 import {
@@ -14,10 +13,12 @@ import {
   expectIssueUpdated,
   linkCreatedRow,
   linkDeletedRow,
+  linkDeletedWithWrite,
+  linkDeletion,
   linkUpdatedRow,
   madeBy,
 } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
 import { createIssue } from "../../fixtures/issues";
 import { startLinkPage, type LinkPage } from "../../fixtures/link-page";
 import {
@@ -29,18 +30,18 @@ import {
   listIssueLinks,
   updateIssueLink,
 } from "../../fixtures/links";
+import { deleteItem } from "../../fixtures/locators/controls";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
-test("I10 (page): URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity", async ({
-  api,
-  db,
-  page,
-  browserName,
-}, info) => {
+// URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without
+// external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity.
+test("I10 (page): URL refusals are described before focus", async ({ api, db, page, browserName }, info) => {
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Read the release guide" });
   const source = await startLinkPage();
@@ -48,8 +49,6 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     const watch = await openIssueDetail(page, seed, issue);
     const path = `/api/v0/issues/${issue.id}/links`;
     const bodies = await bodiesSentTo(page, "POST", path);
-    // "Add link" is below the description, whose editor mounts late and moves it (M6-M8-13).
-    await descriptionEditorMounted(page, issue);
     await page.getByRole("button", { name: "Add link", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Add link", exact: true });
     const url = form.getByRole("textbox", { name: "URL", exact: true });
@@ -68,19 +67,15 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     expect((await answerTo(page, "POST", path, () => submit.click())).status()).toBe(422);
     await expect(url).toBeFocused();
     expect((await refusedFocus()).at(-1)).toEqual({ id: "url", invalid: "true", description: "Not allowed" });
-    await c12Evidence(page, "B12", "link-url-refused");
     await url.fill(`  ${source.url.slice("http://".length)}  `);
     const held = await sentHeld(page, "POST", path, () => submit.dblclick());
     try {
       expect(held.body).toEqual({ url: source.url.slice("http://".length), title: null });
       await expect
-        .poll(() =>
-          db.query("SELECT url, metadata FROM issue_links WHERE issue_id=$1 AND deleted_at IS NULL", [issue.id])
-        )
+        .poll(() => storedRows(db, "issue_links", { issue_id: issue.id, deleted: false }, "url", "metadata"))
         .toEqual([{ url: source.url, metadata: {} }]);
       await page.keyboard.press("Escape");
       await expect(form).toHaveCount(1);
-      await c12Evidence(page, "B12", "link-pending");
     } finally {
       expect((await held.release()).status()).toBe(201);
     }
@@ -88,6 +83,7 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
     const linksButton = page.getByRole("button", { name: "Links 1", exact: true });
     await expect(linksButton).toHaveAttribute("aria-expanded", "true");
+    await expandBelowDescription(descriptionEditor(page, issue.id), linksButton);
     const panel = linksButton.locator("../..");
     const anchor = panel.locator(`a[href="${source.url}"]`);
     await expect(anchor).toHaveText(source.url);
@@ -102,7 +98,6 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     source.release();
     const firstJob = await completedLinkCrawl(db, link.id, source.url);
     await expect(anchor).toContainText("Release & notes", { timeout: 10000 });
-    await c12Evidence(page, "B12", "link-worker-metadata");
     const row = anchor.locator("../..");
     await expect(row.locator('img[src^="data:image/png;base64,"]')).toBeVisible();
     expect(watch.requestUrls.some((requestURL) => requestURL.startsWith(new URL(source.url).origin))).toBe(false);
@@ -152,26 +147,16 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
       description: "This work item already has this link.",
     });
     await expect(form.getByText("This work item already has this link.", { exact: true })).toHaveCount(1);
-    await c12Evidence(page, "B12", "link-duplicate-refused");
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
     await moved.locator("../..").locator('button[aria-haspopup="menu"]').click();
     expect(
-      (
-        await answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () =>
-          page.getByRole("menuitem", { name: "Delete", exact: true }).click()
-        )
-      ).status()
+      (await answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () => deleteItem(page).click())).status()
     ).toBe(204);
     await expect(moved).toHaveCount(0);
     expect(await listIssueLinks(api, seed.member.token, issue.id)).toEqual([]);
     expect(await linkCrawlJobs(db, link.id)).toEqual([firstJob, nextJob]);
-    expect(
-      await db.query(
-        "SELECT deleted_at = updated_at AS at_write, updated_by_id = $2 AS by_writer FROM issue_links WHERE id=$1",
-        [link.id, seed.member.id]
-      )
-    ).toEqual([{ at_write: true, by_writer: true }]);
+    expect(await linkDeletion(db, link.id, seed.member.id)).toEqual([{ at_write: true, by_writer: true }]);
     await expectIssueUpdated(db, issue.id, {
       ...madeBy(seed.member.email, issue.name),
       by: seed.member.email,
@@ -211,7 +196,9 @@ async function linkIssue(api: Api, info: TestInfo) {
   return { writer, issue };
 }
 
-test("I10 (API): a member adds a bare local URL, receives pending metadata, crawls its title and embedded icon, changes title without a job, changes URL with a fresh crawl, rejects a duplicate and deletes with activity", async ({
+// A member adds a bare local URL, receives pending metadata, crawls its title and embedded icon, changes title without
+// a job, changes URL with a fresh crawl, rejects a duplicate and deletes with activity.
+test("I10 (API): a member adds, retitles, readdresses and deletes a link, its title crawled", async ({
   api,
   db,
 }, info) => {
@@ -226,12 +213,7 @@ test("I10 (API): a member adds a bare local URL, receives pending metadata, craw
       metadata: {},
       created_by_id: writer.id,
     });
-    const stored = () =>
-      db.query(
-        `SELECT l.*, created_at::text AS creation_stamp, updated_at::text AS update_stamp,
-                deleted_at::text AS deletion_stamp FROM issue_links l WHERE id = $1`,
-        [link.id]
-      );
+    const stored = () => wholeRows(db, "issue_links", { id: link.id });
     const pending = await stored();
     expect(pending).toEqual([
       expect.objectContaining({ id: link.id, issue_id: issue.id, url: page.url, title: null, metadata: {} }),
@@ -283,14 +265,7 @@ test("I10 (API): a member adds a bare local URL, receives pending metadata, craw
 
     expect(await issueLinkDeleted(api, writer.token, link.id)).toEqual({ status: 204 });
     expect(await listIssueLinks(api, writer.token, issue.id)).toEqual([]);
-    expect(
-      await db.query(
-        `SELECT l.deleted_at = l.updated_at AND l.updated_at = i.updated_at AS at_write,
-                l.updated_by_id = i.updated_by_id AND l.updated_by_id = $2 AS by_writer
-           FROM issue_links l JOIN issues i ON i.id = l.issue_id WHERE l.id = $1`,
-        [link.id, writer.id]
-      )
-    ).toEqual([{ at_write: true, by_writer: true }]);
+    expect(await linkDeletedWithWrite(db, link.id, writer.id)).toEqual([{ at_write: true, by_writer: true }]);
     await expectIssueUpdated(db, issue.id, {
       ...madeBy(writer.email, issue.name),
       by: writer.email,

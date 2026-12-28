@@ -71,7 +71,7 @@ func TestDescriptionActivityMerge(t *testing.T) {
 				}
 				got := f.inserted[0]
 				if got.ID == (uuid.UUID{}) {
-					t.Fatal("new activity must have an id")
+					t.Fatalf("new activity must have an id: got.ID = %+v", got.ID)
 				}
 				want := ActivityRow{ID: got.ID, WorkspaceID: s.workspace, ProjectID: s.project, IssueID: s.issue, ActorID: &s.by, At: s.at,
 					Activity: domain.Activity{Field: &description, Verb: domain.VerbUpdated, Comment: "updated the description to"}}

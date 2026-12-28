@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // relationID is the id of newUnrelate's relation.
@@ -26,7 +27,7 @@ func newUnrelate() (*app.DeleteIssueRelation, *world, *fakeRelations) {
 
 // unrelateOver is deleteIssueRelation over w's locks and rel.
 func unrelateOver(w *world, rel *fakeRelations) *app.DeleteIssueRelation {
-	return app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: discardEvents{}, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: discardEvents{}, Locks: w.locks, Relations: rel, Clock: w.log.clock()})
 }
 
 // fromNear stores newUnrelate's relation from near instead, the smaller id,
@@ -61,14 +62,6 @@ func unrelating(from uuid.UUID, before, under int) []string {
 	}
 	return slices.Concat(outside, []string{"Begin", line("LockMany", anys(sorted([]uuid.UUID{web, ops}))...)}, reads, decisions[:under],
 		[]string{line("GetRelation", relationID)})
-}
-
-// through is calls up to call, the last; all of them for "".
-func through(calls []string, call string) []string {
-	if call == "" {
-		return calls
-	}
-	return calls[:slices.Index(calls, call)+1]
 }
 
 // archived archives the work item id of w's others.
@@ -126,9 +119,7 @@ func TestDeleteIssueRelationDeletesItOnEitherWorkItem(t *testing.T) {
 			changed := sorted([]uuid.UUID{nearID, farID})
 			calls := slices.Concat(unrelating(tt.from, tt.before, tt.under), []string{"Now", line("DeleteRelation", relationID),
 				line("MarkChanged", changed), line("InsertActivities", 2)})
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			if want := (app.RelationDeletion{ID: relationID, By: alice, At: clockNow}); rel.deleted == nil || !reflect.DeepEqual(*rel.deleted, want) {
 				t.Errorf("deleted %+v, want %+v", rel.deleted, want)
 			}
@@ -158,63 +149,62 @@ func TestDeleteIssueRelationRefusals(t *testing.T) {
 	notFound, forbidden, hidden := domain.ErrRelationNotFound, shared.Forbidden(), shared.ErrNotVisible
 	update := func(project uuid.UUID) string { return line("Authorize", alice, domain.ActionUpdate, acme, project) }
 	for _, tt := range []struct {
-		name          string
-		set           func(w *world, rel *fakeRelations)
-		want          error
-		before, under int
-		last          string // the last call of unrelating's, "" for all
+		name string
+		set  func(w *world, rel *fakeRelations)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no relation", func(_ *world, rel *fakeRelations) { rel.relations = nil }, notFound, 0, 0,
+		{"no relation", func(_ *world, rel *fakeRelations) { rel.relations = nil }, notFound,
 			line("GetRelation", relationID, "outside tx")},
-		{"far not there", func(w *world, _ *fakeRelations) { delete(w.issues.others, farID) }, notFound, 0, 0,
+		{"far not there", func(w *world, _ *fakeRelations) { delete(w.issues.others, farID) }, notFound,
 			line("GetIssue", farID, "outside tx")},
-		{"near not there", func(w *world, _ *fakeRelations) { delete(w.issues.others, nearID) }, notFound, 0, 0,
+		{"near not there", func(w *world, _ *fakeRelations) { delete(w.issues.others, nearID) }, notFound,
 			line("GetIssue", nearID, "outside tx")},
-		{"neither seen", func(w *world, _ *fakeRelations) { w.auth.answers = []error{hidden, hidden} }, notFound, 2, 0, update(web) + " outside tx"},
+		{"neither seen", func(w *world, _ *fakeRelations) { w.auth.answers = []error{hidden, hidden} }, notFound, update(web) + " outside tx"},
 		{"far not seen, near hidden by the guest rule", func(w *world, _ *fakeRelations) {
 			w.auth.answers, w.auth.grants = []error{hidden}, []shared.Grant{1: {OwnOnly: true}}
-		}, notFound, 2, 0, update(web) + " outside tx"},
-		{"neither to be changed", func(w *world, _ *fakeRelations) { w.auth.answers = []error{forbidden, forbidden} }, forbidden, 2, 0,
+		}, notFound, update(web) + " outside tx"},
+		{"neither to be changed", func(w *world, _ *fakeRelations) { w.auth.answers = []error{forbidden, forbidden} }, forbidden,
 			update(web) + " outside tx"},
-		{"far not seen, near not to be changed", func(w *world, _ *fakeRelations) { w.auth.answers = []error{hidden, forbidden} }, forbidden, 2, 0,
+		{"far not seen, near not to be changed", func(w *world, _ *fakeRelations) { w.auth.answers = []error{hidden, forbidden} }, forbidden,
 			update(web) + " outside tx"},
-		{"far not to be changed, near not seen", func(w *world, _ *fakeRelations) { w.auth.answers = []error{forbidden, hidden} }, forbidden, 2, 0,
+		{"far not to be changed, near not seen", func(w *world, _ *fakeRelations) { w.auth.answers = []error{forbidden, hidden} }, forbidden,
 			update(web) + " outside tx"},
 		{"ops deleted while the locks waited, near no longer to be changed", func(w *world, _ *fakeRelations) {
 			w.project.waited = func() { delete(w.project.across, ops) }
 			w.auth.answers = []error{1: hidden, 2: forbidden}
-		}, notFound, 1, 0, line("GetIssue", nearID)},
+		}, notFound, sharedtest.UnderTheLock},
 		{"web deleted while the locks waited, far no longer to be changed", func(w *world, _ *fakeRelations) {
 			w.project.waited = func() { w.project.locked = nil }
 			w.auth.answers = []error{1: forbidden, 2: hidden}
-		}, notFound, 1, 0, line("GetIssue", nearID)},
-		{"far deleted meanwhile", func(w *world, _ *fakeRelations) { w.project.waited = func() { delete(w.issues.others, farID) } }, notFound, 1, 0,
-			line("GetIssue", farID)},
-		{"the relation deleted meanwhile", func(w *world, rel *fakeRelations) { w.project.waited = func() { rel.relations = nil } }, notFound, 1, 1,
-			""},
-		{"neither seen any more", func(w *world, _ *fakeRelations) { w.auth.answers = []error{1: hidden, 2: hidden} }, notFound, 1, 2, update(web)},
-		{"neither to be changed any more", func(w *world, _ *fakeRelations) { w.auth.answers = []error{1: forbidden, 2: forbidden} }, forbidden, 1,
-			2, update(web)},
+		}, notFound, sharedtest.UnderTheLock},
+		{"far deleted meanwhile", func(w *world, _ *fakeRelations) { w.project.waited = func() { delete(w.issues.others, farID) } }, notFound,
+			sharedtest.UnderTheLock},
+		{"the relation deleted meanwhile", func(w *world, rel *fakeRelations) { w.project.waited = func() { rel.relations = nil } }, notFound,
+			line("GetRelation", relationID)},
+		{"neither seen any more", func(w *world, _ *fakeRelations) { w.auth.answers = []error{1: hidden, 2: hidden} }, notFound, sharedtest.UnderTheLock},
+		{"neither to be changed any more", func(w *world, _ *fakeRelations) { w.auth.answers = []error{1: forbidden, 2: forbidden} }, forbidden,
+			sharedtest.UnderTheLock},
 		{"ops archived", func(w *world, _ *fakeRelations) {
 			w.project.across[ops] = app.LockedProject{WorkspaceID: acme, Archived: true, Identifier: "OPS"}
-		}, domain.ErrProjectArchived, 1, 1, ""},
-		{"web archived", func(w *world, _ *fakeRelations) { w.project.locked.Archived = true }, domain.ErrProjectArchived, 1, 1, ""},
-		{"far archived", func(w *world, _ *fakeRelations) { archived(w, farID) }, domain.ErrIssueArchived, 1, 1, ""},
-		{"near archived", func(w *world, _ *fakeRelations) { archived(w, nearID) }, domain.ErrIssueArchived, 1, 1, ""},
+		}, domain.ErrProjectArchived, line("GetRelation", relationID)},
+		{"web archived", func(w *world, _ *fakeRelations) { w.project.locked.Archived = true }, domain.ErrProjectArchived, line("GetRelation", relationID)},
+		{"far archived", func(w *world, _ *fakeRelations) { archived(w, farID) }, domain.ErrIssueArchived, line("GetRelation", relationID)},
+		{"near archived", func(w *world, _ *fakeRelations) { archived(w, nearID) }, domain.ErrIssueArchived, line("GetRelation", relationID)},
 		{"web archived, far archived too", func(w *world, _ *fakeRelations) {
 			w.project.locked.Archived = true
 			archived(w, farID)
-		}, domain.ErrProjectArchived, 1, 1, ""},
+		}, domain.ErrProjectArchived, line("GetRelation", relationID)},
 		{"ops archived, near archived too", func(w *world, _ *fakeRelations) {
 			w.project.across[ops] = app.LockedProject{WorkspaceID: acme, Archived: true, Identifier: "OPS"}
 			archived(w, nearID)
-		}, domain.ErrProjectArchived, 1, 1, ""},
+		}, domain.ErrProjectArchived, line("GetRelation", relationID)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, rel := newUnrelate()
 			tt.set(w, rel)
 			err := uc.Execute(as(alice), relationID)
-			wantRefusal(t, w, err, tt.want, through(unrelating(farID, tt.before, tt.under), tt.last))
+			wantRefusal(t, w, err, tt.want, tt.at)
 			if !reflect.DeepEqual(err, tt.want) {
 				t.Errorf("Execute() = %#v, want %#v whole", err, tt.want)
 			}
@@ -230,18 +220,19 @@ func TestDeleteIssueRelationRefusals(t *testing.T) {
 // when far is refused, the lock and the three writes; and, once the
 // precheck's calls have passed, far's and near's reads and the decision on
 // far again under the locks (eitherWrite.lockAndDecide), the decision on near there when
-// far is refused there, and the relation's read again, after unrelating's
-// calls up to it.
+// far is refused there, and the relation's read again.
 func TestDeleteIssueRelationStopsAtAFailingPort(t *testing.T) {
 	far, near := line("Authorize", alice, domain.ActionUpdate, acme, ops), line("Authorize", alice, domain.ActionUpdate, acme, web)
 	for _, tt := range []struct {
-		port    string
-		answers []error // the Authorizer's
+		name, port string
+		answers    []error // the Authorizer's
 	}{
-		{"GetRelation", nil}, {"GetIssue", nil}, {line("GetIssue", nearID), nil}, {"Authorize", nil}, {near, []error{shared.Forbidden()}},
-		{"LockMany", nil}, {"DeleteRelation", nil}, {"MarkChanged", nil}, {"InsertActivities", nil},
+		{"GetRelation", "GetRelation", nil}, {"GetIssue", "GetIssue", nil}, {"GetIssue of near", line("GetIssue", nearID), nil},
+		{"Authorize", "Authorize", nil}, {"Authorize on near, far refused", near, []error{shared.Forbidden()}},
+		{"LockMany", "LockMany", nil}, {"DeleteRelation", "DeleteRelation", nil}, {"MarkChanged", "MarkChanged", nil},
+		{"InsertActivities", "InsertActivities", nil},
 	} {
-		t.Run(tt.port, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			uc, w, _ := newUnrelate()
 			w.log.fail, w.auth.answers = tt.port, tt.answers
 			wantStoppedAt(t, w, uc.Execute(as(alice), relationID), tt.port)
@@ -249,20 +240,19 @@ func TestDeleteIssueRelationStopsAtAFailingPort(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		name, port string
-		answers    []error  // the Authorizer's
-		calls      []string // of unrelating's, the port's the last
+		answers    []error // the Authorizer's
 	}{
-		{"far read again under the locks", line("GetIssue", farID), nil, unrelating(farID, 1, 1)[:9]},
-		{"near read again under the locks", line("GetIssue", nearID), nil, unrelating(farID, 1, 1)[:10]},
-		{"far decided on again under the locks", far, nil, unrelating(farID, 1, 1)[:11]},
-		{"near decided on under the locks, far refused there", near, []error{1: shared.Forbidden()}, unrelating(farID, 1, 2)[:12]},
-		{"the relation read again under the locks", line("GetRelation", relationID), nil, unrelating(farID, 1, 1)},
+		{"far read again under the locks", line("GetIssue", farID), nil},
+		{"near read again under the locks", line("GetIssue", nearID), nil},
+		{"far decided on again under the locks", far, nil},
+		{"near decided on under the locks, far refused there", near, []error{1: shared.Forbidden()}},
+		{"the relation read again under the locks", line("GetRelation", relationID), nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, _ := newUnrelate()
 			w.auth.answers = tt.answers
 			w.project.waited = func() { w.log.fail = tt.port }
-			wantStopped(t, w, uc.Execute(as(alice), relationID), tt.port, slices.Equal(w.log.calls, tt.calls))
+			wantStoppedUnderTheLock(t, w, uc.Execute(as(alice), relationID), tt.port)
 		})
 	}
 }

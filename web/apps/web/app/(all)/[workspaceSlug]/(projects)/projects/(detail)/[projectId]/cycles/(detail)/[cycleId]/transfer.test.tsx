@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, createElement, type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { all, press, settle } from "@/lib/fake-dom";
 import { CycleActionsHost } from "@/components/cycles/actions-host";
 import {
   C1,
@@ -17,48 +18,21 @@ import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { cycleRequests, progressOf, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import Page from "./page";
 
 // An ended cycle's page once its unfinished work items are transferred from its banner: they are no longer the
 // cycle's, so its list, beneath the banner, does not show them, in any layout. Real page, stores and dialog; nerve is
 // the fake, which answers each read as it holds the cycle then.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom lays nothing out: every row is drawn as in view, and a drag scrolls nothing.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
-
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 afterEach(async () => page.close());
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(300));
 const text = () => document.body.textContent ?? "";
-const click = async (name: string) => {
-  const button = [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(name));
-  expect(button, name).toBeDefined();
-  await act(async () => button!.click());
-  await settle();
-};
 
 it.each(Object.keys(layouts) as Layout[])(
   "in the %s layout, the work items transferred from its banner leave the cycle's list",
   async (layout) => {
     const params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
     page = await planningPageTab(EIssuesStoreType.CYCLE, { cycle: { name: "Sprint", status: "completed" } });
-    bound.app = page.app;
     toasts.length = 0;
     const sprint = cycleOf(page.project, "Sprint", { id: C1, status: "completed" });
     const next = cycleOf(page.project, "Next", { status: "upcoming" });
@@ -95,11 +69,13 @@ it.each(Object.keys(layouts) as Layout[])(
         </MemoryRouter>
       </SWRConfig>
     );
-    await settle();
+    await settle(300);
     expect(text()).toContain("first");
 
-    await click("project_cycles.transfer.title");
-    await click("Next");
+    await press("project_cycles.transfer.title");
+    await settle(300);
+    await press(all("button").find((one) => one.textContent?.startsWith("Next")));
+    await settle(300);
     expect(toasts.map((toast) => toast.title)).toEqual(["project_cycles.action.transfer.success.title"]);
     expect(text()).not.toContain("project_cycles.transfer.title");
     expect(text()).not.toContain("first");

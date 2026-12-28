@@ -2,11 +2,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { IssueDetailQuickActions } from "./issue-detail/issue-detail-quick-actions";
+import { button, dialog, find } from "@/lib/fake-dom";
 import { stateOf } from "@/store/project/fake-projects";
 import { MemoryRouter } from "react-router";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import { issueDetailOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -17,28 +17,16 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ArchiveIssueModal } from "./archive-issue-modal";
 import { IssueListCommandHost, useArchiveRequest } from "./issue-layouts/command-host";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, navigate: vi.fn() }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive" } }, publicClient: {} }));
+const bound = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => bound.navigate,
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const close = vi.fn();
 let submissions: string[];
 const writes = () => tab.nerve.calls.filter((call) => call.method === "POST");
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text)!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 const archived = (id: string) => ({
   ...issueDetailOf(id),
   archived_at: "2026-10-31T00:00:00Z",
@@ -46,10 +34,8 @@ const archived = (id: string) => ({
 });
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   close.mockReset();
   bound.navigate.mockReset();
-  toasts.length = 0;
   submissions = [];
   for (const id of ["old", "new"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
 });
@@ -212,7 +198,7 @@ async function openRowConfirmation() {
 it("the layout keeps the confirmation owner when the confirmed archive removes its last row", async () => {
   await openRowConfirmation();
   await act(async () => writes()[0]!.answer(json(200, archived("old"))));
-  expect(button("Archive row")).toBeUndefined();
+  expect(find("button", "Archive row")).toBeUndefined();
   expect(dialog()).toBeNull();
   expect(toasts).toEqual([expect.objectContaining({ type: "success", title: "issue.archive.success.label" })]);
   expect(writes()).toHaveLength(1);
@@ -253,7 +239,7 @@ it("an archive confirmation stays successful when a crossing read requires verif
   await crossed;
   expect(close).toHaveBeenCalledTimes(1);
   expect(toasts.filter((t) => t.type === "success")).toHaveLength(1);
-  expect(button("common.retry")).toBeDefined();
+  expect(find("button", "common.retry")).toBeDefined();
   await act(async () => button("common.retry").click());
   await act(async () => until(() => verification().length === 2, "GET retry"));
   await act(async () => verification()[1]!.answer(json(200, archived("old"))));

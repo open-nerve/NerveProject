@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { host, type } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { ApiError } from "@/lib/api-error";
 import { until } from "@/lib/auth/fake-time";
@@ -14,14 +15,12 @@ import {
   confirmed,
   create,
   formUI,
-  host,
   mountExisting,
   mountForm,
   mountNew,
   recordFocus,
   submit,
   tab,
-  type,
   useFormFixture,
   writes,
 } from "./fake-form";
@@ -93,7 +92,7 @@ it("a synchronous pending lock spans validation, confirmation and the consumer",
 it("a failed consumer follows a confirmed creation once without inviting a second POST", async () => {
   confirmed.mockRejectedValue(new Error("consumer failed"));
   await mountNew();
-  await type("#name", "Once");
+  await type(host.querySelector("#name"), "Once");
   await submit();
   await act(async () => until(() => writes().length === 1, "creation"));
   await act(async () => writes()[0]!.answer(json(201, { ...issueDetailOf("created"), name: "Once" })));
@@ -104,7 +103,7 @@ it("a failed consumer follows a confirmed creation once without inviting a secon
 });
 it("a work item's name that nerve refuses is said under its field alone, as a new one's", async () => {
   await mountExisting("issue");
-  await type("#name", "Other");
+  await type(host.querySelector("#name"), "Other");
   await submit();
   await act(async () => until(() => writes().length === 1, "the edit"));
   const errors = [{ field: "name", code: "too_long", message: "Too long" }];
@@ -117,13 +116,13 @@ it("a work item's name that nerve refuses is said under its field alone, as a ne
 // unlike the save before a draft's refused publish, which nerve stored
 it("a work item's name typed back after nerve refused another is no change, which its next save sends", async () => {
   await mountExisting("issue");
-  await type("#name", "Other");
+  await type(host.querySelector("#name"), "Other");
   await submit();
   await act(async () => until(() => writes().length === 1, "the edit"));
   expect(writes()[0]!.body).toEqual({ name: "Other" });
   await act(async () => writes()[0]!.answer(json(403, { status: 403, code: "forbidden", title: "Forbidden" })));
   expect(close).not.toHaveBeenCalled();
-  await type("#name", "Existing");
+  await type(host.querySelector("#name"), "Existing");
   await submit();
   expect(close).toHaveBeenCalledOnce();
   expect(writes()).toHaveLength(1);
@@ -143,7 +142,7 @@ it.each([
 it("an edit that its list has no action for is not said to be made, and the form stays", async () => {
   formUI.updates = false;
   await mountExisting("issue");
-  await type("#name", "Other");
+  await type(host.querySelector("#name"), "Other");
   await submit();
   expect(toasts.map(({ type: kind }) => kind)).toEqual(["error"]);
   expect(host.querySelector<HTMLInputElement>("#name")!.value).toBe("Other");

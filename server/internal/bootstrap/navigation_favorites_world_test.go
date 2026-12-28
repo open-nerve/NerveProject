@@ -240,11 +240,6 @@ func stampOf(t *testing.T, pool *pgxpool.Pool, table, column string, id uuid.UUI
 func leftFavorite(t *testing.T, pool *pgxpool.Pool, owner uuid.UUID, kind string, id, project uuid.UUID) uuid.UUID {
 	t.Helper()
 	favorite := uuid.NewV7()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO user_favorites (id, workspace_id, project_id, user_id, entity_type, entity_identifier, sequence,
-			created_by_id, updated_by_id, created_at, updated_at)
-		SELECT $1, p.workspace_id, p.id, $2, $3, $4, 1, $2, $2, now(), now() FROM projects AS p WHERE p.id = $5`,
-		favorite, owner, kind, id, project); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("leaving %s's favorite of the %s %s: %d rows, %v; want 1", owner, kind, id, tag.RowsAffected(), err)
-	}
+	insertFavorite(t, pool, favorite, projectsWorkspace(t, pool, project), owner, kind, columns{"project_id": project, "entity_identifier": id, "sequence": 1})
 	return favorite
 }

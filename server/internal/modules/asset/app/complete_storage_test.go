@@ -29,15 +29,17 @@ func TestAPublicationSaysWhatTheStorageFailedAt(t *testing.T) {
 		{"an object already there", domain.ErrObjectExists, domain.ErrAssetObjectChanged},
 		{"content refused", domain.ErrAssetContentInvalid, domain.ErrAssetContentInvalid},
 	} {
-		got := publicationError(t.Context(), tt.err)
-		if !errors.Is(got, tt.want) {
-			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
-		}
-		var answer *shared.Error
-		if errors.As(got, &answer) && answer.Kind == shared.KindUnavailable &&
-			(!errors.Is(got, tt.err) || !strings.Contains(got.Error(), tt.err.Error()) || strings.Contains(answer.Error(), tt.err.Error())) {
-			t.Errorf("%s: %q, answered as %q; want %q in the first alone", tt.name, got, answer, tt.err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got := publicationError(t.Context(), tt.err)
+			if !errors.Is(got, tt.want) {
+				t.Errorf("%v, want %v", got, tt.want)
+			}
+			var answer *shared.Error
+			if errors.As(got, &answer) && answer.Kind == shared.KindUnavailable &&
+				(!errors.Is(got, tt.err) || !strings.Contains(got.Error(), tt.err.Error()) || strings.Contains(answer.Error(), tt.err.Error())) {
+				t.Errorf("%q, answered as %q; want %q in the first alone", got, answer, tt.err)
+			}
+		})
 	}
 	raw := fmt.Errorf("reading: %w", errors.New("Get https://files.example.com/o-1?X-Amz-Signature=abc: EOF"))
 	if got := publicationError(t.Context(), raw); !errors.Is(got, domain.AssetStorageUnavailable()) || strings.Contains(got.Error(), "files.example.com") ||

@@ -135,28 +135,6 @@ func TestTwoAdminsLeavingLeaveAnAdmin(t *testing.T) {
 	}
 }
 
-// remove is alice's removal of bob from acme, over members, with project's
-// cascade, identity's profiles and the Authorizer as bootstrap wires them,
-// on the system's clock: its time is read when it reads it.
-func (r growthRace) remove(ctx context.Context, members workspaceapp.MemberRemover) error {
-	return workspaceapp.NewRemoveWorkspaceMember(workspaceapp.RemoveMemberDeps{Members: members, Profiles: workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles}, Projects: cascadeOn(r.pool), Auth: r.authorizer(), Tx: postgres.NewTxManager(r.pool, 2*time.Second), Clock: clock.System{}}).
-		Execute(shared.WithActor(ctx, shared.Actor{UserID: r.alice}), r.bobIn)
-}
-
-// lastWritten is when, and by whom, bob's membership of acme and his
-// membership of the project named project were last written, each as
-// "<updated_at> by <account id>": the two are the same when one
-// transaction wrote both, at its one moment, as one account.
-func (r growthRace) lastWritten(t *testing.T, project string) (acme, of string) {
-	t.Helper()
-	if err := r.pool.QueryRow(pgtest.Soon(t), `SELECT (SELECT updated_at::text || ' by ' || updated_by_id FROM workspace_members WHERE id = $1),
-		(SELECT m.updated_at::text || ' by ' || m.updated_by_id FROM project_members m JOIN projects p ON p.id = m.project_id
-		 WHERE p.name = $2 AND m.member_id = $3)`, r.bobIn, project, r.bob).Scan(&acme, &of); err != nil {
-		t.Fatal(err)
-	}
-	return acme, of
-}
-
 // Interleaving 4: alice's removal of bob from acme and the project side's
 // growth, alice's adding him to Web or his joining it, serialize on acme's
 // row (M3 design 3.6 conventions 2, 3 and 6), in both orders, for a new
@@ -270,15 +248,4 @@ func refusedAt(rec *httptest.ResponseRecorder, field string) bool {
 	}
 	return rec.Code == http.StatusUnprocessableEntity && problem.Code == "validation_failed" && len(problem.Errors) == 1 &&
 		problem.Errors[0].Field == field && problem.Errors[0].Code == "not_allowed"
-}
-
-// sharesAcme checks that side, at its gate, holds acme's row and bob's
-// membership of acme FOR SHARE, no stronger (lockOn; M3 design 3.6
-// conventions 2 and 3).
-func (r growthRace) sharesAcme(t *testing.T, side string) {
-	t.Helper()
-	if got, want := "acme "+lockOn(t, r.pool, "workspaces WHERE slug = 'acme'")+", his membership "+lockOn(t, r.pool,
-		"workspace_members WHERE id = $1", r.bobIn), "acme FOR SHARE, his membership FOR SHARE"; got != want {
-		t.Errorf("%s at its gate holds %s; want %s", side, got, want)
-	}
 }

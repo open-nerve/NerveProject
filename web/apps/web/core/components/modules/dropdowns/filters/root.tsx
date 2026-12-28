@@ -19,7 +19,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 // store
-import type { ModuleListKind } from "@/store/planning/module_filter.store";
+import type { ModuleListKind } from "@/store/planning/module-filter.store";
 // local imports
 import { FilterStatus } from "./status";
 

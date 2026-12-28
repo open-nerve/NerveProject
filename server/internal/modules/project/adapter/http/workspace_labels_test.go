@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // fakeListWorkspaceLabels is listWorkspaceLabels: each call is recorded as
@@ -18,7 +20,7 @@ type fakeListWorkspaceLabels struct {
 }
 
 func (f *fakeListWorkspaceLabels) Execute(ctx context.Context, slug string) ([]domain.Label, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	return f.list, f.err
 }
 
@@ -32,8 +34,8 @@ func TestListWorkspaceLabels(t *testing.T) {
 		want string
 	}{{[]domain.Label{webUILabel, webBugLabel}, `{"data":[` + webUILabelJSON + `,` + webBugLabelJSON + `]}`}, {nil, `{"data":[]}`}} {
 		list := &fakeListWorkspaceLabels{list: tt.list}
-		h := newServer(t, fakes{listWorkspaceLabels: list})
-		if res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != http.StatusOK ||
+		h := newServer(t, httpadapter.UseCases{ListWorkspaceLabels: list})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != http.StatusOK ||
 			body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.want)
 		}
@@ -49,10 +51,12 @@ func TestListWorkspaceLabels(t *testing.T) {
 		{domain.ErrWorkspaceNotFound, http.StatusNotFound, workspaceNotFoundJSON},
 		{errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{listWorkspaceLabels: &fakeListWorkspaceLabels{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != tt.status ||
-			body != tt.want+"\n" {
-			t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListWorkspaceLabels: &fakeListWorkspaceLabels{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != tt.status ||
+				body != tt.want+"\n" {
+				t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

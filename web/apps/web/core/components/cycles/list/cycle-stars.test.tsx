@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -27,8 +25,6 @@ const held = vi.hoisted(() => ({
   favorites: undefined as unknown as ReturnType<typeof import("@/store/favorites/fake-favorites").favoritesTab>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-workspace", () => ({
@@ -50,21 +46,10 @@ vi.mock("@/components/cycles/quick-actions", () => ({
 }));
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   held.favorites = favoritesTab();
   held.cycles = listedCycles();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 /**
@@ -83,17 +68,15 @@ async function shown(caller: Caller, { archived = false, listHeld = true } = {})
   });
   held.cycles.show(archived ? "archive" : "cycles", web.id, [rowOf(sprint)]);
   const page = archived ? "archives/cycles" : "cycles";
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/${page}`]}>
-        <Routes>
-          <Route
-            path={`:workspaceSlug/projects/:projectId/${page}`}
-            element={<CyclesListItem cycleId={sprint.id} workspaceSlug={acme.slug} projectId={web.id} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/${page}`]}>
+      <Routes>
+        <Route
+          path={`:workspaceSlug/projects/:projectId/${page}`}
+          element={<CyclesListItem cycleId={sprint.id} workspaceSlug={acme.slug} projectId={web.id} />}
+        />
+      </Routes>
+    </MemoryRouter>
   );
   return sprint;
 }

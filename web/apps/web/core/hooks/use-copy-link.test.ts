@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { drawnOnce } from "@/lib/fake-component";
 import { toasts } from "@/lib/fake-toast";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { useCopyLink, useCopyProjectLink, useCopyText } from "./use-copy-link";
 
 // Copying a link (M3 design 7.7): the hooks run in a component drawn once, with stand-ins for the clipboard's write,
@@ -18,17 +18,12 @@ vi.mock("@nerve/utils", () => ({
   copyUrlToClipboard: browser.copyUrlToClipboard,
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 beforeEach(() => {
-  signedIn();
   browser.copyTextToClipboard.mockReset();
   browser.copyTextToClipboard.mockResolvedValue(undefined);
   browser.copyUrlToClipboard.mockReset();
   browser.copyUrlToClipboard.mockResolvedValue(undefined);
-  toasts.length = 0;
 });
 
 describe("useCopyLink", () => {

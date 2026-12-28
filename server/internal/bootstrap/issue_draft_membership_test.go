@@ -26,12 +26,6 @@ func joiningPayload(cycle *uuid.UUID, modules ...uuid.UUID) string {
 	return payload + "}"
 }
 
-// draftIn is alice's draft in Web with payload, as saved.
-func (w issueWorld) draftIn(t *testing.T, payload string) draftHTTP {
-	t.Helper()
-	return createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":`+payload+`}`)
-}
-
 // keptDraft checks alice's draft d is as saved with payload: read with
 // that payload and its last change, and listed.
 func (w issueWorld) keptDraft(t *testing.T, d draftHTTP, payload string) {

@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"time"
@@ -102,15 +103,17 @@ func Took(ids ...uuid.UUID) Progress {
 // transaction of tx, at most batch rows, until budget is up.
 type Runner struct {
 	tx     Tx
+	logger *slog.Logger
 	now    func() time.Time
 	batch  int
 	budget time.Duration
 }
 
 // NewRunner is a Runner on now, which must keep time.Now's monotonic reading:
-// a step of the wall clock neither ends a run nor prolongs it.
-func NewRunner(tx Tx, now func() time.Time, batch int, budget time.Duration) *Runner {
-	return &Runner{tx: tx, now: now, batch: batch, budget: budget}
+// a step of the wall clock neither ends a run nor prolongs it. The Workers tell
+// logger what their runs deleted.
+func NewRunner(tx Tx, logger *slog.Logger, now func() time.Time, batch int, budget time.Duration) *Runner {
+	return &Runner{tx: tx, logger: logger, now: now, batch: batch, budget: budget}
 }
 
 // Result is a run's: how many rows it deleted, those of committed batches
