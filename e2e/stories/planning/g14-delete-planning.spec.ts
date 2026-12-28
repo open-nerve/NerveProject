@@ -20,11 +20,12 @@ import {
   type LastWrite,
 } from "../../fixtures/assert/issue-planning";
 import { byId } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
 import { issuePlanningCalls } from "../../fixtures/issue-planning";
 import { createIssue, issueDeleted } from "../../fixtures/issues";
 import { createModule, moduleCalls } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G14, deleting a cycle, a module or a work item (M6 design 3.3, 4.3, M6 P3a spec 2.5, R6): the work items of a

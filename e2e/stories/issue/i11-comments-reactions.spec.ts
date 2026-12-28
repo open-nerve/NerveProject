@@ -1,6 +1,6 @@
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
-import { bearer, newAccount, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
+import { bearer, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import {
   commentDeleted,
   commentPage,
@@ -9,17 +9,18 @@ import {
   createIssueComment,
   createIssueReaction,
 } from "../../fixtures/comments";
-import { toast } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { cancelButton, deleteButton, deleteItem, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { commentOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
+import { toast } from "../../fixtures/toasts";
 
 // I11 exercises comment authorship and both reaction resources through the real server.
 test("I11 (API): comment authors edit and delete; admins delete others but cannot edit; own reaction removal preserves other actors and PATCH preserves embedded live reactions", async ({

@@ -1,7 +1,13 @@
 import { createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { expectProjectCreated } from "../../fixtures/assert/project";
 import { accountId, emailFor, named } from "../../fixtures/auth";
-import { expectQuietConsole, recordFocuses, requestsElsewhere, watchPage } from "../../fixtures/browser";
+import {
+  expectQuietConsole,
+  recordFocuses,
+  requestsElsewhere,
+  transitionsEnded,
+  watchPage,
+} from "../../fixtures/browser";
 import {
   closedByComposingEscape,
   closedByEscape,
@@ -9,19 +15,14 @@ import {
   hiddenWithin,
   modalDialog,
 } from "../../fixtures/dialogs";
+import { keydownsReachingDocument, tabCycle } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { pageContent, tabCycle } from "../../fixtures/project-pages";
-import {
-  expectListBesideButton,
-  keydownsReachingDocument,
-  registerOnboarded,
-  sentHeld,
-  sentTo,
-  transitionsEnded,
-} from "../../fixtures/settings-pages";
+import { expectListBesideButton } from "../../fixtures/menus";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { pageContent } from "../../fixtures/project-pages";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P1's page version (M3 design 2, 3.17, 3.18; P10): a project created from the projects page's dialog, its icon
 // picker's emoji, which nerve serves, and the dialog's Tab cycle and lead's list. The API version is

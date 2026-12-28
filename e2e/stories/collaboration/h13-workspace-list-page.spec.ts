@@ -1,7 +1,6 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
@@ -9,19 +8,19 @@ import { createIssue, issueRead } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
+import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
-import { person } from "../../fixtures/notification-pages";
+import { person } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { pageMain, rowButton } from "../../fixtures/view-pages";
 import {
   catalogRead,
   columnHeader,
   defaultQuery,
-  offered,
   orderBy,
-  readsSettled,
   rowLabels,
   switcher,
   TABLE_PROPERTIES,

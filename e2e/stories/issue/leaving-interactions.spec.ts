@@ -3,10 +3,11 @@
 // yet, and so would closing the tab: the one waits for it, and the browser asks before the other. And what nerve refuses
 // once the user has left the row it was changed in, or is signing out, is told of by the work item's number.
 import type { Page, Request } from "@playwright/test";
+import { expectArrival } from "../../fixtures/addresses";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
-import { expectArrival, signInPath } from "../../fixtures/auth-pages";
+import { signInPath } from "../../fixtures/auth-pages";
+import { failedLoads } from "../../fixtures/browser";
 import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
-import { failedLoads, recordApi, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
@@ -20,9 +21,9 @@ import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { issueBlock } from "../../fixtures/locators/issue-list";
 import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { recordToasts, toast } from "../../fixtures/toasts";
 
 /** Signs out by the menu of the workspace the user is in. */
 async function signOutByMenu(page: Page) {

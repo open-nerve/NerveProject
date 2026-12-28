@@ -1,6 +1,7 @@
 import { changeProject, createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, listCycles, readCycle } from "../../fixtures/cycles";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G2, a cycle's status (M6 design 3.2): read from its days on its project's calendar day, never stored. Kiritimati

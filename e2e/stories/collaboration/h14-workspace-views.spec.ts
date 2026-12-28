@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { validationFailed } from "../../fixtures/issue-planning";
 import { createIssue, listWorkspaceIssues } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { savedQuery, viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
 

@@ -13,17 +13,18 @@ import {
 } from "../../fixtures/api";
 import { byId, createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
-import { newAccount, shownNameOf } from "../../fixtures/auth";
+import { shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueCreated } from "../../fixtures/issues";
 import { saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/settings-pages";
 
 test("I1 (page): c opens a named form; field refusals retain it, native controls create one numbered work item with a mention, and a held confirmation cannot be submitted twice", async ({
   api,

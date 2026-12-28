@@ -9,7 +9,8 @@ import {
   type Api,
 } from "../../fixtures/api";
 import { expectStates, statesOfANewProject, type StateRow } from "../../fixtures/assert/project";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
+import { newAccount } from "../../fixtures/people";
 import { createState, listStates, type StateCreate, type StateUpdate } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 

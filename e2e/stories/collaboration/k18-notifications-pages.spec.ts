@@ -11,7 +11,6 @@ import {
 } from "../../fixtures/api";
 import { bearer } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import {
   browsePath,
@@ -35,9 +34,11 @@ import {
   notificationsSent,
   type Notification,
 } from "../../fixtures/notifications";
+import { seenBy } from "../../fixtures/people";
 import { recordVisit } from "../../fixtures/recent-visits";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // K18, correctness and safety (M8 design 2 K18, §15 D; M8 P5 spec §2.14 item 2): notifications and states. The
 // archived view lists every archived notification, snoozed or not (§2.7, D2): snoozed applies to the ones not archived,

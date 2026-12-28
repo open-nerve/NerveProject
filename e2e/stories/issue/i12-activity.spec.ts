@@ -3,7 +3,7 @@ import type { components } from "@nerve/api-client";
 
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { byId } from "../../fixtures/assert/issue";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { commentDeleted, commentPage, commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
@@ -11,7 +11,8 @@ import { activityPage, createIssue, createIssueRelations, updateIssue } from "..
 import { instantKey } from "../../fixtures/instant";
 import { commentOf, descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 type Activity = components["schemas"]["IssueActivity"];

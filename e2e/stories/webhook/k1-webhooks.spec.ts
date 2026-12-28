@@ -7,7 +7,8 @@
 // the permission matrix's (bootstrap/permission_matrix_webhook_test.go).
 import { answer, changeRole, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
 import { secretSealedOf, webhookRowOf, webhooksOf } from "../../fixtures/assert/webhook";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createWebhook } from "../../fixtures/webhook";
 

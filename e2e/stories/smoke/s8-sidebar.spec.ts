@@ -1,12 +1,12 @@
 import type { Locator } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // S8, the sidebar by the keyboard (M3 closeout, P11's keyboard list): what the keyboard and assistive technology

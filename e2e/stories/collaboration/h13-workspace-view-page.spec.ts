@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import type { components } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { menuEntries } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition } from "../../fixtures/issue-filters-page";
@@ -13,18 +13,19 @@ import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
+import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
-import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { shownItems } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { expectQueryHolds, pageMain, rowButton, turnViews, viewRead } from "../../fixtures/view-pages";
 import { createProjectView, createWorkspaceView, savedQuery, viewCalls } from "../../fixtures/views";
 import {
   catalogRead,
   expectPageControls,
-  offered,
   orderBy,
-  readsSettled,
   switcher,
   withoutRowProjects,
   workspaceListReads,

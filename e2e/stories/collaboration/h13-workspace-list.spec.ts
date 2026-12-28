@@ -11,7 +11,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import type { Database } from "../../fixtures/db";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { validationFailed } from "../../fixtures/issue-planning";
@@ -26,6 +26,7 @@ import {
   type IssueCreate,
   type WorkspaceIssueQuery,
 } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 

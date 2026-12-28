@@ -7,7 +7,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import {
   intakeCounts,
   intakeIssueDeleted,
@@ -17,6 +17,7 @@ import {
   triageIntakeIssue,
 } from "../../fixtures/intake";
 import { issueRead, listIssues } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H9, a project's intake listed and the pending work items of a workspace's intakes counted, with H11's change and

@@ -1,16 +1,15 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeRole, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
 import { accountId, anotherTabSignsIn, emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { furnishWorkspace } from "../../fixtures/furnish";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
 
 // W3, the workspace's settings (M3 design 2): the page versions, with the session switch of 7.1. The API version is
 // in w3-workspace-settings.spec.ts.

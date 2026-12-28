@@ -13,8 +13,9 @@ import {
   slugFor,
   type Api,
 } from "./api";
-import { bearer, login, newAccount } from "./auth";
+import { bearer, login } from "./auth";
 import type { Cycle } from "./cycles";
+import { newAccount } from "./people";
 import { stateIds } from "./states";
 
 // The calls and the expected numbers of the stories of a cycle's and a module's progress, its freeze and a cycle's

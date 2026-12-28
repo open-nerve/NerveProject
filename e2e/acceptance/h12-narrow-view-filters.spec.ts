@@ -1,8 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expectQuietConsole, watchPage } from "../fixtures/browser";
-import { tabKey } from "../fixtures/cycle-pages";
+import { expectQuietConsole, transitionsEnded, watchPage } from "../fixtures/browser";
 import { filterOption } from "../fixtures/intake-pages";
-import { transitionsEnded } from "../fixtures/settings-pages";
+import { tabKey } from "../fixtures/keys";
 import { expect, test } from "../fixtures/test";
 import { listedViews, pageMain, viewWorld, viewsPath } from "../fixtures/view-pages";
 

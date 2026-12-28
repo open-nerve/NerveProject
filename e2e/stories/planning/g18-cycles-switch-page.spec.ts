@@ -11,25 +11,18 @@ import type { Page } from "@playwright/test";
 
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login } from "../../fixtures/auth";
-import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  cyclesPath,
-  failedLoads,
-  itemMenu,
-  menuEntries,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, requestsElsewhere, watchPage } from "../../fixtures/browser";
+import { chooseFromMenu, cyclesPath, itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { anotherBrowser, seenBy } from "../../fixtures/people";
 import { cycleListWorld, loadedAnew, shownItems, workItemLayoutButton } from "../../fixtures/planning-list-pages";
-import { answerTo, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
+import { toast } from "../../fixtures/toasts";
 
 /** What page asked of another origin, and what its CSP blocked, as watch saw them: nothing (M8 P4 spec §2.9). */
 function nothingElsewhere(page: Page, watch: PageWatch): void {

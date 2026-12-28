@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import {
   chooseFromMenu,
@@ -11,21 +11,20 @@ import {
   cyclePath,
   cycleSection,
   cyclesPath,
-  dismissToasts,
   itemMenu,
   linkedCycles,
-  nerveDay,
-  toast,
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
 import { closedByEscape, closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
 import { titleField } from "../../fixtures/locators/issue-dialog";
-import { moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G19, the cycle pages' scope (M6 P5a spec 2.5, 2.6, 2.9; v0 design 7.7): what a page sent belongs to the session and
 // the page it was sent from, so nerve's late answer says nothing on a page that came after; a cycle's page is its

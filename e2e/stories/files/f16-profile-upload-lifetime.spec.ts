@@ -1,10 +1,11 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { changeRole, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn, bearer } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { holdImageBoundary } from "../../fixtures/profile-image-lifetime";
 import { expectDecoded, profileImagePage, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo, holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 import { test } from "../../fixtures/profile-image-wire";

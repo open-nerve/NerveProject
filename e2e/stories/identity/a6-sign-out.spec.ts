@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { accountOf, onboardingStepsOf } from "../../fixtures/assert/identity";
 import { expectRevoked, sessionOf } from "../../fixtures/assert/session";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import {
   anotherTabSignsIn,
   bearer,
@@ -16,7 +17,7 @@ import {
 import { expectQuietConsole, followAccessToken, watchPage, type PageWatch } from "../../fixtures/browser";
 import { closedByEscape, enabledWithin, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
-import { holdAnswer } from "../../fixtures/settings-pages";
+import { holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // A6, signing out and switching accounts (M2 design 2, 7.1).

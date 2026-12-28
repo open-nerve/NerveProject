@@ -1,3 +1,4 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -8,21 +9,13 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { projectSettingsOf } from "../../fixtures/assert/project";
-import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import {
-  answerTo,
-  bodiesSentTo,
-  moveWithinApp,
-  registerOnboarded,
-  sentHeld,
-  sentTo,
-} from "../../fixtures/settings-pages";
+import { anotherBrowser, newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P3's page version (M3 design 2, 3.4, 3.5, 3.19, 7.6): a project's settings on its pages, as its admin changes
 // them: the general page, the features and the auto-archiving, the members' defaults; and another project's settings

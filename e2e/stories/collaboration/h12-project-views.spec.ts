@@ -11,9 +11,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle } from "../../fixtures/cycles";
 import { createIssue, listIssues } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createProjectView, savedQuery, viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
 

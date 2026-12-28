@@ -281,3 +281,45 @@ export async function expectNoAddress(page: Page, emails: readonly string[], whe
     `the addresses on ${where}`
   ).toEqual([]);
 }
+
+/** What each status of an answer is called in the console's report of it. */
+const STATUS_TEXTS: Record<number, string> = {
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  409: "Conflict",
+  422: "Unprocessable Entity",
+  500: "Internal Server Error",
+};
+
+/**
+ * What browserName logs of answers of statuses, in order: Chromium and WebKit report each answer of 400 or more,
+ * Firefox none.
+ */
+export function failedLoads(browserName: string, ...statuses: number[]): string[] {
+  return browserName === "firefox"
+    ? []
+    : statuses.map(
+        (status) => `Failed to load resource: the server responded with a status of ${status} (${STATUS_TEXTS[status]})`
+      );
+}
+
+/**
+ * Waits for the transitions of what locator finds, and of what it holds, to end (a modal's enter transition): those
+ * that end, not an endless animation (a spinner's), which would never.
+ */
+export async function transitionsEnded(locator: Locator): Promise<void> {
+  await locator.evaluate((element) =>
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) =>
+          animation.finished.catch((error: unknown) => {
+            // A replaced or removed transition has also ended; retain real evaluation failures.
+            if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+          })
+        )
+    )
+  );
+}

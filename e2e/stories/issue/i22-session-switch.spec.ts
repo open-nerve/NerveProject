@@ -1,3 +1,4 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -10,9 +11,8 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { accountId, emailFor, password } from "../../fixtures/auth";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { createIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { deleteItem, saveButton } from "../../fixtures/locators/controls";
@@ -21,9 +21,9 @@ import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/lo
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
-import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 test("I22 (page): a real creation is committed before another tab signs out and signs a different account in; the old reply cannot toast, navigate, project its hidden row or close the new account's form", async ({
   api,

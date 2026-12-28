@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { createWorkspace, invitationTo, invite, slugFor, type Api, type WorkspaceInvitation } from "../../fixtures/api";
 import { expectInvitations, expectMembership, lastWorkspaceOf } from "../../fixtures/assert/workspace";
 import {
@@ -9,14 +10,13 @@ import {
   registeredPAT,
   removeRecord,
 } from "../../fixtures/auth";
-import { expectArrival, submitSignIn } from "../../fixtures/auth-pages";
+import { submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { retryButton } from "../../fixtures/locators/controls";
-import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // W5, accept or decline an invitation by its link (M3 design 2, 3.8; decision 1).
 

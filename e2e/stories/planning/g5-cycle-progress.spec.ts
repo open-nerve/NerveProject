@@ -1,6 +1,5 @@
 import { addProjectMembers, changeProject, inviteAndAccept } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
-import { newAccount } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles } from "../../fixtures/cycles";
 import {
   createIssue,
@@ -10,6 +9,7 @@ import {
   updateIssue,
   type IssueCreate,
 } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import {
   ascending,
   burndown,

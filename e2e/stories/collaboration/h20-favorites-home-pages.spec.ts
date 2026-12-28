@@ -1,11 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { cycleRow, cyclesPath, dismissToasts, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { cycleRow, cyclesPath } from "../../fixtures/cycle-pages";
 import { hiddenWithin, shownWithin } from "../../fixtures/dialogs";
 import {
   expectStar,
@@ -40,14 +40,16 @@ import {
 import { noteFocus } from "../../fixtures/intake-create";
 import { expectLanded, NARROW, tabTo } from "../../fixtures/intake-focus";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { retryButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { layoutButton, modulesPath, moduleRow } from "../../fixtures/module-pages";
 import { recordVisit } from "../../fixtures/recent-visits";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
+import { workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H20's page version for the favorites and the home (M7 design 2, H20; M7/P7 spec 2.3, 2.5, 2.9, R6, R9, R13; re-98

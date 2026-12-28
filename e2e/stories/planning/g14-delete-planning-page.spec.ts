@@ -15,15 +15,16 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { watchPage } from "../../fixtures/browser";
-import { chooseFromMenu, cyclesPath, itemMenu, toast } from "../../fixtures/cycle-pages";
+import { chooseFromMenu, cyclesPath, itemMenu } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { closedWithin, modalDialog } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { cycleListWorld } from "../../fixtures/planning-list-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // The admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there,
 // taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that

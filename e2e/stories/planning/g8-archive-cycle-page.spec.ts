@@ -1,26 +1,21 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import {
   archivedCyclesPath,
   chooseFromMenu,
   cyclePagesWorld,
   cycleSection,
   cyclesPath,
-  dismissToasts,
-  failedLoads,
   itemMenu,
   linkedCycles,
   menuEntries,
-  nerveDay,
   openCyclesList,
-  recordApi,
   sectionToggle,
-  seenBy,
-  toast,
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
 import {
   announced,
   closedByEscape,
@@ -31,8 +26,10 @@ import {
 } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { APP, FAVORITES, PROJECT, PROJECT_CYCLES, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
-import { answerTo, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { answerTo, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G8's page version (M6 P5a spec 2.5, 2.9, R11, R12): a project's ended cycles archived from its list, its archive of
 // cycles, a cycle's preview there, and its restore, by its member in his browser; and the archive while it holds no

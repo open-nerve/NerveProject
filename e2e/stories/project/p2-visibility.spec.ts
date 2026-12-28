@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -11,13 +12,13 @@ import {
 } from "../../fixtures/api";
 import { expectMember } from "../../fixtures/assert/project";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { PROJECT_MEMBER, valued } from "../../fixtures/mounts";
+import { registerOnboarded } from "../../fixtures/people";
 import { pageContent } from "../../fixtures/project-pages";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // P2, the projects' list and who sees them, and joining (M3 design 2, 3.4, 3.5, 3.19); the page versions, with the

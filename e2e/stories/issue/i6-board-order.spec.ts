@@ -15,9 +15,11 @@ import {
   expectIssueUpdated,
   madeBy,
 } from "../../fixtures/assert/issue";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { issueBlock } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import {
   issueListProject,
@@ -26,7 +28,6 @@ import {
   expectListPageQuiet,
   expectListOrder,
 } from "../../fixtures/issue-list-page";
-import { registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { dragOnto } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
 

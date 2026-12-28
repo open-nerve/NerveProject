@@ -1,6 +1,7 @@
 import { accept, changeRole, invite, inviteAndAccept, listMembers } from "../../fixtures/api";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
+import { newAccount } from "../../fixtures/people";
 import { expectImageBytes, imageRows, imageSHA } from "../../fixtures/profile-images";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";

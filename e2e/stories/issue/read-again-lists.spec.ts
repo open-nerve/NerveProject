@@ -3,9 +3,9 @@
 // again, while it is read again itself for one that has moved, and as the user comes back to it from another page.
 import type { Locator, Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, readProjectPreferences, type Api } from "../../fixtures/api";
 import { createIssueReaction } from "../../fixtures/comments";
-import { recordApi } from "../../fixtures/cycle-pages";
 import {
   expectListOrder,
   expectListPageQuiet,
@@ -26,9 +26,8 @@ import {
   type MemberProject,
   type Recorded,
 } from "../../fixtures/read-again";
-import { holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
+import { holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 /** Has the member's page list the project by state in layout, in the order its work items were made. */
 async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanban") {

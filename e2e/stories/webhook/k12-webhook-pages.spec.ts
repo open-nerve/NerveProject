@@ -5,12 +5,12 @@ import { secretSealedOf, webhookRowOf, webhooksOf } from "../../fixtures/assert/
 import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import {
   expectQuietConsole,
+  failedLoads,
+  type PageWatch,
   refuseClipboardWrites,
   requestsElsewhere,
   watchPage,
-  type PageWatch,
 } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -19,11 +19,13 @@ import {
   sentWithin,
 } from "../../fixtures/dialogs";
 import { tabTo } from "../../fixtures/intake-focus";
+import { tabKey } from "../../fixtures/keys";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
-import { answerTo, bodiesSentTo, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // K12, a workspace's webhook pages (M8 design 2 K12, 3.4, 3.6; M8 P4 spec §2.9): the page versions of the API stories
 // (k1-webhooks.spec.ts, k2-webhook-delivery.spec.ts; K1's, K6's and K9's pairs, M8 P6 spec §2.10). Here: the create, by

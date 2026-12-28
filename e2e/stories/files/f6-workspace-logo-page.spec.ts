@@ -4,11 +4,11 @@ import { watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { expectDecoded, profileImagePage } from "../../fixtures/profile-images-page";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 pageFileStory(
   "F6 (page): admin binds a workspace icon without losing draft fields; members and guests only display it",

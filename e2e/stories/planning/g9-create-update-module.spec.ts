@@ -14,8 +14,9 @@ import {
   type ModuleMemberRow,
   type ModuleRow,
 } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createModule, listModules, moduleCalls, readModule } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G9, creating and changing a project's modules (M6 design 3.2, M6 P2 spec 2.3, R2, R4, R5, R8): the name, unique in

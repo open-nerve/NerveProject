@@ -9,7 +9,8 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectMembers, type MemberRow } from "../../fixtures/assert/project";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // P5, a project's members (M3 design 2, 3.5, 3.7, 7.6): adding them, changing a role, removing a member, leaving.

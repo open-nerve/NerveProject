@@ -3,8 +3,9 @@ import type { TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { createIssue, issueDeleted, updateIssue } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import {
   createWebhook,

@@ -9,8 +9,8 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, dismissToasts, recordApi, toast } from "../../fixtures/cycle-pages";
 import { cycleCalls } from "../../fixtures/cycles";
+import { dayFromToday } from "../../fixtures/days";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { issueBlock } from "../../fixtures/locators/issue-list";
@@ -18,7 +18,6 @@ import { groupByToggle, removeFilterButtons } from "../../fixtures/locators/list
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule, moduleCalls } from "../../fixtures/modules";
 import {
-  bodiesSent,
   cycleListWorld,
   listQueries,
   shownItems,
@@ -27,8 +26,9 @@ import {
 } from "../../fixtures/planning-list-pages";
 import { ids, idsDown } from "../../fixtures/planning-lists";
 import { dragOnto } from "../../fixtures/project-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G15's page version, the work items' side (M6 P7b spec 2.3–2.8, 2.14; R3, R4, R7, R9, R17): Web's list as mem uses it
 // in his browser, by its cycles and its modules. Its filter by cycle offers No cycle and the cycles that are not

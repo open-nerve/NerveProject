@@ -1,6 +1,6 @@
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { createPAT, emailFor, shownNameOf } from "../../fixtures/auth";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, transitionsEnded, watchPage } from "../../fixtures/browser";
 import {
   closedByComposingEscape,
   closedByEscape,
@@ -10,11 +10,11 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { tabCycle } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
+import { registerOnboarded } from "../../fixtures/people";
 import { selectCommand } from "../../fixtures/power-k";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { tabCycle } from "../../fixtures/project-pages";
-import { registerOnboarded, transitionsEnded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // S6, the modal dialogs the workspace's pages open that no other story does (M3 closeout: every dialog is ModalCore,

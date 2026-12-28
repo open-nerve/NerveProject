@@ -1,5 +1,6 @@
 import type { Locator, Page, Response } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -15,16 +16,15 @@ import {
   type ProjectPreferencesUpdate,
 } from "../../fixtures/api";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expectActive } from "../../fixtures/menus";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { dragOnto } from "../../fixtures/project-pages";
-import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P8, a member's display settings in a project (M3 design 2, 3.18): through the API, and through the project's header
 // and the sidebar (7.6).

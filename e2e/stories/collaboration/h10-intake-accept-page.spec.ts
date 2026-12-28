@@ -1,8 +1,7 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { intakeRowOf, notificationRowsOf, triageActivities } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { triageIntakeIssue } from "../../fixtures/intake";
 import {
   descriptionReady,
@@ -23,9 +22,9 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSentTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H10's page version, its acceptance (M7 design 2, 3.5; P5a spec 2.4, 2.8, 2.12, R4, R12, R14, R28, R29, R35; re-94
 // I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal.

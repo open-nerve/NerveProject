@@ -1,11 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { c12Evidence } from "../../fixtures/c12-evidence";
+import { registerOnboarded } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { watchPage } from "../../fixtures/browser";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { anotherTabSignsIn, bearer, emailFor } from "../../fixtures/auth";
-import { sentHeld, answerTo, registerOnboarded, transitionsEnded } from "../../fixtures/settings-pages";
 
 test("C7: keyboard theme selection waits for confirmation, reports native refusal, then reloads only after success", async ({
   api,

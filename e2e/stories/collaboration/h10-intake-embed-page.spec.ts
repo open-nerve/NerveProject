@@ -1,10 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { addressIs, expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createLabel } from "../../fixtures/api";
 import { intakeRowOf } from "../../fixtures/assert/intake";
-import { addressIs, expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
-import { failedLoads, recordApi, seenBy, tabKey } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import { createIssue } from "../../fixtures/issues";
@@ -24,13 +23,15 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
+import { tabKey } from "../../fixtures/keys";
 import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { expectPopupBesideButton } from "../../fixtures/menus";
 import { detailPath, expectNothingSelected, notificationsPath } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { answerTo, expectPopupBesideButton, moveWithinApp } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H10's page version, a work item of a project's intake embedded in the notifications page (M7 design 2, 3.5; P5b spec
 // 2.5, R16–R18, R26, R27, R30; re-95 I3, O5, O7): a notification of one not accepted (pending, snoozed, declined)

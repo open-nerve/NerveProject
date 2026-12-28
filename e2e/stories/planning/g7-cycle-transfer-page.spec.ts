@@ -12,9 +12,8 @@ import {
   type LastWrite,
 } from "../../fixtures/assert/issue-planning";
 import { expectCountedInDatabase, frozenSnapshot, snapshotOf } from "../../fixtures/assert/progress";
-import { newAccount } from "../../fixtures/auth";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { cyclePath, cycleRow, cyclesPath, failedLoads, sectionToggle, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { cyclePath, cycleRow, cyclesPath, sectionToggle } from "../../fixtures/cycle-pages";
 import {
   onboard,
   pageSignIn,
@@ -33,6 +32,7 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
+import { newAccount, seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import {
   burndown,
@@ -43,8 +43,9 @@ import {
   progressWorld,
   type Progress,
 } from "../../fixtures/planning-progress";
-import { answerTo, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G7's page version (M6 P5a spec 2.2, 2.5, 2.9, R8, R12): an ended cycle's unfinished work items transferred by its
 // member in his browser, from its list's row and from its page's banner, to a cycle that has not ended. The API

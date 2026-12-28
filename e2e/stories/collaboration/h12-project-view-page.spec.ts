@@ -1,17 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { menuEntries } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
+import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import {
   expectDraftControls,
   expectQueryHolds,
@@ -29,7 +31,6 @@ import {
   viewsRead,
 } from "../../fixtures/view-pages";
 import { savedQuery, viewCalls, viewDefaults } from "../../fixtures/views";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, a project's view's page (M7 design 3.7; P6a spec 2.2, 2.6, 2.7, 2.11; R2, R6, R9, R10, R29):
 // opened, it reads the view once, its own read whatever SWR keeps, and then the project's work items under the view's

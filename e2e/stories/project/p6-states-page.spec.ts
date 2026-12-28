@@ -20,12 +20,13 @@ import {
   pageBehindHidden,
   sentWithin,
 } from "../../fixtures/dialogs";
+import { tabCycle } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import { dragOnto, tabCycle } from "../../fixtures/project-pages";
-import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { dragOnto } from "../../fixtures/project-pages";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { createState, stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P6's page version (M3 design 2, 3.17, 7.6): a project's states on its settings page, as its admin changes them, and
 // as its member and a workspace admin who is its member see them. The API version is p6-states.spec.ts.

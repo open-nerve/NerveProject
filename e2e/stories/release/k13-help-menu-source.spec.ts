@@ -3,7 +3,7 @@ import { expectSourceOfTheRunningCommit } from "../../fixtures/assert/instance";
 import { emailFor } from "../../fixtures/auth";
 import { requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { tourTaken } from "../../fixtures/home-pages";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K13, the version and the source (M8 design §2 K13, §7; M8 P7c spec §2.8, R3): the page version. The help menu's last

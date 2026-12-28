@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
-import { expectArrival } from "../fixtures/auth-pages";
-import { dayFromToday } from "../fixtures/cycle-pages";
+import { expectArrival, moveWithinApp } from "../fixtures/addresses";
+import { dayFromToday } from "../fixtures/days";
 import { issueArchived } from "../fixtures/issues";
 import { displayPanel } from "../fixtures/issue-filters-page";
 import { addFilterButton, groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
@@ -10,7 +10,7 @@ import { turnModules } from "../fixtures/module-pages";
 import { createModule } from "../fixtures/modules";
 import { cycleListWorld, listQueries, shownItems } from "../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G15's acceptance check of a project's archive of work items by its cycles and modules (M6 P8 spec 2.4, 2.11; P7b

@@ -1,12 +1,12 @@
 import { bearer, login } from "../../fixtures/auth";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { anotherBrowser } from "../../fixtures/people";
 import { expectDecoded, profileImagePage, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { filePixel } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 import { test } from "../../fixtures/profile-image-wire";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 pageFileStory(
   "F5 (page): real avatar and cover uploads bind separately, replace same-name bytes, survive reload and a new login, and clear",

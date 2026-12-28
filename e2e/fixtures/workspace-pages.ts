@@ -1,48 +1,13 @@
-import { expect, type Browser, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, type Locator, type Page, type Response } from "@playwright/test";
 
 import type { WorkspaceInvitation } from "./api";
-import { password, signInContext, type AuthTokens } from "./auth";
-import { submitSignIn } from "./auth-pages";
-import { watchPage, type PageWatch } from "./browser";
 import { modalDialog, pageBehindHidden, sentWithin } from "./dialogs";
 import { deleteButton } from "./locators/controls";
 import { workspaceMenuButton } from "./locators/workspace-menu";
-import { answerTo, expectListBesideButton, sentTo } from "./settings-pages";
+import { expectListBesideButton } from "./menus";
+import { answerTo, sentTo } from "./requests";
 
 // The workspace's pages (M3 design 7.5), as a person uses them.
-
-/**
- * A page of a browser of its own, signed in with tokens at the nerve of baseURL: another person's, beside the test's
- * page, on the clock of timezoneId when given (the machine's otherwise). Its context closes when the test's function
- * returned by it is called.
- */
-export async function anotherBrowser(
-  browser: Browser,
-  baseURL: string,
-  tokens: AuthTokens,
-  timezoneId?: string
-): Promise<{ page: Page; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL, timezoneId });
-  await signInContext(context, baseURL, tokens);
-  return { page: await context.newPage(), close: () => context.close() };
-}
-
-/**
- * Signs the account of email in through the sign-in form, in a browser of its own at the nerve of baseURL, watched
- * from its first page: resolves once nerve has let it in. Its context closes when the function returned is called.
- */
-export async function signInAnew(
-  browser: Browser,
-  baseURL: string,
-  email: string
-): Promise<{ page: Page; watch: PageWatch; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  const watch = await watchPage(page);
-  await page.goto("/");
-  expect(await submitSignIn(page, email, password), `the sign-in of ${email}`).toBe(200);
-  return { page, watch, close: () => context.close() };
-}
 
 /**
  * Opens the workspace of id through the workspace menu of page, which shows a workspace: resolves with what the page

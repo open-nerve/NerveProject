@@ -1,9 +1,9 @@
 import type { TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, slugFor, type Api } from "./api";
-import { newAccount } from "./auth";
 import { createIssueComment } from "./comments";
 import { createDraft, createIssue } from "./issues";
+import { newAccount } from "./people";
 
 /** Actual owner endpoints furnish the six host kinds; no database writes. */
 export async function fileWorld(api: Api, info: TestInfo) {

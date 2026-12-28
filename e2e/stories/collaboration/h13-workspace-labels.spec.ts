@@ -12,7 +12,8 @@ import {
   type LabelCreate,
   type Project,
 } from "../../fixtures/api";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H13's label catalog, the labels of a workspace's projects at once (M7 P6b spec 2.1, R16): the API version. A member

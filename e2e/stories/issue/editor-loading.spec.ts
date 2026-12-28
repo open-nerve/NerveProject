@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator } from "@playwright/test";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
@@ -7,14 +8,15 @@ import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
 import { displayButton } from "../../fixtures/locators/list-controls";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { createIssue } from "../../fixtures/issues";
 import { password } from "../../fixtures/auth";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { answerTo, expectPopupBesideButton, transitionsEnded } from "../../fixtures/settings-pages";
-import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { editorChunks, holdEditorImplementation } from "../../fixtures/editor-chunks";
 
 test("C10 (page): an open peek display panel follows its button when the editor finishes loading", async ({

@@ -4,7 +4,6 @@ import type { Page } from "@playwright/test";
 import { readProjectPreferences } from "../../fixtures/api";
 import { login } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import { shownWithin } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
@@ -17,9 +16,8 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { listGroup } from "../../fixtures/locators/issue-list";
 import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.13, §2.14 item 3; M6-14): a grouping nerve keeps that the
 // layouts have no columns for (target_date, which only the API saves) draws no group and never throws: the list, the

@@ -8,7 +8,7 @@ import {
 } from "../../fixtures/issue-list-page";
 import { readProjectPreferences } from "../../fixtures/api";
 import { unnamedControls } from "../../fixtures/names";
-import { sentHeld } from "../../fixtures/settings-pages";
+import { sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 /** Whether button is in sight, nothing over it: neither the group's header nor its quick add, which stay as the rows scroll. */

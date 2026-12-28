@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { Response } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createApi, createWorkspace, invitationTo, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
 import {
   countWorkspaces,
@@ -11,14 +12,14 @@ import {
   lastWorkspaceOf,
 } from "../../fixtures/assert/workspace";
 import { anotherTabSignsIn, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { deferred } from "../../fixtures/deferred";
 import { enabledWithin } from "../../fixtures/dialogs";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
-import { answerTo, holdAnswer, holdScripts, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, holdScripts, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, invitationLinkOf } from "../../fixtures/workspace-pages";
+import { invitationLinkOf } from "../../fixtures/workspace-pages";
 
 // W1, create a workspace (M3 design 2, 3.10, 3.11), at /create-workspace and in the onboarding (7.4).
 

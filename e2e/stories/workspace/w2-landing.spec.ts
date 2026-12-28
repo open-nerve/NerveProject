@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -14,20 +15,12 @@ import {
   lastWorkspaceOf,
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { furnishWorkspace } from "../../fixtures/furnish";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded, signInAnew } from "../../fixtures/people";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import {
-  deleteFromGeneralPage,
-  endMembership,
-  pickRole,
-  signInAnew,
-  switchWorkspace,
-} from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { deleteFromGeneralPage, endMembership, pickRole, switchWorkspace } from "../../fixtures/workspace-pages";
 
 // W2, where an account lands once signed in (M3 design 2). The landing rule is the web app's: the page version
 // follows it; the API version checks the list it rests on.

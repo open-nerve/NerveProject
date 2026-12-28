@@ -1,5 +1,6 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -10,7 +11,6 @@ import {
   type Api,
 } from "../../fixtures/api";
 import { expectDescriptionActivity } from "../../fixtures/assert/issue-collaboration";
-import { newAccount } from "../../fixtures/auth";
 import {
   activityPage,
   createIssue,
@@ -26,13 +26,14 @@ import { editable, editorImages } from "../../fixtures/locators/editor";
 import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList, type ListProject } from "../../fixtures/issue-list-page";
 import { composeSpelled, spellIn } from "../../fixtures/dialogs";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { answerTo, bodiesSentTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 
 /** The description, its versions and its activity, read without losing the database's sub-millisecond precision. */

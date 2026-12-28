@@ -7,9 +7,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
-import { nerveDay } from "../../fixtures/cycle-pages";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G8, archiving a project's cycles and restoring them (M6 design 3.3, M6 P1 spec R3): a completed cycle alone, its

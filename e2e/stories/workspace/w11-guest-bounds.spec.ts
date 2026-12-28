@@ -1,5 +1,6 @@
 import type { TestInfo } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   answer,
@@ -13,8 +14,7 @@ import {
 } from "../../fixtures/api";
 import { workspaceTables } from "../../fixtures/assert/catalog";
 import { expectMembership, expectMembershipEnded } from "../../fixtures/assert/workspace";
-import { accountId, bearer, emailFor, newAccount } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { accountId, bearer, emailFor } from "../../fixtures/auth";
 import { expectNoAddress, expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   announced,
@@ -27,7 +27,8 @@ import {
 import { jobsAtRest } from "../../fixtures/jobs";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { mainSidebar, workspaceMenuButton, workspaceMenuOf } from "../../fixtures/locators/workspace-menu";
-import { answerTo, holdAnswer, moveToWorkspace, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { askToEndMembership } from "../../fixtures/workspace-pages";
 

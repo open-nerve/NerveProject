@@ -1,4 +1,4 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { readFileSync } from "node:fs";
 import type { TestInfo } from "@playwright/test";
@@ -16,16 +16,17 @@ import {
   type Api,
 } from "../../fixtures/api";
 import { expectIssueList } from "../../fixtures/assert/issue";
-import { newAccount, accountId, emailFor } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { retryButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
 import { openCommands } from "../../fixtures/power-k";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { instantKey } from "../../fixtures/instant";
 import {
   createIssue,

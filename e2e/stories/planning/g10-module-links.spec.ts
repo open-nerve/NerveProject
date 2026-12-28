@@ -7,7 +7,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectModuleLinks, moduleLinkMoments, type ModuleLinkRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import {
   createModule,
   createModuleLink,
@@ -17,6 +17,7 @@ import {
   moduleLinkCrawls,
   updateModuleLink,
 } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G10, a module's links (M6 design 3.2, M6 P2 spec 2.3, R11): an address checked and given its scheme as a work

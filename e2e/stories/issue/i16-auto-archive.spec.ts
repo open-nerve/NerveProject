@@ -1,12 +1,13 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
-import { login, newAccount, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { login, shownNameOf } from "../../fixtures/auth";
 import { blockArchiveProject } from "../../fixtures/auto-archive";
 import { activityPage, createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { issueRow } from "../../fixtures/locators/issue-list";
-import { answerTo } from "../../fixtures/settings-pages";
+import { newAccount } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { listStates } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
 

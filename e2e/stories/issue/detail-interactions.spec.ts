@@ -1,17 +1,17 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel } from "../../fixtures/api";
 import { createIssue, createIssueRelations } from "../../fixtures/issues";
 import { createIssueLink } from "../../fixtures/links";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
-import { refuseClipboardWrites } from "../../fixtures/browser";
+import { refuseClipboardWrites, transitionsEnded } from "../../fixtures/browser";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
 
 for (const control of ["identifier", "detail", "link", "relation", "sub-item", "peek"] as const) {

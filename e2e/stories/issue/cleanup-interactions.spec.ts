@@ -1,4 +1,4 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
@@ -11,7 +11,7 @@ import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { VISIT } from "../../fixtures/mounts";
 import { expect, test } from "../../fixtures/test";
 

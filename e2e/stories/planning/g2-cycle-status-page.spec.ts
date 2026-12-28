@@ -11,9 +11,8 @@ import {
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { clockTest as test, expect } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // G2's page version (M6 P5a spec 2.5, 2.9, R5, R6): a project's cycles list in its parts by the status nerve gives
 // each cycle, read from its days on the project's calendar day (M6 design 3.2), never from the browser's. The API

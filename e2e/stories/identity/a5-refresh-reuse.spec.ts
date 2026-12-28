@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { expectRevoked, sessionOf } from "../../fixtures/assert/session";
-import { expectArrival, signInPath } from "../../fixtures/auth-pages";
+import { signInPath } from "../../fixtures/auth-pages";
 import { bearer, emailFor, recordOf, refresh, register } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { expect, test } from "../../fixtures/test";

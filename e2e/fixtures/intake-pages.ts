@@ -17,14 +17,11 @@ import type { Issue } from "./issues";
 import { descriptionOf, newCommentEditor } from "./locators/issue-detail";
 import { dialogDescription } from "./locators/issue-dialog";
 import { mainSidebar } from "./locators/workspace-menu";
-import { person } from "./notification-pages";
-import { answerTo, expectPopupBesideButton } from "./settings-pages";
+import { expectPopupBesideButton } from "./menus";
+import { person } from "./people";
 
 // A project's intake page (M7 P5a spec 2.5–2.8, 2.12), as a person uses it: its address and its list's reads, what a
-// story finds on it by role and name, and the world of its stories. What its stories share with the cycle and the
-// notification pages' (recordApi, toast, dismissToasts, tabKey, tabStops, failedLoads, seenBy; person, zonedDay,
-// zonedMoment) they import from cycle-pages.ts and notification-pages.ts, not copied here; their database reads are
-// assert/intake.ts's.
+// story finds on it by role and name, and the world of its stories. Their database reads are assert/intake.ts's.
 
 /**
  * The world of the intake page's stories: alice's workspace Acme and its project Web, its intake turned on, of which
@@ -97,19 +94,6 @@ export async function submitNamed<const Names extends readonly string[]>(
     names.map((name) => ({ name }))
   );
   return issues as { readonly [K in keyof Names]: Issue };
-}
-
-/**
- * The calendar day, YYYY-MM-DD, days after the one the browser's clock shows (before it when negative), in the browser's
- * time zone (the story's timezoneId), asked of the browser as the story is about to act: the page's today then, not the
- * test process's, which a story reads seconds before the page does (zonedDay), across a midnight of the zone at times.
- */
-export function browserDay(page: Page, days: number): Promise<string> {
-  return page.evaluate((after) => {
-    const now = new Date();
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + after);
-    return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  }, days);
 }
 
 /** The address of the intake page of the project of projectId in the workspace of slug. */
@@ -290,46 +274,4 @@ export async function descriptionReady(modal: Locator): Promise<void> {
 /** The field of a new comment on the work item issue, on the intake page's detail: its editor. */
 export function commentField(page: Page, issue: Issue): Locator {
   return newCommentEditor(intakeDetail(page), issue.id);
-}
-
-/** A write of the API that a page sent: "<method> <path>", and its body, as JSON (null for none). */
-export type ApiWrite = { write: string; body: unknown };
-
-/**
- * The writes of the API that page sends from now on, in the order they leave it (the array grows as they do), its
- * session's refreshes aside: each read as it leaves, never stopped. Chromium shows a fetch's body only to a route, so
- * there a route lets each request through; WebKit, its requests routed before the app's code loads, fetches what the
- * app preloaded anew and warns that it went unused (I2), so there, and in Firefox, nothing is routed.
- */
-export async function writesSeen(page: Page, browserName: string): Promise<ApiWrite[]> {
-  const writes: ApiWrite[] = [];
-  if (browserName === "chromium")
-    await page.route(
-      (url) => url.pathname.startsWith("/api/"),
-      (route) => route.fallback()
-    );
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    // a visit's record is not the intake's write: H17 (page) asserts it (M7/P7 spec 2.13, R26)
-    if (request.method() === "POST" && pathname === "/api/v0/me/recent-visits") return;
-    if (request.method() !== "GET" && pathname.startsWith("/api/v0/") && !pathname.startsWith("/api/v0/auth/"))
-      writes.push({ write: `${request.method()} ${pathname}`, body: request.postDataJSON() });
-  });
-  return writes;
-}
-
-/**
- * Resolves, once nerve has answered it, with the body of the write of method to path that act makes page send, as
- * writes (writesSeen's) saw it leave, and the answer's status.
- */
-export async function wrote(
-  page: Page,
-  writes: readonly ApiWrite[],
-  method: string,
-  path: string,
-  act: () => Promise<unknown>
-): Promise<[unknown, number]> {
-  const at = writes.length;
-  const answer = await answerTo(page, method, path, async () => void (await act()));
-  return [writes[at]?.body, answer.status()];
 }

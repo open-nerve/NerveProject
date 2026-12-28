@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   type Api,
@@ -13,11 +14,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { accountId, emailFor, named, newAccount, password } from "../../fixtures/auth";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { accountId, emailFor, named, password } from "../../fixtures/auth";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import type { Page, TestInfo } from "@playwright/test";
 import { watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { descriptionBox } from "../../fixtures/locators/issue-detail";
 import { groupHeaders, issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
@@ -28,7 +28,8 @@ import {
   removeFilterButtons,
 } from "../../fixtures/locators/list-controls";
 import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListPageQuiet,
@@ -36,7 +37,6 @@ import {
   openIssueList,
   scrollToLastListRow,
 } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { createIssueComment } from "../../fixtures/comments";
 import { createIssue, listMemberIssues, memberIssuesListed, type MemberIssueQuery } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";

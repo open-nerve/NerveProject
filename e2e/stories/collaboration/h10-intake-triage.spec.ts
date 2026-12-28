@@ -7,7 +7,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { intakeIssueTriaged, submitIntakeIssue, triageIntakeIssue, type IntakeTriage } from "../../fixtures/intake";
 import {
@@ -20,6 +20,7 @@ import {
   type Issue,
 } from "../../fixtures/issues";
 import { notificationsSent } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 

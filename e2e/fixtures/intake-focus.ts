@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { expectArrival } from "./auth-pages";
+import { expectArrival } from "./addresses";
 import { intakeDetail, intakeRow } from "./intake-pages";
 import type { Issue } from "./issues";
 import { chooseByKeyboard } from "./menus";

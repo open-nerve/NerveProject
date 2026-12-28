@@ -1,18 +1,18 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { addressIs, moveWithinApp } from "../../fixtures/addresses";
 import { answer, createWorkspace, slugFor } from "../../fixtures/api";
 import { bearer, emailFor, password } from "../../fixtures/auth";
-import { addressIs, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
-import { moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationFormRow } from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.14 item 1): accounts. One rule of e-mail addresses for
 // the pages and nerve (§2.6, M3-08): an address is printable ASCII, an internationalised domain comes in its xn-- form

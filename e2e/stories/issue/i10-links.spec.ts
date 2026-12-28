@@ -17,7 +17,6 @@ import {
   linkUpdatedRow,
   madeBy,
 } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
 import { createIssue } from "../../fixtures/issues";
 import { startLinkPage, type LinkPage } from "../../fixtures/link-page";
 import {
@@ -30,10 +29,11 @@ import {
   updateIssueLink,
 } from "../../fixtures/links";
 import { deleteItem } from "../../fixtures/locators/controls";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
 // URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without

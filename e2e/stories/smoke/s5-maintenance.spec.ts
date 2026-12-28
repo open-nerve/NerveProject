@@ -1,8 +1,8 @@
 import { emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { toast } from "../../fixtures/cycle-pages";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 /** The page's first request, for the instance's settings, which it needs before anything else (InstanceWrapper). */
 const instance = "**/api/v0/instance";

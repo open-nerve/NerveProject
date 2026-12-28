@@ -2,10 +2,10 @@
 import { randomBytes } from "node:crypto";
 
 import { chooseAttachment, contentFilesPage, type ContentFile } from "../fixtures/content-files-page";
-import { toast } from "../fixtures/cycle-pages";
 import { pageFileStory } from "../fixtures/file-story";
 import { issueTitle } from "../fixtures/locators/issue-detail";
 import { expect } from "../fixtures/test";
+import { toast } from "../fixtures/toasts";
 
 // Chromium alone lets a test hold the page's own upload to a slow line (DevTools network conditions). The transfer
 // budget is the grace (15 s by default) plus the size at the minimum rate, so this upload outlasts the grace alone.

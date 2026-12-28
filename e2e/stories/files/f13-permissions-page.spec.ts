@@ -4,12 +4,12 @@
 // (M8 P6 spec §2.7, R7).
 import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { assetCountOf } from "../../fixtures/assert/storage";
-import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
-import { failedLoads, toast } from "../../fixtures/cycle-pages";
 import { createIssue } from "../../fixtures/issues";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // A member made a guest, on the page that has not read his role since, is refused the next attachment of his own work
 // item and nerve stores no row; taken out of the project, his download of the file he attached there is refused

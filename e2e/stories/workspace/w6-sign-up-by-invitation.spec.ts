@@ -1,14 +1,14 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { accept, createApi, createWorkspace, invite, slugFor, type WorkspaceInvitation } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded, expectRegistered } from "../../fixtures/assert/identity";
 import { expectInvitations, expectMembership, lastWorkspaceOf } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, password, registeredPAT, type RegisterInvitation } from "../../fixtures/auth";
-import { expectArrival, fillSignUp, formAlert, submitSignIn, submitSignUp } from "../../fixtures/auth-pages";
+import { fillSignUp, formAlert, submitSignIn, submitSignUp } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
-import { registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // W6, sign up by an invitation while sign-up is off (M3 design 2, 3.8, 7.4; decision 1).
 

@@ -1,7 +1,8 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { readProjectPreferences } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { followAccessToken } from "../../fixtures/browser";
-import { toast, turnCycles } from "../../fixtures/cycle-pages";
+import { turnCycles } from "../../fixtures/cycle-pages";
 import { changeCyclePreferences, cyclePreferencesRead } from "../../fixtures/cycles";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
@@ -13,7 +14,6 @@ import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/lo
 import { addIssueButton, groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
 import { groupByToggle } from "../../fixtures/locators/list-controls";
 import {
-  bodiesSent,
   chooseFromRow,
   cycleListWorld,
   deleteAttachment,
@@ -32,9 +32,10 @@ import {
   workItemLayoutButton,
 } from "../../fixtures/planning-list-pages";
 import { expectPages, ids, idsDown, memberships } from "../../fixtures/planning-lists";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { bodiesSent } from "../../fixtures/requests";
 import { storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G15, a cycle's page's work items (M6 P5b spec 2.1, 2.6, 2.10; M4 handoffs M6-01, M6-02; M5 handoff M5-M6-02), as
 // mem uses them in his browser: the cycle's own work items in each layout under the page's own preferences, an

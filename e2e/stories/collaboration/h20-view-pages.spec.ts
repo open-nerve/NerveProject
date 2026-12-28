@@ -1,21 +1,23 @@
 import type { Page, TestInfo } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { deferred } from "../../fixtures/deferred";
-import { itemMenu, menuEntries, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { closedByEscape, focusInDialog, hiddenWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectLanded, focusedName, tabTo } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { addFilterButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { rowOptions, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import {
   layoutButtons,
   listedViews,
@@ -29,7 +31,6 @@ import {
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
 import { VISIT } from "../../fixtures/mounts";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H20's page version for a project's views pages (M7 design 2, H20; P6a spec 2.4, 2.6–2.8, 2.11; R2, R9, R11, R26,
 // R28; re-96 I2, m6; v0 design 7.7): what a page sent or read belongs to its page and its session. A list of views

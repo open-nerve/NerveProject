@@ -1,9 +1,12 @@
+import { transitionsEnded } from "../../fixtures/browser";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { type Api, changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
 import { createIssue, issueRead } from "../../fixtures/issues";
 import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { expectListBesideButton, expectPopupBesideButton } from "../../fixtures/menus";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import {
   issueListProject,
@@ -11,13 +14,6 @@ import {
   openIssueList,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
-import {
-  answerTo,
-  sentHeld,
-  expectPopupBesideButton,
-  expectListBesideButton,
-  transitionsEnded,
-} from "../../fixtures/settings-pages";
 import { modalDialog, pageBehindHidden, composingKey } from "../../fixtures/dialogs";
 
 async function controlsProject(api: Api, info: TestInfo) {

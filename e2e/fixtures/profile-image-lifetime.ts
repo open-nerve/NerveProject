@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { deferred } from "./deferred";
-import { holdAnswer } from "./settings-pages";
+import { holdAnswer } from "./requests";
 import { filePixel } from "./storage";
 
 /** Pause one real boundary. PUT waits before transmission, so the browser still owns its credentials and bytes. */

@@ -1,12 +1,12 @@
 import type { Page, TestInfo } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
 import { emailFor, type AuthTokens } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { tourTaken } from "../../fixtures/home-pages";
 import { retryButton } from "../../fixtures/locators/controls";
+import { registerOnboarded } from "../../fixtures/people";
 import { failRouteModule } from "../../fixtures/route-modules";
-import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // S5, a page whose file cannot be had: the page is loaded again by itself once, in case nerve has a new build, and no

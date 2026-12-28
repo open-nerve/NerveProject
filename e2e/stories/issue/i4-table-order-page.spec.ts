@@ -3,7 +3,7 @@ import { c12Evidence } from "../../fixtures/c12-evidence";
 
 import { addProjectMembers, createLabel, inviteAndAccept, readProjectPreferences } from "../../fixtures/api";
 import { byId } from "../../fixtures/assert/issue";
-import { named, newAccount } from "../../fixtures/auth";
+import { named } from "../../fixtures/auth";
 import { createIssue } from "../../fixtures/issues";
 import {
   expectListPageQuiet,
@@ -11,6 +11,7 @@ import {
   openIssueList,
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 const tableOrders = [

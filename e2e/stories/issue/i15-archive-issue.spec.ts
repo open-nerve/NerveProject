@@ -1,9 +1,11 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { addFilterButton, displayButton } from "../../fixtures/locators/list-controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
@@ -39,12 +41,11 @@ import {
   createIssueComment,
   createIssueReaction,
 } from "../../fixtures/comments";
-import { accountId, bearer, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, bearer, emailFor } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import {
   createIssue,
   createIssueRelations,

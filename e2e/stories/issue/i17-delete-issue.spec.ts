@@ -1,11 +1,13 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
+import { transitionsEnded } from "../../fixtures/browser";
 import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueBlock } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
-import { recordApi, toast } from "../../fixtures/cycle-pages";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -21,7 +23,6 @@ import {
 import { collaborationRows } from "../../fixtures/assert/issue-collaboration";
 import { expectIssueDeleted } from "../../fixtures/assert/issue";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
-import { newAccount } from "../../fixtures/auth";
 import {
   createIssue,
   createIssueRelations,
@@ -42,8 +43,7 @@ import {
 } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { dragOnto } from "../../fixtures/project-pages";
-import { answerTo, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 /** Include complete asset rows in the old-branch, live-neighbour and author comparisons. */
 async function deletionRows(db: import("../../fixtures/db").Database, ids: string[]) {

@@ -14,7 +14,7 @@ import { fileWorld } from "./file-world";
 import { expandBelowDescription } from "./issue-detail-page";
 import type { Issue } from "./issues";
 import { descriptionOf } from "./locators/issue-detail";
-import { bodiesSentTo } from "./settings-pages";
+import { bodiesSentTo } from "./requests";
 import { filePixel, readFile } from "./storage";
 
 export type Prepared = components["schemas"]["PreparedAsset"];

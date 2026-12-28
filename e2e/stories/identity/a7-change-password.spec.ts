@@ -1,8 +1,9 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { accountOf, expectPasswordChanged, tokensOf } from "../../fixtures/assert/identity";
 import { bearer, createPAT, emailFor, login, password, recordOf, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, recordFocuses, watchPage } from "../../fixtures/browser";
-import { fieldBlock, registerOnboarded, submitPasswordChange } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { fieldBlock, submitPasswordChange } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // A7, changing the password (M2 design 2). The page keeps its own session,

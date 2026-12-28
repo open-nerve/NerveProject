@@ -9,7 +9,7 @@ import { titleField } from "../fixtures/locators/issue-dialog";
 import { modulesPath, noModulesYet, turnModules } from "../fixtures/module-pages";
 import { listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
-import { answerTo } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G1's and G9's acceptance check of the project of a new cycle's and a new module's dialog (M6 P8 spec 2.11; M2

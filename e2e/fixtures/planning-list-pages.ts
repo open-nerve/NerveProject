@@ -20,9 +20,8 @@ import { createIssue, type Issue, type IssueCreate } from "./issues";
 import { expectListPageQuiet } from "./issue-list-page";
 import { modulePath, turnModules } from "./module-pages";
 import { createModule, moduleCalls } from "./modules";
-import { registerOnboarded } from "./settings-pages";
+import { anotherBrowser, registerOnboarded } from "./people";
 import { stateIds } from "./states";
-import { anotherBrowser } from "./workspace-pages";
 
 // A cycle's or a module's page's work items (M6 P5b spec 2.1, 2.6, 2.10; P6b spec 2.2, 2.7, 2.10), as a person uses
 // them: the world of their stories, one of each domain over the same people and project, the work items a layout
@@ -337,23 +336,4 @@ export function quickAddButton(page: Page): Locator {
   return page.locator(
     "xpath=//button[normalize-space(.)='New work item'][not(ancestor::aside or ancestor::*[@role='complementary'])]"
   );
-}
-
-/**
- * The bodies, as JSON, of the requests of method to path that page sends from now on, in their order: the array grows
- * as they leave. Chromium shows a fetch's body only while the path is routed, so there it is routed through untouched;
- * WebKit and Firefox show it to the request event, and a route there would make WebKit fetch the modules the app had
- * already imported once more and report them unused (M4 P14 review, I2).
- */
-export async function bodiesSent(page: Page, browserName: string, method: string, path: string): Promise<unknown[]> {
-  if (browserName === "chromium")
-    await page.route(
-      (url) => url.pathname === path,
-      (route) => route.fallback()
-    );
-  const bodies: unknown[] = [];
-  page.on("request", (request) => {
-    if (request.method() === method && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON());
-  });
-  return bodies;
 }

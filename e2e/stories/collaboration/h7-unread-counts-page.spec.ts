@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -10,7 +11,6 @@ import {
 } from "../../fixtures/api";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
-import { recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
 import { issueRow } from "../../fixtures/locators/issue-list";
@@ -19,13 +19,14 @@ import {
   countRead,
   notificationWorld,
   notificationsPath,
-  person,
   unreadReach,
 } from "../../fixtures/notification-pages";
 import { notificationUpdated, notificationsSent } from "../../fixtures/notifications";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { person, seenBy } from "../../fixtures/people";
+import { recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H7's page version (M7 design 2, 3.4; P4 spec 2.4, 2.6, 2.11, R5, R6, re-93 m12): the caller's unread notifications

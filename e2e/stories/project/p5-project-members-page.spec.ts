@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -8,10 +9,8 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectMembers, type MemberRow } from "../../fixtures/assert/project";
-import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import {
   closedByEscape,
   closedWithin,
@@ -23,11 +22,11 @@ import {
 import { cancelButton } from "../../fixtures/locators/controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { answerTo, holdAnswer, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { endProjectMembership, leavingOf, removalOf } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, memberRow } from "../../fixtures/workspace-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { memberRow } from "../../fixtures/workspace-pages";
 
 // P5's page version (M3 design 2, 3.5, 3.7, 7.6): a project's members on its settings page, as a project admin who is
 // no workspace admin adds, changes and removes them, and as its members leave. The API version is

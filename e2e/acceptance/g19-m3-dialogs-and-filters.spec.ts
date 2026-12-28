@@ -2,7 +2,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import type { Api } from "../fixtures/api";
-import { watchPage } from "../fixtures/browser";
+import { transitionsEnded, watchPage } from "../fixtures/browser";
 import {
   chooseFromMenu,
   cyclePath,
@@ -12,15 +12,14 @@ import {
   itemMenu,
   linkedCycles,
   menuEntries,
-  tabKey,
 } from "../fixtures/cycle-pages";
 import { listCycles } from "../fixtures/cycles";
 import { closedByBackdropClick, closedByEscape, modalDialog, sentWithin } from "../fixtures/dialogs";
+import { tabKey } from "../fixtures/keys";
 import { titleField } from "../fixtures/locators/issue-dialog";
 import { listedOn, modulePath, modulesPath, openModulesList, turnModules } from "../fixtures/module-pages";
 import { createModule, listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
-import { transitionsEnded } from "../fixtures/settings-pages";
 import { expect, test } from "../fixtures/test";
 import { VISIT } from "../fixtures/mounts";
 

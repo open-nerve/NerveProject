@@ -7,9 +7,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
-import { nerveDay } from "../../fixtures/cycle-pages";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G3, changing and deleting a project's cycles (M6 P1 spec 2.3, R4, R5): the name, the description, the days, the

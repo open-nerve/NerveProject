@@ -1,7 +1,7 @@
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
 import { subscriptionRows } from "../../fixtures/assert/notification";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import {
   createIssue,
   issueRead,
@@ -10,6 +10,7 @@ import {
   listIssues,
   listMemberIssues,
 } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H1, subscribing to a work item and unsubscribing from it (M7 design 2, 3.1; P1a spec 2.3, 2.4): the API version.

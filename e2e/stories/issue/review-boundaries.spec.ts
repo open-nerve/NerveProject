@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -6,11 +7,10 @@ import {
   projectMemberWrites,
   readProjectPreferences,
 } from "../../fixtures/api";
-import { accountId, bearer, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, bearer, emailFor } from "../../fixtures/auth";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
@@ -25,9 +25,9 @@ import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 test.describe("New York date boundaries", () => {
   test.use({ timezoneId: "America/New_York" });

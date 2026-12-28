@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import type { components } from "@nerve/api-client";
 import type { Download } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { expectTokenStored } from "../../fixtures/assert/identity";
 import { anotherTabSignsIn, bearer, createPAT, emailFor, login, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   closedByBackdropClick,
@@ -16,16 +16,10 @@ import {
   pageBehindHidden,
 } from "../../fixtures/dialogs";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import {
-  answerTo,
-  expectPopupBesideButton,
-  expectTokenGone,
-  holdAnswer,
-  parseCsv,
-  recordTokensShown,
-  registerOnboarded,
-  sentHeld,
-} from "../../fixtures/settings-pages";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, sentHeld } from "../../fixtures/requests";
+import { expectTokenGone, parseCsv, recordTokensShown } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // A11, personal access tokens (M2 design 2).

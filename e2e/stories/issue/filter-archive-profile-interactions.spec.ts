@@ -1,4 +1,4 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page } from "@playwright/test";
 import { test } from "../../fixtures/filter-browser";
@@ -12,13 +12,13 @@ import {
   removeFilterButtons,
 } from "../../fixtures/locators/list-controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { expectPopupBesideButton } from "../../fixtures/menus";
 import { expect } from "../../fixtures/test";
 import { bearer } from "../../fixtures/auth";
-import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { issueListProject, openIssueList, expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
-import { expectPopupBesideButton, transitionsEnded } from "../../fixtures/settings-pages";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 
 async function searchAndClear(page: Page, search: string, noResults = "No options found") {

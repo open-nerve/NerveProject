@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { addressIs, expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, tabKey } from "../../fixtures/cycle-pages";
+import { addressIs, expectArrival } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { browserDay, zonedDay, zonedMoment } from "../../fixtures/days";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -25,7 +25,6 @@ import {
   type MenuPath,
 } from "../../fixtures/intake-focus";
 import {
-  browserDay,
   descriptionReady,
   expectHeaderOf,
   filterOption,
@@ -43,9 +42,9 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
+import { tabKey } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import { zonedDay, zonedMoment } from "../../fixtures/notification-pages";
-import { sentHeld } from "../../fixtures/settings-pages";
+import { sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H20's page version for the intake page's focus as a triage ends (M7 design 2, H20; P5a spec 2.8's R35, 2.12; re-94

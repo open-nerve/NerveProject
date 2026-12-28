@@ -14,10 +14,11 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { pageSettingsRows, type PageSettingsRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, cyclePreferencesChanged, cyclePreferencesRead } from "../../fixtures/cycles";
 import { validationFailed } from "../../fixtures/issue-planning";
 import { createModule, moduleCalls, modulePreferencesChanged, modulePreferencesRead } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G15, each account's display settings on a cycle's and a module's page (M6 design G15, M6 P3b spec 2.3, 2.4, 2.5,

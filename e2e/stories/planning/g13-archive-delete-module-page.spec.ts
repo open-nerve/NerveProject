@@ -1,18 +1,9 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  failedLoads,
-  itemMenu,
-  menuEntries,
-  recordApi,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { chooseFromMenu, itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import {
   announced,
   closedByEscape,
@@ -45,9 +36,10 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded, seenBy } from "../../fixtures/people";
+import { readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G13's page version (M6 P6a spec 2.6, R5, R11, R12): a project's closed modules archived from its list, its archive of
 // modules, a module's preview there, and its restore, by its member in his browser; a module's deletion, by those nerve

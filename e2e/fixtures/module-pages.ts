@@ -1,15 +1,14 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { expectArrival } from "./addresses";
 import { changeProject, type Api, type Project } from "./api";
 import type { ModuleRow } from "./assert/planning";
-import { expectArrival } from "./auth-pages";
 import { cyclePagesWorld, itemMenu } from "./cycle-pages";
 
 // A project's module pages (M6 P6a spec 2.6, 2.7, 2.8, 2.11), as a person uses them: their addresses, what a story
 // finds on them by role and name, the world of their stories and the rows of the database they make. What the module
-// pages show as the cycle pages do (a toast, a row's menu, the calendar of a range, the Tab stops of a dialog, the API
-// requests a page sends) is found by cycle-pages.ts's helpers. A page story and the API story of its number assert the
-// same rows of the database (assert/planning.ts).
+// pages show as the cycle pages do (a row's menu, the calendar of a range) is found by cycle-pages.ts's helpers. A page
+// story and the API story of its number assert the same rows of the database (assert/planning.ts).
 
 /**
  * Acme's world of the module pages' stories: the cycle pages' people and project (cyclePagesWorld), the admin's

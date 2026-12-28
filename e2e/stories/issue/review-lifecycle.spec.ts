@@ -1,6 +1,6 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, changeProject, inviteAndAccept } from "../../fixtures/api";
-import { bearer, newAccount } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { bearer } from "../../fixtures/auth";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
@@ -9,7 +9,8 @@ import { retryButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { newAccount } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 for (const status of [403, 404]) {

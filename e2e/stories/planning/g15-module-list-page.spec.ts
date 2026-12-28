@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { readProjectPreferences } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { followAccessToken } from "../../fixtures/browser";
@@ -27,7 +28,6 @@ import {
   workItemLayoutButton,
 } from "../../fixtures/planning-list-pages";
 import { expectPages, ids, idsDown } from "../../fixtures/planning-lists";
-import { moveWithinApp } from "../../fixtures/settings-pages";
 import { storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 

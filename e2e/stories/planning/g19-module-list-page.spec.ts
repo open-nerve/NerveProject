@@ -1,14 +1,14 @@
 import type { Page, Response } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
 import { anotherTabSignsIn, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
-import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import {
   listedOn,
@@ -32,9 +32,9 @@ import {
 } from "../../fixtures/planning-list-pages";
 import { memberships } from "../../fixtures/planning-lists";
 import { moduleProgress } from "../../fixtures/planning-progress";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // G19, a module's page's work items (M6 P6b spec 2.3, 2.6–2.8, 2.10, R3, R14, R15; M4 handoff M6-02; v0 design 7.7),
 // as mem and Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late

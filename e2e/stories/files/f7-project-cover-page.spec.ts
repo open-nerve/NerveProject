@@ -2,7 +2,7 @@ import { bearer } from "../../fixtures/auth";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { profileImagePage, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect } from "../../fixtures/test";
 
 pageFileStory(

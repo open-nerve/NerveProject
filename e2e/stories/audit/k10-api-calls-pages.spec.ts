@@ -1,14 +1,14 @@
 import type { Page, TestInfo } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import type { Api } from "../../fixtures/api";
 import { accountId, anotherTabSignsIn, bearer, createPAT, emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { tabKey } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import { tabTo } from "../../fixtures/intake-focus";
+import { tabKey } from "../../fixtures/keys";
 import { retryButton } from "../../fixtures/locators/controls";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K10, an account's log of its API calls (M8 design 2 K10, 3.8; M8 P4 spec §2.9): the page version of

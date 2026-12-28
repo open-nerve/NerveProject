@@ -19,10 +19,11 @@ import {
   workItemRows,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { ascendingIds, issuePlanningCalls, validationFailed } from "../../fixtures/issue-planning";
 import { createIssue, listIssues } from "../../fixtures/issues";
 import { createModule, moduleCalls } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G11, a work item's modules (M6 design 3.3, 3.8, M6 P3a spec 2.3, 2.4, R3, R4): it joins modules as it is created,

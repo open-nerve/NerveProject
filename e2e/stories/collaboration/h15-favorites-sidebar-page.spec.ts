@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Favorite } from "../../fixtures/favorites";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { composingEscape } from "../../fixtures/dialogs";
 import {
   dragFavorite,
@@ -27,11 +26,11 @@ import {
   storedOf,
 } from "../../fixtures/favorite-pages";
 import { APP, ARCHIVED, WORKSPACE, valued } from "../../fixtures/mounts";
-import { bodiesSentTo, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser } from "../../fixtures/people";
+import { bodiesSentTo, readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { viewCalls } from "../../fixtures/views";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { login } from "../../fixtures/auth";
 
 // H15's page version, the sidebar's favorites (M7 design 2, 3.8; M7/P7 spec 2.2–2.4, R2, R4–R8, R28): a workspace's

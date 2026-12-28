@@ -2,14 +2,15 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import type { Api } from "../fixtures/api";
-import { expectOutlinesWhole } from "../fixtures/browser";
-import { cyclePath, cycleSection, cyclesPath, dayFromToday, sectionToggle, tabKey } from "../fixtures/cycle-pages";
+import { expectOutlinesWhole, transitionsEnded } from "../fixtures/browser";
+import { cyclePath, cycleSection, cyclesPath, sectionToggle } from "../fixtures/cycle-pages";
+import { dayFromToday } from "../fixtures/days";
 import { addCondition, displayPanel } from "../fixtures/issue-filters-page";
+import { tabKey } from "../fixtures/keys";
 import { groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, moduleRow, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink } from "../fixtures/modules";
 import { cycleListWorld, openListPage, shownItems } from "../fixtures/planning-list-pages";
-import { transitionsEnded } from "../fixtures/settings-pages";
 import { expect, test } from "../fixtures/test";
 
 // G19's acceptance check of the focus outlines on the cycle and the module pages (M6 P8 spec 2.5, 2.11; M3 handoff 3;

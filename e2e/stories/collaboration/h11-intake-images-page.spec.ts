@@ -1,8 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { contentOf, intakeRowOf, uploadsNamed } from "../../fixtures/assert/intake";
-import { expectQuietConsole } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads } from "../../fixtures/browser";
 import { pasteInto, pngFile } from "../../fixtures/content-files-page";
-import { failedLoads } from "../../fixtures/cycle-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
@@ -12,7 +11,7 @@ import type { Issue } from "../../fixtures/issues";
 import { editorImages } from "../../fixtures/locators/editor";
 import { descriptionOf } from "../../fixtures/locators/issue-detail";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
-import { holdAnswer } from "../../fixtures/settings-pages";
+import { holdAnswer } from "../../fixtures/requests";
 import { expect } from "../../fixtures/test";
 
 // H11's page version, the images of the description of a work item of a project's intake (M7 design 2, 3.6; P5b spec

@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Page, Request, Response, TestInfo } from "@playwright/test";
 
@@ -13,7 +14,7 @@ import {
   type Project,
 } from "../../fixtures/api";
 import { accountId, emailFor, register, type AuthTokens } from "../../fixtures/auth";
-import { expectArrival, signInPath } from "../../fixtures/auth-pages";
+import { signInPath } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { addFilterButton, displayButton } from "../../fixtures/locators/list-controls";
@@ -35,7 +36,8 @@ import {
 } from "../../fixtures/mounts";
 import { createIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { watchStaticResources } from "../../fixtures/static-resources";
 import { expect, test } from "../../fixtures/test";
 

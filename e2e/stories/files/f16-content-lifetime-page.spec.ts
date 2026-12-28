@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, Request } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -22,7 +23,6 @@ import {
   textFile,
   type ContentFile,
 } from "../../fixtures/content-files-page";
-import { recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
@@ -42,10 +42,10 @@ import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { moveWithinApp } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { recordToasts, toast } from "../../fixtures/toasts";
 
 type Host = "detail" | "peek";
 type Issue = { id: string; sequence_id: number };

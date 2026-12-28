@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   cycleJoined,
   cycleLeft,
@@ -7,16 +8,17 @@ import {
   lastWrite,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
+import { dayFromToday } from "../../fixtures/days";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
-import { bodiesSent, cycleListWorld, rowOptions, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, expectListBesideButton, moveWithinApp, transitionsEnded } from "../../fixtures/settings-pages";
+import { expectListBesideButton } from "../../fixtures/menus";
+import { cycleListWorld, rowOptions, shownItems } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // G4's page version (M6 P7a spec 2.4–2.6, 2.11, R2, R4, R5, R14; M2 handoff 5(a), M3 handoff 3): a work item's cycle

@@ -5,9 +5,9 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { projectMembershipOf, projectMemberWrites, type Api } from "../../fixtures/api";
+import { failedLoads } from "../../fixtures/browser";
 import { createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import { chooseAttachment, textFile } from "../../fixtures/content-files-page";
-import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
@@ -25,9 +25,9 @@ import {
   scrollerOf,
   type MemberProject,
 } from "../../fixtures/read-again";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 type Host = "detail" | "peek";
 

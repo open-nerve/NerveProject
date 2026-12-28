@@ -1,5 +1,5 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { expectModuleRows, lastWrite } from "../../fixtures/assert/issue-planning";
-import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { ascendingIds } from "../../fixtures/issue-planning";
 import { issueRead } from "../../fixtures/issues";
@@ -8,7 +8,6 @@ import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import {
-  bodiesSent,
   chooseFromRow,
   dialogReads,
   moduleListWorld,
@@ -19,8 +18,9 @@ import {
   shownItems,
 } from "../../fixtures/planning-list-pages";
 import { memberships } from "../../fixtures/planning-lists";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { bodiesSent } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G15, a module's page's writes (M6 P6b spec 2.3–2.7, 2.10; M4 handoffs M6-01, M6-02), as mem makes them in his
 // browser: the page's new work items joining the module in one request each, a removal from the module that leaves the

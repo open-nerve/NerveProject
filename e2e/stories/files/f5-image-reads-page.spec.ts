@@ -9,8 +9,8 @@ import { createIssue } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { expectDecoded } from "../../fixtures/profile-images-page";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { s3Test } from "../../fixtures/s3-world";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 

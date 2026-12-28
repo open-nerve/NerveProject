@@ -14,8 +14,9 @@ import {
   moduleMoments,
   type ModuleRow,
 } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createModule, createModuleLink, listModules, moduleCalls, readModule } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G13, archiving a project's modules, restoring them and deleting them (M6 design 3.6, M6 P2 spec R3, 2.4): a

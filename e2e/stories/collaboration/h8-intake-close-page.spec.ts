@@ -1,8 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test";
 
 import { changeProject } from "../../fixtures/api";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { closedByBackdropClick, closedByEscape, sentWithin } from "../../fixtures/dialogs";
 import { holdEditorImplementation } from "../../fixtures/editor-chunks";
 import {
@@ -19,12 +18,14 @@ import {
 } from "../../fixtures/intake-create";
 import { focusedName } from "../../fixtures/intake-focus";
 import { intakePath, intakeWorld } from "../../fixtures/intake-pages";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
-import { answerTo, expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H8's page version, closing the create modal of a project's intake (M7 design 2, 3.5; P5b spec 2.1, 2.8, R4, R7,
 // R21, R28): one rule for Escape, the backdrop and Discard. A form with nothing typed closes, its description's editor

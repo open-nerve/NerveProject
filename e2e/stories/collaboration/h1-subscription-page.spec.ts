@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -9,17 +10,18 @@ import {
   projectMembershipOf,
 } from "../../fixtures/api";
 import { subscriptionRows } from "../../fixtures/assert/notification";
-import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, watchPage } from "../../fixtures/browser";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
-import { detailPath, notificationWorld, person } from "../../fixtures/notification-pages";
+import { detailPath, notificationWorld } from "../../fixtures/notification-pages";
+import { person, seenBy } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H1's page version (M7 design 2, 3.1, 3.10; P4 spec 2.3, 2.6, 2.11, R13, R14): subscribing to a work item and
 // unsubscribing from it in a person's browser, by the button of the detail's header and of the peek's, and by the

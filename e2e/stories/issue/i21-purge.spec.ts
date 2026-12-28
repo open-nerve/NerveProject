@@ -10,7 +10,7 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { accountId, bearer, createPAT, emailFor, login, newAccount } from "../../fixtures/auth";
+import { accountId, bearer, createPAT, emailFor, login } from "../../fixtures/auth";
 import { keysBelow, projectTables, workspaceTables } from "../../fixtures/assert/catalog";
 import { expectIssueDeleted } from "../../fixtures/assert/issue";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
@@ -23,6 +23,7 @@ import { createIssue, createIssueRelations, issueDeleted, issueRead } from "../.
 import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { completedLinkCrawl, createIssueLink } from "../../fixtures/links";
 import { expectModuleLinkCrawled } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { filePixel, furnishIssueFiles, storedFile, waitForFileSafety } from "../../fixtures/storage";
 import { clockTest as test, expect } from "../../fixtures/test";
 

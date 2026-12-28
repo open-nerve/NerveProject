@@ -1,20 +1,21 @@
 import type { components } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
-import { cyclePath, dismissToasts, recordApi, toast } from "../../fixtures/cycle-pages";
+import { cyclePath } from "../../fixtures/cycle-pages";
 import { createCycle, cyclePreferencesRead } from "../../fixtures/cycles";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { modulePath } from "../../fixtures/module-pages";
 import { createModule, modulePreferencesRead } from "../../fixtures/modules";
-import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentTo } from "../../fixtures/settings-pages";
+import { shownItems } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import {
   deleteLabel,
   expectQueryHolds,
@@ -27,7 +28,6 @@ import {
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults } from "../../fixtures/views";
 import { VISIT } from "../../fixtures/mounts";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, Save as (M7 P6a spec 2.4, 2.7, 2.11; R7, R8, R18, R28, R30): the view's page, the project's, a
 // cycle's and a module's each offer Save view once the page's filters hold a condition, to those who may make a view; its

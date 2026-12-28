@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createLabel } from "../../fixtures/api";
 import { contentOf, intakeNamesOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { browserDay } from "../../fixtures/days";
 import {
   EMPTY_INTAKE,
   createMore,
@@ -18,7 +18,6 @@ import {
   submitted,
 } from "../../fixtures/intake-create";
 import {
-  browserDay,
   expectHeaderOf,
   intakeEntry,
   intakePath,
@@ -26,14 +25,13 @@ import {
   rowName,
   selecting,
   shownRows,
-  writesSeen,
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
 import { editable } from "../../fixtures/locators/editor";
-import { answerTo } from "../../fixtures/settings-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
+import { anotherBrowser } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, writesSeen } from "../../fixtures/requests";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H8's page version, submitting a work item to a project's intake through its create modal (M7 design 2, 3.5; P5b
 // spec 2.1, 2.8, R5): its admin, a member and a guest each submit one, the body exactly what the form holds, an intake

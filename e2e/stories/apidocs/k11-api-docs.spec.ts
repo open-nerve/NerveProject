@@ -4,12 +4,12 @@ import { gzipSync } from "node:zlib";
 
 import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
+import { addressIs } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor, recordOf } from "../../fixtures/auth";
-import { addressIs } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
-import { tabKey } from "../../fixtures/cycle-pages";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { tabKey } from "../../fixtures/keys";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // K11, the public API document (M8 design §2 K11, §3.9; M8 P3b spec §2.10). K11 (API): nerve gives anyone, without a

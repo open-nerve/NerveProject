@@ -19,10 +19,11 @@ import {
   expectPreferences,
   expectWorkspaceDeleted,
 } from "../../fixtures/assert/workspace";
-import { accountId, bearer, emailFor, newAccount, register, registeredPAT } from "../../fixtures/auth";
+import { accountId, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { favorViewInFolder } from "../../fixtures/favorites";
 import { furnishIssueRows, furnishPlanningRows, furnishWebhook } from "../../fixtures/furnish";
 import { createDraft, draftRead, draftsListed } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createWorkspaceView } from "../../fixtures/views";
 

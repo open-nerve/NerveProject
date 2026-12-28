@@ -1,25 +1,19 @@
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import {
   calendarOf,
   cyclePagesWorld,
   cycleSection,
   cyclesPath,
-  dismissToasts,
-  failedLoads,
   linkedCycles,
-  nerveDay,
   pickDays,
-  seenBy,
   shownDay,
-  tabKey,
-  tabStops,
-  toast,
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
 import {
   announced,
   closedByEscape,
@@ -30,10 +24,13 @@ import {
   modalDialog,
   sentWithin,
 } from "../../fixtures/dialogs";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
-import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded, seenBy } from "../../fixtures/people";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G1's page version (M6 P5a spec 2.5, 2.6, 2.9): a project's cycles created from its cycles list, by its member in his
 // browser, through the new cycle dialog, its name composed by an input method too (M4 handoff M6-04). The API version

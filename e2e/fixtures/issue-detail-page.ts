@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { expectArrival } from "./addresses";
 import { password } from "./auth";
-import { expectArrival, signInPath, submitSignIn } from "./auth-pages";
+import { signInPath, submitSignIn } from "./auth-pages";
 import { watchPage } from "./browser";
 import type { ListProject } from "./issue-list-page";
 import type { Issue } from "./issues";

@@ -1,18 +1,19 @@
 import type { Page } from "@playwright/test";
 
+import { addressIs, expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
 import { accountId, emailFor } from "../../fixtures/auth";
-import { addressIs, expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { closedByEscape, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { tabTo } from "../../fixtures/intake-focus";
+import { tabKey } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // K12, a workspace's webhook pages (M8 design 2 K12, 3.6, 3.7; M8 P4 spec §2.9), continued from k12-webhook-pages:
 // the test delivery and the delivery log, the owner's alone; the deletion, and a webhook's page keyed by its id; the

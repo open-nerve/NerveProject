@@ -1,11 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { recordApi } from "./cycle-pages";
 import { identifierOf } from "./intake-pages";
 import type { Issue } from "./issues";
 import { descriptionOf } from "./locators/issue-detail";
 import { cardItems, cardSaying } from "./notification-pages";
-import { readsSettled } from "./workspace-view-pages";
+import { readsSettled, recordApi } from "./requests";
 
 // The notifications page's embed of a work item of a project's intake (M7 P5b spec 2.5, R16–R18, R26, R27, R30), as
 // its H10 (page) stories use it: the preview and the embed's close in it, a card's main button, the list's region the

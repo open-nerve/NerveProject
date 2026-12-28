@@ -1,6 +1,6 @@
 import { addProjectMembers, inviteAndAccept, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
-import { named, newAccount } from "../../fixtures/auth";
+import { named } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   cyclePath,
@@ -9,7 +9,6 @@ import {
   cyclesPath,
   openCyclesList,
   sectionToggle,
-  seenBy,
 } from "../../fixtures/cycle-pages";
 import {
   avatarNames,
@@ -21,6 +20,7 @@ import {
 } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { createIssue, type IssueCreate } from "../../fixtures/issues";
+import { newAccount, seenBy } from "../../fixtures/people";
 import {
   burndown,
   byAssignee,

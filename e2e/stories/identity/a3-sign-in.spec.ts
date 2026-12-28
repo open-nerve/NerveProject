@@ -1,13 +1,14 @@
 import type { Browser, Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
 import { expectSignedIn } from "../../fixtures/assert/session";
-import { expectArrival, formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { bearer, emailFor, login, newAccount, password, recordOf, register } from "../../fixtures/auth";
+import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { bearer, emailFor, login, password, recordOf, register } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { onboard } from "../../fixtures/cycle-progress-pages";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // A3, signing in (M2 design 2), with next_path (3.18).

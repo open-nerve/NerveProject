@@ -5,19 +5,20 @@ import path from "node:path";
 
 import { expect, type Locator, type Page, type Request, type Response, type TestInfo } from "@playwright/test";
 
+import { expectArrival } from "./addresses";
 import { intakeFileOf } from "./assert/intake";
 import { bearer, signInContext, type AuthTokens } from "./auth";
-import { expectArrival } from "./auth-pages";
 import { watchPage, type PageWatch } from "./browser";
 import { pasteInto, type ContentFile } from "./content-files-page";
 import { deferred } from "./deferred";
 import type { PageFileStoryWorld } from "./file-story";
-import { expectHeaderOf, intakePath, intakeWorld, selecting, writesSeen, type ApiWrite } from "./intake-pages";
+import { expectHeaderOf, intakePath, intakeWorld, selecting } from "./intake-pages";
 import type { Issue } from "./issues";
 import { editorImages } from "./locators/editor";
 import { descriptionOf } from "./locators/issue-detail";
+import { anotherBrowser } from "./people";
+import { type ApiWrite, writesSeen } from "./requests";
 import { readFile } from "./storage";
-import { anotherBrowser } from "./workspace-pages";
 
 // The files of a work item of a project's intake, as its people use them on its page (M7 P5b spec 2.2, 2.3, 2.8,
 // R12): intakeWorld on the nerve of a file story, [local]'s or [s3]'s (pageFileStory), each person's page, the

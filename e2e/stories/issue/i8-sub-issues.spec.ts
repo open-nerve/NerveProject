@@ -1,4 +1,4 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -20,7 +20,6 @@ import {
   madeBy,
   parentRow,
 } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
 import {
   createIssue,
   issueArchived,
@@ -33,6 +32,8 @@ import { saveButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -42,7 +43,6 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, sentHeld } from "../../fixtures/settings-pages";
 
 for (const layout of ["list", "spreadsheet"] as const) {
   test(`I8 (page): ${layout} child count opens the exact native parent detail by click and keyboard without a fragment`, async ({

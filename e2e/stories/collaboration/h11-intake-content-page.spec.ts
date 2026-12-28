@@ -1,10 +1,9 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { archiveProject } from "../../fixtures/api";
 import { contentOf, intakeRowOf } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { intakeIssueUpdated, submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
   commentField,
@@ -22,17 +21,15 @@ import {
   selecting,
   shownRows,
   shownStatus,
-  writesSeen,
-  wrote,
-  type ApiWrite,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
 import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { type ApiWrite, readsSettled, recordApi, writesSeen, wrote } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // H11's page version, the text of a work item of a project's intake and who may change it (M7 design 2, 3.6; P5a
 // spec 2.4, 2.7, 2.9, 2.12, R3, R15, R16, R17, R20, R27): its admin changes its name, its description and its

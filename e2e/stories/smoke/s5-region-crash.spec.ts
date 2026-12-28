@@ -1,8 +1,8 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { favoritesPath, favoritesToggle } from "../../fixtures/favorite-pages";
 import { createFavorite } from "../../fixtures/favorites";
 import { createIssue, updateIssue } from "../../fixtures/issues";
@@ -10,7 +10,7 @@ import { issueTitle, newCommentEditor } from "../../fixtures/locators/issue-deta
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { turnViews } from "../../fixtures/view-pages";
 import { createProjectView } from "../../fixtures/views";

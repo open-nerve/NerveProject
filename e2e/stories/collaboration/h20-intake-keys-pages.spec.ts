@@ -1,8 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import { failedLoads, recordApi, tabKey, toast } from "../../fixtures/cycle-pages";
+import { expectArrival } from "../../fixtures/addresses";
+import { expectQuietConsole, failedLoads, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -33,11 +32,12 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
+import { tabKey } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import { chooseByKeyboard } from "../../fixtures/menus";
-import { expectPopupBesideButton, holdAnswer, sentHeld } from "../../fixtures/settings-pages";
+import { chooseByKeyboard, expectPopupBesideButton } from "../../fixtures/menus";
+import { holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // H20's page version for the intake page's keys and names (M7 design 2, H20; P5a spec 2.6–2.8, 2.12, R5, R14, R35;
 // M3 closeout 48): the tabs say their total and which is chosen, the arrow keys choosing; the filters are a named

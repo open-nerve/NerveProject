@@ -4,7 +4,9 @@ import { expectPreferences } from "../../fixtures/assert/identity";
 import { anotherTabSignsIn, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { answerTo, expectListBesideButton, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
+import { expectListBesideButton } from "../../fixtures/menus";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // A9, changing the preferences (M2 design 2), with the theme's list beside

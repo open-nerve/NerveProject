@@ -13,7 +13,8 @@ import {
   type LabelUpdate,
 } from "../../fixtures/api";
 import { expectLabels, type LabelRow } from "../../fixtures/assert/project";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // P7, a project's labels (M3 design 2, 3.16): creating them, putting one

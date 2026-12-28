@@ -5,14 +5,14 @@ import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { commentOf, descriptionOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
-import { bodiesSentTo } from "../../fixtures/settings-pages";
+import { bodiesSentTo } from "../../fixtures/requests";
 import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 pageFileStory(
   "F4, F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",

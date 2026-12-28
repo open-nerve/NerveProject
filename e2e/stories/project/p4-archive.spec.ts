@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -13,7 +14,6 @@ import {
 import { expectLabels, expectMember, expectProjectCreated, type LabelRow } from "../../fixtures/assert/project";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import {
@@ -26,9 +26,9 @@ import {
 import { furnishIssueRows, furnishPlanningRows } from "../../fixtures/furnish";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P4, archiving, unarchiving and deleting a project (M3 design 2, 3.6, 3.19): through the API, and through the
 // project's settings and the archived projects (7.6).

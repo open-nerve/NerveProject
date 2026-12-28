@@ -7,7 +7,7 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
 import {
   createFavorite,
@@ -19,6 +19,7 @@ import {
   type FavoriteCreate,
 } from "../../fixtures/favorites";
 import { createModule, moduleCalls } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createProjectView, createWorkspaceView, viewCalls } from "../../fixtures/views";
 

@@ -1,27 +1,28 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { itemMenu, menuEntries, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { closedByEscape, focusInDialog, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
 import { NARROW, expectLanded } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { addFilterButton, displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { rowOptions, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, holdAnswer, moveToWorkspace, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { listedViews, pageMain, rowButton, viewRead } from "../../fixtures/view-pages";
 import { viewCalls, viewOf, viewRow } from "../../fixtures/views";
 import {
   orderBy,
-  readsSettled,
   switcher,
   workspaceViewContent,
   workspaceViewPath,

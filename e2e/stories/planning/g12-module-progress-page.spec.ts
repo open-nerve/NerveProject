@@ -1,15 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { addProjectMembers, inviteAndAccept, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
-import { named, newAccount } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
+import { named } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { seenBy } from "../../fixtures/cycle-pages";
 import { burndownDots, onboard, pageSignIn, rowsOf, sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import { createIssue, type IssueCreate } from "../../fixtures/issues";
 import { layoutButton, listedOn, modulePath, moduleRow, modulesPath } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
+import { newAccount, seenBy } from "../../fixtures/people";
 import {
   burndown,
   byAssignee,

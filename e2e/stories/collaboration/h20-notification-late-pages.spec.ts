@@ -1,3 +1,4 @@
+import { moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createLabel,
@@ -9,7 +10,6 @@ import {
 import { notificationStates } from "../../fixtures/assert/notification";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import { dismissToasts, toast } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
 import { issueRow } from "../../fixtures/locators/issue-list";
@@ -25,8 +25,9 @@ import {
   unreadReach,
 } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { holdAnswer, moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H20's page version for the notifications page's late answers (M7 design 2, H20; P4 spec 2.3, 2.5, 2.6, 2.11, R3,
 // R20's W3, W5, W6; v0 design 7.7): what the page sent belongs to its session and its workspace. A move Back while a

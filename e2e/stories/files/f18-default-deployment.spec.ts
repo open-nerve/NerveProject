@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { addressIs } from "../../fixtures/addresses";
 import { createProject, createWorkspace } from "../../fixtures/api";
 import { expectStoredFiles } from "../../fixtures/assert/storage";
 import { bearer, login, password } from "../../fixtures/auth";
-import { addressIs, submitSignIn } from "../../fixtures/auth-pages";
+import { submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import {
   chooseAttachment,
@@ -14,7 +15,6 @@ import {
   textFile,
   type ContentFile,
 } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
 import { deploymentTest as test, loggedConfiguration } from "../../fixtures/deployment";
 import { modalDialog } from "../../fixtures/dialogs";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
@@ -29,8 +29,9 @@ import {
 } from "../../fixtures/locators/issue-detail";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
-import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSentTo } from "../../fixtures/requests";
 import { filePixel, readFile } from "../../fixtures/storage";
+import { toast } from "../../fixtures/toasts";
 
 const imageIDs = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].map((match) => match[1]!);
 

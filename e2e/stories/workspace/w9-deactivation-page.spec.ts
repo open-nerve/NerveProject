@@ -1,11 +1,13 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { accountStateOf } from "../../fixtures/assert/identity";
 import { expectMembership } from "../../fixtures/assert/workspace";
-import { expectArrival, signInPath } from "../../fixtures/auth-pages";
+import { signInPath } from "../../fixtures/auth-pages";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // W9, a deactivation ends every membership of the account (M3 design 2, 3.9; M2 handoff 6): the page version, from the

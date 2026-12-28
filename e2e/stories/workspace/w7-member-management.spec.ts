@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import {
   accept,
   addProjectMembers,
@@ -11,7 +12,6 @@ import {
 } from "../../fixtures/api";
 import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import {
@@ -25,9 +25,10 @@ import {
 import { cancelButton } from "../../fixtures/locators/controls";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser, askToEndMembership, endMembership, memberRow, pickRole } from "../../fixtures/workspace-pages";
+import { askToEndMembership, endMembership, memberRow, pickRole } from "../../fixtures/workspace-pages";
 
 // W7, the members' management (M3 design 2).
 

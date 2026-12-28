@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Page, TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -14,8 +15,8 @@ import {
 } from "../../fixtures/api";
 import { createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
-import { bearer, emailFor, newAccount, password } from "../../fixtures/auth";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { bearer, emailFor, password } from "../../fixtures/auth";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { focusInDialog, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
@@ -23,7 +24,8 @@ import { deleteButton, deleteItem, retryButton } from "../../fixtures/locators/c
 import { editable } from "../../fixtures/locators/editor";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
-import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import {
   createDraft,
   createIssue,

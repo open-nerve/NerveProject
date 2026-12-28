@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createApi, type Api } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
-import { expectArrival, fillSignUp, formAlert, submitSignUp } from "../../fixtures/auth-pages";
+import { fillSignUp, formAlert, submitSignUp } from "../../fixtures/auth-pages";
 import { emailFor, password, register } from "../../fixtures/auth";
 import { recordFocuses, watchPage } from "../../fixtures/browser";
 import { expect, test } from "../../fixtures/test";

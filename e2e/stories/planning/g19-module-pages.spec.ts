@@ -1,23 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules } from "../../fixtures/assert/planning";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectOutlinesWhole, expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  entriesOf,
-  itemMenu,
-  rowMenusKept,
-  tabKey,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { chooseFromMenu, entriesOf, itemMenu, rowMenusKept } from "../../fixtures/cycle-pages";
 import { sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import type { Database } from "../../fixtures/db";
 import { closedByEscape, closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey } from "../../fixtures/keys";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   layoutButton,
@@ -30,9 +23,10 @@ import {
   turnModules,
 } from "../../fixtures/module-pages";
 import { createModule, createModuleLink, expectModuleLinkCrawled } from "../../fixtures/modules";
-import { moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G19, the module pages' scope (M6 P6a spec 2.6, 2.7, 2.11; v0 design 7.7): what a page sent belongs to the session and
 // the page it was sent from, so nerve's late answer says nothing on a page that came after; a module's page is its

@@ -7,11 +7,12 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
-import { login, named, newAccount } from "../../fixtures/auth";
+import { login, named } from "../../fixtures/auth";
 import type { Database } from "../../fixtures/db";
 import { intakeIssueSubmitted, submitIntakeIssue } from "../../fixtures/intake";
 import { createIssue, issueRead, listIssues, listMemberIssues, searchIssues, type Issue } from "../../fixtures/issues";
 import { notificationsSent, type Notification } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H8, submitting a work item to a project's intake (M7 design 2, 3.5; P2a spec 2.4, 2.6): the API version. While its

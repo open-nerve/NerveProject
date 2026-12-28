@@ -1,19 +1,19 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { expectArrival } from "../../fixtures/addresses";
 import { changeProject } from "../../fixtures/api";
 import { uploadsNamed } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads } from "../../fixtures/browser";
 import { chooseAttachment, downloadedExactly, textFile } from "../../fixtures/content-files-page";
-import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { assetOf, attachmentsOf, confirmation, holdUploads, intakeFilesWorld } from "../../fixtures/intake-files";
 import { expectHeaderOf, intakeDetail, intakeRow, selecting } from "../../fixtures/intake-pages";
 import { descriptionOf } from "../../fixtures/locators/issue-detail";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { issueAttachmentIds, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { recordToasts, toast } from "../../fixtures/toasts";
 
 // H11's page version, the attachments of a work item of a project's intake (M7 design 2, 3.6; P5b spec 2.3, 2.8, R9,
 // R12): while it is in the intake, its submitter adds them, a guest too, as its admins do (the intake's rule,

@@ -5,12 +5,11 @@ import type { ElementHandle, Locator, Page, TestInfo } from "@playwright/test";
 
 import { addProjectMembers, changeProject, inviteAndAccept, type Api } from "./api";
 import { accountId, emailFor } from "./auth";
-import type { recordApi } from "./cycle-pages";
 import { issueListProject } from "./issue-list-page";
 import type { Issue } from "./issues";
-import { registerOnboarded } from "./settings-pages";
+import { registerOnboarded } from "./people";
+import { readsSettled, type recordApi } from "./requests";
 import { expect } from "./test";
-import { readsSettled } from "./workspace-view-pages";
 
 export type Recorded = ReturnType<typeof recordApi>;
 

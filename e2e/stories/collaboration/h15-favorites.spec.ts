@@ -11,7 +11,7 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { bearer, login, newAccount } from "../../fixtures/auth";
+import { bearer, login } from "../../fixtures/auth";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
 import {
   createFavorite,
@@ -24,6 +24,7 @@ import {
 } from "../../fixtures/favorites";
 import { validationFailed } from "../../fixtures/issue-planning";
 import { createModule } from "../../fixtures/modules";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 import { createProjectView, createWorkspaceView } from "../../fixtures/views";
 

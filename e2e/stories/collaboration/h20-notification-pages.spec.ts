@@ -4,7 +4,7 @@ import type { Api } from "../../fixtures/api";
 import type { AuthTokens } from "../../fixtures/auth";
 import { expectOutlinesWhole, expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
-import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { zonedDay } from "../../fixtures/days";
 import { deferred } from "../../fixtures/deferred";
 import {
   closedByBackdropClick,
@@ -15,10 +15,11 @@ import {
   pageBehindHidden,
 } from "../../fixtures/dialogs";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { displayButton } from "../../fixtures/locators/list-controls";
-import { chooseByKeyboard } from "../../fixtures/menus";
+import { chooseByKeyboard, expectListBesideButton } from "../../fixtures/menus";
 import {
   cardItems,
   cardSaying,
@@ -27,11 +28,11 @@ import {
   notificationWorld,
   notificationsPath,
   unreadReach,
-  zonedDay,
 } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { expectListBesideButton, sentHeld } from "../../fixtures/settings-pages";
+import { recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // H20's page version for the notifications page's keys and names (M7 design 2, H20; P4 spec 2.6, 2.7, 2.11, R16,
 // re-93 I3), in each browser: the tabs say their unread and which is chosen, the arrow keys moving among them; a card

@@ -15,13 +15,11 @@ import { bearer } from "./auth";
 import { demoteToGuest } from "./intake-pages";
 import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { PROJECT_VIEWS, valued } from "./mounts";
-import { person } from "./notification-pages";
+import { person } from "./people";
 import { createProjectView } from "./views";
 
 // A project's views pages (M7 P6a spec 2.3–2.7, 2.11), as a person uses them: their addresses and reads, what a story
-// finds on them by role and name, the draft's controls that Update view stops, and the world of their stories. What
-// they share with the cycle, the notification and the intake pages' stories (recordApi, toast, dismissToasts,
-// menuEntries, failedLoads, seenBy; person, demoteToGuest; holdAnswer) they import from there, not copied here; the
+// finds on them by role and name, the draft's controls that Update view stops, and the world of their stories. The
 // views' calls and rows are views.ts's.
 
 type ViewCreate = components["schemas"]["ViewCreate"];

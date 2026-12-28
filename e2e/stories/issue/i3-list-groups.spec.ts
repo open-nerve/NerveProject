@@ -9,9 +9,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
-import { bearer, newAccount } from "../../fixtures/auth";
+import { bearer } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
 import { groupHeaders, listGroup } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 

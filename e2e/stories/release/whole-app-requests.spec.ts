@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { watchPage, type PageWatch } from "../../fixtures/browser";
 import { unnamedControls } from "../../fixtures/names";
 import { manifestRoutes } from "../../fixtures/route-modules";

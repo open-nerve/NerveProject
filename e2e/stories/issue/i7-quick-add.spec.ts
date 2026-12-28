@@ -1,10 +1,11 @@
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createProject, createWorkspace, readProjectPreferences, slugFor } from "../../fixtures/api";
 import { createdFor, expectIssueCreated, expectIssuePage, madeBy } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
 import { createIssue, issueCreated, listIssues, updateIssue } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { listGroup } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -16,7 +17,6 @@ import {
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
 import { recordFocuses } from "../../fixtures/browser";
-import { sentHeld } from "../../fixtures/settings-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 
 test("I7 (API): quick-add uses ordinary creation in the chosen state, after that state's greatest position plus 10000; blank names are refused", async ({

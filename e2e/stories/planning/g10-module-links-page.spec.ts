@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expectModuleLinks, moduleLinkMoments } from "../../fixtures/assert/planning";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { startLinkPage } from "../../fixtures/link-page";
 import { cancelButton } from "../../fixtures/locators/controls";
@@ -14,8 +13,10 @@ import {
   moduleCalls,
   moduleLinkCrawls,
 } from "../../fixtures/modules";
-import { sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G10's page version (M6 P6a spec 2.8, R10, R11): a module's links in its sidebar, on its page, by its member in his
 // browser, by Web's guest, and once the module is archived. The page a link leads to is the story's own, on this

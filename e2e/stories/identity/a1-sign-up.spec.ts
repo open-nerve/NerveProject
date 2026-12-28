@@ -1,5 +1,6 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { expectRegistered } from "../../fixtures/assert/identity";
-import { expectArrival, submitSignUp } from "../../fixtures/auth-pages";
+import { submitSignUp } from "../../fixtures/auth-pages";
 import { emailFor, password, recordOf, register } from "../../fixtures/auth";
 import { followAccessToken } from "../../fixtures/browser";
 import { expect, test } from "../../fixtures/test";

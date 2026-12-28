@@ -19,15 +19,13 @@ import { demoteToGuest } from "./intake-pages";
 import { createIssue, issueSubscribed } from "./issues";
 import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { WORKSPACE_LABELS, WORKSPACE_VIEWS, valued } from "./mounts";
-import { person } from "./notification-pages";
+import { person } from "./people";
 import { pageMain, rowButton } from "./view-pages";
 import { createWorkspaceView, viewDefaults } from "./views";
 
 // A workspace's views pages (M7/P6b spec 2.5, 2.7–2.10, 2.15), as a person uses them: their addresses and reads, what a
 // story finds on them by role and name, the controls Update view stops, and the world of their stories. What they share
-// with the project's views pages (pageMain, rowButton), the cycle, the notification and the settings pages' stories
-// (recordApi, toast, failedLoads, seenBy; person; holdAnswer, sentHeld) they import from there, not copied here; the
-// views' calls and rows are views.ts's.
+// with the project's views pages (pageMain, rowButton) is view-pages.ts's; the views' calls and rows are views.ts's.
 
 type ViewCreate = components["schemas"]["ViewCreate"];
 
@@ -154,24 +152,6 @@ export async function recordShown(page: Page, text: string): Promise<() => Promi
   return async () => (await record.jsonValue()).shown;
 }
 
-/**
- * Waits for the reads that recorded knows of (recordApi's) to be answered, as a story does before it moves or changes
- * nerve: all of them, or all but held, those whose answers the story holds. An answer may have the page read more, so
- * that none is out for a moment: they are answered once it has sent none between two looks, 200 ms apart.
- */
-export async function readsSettled(recorded: () => { pending: number; requests: string[] }, held = 0): Promise<void> {
-  let sent = -1;
-  const look = () => {
-    const { pending, requests } = recorded();
-    const more = requests.length !== sent;
-    sent = requests.length;
-    return { pending, more };
-  };
-  await expect
-    .poll(look, { message: "the reads out answered, and no more sent", intervals: [200] })
-    .toEqual({ pending: held, more: false });
-}
-
 /** The address of the workspace's views list of slug. */
 export function workspaceViewsPath(slug: string): string {
   return `/${slug}/workspace-views`;
@@ -253,13 +233,6 @@ export const TABLE_PROPERTIES = [
 /** Notes where page's focus is (focusedName, its first 60 characters) under step: each engine's, read in its report. */
 export async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
   testInfo.annotations.push({ type: "focus", description: `${step}: ${(await focusedName(page)).slice(0, 60)}` });
-}
-
-/** The names of the options the list open on page offers, in its order: a condition's values, the switcher's views. */
-export async function offered(page: Page): Promise<string[]> {
-  const options = page.getByRole("listbox").getByRole("option");
-  await expect(options.first()).toBeVisible();
-  return (await options.allTextContents()).map((text) => text.trim());
 }
 
 /** The button of the header's switcher, named by the view the page shows. */

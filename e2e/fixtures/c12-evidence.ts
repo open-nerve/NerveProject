@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { test, type Page } from "@playwright/test";
-import { transitionsEnded } from "./settings-pages";
+
+import { transitionsEnded } from "./browser";
 
 /** Opt-in observations after real actions. A screenshot is evidence to inspect, never an automatic visual verdict. */
 export async function c12Evidence(page: Page, group: string, state: string) {

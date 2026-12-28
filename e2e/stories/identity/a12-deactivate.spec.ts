@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
 
+import { expectArrival } from "../../fixtures/addresses";
 import type { Api } from "../../fixtures/api";
 import { accountOf, accountStateOf, expectDeactivated, tokensOf } from "../../fixtures/assert/identity";
-import { expectArrival, formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { bearer, createPAT, emailFor, login, password, recordOf, register, registeredPAT } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers } from "../../fixtures/users";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // A12, deactivating an account (M2 design 2, decision 3), with the
 // administrator's nerve users activate and deactivate.

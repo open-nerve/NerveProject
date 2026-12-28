@@ -8,9 +8,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
 import { jobsAtRest } from "../../fixtures/jobs";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G18, a project's cycles turned off and on again, and its archive (M6 design 3.6, M6 P1 spec R7): the writes are

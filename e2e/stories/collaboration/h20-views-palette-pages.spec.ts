@@ -1,14 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi, seenBy } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
 import { titleField } from "../../fixtures/locators/issue-dialog";
+import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo, holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import {
   listedViews,
@@ -20,7 +20,6 @@ import {
   viewsPath,
   viewsRead,
 } from "../../fixtures/view-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H20's page version for the command palette's views (M7 design 2, H20; P6a spec 2.8, 2.11; R13, R14, R20): its
 // "Open a project view" lists the route's project's views by the views list's own read (one key: open beside the list,

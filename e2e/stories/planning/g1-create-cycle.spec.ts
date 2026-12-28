@@ -7,9 +7,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles } from "../../fixtures/cycles";
 import { jobsAtRest } from "../../fixtures/jobs";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G1, creating a project's cycles (M6 design 2, M6 P1 spec 2.3): a draft from a name alone, a cycle with both of its

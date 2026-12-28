@@ -21,16 +21,17 @@ import {
   expectIssueCreated,
   expectIssueUpdated,
 } from "../../fixtures/assert/issue";
-import { newAccount, shownNameOf } from "../../fixtures/auth";
+import { shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueArchived, issueUpdated, updateIssue, type IssueUpdate } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, bodiesSentTo } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
 
 // I2, changing a work item (M4 design 2, 3.7, 3.13): the API version, with P1b's assertions (its name, state,
 // priority, assignees and labels, each change's rows of its activity, completed_at, who changed it last and when) and

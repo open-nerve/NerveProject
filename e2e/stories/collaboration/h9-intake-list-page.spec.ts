@@ -1,11 +1,10 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createLabel, createProject } from "../../fixtures/api";
 import { intakeRowOf, triageActivities } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi, seenBy } from "../../fixtures/cycle-pages";
+import { browserDay } from "../../fixtures/days";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
-  browserDay,
   chooseOrder,
   demoteToGuest,
   detailReads,
@@ -35,9 +34,9 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { moveWithinApp, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H9's page version (M7 design 2, 3.5, 3.10; P5a spec 2.2, 2.5–2.7, 2.12, R6, R7, R9, R10, R21, R31; re-94 m9): a
 // project's intake page. Its open tab lists the pending work items, the newest first, 50 at a time, the next 50 read by

@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
-import { dayFromToday } from "../fixtures/cycle-pages";
+import { dayFromToday } from "../fixtures/days";
 import { cycleListWorld, openListPage, shownItems } from "../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../fixtures/power-k";
 import { expect, test } from "../fixtures/test";

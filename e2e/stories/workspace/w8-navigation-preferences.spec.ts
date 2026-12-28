@@ -12,7 +12,8 @@ import { bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { closedWithin, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
-import { answerTo, bodiesSentTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // W8, the project navigation's settings (M3 design 2, 3.18): through the API, and through the sidebar's "project

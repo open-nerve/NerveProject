@@ -1,15 +1,6 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  entriesOf,
-  menuEntries,
-  recordApi,
-  rowMenusKept,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { chooseFromMenu, entriesOf, menuEntries, rowMenusKept } from "../../fixtures/cycle-pages";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -32,8 +23,10 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { readsSettled, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import {
   listedViews,
   pageMain,
@@ -45,7 +38,6 @@ import {
   viewsRead,
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, a project's views list (M7 design 3.7; P6a spec 2.2–2.4, 2.11; R4, R5, R11, R17, R28, R30): what
 // each role is offered there, as nerve lets him (the matrix of spec 2.2): a new view and the empty list's New to the

@@ -1,23 +1,11 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules, type ModuleRow } from "../../fixtures/assert/planning";
 import { emailFor, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
-import {
-  calendarOf,
-  chooseFromMenu,
-  dismissToasts,
-  failedLoads,
-  pickDays,
-  seenBy,
-  shownDay,
-  shownDays,
-  tabKey,
-  tabStops,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, watchPage } from "../../fixtures/browser";
+import { calendarOf, chooseFromMenu, pickDays, shownDay, shownDays } from "../../fixtures/cycle-pages";
 import { avatarNames, sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import {
   announced,
@@ -28,6 +16,7 @@ import {
   sentWithin,
   shownWithin,
 } from "../../fixtures/dialogs";
+import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
@@ -43,8 +32,10 @@ import {
   turnModules,
 } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
-import { bodiesSentTo, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded, seenBy } from "../../fixtures/people";
+import { bodiesSentTo, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G9's page version (M6 P6a spec 2.6, 2.7, R5, R6, R11, R13): a project's modules created from its modules list, by its
 // member in his browser, through the new module dialog; changed by their dialog and by a module's sidebar. The API

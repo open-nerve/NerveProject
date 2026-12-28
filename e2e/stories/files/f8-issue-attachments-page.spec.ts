@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
 import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
-import { dismissToasts, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
@@ -10,6 +9,7 @@ import { createIssue, issueRead } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { dismissToasts, recordToasts, toast } from "../../fixtures/toasts";
 
 pageFileStory(
   "F8 (page): the detail widget uploads by chooser and drop, pages 51 attachments, downloads exact bytes, deletes with explicit confirmation and sorts by the server count",

@@ -22,12 +22,13 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { tabCycle } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { dragOnto, labelRow, tabCycle } from "../../fixtures/project-pages";
-import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { dragOnto, labelRow } from "../../fixtures/project-pages";
+import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // P7's page version (M3 design 2, 3.16, 7.6): a project's labels on its settings page, as its admin changes them, and
 // as its member and a workspace admin who is its member see them. The API version is p7-labels.spec.ts.

@@ -1,9 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
-import { addressIs } from "../../fixtures/auth-pages";
+import { addressIs } from "../../fixtures/addresses";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import {
   detailReads,
@@ -16,11 +15,11 @@ import {
 } from "../../fixtures/intake-pages";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { holdRouteModule } from "../../fixtures/route-modules";
-import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 P5 spec §2.11's "pages", §2.14 item 4; the controller's ruling of 2026-12-10 on re-115
 // m4 ②): a late answer does not take the place of the user's navigation, on the real app (HydratedRouter, its routes'

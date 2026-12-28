@@ -1,3 +1,4 @@
+import { transitionsEnded } from "../../fixtures/browser";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -10,7 +11,7 @@ import {
 } from "../../fixtures/api";
 import { createdFor, expectIssueUpdated, itemRef, madeBy, relatedRow, unrelatedRow } from "../../fixtures/assert/issue";
 import { expectRelations } from "../../fixtures/assert/relation";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import {
   createIssue,
   createIssueRelations,
@@ -21,10 +22,11 @@ import {
 } from "../../fixtures/issues";
 import { descriptionBox } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, registerOnboarded, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
 
 // Native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member
 // authorized only at the other end deletes the cross-project relation with both activities.

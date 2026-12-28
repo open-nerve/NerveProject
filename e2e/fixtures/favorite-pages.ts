@@ -24,15 +24,14 @@ import {
 import { mainSidebar } from "./locators/workspace-menu";
 import { createModule } from "./modules";
 import { FAVORITES, valued } from "./mounts";
-import { person } from "./notification-pages";
+import { person } from "./people";
 import { dragOnto } from "./project-pages";
-import { sentHeld } from "./settings-pages";
+import { sentHeld } from "./requests";
 import { createProjectView, createWorkspaceView } from "./views";
 
 // The sidebar's favorites and the stars of their targets (M7/P7 spec 2.3–2.5, 2.13), as a person uses them: the
 // world of their stories, the favorites section of the main sidebar with its rows, folders, menus and drops, a target's
-// star, and the favorites' addresses and rows. What other pages' stories share (toast, recordApi, sentHeld, person,
-// dragOnto…) is imported from there; the calls are favorites.ts's.
+// star, and the favorites' addresses and rows. The calls are favorites.ts's.
 
 /**
  * The world of the favorites pages' stories: alice's workspace Acme, of which bob and nia are members and gus a guest,

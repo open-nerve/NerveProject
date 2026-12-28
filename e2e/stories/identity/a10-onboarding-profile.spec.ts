@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { accountOf, expectProfileStepTaken, onboardingStepsOf } from "../../fixtures/assert/identity";
-import { expectArrival, submitSignUp } from "../../fixtures/auth-pages";
+import { submitSignUp } from "../../fixtures/auth-pages";
 import { bearer, emailFor, password, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // A10, the profile step of onboarding (M2 design 2).

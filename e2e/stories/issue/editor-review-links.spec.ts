@@ -3,7 +3,7 @@ import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
 import { descriptionEditor } from "../../fixtures/locators/issue-detail";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 test("C12 (review): named alignment and link controls preserve selection, keyboard focus and saved content", async ({

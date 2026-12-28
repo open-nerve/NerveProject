@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import {
   calendarOf,
   chooseFromMenu,
@@ -12,25 +12,20 @@ import {
   cyclePath,
   cycleSection,
   cyclesPath,
-  dismissToasts,
   entriesOf,
-  failedLoads,
   itemMenu,
   linkedCycles,
   menuEntries,
-  nerveDay,
   openCyclesList,
   pickDays,
-  recordApi,
   rowMenusKept,
   sectionToggle,
-  seenBy,
   shownDay,
   shownDays,
-  toast,
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
 import {
   announced,
   closedByEscape,
@@ -51,8 +46,10 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { bodiesSentTo, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded, seenBy } from "../../fixtures/people";
+import { bodiesSentTo, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // G3's page version (M6 P5a spec 2.5, 2.6, 2.9, R8, R12): a project's cycles changed by their dialog and by a cycle's
 // sidebar, and deleted, by its member in his browser, a row's menu opened by its button and by a right-click (M3

@@ -7,7 +7,7 @@ import {
   moduleLeft,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { watchPage } from "../../fixtures/browser";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { ascendingIds } from "../../fixtures/issue-planning";
 import { updateIssue } from "../../fixtures/issues";
@@ -15,14 +15,9 @@ import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { editable } from "../../fixtures/locators/editor";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { expectListBesideButton } from "../../fixtures/menus";
 import { chooseFromRow, moduleListWorld } from "../../fixtures/planning-list-pages";
-import {
-  answerTo,
-  bodiesSentTo,
-  expectListBesideButton,
-  holdAnswer,
-  transitionsEnded,
-} from "../../fixtures/settings-pages";
+import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // G11's page version (M6 P7a spec 2.2, 2.4–2.6, 2.11, R3, R12, R13; M2 handoff 5(a), M3 handoff 3): a work item's

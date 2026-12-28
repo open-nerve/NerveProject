@@ -19,11 +19,12 @@ import {
   workItemRows,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { login, newAccount } from "../../fixtures/auth";
-import { nerveDay } from "../../fixtures/cycle-pages";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
 import { issuePlanningCalls, validationFailed } from "../../fixtures/issue-planning";
 import { createIssue, listIssues } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G4, a work item's cycle (M6 design 3.3, 3.8, M6 P3a spec 2.3, 2.4, R2–R4): it joins a cycle as it is created or

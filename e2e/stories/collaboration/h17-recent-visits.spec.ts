@@ -9,7 +9,7 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { bearer, login, newAccount } from "../../fixtures/auth";
+import { bearer, login } from "../../fixtures/auth";
 import { validationFailed } from "../../fixtures/issue-planning";
 import {
   createIssue,
@@ -20,6 +20,7 @@ import {
   workspaceIssuesListed,
   type Issue,
 } from "../../fixtures/issues";
+import { newAccount } from "../../fixtures/people";
 import {
   issueDeletion,
   listedNow,

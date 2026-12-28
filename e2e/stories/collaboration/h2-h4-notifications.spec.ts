@@ -1,7 +1,7 @@
 import type { NotificationType } from "@nerve/api-client";
 
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
-import { named, newAccount } from "../../fixtures/auth";
+import { named } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { createIssue, issueSubscribed, updateIssue, type Issue } from "../../fixtures/issues";
 import {
@@ -10,6 +10,7 @@ import {
   notificationsSent,
   type Notification,
 } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H2–H4, the notifications of real writes as their receivers list them (M7 design 2, 3.2–3.4; P1c spec 2.3, 2.4): the

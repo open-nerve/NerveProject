@@ -1,3 +1,4 @@
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel, changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { cancelButton, deleteButton, saveButton } from "../../fixtures/locators/controls";
@@ -6,6 +7,7 @@ import { commentOf, issueTitle } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { registerOnboarded } from "../../fixtures/people";
 import { highlightCommand, openCommands, selectCommand } from "../../fixtures/power-k";
 import { createIssueLink } from "../../fixtures/links";
 import {
@@ -14,24 +16,17 @@ import {
   observeLANClipboard,
   expectLANClipboardWarnings,
 } from "../../fixtures/issue-collaboration-page";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { createState } from "../../fixtures/states";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { watchPage } from "../../fixtures/browser";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createDraft, createIssue, createIssueRelations, updateIssue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
 import { shownNameOf, emailFor, accountId, password } from "../../fixtures/auth";
-import {
-  answerTo,
-  moveToWorkspace,
-  moveWithinApp,
-  registerOnboarded,
-  sentHeld,
-  transitionsEnded,
-} from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
 
 test("C6: activity filters keep one choice, support Enter and Space, persist sorting and return focus on Escape", async ({

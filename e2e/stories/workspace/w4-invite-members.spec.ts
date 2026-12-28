@@ -12,10 +12,10 @@ import { bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, recordFocuses, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, modalDialog } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import {
-  anotherBrowser,
   invitationFormRow,
   invitationLinkOf,
   invitationRow,

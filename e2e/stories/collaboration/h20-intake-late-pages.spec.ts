@@ -1,11 +1,10 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { intakeRowOf } from "../../fixtures/assert/intake";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { expectLanded, focusedName } from "../../fixtures/intake-focus";
 import {
@@ -24,7 +23,7 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
-import { holdAnswer, moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H20's page version for the intake page's late answers (M7 design 2, H20; P5a spec 2.6, 2.8, R14, R35; v0 design

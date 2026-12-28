@@ -13,7 +13,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { accountId, emailFor, newAccount, signInContext } from "../../fixtures/auth";
+import { accountId, emailFor, signInContext } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
@@ -27,7 +27,8 @@ import { createIssue, listIssues, type IssueQuery } from "../../fixtures/issues"
 import { retryButton } from "../../fixtures/locators/controls";
 import { issueBlock } from "../../fixtures/locators/issue-list";
 import { addFilterButton, groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
-import { answerTo, bodiesSentTo, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentTo } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 

@@ -1,11 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
-import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
-import { cyclesPath, failedLoads, recordApi } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, watchPage } from "../../fixtures/browser";
+import { cyclesPath } from "../../fixtures/cycle-pages";
 import { sentWithin, shownWithin } from "../../fixtures/dialogs";
 import { favoritesWorld } from "../../fixtures/favorite-pages";
 import {
@@ -37,10 +37,9 @@ import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { modulesPath } from "../../fixtures/module-pages";
 import { VISIT } from "../../fixtures/mounts";
 import { recordVisit } from "../../fixtures/recent-visits";
-import { answerTo, holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain, viewsPath } from "../../fixtures/view-pages";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H17's page version, one's recent visits (M7 design 2, 3.9; M7/P7 spec 2.8–2.10, R11, R13, R14): the page records

@@ -1,17 +1,16 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import type { ApiWrite } from "./intake-pages";
 import { focusedName } from "./intake-focus";
 import type { Issue } from "./issues";
 import { titleField } from "./locators/issue-dialog";
 import { addIssueButton } from "./locators/issue-list";
-import { answerTo } from "./settings-pages";
+import { answerTo, type ApiWrite } from "./requests";
 
 // The create modal of a project's intake (M7 P5b spec 2.1, 2.8), as a person uses it from the intake page's header:
 // its dialog, what a story finds in it by role and name, a due day picked in its calendar, and a submission as it
-// leaves the page. The intake page itself, its rows, its writes seen and its world are intake-pages.ts's; the toasts,
-// Tab stops and recorded requests cycle-pages.ts's; what has the focus intake-focus.ts's.
+// leaves the page. The intake page itself, its rows and its world are intake-pages.ts's; what has the focus
+// intake-focus.ts's.
 
 /** The text of the intake page's open tab while it lists nothing. */
 export const EMPTY_INTAKE = "Log Intake requests";

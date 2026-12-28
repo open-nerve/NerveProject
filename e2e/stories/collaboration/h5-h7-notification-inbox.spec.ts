@@ -9,7 +9,7 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { createIssue } from "../../fixtures/issues";
 import {
@@ -20,6 +20,7 @@ import {
   unreadNotifications,
   type Notification,
 } from "../../fixtures/notifications";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // H5–H7, a receiver's notifications as he reads and changes them (M7 design 2, 3.4; P1c spec 2.3, 2.5, 2.7): the API

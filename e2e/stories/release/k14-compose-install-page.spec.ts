@@ -1,12 +1,13 @@
 import { expect } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { expectInstalled } from "../../fixtures/assert/deployment";
 import { password } from "../../fixtures/auth";
-import { expectArrival, submitSignIn } from "../../fixtures/auth-pages";
+import { submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { composeTest as test } from "../../fixtures/compose";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 
 // K14's page version (M8 design §2 K14; M8 P7b spec §2.7): on the example compose that README's install steps brought
 // up, a person signs in to nerve in the browser, takes the onboarding and makes the first workspace there, under the

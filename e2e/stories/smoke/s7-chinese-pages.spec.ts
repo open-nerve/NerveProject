@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { emailFor, shownNameOf } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { speakChinese, wordsOf } from "../../fixtures/chinese";
 import { expect, test } from "../../fixtures/test";
 import { addressIn, NAMES, stopsOf, type Tour, type TourWorld } from "../../fixtures/whole-app-pages";

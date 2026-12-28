@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -8,7 +9,7 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor } from "../../fixtures/auth";
 import {
   createIssue,
   descriptionPage,
@@ -21,15 +22,14 @@ import {
 import { retryButton } from "../../fixtures/locators/controls";
 import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { recordApi } from "../../fixtures/cycle-pages";
-import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // I13 creates independent history by changing author, without manipulating time.
 test("I13 (API): versions paginate newest first and details restore through ordinary PATCH; same-author saves merge and archived issues refuse restoration", async ({

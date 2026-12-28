@@ -1,15 +1,15 @@
 import type { IssueListDisplayFilters } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
 import { saveButton } from "../../fixtures/locators/controls";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
-import { bodiesSent, shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
+import { answerTo, bodiesSent, readsSettled, recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -22,7 +22,6 @@ import {
   viewsPath,
 } from "../../fixtures/view-pages";
 import { savedQuery, viewDefaults } from "../../fixtures/views";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, a project's view's page in each layout (M7 P6a spec 2.5, 2.11; R1; re-96 I3): a view saved in the
 // list, the board, the calendar and the table opens in its layout, each read once and the project's work items read

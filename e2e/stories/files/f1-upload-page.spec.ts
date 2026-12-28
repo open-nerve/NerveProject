@@ -4,9 +4,9 @@
 import { expectStoredAsset } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // An attachment chosen on the work item's page is prepared, sent and confirmed; nerve stores it uploaded and bound
 // with the chosen name and size, and its download answers as an attachment of exactly the chosen bytes [local].

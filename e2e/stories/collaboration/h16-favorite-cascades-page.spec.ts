@@ -1,10 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createProject, projectMemberWrites, projectMembershipOf, type Api } from "../../fixtures/api";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { archivedCyclesPath, cyclesPath, dismissToasts, recordApi, sectionToggle } from "../../fixtures/cycle-pages";
+import { archivedCyclesPath, cyclesPath, sectionToggle } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
 import {
   favor,
@@ -22,11 +22,12 @@ import { titleField } from "../../fixtures/locators/issue-dialog";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { createModule } from "../../fixtures/modules";
 import { modulesPath } from "../../fixtures/module-pages";
-import { answerTo, holdAnswer, moveWithinApp, sentTo } from "../../fixtures/settings-pages";
+import { anotherBrowser } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts } from "../../fixtures/toasts";
 import { listedViews, pageMain, viewsPath } from "../../fixtures/view-pages";
-import { readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
+import { workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 
 // H16's page version, favorites following their targets (M7 design 2, 3.8; M7/P7 spec 2.7, R12, R7): a cycle or a
 // module deleted or archived, a view of either kind deleted, a project archived, deleted or left in this tab take the

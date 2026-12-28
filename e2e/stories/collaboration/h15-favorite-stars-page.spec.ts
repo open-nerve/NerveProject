@@ -1,10 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { addProjectMembers, archiveProject, createProject } from "../../fixtures/api";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { cycleRow, cyclePath, cyclesPath, dismissToasts, toast } from "../../fixtures/cycle-pages";
+import { cycleRow, cyclePath, cyclesPath } from "../../fixtures/cycle-pages";
 import {
   expectStar,
   favor,
@@ -23,11 +23,12 @@ import {
 import type { Favorite } from "../../fixtures/favorites";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { layoutButton, modulePath, moduleRow, openModulesList } from "../../fixtures/module-pages";
+import { anotherBrowser } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 
 // H15's page version, the stars (M7 design 2, 3.8; M7/P7 spec 2.5, R9, R10): a target's star, on a project's card,

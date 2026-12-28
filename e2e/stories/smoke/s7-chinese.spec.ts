@@ -3,7 +3,8 @@ import { emailFor, register, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cancel, chineseAdmin, speakChinese } from "../../fixtures/chinese";
 import { modalDialog } from "../../fixtures/dialogs";
-import { registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { askToEndMembership, invitationLinkOf, invitationRow, memberRow } from "../../fixtures/workspace-pages";
 

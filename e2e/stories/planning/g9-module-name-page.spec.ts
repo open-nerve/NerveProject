@@ -2,12 +2,13 @@ import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { toast } from "../../fixtures/cycle-pages";
 import { closedWithin, composeWithEnter, composingKey, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { madeModule, modulesPath, turnModules } from "../../fixtures/module-pages";
-import { registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
+import { sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G9's page version, its new module's name composed by an input method (M4 handoff M6-04; M6 P6a fix F2), as G1's page
 // version composes a new cycle's (g1-create-cycle-page.spec.ts). The rest of G9's page version is

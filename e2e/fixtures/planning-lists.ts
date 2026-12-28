@@ -11,11 +11,12 @@ import {
   type Api,
 } from "./api";
 import { expectIssuePage } from "./assert/issue";
-import { login, newAccount } from "./auth";
+import { login } from "./auth";
 import { createCycle, cycleCalls } from "./cycles";
 import type { Database } from "./db";
 import { createIssue, updateIssue, type IssueCreate, type IssuePage } from "./issues";
 import { createModule, moduleCalls } from "./modules";
+import { newAccount } from "./people";
 
 // The world and the helpers of the stories of G15, a project's work items listed by their cycle and their modules
 // (M6 design G15, M6 P3b spec 2.1, A1–A3): the ids a list orders, the groups and cells it answers, its pages, and the

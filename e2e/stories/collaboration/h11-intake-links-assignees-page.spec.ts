@@ -1,10 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, Response } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { intakeLinksOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
   expectHeaderOf,
@@ -14,15 +13,15 @@ import {
   intakePath,
   intakeWorld,
   selecting,
-  writesSeen,
-  wrote,
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
 import { completedLinkCrawl, createIssueLink, listIssueLinks } from "../../fixtures/links";
 import { deleteItem } from "../../fixtures/locators/controls";
-import { expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { seenBy } from "../../fixtures/people";
+import { holdAnswer, readsSettled, recordApi, writesSeen, wrote } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { readsSettled } from "../../fixtures/workspace-view-pages";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H11's page version, the links and the assignees of a work item of a project's intake (M7 design 2, 3.6; P5b spec
 // 2.3, 2.6, 2.8, R10, R19, R21). Its links are the work item's own, the contract's issue.update: an admin or a member

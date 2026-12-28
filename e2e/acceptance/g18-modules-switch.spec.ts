@@ -1,15 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../fixtures/addresses";
 import { changeProjectPreferences, readProjectPreferences } from "../fixtures/api";
-import { expectArrival } from "../fixtures/auth-pages";
-import { seenBy } from "../fixtures/cycle-pages";
 import { addFilterButton, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink, listModuleLinks, listModules } from "../fixtures/modules";
+import { seenBy } from "../fixtures/people";
 import { cycleListWorld, listQueries, shownItems } from "../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../fixtures/settings-pages";
+import { answerTo } from "../fixtures/requests";
 import { expect, test } from "../fixtures/test";
 
 // G18's acceptance check of a project's modules turned off and on again in its settings (M6 design 3.6; P8 spec 2.11;

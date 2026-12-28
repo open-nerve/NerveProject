@@ -1,8 +1,8 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { accountId, emailFor, named } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectNoAddress, expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { registerOnboarded } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // P9, a guest on a member's profile (M3 design 2, decision point 3, A: Plane's page): the card, and of the work items

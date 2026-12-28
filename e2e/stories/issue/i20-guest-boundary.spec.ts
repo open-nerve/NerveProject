@@ -12,7 +12,7 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { newAccount, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
+import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { commentPage, createIssueComment } from "../../fixtures/comments";
 import { createIssue, issueCreated, issueRead, listIssues } from "../../fixtures/issues";
 import {
@@ -24,7 +24,8 @@ import {
 import { deleteItem } from "../../fixtures/locators/controls";
 import { commentOf, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 test("I20 (API): a member creates his issue before becoming a guest; own-only hides another detail and list row, creation is forbidden but his own comment is accepted", async ({

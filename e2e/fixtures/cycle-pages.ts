@@ -1,5 +1,6 @@
-import { expect, type Browser, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { expectArrival } from "./addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -11,16 +12,13 @@ import {
   type Api,
   type Project,
 } from "./api";
-import { accountId, emailFor, login, type AuthTokens } from "./auth";
-import { expectArrival } from "./auth-pages";
-import { expectQuietConsole, watchPage, type PageWatch } from "./browser";
-import { registerOnboarded } from "./settings-pages";
-import { anotherBrowser } from "./workspace-pages";
+import { accountId, emailFor, type AuthTokens } from "./auth";
+import { registerOnboarded } from "./people";
 
 // A project's cycle pages (M6 P5a spec 2.5, 2.6, 2.9), as a person uses them: their addresses, what a story finds on
 // them by role and name, a cycle's calendar, and the world of their stories; the module pages' stories find their
-// menus, calendars, toasts and dialogs' Tab stops by these too (module-pages.ts). A page story and the API story of its
-// number assert the same rows of the database (assert/planning.ts).
+// menus and calendars by these too (module-pages.ts). A page story and the API story of its number assert the same rows
+// of the database (assert/planning.ts).
 
 /** One of the world's people: his address, his id, and the tokens of his sign-in, which his first browser takes. */
 interface Person {
@@ -235,188 +233,8 @@ export function shownDays(start: string, end: string): string {
   return sm === em ? `${smon} ${sd} - ${ed}, ${sy}` : `${smon} ${sd} - ${emon} ${ed}, ${sy}`;
 }
 
-/**
- * The calendar day, YYYY-MM-DD in UTC, days after today (before it when negative): a cycle from some days ago to some
- * days ahead is in progress, whatever day the story runs.
- */
-export function dayFromToday(days: number): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** The calendar day, YYYY-MM-DD in UTC, days after at, a time nerve wrote: days by nerve's clock, not the story's. */
-export function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 /** A day, YYYY-MM-DD, as a cycle's or a module's form shows it (renderFormattedDate): "Mar 01, 2031". */
 export function shownDay(day: string): string {
   const [year = "", month = "", date = ""] = day.split("-");
   return `${MONTHS[Number(month) - 1]} ${date}, ${year}`;
-}
-
-/** The notification that says text, among the page's toasts. */
-export function toast(page: Page, text: string): Locator {
-  return page.getByLabel("Notifications", { exact: true }).getByText(text, { exact: true });
-}
-
-/**
- * Leaves page with no toast of before, closed by its close button or gone on its own, so a story that then checks that
- * a toast does not come cannot see one of them.
- *
- * A toast leaves on its own 5000 ms after it came: propel's Toast keeps the timeout of Base UI's toast provider
- * (`timeout = 5000`, @base-ui-components/react 1.0.0-beta.3), and the toast then plays its 500 ms exit, marked
- * data-ending-style, before it is removed. A click aimed at a toast as that exit begins finds its button moving, then
- * gone, and waits for it until the test's time is up (G3 on Firefox and WebKit, M6 P5b T16). So the close buttons of
- * the toasts not yet leaving are pressed in the page, all in one step that no exit can split, and the story then waits
- * until none of them, nor any toast leaving on its own, remains. Pressed in the page, a button takes neither the focus
- * nor the pointer, which stay where the story left them. A toast's close button is hidden from assistive technology
- * (its toast is read without it), so it is found by its label.
- *
- * A toast measures itself as it mounts, and again when its ResizeObserver first reports, a frame later; each measure
- * marks it as neither coming nor leaving (Base UI's ToastRoot, setHeights), and the close clears its timer. A close
- * pressed between the two measures, as a story that dismisses a toast the moment it shows can (G9 on its module's
- * sidebar, M6 P6a T13), is undone by the second: the toast stays, for good. So the buttons of those still not leaving
- * are pressed again until none remains.
- */
-export async function dismissToasts(page: Page): Promise<void> {
-  const close = page.getByLabel("Notifications", { exact: true }).locator('button[aria-label="Close"]');
-  await expect(async () => {
-    await close.evaluateAll((buttons: HTMLButtonElement[]) =>
-      buttons.filter((button) => !button.closest("[data-ending-style]")).forEach((button) => button.click())
-    );
-    await expect(close).toHaveCount(0, { timeout: 2_000 });
-  }).toPass({ timeout: 10_000 });
-}
-
-/**
- * Records what the toasts of page say from now on: the function returned gives it. A toast leaves by itself after a
- * while (dismissToasts), so a story that only looks for one at its end cannot tell that it came and went from that it
- * never came.
- */
-export async function recordToasts(page: Page): Promise<() => Promise<string[]>> {
-  const record = await page.getByLabel("Notifications", { exact: true }).evaluateHandle((region) => {
-    const said: string[] = [];
-    const hear = (node: Node) => {
-      if (node.nodeType === Node.TEXT_NODE) said.push(node.textContent ?? "");
-      node.childNodes.forEach(hear);
-    };
-    new MutationObserver((mutations) => {
-      for (const { addedNodes, target, type } of mutations)
-        if (type === "characterData") hear(target);
-        else addedNodes.forEach(hear);
-    }).observe(region, { subtree: true, childList: true, characterData: true });
-    return { region, said };
-  });
-  return () =>
-    record.evaluate(({ region, said }) => {
-      if (!region.isConnected) throw new Error("the page has drawn its toasts anew, and nobody has recorded those");
-      return said;
-    });
-}
-
-/** What each status of an answer is called in the console's report of it. */
-const STATUS_TEXTS: Record<number, string> = {
-  401: "Unauthorized",
-  403: "Forbidden",
-  404: "Not Found",
-  409: "Conflict",
-  422: "Unprocessable Entity",
-  500: "Internal Server Error",
-};
-
-/**
- * What browserName logs of answers of statuses, in order: Chromium and WebKit report each answer of 400 or more,
- * Firefox none.
- */
-export function failedLoads(browserName: string, ...statuses: number[]): string[] {
-  return browserName === "firefox"
-    ? []
-    : statuses.map(
-        (status) => `Failed to load resource: the server responded with a status of ${status} (${STATUS_TEXTS[status]})`
-      );
-}
-
-/** The key that moves the focus to the next control, buttons too: Option+Tab in WebKit on macOS, as in Safari. */
-export function tabKey(browserName: string): string {
-  return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-}
-
-/**
- * Presses key (tabKey) on page until the focus is back where it was, at most presses times, and gives the stops in
- * order: each the focused element's aria-label, else its placeholder, else its text, marked "outside: " when within
- * does not hold it.
- */
-export async function tabStops(page: Page, within: Locator, key: string, presses = 12): Promise<string[]> {
-  const box = await within.elementHandle();
-  const start = await page.evaluateHandle(() => document.activeElement);
-  const from = async (stops: string[]): Promise<string[]> => {
-    await page.keyboard.press(key);
-    const { stop, back } = await page.evaluate(
-      ({ inside, first }) => {
-        const focused = document.activeElement;
-        const name =
-          focused?.getAttribute("aria-label") ||
-          focused?.getAttribute("placeholder") ||
-          focused?.textContent?.trim() ||
-          focused?.tagName ||
-          "";
-        return { stop: inside?.contains(focused) ? name : `outside: ${name}`, back: focused === first };
-      },
-      { inside: box, first: start }
-    );
-    return back || stops.length === presses - 1 ? [...stops, stop] : from([...stops, stop]);
-  };
-  return from([]);
-}
-
-/**
- * Every API request page sends from now on, as "<method> <path>" with its query, as S2 records them: the function
- * returned gives them sorted, and how many have no answer yet.
- */
-export function recordApi(page: Page): () => { pending: number; requests: string[] } {
-  const sent = new Map<Request, { request: string; ended: boolean }>();
-  page.on("request", (request) => {
-    const { pathname, search } = new URL(request.url());
-    if (pathname.startsWith("/api/"))
-      sent.set(request, { request: `${request.method()} ${pathname}${search}`, ended: false });
-  });
-  const end = (request: Request) => {
-    const record = sent.get(request);
-    if (record) record.ended = true;
-  };
-  page.on("requestfinished", end);
-  page.on("requestfailed", end);
-  return () => ({
-    pending: [...sent.values()].filter((record) => !record.ended).length,
-    requests: [...sent.values()].map((record) => record.request).toSorted(),
-  });
-}
-
-/**
- * Opens path in a browser of its own, signed in anew as the account of email (a session of its own: nerve rotates a
- * session's refresh token), runs check on its page, given what the page was seen doing from its load (watchPage), and
- * checks that nothing failed there and its console stayed quiet.
- */
-export async function seenBy(
-  browser: Browser,
-  baseURL: string,
-  api: Api,
-  email: string,
-  path: string,
-  check: (page: Page, watch: PageWatch) => Promise<void>
-): Promise<void> {
-  const other = await anotherBrowser(browser, baseURL, await login(api, email));
-  try {
-    const watch = await watchPage(other.page);
-    await other.page.goto(path);
-    await check(other.page, watch);
-    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors], `what failed for ${email}`).toEqual([
-      [],
-      [],
-      [],
-    ]);
-    await expectQuietConsole(other.page, watch);
-  } finally {
-    await other.close();
-  }
 }

@@ -7,8 +7,9 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { imageHTML } from "../../fixtures/assert/storage";
-import { login, newAccount } from "../../fixtures/auth";
+import { login } from "../../fixtures/auth";
 import { intakeIssueUpdated, submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
+import { newAccount } from "../../fixtures/people";
 import {
   fileCompleted,
   fileDeleted,

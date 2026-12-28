@@ -11,7 +11,8 @@ import {
   moduleJoined,
   wrote,
 } from "../../fixtures/assert/issue-planning";
-import { dayFromToday, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { failedLoads } from "../../fixtures/browser";
+import { dayFromToday } from "../../fixtures/days";
 import { announced, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { issueArchived, issueRead } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
@@ -19,7 +20,6 @@ import { cancelButton } from "../../fixtures/locators/controls";
 import { addIssueButton, issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
 import { changeModulePreferences, modulePreferencesRead } from "../../fixtures/modules";
 import {
-  bodiesSent,
   cycleListWorld,
   moduleListWorld,
   openListPage,
@@ -27,8 +27,9 @@ import {
   weekdayThisMonth,
   workItemLayoutButton,
 } from "../../fixtures/planning-list-pages";
-import { answerTo } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G4's and G11's page versions of "add existing" (M6 P7b spec 2.9–2.11, 2.14; R2, R5, R6, R11, R20, R21; M3 handoff 1,
 // 3): a cycle's and a module's page adding work items of their project as mem does it in his browser. The dialog,

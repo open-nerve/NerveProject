@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, type TestInfo } from "@playwright/test
 import { createWorkspace, inviteAndAccept, slugFor, type Api } from "./api";
 import { bearer, emailFor, type AuthTokens } from "./auth";
 import { modalDialog } from "./dialogs";
-import { registerOnboarded } from "./settings-pages";
+import { registerOnboarded } from "./people";
 
 // The accounts and the workspace of S7, the pages in Chinese (M3 closeout), which its files share: the workspace's pages, the
 // onboarding and the invitation (s7-chinese.spec.ts), the project's pages and the filters (s7-chinese-project.spec.ts),

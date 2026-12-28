@@ -1,12 +1,12 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { intakeRowOf, triageActivities } from "../../fixtures/assert/intake";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { seenBy, shownDay } from "../../fixtures/cycle-pages";
+import { shownDay } from "../../fixtures/cycle-pages";
+import { browserDay, zonedMoment } from "../../fixtures/days";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import {
-  browserDay,
   expectHeaderOf,
   filterOption,
   identifierOf,
@@ -23,8 +23,8 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
-import { zonedMoment } from "../../fixtures/notification-pages";
-import { sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H10's page version, its other triages (M7 design 2, 3.5; P5a spec 2.6, 2.8, 2.9, 2.12, R11, R13, R14, R15, R17,

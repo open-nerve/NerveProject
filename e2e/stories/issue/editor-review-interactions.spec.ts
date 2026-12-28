@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
-import { named, newAccount } from "../../fixtures/auth";
+import { named } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
@@ -11,7 +12,8 @@ import { deleteButton } from "../../fixtures/locators/controls";
 import { editable, editorImages } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
-import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
+import { newAccount } from "../../fixtures/people";
+import { answerTo } from "../../fixtures/requests";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 

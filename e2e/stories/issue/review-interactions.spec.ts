@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -9,7 +10,6 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { accountId, emailFor } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { modalDialog } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -24,9 +24,10 @@ import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtur
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { registerOnboarded } from "../../fixtures/people";
 import { selectCommand } from "../../fixtures/power-k";
 import { dragOnto } from "../../fixtures/project-pages";
-import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 async function keyboardFocus(page: Page, control: Locator, browserName: string) {

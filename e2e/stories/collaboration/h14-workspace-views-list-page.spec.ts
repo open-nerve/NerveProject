@@ -1,27 +1,18 @@
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival } from "../../fixtures/addresses";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
-import {
-  chooseFromMenu,
-  dismissToasts,
-  entriesOf,
-  itemMenu,
-  menuEntries,
-  recordApi,
-  rowMenusKept,
-  seenBy,
-  toast,
-} from "../../fixtures/cycle-pages";
+import { chooseFromMenu, entriesOf, itemMenu, menuEntries, rowMenusKept } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin, shownWithin } from "../../fixtures/dialogs";
 import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
+import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { listedViews, pageMain } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewRow } from "../../fixtures/views";
 import {
-  readsSettled,
   recordShown,
   switcher,
   workspaceViewContent,

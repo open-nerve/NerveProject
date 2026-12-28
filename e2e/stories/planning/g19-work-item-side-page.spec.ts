@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expectArrival } from "../../fixtures/auth-pages";
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
+import { dayFromToday } from "../../fixtures/days";
 import { modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
@@ -10,15 +10,9 @@ import { cancelButton } from "../../fixtures/locators/controls";
 import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
-import {
-  bodiesSent,
-  cycleListWorld,
-  moduleListWorld,
-  openListPage,
-  shownItems,
-} from "../../fixtures/planning-list-pages";
+import { cycleListWorld, moduleListWorld, openListPage, shownItems } from "../../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // G19's page version of the work item's side (M6 P7c spec 2.4, 2.5, 2.7, 2.8, 2.12; R5, R6, R8, R9, R11, R13, R14; M3

@@ -1,9 +1,9 @@
 import type { BrowserContext, Page, Request } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { createApi } from "../../fixtures/api";
 import { expectRefreshed, generationOf } from "../../fixtures/assert/session";
 import { bearer, emailFor, login, recordOf, refresh, register } from "../../fixtures/auth";
-import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, followAccessToken, watchPage } from "../../fixtures/browser";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
 import { expect, test } from "../../fixtures/test";
