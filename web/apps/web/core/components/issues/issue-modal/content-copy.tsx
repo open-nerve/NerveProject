@@ -175,7 +175,7 @@ export const CopyNotice = observer(function CopyNotice({ copy, slug }: { copy: C
             <Button
               type="button"
               variant="secondary"
-              disabled={checking}
+              loading={checking}
               onClick={() => {
                 setChecking(true);
                 copy

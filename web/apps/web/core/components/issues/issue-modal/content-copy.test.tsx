@@ -5,7 +5,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DraftCreate, DraftUpdate, DuplicateAssetRequest, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { click, allNamed } from "@/lib/fake-dom";
+import { allNamed, button, click } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -269,8 +269,16 @@ it("an unconfirmed draft creation is checked against the drafts before the user 
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(creates()).toHaveLength(1);
   const reads = tab.calls("GET", "/api/v0/workspaces/ws/drafts").length;
-  await click("content_files.copy.verify");
+  const { hold } = tab.control;
+  tab.control.hold = (call) => call.method === "GET" && call.path === "/api/v0/workspaces/ws/drafts";
+  const verify = button("content_files.copy.verify");
+  await act(async () => verify.click());
+  // it takes no other press while the drafts are read, and is not disabled, which would cost it the focus
+  expect([verify.disabled, verify.getAttribute("aria-disabled")]).toEqual([false, "true"]);
+  await act(async () => verify.click());
   await tab.waitFor(() => tab.calls("GET", "/api/v0/workspaces/ws/drafts").length === reads + 1, "drafts read");
+  tab.control.hold = hold;
+  await act(async () => tab.held[0]!.answer(json(200, { data: [], total: 0, next_cursor: null })));
   await click("content_files.copy.allow_retry");
   await tab.submit();
   await tab.waitFor(() => tab.issues.length === 1, "published after the check");

@@ -44,6 +44,7 @@ const Drafts = observer(function Drafts({ workspaceSlug: ws }: { workspaceSlug: 
   useWorkspaceLabelCatalog(ws, true);
   const rows = drafts.getDrafts(ws);
   const failure = drafts.getError(ws) ?? error;
+  const isReading = !!drafts.getLoader(ws);
   const list = (
     <div className="relative" key={identity}>
       <DetailResourceError
@@ -63,9 +64,11 @@ const Drafts = observer(function Drafts({ workspaceSlug: ws }: { workspaceSlug: 
       {drafts.hasMore(ws) && (
         <button
           type="button"
-          disabled={!!drafts.getLoader(ws)}
+          aria-disabled={isReading || undefined}
           className="h-11 w-full border-b border-subtle bg-surface-1 p-3 text-left text-accent-primary"
-          onClick={() => void drafts.fetchIssues(ws, true).catch(() => undefined)}
+          onClick={() => {
+            if (!isReading) void drafts.fetchIssues(ws, true).catch(() => undefined);
+          }}
         >
           {t("common.load_more")} &darr;
         </button>
