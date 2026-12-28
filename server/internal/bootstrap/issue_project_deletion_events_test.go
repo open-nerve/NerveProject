@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -18,13 +17,7 @@ import (
 func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
 	t.Parallel()
 	// The barriers below hold the workers across a loop over the whole catalog.
-	// They keep the issue, planning, asset and navigation deletion workers on
-	// four of the app's five connections (testConfig's four and one), leaving
-	// the requests below one.
-	contract, base, pool, alice, aliceID, web, _ := twoProjectsWith(t, func(cfg *config.Config) {
-		barriersOutlasted(cfg)
-		cfg.Database.MaxConns++
-	})
+	contract, base, pool, alice, aliceID, web, _ := twoProjectsWith(t, barriersOutlasted)
 	keys := keysTo(t, pool, "projects")
 	before := map[string]string{}
 	recorded := map[string][]uuid.UUID{}

@@ -124,9 +124,6 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 			SELECT $1, p.workspace_id, p.id, s.id, 'Seeded', p.last_issue_sequence, $3, $3
 			FROM projects p JOIN states s ON s.project_id = p.id AND s."default" AND s.deleted_at IS NULL WHERE p.id = $2`,
 			[]any{issue, project, by}},
-		{`INSERT INTO issue_labels (id, workspace_id, project_id, issue_id, label_id, created_by_id, updated_by_id)
-			SELECT $1, i.workspace_id, i.project_id, i.id, l.id, $3, $3 FROM issues i JOIN labels l ON l.project_id = i.project_id AND l.name = 'Bug'
-			WHERE i.id = $2`, []any{uuid.NewV7(), issue, by}},
 		{`UPDATE projects SET last_issue_sequence = last_issue_sequence + 1 WHERE id = $1`, []any{project}},
 		{`INSERT INTO issues (id, workspace_id, project_id, state_id, name, sequence_id, created_by_id, updated_by_id)
 			SELECT $1, workspace_id, project_id, state_id, 'Blocker', (SELECT last_issue_sequence FROM projects WHERE id = $2), $3, $3
@@ -141,6 +138,7 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 	p, bys := placeOf(t, pool, issue), columns{"created_by_id": by, "updated_by_id": by}
 	insertIssueAssignee(t, pool, p, by, bys)
 	insertIssueSubscriber(t, pool, p, by, bys)
+	insertIssueLabel(t, pool, p, queryIDs(t, pool, "SELECT id FROM labels WHERE project_id = $1 AND name = 'Bug'", project)[0], bys)
 	relate(t, pool, issue, blocker, "blocked_by", by)
 	seedMemberships(t, pool, issue, by)
 	seedIntake(t, pool, issue, by)
