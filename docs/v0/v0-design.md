@@ -866,7 +866,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - 用例的名字是一句话，说规则是什么，不是函数名。
 - 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
 - 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
+- 早先的写法（逐个替 store 的 hook、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 
