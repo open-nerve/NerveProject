@@ -24,7 +24,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-type Options = Pick<ComponentProps<typeof ContextMenu>, "longPress" | "pointerMarksNone">;
+type Options = Pick<ComponentProps<typeof ContextMenu>, "longPress">;
 function Tab(options: Options) {
   const parent = useRef<HTMLDivElement>(null);
   return (
@@ -108,6 +108,19 @@ it("stays open as the finger that opened it is lifted, whose press lands beside 
   expect(shown()).toBe(false);
 });
 
+it("keeps the keyboard, and the browser's own menu closed, as the browser's contextmenu for the same finger comes beside it", async () => {
+  await act(async () => root.render(<Tab longPress />));
+  await touch("touchstart", 100);
+  await pass(500);
+  const beside = document.querySelector('[role="menu"]')!.parentElement!;
+  await act(async () => (document.activeElement as HTMLElement).blur());
+  const heard = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  await act(async () => void beside.dispatchEvent(heard));
+  expect([shown(), heard.defaultPrevented]).toEqual([true, true]);
+  await key("ArrowDown");
+  expect(marked()).toBe("Default");
+});
+
 it("closes at once at a press beside one that no finger opened", async () => {
   await act(async () => root.render(<Tab longPress />));
   await rightClick();
@@ -116,35 +129,35 @@ it("closes at once at a press beside one that no finger opened", async () => {
   expect(shown()).toBe(false);
 });
 
-describe("the keyboard in one that a right click opened", () => {
-  it("is on the first item from the start, by default", async () => {
-    await act(async () => root.render(<Tab />));
-    await rightClick();
-    expect(marked()).toBe("Default");
-    await key("ArrowDown");
-    expect(marked()).toBe("Hide");
-  });
-
+describe("where the keyboard is in one just opened", () => {
+  const longPress = async () => {
+    await touch("touchstart", 100);
+    await pass(500);
+    await touch("touchend", 100, 0);
+  };
   it.each([
-    { to: "ArrowDown", from: "the first", item: "Default" },
-    { to: "ArrowUp", from: "the last", item: "Hide" },
-  ])("is on none that says so, and $to begins with $from", async ({ to, item }) => {
-    await act(async () => root.render(<Tab pointerMarksNone />));
-    await rightClick();
-    expect(marked()).toBeUndefined();
+    { by: "a right click", open: rightClick, to: "ArrowDown", from: "the first", item: "Default" },
+    { by: "a right click", open: rightClick, to: "ArrowUp", from: "the last", item: "Hide" },
+    { by: "a finger held", open: longPress, to: "ArrowDown", from: "the first", item: "Default" },
+  ])("by $by: on no item, Enter choosing none, and $to begins with $from", async ({ open, to, item }) => {
+    await act(async () => root.render(<Tab longPress />));
+    await open();
+    expect([shown(), marked()]).toEqual([true, undefined]);
     await key("Enter");
     expect([shown(), chosen.mock.calls]).toEqual([true, []]);
     await key(to);
     expect(marked()).toBe(item);
   });
 
-  it("is on the first item all the same where the keyboard opened it", async () => {
-    await act(async () => root.render(<Tab pointerMarksNone />));
+  it("by the keyboard: on the first item, a pointer having opened it before or not", async () => {
+    await act(async () => root.render(<Tab />));
     await rightClick();
     await key("Escape");
     expect([shown(), document.activeElement]).toEqual([false, link()]);
     await key("F10", { shiftKey: true });
     expect([shown(), marked()]).toEqual([true, "Default"]);
+    await key("ArrowDown");
+    expect(marked()).toBe("Hide");
   });
 });
 

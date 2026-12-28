@@ -30,8 +30,6 @@ type ContextMenuProps = {
   panelClassName?: string;
   /** Whether a finger held on the parent opens it too: a list's rows, which a finger scrolls and drags, say not. */
   longPress?: boolean;
-  /** Whether one that a pointer opens has the keyboard on none of its items, until an arrow comes to one. */
-  pointerMarksNone?: boolean;
 };
 
 /**
@@ -44,7 +42,7 @@ const LONG_PRESS = { ms: 500, stray: 10, grace: 500 };
 function enabledItems(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
 }
-function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress, pointerMarksNone }: ContextMenuProps) {
+function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress }: ContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -129,9 +127,10 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
   useLayoutEffect(() => {
     const panel = contextMenuRef.current;
     if (!isOpen || !panel) return;
-    const first = pointerMarksNone && !openedByKeyboard.current ? undefined : enabledItems(panel)[0];
+    // one that a pointer opened has the keyboard on none of its items until an arrow comes to one: Enter chooses nothing
+    const first = openedByKeyboard.current ? enabledItems(panel)[0] : undefined;
     (first ?? panel).focus();
-  }, [isOpen, pointerMarksNone]);
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
     const outside = (event: MouseEvent) => {
@@ -150,13 +149,19 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
         "pointer-events-none fixed top-0 left-0 z-30 h-screen w-screen cursor-default opacity-0 transition-opacity",
         { "pointer-events-auto opacity-100": isOpen }
       )}
+      // A finger still held after its long press opened the menu has the browser's own contextmenu come to what lies
+      // over the page by then: it opens no second menu, and the focus it took goes back to this one.
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (!contextMenuRef.current?.contains(document.activeElement)) contextMenuRef.current?.focus();
+      }}
     >
       <div
         ref={contextMenuRef}
         role="menu"
         tabIndex={-1}
         className={cn(
-          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5",
+          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5 outline-none",
           panelClassName
         )}
         style={{ top: position.y, left: position.x }}

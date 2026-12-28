@@ -1,4 +1,11 @@
-import { type Api, changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
+import { expectArrival } from "../../fixtures/addresses";
+import {
+  type Api,
+  changeProject,
+  changeWorkspacePreferences,
+  createLabel,
+  readProjectPreferences,
+} from "../../fixtures/api";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { transitionsEnded } from "../../fixtures/browser";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
@@ -111,6 +118,9 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await rowLink.focus();
   await row.getByText("Control row", { exact: true }).click({ button: "right" });
   const menu = page.getByRole("menu");
+  // a pointer's: on no item until an arrow comes to the first
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem").nth(1)).toBeFocused();
@@ -129,6 +139,43 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
       .evaluateAll((panels) => panels.every((panel) => !!panel.closest('[inert][aria-hidden="true"]')))
   ).toBe(true);
   await expectListPageQuiet(page, watch);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 720 } });
+
+  test("C3: a finger held opens the menu of a row and of a project's tab on no item; it stays as the finger is lifted, an arrow comes to its first item, and Escape closes it", async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    await changeWorkspacePreferences(api, seed.member.token, seed.slug, { navigation_control_preference: "TABBED" });
+    await createIssue(api, seed.member.token, seed.project.id, { name: "Held row" });
+    const { watch } = await openIssueList(page, seed);
+    const touch = await page.context().newCDPSession(page);
+    const menu = page.getByRole("menu");
+    for (const held of [
+      page.getByText("Held row", { exact: true }),
+      page
+        .locator("xpath=//a[not(ancestor::aside)]")
+        .filter({ hasText: /^Work items$/ })
+        .first(),
+    ]) {
+      const box = (await held.boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      // resolves as the finger is lifted, half a second and more after the browser has said that it is held
+      await touch.send("Input.synthesizeTapGesture", { x, y, duration: 1200, gestureSourceType: "touch" });
+      await expect(menu).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(menu).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    }
+    await expectArrival(page, seed.path);
+    await expectListPageQuiet(page, watch);
+  });
 });
 
 test("C3: a current row property refusal is announced once without an unhandled promise or a false confirmed value", async ({
