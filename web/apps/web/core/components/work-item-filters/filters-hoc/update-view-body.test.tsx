@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// Update view's body is reckoned from the page's draft as the change's turn comes (M7/P6b spec 2.9, R10, O1), what of it
-// the page changed and no more, so that another tab's change of the rest stays; never from the expression the filters row gave when it was clicked: a change of the draft made while an earlier change
-// of the view is out is what is sent, on a project's view's page and on a workspace's own view's page alike, and nerve's
-// answer is then the filters' expression and baseline. The two edges (re-97 m3): a turn that comes once the page has
-// left sends the draft as it was before it left (its preferences are kept: discard leaves them), saying nothing; with no
-// draft held, nothing is sent and the failure is said. The pages, the stores, SWR and HTTP are real (fake-view-saving.tsx,
+// Update view's body is reckoned from the page's draft as the change's turn comes (M7/P6b spec 2.9, R10, O1), what
+// of it the page changed and no more, so that another tab's change of the rest stays; never from the expression the
+// filters row gave when it was clicked: a change of the draft made while an earlier change of the view is out is
+// what is sent, on a project's view's page and on a workspace's own view's page alike, and nerve's answer is then
+// the filters' expression and baseline. The two edges (re-97 m3): a turn that comes once the page has left sends the
+// draft as it was before it left (its preferences are kept: discard leaves them), saying nothing; with no draft
+// held, nothing is sent and the failure is said. The pages, the stores, SWR and HTTP are real (fake-view-saving.tsx,
 // fake-workspace-view-saving.tsx); the app's header a frame.
 import { act, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
