@@ -150,6 +150,27 @@ describe("leaseLock", () => {
     await waiting;
   });
 
+  it("does not hold a lease that expired before the read-back: it takes one again, behind the tab that took it", async () => {
+    const storage = new SharedStorage();
+    const log: string[] = [];
+    const [a, b] = [task(log, "a"), task(log, "b")];
+    const first = tab(storage, "A").run(a.run);
+    const second = tab(storage, "B").run(b.run);
+
+    // The laptop is closed for a minute between A's write and its read-back.
+    await vi.advanceTimersByTimeAsync(50);
+    vi.setSystemTime(Date.now() + 60_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(log).toEqual([expect.stringMatching(/^b start/)]);
+
+    b.finish();
+    await second;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(log.map((line) => line.replace(/ \d+$/, ""))).toEqual(["b start", "b end", "a start"]);
+    a.finish();
+    await first;
+  });
+
   it("runs the tasks of one tab one after the other", async () => {
     const storage = new SharedStorage();
     const lock = tab(storage, "A");
