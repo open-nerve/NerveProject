@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, CycleUpdate } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { draw, host } from "@/lib/fake-dom";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
@@ -75,12 +76,14 @@ beforeEach(() => {
 /** The list of web's cycles, previewing cycle. */
 async function previewing(cycle: Cycle) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles?peekCycle=${cycle.id}`]}>
-        <CyclePeekOverview workspaceSlug="acme" projectId={web.id} />
-        <Peeker />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles?peekCycle=${cycle.id}`]}>
+          <CyclePeekOverview workspaceSlug="acme" projectId={web.id} />
+          <Peeker />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 /** The list previews another cycle, in the same panel. */

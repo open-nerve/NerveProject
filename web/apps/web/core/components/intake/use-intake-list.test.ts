@@ -27,7 +27,8 @@ vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.wo
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
+vi.mock("@/hooks/store/use-session", () => ({ useSession: () => tab.app.session }));
+vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 
 const { useIntakeList } = await import("./use-intake-list");
 /** What the intake page of WEB gives of the list the filters select. */
@@ -56,7 +57,7 @@ async function webIs(fields: Partial<Project> = {}) {
 }
 /** The fetch the hook handed useSessionSWR as it ran last, and its configuration. */
 const last = () => handed.at(-1)!;
-const identity = () => tab.app.issue.permissionReads.identity(acme.id, ["p-web"], true);
+const identity = () => tab.app.session.permissionReads.identity(acme.id, ["p-web"], true);
 
 describe("useIntakeList", () => {
   it("reads the list keyed by the caller's permissions, the route's workspace, the project and the filters", async () => {

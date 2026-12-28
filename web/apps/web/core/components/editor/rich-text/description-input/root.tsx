@@ -6,6 +6,7 @@
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
+import { OutOfReach } from "@/components/common/out-of-reach";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
 import { useAwaitedFiles, useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
 import type { ContentImages } from "@/hooks/editor/editor-assets";
@@ -190,32 +191,34 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   return (
     <>
       {/* Verification blocks input without rebuilding the editor, which would end its image transfers. */}
-      <div className="contents" inert={verifying} {...composition}>
-        <RichTextEditor
-          key={entityId}
-          editable={!disabled && !replacing}
-          ref={editorRef}
-          images={images}
-          id={entityId}
-          label={t("description")}
-          issueSequenceId={issueSequenceId}
-          disabledExtensions={disabledExtensions}
-          initialValue={(disabled ? initialValue : localDescription) ?? "<p></p>"}
-          workspaceSlug={workspaceSlug}
-          workspaceId={workspaceDetails.id}
-          projectId={projectId}
-          dragDropEnabled
-          onChange={(_document, description_html) => change(description_html)}
-          placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
-          containerClassName={containerClassName}
-        />
-      </div>
+      <OutOfReach when={verifying}>
+        <div className="contents" {...composition}>
+          <RichTextEditor
+            key={entityId}
+            editable={!disabled && !replacing}
+            ref={editorRef}
+            images={images}
+            id={entityId}
+            label={t("description")}
+            issueSequenceId={issueSequenceId}
+            disabledExtensions={disabledExtensions}
+            initialValue={(disabled ? initialValue : localDescription) ?? "<p></p>"}
+            workspaceSlug={workspaceSlug}
+            workspaceId={workspaceDetails.id}
+            projectId={projectId}
+            dragDropEnabled
+            onChange={(_document, description_html) => change(description_html)}
+            placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
+            containerClassName={containerClassName}
+          />
+        </div>
+      </OutOfReach>
       {unfinished && !disabled && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       {paused && !disabled && (
-        <div inert={verifying}>
+        <OutOfReach when={verifying}>
           <PreservedInput reason={paused} resume={() => void recover()} discard={discard} />
-        </div>
+        </OutOfReach>
       )}
       {unsaved && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
       <AutosaveError failure={failure} retry={paused ? undefined : retry} />

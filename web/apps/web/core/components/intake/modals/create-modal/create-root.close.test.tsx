@@ -88,7 +88,7 @@ it("does not close while the editor built is not ready to discard: it says so", 
   await pressBackdrop();
   expect(dialogs()).toHaveLength(1);
   expect(createModal.close).not.toHaveBeenCalled();
-  const said = { type: "error", title: "toast.error", message: "editor_is_not_ready_to_discard_changes" };
+  const said = { type: "error", title: "toast.error", message: "content_files.image.unfinished_on_close" };
   expect(toasts).toEqual([said, said, said]);
 });
 

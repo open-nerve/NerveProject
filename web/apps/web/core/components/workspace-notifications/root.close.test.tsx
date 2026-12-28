@@ -5,6 +5,7 @@ import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, press, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
+import type { RootStore } from "@/store/root.store";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationsRoot } from "./root";
@@ -28,8 +29,6 @@ const fixture = vi.hoisted(() => ({
   detail: {
     setPeekIssue: (_: unknown) => {},
     rootIssueStore: {
-      rootStore: { workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) } },
-      permissionReads: { identity: () => "identity-1" },
       issues: { getIssueDetailById: (_: string) => undefined },
     },
   },
@@ -92,7 +91,12 @@ beforeEach(async () => {
         <List />
         <NotificationsRoot />
       </NotificationPageStateProvider>
-    </SWRConfig>
+    </SWRConfig>,
+    // the stores, as far as they name the caller's permission
+    {
+      session: { permissionReads: { identity: () => "identity-1" } },
+      workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) },
+    } as unknown as RootStore
   );
 });
 

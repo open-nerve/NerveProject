@@ -19,7 +19,7 @@ import { titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { test } from "../../fixtures/profile-image-wire";
 import { deferred } from "../../fixtures/deferred";
-import { createDraft, draftRead, draftUpdated, updateIssue } from "../../fixtures/issues";
+import { createDraft, draftDeleted, draftRead, draftsListed, draftUpdated, updateIssue } from "../../fixtures/issues";
 import { expectDecoded } from "../../fixtures/profile-images-page";
 import { readsSettled, recordApi } from "../../fixtures/requests";
 import { filePixel, prepareFile, storedFile } from "../../fixtures/storage";
@@ -234,6 +234,56 @@ pageFileStory(
     );
   }
 );
+
+test("F10 (page): the form of a draft deleted elsewhere is saved as a new draft, without the images that went with it, which it names", async ({
+  imageWorld: world,
+}, info) => {
+  const { api, page, baseURL } = world;
+  const files = await contentFilesPage(world, info);
+  const { owner, workspace, project } = files;
+  const draft = await createDraft(api, owner.token, workspace.slug, {
+    project_id: project.id,
+    payload: { name: "With images", description_html: "<p>Before</p>" },
+  });
+  const scope = { kind: "draft", id: draft.id } as const;
+  const images: string[] = [];
+  for (const name of ["one.png", "two.png"])
+    // oxlint-disable-next-line no-await-in-loop -- one after another, as they stand in the text
+    images.push(
+      (await storedFile(api, owner.token, "DRAFT_ISSUE_DESCRIPTION", scope, filePixel, "image/png", name)).id
+    );
+  const description_html = `<p>Before</p>${images.map((id) => imageHTML(id)).join("<p>Between</p>")}<p>After</p>`;
+  const payload = { name: "With images", description_html };
+  expect(await draftUpdated(api, owner.token, draft.id, { payload })).toMatchObject({ status: 200 });
+  const modal = await openDraft(page, baseURL, workspace.slug, draft.id, 2);
+  await titleField(modal).fill("Typed since");
+  expect(await draftDeleted(api, owner.token, draft.id)).toEqual({ status: 204 });
+  await modal.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(modal.getByText("This draft was published or deleted elsewhere.")).toBeVisible();
+
+  await modal.getByRole("button", { name: "Save as new draft", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Draft created, but without images 1 and 2 of its 2, counted from the top: the files are no longer there."
+    )
+  ).toBeVisible();
+  const listed = await draftsListed(api, owner.token, workspace.slug);
+  if (!("page" in listed)) throw new Error("the drafts are not listed");
+  const saved = listed.page.data.filter((row) => row.payload.name !== files.draft.payload.name);
+  expect(saved.map((row) => [row.project_id, row.payload.name])).toEqual([[project.id, "Typed since"]]);
+  const html = saved[0]!.payload.description_html!;
+  expect(
+    html
+      .replaceAll(/<[^>]+>/g, " ")
+      .split(/\s+/)
+      .filter((word) => /^(Before|Between|After)$/.test(word))
+  ).toEqual(["Before", "Between", "After"]);
+  expect(html).not.toContain("image-component");
+  await files.finish(
+    (failure) => failure.startsWith("404 ") && (failure.includes(draft.id) || images.some((id) => failure.includes(id)))
+  );
+});
 
 test("F10 (page): a lost prepare answer leaves a file only the review finds", async ({ imageWorld: world }, info) => {
   info.setTimeout(120_000);

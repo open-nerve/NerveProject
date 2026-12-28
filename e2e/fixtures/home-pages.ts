@@ -8,7 +8,7 @@ import { favoritesWorld } from "./favorite-pages";
 import { submitIntakeIssue } from "./intake";
 import { createIssue, type Issue } from "./issues";
 import { recentVisitRows, type RecentVisitCreate } from "./recent-visits";
-import { answerTo } from "./requests";
+import { answerTo, problem } from "./requests";
 
 // The visits the pages record and the home's Recents (M7/P7 spec 2.8–2.10, 2.13), as a person meets them: the world of
 // their stories, the addresses he moves among, the visits a page sends and nerve keeps, the Recents' rows and filter.
@@ -83,12 +83,6 @@ export function visitOf(entity_type: "issue" | "project", target: { id: string }
 export async function storedVisits(db: Database, userId: string, workspaceId: string): Promise<RecentVisitCreate[]> {
   const rows = await recentVisitRows(db, userId, workspaceId);
   return rows.filter((row) => !row.deleted).map((row) => ({ entity_type: row.type, entity_id: row.identifier }));
-}
-
-/** nerve's answer that refuses a request, a problem of status and code. */
-function problem(status: number, title: string, code: string) {
-  const body = JSON.stringify({ type: "about:blank", title, status, code });
-  return { status, contentType: "application/problem+json", body };
 }
 
 /**

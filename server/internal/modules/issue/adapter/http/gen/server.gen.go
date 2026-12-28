@@ -270,6 +270,9 @@ type DraftPage struct {
 
 // DraftUpdate A field left out keeps its value; a project_id of null clears it; payload replaces the whole payload.
 type DraftUpdate struct {
+	// BaseUpdatedAt The updated_at of the draft as it was read for this change. Without it, the change is made whatever has been saved since.
+	BaseUpdatedAt *time.Time `json:"base_updated_at,omitempty"`
+
 	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   *IssueDraftPayload           `json:"payload,omitempty"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
@@ -658,7 +661,7 @@ type IssueDraftPayload struct {
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 	CycleID     *uuid.UUID   `json:"cycle_id,omitempty"`
 
-	// DescriptionHTML Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters.
+	// DescriptionHTML Rich text HTML, sanitized before it is stored; no NUL. Publishing the draft takes at most 500000 characters.
 	DescriptionHTML *string      `json:"description_html,omitempty"`
 	LabelIds        *[]uuid.UUID `json:"label_ids,omitempty"`
 	ModuleIds       *[]uuid.UUID `json:"module_ids,omitempty"`

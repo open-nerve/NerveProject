@@ -4,7 +4,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueStoreTab } from "./fake-issue-tab";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 
 const dispose: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
@@ -26,12 +26,8 @@ it.each([null, 15, 5] as const)(
     await loadProject(nerve, app.projectRoot.project, visible);
     const token = app.issue.captureRead();
     let invalidations = 0;
-    app.issue.registerResource({
-      affects: (ws, id) => ws === workspace.id && id === project.id,
-      invalidate: () => {
-        ++invalidations;
-      },
-      dispose() {},
+    app.session.watchPermissions((ws, id) => {
+      if (ws === workspace.id && id === project.id) ++invalidations;
     });
     expect(app.issue.isReadCurrent(token, [project.id], workspace.id)).toBe(true);
     const delayed = track(app.projectRoot.project.fetchProject(project.id));
@@ -87,28 +83,29 @@ it("PC1 retains guest restriction changes and workspace retirement", async () =>
   expect(app.issue.isReadCurrent(fresh, [project.id], workspace.id)).toBe(false);
 });
 
-it("since tells of a permission lost, though it came back, and of the role in the workspace for a member's alone", async () => {
+it("since tells of a permission lost, though it came back, and of the role in the workspace for a member's, or for that alone", async () => {
   const { app, nerve, workspace, project } = await fixture();
   const peer = projectOf("peer", workspace.id);
   await loadProjects(nerve, app.projectRoot.project, workspace, [project, peer]);
-  const reads = app.issue.permissionReads;
+  const reads = app.session.permissionReads;
   const ask = () => [
     reads.since(workspace.id, [project.id]),
     reads.since(workspace.id, []),
     reads.since(workspace.id, [project.id], true),
+    reads.since(workspace.id, [], "alone"),
   ];
 
   const first = ask();
-  expect(first.map((since) => since())).toEqual([true, true, true]);
+  expect(first.map((since) => since())).toEqual([true, true, true, true]);
   await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
-  expect(first.map((since) => since())).toEqual([true, false, true]);
+  expect(first.map((since) => since())).toEqual([true, false, true, true]);
   await loadProjects(nerve, app.projectRoot.project, workspace, []);
   await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
-  expect(first.map((since) => since())).toEqual([false, false, false]);
+  expect(first.map((since) => since())).toEqual([false, false, false, true]);
 
   // an admin of the project is one whatever his role in the workspace
   await loadProjects(nerve, app.projectRoot.project, workspace, [{ ...project, member_role: 20 }]);
   const second = ask();
   await loadWorkspaces(nerve, app.workspaceRoot, [{ ...workspace, role: 20 }]);
-  expect(second.map((since) => since())).toEqual([true, true, false]);
+  expect(second.map((since) => since())).toEqual([true, true, false, false]);
 });

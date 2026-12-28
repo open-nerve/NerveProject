@@ -32,7 +32,7 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
   const { workspaceSlug, userId } = useParams();
   const navigate = useNavigate();
   // store hooks
-  const { toggleProfileSidebar, profileSidebarCollapsed } = useAppTheme();
+  const { isNarrowPanelOpen, toggleNarrowPanel } = useAppTheme();
   const workspace = useRouteWorkspace();
   const { data: currentUser } = useUser();
   const { can } = useUserPermissions();
@@ -98,21 +98,17 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
               </CustomMenu.MenuItem>
             ))}
           </CustomMenu>
-          {/* On a small screen the user card closes on a click outside it. This button toggles the card from
-              outside it, so it opts out: otherwise its mousedown would close the card and its click reopen it. */}
-          <div className="shrink-0 md:hidden" data-prevent-outside-click>
+          <div className="shrink-0">
             <Button
               variant="ghost"
               size="lg"
               aria-label={t("aria_labels.toggle_details")}
-              aria-expanded={!profileSidebarCollapsed}
-              onClick={() => {
-                toggleProfileSidebar();
-              }}
+              aria-expanded={isNarrowPanelOpen}
+              onClick={() => toggleNarrowPanel()}
               appendIcon={
-                <RightSidePaneOutline className={!profileSidebarCollapsed ? "text-accent-primary" : "text-secondary"} />
+                <RightSidePaneOutline className={isNarrowPanelOpen ? "text-accent-primary" : "text-secondary"} />
               }
-            ></Button>
+            />
           </div>
         </div>
       </Header.RightItem>

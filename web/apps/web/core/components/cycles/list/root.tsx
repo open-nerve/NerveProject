@@ -27,8 +27,9 @@ export function CyclesList(props: Props) {
   const { workspaceSlug, projectId, children } = props;
   return (
     <ContentWrapper variant={ERowVariant.HUGGING} className="flex-row">
-      <ListLayout>{children}</ListLayout>
-      <CyclePeekOverview projectId={projectId} workspaceSlug={workspaceSlug} />
+      <CyclePeekOverview projectId={projectId} workspaceSlug={workspaceSlug}>
+        <ListLayout>{children}</ListLayout>
+      </CyclePeekOverview>
     </ContentWrapper>
   );
 }

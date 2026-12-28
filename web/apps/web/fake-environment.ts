@@ -73,6 +73,7 @@ if (typeof document !== "undefined") {
     "issue-layouts/route-scope",
     "issue-layouts/spreadsheet/view",
     "issue-modal/content-copy",
+    "issues/late-refusals",
     "issues/workspace-draft/page",
     "profile/profile-page",
     "project/form",

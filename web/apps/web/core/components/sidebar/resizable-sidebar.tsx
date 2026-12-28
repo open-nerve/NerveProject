@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState, useRef } from "react";
 // helpers
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+import { OutOfReach } from "@/components/common/out-of-reach";
 
 interface ResizableSidebarProps {
   isCollapsed?: boolean;
@@ -87,46 +88,47 @@ export function ResizableSidebar({
   }, [isResizing, handleResize, stopResizing]);
 
   return (
-    <div
-      id="main-sidebar"
-      className={cn(
-        "h-full border-r border-subtle bg-surface-1",
-        !isResizing && "transition-all duration-300 ease-in-out",
-        isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
-        // above the scrim, which comes before it and is of the same z (_sidebar.tsx)
-        isOverPage ? "absolute z-[28]" : "z-20",
-        className
-      )}
-      style={{
-        width: `${isCollapsed ? 0 : width}px`,
-        minWidth: `${isCollapsed ? 0 : width}px`,
-        maxWidth: `${isCollapsed ? 0 : width}px`,
-      }}
-      role="complementary"
-      aria-label={t("aria_labels.sidebar.main")}
-      // collapsed, it shows nothing: none of its controls is the keyboard's or assistive technology's
-      inert={isCollapsed}
-      // a press in it is none outside what closes at one: the extended sidebar beside it, a search open on the page
-      data-prevent-outside-click
-    >
-      <aside className="group/sidebar relative flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-3">
-        {children}
+    // collapsed, it shows nothing: none of its controls is the keyboard's or assistive technology's
+    <OutOfReach when={isCollapsed}>
+      <div
+        id="main-sidebar"
+        className={cn(
+          "h-full border-r border-subtle bg-surface-1",
+          !isResizing && "transition-all duration-300 ease-in-out",
+          isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
+          // above the scrim, which comes before it and is of the same z (_sidebar.tsx)
+          isOverPage ? "absolute z-[28]" : "z-20",
+          className
+        )}
+        style={{
+          width: `${isCollapsed ? 0 : width}px`,
+          minWidth: `${isCollapsed ? 0 : width}px`,
+          maxWidth: `${isCollapsed ? 0 : width}px`,
+        }}
+        role="complementary"
+        aria-label={t("aria_labels.sidebar.main")}
+        // a press in it is none outside what closes at one: the extended sidebar beside it, a search open on the page
+        data-prevent-outside-click
+      >
+        <aside className="group/sidebar relative flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-3">
+          {children}
 
-        {/* Resize Handle */}
-        <div
-          className={cn(
-            "absolute z-[20] h-full w-1 cursor-ew-resize transition-all duration-200",
-            !isResizing && "hover:bg-surface-2",
-            isResizing && "w-1.5 bg-layer-1",
-            "top-0 right-0"
-          )}
-          // onDoubleClick toggle sidebar
-          onDoubleClick={() => toggleCollapsed()}
-          onMouseDown={(e) => startResizing(e)}
-          role="separator"
-          aria-label={t("aria_labels.sidebar.resize")}
-        />
-      </aside>
-    </div>
+          {/* Resize Handle */}
+          <div
+            className={cn(
+              "absolute z-[20] h-full w-1 cursor-ew-resize transition-all duration-200",
+              !isResizing && "hover:bg-surface-2",
+              isResizing && "w-1.5 bg-layer-1",
+              "top-0 right-0"
+            )}
+            // onDoubleClick toggle sidebar
+            onDoubleClick={() => toggleCollapsed()}
+            onMouseDown={(e) => startResizing(e)}
+            role="separator"
+            aria-label={t("aria_labels.sidebar.resize")}
+          />
+        </aside>
+      </div>
+    </OutOfReach>
   );
 }

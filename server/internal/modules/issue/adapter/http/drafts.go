@@ -62,7 +62,7 @@ func (h handler) CreateDraft(ctx context.Context, req gen.CreateDraftRequestObje
 	return gen.CreateDraft201JSONResponse(h.draft(ctx, d)), nil
 }
 func (h handler) UpdateDraft(ctx context.Context, req gen.UpdateDraftRequestObject) (gen.UpdateDraftResponseObject, error) {
-	in := domain.DraftPatch{SetPayload: req.Body.Payload != nil}
+	in := domain.DraftPatch{Base: req.Body.BaseUpdatedAt, SetPayload: req.Body.Payload != nil}
 	in.SetProject, in.ProjectID = given(req.Body.ProjectID)
 	if in.SetPayload {
 		payload, err := json.Marshal(req.Body.Payload)

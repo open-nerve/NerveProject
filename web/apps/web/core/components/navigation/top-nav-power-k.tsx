@@ -76,9 +76,7 @@ export const TopNavPowerK = observer(() => {
   };
 
   return (
-    // marked while open, as Headless UI marks its menus: the top navigation rises by it (top-navigation-root.tsx). The
-    // field cannot say it itself: aria-expanded is a combobox's, not a text field's
-    <div ref={containerRef} tabIndex={-1} className="relative outline-none" data-open={isOpen || undefined}>
+    <div ref={containerRef} tabIndex={-1} className="relative outline-none">
       <div
         className={cn("relative z-30 flex w-[364px] items-center transition-all duration-300 ease-in-out", {
           "w-[554px]": isOpen,

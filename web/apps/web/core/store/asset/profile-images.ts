@@ -2,7 +2,6 @@
 import { observable, makeObservable, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import { isDenied } from "@/lib/api-error";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { ImageSource, type ImageFact, type ProfileImageSource } from "./image-source";
 import { ImageReadEntry, ImageReadGroup } from "./profile-image-read";
 import { imageOwnerKey, type ObserveProfileRead } from "./image-owner-read";
@@ -124,11 +123,9 @@ export class ProfileImages {
   private readonly groups = new Map<string, ImageReadGroup>();
   private readonly pending = new Map<string, { serial: number; promise: Promise<unknown> }>();
   private generation = 0;
-  private disposed = false;
   constructor(private readonly root: RootStore) {}
   acquire(value: ProfileImageSource): ProfileImageLease {
-    this.root.issue.assertActive();
-    if (this.disposed) throw new SessionChangedError();
+    this.root.session.assertActive();
     const source = new ImageSource(this.root, value);
     let group = this.groups.get(source.group);
     if (!group) {
@@ -158,7 +155,7 @@ export class ProfileImages {
   /** Returns the host's original result/error. Only the latest actual read can publish image proof. */
   observe: ObserveProfileRead = (owner, read) => {
     const key = imageOwnerKey(owner);
-    const serial = this.root.issue.permissionReads.capture();
+    const serial = this.root.session.permissionReads.capture();
     const request = { serial, promise: read() };
     this.pending.set(key, request);
     const finished = request.promise
@@ -198,7 +195,7 @@ export class ProfileImages {
    * before shows on until its own address runs out.
    */
   private finish(key: string, request: { serial: number }, error: unknown): void {
-    if (this.disposed || this.pending.get(key) !== request) return;
+    if (this.pending.get(key) !== request) return;
     runInAction(() => {
       for (const entry of this.groups.get(key)?.entries.values() ?? []) {
         if (!entry.lifetime.current || !entry.source.currentAt(request.serial)) continue;
@@ -232,8 +229,6 @@ export class ProfileImages {
     }
   }
   dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
     for (const group of this.groups.values()) for (const entry of group.entries.values()) entry.lifetime.dispose();
     this.groups.clear();
     this.pending.clear();

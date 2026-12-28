@@ -39,6 +39,7 @@ import { fieldRefused, refusedAs } from "./fake-dialog";
 import { draftFilesTab } from "./fake-draft-files";
 import type { IssuesModalProps } from "./modal";
 import type { IssueModalMode } from "./mode";
+import type { IssueFormField } from "./types";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
@@ -179,7 +180,9 @@ const saves = (draft: Draft) => tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)
 async function saved(draft: Draft) {
   await tab.submit();
   await tab.waitFor(() => saves(draft).length === 1, "the draft's save");
-  return saves(draft)[0]!.body as DraftUpdate;
+  const { base_updated_at, ...body } = saves(draft)[0]!.body as DraftUpdate;
+  expect(base_updated_at).toBeDefined();
+  return body;
 }
 const held = (draft: Draft) => tab.drafts().find((row) => row.id === draft.id);
 /** Picks the option of name in the list a pick left open (the modules' list stays open), as a pointer does. */
@@ -437,7 +440,8 @@ it.each([
   await tab.waitFor(() => labelsShown() === "common.label_count 1", "A's own");
   await tab.chooseProject(project);
   await act(async () => vi.advanceTimersByTimeAsync(50));
-  expect(await saved(draft)).toMatchObject({ project_id: project, payload: kept() });
+  const { project_id = draft.project_id, payload: sent } = await saved(draft);
+  expect([project_id, sent]).toMatchObject([project, kept()]);
 });
 
 /** Types name in the form's title. */
@@ -483,6 +487,32 @@ it("typed back after a refused publish stored another, the draft's name goes as 
   await tab.waitFor(() => saves(draft).length === 2, "the save of the name typed back");
   expect((saves(draft)[1]!.body as DraftUpdate).payload?.name).toBe("Draft");
 });
+
+it.each([
+  { answer: "keep_mine", sends: { project_id: "A", payload: { name: "Draft", assignee_ids: ["u-Ann", "u-Cat"] } } },
+  { answer: "use_latest", sends: { payload: { name: "Draft", assignee_ids: ["u-of-B"], label_ids: [] } } },
+])(
+  "assignees picked in a project the draft was moved out of elsewhere are asked about, with the project: $answer",
+  async ({ answer, sends: expected }) => {
+    answeringMembers();
+    await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+    const draft = await stored(ofProjectA());
+    await opened(draft);
+    await pickFrom(assigneeField, "CCat");
+    const elsewhere = { project_id: "B", payload: { ...OF_NO_PROJECT, name: "Draft", assignee_ids: ["u-of-B"] } };
+    tab.control.update({ body: elsewhere, answer: () => {} } as unknown as Call, held(draft)!);
+    await tab.submit();
+    await tab.waitFor(() => !!form()?.textContent?.includes("content_files.draft.conflict"), "the question");
+    expect(held(draft)).toMatchObject(elsewhere);
+    await click(`content_files.draft.${answer}`);
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    await tab.submit();
+    await tab.waitFor(() => tab.close.mock.calls.length > 0, "the save");
+    const { base_updated_at: _, ...body } = saves(draft).at(-1)!.body as DraftUpdate;
+    expect(body).toMatchObject(expected);
+    expect(Object.hasOwn(body, "project_id")).toBe(Object.hasOwn(expected, "project_id"));
+  }
+);
 
 // Every save sends the draft's whole payload: of a field the form never sent, as this page knows the draft by then.
 it("saved again after a refused publish, a draft keeps what was written since of the fields the form never sent", async () => {
@@ -642,6 +672,34 @@ it.each([
     expect(form()).not.toBeNull();
     expect(tab.app.issue.workspaceDraftIssues.getIssueById(draft.id, "ws")).toBeDefined();
     expect(tab.issues).toEqual([]);
+  }
+);
+
+/** What each field's control is called; a new field of the form has its refusal shown too, and is said here. */
+const CALLED: Record<Exclude<IssueFormField, "project_id">, string> = {
+  name: "title",
+  description_html: "description",
+  state_id: "state",
+  priority: "common.priority",
+  assignee_ids: "assignees",
+  label_ids: "common.labels",
+  start_date: "start_date",
+  target_date: "due_date",
+  parent_id: "common.parent",
+  cycle_id: "common.cycle",
+  module_ids: "common.modules",
+};
+// None of the lists by which its people and labels are named has been read: what is wrong is said all the same.
+it.each(Object.entries(CALLED))(
+  "says under it that nerve refuses the draft's %s to publish it, and gives it the focus",
+  async (field, called) => {
+    const draft = await stored(ofProjectA());
+    await opened(draft, true);
+    await refusedPublish(draft, () => fieldRefused(field.endsWith("_ids") ? `${field}[0]` : field));
+    const control = document.activeElement as HTMLElement;
+    expect(refusedAs(control as HTMLButtonElement)).toEqual({ invalid: "true", message: "errors.field.not_allowed" });
+    expect(control.getAttribute("aria-label") ?? control.textContent).toContain(called);
+    expect(toasts).toEqual([]);
   }
 );
 

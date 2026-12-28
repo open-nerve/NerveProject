@@ -2,12 +2,13 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { all, press } from "@/lib/fake-dom";
+import { all, allNamed, get, press } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { clickSelection, issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { IssueDetailHost } from "../../detail-host";
+import { IssueDetailWidgets } from "../root";
 import { IssueLinksCollapsibleContent } from "./content";
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
@@ -66,4 +67,34 @@ it("says a link is deleted once its work item is read again, with the other link
   await act(async () => vi.advanceTimersByTimeAsync(0));
   expect(toasts.map(({ message }) => message)).toEqual(["links.toasts.removed.message"]);
   expect(document.querySelector(`a[href="${kept.url}"]`)).toBe(other);
+});
+
+it("hands the focus on as the link that has it is deleted: to the link beside it, then to what adds one", async () => {
+  let links = [kept, gone];
+  const issue = () => ({ ...issueDetailOf("x"), link_count: links.length });
+  tab.nerve.respond = (call) => {
+    if (call.method === "DELETE") call.answer(noContent());
+    else call.answer(json(200, call.path.endsWith("/links") ? { data: links } : issue()));
+  };
+  await tab.app.issue.issueDetail.link.fetchLinks("ws", "A", "x");
+  tab.app.issue.issues.acceptRead(issue(), tab.app.issue.captureRead());
+  await tab.render(
+    <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+      <IssueDetailWidgets workspaceSlug="ws" projectId="A" issueId="x" disabled={false} />
+    </IssueDetailHost>
+  );
+  const options = () => allNamed("button", "common.item_options");
+  const removeLast = async () => {
+    const last = options().at(-1)!;
+    last.focus();
+    await press(last);
+    links = links.slice(0, -1);
+    await press(get("menuitem", "common.actions.delete"));
+  };
+  await removeLast();
+  expect(shown()).toEqual([kept.url]);
+  expect(document.activeElement).toBe(options()[0]);
+  await removeLast();
+  expect(shown()).toEqual([]);
+  expect(document.activeElement).toBe(get("button", "issue.add.link"));
 });

@@ -493,9 +493,9 @@ test("I2 (page): nothing is saved while the user of an input method looks for th
   await expectListPageQuiet(page, watch);
 });
 
-// A word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no
-// sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity.
-test("I2 (page): a word still being spelled ten seconds after its last letter is saved as it is seen", async ({
+// A word of a description that is still being spelled is not saved, however long it stands: after ten seconds what was
+// there before it is, and the word as it is picked, in the place of that in the history and in the activity.
+test("I2 (page): a word still being spelled is not saved until it is picked, what was before it is", async ({
   api,
   db,
   page,
@@ -522,20 +522,22 @@ test("I2 (page): a word still being spelled ten seconds after its last letter is
   expect(versions).toEqual([[expect.any(String), "Start"]]);
   await description.click();
   await page.keyboard.press("End");
+  await page.keyboard.type(" over");
   const pick = await spellIn(description, "nihao");
   // two seconds less than the ten, as a busy machine is late to say that the last letter shows
   await savesNothing(page, path, 8000);
   expect((await answerTo(page, "PATCH", path, async () => {})).status()).toBe(200);
-  const spelled = await recorded();
-  expect(spelled).toEqual({
-    versions: [versions[0], [expect.any(String), "Startnihao"]],
+  const before = await recorded();
+  expect(before).toEqual({
+    versions: [versions[0], [expect.any(String), "Start over"]],
     changes: [expect.any(String)],
   });
 
+  await savesNothing(page, path, 8000);
   expect((await answerTo(page, "PATCH", path, () => pick("你好"))).status()).toBe(200);
   expect(await recorded()).toEqual({
-    versions: [versions[0], [spelled.versions[1]![0], "Start你好"]],
-    changes: spelled.changes,
+    versions: [versions[0], [before.versions[1]![0], "Start over你好"]],
+    changes: before.changes,
   });
   expect(JSON.stringify(await descriptionAuditRows(db, issue.id))).not.toContain("nihao");
   await expectListPageQuiet(page, watch);

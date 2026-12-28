@@ -135,23 +135,27 @@ function ToastRender({
         // Base layout and positioning
         "group flex w-[350px] items-center rounded-lg border shadow-raised-200",
         // A toast belongs to the viewport. Its entry/exit transform must not extend the document's scroll area.
-        "fixed right-3 bottom-3 z-[calc(1000-var(--toast-index))]",
+        "fixed right-3 bottom-3 z-[calc(1000-var(--toast-index))] [--inwards:-1]",
+        // Over an open dialog, whose buttons are in its corners, the foot's to be pressed again as a save fails, it comes
+        // from the middle of the top; the ones before it lie behind it further in, from either edge.
+        "in-data-dialog-open:top-3 in-data-dialog-open:right-[calc(50%-175px)] in-data-dialog-open:bottom-auto in-data-dialog-open:[--inwards:1]",
         "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] select-none",
 
         // Default transform with stacking and scaling
-        "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+calc(min(var(--toast-index),10)*-10px)))_scale(calc(max(0,1-(var(--toast-index)*0.1))))]",
+        "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+calc(min(var(--toast-index),10)*var(--inwards)*10px)))_scale(calc(max(0,1-(var(--toast-index)*0.1))))]",
 
         // Pseudo-element for gap spacing
         "after:absolute after:bottom-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
+        "in-data-dialog-open:after:top-full in-data-dialog-open:after:bottom-auto",
 
         // State-based opacity
         "data-[ending-style]:opacity-0 data-[limited]:opacity-0",
 
         // Starting animation
-        "data-[starting-style]:[transform:translateY(150%)]",
+        "data-[starting-style]:[transform:translateY(calc(var(--inwards)*-150%))]",
 
         // Expanded state transform
-        "data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y)))]",
+        "data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-offset-y)*var(--inwards)+calc(var(--toast-index)*var(--gap)*var(--inwards))+var(--toast-swipe-movement-y)))]",
 
         // Swipe direction endings - consolidated
         "data-[ending-style]:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))]",
@@ -160,7 +164,7 @@ function ToastRender({
         "data-[ending-style]:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))]",
 
         // Default ending transform for non-limited toasts
-        "data-[ending-style]:[&:not([data-limited])]:[transform:translateY(150%)]",
+        "data-[ending-style]:[&:not([data-limited])]:[transform:translateY(calc(var(--inwards)*-150%))]",
 
         data.backgroundColorClassName,
         data.borderColorClassName
@@ -168,7 +172,7 @@ function ToastRender({
       style={{
         ["--gap" as string]: "1rem",
         ["--offset-y" as string]:
-          "calc(var(--toast-offset-y) * -1 + (var(--toast-index) * var(--gap) * -1) + var(--toast-swipe-movement-y))",
+          "calc(var(--toast-offset-y) * var(--inwards) + (var(--toast-index) * var(--gap) * var(--inwards)) + var(--toast-swipe-movement-y))",
       }}
       onMouseDown={(e) => {
         e.stopPropagation();

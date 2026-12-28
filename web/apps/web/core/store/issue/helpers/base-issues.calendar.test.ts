@@ -66,7 +66,7 @@ it("empty calendar intersection remains logical across writes permissions and wi
   expect(root.projectIssuesFilter.getIssueFilters("A")?.richFilters).toEqual({
     and: [{ target_date__exact: "2026-11-15" }],
   });
-  root.retire();
+  app.dispose();
   await expect(empty.fetchFirst()).rejects.toThrow();
 });
 

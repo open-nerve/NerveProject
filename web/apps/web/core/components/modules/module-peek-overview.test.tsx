@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { button, draw, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
@@ -50,12 +51,16 @@ beforeEach(() => {
 
 async function previewing(search: string) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
-        <ModulePeekOverview workspaceSlug="acme" projectId="p-web" />
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
+          <ModulePeekOverview workspaceSlug="acme" projectId="p-web">
+            The list
+          </ModulePeekOverview>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
@@ -71,13 +76,13 @@ it("reads and shows nothing for a caller who does not read the project's modules
   held.readable = false;
   await previewing("?peekModule=m-auth");
   expect(held.modules.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("reads and shows nothing without a module to preview", async () => {
   await previewing("");
   expect(held.modules.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
@@ -113,7 +118,7 @@ it("closes while it says nerve does not find the module", async () => {
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_module_not_found");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("says there is no such module of the project's, for one of another project, and closes", async () => {

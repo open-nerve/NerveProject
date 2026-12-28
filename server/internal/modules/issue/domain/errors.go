@@ -9,8 +9,9 @@ import "github.com/open-nerve/NerveProject/server/internal/shared"
 var (
 	// ErrDraftNotFound conceals absent drafts, other owners and deleted projects.
 	ErrDraftNotFound = shared.NewError(shared.KindNotFound, "issue.draft_not_found", "The draft does not exist, or you cannot see it.")
-	// ErrDraftChanged prevents following a project that changed while locks waited.
-	ErrDraftChanged = shared.NewError(shared.KindConflict, "issue.draft_changed", "The draft's project changed. Please try again.")
+	// ErrDraftChanged refuses a change made on a draft that another has changed since, and
+	// prevents following a project that changed while locks waited.
+	ErrDraftChanged = shared.NewError(shared.KindConflict, "issue.draft_changed", "The draft has changed since. Read it again, then try again.")
 	// ErrLinkNotFound conceals missing links and hidden parent issues alike.
 	ErrLinkNotFound = shared.NewError(shared.KindNotFound, "issue.link_not_found", "The link does not exist, or you cannot see it.")
 	// ErrLinkExists answers an exact duplicate live URL on this issue.

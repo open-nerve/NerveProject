@@ -183,14 +183,21 @@ describe("the changes of a project's work items", () => {
       expect(await made(tab, change, answer)).toEqual({ request, ...READING });
     });
     it("a property of one, after which nothing is read", async () => {
-      const change = () => drafts().updateIssue("ws", "d", { project_id: "A", payload: { priority: "high" } });
+      const change = () => drafts().updateIssue("ws", "d", () => ({ project_id: "A", payload: { priority: "high" } }));
       const { request, ...rest } = await made(tab, change, saved());
       expect(request).toEqual(["PATCH", "/api/v0/drafts/d"]);
       expect(rest).toEqual({ reads: false, settled: true, error: undefined });
     });
     it("its publication, without a break from its last save on", async () => {
       const seen = watched(tab);
-      const publish = track(drafts().moveIssue("ws", "d", { project_id: "A", payload: { name: "mine" } }));
+      const publish = track(
+        drafts().moveIssue(
+          "ws",
+          "d",
+          () => ({ project_id: "A", payload: { name: "mine" } }),
+          () => {}
+        )
+      );
       await answered([saved()]);
       const publications = () => tab.nerve.to("/api/v0/drafts/d/publish");
       await until(() => publications().length === 1, "the publication");

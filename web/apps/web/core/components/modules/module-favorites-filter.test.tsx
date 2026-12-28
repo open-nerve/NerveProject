@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Favorite, Workspace } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { button, draw, host, settle, type } from "@/lib/fake-dom";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -55,7 +56,10 @@ vi.mock("./module-list-item", () => ({
 vi.mock("./module-card-item", () => ({
   ModuleCardItem: (props: { moduleId: string }) => <p data-shown="card">{props.moduleId}</p>,
 }));
-vi.mock("./module-peek-overview", () => ({ ModulePeekOverview: () => null, usePeekModule: () => [null, () => null] }));
+vi.mock("./module-peek-overview", () => ({
+  ModulePeekOverview: ({ children }: { children: ReactNode }) => children,
+  usePeekModule: () => [null, () => null],
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -74,9 +78,11 @@ async function rendered(caller: Caller, node: (projectId: string) => ReactNode, 
   Object.assign(held, { permissions, workspace: acme });
   if (favorites) await loadFavorites(held.favorites.nerve, held.favorites.store, favorites);
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
   return web;
 }

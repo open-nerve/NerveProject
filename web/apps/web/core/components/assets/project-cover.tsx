@@ -10,7 +10,7 @@ import { ProfileImage } from "./profile-image";
 type Props = { source: { kind: "project"; workspaceID: string; projectID: string }; alt: string; className?: string };
 export const ProjectCover = observer(function ProjectCover({ source, alt, className }: Props) {
   const root = useContext(StoreContext);
-  const project = root.issue.active ? root.projectRoot.project.getProjectById(source.projectID) : undefined;
+  const project = root.session.active ? root.projectRoot.project.getProjectById(source.projectID) : undefined;
   const classes = cn("block bg-layer-2 object-cover", className);
   const empty = <span role={alt ? "img" : undefined} aria-label={alt || undefined} className={classes} />;
   if (!project || project.workspace_id !== source.workspaceID) return empty;

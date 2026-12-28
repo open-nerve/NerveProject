@@ -260,3 +260,18 @@ it("leaving the upload tab cancels its hidden transfer; late success cannot choo
   expect(tab.writes()[0]?.body).toMatchObject({ cover_builtin_id: "cover-03" });
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(0);
 });
+
+it("once the session is over, the form sends nothing more and the project's cover is drawn empty", async () => {
+  await render();
+  await click("image_upload.change_cover");
+  await click("project_cover.preset 29");
+  await tab.closed();
+  await click("common.update_project");
+  await saved();
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(projectCoverURL("cover-29"));
+  await tab.name("Another name");
+  await act(async () => tab.app.dispose());
+  await act(async () => document.querySelector<HTMLFormElement>('[data-testid="settings"] form')!.requestSubmit());
+  expect(tab.writes()).toHaveLength(1);
+  expect(card()?.querySelector("img")).toBeNull();
+});

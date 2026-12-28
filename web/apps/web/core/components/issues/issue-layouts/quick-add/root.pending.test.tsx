@@ -130,6 +130,11 @@ async function answer(index: number, id: string, project = "A") {
     await observed.submissions[index];
   });
 }
+/** Of a creation whose form is gone, only that nerve refused it is told, by its title: the user reads it nowhere else. */
+function expectSaidByTitleOnceRefused(settling: string) {
+  const said = { type: "error", title: "content_files.input.not_saved.issue", message: expect.any(String) };
+  expect(observed.settledToast.mock.calls).toEqual(settling === "reject" ? [[said]] : []);
+}
 
 it.each(["resolve", "reject"])("retired session ignores late quick-add %s followers", async (settling) => {
   await draw(
@@ -213,7 +218,7 @@ it.each(["reject", "undefined"])("%s retains input for retry", async (failure) =
   expect(input().value).toBe("");
 });
 
-it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner", async (settling) => {
+it.each(["resolve", "reject"])("A %s cannot reset B, nor release B's pending owner", async (settling) => {
   const create = createHTTP();
   await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />, tab.app);
   await name("First");
@@ -232,7 +237,7 @@ it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner
     nerve.calls[0]!.answer(settling === "resolve" ? json(201, issueDetailOf("A1")) : json(403, { code: "forbidden" }));
     await observed.submissions[0];
   });
-  expect(observed.settledToast).not.toHaveBeenCalled();
+  expectSaidByTitleOnceRefused(settling);
   await expectPending("Second");
   await act(async () => {
     submit();
@@ -247,7 +252,7 @@ it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner
   expect(input().value).toBe("");
 });
 
-it.each(["resolve", "reject"])("unmount consumes late HTTP %s without local effects", async (settling) => {
+it.each(["resolve", "reject"])("once unmounted, a late HTTP %s has no effect here", async (settling) => {
   await draw(
     <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />,
     tab.app
@@ -261,7 +266,7 @@ it.each(["resolve", "reject"])("unmount consumes late HTTP %s without local effe
     await observed.submissions[0];
   });
   expect(host.childElementCount).toBe(0);
-  expect(observed.settledToast).not.toHaveBeenCalled();
+  expectSaidByTitleOnceRefused(settling);
 });
 
 it("editablePrefillEmitsOnlyIssueCreateFieldsAndOmitsNullDatesAndParent", async () => {

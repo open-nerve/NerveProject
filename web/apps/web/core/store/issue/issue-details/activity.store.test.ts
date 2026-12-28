@@ -156,7 +156,7 @@ it.each([false, true])("keepsTheLastCompleteValueAfterPageTwoFails (previous=%s)
 it.each(["retire", "permission"])("doesNotContinuePagingAfterRetirement (%s)", async (boundary) => {
   await loaded();
   const sent = await requestedIssue(tab.nerve, read, ["GET", route]);
-  if (boundary === "retire") tab.app.issue.retire();
+  if (boundary === "retire") tab.app.dispose();
   else {
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

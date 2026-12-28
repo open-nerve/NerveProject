@@ -4,9 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import { useCallback, useRef } from "react";
 import { observer } from "mobx-react";
 // computed
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useLeavingFocus } from "@/hooks/use-leaving-focus";
 // local imports
 import { IssueLinkItem } from "./link-item";
 import type { TLinkOperations } from "./types";
@@ -28,19 +30,28 @@ export const LinkList = observer(function LinkList(props: TLinkList) {
   } = useIssueDetail();
 
   const issueLinks = getLinksByIssueId(issueId);
+  const list = useRef<HTMLDivElement>(null);
+  // To the options of the link beside the deleted one; no link left, the section goes, and the focus is its to give.
+  const land = useCallback(
+    (linkId: string | undefined) =>
+      list.current?.querySelector<HTMLElement>(`[data-link-id="${linkId}"] button[aria-haspopup="menu"]`)?.focus(),
+    []
+  );
+  const { hold, lost } = useLeavingFocus(issueLinks ?? [], land);
 
   if (!issueLinks) return null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={list} className="flex flex-col gap-2">
       {issueLinks.map((linkId) => (
-        <IssueLinkItem
-          issueId={issueId}
+        <div
           key={linkId}
-          linkId={linkId}
-          linkOperations={linkOperations}
-          isNotAllowed={disabled}
-        />
+          data-link-id={linkId}
+          onFocus={() => hold(linkId)}
+          onBlur={(event) => lost(event.relatedTarget)}
+        >
+          <IssueLinkItem issueId={issueId} linkId={linkId} linkOperations={linkOperations} isNotAllowed={disabled} />
+        </div>
       ))}
     </div>
   );

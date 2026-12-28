@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -143,8 +144,19 @@ func TestDraftRowsAndCursorScope(t *testing.T) {
 	if err != nil || got.ProjectID != nil || !got.UpdatedAt.Equal(w.At) {
 		t.Fatalf("clear project = %+v, %v", got, err)
 	}
+	// Each save has a moment of its own, later than the last, which it is known
+	// by: one the clock gives the same moment, or an earlier one.
+	last := got.UpdatedAt
+	for i, at := range []time.Time{w.At, w.At.Add(-time.Hour)} {
+		w.At, w.Payload = at, json.RawMessage(fmt.Sprintf(`{"name":"%d"}`, i))
+		got, err = s.UpdateDraft(ctx, w)
+		if err != nil || !got.UpdatedAt.Equal(last.Add(time.Microsecond)) {
+			t.Fatalf("a save at %s after one at %s = %+v, %v", at, last, got, err)
+		}
+		last = got.UpdatedAt
+	}
 	got, found, err := s.GetDraft(ctx, w.ID)
-	if err != nil || !found || string(got.Payload) != "{}" || !got.UpdatedAt.Equal(w.At) {
+	if err != nil || !found || string(got.Payload) != `{"name": "1"}` || !got.UpdatedAt.Equal(last) {
 		t.Fatalf("readback = %+v, %v, %v", got, found, err)
 	}
 	// Repeated deletion preserves its original actor/time; update cannot resurrect it.

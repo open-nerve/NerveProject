@@ -6,6 +6,8 @@
 
 import { forwardRef, lazy, Suspense } from "react";
 import type { EditorRefApi } from "@nerve/editor";
+import { cn } from "@nerve/utils";
+import { TextRoom } from "../text-room";
 import type { LiteTextEditorWrapperProps } from "./types";
 
 const LoadedEditor = lazy(() =>
@@ -13,8 +15,28 @@ const LoadedEditor = lazy(() =>
 );
 
 export const LiteTextEditor = forwardRef<EditorRefApi, LiteTextEditorWrapperProps>(function LiteTextEditor(props, ref) {
+  const {
+    containerClassName,
+    displayConfig,
+    editable,
+    initialValue,
+    parentClassName,
+    showToolbarInitially = true,
+  } = props;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div className={cn("border border-transparent", { "p-3": editable }, parentClassName)}>
+          <TextRoom
+            html={initialValue}
+            className={cn(containerClassName, "relative", { "p-2": !editable })}
+            fontSize={displayConfig?.fontSize}
+          />
+          {/* the toolbar's */}
+          {editable && showToolbarInitially && <div className="mt-3 h-9" />}
+        </div>
+      }
+    >
       <LoadedEditor {...props} ref={ref} />
     </Suspense>
   );

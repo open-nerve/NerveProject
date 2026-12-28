@@ -222,7 +222,7 @@ describe("store-provider", () => {
     const oldToken = x.issue.captureRead();
     await follow(Y);
     const y = context.snapshot();
-    expect(x.issue.active).toBe(false);
+    expect(x.session.active).toBe(false);
     expect(y.issue.isReadCurrent(oldToken, ["A"])).toBe(false);
     first.call.answer(json(200, { ...issueDetailOf("x"), name: "late success" }));
     reading.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "late read" }])));

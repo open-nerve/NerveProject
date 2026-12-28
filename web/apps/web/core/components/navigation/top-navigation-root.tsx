@@ -35,9 +35,9 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
   const inboxLabel = t("notification.label");
 
   return (
-    // under the scrim of a narrow window's open sidebar (_sidebar.tsx, z-[28]), but above it while one of its own menus or
-    // its search is open, each marked data-open: the keyboard opens them there still, and they drop over the sidebar
-    <div className="z-[27] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300 has-[[data-open]]:z-[29]">
+    // above a narrow window's open sidebar and its scrim (_sidebar.tsx, z-[28]): its controls are in reach all the while,
+    // and its menus and its search drop over the sidebar
+    <div className="z-[29] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300">
       {/* Workspace Menu */}
       <div className="flex-1 shrink-0">
         <WorkspaceMenuRoot />

@@ -15,6 +15,7 @@ import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 import { EHeaderVariant, Header, Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
+import { isFocusLost } from "@/lib/focus";
 // local imports
 import { AddFilterButton } from "./add-filters/button";
 import { FilterItem } from "./filter-item/root";
@@ -34,8 +35,7 @@ type TFiltersRowProps<K extends TFilterProperty, E extends TExternalFilter> = {
  * is elsewhere: where the person put it while nerve answered.
  */
 function landAfterUpdate(update: HTMLElement, addFilter: HTMLElement | null) {
-  const focused = document.activeElement;
-  if (focused !== null && focused !== document.body && focused !== update) return;
+  if (!isFocusLost() && document.activeElement !== update) return;
   const toggles = document.querySelectorAll<HTMLElement>("[data-filters-toggle] button");
   for (const target of [addFilter?.querySelector<HTMLElement>("button"), ...toggles]) {
     target?.focus();
@@ -73,7 +73,7 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
         await filter.updateView();
         setLanding({ from: update });
       } catch {
-        // refused: the page said why; the change stays the row's, and so does its button
+        // refused: the page said why; the change stays the row's, and so does its button, which has the focus still
       } finally {
         setTimeout(() => setIsUpdating(false), 240); // To avoid flickering
       }
@@ -135,7 +135,6 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
           className={COMMON_OPERATION_BUTTON_CLASSNAME}
           onClick={handleUpdate}
           loading={isUpdating}
-          disabled={isUpdating}
         >
           {isUpdating
             ? t("common.filter_options.confirming")

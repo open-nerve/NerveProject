@@ -51,10 +51,10 @@ it("retire releases permission observation and does not advance old identities",
   vi.useFakeTimers();
   const tab = await issueStoreTab();
   try {
-    const before = tab.app.issue.permissionReads.identity(tab.workspace.id, [tab.project.id]);
+    const before = tab.app.session.permissionReads.identity(tab.workspace.id, [tab.project.id]);
     tab.app.dispose();
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
-    expect(tab.app.issue.permissionReads.identity(tab.workspace.id, [tab.project.id])).toBe(before);
+    expect(tab.app.session.permissionReads.identity(tab.workspace.id, [tab.project.id])).toBe(before);
   } finally {
     tab.app.dispose();
     vi.useRealTimers();
@@ -75,7 +75,7 @@ it("updates the live calendar preference but stops observing it when the issue r
     expect(calendar.calendarPayload).not.toBe(before);
     const start = calendar.getStartAndEndDate("week")!.startDate;
     expect(new Date(`${start}T12:00:00`).getDay()).toBe(1);
-    app.issue.retire();
+    app.dispose();
     const retired = calendar.calendarPayload;
     await startWeekOn(0);
     expect(app.user.userProfile.data?.start_of_the_week).toBe(0);

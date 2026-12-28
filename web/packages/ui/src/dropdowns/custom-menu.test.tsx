@@ -185,3 +185,13 @@ it("an item that is a link is followed by Enter, and left to the browser to open
   expect(followed).toHaveBeenCalledTimes(1);
   expect([menu(), rowClicked.mock.calls]).toEqual([null, []]);
 });
+
+it("closes once its button is out of reach with the part of the page it is in", async () => {
+  await renderRow();
+  await press(button(), "mouse");
+  expect(menu()).not.toBeNull();
+  host.toggleAttribute("inert", true);
+  await tick();
+  expect(menu()).toBeNull();
+  host.toggleAttribute("inert", false);
+});

@@ -20,8 +20,9 @@ import { cycleOptions, moduleOptions } from "@/lib/planning-directory";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftInput } from "@/lib/draft-input";
+import { imagePlaces } from "@/hooks/editor/verify-images";
 import { ContentCopy, CopyUnconfirmedError } from "./content-copy";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
@@ -116,8 +117,9 @@ export function useCreateCommand({
   createIssue,
   descriptionLoadState,
 }: CreateCommandInput) {
-  const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const { t, language } = useTranslation();
+  const refusedIssue = useRefusedByTitle("issue");
+  const refusedDraft = useRefusedByTitle("draft");
   const draftIssues = useWorkspaceDraftIssues();
   const { getProjectById } = useProject();
 
@@ -139,11 +141,15 @@ export function useCreateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
+    const refusedCreation = is_draft_issue ? refusedDraft : refusedIssue;
+    const projectID = is_draft_issue ? undefined : (payload.project_id ?? undefined);
+    const refused = refusedCreation(input.payload.name, { workspaceSlug, projectID }, current, options?.onRefused);
     try {
       let response: Issue | Draft | undefined;
+      let lost: string[] = [];
       if (copying) {
         if (!is_draft_issue && !payload.name?.trim()) return { sent: false };
-        response = await copying.run(input, !is_draft_issue);
+        ({ made: response, lost } = await copying.run(input, !is_draft_issue));
       } else if (is_draft_issue) {
         response = await draftIssues.createIssue(workspaceSlug, input);
       } else if (createIssue) {
@@ -170,6 +176,16 @@ export function useCreateCommand({
 
       if (!inSession()) throw new SessionChangedError();
       if (!response) throw new Error("Missing confirmed work item");
+      if (lost.length) {
+        const { places, total } = imagePlaces(input.payload.description_html ?? "", lost);
+        const named = new Intl.ListFormat(language).format(places.map(String));
+        setToast({
+          type: TOAST_TYPE.WARNING,
+          title: t("common.warning"),
+          message: t("content_files.draft.saved_without_images", { count: places.length, places: named, total }),
+        });
+        return { sent: true, response };
+      }
       setToast({
         type: TOAST_TYPE.SUCCESS,
         title: t("success"),
@@ -180,7 +196,7 @@ export function useCreateCommand({
       });
       return { sent: true, response };
     } catch (error) {
-      if (inSession()) (options?.onRefused ?? refuse)(error);
+      refused(error);
       throw error;
     }
   };

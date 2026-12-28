@@ -3,11 +3,8 @@
 import type { IssueDetail } from "@nerve/api-client";
 import { DEFAULT_WORK_ITEM_FORM_VALUES } from "@nerve/constants";
 import type { IssueSetChanges } from "@nerve/types";
+import { IN_A_PROJECT, PROJECT_FIELDS } from "@/lib/project-fields";
 
-/** The fields the form offers nothing for until it has a project. */
-const IN_A_PROJECT = ["state_id", "parent_id", "cycle_id", "module_ids"] as const;
-/** The fields that name something of the work item's project, which nerve refuses in any other. */
-export const PROJECT_FIELDS = [...IN_A_PROJECT, "assignee_ids", "label_ids"] as const;
 /** The fields that say the same in any project. */
 export const OWN_FIELDS = ["project_id", "name", "description_html", "priority", "start_date", "target_date"] as const;
 /**

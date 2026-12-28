@@ -1251,7 +1251,7 @@ export interface paths {
         head?: never;
         /**
          * Change a draft of yours
-         * @description Changes one of the caller's own drafts (getDraft): a field left out keeps its value, a project_id of null takes the draft out of its project, and payload replaces the whole payload, checked as createDraft's. An uploaded image in the description is one prepared for this draft (asset.not_found) and confirmed (asset.not_uploaded). A draft put in another project while the request waited answers issue.draft_changed: try again.
+         * @description Changes one of the caller's own drafts (getDraft): a field left out keeps its value, a project_id of null takes the draft out of its project, and payload replaces the whole payload, checked as createDraft's. An uploaded image in the description is one prepared for this draft (asset.not_found) and confirmed (asset.not_uploaded). base_updated_at keeps what another request saved meanwhile: a draft that has changed since it was read answers issue.draft_changed and stays as it is, to be read again. So does one put in another project while the request waited.
          */
         patch: operations["updateDraft"];
         trace?: never;
@@ -5626,7 +5626,7 @@ export interface components {
         /** @description What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published. */
         IssueDraftPayload: {
             name?: string;
-            /** @description Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters. */
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. Publishing the draft takes at most 500000 characters. */
             description_html?: string;
             /** Format: uuid */
             state_id?: string;
@@ -5672,6 +5672,11 @@ export interface components {
             /** Format: uuid */
             project_id?: string | null;
             payload?: components["schemas"]["IssueDraftPayload"];
+            /**
+             * Format: date-time
+             * @description The updated_at of the draft as it was read for this change. Without it, the change is made whatever has been saved since.
+             */
+            base_updated_at?: string;
         };
         /**
          * @description An intake row's status: pending, waiting for a triage; snoozed, till a time, then pending again; accepted, out of the intake into the project's work; declined; duplicate, of another work item. accepted, declined and duplicate are final.

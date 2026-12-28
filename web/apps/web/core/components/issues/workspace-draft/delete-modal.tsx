@@ -25,7 +25,7 @@ export const DeleteDraftModal = observer(function DeleteDraftModal({
 }: Props) {
   const { sending, isOut, send } = useSending();
   const { canRead } = useWorkspaceDraftIssues();
-  const scope = usePermissionScope(workspaceSlug, undefined, data.id, true);
+  const scope = usePermissionScope(workspaceSlug, undefined, data.id, "alone");
   const { t } = useTranslation();
   const refuse = useRefusalToast();
   const close = () => {

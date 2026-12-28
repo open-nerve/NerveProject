@@ -1768,7 +1768,7 @@
         "source": "^(?!.*(?:/fake-[^/]*|\\.(?:test|fixture)\\.[^/]*)$)web/apps/web/(?:app|core/(?:components|hooks|layouts|lib|store/issue))/.*\\.[jt]sx?$",
         "flags": ""
       },
-      "but": ["web/apps/web/core/store/issue/root.store.ts", "web/apps/web/core/store/issue/permission-reads.ts"],
+      "but": ["web/apps/web/core/store/issue/root.store.ts"],
       "content": {
         "source": "\\bcurrentProjectDetails\\b|\\bprojectMemberIds\\b|\\bcurrentWorkspace\\b|\\.(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b|\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}\\s*=|\\{[^{};=]*\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}[^{};=]*\\}\\s*=|\\brootStore\\.router\\b",
         "flags": ""

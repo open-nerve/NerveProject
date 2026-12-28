@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -44,9 +45,9 @@ func TestDraftHTTPShapes(t *testing.T) {
 	} {
 		t.Run("shape/"+body, func(t *testing.T) { draftRequest(t, w, "alice", "POST", draftsPath, body, 400) })
 	}
-	bad := fmt.Sprintf(`{"name":"%s","description_html":"<script>raw</script>","priority":"urgent","state_id":"%s","parent_id":"%s","label_ids":%s,"assignee_ids":[],"start_date":"2030-12-12","target_date":"2000-01-01"}`, strings.Repeat("x", 256), uuid.NewV7(), uuid.NewV7(), idArray(w.bug, w.bug))
+	bad := fmt.Sprintf(`{"name":"%s","description_html":"<p onclick=\"x()\">raw</p><script>gone()</script>","priority":"urgent","state_id":"%s","parent_id":"%s","label_ids":%s,"assignee_ids":[],"start_date":"2030-12-12","target_date":"2000-01-01"}`, strings.Repeat("x", 256), uuid.NewV7(), uuid.NewV7(), idArray(w.bug, w.bug))
 	d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":`+bad+`}`)
-	if len(d.Payload["name"].(string)) != 256 || d.Payload["description_html"] != "<script>raw</script>" {
+	if len(d.Payload["name"].(string)) != 256 || d.Payload["description_html"] != "<p>raw</p>" {
 		t.Fatal(d)
 	}
 	// More than 100 ids is a create concern, as are duplicates and unknown references.
@@ -129,6 +130,33 @@ func TestDraftHTTPShapes(t *testing.T) {
 	}
 	draftRequest(t, w, "alice", "DELETE", draftPath(d.ID), "", 204)
 	draftRequest(t, w, "alice", "GET", draftPath(d.ID), "", 404)
+}
+
+// Two tabs hold the draft as it was, and save it one after the other: the one
+// that says which draft its change was made on is refused and changes nothing,
+// until it is made on the draft there is.
+func TestADraftSavedElsewhereIsNotOverwritten(t *testing.T) {
+	t.Parallel()
+	w := newIssueWorld(t)
+	opened := w.draftIn(t, `{"name":"Opened"}`)
+	save := func(base time.Time, name string, want int) string {
+		return draftRequest(t, w, "alice", "PATCH", draftPath(opened.ID), fmt.Sprintf(`{"base_updated_at":%q,"payload":{"name":%q}}`, base.Format(time.RFC3339Nano), name), want)
+	}
+	var first draftHTTP
+	decodeAnswer(t, save(opened.UpdatedAt, "First tab", 200), &first)
+	before := draftState(t, w)
+	if raw := save(opened.UpdatedAt, "Second tab", 409); !strings.Contains(raw, `"issue.draft_changed"`) {
+		t.Fatal(raw)
+	}
+	if !reflect.DeepEqual(before, draftState(t, w)) {
+		t.Fatal("a refused save changed rows")
+	}
+	var second draftHTTP
+	decodeAnswer(t, save(first.UpdatedAt, "Second tab", 200), &second)
+	if second.Payload["name"] != "Second tab" {
+		t.Fatal(second)
+	}
+	draftRequest(t, w, "alice", "PATCH", draftPath(opened.ID), `{"base_updated_at":null}`, 400)
 }
 
 // A valid cursor is only a sort position. Its id must never supply scope,

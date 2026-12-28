@@ -1,5 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useSession } from "@/hooks/store/use-session";
+import type { OwnRole } from "@/store/permission-reads";
+import { useWorkspace } from "@/hooks/store/use-workspace";
 
 /**
  * Names the caller's permission in a workspace, and in a project of it (in every one, without a project), as it is now:
@@ -10,9 +12,10 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 export function usePermissionIdentity(
   workspaceSlug: string | undefined,
   projectId: string | undefined,
-  { member = false }: { member?: boolean } = {}
+  { member = false }: { member?: OwnRole } = {}
 ): string {
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  return root.permissionReads.identity(workspace?.id, projectId ? [projectId] : [], member);
+  const { permissionReads } = useSession();
+  const { getWorkspaceBySlug } = useWorkspace();
+  const workspace = workspaceSlug ? getWorkspaceBySlug(workspaceSlug) : undefined;
+  return permissionReads.identity(workspace?.id, projectId ? [projectId] : [], member);
 }

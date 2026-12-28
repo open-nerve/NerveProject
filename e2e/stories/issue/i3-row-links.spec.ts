@@ -87,9 +87,6 @@ async function tabAsked(page: Page, act: () => Promise<void>) {
   return paths[0];
 }
 
-/** The peek shows the work item: while it reads it, it has another Close, which goes as the read is answered. */
-const expectPeek = (page: Page) => expect(issueTitle(peekView(page))).toBeVisible();
-
 for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
   test(`C3: a row of the ${layout} is a link of its name alone, which takes a press anywhere beside its controls: here, in another tab, or for its menu`, async ({
     api,
@@ -108,7 +105,7 @@ for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
     const blank = row.getByText(`WEB-${seed.first.sequence_id}`, { exact: true });
     for (const shown of [blank, row.getByText("First row", { exact: true })]) {
       await pressOver(page, shown);
-      await expectPeek(page);
+      await expect(closePeekButton(page)).toBeVisible();
       await expectArrival(page, seed.path);
       await closePeekButton(page).click();
       await expect(peekView(page)).toBeEmpty();
@@ -127,7 +124,7 @@ for (const layout of ["list", "kanban", "calendar", "spreadsheet"] as const) {
     await link.focus();
     expect(await link.evaluate((element) => getComputedStyle(element, "::before").outlineStyle)).toBe("auto");
     await page.keyboard.press("Enter");
-    await expectPeek(page);
+    await expect(closePeekButton(page)).toBeVisible();
     await expectListPageQuiet(page, watch);
   });
 }
@@ -186,7 +183,7 @@ test("C3: Tab goes from a row's link to its controls, in their order, and to the
       expect(await tabAsked(page, () => pressOver(page, links, how))).toBe(seed.address(seed.first));
     await expect(peekView(page)).toBeEmpty();
     await links.click();
-    await expectPeek(page);
+    await expect(closePeekButton(page)).toBeVisible();
     await closePeekButton(page).click();
     await expect(peekView(page)).toBeEmpty();
   }
@@ -237,7 +234,7 @@ test("C3: a work item's sub-work item and its related one are rows of the same k
     await page.keyboard.press("Escape");
     await expect(peekView(page)).toBeEmpty();
     await pressOver(page, blank);
-    await expectPeek(page);
+    await expect(closePeekButton(page)).toBeVisible();
     await closePeekButton(page).click();
     await expect(peekView(page)).toBeEmpty();
   }

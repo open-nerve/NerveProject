@@ -69,10 +69,12 @@ export class ContentDeletion {
   }
   /**
    * Reads the list and every uncertain ID. Returns the IDs still visible, which may be deleted again explicitly; an ID
-   * no longer visible has nothing left to delete and leaves the uncertain set without a confirmation or another request.
+   * no longer visible has nothing left to delete and leaves the uncertain set without a confirmation or another
+   * deletion: what is read after a deletion is read again then, as its host counts its files.
    */
   async verify(): Promise<ReadonlySet<string>> {
     const visible = new Set<string>();
+    let isGone = false;
     await this.page.load();
     if (!this.current) return visible;
     await Promise.all(
@@ -85,6 +87,7 @@ export class ContentDeletion {
         } catch (error) {
           if (!this.current) return;
           if (error instanceof ApiError && error.status === 404) {
+            isGone = true;
             this.verified.delete(id);
             runInAction(() => {
               this.uncertain.delete(id);
@@ -95,6 +98,7 @@ export class ContentDeletion {
         }
       })
     );
+    if (isGone && this.current) await this.page.refreshConfirmed(this.refresh);
     return visible;
   }
   dispose(): void {

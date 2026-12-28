@@ -1,22 +1,27 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useMemo } from "react";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useSession } from "@/hooks/store/use-session";
+import { useWorkspace } from "@/hooks/store/use-workspace";
+import { useUserPermissions } from "@/hooks/store/user";
+import type { OwnRole } from "@/store/permission-reads";
 
 /**
  * Asked before a read or a change, gives what tells afterwards whether what the caller draws is still there, for the
  * same key, and the user's permission in the workspace and the project still the one it was. It owns the lifetime of the
- * UI alone: permission facts and their ABA watermark belong to IssueRootStore.
+ * UI alone: permission facts and their ABA watermark belong to the session (SessionStore).
  */
 export function usePermissionScope(
   workspaceSlug: string,
   project: string | undefined,
   key: string,
-  member = false
+  member: OwnRole = false
 ): () => () => boolean {
-  const { rootIssueStore: root } = useIssueDetail();
+  const session = useSession();
+  const { getWorkspaceBySlug } = useWorkspace();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const owner = useMemo(
-    () => ({ active: false, epoch: 0, root, workspaceSlug, project, key, member }),
-    [root, workspaceSlug, project, key, member]
+    () => ({ active: false, epoch: 0, session, workspaceSlug, project, key, member }),
+    [session, workspaceSlug, project, key, member]
   );
   useLayoutEffect(() => {
     owner.active = true;
@@ -26,18 +31,17 @@ export function usePermissionScope(
     };
   }, [owner]);
   return useCallback(() => {
-    if (!owner.active || !root.active) return () => false;
+    if (!owner.active || !session.active) return () => false;
     const epoch = owner.epoch;
-    const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-    const permitted = root.permissionReads.since(workspace?.id, project ? [project] : [], member);
+    const workspace = getWorkspaceBySlug(workspaceSlug);
+    const permitted = session.permissionReads.since(workspace?.id, project ? [project] : [], member);
     // A successful delete invalidates reads itself; that is not a change of the UI's permission or host.
     return () =>
       owner.active &&
       owner.epoch === epoch &&
-      root.active &&
+      session.active &&
       !!workspace &&
       permitted() &&
-      (!project ||
-        root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project) !== undefined);
-  }, [owner, root, workspaceSlug, project, member]);
+      (!project || getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project) !== undefined);
+  }, [owner, session, getWorkspaceBySlug, getProjectRoleByWorkspaceSlugAndProjectId, workspaceSlug, project, member]);
 }

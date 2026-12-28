@@ -92,7 +92,7 @@ it("reads the work item duplicated once, keyed by the caller's permissions, and 
   await shown("i-t");
   const call = await readOut();
   expect(link(), "nothing while it is read").toBeNull();
-  const identity = tab.app.issue.permissionReads.identity(acme.id, ["p-web"], true);
+  const identity = tab.app.session.permissionReads.identity(acme.id, ["p-web"], true);
   expect(fixture.fetches).toContainEqual(["intake-duplicate", identity, "acme", "p-web", "i-t"]);
   call.answer(json(200, detailOf("t", { intake: null, sequence_id: 12, name: "Original" })));
   await settle();

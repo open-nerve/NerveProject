@@ -23,7 +23,10 @@ type NewDraft struct {
 }
 
 // DraftPatch distinguishes omitted fields from a cleared project or replaced payload.
+// Base is the UpdatedAt of the draft that the change was made on, nil when the
+// caller does not say: what others saved since is then replaced.
 type DraftPatch struct {
+	Base       *time.Time
 	SetProject bool
 	ProjectID  *uuid.UUID
 	SetPayload bool
@@ -34,8 +37,7 @@ type DraftPatch struct {
 // draft becomes: a NUL character in one of its two texts, which jsonb cannot
 // store, and a priority that is not one, which would come back as a word the
 // contract does not name. The HTTP boundary owns the rest of the structure;
-// publication owns create semantics. The caller's Unicode, whitespace and
-// HTML remain untouched.
+// publication owns create semantics.
 func CheckDraftPayload(raw json.RawMessage) error {
 	var payload struct {
 		Name            string    `json:"name"`

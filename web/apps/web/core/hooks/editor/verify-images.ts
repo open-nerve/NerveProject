@@ -26,9 +26,17 @@ export function hasUnfinishedImage(html: string, stored: string): boolean {
   const known = imagesWithoutFile(stored);
   return lacking.filter((id) => !id || !known.includes(id)).length > known.filter((id) => !id).length;
 }
-/** The description without its images: another host's identities never become references of a new host. */
-export function withoutContentImages(html: string): string {
-  return rewriteImages(html, (node) => node.remove());
+/** The description without its images, or those of ids: another host's identities never become references of a new host. */
+export function withoutContentImages(html: string, ids?: readonly string[]): string {
+  return rewriteImages(html, (node) => {
+    if (!ids || ids.includes(node.getAttribute("src") ?? "")) node.remove();
+  });
+}
+/** Which of the description's images are those of ids, counted from its top, and how many it has. */
+export function imagePlaces(html: string, ids: readonly string[]): { places: number[]; total: number } {
+  const images = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("image-component")];
+  const places = images.flatMap((node, place) => (ids.includes(node.getAttribute("src") ?? "") ? [place + 1] : []));
+  return { places, total: images.length };
 }
 /** The description whose images refer to their server copies in the target host, in place. */
 export function withContentImages(html: string, copies: ReadonlyMap<string, string>): string {

@@ -182,8 +182,8 @@ it("retiresRegistrations", async () => {
   first.dispose();
   first.dispose();
   expect(first.value).toBeUndefined();
-  root.retire();
-  root.retire();
+  tab.app.dispose();
+  tab.app.dispose();
   late.answer(["late"]);
   expect(await reading).toBeUndefined();
   expect(second.value).toBeUndefined();
@@ -283,7 +283,7 @@ it("does not send a queued command after retirement", async () => {
   await until(() => entered.mock.calls.length === 1, "first command started");
   const operation = vi.fn(async () => undefined);
   const next = track(root.writes.enqueueIssueChanges(["a"], operation));
-  root.retire();
+  tab.app.dispose();
   held.answer();
   await first;
   await until(() => next.settled, "retired queued command");

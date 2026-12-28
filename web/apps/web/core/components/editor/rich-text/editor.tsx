@@ -6,6 +6,8 @@
 
 import { forwardRef, lazy, Suspense } from "react";
 import type { EditorRefApi } from "@nerve/editor";
+import { cn } from "@nerve/utils";
+import { TextRoom } from "../text-room";
 import type { RichTextEditorWrapperProps } from "./types";
 
 const LoadedEditor = lazy(() =>
@@ -13,8 +15,17 @@ const LoadedEditor = lazy(() =>
 );
 
 export const RichTextEditor = forwardRef<EditorRefApi, RichTextEditorWrapperProps>(function RichTextEditor(props, ref) {
+  const { containerClassName, displayConfig, initialValue } = props;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <TextRoom
+          html={initialValue}
+          className={cn("relative pb-3 pl-3", containerClassName)}
+          fontSize={displayConfig?.fontSize}
+        />
+      }
+    >
       <LoadedEditor {...props} ref={ref} />
     </Suspense>
   );

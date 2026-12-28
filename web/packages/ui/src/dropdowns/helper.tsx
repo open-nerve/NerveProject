@@ -29,7 +29,7 @@ interface IInputSizedProps {
   input?: boolean;
 }
 
-export interface ICustomMenuDropdownProps extends IDropdownProps {
+export interface ICustomMenuDropdownProps extends IDropdownProps, IFieldButtonProps {
   children: React.ReactNode;
   ellipsis?: boolean;
   noBorder?: boolean;
@@ -44,21 +44,21 @@ export interface ICustomMenuDropdownProps extends IDropdownProps {
   ariaLabel?: string;
 }
 
-/** What a form gives a select that is one of its fields (fieldButtonProps). */
-export interface ISelectFieldProps {
-  /** The id of the message that describes the select, while one shows: its button's aria-describedby. */
+/** What a form gives a select, or a menu, that is one of its fields (fieldButtonProps). */
+export interface IFieldButtonProps {
+  /** The id of the message that describes it, while one shows: its button's aria-describedby. */
   describedBy?: string;
-  /** Whether the select's value is refused: its button is aria-invalid. */
+  /** Whether its value is refused: its button is aria-invalid. */
   invalid?: boolean;
 }
 
-export interface ICustomSelectProps<T> extends IDropdownProps, IInputSizedProps, ISelectFieldProps {
+export interface ICustomSelectProps<T> extends IDropdownProps, IInputSizedProps, IFieldButtonProps {
   children: React.ReactNode;
   value: T | null;
   onChange: (value: T) => void;
 }
 
-interface CustomSearchSelectProps<T extends string | number> extends IInputSizedProps, ISelectFieldProps {
+interface CustomSearchSelectProps<T extends string | number> extends IInputSizedProps, IFieldButtonProps {
   /** Whether the list starts open. */
   defaultOpen?: boolean;
   footerOption?: React.ReactNode;

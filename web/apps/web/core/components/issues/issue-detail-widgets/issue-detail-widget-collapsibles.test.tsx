@@ -12,6 +12,7 @@ import { issueDetailOf, issueLinkOf, issueOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssueDetailHost } from "../detail-host";
 import { IssueDetailWidgetCollapsibles } from "./issue-detail-widget-collapsibles";
+import { IssueDetailWidgets } from "./root";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
@@ -70,4 +71,34 @@ it("draws a section once it has some, and neither one not read nor one that has 
     "common.relations": "1",
     "common.links": "1",
   });
+});
+
+const detail = (id: string) => (
+  <MemoryRouter>
+    <IssueDetailHost workspaceSlug="ws" projectId="A" issueId={id}>
+      <IssueDetailWidgets workspaceSlug="ws" projectId="A" issueId={id} disabled={false} />
+    </IssueDetailHost>
+  </MemoryRouter>
+);
+it("gives the focus of a section nowhere as the detail goes on to another work item, which has none", async () => {
+  const { issue } = tab.app;
+  const none = { data: [], next_cursor: null };
+  tab.nerve.respond = (call) => {
+    const isOfX = call.path.startsWith("/api/v0/issues/x");
+    if (/^\/api\/v0\/issues\/[xy]$/.test(call.path))
+      call.answer(json(200, isOfX ? { ...issueDetailOf("x"), link_count: 1 } : issueDetailOf("y")));
+    else call.answer(json(200, isOfX && call.path.endsWith("/links") ? { data: [issueLinkOf("link", "x")] } : none));
+  };
+  await act(async () => {
+    const reads = ["x", "y"].map((id) => issue.issueDetail.issue.fetchIssue("ws", "A", id));
+    await vi.advanceTimersByTimeAsync(100);
+    await Promise.all(reads);
+  });
+  await draw(detail("x"), tab.app);
+  const link = document.querySelector<HTMLElement>("a[href]")!;
+  link.focus();
+  expect(document.activeElement).toBe(link);
+  await draw(detail("y"), tab.app);
+  expect(sections()).toEqual(NONE);
+  expect(document.activeElement).toBe(document.body);
 });

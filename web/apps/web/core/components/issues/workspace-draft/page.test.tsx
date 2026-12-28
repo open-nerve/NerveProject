@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { button, draw, host, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -95,7 +95,12 @@ it("personal pagination uses response total, keeps its rows on refusal and retri
     path: "/api/v0/workspaces/other/drafts",
     query: { cursor: "opaque" },
   });
-  expect(button("common.load_more ↓").disabled).toBe(true);
+  // it takes no other press meanwhile, and is not disabled, which would cost it the focus
+  const more = button("common.load_more ↓");
+  expect([more.disabled, more.getAttribute("aria-disabled")]).toEqual([false, "true"]);
+  await act(async () => more.click());
+  await settle();
+  expect(reads()).toHaveLength(2);
   await act(async () => reads()[1]!.answer(problem(500, "unavailable")));
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   expect(host.textContent).toContain("other:first");
