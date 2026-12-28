@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
@@ -24,8 +25,9 @@ type NotificationIssues interface {
 	// undeleted work item, archived or not.
 	ProjectIssuesRemain(ctx context.Context, projectID uuid.UUID) (bool, error)
 	// SubscriberIDs reads the accounts of the work item's undeleted
-	// subscribers' rows, each once, in id order, none for none.
-	SubscriberIDs(ctx context.Context, issueID uuid.UUID) ([]uuid.UUID, error)
+	// subscribers' rows of at or before it, each once, in id order, none for
+	// none.
+	SubscriberIDs(ctx context.Context, issueID uuid.UUID, at time.Time) ([]uuid.UUID, error)
 	// NotificationIssue reads the undeleted work item's own columns,
 	// archived or not, with its current assignees; found is false when
 	// there is none.

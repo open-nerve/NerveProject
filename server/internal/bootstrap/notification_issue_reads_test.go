@@ -54,7 +54,7 @@ func TestIssueTellsTheNotificationModuleAboutAWorkItem(t *testing.T) {
 		}
 	}
 	share(issue.SharedIssue{ID: id, WorkspaceID: w.acme, ProjectID: w.web, CreatedByID: &alice}, true)
-	if got, err := reads.SubscriberIDs(t.Context(), id); err != nil || !slices.Equal(got, []uuid.UUID{alice, bob}) {
+	if got, err := reads.SubscriberIDs(t.Context(), id, time.Now()); err != nil || !slices.Equal(got, []uuid.UUID{alice, bob}) {
 		t.Errorf("SubscriberIDs() = %v, %v; want alice, bob", got, err)
 	}
 	got, found, err := reads.NotificationIssue(t.Context(), id)
