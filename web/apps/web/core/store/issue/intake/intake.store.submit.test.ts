@@ -27,9 +27,9 @@ import type { IntakeFilters } from "@/lib/intake/filters";
 
 // The submission of a work item to a project's intake (P5a spec 2.3, R8, R30). It is no creation of a project's work
 // item, and there is no work item yet to queue its write behind: it is sent at once, and nerve's answer goes to the
-// caller, which opens it. No list takes it in a place of its own: each list held of the project's intake reads its
-// first page again, in place of every page held, and the counts are fetched again where this generation holds them;
-// neither holds the caller up, and neither fails the submission, which nerve made. No project list and no canonical
+// caller, which opens it. No list takes it in a place of its own: the list the page shows reads its first page again,
+// in place of every page held, no other list of filters tried before does (each is read as it is shown again), and the
+// counts are fetched again where this generation holds them; neither holds the caller up, and neither fails the submission, which nerve made. No project list and no canonical
 // work item takes it: it is in its project's triage state, out of the project's lists. A refusal is handed on, every
 // value as it was.
 
@@ -54,16 +54,16 @@ afterEach(() => {
 });
 
 /**
- * p-web's open tab held as two pages (x, y; then z), its closed tab (none), p-api's open tab, acme's counts and a list
- * of p-web's work items; the requests so far forgotten. Gives the project list.
+ * p-web's closed tab (none) held, then its open tab, which the page shows, as two pages (x, y; then z); p-api's open
+ * tab, acme's counts and a list of p-web's work items; the requests so far forgotten. Gives the project list.
  */
 async function held() {
   const { nerve, store } = tab;
   const project = await loadProjectList(tab, {}, issuePageOf([]));
+  await loadList(nerve, store, "p-web", closed, pageOf([]));
   await loadList(nerve, store, "p-web", open, pageOf([x, y], "c-1", 3));
   const more = () => store.fetchMore("p-web", open);
   await answered(nerve, more, ["GET", listPath("p-web")], pageOf([z], null, 3), "the next page");
-  await loadList(nerve, store, "p-web", closed, pageOf([]));
   await loadList(nerve, store, "p-api", open, theirs);
   await loadCounts(nerve, store, acme, countsOf({ "p-web": 3 }));
   nerve.calls.length = 0;
@@ -77,26 +77,24 @@ const readsAgain = () =>
     .map((call) => [call.method, call.path, call.query.status, call.query.cursor])
     .toSorted((a, b) => `${a[1]} ${a[2]}`.localeCompare(`${b[1]} ${b[2]}`));
 
-it("gives nerve's answer, inserts no row, reads each list held of the project again from its first page, and the counts (R30)", async () => {
+it("gives nerve's answer, inserts no row, reads the list shown again from its first page, no list shown before it, and the counts (R30)", async () => {
   const project = await held();
   const before = { theirs: tab.store.getList("p-api", open), project: project.value };
   const submitted = detailOf("new");
   const submitting = track(tab.store.submit(tab.scope, body));
   await inTurn(tab.nerve, 0, ["POST", listPath("p-web")], json(201, submitted));
   expect(tab.nerve.calls[0]?.body).toEqual(body);
-  await until(() => submitting.settled && tab.nerve.calls.length === 4, "the submission and the reads again");
+  await until(() => submitting.settled && tab.nerve.calls.length >= 3, "the submission and the reads again");
   expect(submitting.value).toEqual(submitted);
   // no list takes it in a place of its own: each holds what it did until its read answers
   expect(tab.store.getList("p-web", open)).toEqual(pageOf([x, y, z], null, 3));
   expect(readsAgain()).toEqual([
-    ["GET", listPath("p-web"), "accepted,declined,duplicate", undefined],
     ["GET", listPath("p-web"), "pending", undefined],
     ["GET", countsPath(acme), undefined, undefined],
   ]);
 
   const read = (status: string) => tab.nerve.calls.find((call) => call.query.status === status)!;
   read("pending").answer(json(200, pageOf([fresh, x], "c-2", 4)));
-  read("accepted,declined,duplicate").answer(json(200, pageOf([])));
   tab.nerve.to(countsPath(acme))[0]!.answer(json(200, countsOf({ "p-web": 4 })));
   await until(() => tab.store.pendingCount(acme.slug, "p-web") === 4, "the counts again");
   await until(() => tab.store.getList("p-web", open)?.total === 4, "the first page again");
@@ -108,7 +106,20 @@ it("gives nerve's answer, inserts no row, reads each list held of the project ag
   expect(project.value).toBe(before.project);
   expect(tab.root.issues.getIssueById(submitted.id)).toBeUndefined();
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(tab.nerve.calls).toHaveLength(4);
+  expect(tab.nerve.calls).toHaveLength(3);
+});
+
+it("reads the list shown again after others were: the one shown now, as each was read as it was shown", async () => {
+  await held();
+  await loadList(tab.nerve, tab.store, "p-web", closed, pageOf([]));
+  tab.nerve.calls.length = 0;
+  const submitting = track(tab.store.submit(tab.scope, body));
+  await inTurn(tab.nerve, 0, ["POST", listPath("p-web")], json(201, detailOf("new")));
+  await until(() => submitting.settled && tab.nerve.calls.length >= 3, "the submission and the reads again");
+  expect(readsAgain().map(([, path, status]) => [path, status])).toEqual([
+    [listPath("p-web"), "accepted,declined,duplicate"],
+    [countsPath(acme), undefined],
+  ]);
 });
 
 it("fails no submission on a read again nerve refuses: the lists and the counts as they were", async () => {
@@ -116,7 +127,7 @@ it("fails no submission on a read again nerve refuses: the lists and the counts 
   const before = { open: tab.store.getList("p-web", open), closed: tab.store.getList("p-web", closed) };
   const submitting = track(tab.store.submit(tab.scope, body));
   await inTurn(tab.nerve, 0, ["POST", listPath("p-web")], json(201, detailOf("new")));
-  await until(() => submitting.settled && tab.nerve.calls.length === 4, "the submission and the reads again");
+  await until(() => submitting.settled && tab.nerve.calls.length >= 3, "the submission and the reads again");
   for (const call of tab.nerve.calls.slice(1)) call.answer(problem(503, "server_busy"));
   await vi.advanceTimersByTimeAsync(1_000);
   expect(submitting.error).toBeUndefined();

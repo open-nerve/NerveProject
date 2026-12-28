@@ -68,7 +68,7 @@ export interface IIntakeStore {
  * own copy of nerve's rows, which a fetch of the first page replaces and nerve's answers to the writes of its work
  * items are confirmed into (confirm, drop: the write seam queues the writes, P5a spec 2.4); a fetch out meanwhile gets
  * each confirmation again on its answer (reconciled.ts). Fetches do not queue, nor does a submission to a project's
- * intake (submit), after which its lists and the counts are read again.
+ * intake (submit), after which the list shown and the counts are read again.
  */
 export class IntakeStore implements IIntakeStore {
   /** Each workspace's pending counts, by its id, reconciled between fetches (reconciled.ts). */
@@ -79,7 +79,7 @@ export class IntakeStore implements IIntakeStore {
    * reads (reconciled.ts).
    */
   private readonly lists = new ReconciledByKey<IntakeIssuePage>();
-  /** The lists fetched, by their keys: whose project each is, and the filters it names. */
+  /** The lists fetched, by their keys, the last fetched last: whose project each is, and the filters it names. */
   private readonly fetched = new Map<string, FetchedList>();
 
   constructor(private readonly root: IssueRootStore) {}
@@ -117,6 +117,7 @@ export class IntakeStore implements IIntakeStore {
    */
   fetchList = (projectId: string, filters: IntakeFilters): Promise<IntakeIssuePage | undefined> => {
     const list = listKey(projectId, filters);
+    this.fetched.delete(list);
     this.fetched.set(list, { projectId, filters });
     return this.lists.fetch(list, () => this.root.intakeApi.list(projectId, listQuery(filters)));
   };
@@ -166,7 +167,7 @@ export class IntakeStore implements IIntakeStore {
    * @description submits a work item to the project's intake (R30): no creation of a work item of the project's lists
    * (it is in the project's triage state, out of them) and no write of a work item held, so it queues behind none.
    * Gives nerve's answer, the new work item, for the caller to open. No list takes it in a place of its own (R31):
-   * each list held of the project reads its first page again (fetchList), and the workspace's counts are fetched again
+   * the list shown of the project reads its first page again, and the workspace's counts are fetched again
    * (countAgain); neither holds the caller up, nor fails the submission, which nerve made. A refusal fails it, every
    * value as it was
    */
@@ -178,10 +179,14 @@ export class IntakeStore implements IIntakeStore {
       return answer;
     });
 
-  /** Reads the first page of each list held of the project again, in place of its pages (fetchList); waits for none. */
+  /**
+   * Reads the first page of the project's list shown again, in place of its pages (fetchList); waits for nothing. The
+   * one shown is the last fetched: a list is read each time it comes to be shown (useIntakeList), so that the lists of
+   * filters tried before are not read here.
+   */
   private readAgain(projectId: string): void {
-    const lists = [...this.fetched.values()].filter((list) => list.projectId === projectId);
-    void Promise.allSettled(lists.map((list) => this.fetchList(projectId, list.filters)));
+    const shown = [...this.fetched.values()].findLast((list) => list.projectId === projectId);
+    if (shown) void Promise.allSettled([this.fetchList(projectId, shown.filters)]);
   }
 
   /** Confirms to each list held of the project the change made of the list's filters (Reconciled.confirm). */
