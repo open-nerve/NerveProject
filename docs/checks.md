@@ -1,6 +1,6 @@
 # 检查与守卫
 
-`make lint` 是 `make lint-go`（golangci-lint，配置在 `server/.golangci.yml`）与 `make lint-web`（类型检查、oxlint、格式检查，和 `tools/` 下的守卫）；`make knip` 另跑。持续集成都跑。红了先看它点名的那一处，本页写各守卫管什么、怎样改。
+`make lint` 是 `make lint-go`（golangci-lint，配置在 `server/.golangci.yml`）与 `make lint-web`（类型检查、oxlint、格式检查，和 `tools/` 下的守卫）；`make knip` 另跑。持续集成都跑。红了先看它点名的那一处，本页写各守卫管什么、怎样改。端到端测试偶尔红、样子是“点了没反应”时，用 `make e2e-held`（见 [README](../README.md) 的“端到端测试”）。
 
 ## make lint-web 里有什么
 

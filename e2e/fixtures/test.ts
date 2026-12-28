@@ -6,6 +6,7 @@ import { createApi, type Api } from "./api";
 import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
+import { holdClicks } from "./held-clicks";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
@@ -67,6 +68,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     { scope: "worker", timeout: nerveFixtureTimeoutMs },
   ],
   context: async ({ context }, use) => {
+    holdClicks(context);
     const repeatedIds = await watchForRepeatedIds(context);
     await use(context);
     expect(await repeatedIds(), repeatedIdsMessage).toEqual([]);

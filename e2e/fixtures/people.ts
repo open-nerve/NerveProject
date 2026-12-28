@@ -15,6 +15,7 @@ import {
 } from "./auth";
 import { submitSignIn } from "./auth-pages";
 import { expectQuietConsole, type PageWatch, watchPage } from "./browser";
+import { holdClicks } from "./held-clicks";
 import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 
 // The people of a story: their accounts, and the browsers they sign in with.
@@ -78,6 +79,7 @@ interface OwnBrowser {
 /** A page of a browser of its own at the nerve of baseURL, signed out, on the clock of timezoneId when given. */
 export async function newBrowser(browser: Browser, baseURL: string, timezoneId?: string): Promise<OwnBrowser> {
   const context = await browser.newContext({ baseURL, timezoneId });
+  holdClicks(context);
   const repeatedIds = await watchForRepeatedIds(context);
   return {
     context,
