@@ -21,6 +21,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { listReads } from "@/hooks/use-issue-list-refresh";
 // lib
+import { failureOf } from "@/lib/page-read";
 // local imports
 import { IssueListCommandHost } from "./command-host";
 import { LIST_PAGE_PARTS } from "./list-page-parts";
@@ -41,8 +42,8 @@ interface Props {
 
 /**
  * What a layout draws: its list, once nerve has given one, or what says that it is empty; until then a skeleton, or why
- * nerve did not give it (FirstRead). What failed after that, and what nerve refuses then, its frame says
- * (IssueListFrame).
+ * nerve did not give it (FirstRead), as in place of the rows held once nerve refuses the list: the layout itself, which
+ * selects the page's list and has it read, stays. A read that failed over rows held, its frame says (IssueListFrame).
  */
 export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
   const { layout } = props;
@@ -55,10 +56,11 @@ export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
   const loading = issues.getIssueLoader() === "init-loader" || issueCount === undefined;
   const { Skeleton, emptyState } = WAITS[layout];
   const { EmptyState } = LIST_PAGE_PARTS[storeType];
+  const reads = listReads(issues.currentList);
   return (
     <IssueListCommandHost>
-      {loading ? (
-        <FirstRead reads={listReads(issues.currentList)} loader={<Skeleton />} />
+      {loading || failureOf(reads)?.denied ? (
+        <FirstRead reads={reads} loader={<Skeleton />} />
       ) : emptyState && issueCount === 0 ? (
         <EmptyState />
       ) : (

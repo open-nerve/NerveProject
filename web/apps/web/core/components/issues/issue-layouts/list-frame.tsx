@@ -11,7 +11,7 @@ import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { listReads } from "@/hooks/use-issue-list-refresh";
 import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
-import type { PageRead } from "@/lib/page-read";
+import { failureOf, type PageRead } from "@/lib/page-read";
 
 type Props = {
   /** The page's own reads besides the list's: its preferences', the labels' its filters offer. */
@@ -21,18 +21,19 @@ type Props = {
 
 /**
  * What a page of work items scrolls its layout in, by the store type around it. It is shown by all that the page reads
- * (ReadGate): its list, but while that has no rows, which the layout says in their place (IssueLayoutHOC); its own other
- * reads (reads); and those of the shell's directories around it (useShellReads), whose members, states, labels, cycles
- * and modules its rows name and its filters offer. As one fails, the list stays as it was, or lacks what the read was to
- * give, under the one line that says so, which stands above what scrolls; as nerve refuses one, the list goes. A line
- * along its top says that the list it shows is read again, however far it is scrolled, its rows staying in use: it is
- * never marked as busy (aria-busy), which has a screen reader such as JAWS leave out all that it holds. What there is to
- * see of a next page, the layout draws itself.
+ * (ReadGate): its list, but while that has no rows, or is refused, which the layout says in their place
+ * (IssueLayoutHOC), as it is the layout that has the list read and must stay for that; its own other reads (reads); and
+ * those of the shell's directories around it (useShellReads), whose members, states, labels, cycles and modules its
+ * rows name and its filters offer. As one fails, the list stays as it was, or lacks what the read was to give, under
+ * the one line that says so, which stands above what scrolls; as nerve refuses one, the list goes. A line along its top
+ * says that the list it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as
+ * busy (aria-busy), which has a screen reader such as JAWS leave out all that it holds. What there is to see of a next
+ * page, the layout draws itself.
  */
 export const IssueListFrame = observer(function IssueListFrame({ reads = [], children }: Props) {
   const { issues } = useIssuesStore();
-  const list = issues.currentList;
-  const own = list?.total === undefined ? [] : listReads(list);
+  const list = listReads(issues.currentList);
+  const own = issues.total === undefined || failureOf(list)?.denied ? [] : list;
   const reading = issues.getIssueLoader() === "mutation";
   return (
     <ReadGate reads={[...own, ...reads, ...Object.values(useShellReads())]} held={children}>
