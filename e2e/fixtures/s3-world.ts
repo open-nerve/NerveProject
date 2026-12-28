@@ -6,10 +6,10 @@ import { test as base, type TestInfo } from "@playwright/test";
 
 import { createApi, type Api } from "./api";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
-import { holdClicks } from "./held-clicks";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { startNerve, type Nerve } from "./server";
 import { sharedS3, type S3Bucket, type S3Storage } from "./s3";
+import { storyContext } from "./story-context";
 
 export interface S3World {
   readonly api: Api;
@@ -96,10 +96,7 @@ export async function createS3World(info: TestInfo, env: Record<string, string> 
 }
 
 export const s3Test = base.extend<{ s3World: S3World }>({
-  context: async ({ context }, use) => {
-    holdClicks(context);
-    await use(context);
-  },
+  context: storyContext,
   s3World: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads fixture dependencies from the pattern
     ({}, use, info) =>

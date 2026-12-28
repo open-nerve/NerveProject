@@ -28,6 +28,7 @@ import {
 import type { Database } from "./db";
 import { pickHostPort } from "./host-port";
 import { readmeSteps } from "./readme";
+import { storyContext } from "./story-context";
 
 // nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its own
 // (M8 P7b spec §2.6, R4, R13), and backed up and restored as its 备份与恢复 says for the example compose (§2.10, R14). The
@@ -177,6 +178,7 @@ export async function createAccounts(
 }
 
 export const composeTest = base.extend<{ installed: Installed; restore: (backup: Backup) => Promise<Restored> }>({
+  context: storyContext,
   installed: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, info) => {

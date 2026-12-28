@@ -6,10 +6,9 @@ import { createApi, type Api } from "./api";
 import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
-import { holdClicks } from "./held-clicks";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
-import { repeatedIdsMessage, watchForRepeatedIds } from "./repeated-ids";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
+import { storyContext } from "./story-context";
 import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 
 export { expect };
@@ -67,12 +66,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // let those fire and report first.
     { scope: "worker", timeout: nerveFixtureTimeoutMs },
   ],
-  context: async ({ context }, use) => {
-    holdClicks(context);
-    const repeatedIds = await watchForRepeatedIds(context);
-    await use(context);
-    expect(await repeatedIds(), repeatedIdsMessage).toEqual([]);
-  },
+  context: storyContext,
   // page and request resolve relative URLs against the worker's nerve.
   baseURL: async ({ nerve }, use) => {
     await use(nerve.baseURL);

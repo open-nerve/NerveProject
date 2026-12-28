@@ -10,6 +10,7 @@ import { password } from "./auth";
 import { createDatabase, openDatabase, type Database } from "./db";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { nerveFixtureTimeoutMs, runNerve, startNerve, type Nerve } from "./server";
+import { storyContext } from "./story-context";
 
 /** One generation of the deployment's nerve serve. */
 export interface Deployed {
@@ -45,6 +46,7 @@ export function loggedConfiguration(log: string): Record<string, unknown> {
 }
 
 export const deploymentTest = base.extend<{ deployment: Deployment }>({
+  context: storyContext,
   deployment: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     ({}, use, info) =>
