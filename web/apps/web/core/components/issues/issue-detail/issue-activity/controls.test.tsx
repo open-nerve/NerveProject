@@ -1,29 +1,24 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { E_SORT_ORDER } from "@nerve/constants";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { IssueActivity } from "./root";
 
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => ({ id: "p" }) }) }));
 vi.mock("./helper", () => ({ useWorkItemCommentOperations: () => ({}) }));
 vi.mock("@/components/comments/comment-create", () => ({ CommentCreate: () => null }));
 vi.mock("./activity-comment-root", () => ({ IssueActivityCommentRoot: () => null }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   localStorage.clear();
 });
-const render = () => act(async () => root.render(<IssueActivity workspaceSlug="ws" projectId="p" issueId="i" />));
+const render = () => draw(<IssueActivity workspaceSlug="ws" projectId="p" issueId="i" />);
 const tick = () => act(async () => vi.advanceTimersByTimeAsync(200));
 const trigger = () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
 const option = (key: string) =>
@@ -62,7 +57,7 @@ it("filtersKeepOneChoiceAndReturnFocus with named native controls and persisted 
   const sort = host.querySelector<HTMLButtonElement>('button[aria-label="aria_labels.toggle_sort_order"]')!;
   await press(sort, " ");
   expect(JSON.parse(localStorage.getItem("activity_sort_order")!)).toBe(E_SORT_ORDER.DESC);
-  await act(async () => root.render(null));
+  await draw(null);
   await render();
   await press(trigger(), " ");
   expect(host.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);

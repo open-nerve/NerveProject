@@ -4,11 +4,10 @@
 // while it is in its project's intake (its detail held with its intake row, pending, snoozed, declined or a duplicate),
 // nerve keeping it in the project's triage state; one accepted, one never submitted to an intake (intake null) and one
 // held as a list's row alone show it as before. The other properties stay as they are.
-import { act } from "react";
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeStatus, Issue, IssueDetail } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { IssueDetailsSidebar } from "./issue-detail/sidebar";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
@@ -28,19 +27,13 @@ vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -71,7 +64,7 @@ const detailIn = (status: IntakeStatus | null): IssueDetail => ({
 /** Holds x as nerve answered it, then draws view. */
 async function show(answer: Issue | IssueDetail, view: ReactNode) {
   tab.app.issue.issues.acceptRead(answer, tab.app.issue.captureRead());
-  await act(async () => renderer.render(view));
+  await draw(view);
 }
 /** The labels of the properties' rows, in order. */
 const labels = () => [...host.querySelectorAll("span")].map((label) => label.textContent);

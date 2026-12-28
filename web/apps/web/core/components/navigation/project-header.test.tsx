@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
@@ -28,7 +28,7 @@ const [docs, api, web, shop] = [
 /** The tab the caller chose for each project whose tab bar is fetched; shop's is not, as he has not been there. */
 const chosen: Record<string, ProjectTab> = { [docs.id]: "cycles", [api.id]: "modules", [web.id]: "cycles" };
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 let address: string;
 function Page() {
   const { workspaceSlug, projectId } = useParams();
@@ -56,24 +56,18 @@ beforeEach(async () => {
   await Promise.all(
     Object.keys(chosen).map((id) => settle(app.projectRoot.preferences.fetchNavigation(id), "the tab bar"))
   );
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={[`/acme/projects/${docs.id}/cycles`]}>
-          <Routes>
-            <Route path="/:workspaceSlug/projects/:projectId/*" element={<Page />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={[`/acme/projects/${docs.id}/cycles`]}>
+        <Routes>
+          <Route path="/:workspaceSlug/projects/:projectId/*" element={<Page />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 

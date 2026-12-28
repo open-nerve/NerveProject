@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -24,8 +24,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: fixture.projectId }),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let container: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const Mounted = observer(function Mounted(_props: { projectId: string }) {
   const follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
   const list = tab.app.issue.projectIssues.currentList;
@@ -55,12 +53,10 @@ const Mounted = observer(function Mounted(_props: { projectId: string }) {
   );
 });
 const render = () =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <Mounted projectId={fixture.projectId} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <Mounted projectId={fixture.projectId} />
+    </StoreContext.Provider>
   );
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -85,22 +81,18 @@ beforeEach(async () => {
   );
   old.call.answer(json(200, issuePageOf([issueOf("old")])));
   await old.promise;
-  container = document.createElement("div");
-  document.body.append(container);
-  view = createRoot(container);
   await render();
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
 });
 it("retains a confirmed preference when its new list read fails and retries only that read", async () => {
   const store = tab.app.issue.projectIssuesFilter;
   const issues = tab.app.issue.projectIssues;
   const previous = issues.currentList;
   await act(async () => {
-    container.querySelector("button")!.click();
+    host.querySelector("button")!.click();
     await until(() => tab.nerve.calls.length === 3, "preference patch");
   });
   expect(tab.nerve.calls[2]).toMatchObject({
@@ -124,9 +116,9 @@ it("retains a confirmed preference when its new list read fails and retries only
   });
   expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   expect(issues.currentList?.error).toBeDefined();
-  expect(container.querySelectorAll("button")).toHaveLength(3);
+  expect(host.querySelectorAll("button")).toHaveLength(3);
   await act(async () => {
-    container.querySelectorAll("button")[2]!.click();
+    host.querySelectorAll("button")[2]!.click();
     await until(() => tab.nerve.calls.length === 5, "retry");
   });
   expect(tab.nerve.calls[4]).toMatchObject({ method: "GET", path: newRead.path, query: newRead.query });
@@ -136,14 +128,14 @@ it("retains a confirmed preference when its new list read fails and retries only
     await until(() => !issues.currentList?.error, "retry answer");
   });
   expect(issues.getIssueIds()).toEqual(["fresh"]);
-  expect(container.querySelectorAll("button")).toHaveLength(2);
+  expect(host.querySelectorAll("button")).toHaveLength(2);
 });
 
 it("refreshes the final confirmed query when queued changes restore the original value", async () => {
   const issues = tab.app.issue.projectIssues;
   await act(async () => {
-    container.querySelectorAll("button")[0]!.click();
-    container.querySelectorAll("button")[1]!.click();
+    host.querySelectorAll("button")[0]!.click();
+    host.querySelectorAll("button")[1]!.click();
     await until(() => tab.nerve.calls.length === 3, "first patch");
   });
   expect(tab.nerve.calls[2]?.body).toEqual({ filters: { priority: ["low"] } });
@@ -177,7 +169,7 @@ it("refreshes the final confirmed query when queued changes restore the original
 
 it("does not refetch a genuinely unchanged preference with extra list parameters", async () => {
   await act(async () => {
-    container.querySelectorAll("button")[1]!.click();
+    host.querySelectorAll("button")[1]!.click();
     await until(() => tab.nerve.calls.length === 3, "no-op patch");
     tab.nerve.calls[2]!.answer(json(200, preferencesOf({ filters: { priority: ["high"] } })));
     await vi.advanceTimersByTimeAsync(100);
@@ -188,7 +180,7 @@ it("does not refetch a genuinely unchanged preference with extra list parameters
 
 it.each(["session", "project"])("does not refresh the old list when %s changes while saving", async (change) => {
   await act(async () => {
-    container.querySelectorAll("button")[0]!.click();
+    host.querySelectorAll("button")[0]!.click();
     await until(() => tab.nerve.calls.length === 3, "held patch");
   });
   if (change === "session") signedIn("B");

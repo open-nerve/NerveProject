@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -24,7 +24,7 @@ vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoade
 
 const [acme, beta] = [workspaceOf("acme", { role: 20 }), workspaceOf("beta", { role: 20 })];
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 let logins = 0;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -37,13 +37,9 @@ beforeEach(async () => {
   await invited(acme.slug, "dan");
   app.router.setQuery({ workspaceSlug: acme.slug });
   await seedAccount(nerve, app.user, accountOf("me"));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 
@@ -62,20 +58,18 @@ const Elsewhere = () => <p>at {useLocation().pathname}</p>;
 
 /** Shows the list of beta, or of another, as a link from acme's does: the router store is not told yet. */
 async function show(searchQuery = "", slug = beta.slug, isAdmin = true) {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/settings/members"
-              element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
-            />
-            <Route path="*" element={<Elsewhere />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/settings/members"
+            element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
+          />
+          <Route path="*" element={<Elsewhere />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 /** Whom of the four the list names. */

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createContext, useContext, useMemo } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import type { Call } from "@/lib/auth/fake-nerve";
@@ -32,7 +32,7 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectR
 vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
 
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, root: Root;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let commands: TPowerKCommandConfig[];
 const ctx = contextOf({ params: { workspaceSlug: "ws", workItem: "A-1", projectId: "A" }, activeContext: "work-item" });
 const Consumer = observer(function Consumer() {
@@ -47,7 +47,7 @@ function RouteView({ workItem }: { workItem: string }) {
     </route.Provider>
   );
 }
-const render = (workItem = "A-1") => act(async () => root.render(<RouteView workItem={workItem} />));
+const render = (workItem = "A-1") => draw(<RouteView workItem={workItem} />);
 const command = () => commands.find((item) => item.id === "subscribe_work_item")!;
 const run = (item: TPowerKCommandConfig) =>
   act(async () => {
@@ -83,13 +83,9 @@ beforeEach(async () => {
   signedIn("subscription-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 

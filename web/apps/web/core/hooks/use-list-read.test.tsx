@@ -4,13 +4,13 @@
 // with what it held when it was left. The pages' actions, the list's mount, SWR (one cache for the tab), the stores and
 // HTTP are real; each page here draws the names of its rows alone.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -37,8 +37,6 @@ const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] =
 const OPTIONS = { limit: 20 };
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
-let host: HTMLDivElement;
 let cache = new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -46,12 +44,10 @@ beforeEach(async () => {
   const projects = ["A", "B"].map((id) => projectOf(id, tab.workspace.id, { id }));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, projects);
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  renderer = createRoot(host);
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -64,14 +60,12 @@ const Page = observer(function Page({ type }: { type: TListPageType }) {
 /** The page of the route, opened as a link would, with no time given to anything else. */
 async function open(type: TListPageType, route: Record<string, string>) {
   fixture.params = { workspaceSlug: "ws", ...route };
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => cache }}>
-          <Page type={type} />
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => cache }}>
+        <Page type={type} />
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 }
 /** nerve answers the n-th read with a work item of the project. */

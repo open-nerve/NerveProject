@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -41,18 +41,10 @@ vi.mock("./modal", () => ({
   },
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.copy.mockReset().mockResolvedValue(undefined);
   held.edit = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const states = {
@@ -72,7 +64,7 @@ async function shown(caller: Caller, state: keyof typeof states, created = false
   const sprint = cycleOf(web, "Sprint", { ...states[state], created_by_id: created ? "me" : "another" });
   held.cycles = standInCycles([sprint]);
   const page = state === "archived" ? "archives/cycles" : "cycles";
-  await act(async () => root.render(<CyclePages path={`/${acme.slug}/projects/${web.id}/${page}`} />));
+  await draw(<CyclePages path={`/${acme.slug}/projects/${web.id}/${page}`} />);
   await settle();
   return { sprint, link: `/${acme.slug}/projects/${web.id}/cycles/${sprint.id}` };
 }

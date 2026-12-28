@@ -5,11 +5,11 @@
  */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useOutletContext, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import type { IssueDetail } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -32,8 +32,6 @@ const LOOKUP = "/api/v0/workspaces/ws/issues/";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let router: ReturnType<typeof createMemoryRouter>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 /**
  * nerve's work items by identifier: its lookup and the read of its work item answer it alike, a status refuses both;
  * the lookup of one not here is held until the test answers it.
@@ -73,9 +71,6 @@ const answerOf = (item: IssueDetail | number) =>
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 20 }]);
   tab.nerve.calls.length = 0;
   items = { "A-1": detail("one"), "A-2": detail("two") };
@@ -93,8 +88,7 @@ beforeEach(async () => {
   };
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   tab.app.dispose();
 });
@@ -113,14 +107,12 @@ async function open(path: string) {
     ],
     { initialEntries: ["/before", path], initialIndex: 1 }
   );
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <RouterProvider router={router} />
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <RouterProvider router={router} />
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 }
 /** Answers the k-th lookup with nerve's answer of item. */

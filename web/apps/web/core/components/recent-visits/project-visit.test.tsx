@@ -5,9 +5,9 @@
  */
 
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -52,8 +52,6 @@ function session() {
 const recorded = (nerve: FakeNerve) => nerve.calls.map(({ method, path, body }) => [method, path, body]);
 const entered = (id: string) => ["POST", VISITS, { entity_type: "project", entity_id: id }];
 
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter>;
 let tab: ReturnType<typeof session>;
 
@@ -64,25 +62,19 @@ beforeEach(() => {
     [ops.id]: { kind: "member", project: ops } satisfies ProjectAccess,
   };
   tab = session();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   tab.app.dispose();
 });
 
 /** Renders the router, under the stores of app: a session's, the tab's first or the next. */
 const render = (app: RootStore) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={app}>
-        <RouterProvider router={router} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={app}>
+      <RouterProvider router={router} />
+    </StoreContext.Provider>
   );
 /** Opens path, one of the project's pages or its settings. */
 async function open(path: string) {

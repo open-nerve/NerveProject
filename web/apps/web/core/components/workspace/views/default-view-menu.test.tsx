@@ -4,10 +4,9 @@
 // view, opens the view's page in a new tab, which gets no hold of this one, and copies its link, saying so, or saying
 // that the browser did not let the page write the clipboard; nothing else (a default view is no view nerve holds: no
 // change, no deletion), for anyone of the workspace. The clipboard's write is a stand-in the test lets or refuses.
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_GLOBAL_VIEWS_LIST } from "@nerve/constants";
+import { draw } from "@/lib/fake-dom";
 import { choose, menuButton, offered, openMenu } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { DefaultViewMenu } from "./default-view-menu";
@@ -19,29 +18,19 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.copy.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const ASSIGNED = DEFAULT_GLOBAL_VIEWS_LIST.find((view) => view.key === "assigned")!;
 const LINK = "/ws/workspace-views/assigned";
 /** The menu of ws's default view Assigned, in a row of its own. */
 const shown = () =>
-  act(async () =>
-    root.render(
-      <div data-row="assigned">
-        <DefaultViewMenu workspaceSlug="ws" view={ASSIGNED} />
-      </div>
-    )
+  draw(
+    <div data-row="assigned">
+      <DefaultViewMenu workspaceSlug="ws" view={ASSIGNED} />
+    </div>
   );
 
 it("offers to open its page in a new tab and to copy its link, nothing else, by a button named by the view", async () => {

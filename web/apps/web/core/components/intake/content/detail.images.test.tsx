@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ComponentProps } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -47,7 +47,6 @@ vi.mock("./issue-properties", () => ({ IntakeIssueContentProperties: () => null 
 vi.mock("./widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.answered = [];
@@ -65,13 +64,9 @@ beforeEach(async () => {
       file_size_limit: 10,
     };
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -93,18 +88,16 @@ async function shown(role: Project["member_role"], status: IssueIntake["status"]
     detailOf("x", { intake: intakeOf(status), created_by_id: creator }),
     tab.app.issue.captureRead()
   );
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <IntakeDetail
-          workspaceSlug="acme"
-          projectId="p-web"
-          issueId="i-x"
-          setTitleStatus={() => {}}
-          setDescriptionStatus={() => {}}
-        />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <IntakeDetail
+        workspaceSlug="acme"
+        projectId="p-web"
+        issueId="i-x"
+        setTitleStatus={() => {}}
+        setDescriptionStatus={() => {}}
+      />
+    </StoreContext.Provider>
   );
 }
 const description = () => host.querySelector<HTMLElement>("[data-description]")!.dataset;

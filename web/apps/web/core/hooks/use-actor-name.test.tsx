@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { MemberUser } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { useActorName } from "./use-actor-name";
 
 // Who made a change, as a page shows him (P4 spec R22, the rule IssueUser keeps): no account is nerve itself (an
@@ -13,17 +12,9 @@ import { useActorName } from "./use-actor-name";
 const members = vi.hoisted(() => new Map<string, Pick<MemberUser, "id" | "display_name">>());
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: (id: string) => members.get(id) }) }));
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   members.clear();
   members.set("u-ann", { id: "u-ann", display_name: "ann" });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 function Actor({ id }: { id: string | null }) {
@@ -33,7 +24,7 @@ function Actor({ id }: { id: string | null }) {
 
 /** The name the hook gives the actor, and whether he is a member. */
 async function shown(id: string | null) {
-  await act(async () => root.render(<Actor id={id} />));
+  await draw(<Actor id={id} />);
   const actor = host.querySelector("p")!;
   return { name: actor.textContent, member: actor.dataset.member };
 }

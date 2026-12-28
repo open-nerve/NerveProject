@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -20,16 +19,12 @@ vi.mock("./work-item-header", () => ({ WorkItemDetailsHeader: () => "WEB-1" }));
 const acme = workspaceOf("acme");
 const web = projectOf("WEB", acme.id);
 
-let app: RootStore, host: HTMLDivElement, root: Root;
+let app: RootStore;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 
@@ -49,19 +44,17 @@ it.each([
     { navigation_control_preference: mode, navigation_project_limit: 10 },
     "the caller's settings"
   );
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={["/acme/browse/WEB-1"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/browse/:workItem"
-              element={<ProjectWorkItemDetailsHeader workspaceSlug={acme.slug} issueId="one" projectId={web.id} />}
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={["/acme/browse/WEB-1"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/browse/:workItem"
+            element={<ProjectWorkItemDetailsHeader workspaceSlug={acme.slug} issueId="one" projectId={web.id} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
   expect(host.querySelector(`a[href="/acme/projects/${web.id}/issues"]`) !== null).toBe(tabs);
 });

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DateRange } from "@nerve/propel/calendar";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
+import { draw, host } from "@/lib/fake-dom";
 import { DateRangeDropdown } from "./date-range";
 import { calendarDay, clearButton, datesButton, pickDays } from "./fake-calendar";
 
@@ -18,17 +18,9 @@ vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of
 
 /** What the host was told, in order: a range as "from → to", its days of November 2026, "-" for none. */
 let told: string[];
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   told = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const dayOf = (day: string | undefined) => (day === undefined || day === "-" ? undefined : getDate(`2026-11-${day}`));
@@ -61,7 +53,7 @@ function Host({ start, whole, control }: { start: string; whole: boolean; contro
   );
 }
 const shown = (start: string, whole: boolean, control?: Control) =>
-  act(async () => root.render(<Host start={start} whole={whole} control={control} />));
+  draw(<Host start={start} whole={whole} control={control} />);
 const pick = (days: string) => pickDays(datesButton(), ...days.split(", ").map((day) => `2026-11-${day}`));
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 /** The days the open calendar marks as the range's. */
@@ -174,15 +166,13 @@ describe.each(HOSTS)("in a host that keeps $keeps", ({ whole }) => {
 
 it("drops a day picked alone when the host's range changes meanwhile, and only then", async () => {
   const given = (range: string) =>
-    act(async () =>
-      root.render(
-        <DateRangeDropdown
-          buttonVariant="border-with-text"
-          mergeDates
-          value={{ from: rangeOf(range).from, to: rangeOf(range).to }}
-          onSelect={(picked) => void told.push(say(picked))}
-        />
-      )
+    draw(
+      <DateRangeDropdown
+        buttonVariant="border-with-text"
+        mergeDates
+        value={{ from: rangeOf(range).from, to: rangeOf(range).to }}
+        onSelect={(picked) => void told.push(say(picked))}
+      />
     );
   await given("10 → 15");
   await pick("20");

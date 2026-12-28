@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issuePageOf, requestedIssue, issueStoreTab } from "@/store/issue/fake-issues";
@@ -12,9 +12,7 @@ import { useLocalIssueFilterUpdate } from "./use-local-issue-filter-update";
 const bound = vi.hoisted(() => ({ failures: [] as unknown[] }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => bound.failures.push(e) }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
-const render = (node: React.ReactNode) =>
-  act(async () => renderer.render(<StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>));
+const render = (node: React.ReactNode) => draw(<StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>);
 let update: ReturnType<typeof useLocalIssueFilterUpdate>;
 function Probe({ target = "A" }: { target?: string }) {
   update = useLocalIssueFilterUpdate("ws", "A", target);
@@ -24,7 +22,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   bound.failures.length = 0;
-  renderer = createRoot(document.createElement("div"));
   await render(<Probe />);
   const first = await requestedIssue(
     tab.nerve,
@@ -35,7 +32,7 @@ beforeEach(async () => {
   await first.promise;
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
 });
 it.each([false, true])("consumes a current non-read refusal once (synchronous=%s)", async (synchronous) => {

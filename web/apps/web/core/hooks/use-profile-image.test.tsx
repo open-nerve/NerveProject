@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -15,8 +15,6 @@ import type { ProfileImageSource } from "@/store/asset/profile-images";
 import { useProfileImage, type ProfileImageView } from "./use-profile-image";
 
 let tab: Awaited<ReturnType<typeof assetTab>>;
-let renderer: Root;
-let container: HTMLDivElement;
 let view: ProfileImageView;
 const Probe = observer(function Probe({ source }: { source: ProfileImageSource }) {
   view = useProfileImage(source);
@@ -45,7 +43,7 @@ const render = async (image: ProfileImageSource = source(), count = 1, strict = 
       </StoreContext.Provider>
     </SWRConfig>
   );
-  await act(async () => renderer.render(strict ? <StrictMode>{children}</StrictMode> : children));
+  await draw(strict ? <StrictMode>{children}</StrictMode> : children);
 };
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") });
@@ -56,17 +54,13 @@ beforeEach(async () => {
   tab.nerve.respond = (call) => {
     if (call.path === "/api/v0/workspaces") call.answer(json(200, { data: [tab.workspace] }));
   };
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
   config = { provider: () => new Map<string, never>(), revalidateOnMount: true };
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
 });
-const shown = () => act(async () => until(() => !!container.querySelector("img"), "authorized image"));
+const shown = () => act(async () => until(() => !!host.querySelector("img"), "authorized image"));
 
 it("render catches expiry even when the background timer has not fired and then refreshes once", async () => {
   await render();
@@ -74,13 +68,13 @@ it("render catches expiry even when the background timer has not fired and then 
   tab.nerve.respond = undefined;
   vi.setSystemTime(Date.now() + 60_001);
   await render(source(), 2);
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => until(() => tab.nerve.calls.length === 2, "render expiry refresh"));
   await act(async () =>
     tab.nerve.calls[1]!.answer(json(200, { data: [{ ...tab.workspace, logo_url_expires_at: "invalid" }] }))
   );
-  expect(container.querySelector("img")).toBeNull();
-  expect(container.textContent).toContain("failed");
+  expect(host.querySelector("img")).toBeNull();
+  expect(host.textContent).toContain("failed");
   await act(async () => vi.advanceTimersByTimeAsync(180_000));
   expect(tab.nerve.calls).toHaveLength(2);
 });
@@ -88,11 +82,11 @@ it("render catches expiry even when the background timer has not fired and then 
 it("real SWR coalesces mounted images, expires all pixels and refreshes once", async () => {
   await render(source(), 3);
   await shown();
-  expect(container.querySelectorAll("img")).toHaveLength(3);
+  expect(host.querySelectorAll("img")).toHaveLength(3);
   expect(tab.nerve.calls).toHaveLength(1);
   tab.nerve.respond = undefined;
   await act(async () => vi.advanceTimersByTimeAsync(60_001));
-  expect(container.querySelectorAll("img")).toHaveLength(0);
+  expect(host.querySelectorAll("img")).toHaveLength(0);
   expect(tab.nerve.calls).toHaveLength(2);
   await act(async () =>
     tab.nerve.calls[1]!.answer(
@@ -100,7 +94,7 @@ it("real SWR coalesces mounted images, expires all pixels and refreshes once", a
     )
   );
   await shown();
-  expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(
+  expect([...host.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(
     Array(3).fill("/static/fresh")
   );
 });
@@ -112,11 +106,11 @@ it.each(["visibilitychange", "focus", "online"])(
     await shown();
     vi.setSystemTime(Date.now() + 60_001);
     await act(async () => (event === "visibilitychange" ? document : window).dispatchEvent(new Event(event)));
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
     await act(async () => until(() => tab.nerve.calls.length === 2, "one expiry read"));
     await act(async () => vi.advanceTimersByTimeAsync(180_000));
     expect(tab.nerve.calls).toHaveLength(2);
-    expect(container.querySelector("img")).toBeNull();
+    expect(host.querySelector("img")).toBeNull();
   }
 );
 
@@ -129,17 +123,17 @@ it("one error refresh, old callback ignored, repeated bad image remains absent u
   const oldError = view.onError;
   await act(async () => view.onError());
   await shown();
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image-2");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image-2");
   await act(async () => oldError());
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image-2");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image-2");
   await act(async () => view.onError());
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => vi.advanceTimersByTimeAsync(180_000));
   expect(tab.nerve.calls).toHaveLength(2);
   tab.workspace = { ...tab.workspace, logo_url_expires_at: expiry() };
   await act(async () => view.retry());
   await shown();
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image-3");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/image-3");
 });
 
 it("source changes hide old pixels before their new proof and unmount releases StrictMode resources and timers", async () => {
@@ -152,11 +146,11 @@ it("source changes hide old pixels before their new proof and unmount releases S
   await shown();
   tab.nerve.respond = undefined;
   await render({ kind: "workspace", workspaceID: other.id }, 1, true);
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => until(() => tab.nerve.calls.length === 2, "changed source read"));
   await act(async () => tab.nerve.calls[1]!.answer(json(200, { data: [tab.workspace, other] })));
   await shown();
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/other");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/other");
   await render(source(), 0, true);
   await act(async () => vi.advanceTimersByTimeAsync(180_000));
   expect(tab.nerve.calls).toHaveLength(2);
@@ -183,15 +177,15 @@ it("actual ProjectStore directory loss retires old nonmember image; recovery sta
   await act(async () => until(() => tab.nerve.calls.length === 1, "old cover"));
   const old = tab.nerve.calls[0]!;
   await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []));
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [project]));
   const details = () => tab.nerve.to(`/api/v0/projects/${project.id}`);
   await act(async () => until(() => details().length === 2, "new cover lifetime"));
   await act(async () => old.answer(json(200, project)));
-  expect(container.querySelector("img")).toBeNull();
+  expect(host.querySelector("img")).toBeNull();
   await act(async () => details()[1]!.answer(json(200, { ...project, cover_image_url: "/static/fresh" })));
   await shown();
-  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
+  expect(host.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
 });
 
 it("a null image reads nothing, and shows by the very read that gives it a URL", async () => {
@@ -212,8 +206,8 @@ it("owner failure stops and retry remains a read", async () => {
   await render();
   await act(async () => until(() => tab.nerve.calls.length === 1, "the image's read"));
   await act(async () => tab.nerve.calls[0]!.answer(problem(403, "forbidden")));
-  expect(container.querySelector("img")).toBeNull();
-  expect(container.textContent).toContain("failed");
+  expect(host.querySelector("img")).toBeNull();
+  expect(host.textContent).toContain("failed");
   await act(async () => vi.advanceTimersByTimeAsync(180_000));
   expect(tab.nerve.calls).toHaveLength(1);
   tab.nerve.respond = (call) => call.answer(json(200, { data: [{ ...tab.workspace, logo_url_expires_at: expiry() }] }));

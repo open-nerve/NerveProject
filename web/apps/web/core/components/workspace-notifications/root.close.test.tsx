@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
@@ -82,28 +82,18 @@ function List() {
   );
 }
 
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.projectReads = [];
   fixture.issueReads = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <NotificationPageStateProvider>
-          <List />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <NotificationPageStateProvider>
+        <List />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));

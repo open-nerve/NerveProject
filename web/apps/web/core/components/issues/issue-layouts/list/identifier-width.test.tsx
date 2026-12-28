@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -72,8 +72,6 @@ vi.mock("./list-group", () => ({
     ),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   ui.kind = EIssuesStoreType.PROJECT;
@@ -94,13 +92,9 @@ beforeEach(async () => {
   ];
   for (const issue of held) tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const groups = (first: string[], second: string[]): Map<string, Group> =>
@@ -147,7 +141,7 @@ const Harness = observer(function Harness({
   );
 });
 const render = async (first: string[], second: string[] = [], showKey = true, view = "assigned") =>
-  act(async () => root.render(<Harness first={first} second={second} showKey={showKey} view={view} />));
+  draw(<Harness first={first} second={second} showKey={showKey} view={view} />);
 const widths = (container: ParentNode = host) =>
   [...container.querySelectorAll<HTMLElement>('[style*="min-width"]')].map((node) =>
     Number.parseFloat(node.style.minWidth)
@@ -221,29 +215,25 @@ it("doesNotReadProjectsToSizeIdentifiers", async () => {
   expect(widths()).toEqual([]);
 });
 it("independent layouts retain separate widths when the other owner unmounts", async () => {
-  await act(async () =>
-    root.render(
-      <>
-        <div data-owner="old">
-          <Harness first={["hundred"]} />
-        </div>
-        <div data-owner="new">
-          <Harness first={["nine"]} />
-        </div>
-      </>
-    )
+  await draw(
+    <>
+      <div data-owner="old">
+        <Harness first={["hundred"]} />
+      </div>
+      <div data-owner="new">
+        <Harness first={["nine"]} />
+      </div>
+    </>
   );
   expect(widths(host.querySelector('[data-owner="old"]')!)).toEqual([49]);
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
-  await act(async () =>
-    root.render(
-      <>
-        <div data-owner="old" />
-        <div data-owner="new">
-          <Harness first={["nine"]} />
-        </div>
-      </>
-    )
+  await draw(
+    <>
+      <div data-owner="old" />
+      <div data-owner="new">
+        <Harness first={["nine"]} />
+      </div>
+    </>
   );
   expect(widths(host.querySelector('[data-owner="new"]')!)).toEqual([35]);
 });
@@ -282,28 +272,22 @@ it.each([
   expect(widths()).toEqual([35]);
 });
 it("does not invent an identifier when its project directory is absent", async () => {
-  await act(async () =>
-    root.render(<IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />)
-  );
+  await draw(<IssueIdentifier projectId="not-fetched" projectIdentifier={undefined} issueSequenceId={100000} />);
   expect(host.textContent).toBe("");
   expect(tab.nerve.calls).toHaveLength(0);
 });
 it("registers rows again under StrictMode without stale cleanup affecting the active layout", async () => {
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Harness first={["nine", "hundred"]} />
-      </StrictMode>
-    )
+  await draw(
+    <StrictMode>
+      <Harness first={["nine", "hundred"]} />
+    </StrictMode>
   );
   expect(widths()).toEqual([49, 49]);
   signedIn("next");
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Harness first={["nine"]} />
-      </StrictMode>
-    )
+  await draw(
+    <StrictMode>
+      <Harness first={["nine"]} />
+    </StrictMode>
   );
   expect(widths()).toEqual([35]);
 });

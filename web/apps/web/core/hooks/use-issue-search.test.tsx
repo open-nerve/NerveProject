@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { deletedIssue, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, stateOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -11,7 +11,6 @@ import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import { useIssueSearch } from "./use-issue-search";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: Root;
 let result: ReturnType<typeof useIssueSearch>;
 const Probe = observer(function Probe({ query, open }: { query: IssueSearchQuery; open: boolean }) {
   result = useIssueSearch(tab.app.issue, "ws", query, open);
@@ -24,9 +23,7 @@ const Probe = observer(function Probe({ query, open }: { query: IssueSearchQuery
   );
 });
 const render = (query: IssueSearchQuery = { project_id: "A" }, open = true) =>
-  act(async () => {
-    renderer.render(<Probe query={query} open={open} />);
-  });
+  draw(<Probe query={query} open={open} />);
 const searches = () => tab.nerve.to("/api/v0/workspaces/ws/issue-search");
 const answer = (id: string, index = searches().length - 1, project = "A", workspace = "id-ws") =>
   act(async () => {
@@ -35,7 +32,6 @@ const answer = (id: string, index = searches().length - 1, project = "A", worksp
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  renderer = createRoot(document.createElement("div"));
   tab.nerve.respond = (call) => {
     if (call.path.endsWith("/states")) {
       const project = tab.app.projectRoot.project.getProjectById(call.path.split("/").at(-2))!;
@@ -44,7 +40,7 @@ beforeEach(async () => {
   };
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
 });
 it("invalidatesCandidatesBeforeDebounceFires", async () => {

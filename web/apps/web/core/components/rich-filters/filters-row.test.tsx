@@ -5,26 +5,20 @@
 // (R29), the row stops its ways of changing it; unless it says so, they work. The row and the filter are real, over a
 // session's stores; what Save view and Update view do is the filter's options (the test's).
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { FiltersRow } from "./filters-row";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -53,7 +47,7 @@ const buttonOf = (text: string) => [...host.querySelectorAll("button")].find((b)
 
 it("says Clear all, Save view and Update view in the page's language, and Confirming while the update is out", async () => {
   const { filter, release } = filterOf("v-some");
-  await act(async () => root.render(<FiltersRow filter={filter} />));
+  await draw(<FiltersRow filter={filter} />);
   await act(async () => vi.advanceTimersByTimeAsync(500));
   expect(buttons()).toEqual(
     expect.arrayContaining(["common.clear_all", "common.filter_options.save_view", "common.filter_options.update_view"])
@@ -71,7 +65,7 @@ it.each([
   ["leaves them working unless the page says so", undefined],
 ] as const)("%s", async (_, disabled) => {
   const { filter } = filterOf("v-busy");
-  await act(async () => root.render(<FiltersRow filter={filter} disabled={disabled} />));
+  await draw(<FiltersRow filter={filter} disabled={disabled} />);
   await act(async () => vi.advanceTimersByTimeAsync(500));
   const busy = disabled === true;
   expect(

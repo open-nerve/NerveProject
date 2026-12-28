@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, root, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { settle } from "@/lib/auth/fake-time";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -35,8 +35,6 @@ vi.mock("./peek-overview/view", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let element: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 type Modals = ReturnType<typeof detailHooks.useIssueDetailModals>;
 const held = new Map<string, Modals>();
 const rendered: string[] = [];
@@ -68,22 +66,16 @@ beforeEach(async () => {
   ).toBeUndefined();
   held.clear();
   rendered.length = 0;
-  element = document.createElement("div");
-  document.body.append(element);
-  root = createRoot(element);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  element.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const render = async (view: ReactNode) =>
-  act(async () =>
-    root.render(
-      <StrictMode>
-        <SWRConfig value={{ provider: () => new Map() }}>{view}</SWRConfig>
-      </StrictMode>
-    )
+  draw(
+    <StrictMode>
+      <SWRConfig value={{ provider: () => new Map() }}>{view}</SWRConfig>
+    </StrictMode>
   );
 const detail = (id: string, key = "detail") => (
   <IssueDetailRoot key={key} workspaceSlug="ws" projectId="A" issueId={id} />
@@ -175,23 +167,23 @@ it("a body whose work item is read again stays, with the dialogs open in it", as
   await render(detail("old"));
   const modals = held.get("old")!;
   await act(async () => openAll(modals));
-  const body = element.querySelector("button");
+  const body = host.querySelector("button");
   const answer = await readAgain("old");
-  expect([element.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
+  expect([host.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
   await answer(json(200, issueDetailOf("old")));
-  expect([element.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
+  expect([host.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
   expect([held.get("old"), modals.isAnyModalOpen]).toEqual([modals, true]);
 });
 it("the page of a work item not held yet says that it loads while that is read, not that there is none", async () => {
   const answer = await readAgain("first");
   await render(detail("first"));
-  expect(element.querySelector('[role="status"]')?.textContent).toBe("common.loading");
-  expect(element.textContent).not.toContain("issue.empty_state.issue_detail");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("common.loading");
+  expect(host.textContent).not.toContain("issue.empty_state.issue_detail");
   await answer(json(200, issueDetailOf("first")));
-  expect(element.querySelector("button")?.textContent).toBe("first:false");
+  expect(host.querySelector("button")?.textContent).toBe("first:false");
   const gone = await readAgain("first");
   await gone(problem(404, "issue.not_found"));
-  expect(element.textContent).toContain("issue.empty_state.issue_detail");
+  expect(host.textContent).toContain("issue.empty_state.issue_detail");
 });
 /** A read again that fails withdraws the item: the body, with every dialog drawn in it, unmounts. */
 const withdrawn = async (id: string) => {
@@ -204,12 +196,12 @@ const withdrawn = async (id: string) => {
 it("a body withdrawn as its work item could not be read again takes its open dialogs with it", async () => {
   await render(detail("old"));
   await act(async () => openAll(held.get("old")!));
-  expect(element.querySelector("button")?.textContent).toBe("old:true");
+  expect(host.querySelector("button")?.textContent).toBe("old:true");
   const reshow = await withdrawn("old");
-  expect([...element.querySelectorAll("button")].map((button) => button.textContent)).not.toContain("old:true");
+  expect([...host.querySelectorAll("button")].map((button) => button.textContent)).not.toContain("old:true");
   await reshow();
   // The body shown after that opens none of the dialogs whose own form state went with the old body.
-  expect(element.querySelector("button")?.textContent).toBe("old:false");
+  expect(host.querySelector("button")?.textContent).toBe("old:false");
   expect(held.get("old")!.isAnyModalOpen).toBe(false);
   expect(held.get("old")!.issueLinkData).toBeNull();
 });
@@ -221,7 +213,7 @@ it("a peek whose item could not be read again shows its body again with no dialo
     await withdrawn("old")
   )();
   expect(held.get("peek-old")!.isAnyModalOpen).toBe(false);
-  expect(element.querySelector("button")?.textContent).toBe("peek-old:false");
+  expect(host.querySelector("button")?.textContent).toBe("peek-old:false");
 });
 it("permission ABA and StrictMode release local payloads without reviving a retired host", async () => {
   await render(<StrictMode>{detail("old")}</StrictMode>);
@@ -275,7 +267,7 @@ it("a second mounted peek host neither duplicates nor erases the active selectio
     </>
   );
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("old");
-  expect(element.querySelectorAll("button")).toHaveLength(1);
+  expect(host.querySelectorAll("button")).toHaveLength(1);
 });
 it("a changed route never renders the previous selection in the new host", async () => {
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "old" });
@@ -296,7 +288,7 @@ it("old cleanup cannot clear a new host's replacement selection", async () => {
     );
   });
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("new");
-  expect(element.textContent).toContain("peek-new");
+  expect(host.textContent).toContain("peek-new");
 });
 it("permission loss ends current contents and does not revive them after restoration", async () => {
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "old" });
@@ -304,18 +296,18 @@ it("permission loss ends current contents and does not revive them after restora
   await act(async () => {
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
   });
-  expect(element.textContent).toBe("");
+  expect(host.textContent).toBe("");
   expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
   await act(async () => {
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   });
-  expect(element.textContent).toBe("");
+  expect(host.textContent).toBe("");
 });
 it("session retirement hides and ends the peek immediately", async () => {
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "old" });
   await render(<IssuePeekOverview hostScope="one" />);
   await act(async () => tab.app.dispose());
-  expect(element.textContent).toBe("");
+  expect(host.textContent).toBe("");
   expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
 });
 

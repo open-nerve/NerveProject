@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -16,6 +15,7 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
+import { draw, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, noContent, type Call } from "@/lib/auth/fake-nerve";
 import { sessionIs } from "@/lib/auth/fake-tab";
@@ -92,7 +92,6 @@ const CONFIGS = [
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -103,13 +102,9 @@ beforeEach(() => {
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
   held.where = undefined;
   held.module = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
 });
@@ -148,7 +143,7 @@ async function answered(call: Call | undefined, response: Response) {
 /** The webhook's page on the router made, which shows it once nerve has answered its read. */
 async function shown(made: ReturnType<typeof createBrowserRouter>) {
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
   await settle();
   await answered(nerve.to(`/api/v0/webhooks/${webhook.id}`)[0], json(200, webhook));
 }

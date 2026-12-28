@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { draw, host } from "@/lib/fake-dom";
 import { HelpMenuRoot } from "./root";
 
 // the texts are the app's own
@@ -29,30 +29,20 @@ vi.mock("@/hooks/store/use-instance", () => ({ useInstance: () => instance }));
 /** GET /instance's answer: a deployer's own source, a template without {commit} (M8 P7c spec R2), not REPOSITORY_URL. */
 const configured = { version: "0.1.0", commit: "unknown", source_url: "https://git.example.com/acme/nerve" };
 
-let host: HTMLDivElement, root: Root;
 beforeAll(async () => {
   await initPromise;
 });
 beforeEach(() => {
   instance.config = configured;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The menu, rendered and opened by its button's Enter: its items. */
 async function openedItems() {
   vi.useFakeTimers();
-  await act(async () =>
-    root.render(
-      <MemoryRouter>
-        <HelpMenuRoot />
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter>
+      <HelpMenuRoot />
+    </MemoryRouter>
   );
   const button = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
   await act(async () => {

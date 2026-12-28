@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { PriorityDropdown } from "./priority";
 import type { TButtonVariants } from "./types";
 
@@ -13,26 +13,19 @@ vi.unmock("@nerve/i18n");
 // A priority is named in the page's language wherever its dropdown says it: the button's text, what a screen reader
 // hears of an icon alone, the hint, the options and the search among them.
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeAll(async () => {
   await initPromise;
 });
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   await setLanguage("en");
 });
 async function render(language: "en" | "zh-CN", props: Partial<ComponentProps<typeof PriorityDropdown>>) {
   await act(async () => setLanguage(language));
-  await act(async () =>
-    root.render(<PriorityDropdown buttonVariant="border-with-text" value="high" onChange={() => {}} {...props} />)
-  );
+  await draw(<PriorityDropdown buttonVariant="border-with-text" value="high" onChange={() => {}} {...props} />);
 }
 const button = () => host.querySelector("button")!;
 /** What the button's hint says, once the pointer rests on it. */

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { SWRConfig, useSWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
@@ -162,7 +162,7 @@ function List() {
   );
 }
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.reads = [];
@@ -172,23 +172,14 @@ beforeEach(async () => {
   peeks = [];
   runInAction(() => canonical.clear());
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <NotificationPageStateProvider>
-          <List />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <NotificationPageStateProvider>
+        <List />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
@@ -404,18 +395,16 @@ describe("closing the preview, through the page's landing (R26; re-95 O7)", () =
 
 it("the embed's close asks before input held in the preview is lost (leave-guard.tsx); an action's end does not", async () => {
   const input = heldInput();
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <GuardedPage at="/acme/notifications">
-          <NotificationPageStateProvider>
-            <List />
-            <NotificationsRoot />
-            <View input={input} endsWith={isPreview} />
-          </NotificationPageStateProvider>
-        </GuardedPage>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <GuardedPage at="/acme/notifications">
+        <NotificationPageStateProvider>
+          <List />
+          <NotificationsRoot />
+          <View input={input} endsWith={isPreview} />
+        </NotificationPageStateProvider>
+      </GuardedPage>
+    </SWRConfig>
   );
   await open("n-pending");
   await answered("i-x", intakeOf("pending"));

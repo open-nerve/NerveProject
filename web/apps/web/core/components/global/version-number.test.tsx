@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { InstanceInfo } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { VersionNumber } from "./version-number";
 
 // the texts are the app's own
@@ -32,22 +31,15 @@ const instance = (version: string, commit: string): InstanceInfo => ({
   file_size_limit: 5_242_880,
 });
 
-let host: HTMLDivElement, root: Root;
 beforeAll(async () => {
   await initPromise;
 });
-beforeEach(() => {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   held.config = undefined;
 });
 
-const render = () => act(async () => root.render(<VersionNumber />));
+const render = () => draw(<VersionNumber />);
 
 it.each([
   ["en", "the version and the commit", "Nerve v0.1.0 (abc1234)", instance("0.1.0", COMMIT)],

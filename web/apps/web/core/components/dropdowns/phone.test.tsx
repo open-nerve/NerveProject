@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { labelOf, moduleOf, cycleOf, projectOf, stateOf } from "@/store/project/fake-projects";
@@ -95,27 +95,22 @@ const panels: [name: string, panel: () => ReactNode][] = [
   ],
 ];
 
-let app: RootStore, host: HTMLDivElement, root: Root;
+let app: RootStore;
 beforeEach(() => {
   vi.useFakeTimers();
   app = new RootStore(new FakeNerve().client());
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 async function render(content: ReactNode) {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter>{content}</MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter>{content}</MemoryRouter>
+    </StoreContext.Provider>
   );
   await settle();
 }

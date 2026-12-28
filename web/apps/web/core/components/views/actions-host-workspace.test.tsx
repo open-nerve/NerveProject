@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
+import { draw } from "@/lib/fake-dom";
 import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -40,16 +40,8 @@ vi.mock("@/hooks/store/use-member", () => ({
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** acme's admin at the page of acme's own views at page ("list", or "own", Roadmap's), which has Roadmap and Mine. */
@@ -60,7 +52,7 @@ async function at(page: "list" | "own") {
   Object.assign(held, { views, permissions });
   const list = `/${acme.slug}/workspace-views`;
   const path = page === "own" ? `${list}/${roadmap.id}` : list;
-  await act(async () => root.render(<WorkspaceViewPages path={path} workspace={acme} listed={[roadmap, mine]} />));
+  await draw(<WorkspaceViewPages path={path} workspace={acme} listed={[roadmap, mine]} />);
   await settle();
   return { nerve, roadmap, mine, list };
 }

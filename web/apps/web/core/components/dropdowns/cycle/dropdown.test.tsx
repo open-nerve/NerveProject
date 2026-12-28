@@ -4,10 +4,10 @@
 // fake nerve. Its options are read as it opens and are the cycles the work item may join; its value is the cycle it is
 // in, by name, an ended or an archived one too.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
 import { CYCLE_GROUP_COLORS } from "@nerve/propel/icons";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab } from "@/store/issue/fake-issues";
@@ -21,8 +21,6 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let other: Project;
 let now: Cycle, draft: Cycle, next: Cycle, ended: Cycle, shelved: Cycle, elsewhere: Cycle;
 const changed = vi.fn();
@@ -40,13 +38,9 @@ beforeEach(async () => {
   shelved = cycleOf(tab.project, "Shelved", { status: "upcoming", archived_at: "2026-10-20T00:00:00Z" });
   elsewhere = cycleOf(other, "Elsewhere", { status: "current" });
   changed.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -67,17 +61,15 @@ async function show(
   } = {}
 ) {
   const { value = null, projectId = tab.project.id, disabled = false, issueName } = props;
-  await act(async () =>
-    renderer.render(
-      <CycleDropdown
-        projectId={projectId}
-        value={value}
-        onChange={changed}
-        disabled={disabled}
-        issueName={issueName}
-        buttonVariant={props.buttonVariant ?? "border-with-text"}
-      />
-    )
+  await draw(
+    <CycleDropdown
+      projectId={projectId}
+      value={value}
+      onChange={changed}
+      disabled={disabled}
+      issueName={issueName}
+      buttonVariant={props.buttonVariant ?? "border-with-text"}
+    />
   );
 }
 /** Opens the list, which reads the project's cycles: the read, which the caller answers, or not. */

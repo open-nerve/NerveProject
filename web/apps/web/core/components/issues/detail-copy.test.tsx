@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
@@ -42,8 +42,6 @@ vi.mock("./issue-detail-widgets/sub-issues/issues-list/properties", () => ({
 }));
 
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let pending: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 beforeEach(async () => {
@@ -64,14 +62,10 @@ beforeEach(async () => {
       );
   };
   await app.issue.issueDetail.link.fetchLinks("ws", "A", "source");
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
   pending.answer();
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   binding.tab!.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
@@ -171,14 +165,12 @@ for (const kind of consumers) {
           app.issue.captureRead()
         );
       }
-      await act(async () =>
-        root.render(
-          <MemoryRouter>
-            <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
-              {consumer(kind)}
-            </IssueDetailHost>
-          </MemoryRouter>
-        )
+      await draw(
+        <MemoryRouter>
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
+            {consumer(kind)}
+          </IssueDetailHost>
+        </MemoryRouter>
       );
       await clickCopy(kind);
       const copied =

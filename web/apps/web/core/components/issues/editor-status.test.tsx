@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError, UnansweredError } from "@/lib/api-error";
@@ -26,8 +26,6 @@ vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<IssueDetail>[];
 let detail: Awaited<ReturnType<typeof detailInputs>>;
 const update = vi.fn<TIssueOperations["update"]>();
@@ -39,14 +37,10 @@ beforeEach(async () => {
     requests.push(next);
     return next.sent;
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   detail = await detailInputs();
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   detail.dispose();
 });
 const edit = async (index: number, value: string) =>
@@ -61,20 +55,18 @@ it.each([
 ])(
   "the actual detail content retains a %s description status when the title subsequently succeeds",
   async (_, says, error) => {
-    await act(async () =>
-      root.render(
-        <Kept by={detail.inputs}>
-          <IssueMainContent
-            workspaceSlug="ws"
-            projectId="A"
-            issueId="x"
-            isEditable
-            isArchived={false}
-            showProperties={false}
-            issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
-          />
-        </Kept>
-      )
+    await draw(
+      <Kept by={detail.inputs}>
+        <IssueMainContent
+          workspaceSlug="ws"
+          projectId="A"
+          issueId="x"
+          isEditable
+          isArchived={false}
+          showProperties={false}
+          issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
+        />
+      </Kept>
     );
     await edit(1, "unsaved description");
     await act(async () => vi.advanceTimersByTimeAsync(1500));

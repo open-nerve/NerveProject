@@ -11,7 +11,8 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 /** Where the page is drawn. */
 export let host: HTMLDivElement;
-let root: Root;
+/** Its React root, for what is drawn in one act with something else; draw() is for the rest. */
+export let root: Root;
 
 beforeEach(() => {
   host = document.createElement("div");

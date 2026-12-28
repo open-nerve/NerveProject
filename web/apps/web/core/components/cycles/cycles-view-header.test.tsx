@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
 import { CycleAppliedFiltersList } from "./applied-filters/root";
 import { CyclesViewHeader } from "./cycles-view-header";
@@ -16,20 +16,12 @@ const held = vi.hoisted(() => ({ filters: undefined as unknown as CycleFilterSto
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-cycle-filters", () => ({ useCycleFilters: () => held.filters }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   held.filters = new CycleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const render = (node: ReactNode) => act(async () => root.render(node));
+const render = (node: ReactNode) => draw(node);
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);

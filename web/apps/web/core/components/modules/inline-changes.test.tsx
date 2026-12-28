@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -50,16 +50,8 @@ const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as
 /** The module Auth's fields: in progress, from the 16th to the 22nd of November. */
 const AUTH = { status: "in-progress", start_date: "2026-11-16", target_date: "2026-11-22" } satisfies Partial<Module>;
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The caller of a role in acme and in web (of project), at web's module Auth (of fields) as its kind shows it. */
@@ -79,12 +71,10 @@ async function shown(
   const auth = moduleOf(web, "Auth", { ...AUTH, ...fields });
   held.modules = listedModules();
   held.modules.show(auth.archived_at === null ? "modules" : "archive", web.id, [moduleRowOf(auth)]);
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
-        <Item moduleId={auth.id} workspaceSlug="acme" projectId={web.id} />
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
+      <Item moduleId={auth.id} workspaceSlug="acme" projectId={web.id} />
+    </MemoryRouter>
   );
   return auth;
 }
@@ -232,7 +222,7 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
   it.each(["is answered", "is refused"])("says nothing of a change that %s once the list has gone", async (settles) => {
     const auth = await shown(its.member, Item);
     await pickStatus("project_modules.status.paused");
-    await act(async () => root.render(<p>elsewhere</p>));
+    await draw(<p>elsewhere</p>);
     if (settles === "is answered") await answer({ ...auth, status: "paused" });
     else await refuse(new Error("refused"));
     expect(toasts).toEqual([]);

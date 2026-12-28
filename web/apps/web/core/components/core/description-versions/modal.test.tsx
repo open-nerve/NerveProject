@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
@@ -15,8 +15,6 @@ vi.mock("@makeplane/propel/components/avatar", () => ({ Avatar: () => null }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: React.PropsWithChildren) => children,
 }));
-let renderer: Root;
-let container: HTMLElement;
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let clipboard: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
@@ -25,13 +23,9 @@ beforeEach(() => {
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   clipboard.answer();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
@@ -39,24 +33,22 @@ afterEach(async () => {
 const close = vi.fn();
 function render(html: string | undefined, restore: (html: string) => Promise<unknown>, error?: unknown) {
   close.mockClear();
-  return act(async () =>
-    renderer.render(
-      <DescriptionVersionsModal
-        activeVersionDescription={html}
-        activeVersionDetails={{ id: "v", ownerId: "actor", lastSavedAt: "2026-10-30T00:00:00Z" }}
-        handleClose={close}
-        handleNavigation={() => {}}
-        handleRestore={restore}
-        isNextDisabled={false}
-        isPrevDisabled={false}
-        isOpen
-        isRestoreDisabled={false}
-        projectId="A"
-        workspaceSlug="ws"
-        error={error}
-        retry={async () => {}}
-      />
-    )
+  return draw(
+    <DescriptionVersionsModal
+      activeVersionDescription={html}
+      activeVersionDetails={{ id: "v", ownerId: "actor", lastSavedAt: "2026-10-30T00:00:00Z" }}
+      handleClose={close}
+      handleNavigation={() => {}}
+      handleRestore={restore}
+      isNextDisabled={false}
+      isPrevDisabled={false}
+      isOpen
+      isRestoreDisabled={false}
+      projectId="A"
+      workspaceSlug="ws"
+      error={error}
+      retry={async () => {}}
+    />
   );
 }
 /** The description shown. */

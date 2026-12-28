@@ -2,9 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
 import { runInAction } from "mobx";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { settle } from "@/components/common/fake-quick-actions";
 import { listViews } from "@/components/views/fake-view-pages";
 import type { ProjectStore } from "@/store/project/project.store";
@@ -49,17 +49,9 @@ vi.mock("@/components/core/app-header", () => ({
   ),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
   held.members = standInMembers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The names of the views the list shows, in its order. */
@@ -98,7 +90,7 @@ async function order(title: string) {
 async function listed(views: (web: Parameters<typeof viewOf>[0]) => View[]) {
   const tab = await viewsTab(its.member);
   Object.assign(held, { views: tab.views, permissions: tab.permissions, projects: tab.projects });
-  await act(async () => root.render(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />));
+  await draw(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />);
   await settle();
   await listViews(tab.nerve, tab.web, views(tab.web));
   return tab;

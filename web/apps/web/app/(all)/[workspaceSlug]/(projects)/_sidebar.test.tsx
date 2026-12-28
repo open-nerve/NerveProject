@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import {
   MemoryRouter,
   Outlet,
@@ -13,6 +12,7 @@ import {
   type NavigateFunction,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { HeaderWithSidebarToggle } from "@/components/common/header-with-sidebar-toggle";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
@@ -56,7 +56,7 @@ const [WIDE, NARROW] = [1280, 700];
 const KEPT = "app_sidebar_collapsed";
 const PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36";
 
-let app: RootStore, host: HTMLDivElement, root: Root, navigate: NavigateFunction, address: string;
+let app: RootStore, navigate: NavigateFunction, address: string;
 /** Sets the window's size, and says so as a browser does. */
 function size(width: number, height = 800) {
   Object.assign(window, { innerWidth: width, innerHeight: height });
@@ -67,13 +67,9 @@ beforeEach(() => {
   // jsdom scrolls nothing: the palette's list asks for it
   Object.assign(Element.prototype, { scrollIntoView: () => {} });
   localStorage.clear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
   size(1024, 768);
 });
@@ -130,36 +126,34 @@ async function open(
     { navigation_control_preference: tabs ? "TABBED" : "ACCORDION", navigation_project_limit: more ? 1 : 10 },
     "the caller's settings"
   );
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/:workspaceSlug" element={<App />}>
-              <Route element={<SettingsLayout />}>
-                <Route
-                  path="settings"
-                  element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
-                />
-              </Route>
-              <Route element={<WorkspaceLayout />}>
-                <Route index element={null} />
-                <Route
-                  path="*"
-                  element={
-                    <>
-                      <HeaderWithSidebarToggle header="Drafts" />
-                      <button type="button">On the page</button>
-                      <Peek />
-                    </>
-                  }
-                />
-              </Route>
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/:workspaceSlug" element={<App />}>
+            <Route element={<SettingsLayout />}>
+              <Route
+                path="settings"
+                element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
+              />
             </Route>
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+            <Route element={<WorkspaceLayout />}>
+              <Route index element={null} />
+              <Route
+                path="*"
+                element={
+                  <>
+                    <HeaderWithSidebarToggle header="Drafts" />
+                    <button type="button">On the page</button>
+                    <Peek />
+                  </>
+                }
+              />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 const resize = (width: number, height?: number) => act(async () => size(width, height));

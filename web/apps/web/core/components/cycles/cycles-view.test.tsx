@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
@@ -102,7 +102,6 @@ const rows: CycleListItem[] = [
   }),
 ];
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let location: Location | undefined;
 function Where() {
   location = useLocation();
@@ -118,23 +117,14 @@ beforeEach(async () => {
   held.cycles.show("cycles", ops.id, [
     rowOf(cycleOf(ops, "O1", { status: "upcoming", ...week("2026-11-16", "2026-11-22") })),
   ]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
-          <CyclesView workspaceSlug="acme" projectId={web.id} />
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles`]}>
+        <CyclesView workspaceSlug="acme" projectId={web.id} />
+        <Where />
+      </MemoryRouter>
+    </SWRConfig>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

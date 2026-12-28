@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { useForm } from "react-hook-form";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import type { IssueFormValues } from "../types";
 import { IssueDefaultProperties } from "./default-properties";
@@ -19,17 +18,6 @@ vi.mock("@/components/issues/parent-issues-list-modal", () => ({ ParentIssuesLis
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({
   IssueIdentifier: ({ issueId }: { issueId: string }) => <b>{issueId}</b>,
 }));
-
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-beforeEach(() => {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
 
 function Properties({ held }: { held: boolean }) {
   const { control } = useForm<IssueFormValues>();
@@ -50,6 +38,6 @@ it.each([
   { held: true, name: "parent" },
   { held: false, name: "common.parent" },
 ])("the parent's button has a name whether or not the form has the parent: $held", async ({ held, name }) => {
-  await act(async () => root.render(<Properties held={held} />));
+  await draw(<Properties held={held} />);
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual([name]);
 });

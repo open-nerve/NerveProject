@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -27,20 +27,12 @@ const auth = moduleOf(projectOf("WEB", "id-acme"), "Auth");
 const docs = moduleLinkOf(auth, "https://docs.example.com", { title: "Docs", metadata: { title: "Docs" } });
 const close = vi.fn();
 let sent: HeldChange<ModuleLink>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
   close.mockReset();
   sent = heldChange<ModuleLink>();
   ui.addLink.mockReset().mockImplementation(() => sent.sent);
   ui.changeLink.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A sidebar with the control that opens the dialog: a new link's, or the change of link. */
@@ -75,7 +67,7 @@ const described = (id: "url" | "title") =>
     .map((one) => document.getElementById(one)?.textContent ?? "")
     .join(" ");
 async function open(link?: ModuleLink) {
-  await act(async () => root.render(<Sidebar link={link} />));
+  await draw(<Sidebar link={link} />);
   await act(async () => {
     opener().focus();
     opener().click();
@@ -246,7 +238,7 @@ it.each([
   await open();
   await fill("url", "docs.example.com");
   await submit();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => settleIt(sent));
   await settle();
   expect(close).not.toHaveBeenCalled();

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { PowerKStore } from "@/store/power-k.store";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { ProjectsAppPowerKProvider } from "./projects-app-provider";
@@ -54,7 +54,6 @@ vi.mock("./config/commands", () => ({
   },
 }));
 
-let host: HTMLDivElement, root: Root;
 const palette = () => [...host.querySelectorAll("[cmdk-item]")].map((item) => item.firstChild!.textContent);
 const shortcuts = () => [...host.querySelectorAll("h4")].map((title) => title.textContent);
 const change = (make: () => void) => act(async () => runInAction(make));
@@ -63,13 +62,7 @@ beforeEach(async () => {
   HTMLElement.prototype.scrollIntoView = () => {};
   Object.assign(page, { ids: observable.array(["first", "guarded"]), may: observable({ run: false }), reads: 0 });
   powerK.current = new PowerKStore();
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
-  await act(async () => root.render(<ProjectsAppPowerKProvider />));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await draw(<ProjectsAppPowerKProvider />);
 });
 
 it("the open palette shows a command that comes late, and none that is gone", async () => {

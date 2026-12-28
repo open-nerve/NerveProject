@@ -6,10 +6,10 @@
 // commands, the stores and HTTP are real; a text is its key, then the values it was given. The title, the description
 // and a comment: leaving-refused.test.tsx.
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange, signedIn } from "@/lib/auth/fake-tab";
@@ -43,8 +43,6 @@ vi.unmock("@/components/core/render-if-visible-HOC");
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 /** Makes the change of what is drawn, as its control does. */
 let change: () => unknown;
 
@@ -247,37 +245,31 @@ beforeEach(async () => {
   await link.fetchLinks("ws", "A", "x");
   await relation.fetchRelations("ws", "A", "x");
   await comment.fetchComments("ws", "A", "x");
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const render = (Drawn?: ComponentType) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws/A/A-1"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/:projectId/:workItem"
-              element={
-                Drawn ? (
-                  <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-                    <Drawn />
-                  </IssueDetailHost>
-                ) : (
-                  <p>Elsewhere</p>
-                )
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <MemoryRouter initialEntries={["/ws/A/A-1"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/:projectId/:workItem"
+            element={
+              Drawn ? (
+                <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+                  <Drawn />
+                </IssueDetailHost>
+              ) : (
+                <p>Elsewhere</p>
+              )
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 const written = () => tab.nerve.calls.filter(({ method }) => method !== "GET");
 /** The change made in what Drawn draws, on its way to nerve. */

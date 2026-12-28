@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake, IssueLink, Project } from "@nerve/api-client";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueLinkOf } from "@/store/issue/fake-issues";
@@ -34,7 +34,6 @@ const ATTACHMENTS = "/api/v0/issues/i-x/attachments";
 const LINKS = "/api/v0/issues/i-x/links";
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
@@ -55,13 +54,9 @@ beforeEach(async () => {
     if (call.method === "GET" && call.path === ATTACHMENTS) call.answer(json(200, { data: [], next_cursor: null }));
     else if (call.method === "GET" && call.path === LINKS) call.answer(json(200, { data: [LINK] }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -95,20 +90,18 @@ async function shown(
   );
   if (issue.link_count) await tab.app.issue.issueDetail.link.fetchLinks("acme", "p-web", "i-x");
   tab.nerve.calls.length = 0;
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
-          <IntakeDetail
-            workspaceSlug="acme"
-            projectId="p-web"
-            issueId="i-x"
-            setTitleStatus={() => {}}
-            setDescriptionStatus={() => {}}
-          />
-        </IssueDetailHost>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <IssueDetailHost workspaceSlug="acme" projectId="p-web" issueId="i-x">
+        <IntakeDetail
+          workspaceSlug="acme"
+          projectId="p-web"
+          issueId="i-x"
+          setTitleStatus={() => {}}
+          setDescriptionStatus={() => {}}
+        />
+      </IssueDetailHost>
+    </StoreContext.Provider>
   );
 }
 const buttons = () => [...document.querySelectorAll("button")];

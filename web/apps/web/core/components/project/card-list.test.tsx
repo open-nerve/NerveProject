@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { FakeNerve, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -31,7 +31,7 @@ const archived = [
   projectOf("OLDER", acme.id, { member_role: 20, archived_at: ARCHIVED }),
 ];
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
@@ -42,13 +42,9 @@ beforeEach(async () => {
   app.router.setQuery({ workspaceSlug: acme.slug });
   nerve.calls.length = 0;
   nerve.respond = () => {};
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 
@@ -56,16 +52,14 @@ const settle = () => act(async () => vi.advanceTimersByTimeAsync(400));
 /** The workspace's projects, or its archived ones. */
 async function show(archives: boolean) {
   app.projectRoot.projectFilter.updateDisplayFilters(acme.slug, { archived_projects: archives });
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={["/acme/projects"]}>
-          <Routes>
-            <Route path="/:workspaceSlug/projects" element={<ProjectCardList />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={["/acme/projects"]}>
+        <Routes>
+          <Route path="/:workspaceSlug/projects" element={<ProjectCardList />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 const card = ({ name }: Project) => host.querySelector<HTMLElement>(`article[aria-label="${name}"]`);

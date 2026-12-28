@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -46,8 +46,6 @@ vi.mock("@nerve/propel/emoji-reaction", () => ({
     </>
   ),
 }));
-let renderer: Root;
-let container: HTMLElement;
 const mine = issueReactionOf("mine");
 const theirs = issueReactionOf("theirs", "x", "u-other");
 beforeEach(async () => {
@@ -55,26 +53,20 @@ beforeEach(async () => {
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issues, "refreshAuthoritative").mockResolvedValue(issueDetailOf("x"));
   await seedAccount(binding.tab!.nerve, binding.tab!.app.user, accountOf("actor"));
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
 const render = (id = "x", disabled = false) =>
-  act(async () =>
-    renderer.render(
-      <IssueReaction
-        workspaceSlug="ws"
-        projectId="A"
-        issueId={id}
-        currentUser={binding.tab!.app.user.data!}
-        disabled={disabled}
-      />
-    )
+  draw(
+    <IssueReaction
+      workspaceSlug="ws"
+      projectId="A"
+      issueId={id}
+      currentUser={binding.tab!.app.user.data!}
+      disabled={disabled}
+    />
   );
 async function loaded() {
   const tab = binding.tab!;
@@ -90,17 +82,17 @@ it("uses native actors and keeps a refused reaction until the retry is confirmed
   const tab = binding.tab!;
   await loaded();
   await render();
-  expect(container.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
+  expect(host.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions/128077").length === 1, "remove reaction"));
-  expect(container.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
+  expect(host.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions/128077")[0]!.answer(problem(403, "forbidden")));
-  expect(container.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
+  expect(host.querySelector("[data-reaction]")?.textContent).toBe("2 Actor,Other");
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions/128077").length === 2, "retry removal"));
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions/128077")[1]!.answer(noContent()));
-  expect(container.querySelector("[data-reaction]")?.textContent).toBe("1 Other");
+  expect(host.querySelector("[data-reaction]")?.textContent).toBe("1 Other");
 });
 it("a reaction read failure has a read-only retry", async () => {
   const tab = binding.tab!;
@@ -112,31 +104,31 @@ it("a reaction read failure has a read-only retry", async () => {
   sent.call.answer(problem(500, "unavailable"));
   await expect(sent.promise).rejects.toMatchObject({ status: 500 });
   await render();
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  await act(async () => container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 2, "read retry"));
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[1]!.answer(json(200, { data: [] })));
-  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(tab.nerve.calls.map((call) => call.method)).toEqual(["GET", "GET"]);
 });
 it("a host retired since names its work item when its reaction is refused, in place of its replacement", async () => {
   const tab = binding.tab!;
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   await render();
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-add]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 1, "old add"));
   await render("other");
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toEqual([
     { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
   ]);
-  expect(container.querySelector("[data-reaction]")).toBeNull();
+  expect(host.querySelector("[data-reaction]")).toBeNull();
 });
 
 it("a refused old command lets the reaction be sent again after permission recovery", async () => {
   const tab = binding.tab!;
   await render();
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-add]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 1, "old add"));
   const { loadProjects } = await import("@/store/project/fake-projects");
   await act(async () => {
@@ -145,14 +137,14 @@ it("a refused old command lets the reaction be sent again after permission recov
   });
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toHaveLength(0);
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-add]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 2, "the next add"));
 });
 
 it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async () => {
   await loaded();
   await render("x", true);
-  const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const button = host.querySelector<HTMLButtonElement>("[data-reaction]")!;
   expect(button.textContent).toBe("2 Actor,Other");
   expect(button.matches(":disabled")).toBe(true);
   await act(async () => button.click());
@@ -161,7 +153,7 @@ it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async
 it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click while busy, in use all along", async () => {
   await loaded();
   await render();
-  const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const button = host.querySelector<HTMLButtonElement>("[data-reaction]")!;
   const marks = () => ["aria-busy", "aria-disabled"].map((name) => button.getAttribute(name));
   await act(async () => {
     button.click();
@@ -179,12 +171,12 @@ it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click whil
 it("still knows what is on its way once drawn again, as a peek closed and opened: no second goes", async () => {
   await loaded();
   await render();
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
   const sent = () => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077");
   await act(async () => until(() => sent().length === 1, "one removal"));
-  await act(async () => renderer.render(null));
+  await draw(null);
   await render();
-  const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const button = host.querySelector<HTMLButtonElement>("[data-reaction]")!;
   const marks = () => ["aria-busy", "aria-disabled"].map((name) => button.getAttribute(name));
   expect(marks()).toEqual(["true", "true"]);
   await act(async () => button.click());
@@ -203,7 +195,7 @@ it("keepsCountsOnConflictOrRefusal for a 409 addition to someone else's reaction
   sent.call.answer(json(200, { data: [theirs] }));
   await sent.promise;
   await render();
-  const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const button = host.querySelector<HTMLButtonElement>("[data-reaction]")!;
   await act(async () => button.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 2, "addition"));
   expect(button.textContent).toBe("1 Other");

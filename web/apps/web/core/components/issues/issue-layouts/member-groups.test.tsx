@@ -7,7 +7,6 @@
 // list is on the page for its work items alone.
 // Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -15,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
@@ -58,8 +58,6 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
@@ -72,14 +70,10 @@ beforeEach(async () => {
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, profiles);
   const members = [projectMemberOf(tab.project, "Ann"), projectMemberOf(tab.project, "Gil", 5)];
   await loadProjectMembers(tab.nerve, tab.app.memberRoot, "A", members);
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 
 const group = (key: string, data: Issue[]) => ({ key, total: data.length, data, next_cursor: null });
@@ -141,18 +135,16 @@ const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = fals
   return <Board {...common} {...board} group_by={grouping} />;
 });
 const show = (shown: Shown) =>
-  act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <MemoryRouter>
-              <Host {...shown} />
-            </MemoryRouter>
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <MemoryRouter>
+            <Host {...shown} />
+          </MemoryRouter>
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 
 const dataOf = (drop: Drop) =>

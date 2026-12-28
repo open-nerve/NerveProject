@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleStatus, Project } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf } from "@/store/project/fake-projects";
@@ -42,18 +42,10 @@ vi.mock("./modal", () => ({
   },
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.copy.mockReset().mockResolvedValue(undefined);
   held.edit = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const ARCHIVED = "2026-11-01T09:00:00Z";
@@ -86,7 +78,7 @@ async function shown(
   });
   held.modules = standInModules([auth]);
   const page = archived ? "archives/modules" : "modules";
-  await act(async () => root.render(<ModulePages path={`/${acme.slug}/projects/${web.id}/${page}`} />));
+  await draw(<ModulePages path={`/${acme.slug}/projects/${web.id}/${page}`} />);
   await settle();
   return { auth, link: `/${acme.slug}/projects/${web.id}/modules/${auth.id}` };
 }

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { dragBy } from "@/lib/fake-drag";
 import { labelOf, projectOf } from "@/store/project/fake-projects";
 import { LabelDndHOC } from "./label-drag-n-drop-HOC";
@@ -20,17 +20,9 @@ const area = labelOf(web, "Area", 4000);
 const docs = labelOf(web, "Docs", 5000);
 
 const onDrop = vi.fn<(id: string, parent: string | null, dropped: string | undefined, atEnd: boolean) => void>();
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
   onDrop.mockReset();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 type RowProps = { label: Label; group?: boolean; child?: boolean; last?: boolean; grip?: string; children?: ReactNode };
@@ -54,7 +46,7 @@ function Row({ label, group = false, child = false, last = false, grip = "grip",
 }
 const row = (label: Label) => host.querySelector<HTMLElement>(`[data-row="${label.name}"]`)!;
 const grip = (label: Label) => row(label).querySelector("button")!;
-const show = (page: ReactNode) => act(async () => root.render(page));
+const show = (page: ReactNode) => draw(page);
 /** A project's labels: the group Kind with its labels Bug and Task, then Area (a group of none), and Docs, the last. */
 const labels = () =>
   show(

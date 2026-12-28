@@ -3,11 +3,11 @@
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import type { FieldValues, UseFormProps } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueApiService } from "@/services/issue/issue-api.service";
@@ -74,8 +74,6 @@ vi.mock("@/hooks/store/use-project", () => ({
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeNerve;
 let api: IssueApiService;
-let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -91,16 +89,12 @@ beforeEach(async () => {
   observed.submissions.length = 0;
   observed.settledToast.mockClear();
   signedIn("session-A");
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
 });
-const input = () => container.querySelector("input")!;
+const input = () => host.querySelector("input")!;
 async function name(value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
@@ -108,12 +102,12 @@ async function name(value: string) {
   });
 }
 function submit() {
-  container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 }
 async function expectPending(value: string) {
   expect(input().value).toBe(value);
   expect(input().matches(":disabled")).toBe(true);
-  expect(container.querySelector('[role="status"]')?.textContent).toBe("issue.adding");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("issue.adding");
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -143,9 +137,7 @@ async function answer(index: number, id: string, project = "A") {
 }
 
 it.each(["resolve", "reject"])("retired session ignores late quick-add %s followers", async (settling) => {
-  await act(async () =>
-    root.render(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />)
-  );
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />);
   await name("First");
   await act(async () => submit());
   await requestCount(1);
@@ -162,15 +154,13 @@ it.each(Object.values(EIssueLayoutTypes))(
   "%s preserves first request owner after duplicate real RHF submit",
   async (layout) => {
     const create = createHTTP();
-    await act(async () =>
-      root.render(
-        <QuickAddIssueRoot
-          isQuickAddOpen
-          layout={layout}
-          quickAddCallback={create}
-          prePopulatedData={{ state_id: "state", label_ids: ["label"] }}
-        />
-      )
+    await draw(
+      <QuickAddIssueRoot
+        isQuickAddOpen
+        layout={layout}
+        quickAddCallback={create}
+        prePopulatedData={{ state_id: "state", label_ids: ["label"] }}
+      />
     );
     await name("First");
     await act(async () => {
@@ -193,16 +183,14 @@ it.each(Object.values(EIssueLayoutTypes))(
     await answer(0, "R1");
     expect(input().value).toBe("");
     expect(input().matches(":disabled")).toBe(false);
-    expect(container.querySelector('[role="status"]')).toBeNull();
+    expect(host.querySelector('[role="status"]')).toBeNull();
   }
 );
 
 it.each(["reject", "undefined"])("%s retains input for retry", async (failure) => {
   const create = createHTTP();
   if (failure === "undefined") create.mockImplementationOnce(() => Promise.resolve(undefined));
-  await act(async () =>
-    root.render(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />)
-  );
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />);
   await name("First");
   await act(async () => submit());
   if (failure === "reject") {
@@ -228,9 +216,7 @@ it.each(["reject", "undefined"])("%s retains input for retry", async (failure) =
 
 it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner", async (settling) => {
   const create = createHTTP();
-  await act(async () =>
-    root.render(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />)
-  );
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} />);
   await name("First");
   await act(async () => submit());
   await requestCount(1);
@@ -263,31 +249,27 @@ it.each(["resolve", "reject"])("A %s cannot reset B or release B's pending owner
 });
 
 it.each(["resolve", "reject"])("unmount consumes late HTTP %s without local effects", async (settling) => {
-  await act(async () =>
-    root.render(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />)
-  );
+  await draw(<QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />);
   await name("First");
   await act(async () => submit());
   await requestCount(1);
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => {
     nerve.calls[0]!.answer(settling === "resolve" ? json(201, issueDetailOf("R1")) : json(403, { code: "forbidden" }));
     await observed.submissions[0];
   });
-  expect(container.childElementCount).toBe(0);
+  expect(host.childElementCount).toBe(0);
   expect(observed.settledToast).not.toHaveBeenCalled();
 });
 
 it("editablePrefillEmitsOnlyIssueCreateFieldsAndOmitsNullDatesAndParent", async () => {
-  await act(async () =>
-    root.render(
-      <QuickAddIssueRoot
-        isQuickAddOpen
-        layout={EIssueLayoutTypes.LIST}
-        prePopulatedData={{ ...issueOf("local-id", projectA.id, projectA.workspace_id) }}
-        quickAddCallback={createHTTP()}
-      />
-    )
+  await draw(
+    <QuickAddIssueRoot
+      isQuickAddOpen
+      layout={EIssueLayoutTypes.LIST}
+      prePopulatedData={{ ...issueOf("local-id", projectA.id, projectA.workspace_id) }}
+      quickAddCallback={createHTTP()}
+    />
   );
   await name("First");
   await act(async () => submit());

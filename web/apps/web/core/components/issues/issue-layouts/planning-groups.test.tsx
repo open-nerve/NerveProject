@@ -7,11 +7,11 @@
 // is no longer the answer's: it goes, and no name is read for it.
 import { act } from "react";
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -49,21 +49,15 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
@@ -83,14 +77,12 @@ const boardProps = {
   handleCollapsedGroups: () => {},
 };
 const show = (node: ReactNode) =>
-  act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>{node}</FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>{node}</FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 async function list(query: { group_by: "cycle_id" | "module_id"; sub_group_by?: "module_id" }, page: IssueListPage) {
   await answered(

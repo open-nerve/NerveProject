@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -22,18 +22,12 @@ vi.mock("./draft-issue-block", () => ({ DraftIssueBlock: () => null }));
 const CATALOG = "/api/v0/workspaces/other/labels";
 const DRAFTS = "/api/v0/workspaces/other/drafts";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let container: HTMLDivElement;
-let renderer: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -47,16 +41,14 @@ it.each([
     { ...workspaceOf("other"), role: case_.role },
   ]);
   tab.nerve.calls.length = 0;
-  await act(async () =>
-    renderer.render(
-      <MemoryRouter>
-        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-          <StoreContext.Provider value={tab.app}>
-            <WorkspaceDraftIssuesRoot workspaceSlug="other" />
-          </StoreContext.Provider>
-        </SWRConfig>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter>
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <StoreContext.Provider value={tab.app}>
+          <WorkspaceDraftIssuesRoot workspaceSlug="other" />
+        </StoreContext.Provider>
+      </SWRConfig>
+    </MemoryRouter>
   );
   await act(async () => vi.advanceTimersByTimeAsync(50));
   expect([tab.nerve.to(CATALOG).length, tab.nerve.to(DRAFTS).length]).toEqual([case_.reads, case_.reads]);

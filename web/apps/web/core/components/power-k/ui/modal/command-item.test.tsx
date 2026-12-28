@@ -4,37 +4,29 @@
 // item's keywords anew only when its value changes: a row renamed while its list is open, its value the same (a cycle
 // whose new name the page's read brings, valued by its id), is found by its new name, no longer by its old one (re-77's
 // re-review, m1).
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { PowerKModalCommandItem } from "./command-item";
 import { powerKFilter } from "./filter";
 
-let host: HTMLDivElement, view: Root;
 /** A list of one row, valued c-1 and named name, under the search, filtered as the palette's hosts filter it. */
 const render = (name: string, search: string) =>
-  act(async () =>
-    view.render(
-      <Command shouldFilter={search !== ""} filter={powerKFilter}>
-        <Command.Input value={search} />
-        <Command.List>
-          <PowerKModalCommandItem value="c-1" keywords={[name]} label={name} onSelect={() => {}} />
-        </Command.List>
-      </Command>
-    )
+  draw(
+    <Command shouldFilter={search !== ""} filter={powerKFilter}>
+      <Command.Input value={search} />
+      <Command.List>
+        <PowerKModalCommandItem value="c-1" keywords={[name]} label={name} onSelect={() => {}} />
+      </Command.List>
+    </Command>
   );
 const found = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 beforeEach(() => {
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 

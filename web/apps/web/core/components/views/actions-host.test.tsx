@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { switchAccount } from "@/lib/auth/fake-tab";
@@ -39,16 +39,8 @@ vi.mock("@/hooks/store/use-member", () => ({
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** web's admin at the page of web's views at page ("views", or "views/<id>", Bugs' own), which has Bugs and Mine. */
@@ -59,9 +51,7 @@ async function at(page: string) {
   await loadViews(nerve, views, web, [bugs, mine]);
   Object.assign(held, { views, permissions });
   const list = `/${acme.slug}/projects/${web.id}/views`;
-  await act(async () =>
-    root.render(<ViewPages path={`${list}${page.replace("views", "").replace("<id>", bugs.id)}`} />)
-  );
+  await draw(<ViewPages path={`${list}${page.replace("views", "").replace("<id>", bugs.id)}`} />);
   await settle();
   return { nerve, views, web, bugs, mine, list };
 }

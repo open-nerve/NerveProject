@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueLayoutTypes } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab, issueDetailOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -21,8 +21,6 @@ class NoResize {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 let away: HTMLButtonElement;
 let writes: Promise<unknown>[];
 beforeEach(async () => {
@@ -30,17 +28,13 @@ beforeEach(async () => {
   vi.stubGlobal("ResizeObserver", NoResize);
   tab = await issueStoreTab();
   writes = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
   away = document.createElement("button");
   away.textContent = "Other control";
   document.body.append(away);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
   away.remove();
 });
 const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCallback"]> = (project, body) => {
@@ -49,12 +43,10 @@ const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCall
   return result;
 };
 const mount = (props: Partial<ComponentProps<typeof QuickAddIssueRoot>> = {}) =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <QuickAddIssueRoot isQuickAddOpen layout={EIssueLayoutTypes.LIST} quickAddCallback={create} {...props} />
+    </StoreContext.Provider>
   );
 const input = () => host.querySelector("input")!;
 const submit = () =>

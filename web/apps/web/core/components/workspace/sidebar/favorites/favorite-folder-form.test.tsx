@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -26,23 +26,15 @@ vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => tab.current.
 
 const later = favoriteFolder("Later", { id: "f-later" });
 const onClose = vi.fn();
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   onClose.mockReset();
   tab.current = favoritesTab();
   await loadFavorites(tab.current.nerve, tab.current.store, [later]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const shownFor = (folder?: typeof later) =>
-  act(async () => root.render(<FavoriteFolderForm workspace={acme} folder={folder} onClose={onClose} />));
+  draw(<FavoriteFolderForm workspace={acme} folder={folder} onClose={onClose} />);
 const field = () =>
   host.querySelector<HTMLInputElement>('input[aria-label="aria_labels.projects_sidebar.enter_folder_name"]')!;
 async function type(value: string) {
@@ -243,7 +235,7 @@ it("tells its caller that the focus goes back once nerve made the folder, rename
   await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon" }))));
   await settle();
   expect(onClose.mock.calls).toEqual([[true]]);
-  await act(async () => root.render(<></>));
+  await draw(<></>);
   await shownFor(later);
   await type("Someday");
   await submit();
@@ -251,7 +243,7 @@ it("tells its caller that the focus goes back once nerve made the folder, rename
   await act(async () => sent()[1]!.answer(json(200, { ...later, name: "Someday" })));
   await settle();
   expect(onClose.mock.calls).toEqual([[true], [true]]);
-  await act(async () => root.render(<></>));
+  await draw(<></>);
   await shownFor(later);
   await type("Later");
   await submit();

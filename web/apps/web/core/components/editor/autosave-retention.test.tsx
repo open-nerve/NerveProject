@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { useConfirmedAutosave } from "./use-confirmed-autosave";
 import {
@@ -12,8 +12,6 @@ import {
   type AutosaveSnapshot,
 } from "@/hooks/editor/autosave-retention";
 
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let snapshot: AutosaveSnapshot<string> | undefined;
 let canFlush: boolean;
 let writes: AutosaveWrites<string>;
@@ -73,16 +71,8 @@ beforeEach(() => {
   show.mockReset();
   status.mockReset();
   save.mockReset().mockImplementation(async (value) => value);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
-const render = async (shown: boolean, initial = "original") =>
-  act(async () => root.render(shown ? <Input initial={initial} /> : null));
+const render = async (shown: boolean, initial = "original") => draw(shown ? <Input initial={initial} /> : null);
 const type = async (value: string) =>
   act(async () => {
     const input = host.querySelector("input")!;
@@ -398,7 +388,7 @@ it("waits for the user when the end of its body would not save it: unfinished, o
   expect(waitsFor(), "unfinished").toBe("user");
   await type("finished");
   expect(waitsFor(), "finished").toBe("nerve");
-  await act(async () => root.render(<Input disabled />));
+  await draw(<Input disabled />);
   expect(waitsFor(), "read-only").toBe("user");
   await render(false);
   expect(save).not.toHaveBeenCalled();
@@ -489,7 +479,7 @@ describe("as the page is hidden", () => {
 it("input that turning read-only kept from being saved is saved once editable again", async () => {
   await render(true);
   await type("mine");
-  await act(async () => root.render(<Input disabled />));
+  await draw(<Input disabled />);
   await wait();
   expect(sent(), "read-only").toEqual([]);
   await render(true);
@@ -499,7 +489,7 @@ it("input that turning read-only kept from being saved is saved once editable ag
 });
 it("turning editable again sends neither what was refused nor what waits for the user", async () => {
   const turned = async (initial = "original") => {
-    await act(async () => root.render(<Input initial={initial} disabled />));
+    await draw(<Input initial={initial} disabled />);
     await render(true, initial);
     await wait();
   };
@@ -635,7 +625,7 @@ describe("the writes of an input that has ended, with no body to draw it", () =>
 });
 
 describe("a body that takes the place of another in one render, as when the peek changes its style", () => {
-  const next = async (initial = "original") => act(async () => root.render(<Input key="next" initial={initial} />));
+  const next = async (initial = "original") => draw(<Input key="next" initial={initial} />);
   it("knows that the last edit is on its way, sent as the other ended, and waits for the user once it is refused", async () => {
     const nerve = heldNerve();
     await render(true);
@@ -690,7 +680,7 @@ describe("another's change that comes while something is under way in the view, 
     await render(true, "theirs at last");
     expect(state()).toBe("busy");
     underWay = false;
-    await act(async () => root.render(<Input initial="theirs at last" disabled />));
+    await draw(<Input initial="theirs at last" disabled />);
     expect([shown(), state()]).toEqual(["theirs at last", "ready"]);
     expect(sent()).toEqual([]);
   });

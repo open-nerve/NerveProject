@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { observer } from "mobx-react";
 import type { CommentReaction } from "@nerve/api-client";
@@ -35,7 +35,6 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 // Keep real reaction buttons, comment operations and stores; rich text is unrelated to reactions.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
-let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");
 const code = "128105-127997-8205-128187";
 const emoji = "👩🏽‍💻";
@@ -70,13 +69,9 @@ beforeEach(async () => {
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
   await seedAccount(binding.tab!.nerve, binding.tab!.app.user, accountOf("actor"));
   binding.tab.app.issue.issues.acceptRead(issueDetailOf("x"), binding.tab.app.issue.captureRead());
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
 async function loaded(reactions = [mine, theirs], disabled = false) {
@@ -91,16 +86,14 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
   await drawn(disabled);
 }
 const drawn = (disabled = false) =>
-  act(async () =>
-    root.render(
-      <StoreContext.Provider value={binding.tab!.app}>
-        <MemoryRouter>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Card disabled={disabled} />
-          </IssueDetailHost>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={binding.tab!.app}>
+      <MemoryRouter>
+        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+          <Card disabled={disabled} />
+        </IssueDetailHost>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 const button = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -142,7 +135,7 @@ it("still knows what is on its way once its card is drawn again, as a peek close
   await act(async () => button().click());
   const sent = () => binding.tab!.nerve.to(route + "/" + code);
   await act(async () => until(() => sent().length === 1, "one reaction removal"));
-  await act(async () => root.render(null));
+  await draw(null);
   await drawn();
   expect(marks()).toEqual(["true", "true"]);
   await act(async () => button().click());

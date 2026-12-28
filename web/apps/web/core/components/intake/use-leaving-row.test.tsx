@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useEffect, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { useIntakeLanding } from "./landing";
 import { useLeavingRow } from "./use-leaving-row";
 
@@ -49,21 +49,17 @@ function Page() {
   );
 }
 
-let host: HTMLDivElement, root: Root, router: ReturnType<typeof createMemoryRouter>;
+let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
   held.list = true;
   held.dialogOf = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   router = createMemoryRouter([{ path: "/:workspaceSlug/projects/:projectId/intake", element: <Page /> }], {
     initialEntries: ["/acme/projects/p-web/intake?inboxIssueId=i-a"],
   });
-  await act(async () => root.render(<RouterProvider router={router} />));
+  await draw(<RouterProvider router={router} />);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router.dispose();
 });
 

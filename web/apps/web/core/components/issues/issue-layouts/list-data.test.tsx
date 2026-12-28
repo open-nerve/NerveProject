@@ -4,10 +4,10 @@ import { act } from "react";
 import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { runInAction } from "mobx";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, root, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -65,8 +65,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let container: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
@@ -77,14 +75,10 @@ beforeEach(async () => {
   fixture.app = tab.app;
   fixture.params.projectId = "A";
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
-  container = document.createElement("div");
-  document.body.append(container);
-  view = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
 });
 /** Gives the caller these roles in the workspace and in its project A (null: not of it), as nerve lists both. */
 async function callerIs(workspaceRole: WorkspaceRole, projectRole: ProjectRole | null) {
@@ -94,7 +88,7 @@ async function callerIs(workspaceRole: WorkspaceRole, projectRole: ProjectRole |
   tab.nerve.calls.length = 0;
 }
 function mount(child = <ProjectLayoutRoot />) {
-  view.render(
+  root.render(
     <StoreContext.Provider value={tab.app}>
       <SWRConfig value={{ provider: () => new Map() }}>
         <MemoryRouter>{child}</MemoryRouter>
@@ -186,7 +180,7 @@ it("a rejected preference displays an error without a list request", async () =>
     tab.nerve.calls[0]!.answer(problem(403, "permission_denied"));
     await vi.advanceTimersByTimeAsync(100);
   });
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
   expect(tab.nerve.calls).toHaveLength(1);
 });
 
@@ -421,7 +415,7 @@ it("actual filter menu excludes unsupported created and updated dates", async ()
   await act(async () => {
     await vi.advanceTimersByTimeAsync(100);
   });
-  const button = container.querySelector<HTMLButtonElement>('button[id^="headlessui-popover-button"]')!;
+  const button = host.querySelector<HTMLButtonElement>('button[id^="headlessui-popover-button"]')!;
   expect(button).not.toBeNull();
   // The visible test button has geometry; Headless UI correctly closes a zero-sized anchor.
   vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 100, 30));
@@ -443,7 +437,7 @@ it("an unchanged preference confirmation retains the focused condition and marks
     filter.resetExpression({ and: [{ priority__in: "high" }] }, false);
     await vi.advanceTimersByTimeAsync(100);
   });
-  const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+  const button = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (node) => node.textContent?.trim().toLowerCase() === "high"
   );
   expect(button).toBeDefined();
@@ -514,7 +508,7 @@ it.each([false, true])("confirmed cleaned filter is visible and cannot overwrite
         .answer(json(200, issuePageOf([])))
     );
   }
-  await act(async () => view.render(null));
+  await draw(null);
   await act(async () => mount());
   expect(mountedFilter().allConditions.map((condition) => [condition.property, condition.value])).toEqual([
     ["priority", newer ? "low" : "high"],
@@ -538,7 +532,7 @@ it.each(["calendar", "list"] as const)(
         })
       )
     );
-    expect(container.textContent).toContain("grouped-visible");
+    expect(host.textContent).toContain("grouped-visible");
     expect(
       [...dnd.drops.values()].some((entry) => {
         const data = entry.getData?.({ input: { clientX: 0, clientY: 0 }, element: entry.element } as never);
@@ -579,7 +573,7 @@ it("a refused filter save keeps the current draft without refreshing or retrying
 const dataOf = (entry: DropRegistration) =>
   entry.getData!({ input: { clientX: 50, clientY: 90 }, element: entry.element } as never);
 /** The row of the work item that the user sees. */
-const rowOf = (id: string) => container.querySelector(`[id^="issue_${id}_"]`);
+const rowOf = (id: string) => host.querySelector(`[id^="issue_${id}_"]`);
 /** Has the work item's row go, as a read of it fails, and come back, as the user presses Retry. */
 async function readBack(issue: IssueDetail) {
   const reads = () => tab.nerve.to(`/api/v0/issues/${issue.id}`);
@@ -590,7 +584,7 @@ async function readBack(issue: IssueDetail) {
     await read;
   });
   expect(rowOf(issue.id)).toBeNull();
-  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
+  const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
   await act(async () => {
     retry.click();
     await until(() => reads().length === 2, "the read the user asks for");

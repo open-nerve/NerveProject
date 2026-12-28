@@ -8,10 +8,10 @@
 // The builder gives a row the keywords its getKeywords says; given none, a row has none and is found by its value, as
 // before.
 import { act, type ReactElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MemberUser, View } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { cycleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -86,16 +86,13 @@ const menus: [string, Menu][] = [
   ],
 ];
 
-let host: HTMLDivElement, root: Root;
 /** The menu under the search, filtered once there is one as the palette's hosts filter it. */
 const render = (menu: ReactElement, search: string) =>
-  act(async () =>
-    root.render(
-      <Command shouldFilter={search !== ""} filter={powerKFilter}>
-        <Command.Input value={search} />
-        <Command.List>{menu}</Command.List>
-      </Command>
-    )
+  draw(
+    <Command shouldFilter={search !== ""} filter={powerKFilter}>
+      <Command.Input value={search} />
+      <Command.List>{menu}</Command.List>
+    </Command>
   );
 const found = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 /** A key pressed in the palette's search, as its list hears it. */
@@ -106,13 +103,9 @@ const key = (name: string) =>
 beforeEach(() => {
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 

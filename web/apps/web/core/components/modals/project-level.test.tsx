@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { CommandPaletteStore } from "@/store/command-palette.store";
 import { ProjectLevelModals } from "./project-level";
 
@@ -19,21 +19,11 @@ vi.mock("@/components/views/modal", () => ({
     shown({ isOpen, projectId: container.projectId }, "view"),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   palette.store = new CommandPaletteStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 const render = (projectId: string | null) =>
-  act(async () =>
-    root.render(projectId && <ProjectLevelModals key={projectId} workspaceSlug="ws" projectId={projectId} />)
-  );
+  draw(projectId && <ProjectLevelModals key={projectId} workspaceSlug="ws" projectId={projectId} />);
 const openAll = () =>
   act(async () => {
     palette.store!.toggleCreateCycleModal(true);

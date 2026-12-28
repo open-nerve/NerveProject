@@ -6,7 +6,6 @@
 // sends nothing and says nerve's sentence; nerve's own refusal says its reason, the row staying where nerve has it; a
 // cycle page reads its progress again. Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -14,6 +13,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
@@ -57,8 +57,6 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
@@ -67,14 +65,10 @@ beforeEach(async () => {
   fixture.params = { workspaceSlug: "ws", projectId: "A" };
   fixture.drops.clear();
   fixture.drags.clear();
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 
 /** nerve's moment of each answer to a write, each later than the one before. */
@@ -155,18 +149,16 @@ const Host = observer(function Host({ layout, grouping, lanes: laneGrouping, pag
   return <Board {...common} {...board} group_by={grouping} />;
 });
 const show = (shown: Shown) =>
-  act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <MemoryRouter>
-              <Host {...shown} />
-            </MemoryRouter>
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <MemoryRouter>
+            <Host {...shown} />
+          </MemoryRouter>
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 
 const dataOf = (drop: Drop) =>

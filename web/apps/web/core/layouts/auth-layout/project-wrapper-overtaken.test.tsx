@@ -5,9 +5,9 @@
  */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -35,8 +35,6 @@ vi.mock("@/hooks/store/use-cycles", () => import("@/hooks/store/fake-store-hooks
 vi.mock("@/hooks/store/use-modules", () => import("@/hooks/store/fake-store-hooks"));
 
 const PAGES = "the pages of the project";
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let cache: Cache<unknown>;
 
 beforeEach(async () => {
@@ -45,25 +43,16 @@ beforeEach(async () => {
   stores.workspaces = [acme, beta];
   held.tab = await projectTab({ workspace: acme }, { workspace: beta });
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
 });
 
 /** Mounts the wrapper of web, its page a paragraph, as a page of the project mounts it. */
 const mount = () =>
-  act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => cache }}>
-        <ProjectAuthWrapper projectId={web.id}>
-          <p>{PAGES}</p>
-        </ProjectAuthWrapper>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache }}>
+      <ProjectAuthWrapper projectId={web.id}>
+        <p>{PAGES}</p>
+      </ProjectAuthWrapper>
+    </SWRConfig>
   );
 /** The reads of the project nerve was asked for, in order. */
 const reads = () =>

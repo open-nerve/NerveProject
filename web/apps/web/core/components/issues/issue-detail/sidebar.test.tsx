@@ -5,10 +5,10 @@
 // operations, one PATCH a pick; the modules as one addition or removal each, worked out in the work item's turn from
 // the set it then holds; an archived module named, with its caption, and taken out through the list.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Module } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -36,8 +36,6 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("./label", () => ({ IssueLabel: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let now: Cycle, next: Cycle;
 let alpha: Module, beta: Module, delta: Module, gamma: Module;
 const workItem = (
@@ -63,13 +61,9 @@ beforeEach(async () => {
   await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(now), rowOf(next)], tab.project);
   tab.app.issue.issues.acceptRead(workItem(now.id), tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -86,12 +80,10 @@ function Sidebar({ isEditable }: { isEditable: boolean }) {
   );
 }
 const show = (isEditable = true) =>
-  act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <Sidebar isEditable={isEditable} />
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <Sidebar isEditable={isEditable} />
+    </SWRConfig>
   );
 const labels = () => [...host.querySelectorAll(".text-tertiary > span")].map((label) => label.textContent);
 const cycleButton = () =>

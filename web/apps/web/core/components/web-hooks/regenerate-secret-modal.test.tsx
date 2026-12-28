@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -46,7 +46,6 @@ const hook: Webhook = {
 };
 const close = vi.fn();
 let sent: HeldChange<CreatedWebhook>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 /** What Headless UI waits for before a closed dialog's content goes: nothing, unless a test holds its leaving. */
 let leaving: { finished: Promise<void> }[];
 beforeEach(() => {
@@ -58,13 +57,6 @@ beforeEach(() => {
   sent = heldChange<CreatedWebhook>();
   ui.regenerate.mockReset().mockImplementation(() => sent.sent);
   ui.clipboard.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The webhook's page as far as the dialog goes: its control that opens it, and its leaving the dialog (away). */
@@ -101,7 +93,7 @@ async function press(control: HTMLElement) {
   await settle();
 }
 async function open(webhook = hook) {
-  await act(async () => root.render(<Page webhook={webhook} />));
+  await draw(<Page webhook={webhook} />);
   await press(pageButton("opener"));
   expect(dialog()).not.toBeNull();
 }
@@ -210,7 +202,7 @@ it("is not closed by an Escape that comes with the secret, before the page has s
 
 it("says why nerve refused a new secret after its page was left", async () => {
   await confirmed();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => sent.refuse(refusal(404, "webhook.not_found")));
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.webhook_not_found" }]);
 });

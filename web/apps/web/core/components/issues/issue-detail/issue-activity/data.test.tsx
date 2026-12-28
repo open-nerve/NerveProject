@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import type { IssueActivity } from "@nerve/api-client";
 import { E_SORT_ORDER, defaultActivityFilters } from "@nerve/constants";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueActivityOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
@@ -26,18 +26,12 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => binding.tab!.app.user }));
 vi.mock("@/components/comments/card/root", () => ({ CommentCard: () => <div data-comment /> }));
-let renderer: Root;
-let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
 async function loaded(row: IssueActivity) {
@@ -49,7 +43,7 @@ async function loaded(row: IssueActivity) {
   sent.call.answer(json(200, { data: [row], next_cursor: null }));
   await sent.promise;
 }
-const render = (item: React.ReactNode) => act(async () => renderer.render(<MemoryRouter>{item}</MemoryRouter>));
+const render = (item: React.ReactNode) => draw(<MemoryRouter>{item}</MemoryRouter>);
 for (const action of ["created", "archive", "restore"] as const) {
   it.each([
     { actor: "u-actor", name: "Actor", href: "/ws/profile/u-actor" },
@@ -65,16 +59,16 @@ for (const action of ["created", "archive", "restore"] as const) {
       new_value: action === "created" ? null : action,
     });
     await render(<IssueActivityItem workspaceSlug="ws" issueId="x" activityId="a" ends={undefined} />);
-    expect(container.textContent).toContain(name);
-    expect(container.querySelector("a")?.getAttribute("href") ?? null).toBe(href);
+    expect(host.textContent).toContain(name);
+    expect(host.querySelector("a")?.getAttribute("href") ?? null).toBe(href);
   });
 }
 it("native creation with nullable fields renders without invented source details", async () => {
   await loaded({ ...issueActivityOf("a"), field: null, verb: "created", old_value: null, new_value: null });
   await render(<IssueActivityItem workspaceSlug="ws" issueId="x" activityId="a" ends={undefined} />);
-  expect(container.textContent).toContain("Actor");
-  expect(container.textContent).toContain("issue.activity.created");
-  expect(container.textContent).not.toContain("undefined");
+  expect(host.textContent).toContain("Actor");
+  expect(host.textContent).toContain("issue.activity.created");
+  expect(host.textContent).not.toContain("undefined");
 });
 function Activity() {
   const operations = useWorkItemCommentOperations("ws", "A", "x");
@@ -100,13 +94,13 @@ it("a refused activity read remains visible and its retry sends only GET", async
   sent.call.answer(problem(500, "unavailable"));
   await expect(sent.promise).rejects.toMatchObject({ status: 500 });
   await render(<Activity />);
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  await act(async () => container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/activities").length === 2, "retry activity GET"));
   await act(async () =>
     tab.nerve.to("/api/v0/issues/x/activities")[1]!.answer(json(200, { data: [], next_cursor: null }))
   );
-  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(tab.nerve.calls.map((call) => call.method)).toEqual(["GET", "GET"]);
 });
 
@@ -123,7 +117,7 @@ it.each(["link", "assignees", "cycles", "modules"])(
       old_identifier: null,
     });
     await render(<IssueActivityItem workspaceSlug="ws" issueId="x" activityId="a" ends={undefined} />);
-    const targets = [...container.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
+    const targets = [...host.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
     expect(targets).toEqual(["/ws/profile/u-actor"]);
   }
 );

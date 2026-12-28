@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
@@ -36,7 +36,7 @@ vi.mock("@/lib/use-session-swr", async (original) => {
 });
 
 let tab: Awaited<ReturnType<typeof writesTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 /** The address the page is at. */
 let path: string | undefined;
 beforeEach(async () => {
@@ -44,13 +44,9 @@ beforeEach(async () => {
   fixture.fetches = [];
   tab = await writesTab();
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -60,24 +56,22 @@ function Where() {
 }
 /** The row of the work item that duplicateToId names, in p-web's intake page. */
 async function shown(duplicateToId: string | null) {
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
-          <Routes>
-            <Route
-              path="*"
-              element={
-                <>
-                  <IntakeDuplicateOf workspaceSlug="acme" projectId="p-web" duplicateToId={duplicateToId} />
-                  <Where />
-                </>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <>
+                <IntakeDuplicateOf workspaceSlug="acme" projectId="p-web" duplicateToId={duplicateToId} />
+                <Where />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
 }
 const requests = () => tab.nerve.calls.map((call) => [call.method, call.path]);
@@ -141,7 +135,7 @@ it("takes the row away once a later read of the work item duplicated is refused,
   await settled();
   expect(link()?.textContent).toBe("WEB-12 · Original");
   // drawn again later, as another selection's: it reads the work item again
-  await act(async () => root.render(<></>));
+  await draw(<></>);
   await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
   await shown("i-t");
   await settled();

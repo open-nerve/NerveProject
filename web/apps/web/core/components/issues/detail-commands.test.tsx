@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState, type ReactNode, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until, track } from "@/lib/auth/fake-time";
@@ -71,8 +71,6 @@ function Probe({ issueId, issueOperations }: ProbeProps) {
   );
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 const cache = () => new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -85,17 +83,12 @@ beforeEach(async () => {
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
   operations.clear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
-const render = async (view: ReactNode) =>
-  act(async () => root.render(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>));
+const render = async (view: ReactNode) => draw(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>);
 async function mount(kind: "detail" | "peek") {
   if (kind === "detail") await render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="x" />);
   else {

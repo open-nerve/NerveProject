@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -14,7 +14,6 @@ import { useFollowedChange, useFollowedChanges, useMounted } from "./use-followe
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
-let root: Root;
 let one: ReturnType<typeof useFollowedChange>;
 let many: ReturnType<typeof useFollowedChanges>;
 let ofPage: ReturnType<typeof useFollowedChange>;
@@ -29,13 +28,11 @@ function Page({ row }: { row: boolean }) {
   const page = useMounted();
   return row ? <Row page={page} /> : null;
 }
-const show = (row: boolean) => act(async () => root.render(<Page row={row} />));
+const show = (row: boolean) => draw(<Page row={row} />);
 
 beforeEach(async () => {
-  root = createRoot(document.createElement("div"));
   await show(true);
 });
-afterEach(() => act(async () => root.unmount()));
 
 /** The changes sent, each held until the test settles it. */
 function held() {
@@ -126,7 +123,7 @@ it("follows a change given its page while the page is there, though its componen
   expect(done.mock.calls).toEqual([["Sprint"]]);
   await show(true);
   await act(async () => void ofPage.send(left.sends, { done }));
-  await act(async () => root.render(null));
+  await draw(null);
   await settled(() => left.answer("Retro"));
   expect(done.mock.calls).toEqual([["Sprint"]]);
 });

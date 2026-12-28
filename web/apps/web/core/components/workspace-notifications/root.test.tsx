@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, unstable_serialize } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -89,7 +89,7 @@ function Read() {
   return null;
 }
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 beforeEach(() => {
   vi.useFakeTimers();
   fixture.roles = new Set(["p-web"]);
@@ -101,25 +101,16 @@ beforeEach(() => {
   detail.peekIssue = undefined;
   detail.setPeekIssue = (peek) => (detail.peekIssue = peek);
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const render = () =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <NotificationPageStateProvider>
-          <Read />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <NotificationPageStateProvider>
+        <Read />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
 const select = (selection: NotificationSelection) => act(async () => held.state?.select(selection));
 /** The peek's stand-in, inside the preview's region. */
@@ -274,7 +265,7 @@ describe("NotificationsRoot, the preview", () => {
     await render();
     await select(one);
     expect(fixture.detail.peekIssue).toEqual(peekOf(one));
-    await act(async () => root.render(null));
+    await draw(null);
     expect(fixture.detail.peekIssue).toBeUndefined();
   });
 });

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, Workspace, WorkspaceMember } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { signedIn } from "@/lib/auth/fake-tab";
@@ -73,18 +73,10 @@ function webhookOf(n: number, fields: Partial<Webhook> = {}): Webhook {
 }
 
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
   held.members = { "u-ann": membershipOf("ann"), "u-bob": membershipOf("bob", { is_active: false }) };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A session of the tab, signed in as a login of its own, and its stores: their client sends with its token. */
@@ -111,17 +103,15 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={useParams()} />;
 }
 async function render() {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/settings/webhooks"]}>
-        <Routes>
-          <Route
-            path=":workspaceSlug/settings/webhooks"
-            element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/acme/settings/webhooks"]}>
+      <Routes>
+        <Route
+          path=":workspaceSlug/settings/webhooks"
+          element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
+        />
+      </Routes>
+    </MemoryRouter>
   );
   await settle();
 }

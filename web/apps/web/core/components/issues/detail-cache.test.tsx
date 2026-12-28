@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -30,26 +30,18 @@ vi.mock("./peek-overview/view", () => ({
   ),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let cache: Cache<unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const render = (view: ReactNode) =>
-  act(async () =>
-    renderer.render(<SWRConfig value={{ provider: () => cache, shouldRetryOnError: false }}>{view}</SWRConfig>)
-  );
+  draw(<SWRConfig value={{ provider: () => cache, shouldRetryOnError: false }}>{view}</SWRConfig>);
 const siblings = () => (
   <IssueParentSiblings
     workspaceSlug="ws"

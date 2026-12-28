@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act, useEffect, useRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { useFormContext } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { toasts } from "@/lib/fake-toast";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -91,8 +91,6 @@ class NoResize {
   unobserve() {}
   disconnect() {}
 }
-let root: Root;
-let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -105,35 +103,29 @@ beforeEach(async () => {
   boundary.fetch.mockReset().mockResolvedValue({ ...issueOf("source"), description_html: "<p>source</p>" });
   boundary.create.mockReset().mockResolvedValue(issueOf("created"));
   boundary.update.mockReset();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
 });
 it("reads the independent clone source, locks the real project Controller and submits source HTML without local identity", async () => {
   const data = { name: "Cloned title", project_id: "A", state_id: "state" };
   const original = { ...data };
-  await act(async () =>
-    root.render(
-      withStore(
-        <CreateUpdateIssueModalBase
-          kind="copy"
-          data={data}
-          sourceIssueId="source"
-          storeType={EIssuesStoreType.PROJECT}
-          readsDescription
-          isOpen
-          onClose={vi.fn()}
-        />
-      )
+  await draw(
+    withStore(
+      <CreateUpdateIssueModalBase
+        kind="copy"
+        data={data}
+        sourceIssueId="source"
+        storeType={EIssuesStoreType.PROJECT}
+        readsDescription
+        isOpen
+        onClose={vi.fn()}
+      />
     )
   );
   await act(async () =>
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
   expect(boundary.create).toHaveBeenCalledTimes(1);
   const [project, payload] = boundary.create.mock.calls[0]!;
@@ -157,24 +149,24 @@ it("reads the independent clone source, locks the real project Controller and su
   expect(data).toEqual(original);
   expect(boundary.update).not.toHaveBeenCalled();
   expect(boundary.fetch).toHaveBeenCalledWith("ws", "A", "source");
-  expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(true);
+  expect(host.querySelector<HTMLSelectElement>("select")!.disabled).toBe(true);
 });
 it.each<{ mode: IssueModalMode; disabled: boolean }>([
   { mode: { kind: "create", data: { name: "new", project_id: "A" } }, disabled: false },
   { mode: { kind: "edit", data: { name: "edit", project_id: "A", id: "existing" } }, disabled: true },
   { mode: { kind: "create", data: { name: "forced", project_id: "A" }, isProjectFixed: true }, disabled: true },
 ])("project selection follows actual FormRoot disabled state ($disabled)", async ({ disabled, mode }) => {
-  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={() => {}} />)));
-  expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(disabled);
+  await draw(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={() => {}} />));
+  expect(host.querySelector<HTMLSelectElement>("select")!.disabled).toBe(disabled);
 });
 
 it("a create opened before the allowed projects arrive appears once they do, on that project", async () => {
   runInAction(() => (modal.allowed = []));
-  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />)));
-  expect(container.querySelector("form")).toBeNull();
+  await draw(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />));
+  expect(host.querySelector("form")).toBeNull();
   await act(async () => runInAction(() => (modal.allowed = ["A"])));
-  expect(container.querySelector("form")).not.toBeNull();
-  expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe("A");
+  expect(host.querySelector("form")).not.toBeNull();
+  expect(host.querySelector<HTMLSelectElement>("select")!.value).toBe("A");
 });
 
 it.each([
@@ -182,15 +174,15 @@ it.each([
   { may: ["B", "A"], opens: "A", because: "it is the page's" },
 ])("a create of one who may create in $may opens on $opens, and creates there: $because", async ({ may, opens }) => {
   runInAction(() => (modal.allowed = may));
-  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />)));
-  expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
+  await draw(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />));
+  expect(host.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
   await act(async () => {
-    const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+    const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "new");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () =>
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
   expect(boundary.create.mock.calls.map(([project]) => project)).toEqual([opens]);
 });
@@ -210,18 +202,18 @@ it.each(["create", "update"] as const)(
     const data = { name: "before", project_id: "A" };
     const mode: IssueModalMode =
       kind === "update" ? { kind: "edit", data: { ...data, id: "existing" } } : { kind: "create", data };
-    await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={onClose} />)));
+    await draw(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={onClose} />));
     await act(async () => {
-      const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+      const input = host.querySelector<HTMLInputElement>('input[name="name"]')!;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "keep my text");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () =>
-      container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+      host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );
     expect(boundary[kind]).toHaveBeenCalledTimes(1);
     expect(toasts.at(-1)?.message).toBe("errors.forbidden");
     expect(onClose).not.toHaveBeenCalled();
-    expect(container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("keep my text");
+    expect(host.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("keep my text");
   }
 );

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runInAction } from "mobx";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { draw, host } from "@/lib/fake-dom";
 import { IntakeIssueCreateRoot } from "./create-root";
 import type { IntakeIssueProperties } from "./issue-properties";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -50,36 +50,25 @@ vi.mock("./issue-properties", () => ({
   ),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-let root: Root;
-let container: HTMLElement;
 beforeEach(async () => {
   ui.navigate.mockReset();
   ui.close.mockReset();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <IntakeIssueCreateRoot
-        workspaceSlug={ws.slug}
-        projectId={project.id}
-        handleModalClose={ui.close}
-        onSubmittingChange={() => {}}
-      />
-    )
+  await draw(
+    <IntakeIssueCreateRoot
+      workspaceSlug={ws.slug}
+      projectId={project.id}
+      handleModalClose={ui.close}
+      onSubmittingChange={() => {}}
+    />
   );
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
 async function fill(html: string) {
-  const input = container.querySelector<HTMLInputElement>("input[name=name]")!;
+  const input = host.querySelector<HTMLInputElement>("input[name=name]")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New intake");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const description = container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const description = host.querySelector<HTMLTextAreaElement>("textarea")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(description, html);
     description.dispatchEvent(new Event("input", { bubbles: true }));
@@ -88,7 +77,7 @@ async function fill(html: string) {
 /** Submits the form; waits till its request is out. */
 async function submit() {
   await act(async () => {
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await until(() => nerve.calls.length === 1, "the submission");
   });
 }
@@ -132,7 +121,7 @@ it.each(["<p>create</p>", ""])(
 );
 it("sends the day chosen as a date string", async () => {
   await fill("<p>due</p>");
-  await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label='due date']")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("button[aria-label='due date']")!.click());
   await submit();
   expect(nerve.calls[0]?.body).toStrictEqual({
     name: "New intake",
@@ -155,6 +144,6 @@ it("says nerve's refusal through the refusal toast, without console.error and wi
   expect(ui.navigate).not.toHaveBeenCalled();
   expect(ui.close).not.toHaveBeenCalled();
   expect(nerve.calls, "the list held is not read again").toHaveLength(1);
-  expect(container.querySelector("textarea")!.value).toBe("<p>retry</p>");
+  expect(host.querySelector("textarea")!.value).toBe("<p>retry</p>");
   log.mockRestore();
 });

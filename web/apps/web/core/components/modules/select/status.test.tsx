@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { useForm } from "react-hook-form";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import type { ModuleFormValues } from "../form";
 import { ModuleStatusSelect } from "./status";
@@ -14,17 +14,9 @@ import { ModuleStatusSelect } from "./status";
 // it that has the focus as it is sent.
 
 const sent = vi.fn();
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   sent.mockReset();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A form of the status alone, which starts with the status given (none: no status at all). */
@@ -44,7 +36,7 @@ function Form({ status }: { status?: ModuleFormValues["status"] }) {
 }
 
 async function render(status?: ModuleFormValues["status"]) {
-  await act(async () => root.render(<Form status={status} />));
+  await draw(<Form status={status} />);
   await act(async () => host.querySelector<HTMLInputElement>('input[name="name"]')!.focus());
 }
 async function submit() {

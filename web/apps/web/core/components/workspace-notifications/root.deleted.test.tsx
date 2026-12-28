@@ -6,10 +6,10 @@
 // header, its menu and its dialog are real; the list, the peek's body, the edit form and the intake's detail are
 // stand-ins.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -42,8 +42,6 @@ function List() {
 }
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -63,34 +61,28 @@ beforeEach(async () => {
           : json(200, { ...issueDetailOf(id), created_by_id: creator.id })
       );
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={["/ws/notifications"]}>
-            <Routes>
-              <Route
-                path="/:workspaceSlug/notifications"
-                element={
-                  <NotificationPageStateProvider>
-                    <List />
-                    <NotificationsRoot />
-                  </NotificationPageStateProvider>
-                }
-              />
-            </Routes>
-          </MemoryRouter>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={["/ws/notifications"]}>
+          <Routes>
+            <Route
+              path="/:workspaceSlug/notifications"
+              element={
+                <NotificationPageStateProvider>
+                  <List />
+                  <NotificationsRoot />
+                </NotificationPageStateProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 

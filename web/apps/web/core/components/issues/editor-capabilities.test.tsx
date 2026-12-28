@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useRef, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
+import { useRef, type ComponentProps } from "react";
 import { useForm } from "react-hook-form";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorRefApi } from "@nerve/editor";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -42,8 +42,6 @@ vi.mock("@/components/editor/rich-text/editor", () => ({
 }));
 let rendered: ComponentProps<typeof RichTextEditor> | undefined;
 let tab: Awaited<ReturnType<typeof contentAssetTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 const noop = () => {};
 type HostKind = "detail" | "peek" | "create" | "edit" | "draft" | "shared";
 function Host({ kind }: { kind: HostKind }) {
@@ -94,26 +92,20 @@ beforeEach(async () => {
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
   rendered = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 async function render(kind: HostKind) {
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Host kind={kind} />
-          </IssueDetailHost>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+          <Host kind={kind} />
+        </IssueDetailHost>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
   expect(host.querySelector("[data-editor]")).not.toBeNull();
   return rendered!;

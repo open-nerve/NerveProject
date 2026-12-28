@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import Page from "./page";
 
@@ -24,30 +23,20 @@ vi.mock("@/hooks/store/use-workspace", () => {
   };
 });
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   document.title = "";
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const Notifications = Page as unknown as () => React.JSX.Element;
 
 it("is titled the inbox of the route's workspace, not of the workspace the router store still names", async () => {
   held.address = "acme";
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/beta/notifications"]}>
-        <Routes>
-          <Route path="/:workspaceSlug/notifications" element={<Notifications />} />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/beta/notifications"]}>
+      <Routes>
+        <Route path="/:workspaceSlug/notifications" element={<Notifications />} />
+      </Routes>
+    </MemoryRouter>
   );
   expect(document.title).toBe("notification.page_label Beta");
 });

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Controller, useForm } from "react-hook-form";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -18,18 +18,10 @@ import { WebhookUrlField, useWebhookRefusal, useWebhookUrlRule } from "./url-fie
 
 const send = vi.fn();
 let sent: HeldChange<void>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   sent = heldChange<void>();
   send.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A form of a webhook with the URL field alone, as a dialog holds it. */
@@ -77,7 +69,7 @@ const invalid = () => input().getAttribute("aria-invalid") === "true";
 /** How often the page says message. */
 const said = (message: string) => (host.textContent ?? "").split(message).length - 1;
 async function opened() {
-  await act(async () => root.render(<Form />));
+  await draw(<Form />);
   await settle();
 }
 async function fill(value: string) {

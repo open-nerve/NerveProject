@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -38,18 +38,10 @@ const hook: Webhook = {
   updated_at: "2026-11-30T09:00:00Z",
 };
 let sent: HeldChange<Webhook>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   sent = heldChange<Webhook>();
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -60,7 +52,7 @@ const kind = (name: string) =>
     `[role="switch"][aria-label="workspace_settings.settings.webhooks.events.${name}.label"]`
   )!;
 async function render(webhook = hook) {
-  await act(async () => root.render(<WebhookEditForm webhook={webhook} />));
+  await draw(<WebhookEditForm webhook={webhook} />);
   await settle();
 }
 async function fill(value: string) {

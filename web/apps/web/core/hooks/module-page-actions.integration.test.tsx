@@ -7,12 +7,12 @@
 // the page's list reads the module's progress again once nerve confirms it, in the session and page it was sent from;
 // a refused one reads nothing. The stores and HTTP are real; the route's params are the test's.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, ModulePreferences } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -38,18 +38,15 @@ vi.mock("react-router", async (original) => ({
   useParams: () => fixture.params,
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let view: ReturnType<typeof createRoot>;
 function Probe() {
   fixture.actions = useIssuesActions(fixture.storeType!);
   return null;
 }
 const render = () =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app as never}>
-        <Probe />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app as never}>
+      <Probe />
+    </StoreContext.Provider>
   );
 const page = (id = M1) => ({ projectID: "A", entityID: id });
 const moduleNamed = (id: string, fields: object = {}) => moduleOf(tab.project, id, { id, ...fields });
@@ -90,11 +87,10 @@ beforeEach(async () => {
     "the module's list"
   );
   tab.nerve.calls.length = 0;
-  view = createRoot(document.createElement("div"));
   await render();
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
 });
 

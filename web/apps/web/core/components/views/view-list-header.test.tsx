@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { ViewsPageStateProvider, useViewsPageState } from "./page-state";
 import { ViewListHeader } from "./view-list-header";
 
@@ -12,23 +12,13 @@ vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ project: { getP
 
 const Searched = () => <output>{useViewsPageState().choices.search}</output>;
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <ViewsPageStateProvider>
-        <ViewListHeader projectId="p-web" />
-        <Searched />
-      </ViewsPageStateProvider>
-    )
+  await draw(
+    <ViewsPageStateProvider>
+      <ViewListHeader projectId="p-web" />
+      <Searched />
+    </ViewsPageStateProvider>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const field = () => host.querySelector("input");

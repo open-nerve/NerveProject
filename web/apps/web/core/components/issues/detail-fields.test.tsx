@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let mounted: boolean;
 let detail: Awaited<ReturnType<typeof detailInputs>>;
 let requests: HeldChange<void>[];
@@ -58,16 +56,12 @@ beforeEach(async () => {
     requests.push(held);
     return held.sent;
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   mounted = true;
   detail = await detailInputs("one");
-  await act(async () => root.render(<Harness />));
+  await draw(<Harness />);
 });
 afterEach(async () => {
-  if (mounted) await act(async () => root.unmount());
-  host.remove();
+  if (mounted) await takeDown();
   detail.dispose();
 });
 async function type(value: string) {
@@ -135,7 +129,7 @@ it("doesNotMoveFocusWhileTyping after a refusal, and clears the obsolete field e
 });
 it("refuses an invalid pending title on unmount instead of flushing it through prepareUpdate", async () => {
   await type("   ");
-  await act(async () => root.unmount());
+  await takeDown();
   mounted = false;
   expect(persist).not.toHaveBeenCalled();
 });

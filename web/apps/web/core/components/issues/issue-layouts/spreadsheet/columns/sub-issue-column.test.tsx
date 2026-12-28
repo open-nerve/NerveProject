@@ -1,30 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { SpreadsheetSubIssueColumn } from "./sub-issue-column";
 
 let identifier: string | undefined;
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => identifier }) }));
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 function Location() {
   const location = useLocation();
   return <output>{location.pathname + location.hash}</output>;
 }
 beforeEach(() => {
   identifier = "WEB";
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 async function render(archived = false, sequence = 42, count = 2) {
   const issue = {
@@ -33,22 +24,20 @@ async function render(archived = false, sequence = 42, count = 2) {
     sub_issues_count: count,
     archived_at: archived ? "2026-10-31T00:00:00Z" : null,
   };
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/*"
-            element={
-              <>
-                <SpreadsheetSubIssueColumn issue={issue} />
-                <Location />
-              </>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/*"
+          element={
+            <>
+              <SpreadsheetSubIssueColumn issue={issue} />
+              <Location />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 }
 it.each([false, true])("opens the visible %s archived parent directly, with no fragment", async (archived) => {

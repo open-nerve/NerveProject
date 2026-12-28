@@ -6,9 +6,9 @@
 // does not take off the next, they keep their place until the page is left. The pages, their menu and the stores are
 // real.
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -23,8 +23,6 @@ vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1", moduleId: M }) }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const pressed = vi.fn();
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -35,13 +33,9 @@ beforeEach(async () => {
   // Ann is the project's member and Gil its guest; Leo left it; no profile names u-Gone
   const profiles = ["Ann", "Gil", "Leo"].map((name) => membershipOf(name, {}, "ws"));
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, profiles);
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
@@ -53,14 +47,12 @@ const rows = () => [...host.querySelectorAll<HTMLElement>('[role="option"]')];
 const listed = () => rows().map((row) => [name(row), chosen(row)]);
 const click = (at: number) => act(async () => rows()[at]!.click());
 const show = (page: ReactNode) =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <Command>
-          <Command.List>{page}</Command.List>
-        </Command>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <Command>
+        <Command.List>{page}</Command.List>
+      </Command>
+    </StoreContext.Provider>
   );
 /** Reads the project's members: Ann, and Gil, its guest. */
 const readMembers = () =>

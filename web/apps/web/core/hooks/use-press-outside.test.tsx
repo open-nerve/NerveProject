@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useCallback, useRef } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import usePeekOutsideClick from "./use-peek-overview-outside-click";
 import { isWithin, usePressOutside } from "./use-press-outside";
 
-let host: HTMLDivElement;
 let page: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 const closed = vi.fn();
 const excluded = ["main-sidebar"];
 
@@ -32,7 +30,6 @@ const press = (id: string) =>
 
 beforeEach(() => {
   closed.mockReset();
-  host = document.createElement("div");
   page = document.createElement("div");
   page.innerHTML = `
     <button id="outside"></button>
@@ -42,17 +39,15 @@ beforeEach(() => {
     <div data-sidebar-scrim id="scrim"></div>
     <button id="toggle"><b id="toggle-icon"></b></button>`;
   document.body.append(host, page);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   page.remove();
 });
 
 it.each(["replaced", "unmounted"])("a press outside says nothing to a preview that is %s", async (end) => {
-  await act(async () => root.render(<Peek id="old" />));
-  await act(async () => root.render(end === "replaced" ? <Peek id="new" /> : null));
+  await draw(<Peek id="old" />);
+  await draw(end === "replaced" ? <Peek id="new" /> : null);
   await press("outside");
   expect(closed.mock.calls).toEqual(end === "replaced" ? [["new"]] : []);
 });
@@ -65,7 +60,7 @@ it.each([
   ["menu", 0],
   ["scrim", 0],
 ])("a press on %s closes the preview %i times", async (id, times) => {
-  await act(async () => root.render(<Peek id="old" />));
+  await draw(<Peek id="old" />);
   await press(id);
   expect(closed).toHaveBeenCalledTimes(times);
 });
@@ -74,14 +69,14 @@ it("a press in what holds the preview too closes it, though that says it closes 
   host.dataset.preventOutsideClick = "true";
   const beside = document.createElement("b");
   beside.id = "beside";
-  await act(async () => root.render(<Peek id="old" />));
+  await draw(<Peek id="old" />);
   host.append(beside);
   await press("beside");
   expect(closed).toHaveBeenCalledOnce();
 });
 
 it("a press on what opens a panel is left to it, not one beside it", async () => {
-  await act(async () => root.render(<Panel toggleId="toggle" />));
+  await draw(<Panel toggleId="toggle" />);
   await press("toggle-icon");
   expect(closed).not.toHaveBeenCalled();
   await press("row");

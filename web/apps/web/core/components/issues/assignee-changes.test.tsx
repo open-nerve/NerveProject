@@ -6,10 +6,10 @@
 // the preview's, the detail's sidebar, a list row's, the spreadsheet's column, a sub-work item's and a relation's.
 import { act } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { IntakeIssueContentProperties } from "@/components/intake/content/issue-properties";
 import { gate } from "@/lib/auth/fake-browser";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -56,8 +56,6 @@ vi.mock("@/components/intake/content/duplicate-of", () => ({ IntakeDuplicateOf: 
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let drawn: { value: string[]; changing: ReadonlySet<string>; onChange: (ids: string[]) => void } | undefined;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -69,13 +67,9 @@ beforeEach(async () => {
     { ...detail, intake: { status: "pending", snoozed_till: null, duplicate_to_id: null } },
     tab.app.issue.captureRead()
   );
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -90,10 +84,10 @@ const operations = (handed: Mock) => {
   return { fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} };
 };
 
-const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
+const callers: { name: string; part: (handed: Mock) => ReactNode }[] = [
   {
     name: "the intake detail's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <IntakeIssueContentProperties
         workspaceSlug="ws"
         projectId="A"
@@ -105,7 +99,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the preview's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <PeekOverviewProperties
         workspaceSlug="ws"
         projectId="A"
@@ -117,7 +111,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the detail's sidebar",
-    draw: (handed) => (
+    part: (handed) => (
       <IssueDetailsSidebar
         workspaceSlug="ws"
         projectId="A"
@@ -129,7 +123,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a list row's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <IssueProperties
         issue={held()}
         updateIssue={async (_project, _id, change) => void handed(change)}
@@ -141,7 +135,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the spreadsheet's assignee column",
-    draw: (handed) => (
+    part: (handed) => (
       <SpreadsheetAssigneeColumn
         issue={held()}
         onChange={(_, change) => handed(change)}
@@ -152,7 +146,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a sub-work item's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <SubIssuesListItemProperties
         workspaceSlug="ws"
         parentIssueId="p"
@@ -166,7 +160,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a relation's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <RelationIssueProperty
         workspaceSlug="ws"
         issueId="x"
@@ -181,10 +175,10 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
 ];
 
-describe.each(callers)("$name", ({ draw }) => {
+describe.each(callers)("$name", ({ part }) => {
   /** Draws the caller, and checks that its dropdown shows the set held. */
   async function shown(handed: Mock) {
-    await act(async () => renderer.render(draw(handed)));
+    await draw(part(handed));
     expect(drawn?.value, "the set the dropdown shows").toEqual(["A", "Z"]);
   }
 

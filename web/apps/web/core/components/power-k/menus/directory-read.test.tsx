@@ -4,10 +4,10 @@
 // does, or why nerve did not give it, and reads it again as the row under that is chosen. The pages, their menus and the
 // stores are real.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -24,8 +24,6 @@ vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1" }) }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
@@ -34,13 +32,9 @@ beforeEach(async () => {
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, [membershipOf("Ann", {}, "ws")]);
   tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), assignee_ids: [] }, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
@@ -52,18 +46,16 @@ const PAGES = [
 ] as const;
 type PageOf = (typeof PAGES)[number][1];
 const show = (Page: PageOf) =>
-  act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
-          <Command>
-            <Command.List>
-              <Page context={contextOf()} handleSelect={vi.fn()} />
-            </Command.List>
-          </Command>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: true }}>
+        <Command>
+          <Command.List>
+            <Page context={contextOf()} handleSelect={vi.fn()} />
+          </Command.List>
+        </Command>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 const reads = (of: string) => tab.nerve.to(`/api/v0/projects/A/${of}`);
 const said = (role: string) => host.querySelector(`[role="${role}"]`)?.textContent;

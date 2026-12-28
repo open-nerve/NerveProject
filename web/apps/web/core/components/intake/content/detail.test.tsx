@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
@@ -60,17 +60,12 @@ vi.mock("@/components/core/description-versions", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -99,16 +94,14 @@ async function shown(
     detailOf("x", { intake: intakeOf(status), created_by_id: creator }),
     tab.app.issue.captureRead()
   );
-  await act(async () =>
-    root.render(
-      <IntakeDetail
-        workspaceSlug="acme"
-        projectId="p-web"
-        issueId="i-x"
-        setTitleStatus={() => {}}
-        setDescriptionStatus={() => {}}
-      />
-    )
+  await draw(
+    <IntakeDetail
+      workspaceSlug="acme"
+      projectId="p-web"
+      issueId="i-x"
+      setTitleStatus={() => {}}
+      setDescriptionStatus={() => {}}
+    />
   );
 }
 /** What the caller may change: its name, its description, its properties, and restore a version (if he reads them). */

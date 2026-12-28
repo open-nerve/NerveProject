@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { DATE_AFTER_FILTER_OPTIONS, DATE_BEFORE_FILTER_OPTIONS } from "@nerve/constants";
+import { draw, host } from "@/lib/fake-dom";
 import { AppliedStatusFilters as CycleStatus } from "@/components/cycles/applied-filters/status";
 import { AppliedStatusFilters as ModuleStatus } from "@/components/modules/applied-filters/status";
 import { AppliedAccessFilters } from "@/components/project/applied-filters/access";
@@ -24,22 +24,14 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 
 const removed = vi.fn();
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   removed.mockReset();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 type Draw = (given: { values: never[]; handleRemove: (value: unknown) => void }) => ReactNode;
 interface Case {
   of: string;
-  draw: Draw;
+  part: Draw;
   values: string[];
   names: string[];
   ground: string;
@@ -51,21 +43,21 @@ interface Case {
 const cases: Case[] = [
   {
     of: "a cycle's status",
-    draw: (given) => <CycleStatus {...given} />,
+    part: (given) => <CycleStatus {...given} />,
     values: ["completed", "draft"],
     names: ["project_cycles.status.completed", "project_cycles.status.draft"],
     ground: "text-success-primary",
   },
   {
     of: "a module's status",
-    draw: (given) => <ModuleStatus {...given} />,
+    part: (given) => <ModuleStatus {...given} />,
     values: ["paused"],
     names: ["project_modules.status.paused"],
     ground: "bg-layer-3",
   },
   {
     of: "a module's members",
-    draw: (given) => <AppliedMembersFilters {...given} className="bg-layer-3" formerMember="Former" />,
+    part: (given) => <AppliedMembersFilters {...given} className="bg-layer-3" formerMember="Former" />,
     values: ["u-bob", "u-gone"],
     names: ["bob", "Former"],
     ground: "bg-layer-3",
@@ -73,7 +65,7 @@ const cases: Case[] = [
   },
   {
     of: "a cycle's or a module's days",
-    draw: (given) => <AppliedDateFilters {...given} presets={DATE_AFTER_FILTER_OPTIONS} className="bg-layer-3" />,
+    part: (given) => <AppliedDateFilters {...given} presets={DATE_AFTER_FILTER_OPTIONS} className="bg-layer-3" />,
     values: ["1_weeks;after;fromnow"],
     names: ["date_filter.one_week_from_now"],
     ground: "bg-layer-3",
@@ -81,7 +73,7 @@ const cases: Case[] = [
   },
   {
     of: "a view's days",
-    draw: (given) => <AppliedDateFilters {...given} presets={DATE_BEFORE_FILTER_OPTIONS} />,
+    part: (given) => <AppliedDateFilters {...given} presets={DATE_BEFORE_FILTER_OPTIONS} />,
     values: ["1_weeks;before;fromnow"],
     names: ["date_filter.one_week_ago"],
     ground: "bg-layer-1",
@@ -89,7 +81,7 @@ const cases: Case[] = [
   },
   {
     of: "a view's makers",
-    draw: (given) => <AppliedMembersFilters {...given} />,
+    part: (given) => <AppliedMembersFilters {...given} />,
     values: ["u-bob"],
     names: ["bob"],
     ground: "bg-layer-1",
@@ -98,7 +90,7 @@ const cases: Case[] = [
   },
   {
     of: "a project's access",
-    draw: (given) => <AppliedAccessFilters {...given} />,
+    part: (given) => <AppliedAccessFilters {...given} />,
     values: ["2", "0"],
     names: ["workspace_projects.network.public.title", "workspace_projects.network.private.title"],
     ground: "bg-layer-1",
@@ -106,7 +98,7 @@ const cases: Case[] = [
   },
   {
     of: "the projects the caller asks for",
-    draw: (given) => <AppliedProjectDisplayFilters {...given} />,
+    part: (given) => <AppliedProjectDisplayFilters {...given} />,
     values: ["my_projects"],
     names: ["workspace_projects.scope.my_projects"],
     ground: "bg-layer-1",
@@ -114,10 +106,8 @@ const cases: Case[] = [
   },
 ];
 
-it.each(cases)("$of", async ({ draw, values, names, ground, keepsCase, leftOut = [] }) => {
-  await act(async () =>
-    root.render(<>{draw({ values: [...values, ...leftOut] as never[], handleRemove: removed })}</>)
-  );
+it.each(cases)("$of", async ({ part, values, names, ground, keepsCase, leftOut = [] }) => {
+  await draw(<>{part({ values: [...values, ...leftOut] as never[], handleRemove: removed })}</>);
   const shown = [...host.children] as HTMLElement[];
   expect(shown.map((one) => one.textContent)).toEqual(names);
   expect(shown[0]!.classList.contains(ground)).toBe(true);

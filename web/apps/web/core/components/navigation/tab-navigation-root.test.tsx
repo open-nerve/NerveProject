@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -25,7 +25,7 @@ const [TAB, GAP, MORE] = [100, 4, 44];
 /** The width of so many tabs side by side. */
 const widthOf = (tabs: number) => tabs * TAB + (tabs - 1) * GAP;
 
-let app: RootStore, host: HTMLDivElement, root: Root;
+let app: RootStore;
 let room: number;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -33,13 +33,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.querySelectorAll("a").length > 1 ? room : TAB;
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 
@@ -54,19 +50,17 @@ async function open(width: number, hidden: ProjectTab[]) {
   nerve.respond = (call) =>
     call.answer(json(200, preferencesOf({ navigation: { default_tab: "work_items", hide_in_more_menu: hidden } })));
   await settle(app.projectRoot.preferences.fetchNavigation(web.id), "the tab bar");
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/*"
-              element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/issues`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/*"
+            element={<TabNavigationRoot workspaceSlug={acme.slug} projectId={web.id} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 /** The tabs shown beside "more", if it is shown: those not of the copies the bar measures, which are transparent. */

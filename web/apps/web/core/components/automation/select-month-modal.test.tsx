@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ProjectUpdate } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { SelectMonthModal } from "./select-month-modal";
 
 // The auto-archiving's custom range (M3 design 3.19): it opens on the months the project has by then, not on those it
@@ -13,27 +13,17 @@ import { SelectMonthModal } from "./select-month-modal";
 const handleClose = vi.fn();
 const handleChange = vi.fn(async (_formData: Pick<ProjectUpdate, "archive_in">, _done: () => void) => {});
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
   handleClose.mockClear();
   handleChange.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(1_000));
 /** Shows the range open or closed, the project's months being these. */
 async function show(isOpen: boolean, months: number) {
-  await act(async () =>
-    root.render(
-      <SelectMonthModal isOpen={isOpen} months={months} handleClose={handleClose} handleChange={handleChange} />
-    )
+  await draw(
+    <SelectMonthModal isOpen={isOpen} months={months} handleClose={handleClose} handleChange={handleChange} />
   );
   await settle();
 }

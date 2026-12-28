@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { useTableKeyboardNavigation } from "./use-table-keyboard-navigation";
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn();
 function Table() {
   const keydown = useTableKeyboardNavigation();
@@ -39,16 +38,9 @@ function Table() {
   );
 }
 beforeEach(async () => {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   selected.mockClear();
-  await act(async () => root.render(<Table />));
+  await draw(<Table />);
   for (const cell of host.querySelectorAll<HTMLTableCellElement>("td, th")) cell.scrollIntoView = vi.fn();
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 async function key(target: HTMLElement, value: string, composing = false) {
   await act(async () =>

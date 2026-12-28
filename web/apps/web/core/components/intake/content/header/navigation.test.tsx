@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { acme, intakeIssueOf, intakeTab, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import { IntakePageStateProvider } from "../../page-state";
 import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
@@ -40,38 +40,31 @@ function Page() {
 }
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
   const rows = ["One", "Two", "Three"].map((name, at) => intakeIssueOf(name, { sequence_id: at + 1 }));
   await loadList(tab.nerve, tab.store, "p-web", open, pageOf(rows));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
 const render = (selected = "i-Two") =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/p-web/intake?currentTab=open&inboxIssueId=${selected}`]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/projects/:projectId/intake"
-            element={
-              <IntakePageStateProvider>
-                <Page />
-              </IntakePageStateProvider>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter initialEntries={[`/${acme.slug}/projects/p-web/intake?currentTab=open&inboxIssueId=${selected}`]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId/intake"
+          element={
+            <IntakePageStateProvider>
+              <Page />
+            </IntakePageStateProvider>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 const selected = () => new URLSearchParams(held.where!.search).get("inboxIssueId");
 const named = (name: string) => host.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
@@ -161,21 +154,19 @@ describe("useIntakeArrowKeys", () => {
   });
 
   it("steps nothing with nothing selected", async () => {
-    await act(async () =>
-      root.render(
-        <MemoryRouter initialEntries={["/acme/projects/p-web/intake?currentTab=open"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      )
+    await draw(
+      <MemoryRouter initialEntries={["/acme/projects/p-web/intake?currentTab=open"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/intake"
+            element={
+              <IntakePageStateProvider>
+                <Page />
+              </IntakePageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
     );
     await key("ArrowDown");
     expect(selected()).toBeNull();

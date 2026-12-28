@@ -5,9 +5,9 @@
 // refuses is taken back alone, and the dropdown stays open all along. The dropdowns, the stores and HTTP are real.
 import { act, createElement } from "react";
 import { observer } from "mobx-react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -23,8 +23,6 @@ vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 const NAMES = ["Ann", "Bo", "Cy"];
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -46,13 +44,9 @@ beforeEach(async () => {
     call.answer(json(200, { data: list?.[1] ?? [], next_cursor: null }));
   };
   app.issue.issues.acceptRead(issueDetailOf("x"), app.issue.captureRead());
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -123,19 +117,17 @@ describe.each([
     const { shown, ids, prefix } = SETS[set];
     // a click on a row, or a card, opens its work item in the peek
     const opened = vi.fn();
-    await act(async () =>
-      view.render(
-        <StoreContext.Provider value={tab.app}>
-          <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
-            <Routes>
-              <Route
-                path="/:workspaceSlug/projects/:projectId/issues"
-                element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
-              />
-            </Routes>
-          </MemoryRouter>
-        </StoreContext.Provider>
-      )
+    await draw(
+      <StoreContext.Provider value={tab.app}>
+        <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
+          <Routes>
+            <Route
+              path="/:workspaceSlug/projects/:projectId/issues"
+              element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
+            />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
     );
     await pass();
     await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());

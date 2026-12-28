@@ -5,9 +5,9 @@
  */
 
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { IssuePeekOverview } from "@/components/issues/peek-overview/root";
 import type { IssueView } from "@/components/issues/peek-overview/view";
 import { json } from "@/lib/auth/fake-nerve";
@@ -32,18 +32,12 @@ vi.mock("@/components/issues/peek-overview/view", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -52,12 +46,10 @@ it("records no visit as the peek shows a work item: nerve is asked to read it, n
     if (call.path === "/api/v0/issues/x") call.answer(json(200, { ...issueDetailOf("x"), name: "Peeked" }));
   };
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "x" });
-  await act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
-        <IssuePeekOverview hostScope="test-route" />
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <IssuePeekOverview hostScope="test-route" />
+    </SWRConfig>
   );
   await act(async () => until(() => host.textContent?.includes("Peeked") === true, "the peek's work item"));
   await act(async () => vi.advanceTimersByTimeAsync(1_000));

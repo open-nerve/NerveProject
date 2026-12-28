@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, root, takeDown } from "@/lib/fake-dom";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
@@ -47,7 +47,7 @@ vi.mock("react-router", async (original) => {
   };
 });
 
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>, config: SWRConfiguration;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 const input = () => host.querySelector<HTMLInputElement>('input[type="text"]')!;
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
@@ -83,20 +83,14 @@ beforeEach(async () => {
     }
   };
   config = { provider: () => new Map(), dedupingInterval: 0 };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={config}>
-        <TopNavPowerK />
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={config}>
+      <TopNavPowerK />
+    </SWRConfig>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   // oxlint-disable-next-line no-extend-native -- restore the original test-environment descriptor.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
@@ -200,7 +194,7 @@ it("the page's search command opens the panel and puts the focus in the box; a f
     input().focus();
   });
   expect(panel()).toBeNull();
-  await act(async () => root.render(null));
+  await draw(null);
   expect(tab.app.powerK.openTopNavSearch).toBeNull();
 });
 

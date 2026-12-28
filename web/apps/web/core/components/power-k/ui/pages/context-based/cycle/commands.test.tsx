@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { toasts } from "@/lib/fake-toast";
@@ -29,7 +29,7 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
+let commands: TPowerKCommandConfig[];
 const ctx = contextOf({ params: held.params, activeContext: "cycle" });
 function Commands() {
   commands = usePowerKCycleContextBasedActions();
@@ -37,14 +37,7 @@ function Commands() {
 }
 beforeEach(async () => {
   held.copy.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () => root.render(<Commands />));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await draw(<Commands />);
 });
 
 /** The palette runs the command of id, as it does once chosen. */

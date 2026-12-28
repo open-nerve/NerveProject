@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, CycleUpdate } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
@@ -62,7 +62,6 @@ function previewedCycles() {
   return { ...cycles, update, sent };
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 function Peeker() {
   held.peek = usePeekCycle()[1];
   return null;
@@ -71,26 +70,17 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   localStorage.clear();
   held.cycles = previewedCycles();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The list of web's cycles, previewing cycle. */
 async function previewing(cycle: Cycle) {
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles?peekCycle=${cycle.id}`]}>
-          <CyclePeekOverview workspaceSlug="acme" projectId={web.id} />
-          <Peeker />
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/cycles?peekCycle=${cycle.id}`]}>
+        <CyclePeekOverview workspaceSlug="acme" projectId={web.id} />
+        <Peeker />
+      </MemoryRouter>
+    </SWRConfig>
   );
 }
 /** The list previews another cycle, in the same panel. */

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
 import { acme, beta, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -39,18 +39,13 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   held.copy.mockReset();
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -104,18 +99,16 @@ const Narrow = observer(function Narrow() {
   held.actions = actions;
   return <IntakeMobileHeader issueId="i-x" actions={actions} isSubmitting="saved" selection={selection} />;
 });
-const draw = (view: "wide" | "narrow") =>
-  act(async () =>
-    root.render(
-      <MemoryRouter>
-        <IntakePageStateProvider>{view === "wide" ? <Wide /> : <Narrow />}</IntakePageStateProvider>
-      </MemoryRouter>
-    )
+const show = (view: "wide" | "narrow") =>
+  draw(
+    <MemoryRouter>
+      <IntakePageStateProvider>{view === "wide" ? <Wide /> : <Narrow />}</IntakePageStateProvider>
+    </MemoryRouter>
   );
 
 /** What the header offers, its buttons' and its menu's: the actions' labels, in order. */
 async function offeredIn(view: "wide" | "narrow") {
-  await draw(view);
+  await show(view);
   const menu = host.querySelector<HTMLButtonElement>('button[aria-label="common.options"]');
   if (menu)
     await act(async () => {
@@ -183,7 +176,7 @@ describe("the header's action model (spec 2.8)", () => {
 
   it("says the work item's status by its name, a snooze the days it has to go", async () => {
     await given(ADMIN, intakeOf("declined"));
-    await draw("wide");
+    await show("wide");
     expect(host.textContent).toContain("intake_issue.status.declined.title");
     await given(ADMIN, intakeOf("snoozed", later()));
     await settle();
@@ -195,7 +188,7 @@ describe("copying the work item's link", () => {
   it("copies its address by its project's identifier, and says so", async () => {
     held.copy.mockResolvedValue(undefined);
     await given(MEMBER, intakeOf("pending"));
-    await draw("wide");
+    await show("wide");
     await act(async () =>
       [...host.querySelectorAll("button")].find((b) => b.textContent === "intake_issue.actions.copy")!.click()
     );
@@ -209,7 +202,7 @@ describe("copying the work item's link", () => {
   it("says so when the browser does not let the page write the clipboard", async () => {
     held.copy.mockRejectedValue(new Error("denied"));
     await given(MEMBER, intakeOf("pending"));
-    await draw("narrow");
+    await show("narrow");
     const menu = host.querySelector<HTMLButtonElement>('button[aria-label="common.options"]')!;
     await act(async () => menu.click());
     await settle();
@@ -241,12 +234,10 @@ describe("the project's intake turned off (P5b T11 m2)", () => {
   });
   const offeredUnder = async (kind: "page" | "embed") => {
     under = kind === "page" ? selection : embed;
-    await act(async () =>
-      root.render(
-        <MemoryRouter>
-          <Model />
-        </MemoryRouter>
-      )
+    await draw(
+      <MemoryRouter>
+        <Model />
+      </MemoryRouter>
     );
     return held.actions?.offered;
   };

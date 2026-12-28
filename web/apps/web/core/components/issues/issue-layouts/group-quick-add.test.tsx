@@ -7,11 +7,11 @@
 // neither its header's "+" nor a quick add, nor does a cell of a lane it refuses. The hosts, headers, quick add, stores
 // and HTTP are real.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -42,21 +42,15 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
@@ -124,20 +118,18 @@ type Grouping = "state" | "cycle" | "module";
 /** Shows the project's list grouped by grouping in the host, its groups as nerve answered them. */
 const show = (layout: "list" | "board", grouping: Grouping) => {
   const groups = tab.app.issue.projectIssues.groups!;
-  return act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            {layout === "list" ? (
-              <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
-            ) : (
-              <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
-            )}
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  return draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          {layout === "list" ? (
+            <List {...common} enableIssueQuickAdd groups={groups} group_by={grouping} />
+          ) : (
+            <KanBan {...boardProps} groups={groups} group_by={grouping} sub_group_by={null} />
+          )}
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 };
 /** Sends a new work item named New from the quick add in at (the board's cell, else the page) and gives nerve's request. */
@@ -202,21 +194,19 @@ it("sends a board cell's cycle and module from its quick add, its column's and i
       subgroup_totals: [{ key: ids.alpha.id, total: 1 }],
     }
   );
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <KanBanSwimLanes
-              {...boardProps}
-              groups={tab.app.issue.projectIssues.groups!}
-              group_by="cycle"
-              sub_group_by="module"
-            />
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <KanBanSwimLanes
+            {...boardProps}
+            groups={tab.app.issue.projectIssues.groups!}
+            group_by="cycle"
+            sub_group_by="module"
+          />
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   expect(await quickAdd(cell(ids.sprint, ids.alpha.id))).toEqual({
     name: "New",
@@ -239,7 +229,7 @@ it.each((["list", "board"] as const).flatMap((layout) => [true, false].map((on) 
     await show(layout, "cycle");
     const joins = on ? ["+", "quick add"] : [];
     expect(offered()).toEqual(["Sprint", ...joins, "Ended", "Old, common.archived", "common.none", "+", "quick add"]);
-    await act(async () => view.render(null));
+    await draw(null);
     await list(
       { group_by: "module_id" },
       { total: 3, groups: [ids.alpha.id, ids.gamma.id, "none"].map((key) => group(key)) }
@@ -265,21 +255,19 @@ it("offers a quick add in no cell of a board's lane or column nerve refuses", as
       ],
     }
   );
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          <FakeRows>
-            <KanBanSwimLanes
-              {...boardProps}
-              groups={tab.app.issue.projectIssues.groups!}
-              group_by="cycle"
-              sub_group_by="module"
-            />
-          </FakeRows>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        <FakeRows>
+          <KanBanSwimLanes
+            {...boardProps}
+            groups={tab.app.issue.projectIssues.groups!}
+            group_by="cycle"
+            sub_group_by="module"
+          />
+        </FakeRows>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   const pluses = [...host.querySelectorAll('button[aria-label^="create_work_item: "]')].map((button) =>
     button.getAttribute("aria-label")

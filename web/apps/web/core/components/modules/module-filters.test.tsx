@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
 import { ModuleAppliedFiltersList } from "./applied-filters/root";
 import { membersAtAnotherRouter } from "./fake-module-members";
@@ -32,7 +32,6 @@ vi.mock("@/components/assets/profile-image", () => ({
 const WEB = "p-web";
 const OPS = "p-ops";
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
@@ -40,16 +39,9 @@ beforeEach(async () => {
   localStorage.clear();
   held.filters = new ModuleFilterStore();
   held.members = (await membersAtAnotherRouter()).useMember;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
-const render = (node: ReactNode) => act(async () => root.render(node));
+const render = (node: ReactNode) => draw(node);
 /** The header of web's list, or of its archive, at an address of acme. */
 const header = (list: ModuleListKind) => render(<ModuleViewHeader workspaceSlug="acme" projectId={WEB} list={list} />);
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

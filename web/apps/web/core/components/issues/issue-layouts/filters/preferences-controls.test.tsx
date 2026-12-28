@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -21,7 +21,6 @@ vi.mock("react-router", async (original) => ({
 }));
 vi.mock("@nerve/propel/toast", () => ({ setToast: fixture.toast, TOAST_TYPE: { ERROR: "error" } }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const initial = preferencesOf({
   display_filters: { ...preferencesOf().display_filters, calendar: { layout: "week", show_weekends: false } },
 });
@@ -61,20 +60,14 @@ beforeEach(async () => {
   );
   list.call.answer(json(200, issuePageOf([issueOf("saved")])));
   await list.promise;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <View />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <View />
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -194,12 +187,10 @@ it("keeps a saved display setting when its new list read fails and retries only 
 });
 
 async function mountMobile() {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <View mobile />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <View mobile />
+    </StoreContext.Provider>
   );
 }
 

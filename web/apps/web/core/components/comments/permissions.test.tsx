@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -37,7 +37,6 @@ vi.mock("@/hooks/store/user", () => ({
 // The actual menu, permission store, comment commands and HTTP client remain in this consumer test. A placeholder is
 // enough for the comment's body: nothing is written in it here.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
-let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");
 const Card = observer(function Card({ disabled = false }: { disabled?: boolean }) {
   const operations = useWorkItemCommentOperations("ws", "A", "x");
@@ -57,13 +56,9 @@ beforeEach(async () => {
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
 async function setup(projectRole: ProjectRole, workspaceRole: WorkspaceRole, author = false) {
@@ -86,16 +81,14 @@ async function setup(projectRole: ProjectRole, workspaceRole: WorkspaceRole, aut
   tab.nerve.calls.length = 0;
 }
 const render = (disabled = false) =>
-  act(async () =>
-    root.render(
-      <StoreContext.Provider value={binding.tab!.app}>
-        <MemoryRouter>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Card disabled={disabled} />
-          </IssueDetailHost>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={binding.tab!.app}>
+      <MemoryRouter>
+        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+          <Card disabled={disabled} />
+        </IssueDetailHost>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 const inDialog = (name: string) =>

@@ -5,11 +5,11 @@
  */
 
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { useNavigate, type NavigateFunction } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
@@ -32,13 +32,12 @@ vi.mock("@/lib/auth/api-client", async () =>
 );
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
 
-let host: HTMLDivElement, root: Root;
 let signOut: ReturnType<typeof useSignOut>;
 function Page() {
   signOut = useSignOut();
   return <button type="button">sign out</button>;
 }
-const render = (page: ReactNode) => act(async () => root.render(page));
+const render = (page: ReactNode) => draw(page);
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 /** Presses the page's control, and tells what became of the sign-out it asked for: undefined while it goes on. */
 async function press() {
@@ -69,12 +68,6 @@ beforeEach(() => {
   session.signOut.mockReset().mockResolvedValue(undefined);
   signedIn("mine");
   user = new UserStore(fakeRoot({}), new FakeNerve().client());
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 describe("useSignOut", () => {

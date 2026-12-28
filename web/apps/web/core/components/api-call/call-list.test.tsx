@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiCall, ApiClient, ApiToken } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { ApiCallsProfileSettings } from "@/components/settings/profile/content/pages/api-calls";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -66,7 +66,6 @@ const callOf = (n: number, tokenId: string | null = null, fields: Partial<ApiCal
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -76,19 +75,14 @@ beforeEach(() => {
   held.calls = new ApiCallStore(api);
   held.tokens = new ApiTokenStore(api);
   copied.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 async function render() {
-  await act(async () => root.render(<ApiCallsProfileSettings />));
+  await draw(<ApiCallsProfileSettings />);
   await settle();
 }
 const logReads = () => nerve.calls.filter((call) => call.path === LOG);

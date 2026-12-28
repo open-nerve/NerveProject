@@ -2,11 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The sub-work items of a work item's detail grouped by assignee: one with several is in the group of each, as in
 // nerve's lists, and one of a person who left the project or is its guest is in his. Stores and HTTP are real.
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import type { TSubIssueOperations } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -18,19 +17,13 @@ import { SubIssuesListRoot } from "./root";
 vi.mock("./list-item", () => ({ SubIssuesListItem: ({ issueId }: { issueId: string }) => <li>{issueId}</li> }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 
 it("shows a sub-work item in the group of each of its assignees, whatever has become of him", async () => {
@@ -62,21 +55,19 @@ it("shows a sub-work item in the group of each of its assignees, whatever has be
   await read;
   subIssues.filters.getSubIssueFilters("parent");
   subIssues.filters.updateSubWorkItemFilters(EIssueFilterType.DISPLAY_FILTERS, { group_by: "assignees" }, "parent");
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app as never}>
-        <SubIssuesListRoot
-          workspaceSlug="ws"
-          projectId="A"
-          parentIssueId="parent"
-          rootIssueId="parent"
-          spacingLeft={6}
-          canEdit
-          openRowDialog={() => {}}
-          subIssueOperations={{} as TSubIssueOperations}
-        />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app as never}>
+      <SubIssuesListRoot
+        workspaceSlug="ws"
+        projectId="A"
+        parentIssueId="parent"
+        rootIssueId="parent"
+        spacingLeft={6}
+        canEdit
+        openRowDialog={() => {}}
+        subIssueOperations={{} as TSubIssueOperations}
+      />
+    </StoreContext.Provider>
   );
   const groups = [...host.querySelectorAll("button[aria-expanded]")].map((header) => ({
     name: header.querySelector(".font-medium")!.textContent,

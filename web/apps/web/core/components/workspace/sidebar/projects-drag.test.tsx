@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import type { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { Input } from "@atlaskit/pragmatic-drag-and-drop/types";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { ExtendedProjectSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -52,7 +52,7 @@ function Address() {
   return null;
 }
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 40));
@@ -65,40 +65,34 @@ beforeEach(async () => {
   nerve.respond = (call) => {
     if (call.method === "PATCH") call.answer(json(200, preferencesOf(call.body as { sort_order: number })));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={["/acme/drafts"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug"
-              element={
-                <>
-                  <Address />
-                  <nav aria-label="the sidebar">
-                    <SidebarProjectsList />
-                  </nav>
-                  <nav aria-label="the extended sidebar">
-                    <ExtendedProjectSidebar />
-                  </nav>
-                </>
-              }
-            >
-              <Route path="projects/:projectId/issues" />
-              <Route path="*" />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <MemoryRouter initialEntries={["/acme/drafts"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug"
+            element={
+              <>
+                <Address />
+                <nav aria-label="the sidebar">
+                  <SidebarProjectsList />
+                </nav>
+                <nav aria-label="the extended sidebar">
+                  <ExtendedProjectSidebar />
+                </nav>
+              </>
+            }
+          >
+            <Route path="projects/:projectId/issues" />
+            <Route path="*" />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 

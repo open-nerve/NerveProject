@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, ProjectRole } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { calendarDay, clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -60,7 +60,6 @@ const sprint: Cycle = {
 };
 const close = vi.fn();
 let sent: HeldChange<Cycle>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   // the caller, the admin of acme, writes the cycles of A (its member), B (its admin) and S (its guest, S showing its
@@ -76,13 +75,6 @@ beforeEach(async () => {
   sent = heldChange<Cycle>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A page with the control that opens the dialog, of project A: a new cycle's, or the change of the cycle of cycleId. */
@@ -113,7 +105,7 @@ const field = (name: string) => document.querySelector<HTMLInputElement | HTMLTe
 const button = (name: string) =>
   [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === name)!;
 async function open(cycleId?: string) {
-  await act(async () => root.render(<Page cycleId={cycleId} />));
+  await draw(<Page cycleId={cycleId} />);
   await act(async () => {
     opener().focus();
     opener().click();
@@ -367,7 +359,7 @@ it.each([
   await open();
   await fill("name", "Sprint 6");
   await submit();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => settleIt(sent));
   await settle();
   expect(ui.create).toHaveBeenCalledOnce();

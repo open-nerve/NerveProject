@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type PropsWithChildren } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { IssueProperties } from "./all-properties";
 
@@ -20,8 +20,6 @@ vi.mock("@/components/dropdowns/priority", () => ({ PriorityDropdown: () => null
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
 vi.mock("./labels", () => ({ IssuePropertyLabels: () => null }));
 let parent: HTMLDivElement;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 const rowClick = vi.fn(),
   rowKey = vi.fn();
 function Location() {
@@ -33,15 +31,13 @@ beforeEach(() => {
   rowClick.mockClear();
   rowKey.mockClear();
   parent = document.createElement("div");
-  host = document.createElement("div");
   parent.append(host);
   document.body.append(parent);
-  root = createRoot(host);
   parent.addEventListener("click", rowClick);
   parent.addEventListener("keydown", rowKey);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   parent.remove();
 });
 async function render(archived = false, sequence = 42) {
@@ -51,28 +47,26 @@ async function render(archived = false, sequence = 42) {
     sub_issues_count: 2,
     archived_at: archived ? "2026-10-31T00:00:00Z" : null,
   };
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/*"
-            element={
-              <>
-                <IssueProperties
-                  issue={issue}
-                  updateIssue={undefined}
-                  displayProperties={{ sub_issue_count: true }}
-                  isReadOnly
-                  className=""
-                />
-                <Location />
-              </>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/*"
+          element={
+            <>
+              <IssueProperties
+                issue={issue}
+                updateIssue={undefined}
+                displayProperties={{ sub_issue_count: true }}
+                isReadOnly
+                className=""
+              />
+              <Location />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 }
 it.each([false, true])(
@@ -111,25 +105,23 @@ it.each([0, -1, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
   }
 );
 async function renderAttachments(attachment_count: number, shown: boolean | undefined) {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/*"
-            element={
-              <IssueProperties
-                issue={{ ...issueOf("files"), attachment_count }}
-                updateIssue={undefined}
-                displayProperties={{ attachment_count: shown }}
-                isReadOnly
-                className=""
-              />
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/*"
+          element={
+            <IssueProperties
+              issue={{ ...issueOf("files"), attachment_count }}
+              updateIssue={undefined}
+              displayProperties={{ attachment_count: shown }}
+              isReadOnly
+              className=""
+            />
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 }
 const attachmentChip = () =>

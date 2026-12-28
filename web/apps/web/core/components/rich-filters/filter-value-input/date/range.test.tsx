@@ -1,42 +1,32 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { FILTER_FIELD_TYPE, COMPARISON_OPERATOR } from "@nerve/types";
 import type { TDateRangeFilterFieldConfig } from "@nerve/types";
+import { draw, host } from "@/lib/fake-dom";
 import { FilterValueInput } from "../root";
 
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn();
 const config: TDateRangeFilterFieldConfig = { type: FILTER_FIELD_TYPE.DATE_RANGE };
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   changed.mockClear();
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
 const render = (value: string[] = [], id = "first", field = config) =>
-  act(async () =>
-    root.render(
-      <FilterValueInput
-        condition={{
-          id,
-          property: "target_date",
-          operator: COMPARISON_OPERATOR.RANGE,
-          value,
-        }}
-        filterFieldConfig={field}
-        onChange={changed}
-      />
-    )
+  draw(
+    <FilterValueInput
+      condition={{
+        id,
+        property: "target_date",
+        operator: COMPARISON_OPERATOR.RANGE,
+        value,
+      }}
+      filterFieldConfig={field}
+      onChange={changed}
+    />
   );
 const button = () => host.querySelector<HTMLButtonElement>("button")!;
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;

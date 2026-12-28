@@ -5,8 +5,8 @@
  */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -25,24 +25,19 @@ const [OLD, NEW] = ["0ld-Secret!", "N3w-Secret!"];
 const SAME = "new_password_must_be_different_from_old_password";
 const MISMATCH = "auth.common.password.errors.match";
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <SecurityProfileSettings />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <SecurityProfileSettings />
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 

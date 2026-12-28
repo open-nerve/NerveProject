@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem as ModuleRow } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
@@ -86,7 +86,6 @@ const rows: ModuleRow[] = [
   moduleRowOf(moduleOf(web, "Cache", { status: "completed" }), counts(3, 2, 1)),
 ];
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let location: Location | undefined;
 function Where() {
   location = useLocation();
@@ -105,29 +104,20 @@ beforeEach(async () => {
   held.modules.show("modules", web.id, rows);
   held.modules.show("modules", ops.id, [moduleRowOf(moduleOf(ops, "Ops"))]);
   held.filters = new ModuleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   await render(<ModulesListView workspaceSlug="acme" projectId={web.id} />);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 async function render(content: React.ReactNode, path = `/acme/projects/${web.id}/modules`) {
-  await act(async () =>
-    root.render(
-      <EmptyStores>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={[path]}>
-            {content}
-            <Layout />
-            <Where />
-          </MemoryRouter>
-        </SWRConfig>
-      </EmptyStores>
-    )
+  await draw(
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[path]}>
+          {content}
+          <Layout />
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

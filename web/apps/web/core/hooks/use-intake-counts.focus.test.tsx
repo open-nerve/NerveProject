@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WEB_SWR_CONFIG } from "@nerve/constants";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -35,7 +35,7 @@ const Counted = observer(function Counted() {
   return <p>{pending === undefined ? "not counted" : `${pending} pending`}</p>;
 });
 
-let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve, app: RootStore;
 /** What nerve counts of web's intake, as each read is answered. */
 let pending = 3;
 beforeEach(async () => {
@@ -51,27 +51,21 @@ beforeEach(async () => {
     else if (call.path === "/api/v0/me") call.answer(json(200, accountOf("caller")));
     else if (call.path === "/api/v0/me/profile") call.answer(json(200, profileOf()));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   const cache = new Map();
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => cache }}>
-        <StoreContext.Provider value={app}>
-          <MemoryRouter initialEntries={["/acme/projects/p-web/issues"]}>
-            <Routes>
-              <Route path="/:workspaceSlug/*" element={<Counted />} />
-            </Routes>
-          </MemoryRouter>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => cache }}>
+      <StoreContext.Provider value={app}>
+        <MemoryRouter initialEntries={["/acme/projects/p-web/issues"]}>
+          <Routes>
+            <Route path="/:workspaceSlug/*" element={<Counted />} />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 

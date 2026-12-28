@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { WEB_SWR_CONFIG } from "@nerve/constants";
+import { draw } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { OWN_READ, useOwnRead } from "./use-own-read";
 import { useSessionSWR } from "./use-session-swr";
 
 // A read that is each mount's own (useOwnRead), over real SWR, which holds the last answer from one mount to the next.
 
-let root: Root;
 let reads: HeldChange<string>[];
 let shown: { data: string | undefined; answered: boolean; settled: boolean };
 let again: () => Promise<unknown>;
@@ -31,19 +30,15 @@ function Page({ on }: { on: boolean }) {
 }
 const cache = new Map();
 const show = (page: "on" | "off" | "none") =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => cache }}>
-        {page !== "none" && <Page on={page === "on"} />}
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ ...WEB_SWR_CONFIG, provider: () => cache }}>
+      {page !== "none" && <Page on={page === "on"} />}
+    </SWRConfig>
   );
 beforeEach(() => {
   cache.clear();
   reads = [];
-  root = createRoot(document.createElement("div"));
 });
-afterEach(() => act(async () => root.unmount()));
 
 it("is settled by this mount's own answer, never by one an earlier mount left", async () => {
   await show("on");

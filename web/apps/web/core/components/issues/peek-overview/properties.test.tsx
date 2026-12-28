@@ -6,10 +6,10 @@
 // is sidebar.test.tsx's: the two are one component (../issue-detail/properties.tsx).
 import { act } from "react";
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Module } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -37,8 +37,6 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("../issue-detail/label", () => ({ IssueLabel: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let now: Cycle, next: Cycle, shelved: Cycle;
 let alpha: Module, beta: Module, gamma: Module;
 const workItem = (
@@ -61,13 +59,9 @@ beforeEach(async () => {
   alpha = moduleOf(tab.project, "Alpha", { status: "in-progress" });
   beta = moduleOf(tab.project, "Beta");
   gamma = moduleOf(tab.project, "Gamma", { status: "completed", archived_at: "2026-10-20T00:00:00Z" });
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -89,8 +83,7 @@ function Sidebar() {
     <IssueDetailsSidebar workspaceSlug="ws" projectId="A" issueId="x" issueOperations={issueOperations} isEditable />
   );
 }
-const render = (node: ReactNode) =>
-  act(async () => renderer.render(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>));
+const render = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>);
 /** The work item in Now, of the project whose cycles the store has listed, in its preview. */
 async function show(disabled = false) {
   await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(now), rowOf(next)], tab.project);

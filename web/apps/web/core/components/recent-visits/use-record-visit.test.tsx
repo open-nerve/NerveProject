@@ -5,9 +5,9 @@
  */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import type { RecentVisitKind } from "@nerve/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -38,8 +38,6 @@ function session(answer: (nerve: FakeNerve) => void = (nerve) => nerve.calls.at(
 }
 const bodies = (nerve: FakeNerve) => nerve.calls.map(({ method, path, body }) => [method, path, body]);
 
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 const unhandled = vi.fn();
 const consoles = ["error", "warn", "log", "info", "debug"] as const;
 
@@ -48,23 +46,17 @@ beforeEach(() => {
   unhandled.mockClear();
   process.on("unhandledRejection", unhandled);
   for (const level of consoles) vi.spyOn(console, level);
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   process.off("unhandledRejection", unhandled);
 });
 
 const render = (app: RootStore, kind: RecentVisitKind, id: string | undefined) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={app}>
-        <Visit kind={kind} id={id} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={app}>
+      <Visit kind={kind} id={id} />
+    </StoreContext.Provider>
   );
 /** Lets a second of the fake time pass, for what the page would send or say by then. */
 const later = () => act(async () => vi.advanceTimersByTimeAsync(1_000));

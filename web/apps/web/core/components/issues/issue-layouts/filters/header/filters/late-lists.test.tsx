@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host, root } from "@/lib/fake-dom";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { FilterAssignees } from "./assignee";
 import { FilterProjects } from "./project";
@@ -29,17 +29,8 @@ vi.mock("@/hooks/store/use-project", () => ({
 
 const NONE = "common.search.no_matches_found";
 const section = { appliedFilters: null, handleUpdate: () => {}, searchQuery: "" };
-let host: HTMLDivElement;
-let root: Root;
 beforeEach(() => {
   runInAction(() => (directory.joinedProjectIds = []));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 it.each<{ of: string; early: ReactNode; late: ReactNode; name: string }>([
@@ -57,7 +48,7 @@ it.each<{ of: string; early: ReactNode; late: ReactNode; name: string }>([
   },
   { of: "projects", early: <FilterProjects {...section} />, late: <FilterProjects {...section} />, name: web.name },
 ])("the $of read after the panel opened show in it", async ({ early, late, name }) => {
-  await act(async () => root.render(early));
+  await draw(early);
   expect(host.textContent).toContain(NONE);
   await act(async () => {
     runInAction(() => (directory.joinedProjectIds = [web.id]));

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError, NotMadeError, UnansweredError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -15,8 +15,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<void>[];
 const save = vi.fn<(value: string) => Promise<void>>();
 const nextSave = vi.fn<(value: string) => Promise<void>>();
@@ -32,15 +30,11 @@ beforeEach(async () => {
     return held.sent;
   });
   nextSave.mockReset().mockResolvedValue();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   mounted = true;
   [detail, another] = [await detailInputs(), await detailInputs()];
 });
 afterEach(async () => {
-  if (mounted) await act(async () => root.unmount());
-  host.remove();
+  if (mounted) await takeDown();
   detail.dispose();
   another.dispose();
 });
@@ -91,7 +85,7 @@ function Harness({
   );
 }
 const render = async (kind: Kind, confirmed = "original", submit = save) =>
-  act(async () => root.render(<Harness kind={kind} confirmed={confirmed} submit={submit} />));
+  draw(<Harness kind={kind} confirmed={confirmed} submit={submit} />);
 function input(value: string) {
   const textarea = host.querySelector("textarea")!;
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, value);
@@ -103,7 +97,7 @@ const debounce = async () => {
   await act(async () => {});
 };
 const unmount = async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   mounted = false;
 };
 for (const kind of ["title", "description"] as const) {
@@ -125,9 +119,7 @@ for (const kind of ["title", "description"] as const) {
     await render(kind);
     await type("old owner");
     await debounce();
-    await act(async () =>
-      root.render(<Harness key="another-owner" owner={another} kind={kind} confirmed="new owner" />)
-    );
+    await draw(<Harness key="another-owner" owner={another} kind={kind} confirmed="new owner" />);
     await act(async () => requests[0]!.answer());
     expect(host.querySelector("textarea")!.value).toBe("new owner");
     expect(host.querySelector("output")!.textContent).toBe("saved");

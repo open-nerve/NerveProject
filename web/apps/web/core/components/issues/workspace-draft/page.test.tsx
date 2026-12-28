@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -29,21 +29,15 @@ vi.mock("./draft-issue-block", () => ({
   ),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let container: HTMLDivElement;
-let renderer: Root;
 let config: SWRConfiguration;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   bound.route = { workspaceSlug: "other" };
   config = { provider: () => new Map(), dedupingInterval: 0 };
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
 });
 async function roles(role: 5 | 15) {
@@ -54,26 +48,24 @@ async function roles(role: 5 | 15) {
   tab.nerve.calls.length = 0;
 }
 const render = (empty = false) =>
-  act(async () =>
-    renderer.render(
-      <MemoryRouter>
-        <SWRConfig value={config}>
-          <StoreContext.Provider value={tab.app}>
-            <section aria-label="draft header">
-              <WorkspaceDraftHeader />
-            </section>
-            {empty ? (
-              <WorkspaceDraftEmptyState workspaceSlug="other" />
-            ) : (
-              <WorkspaceDraftIssuesRoot workspaceSlug="other" />
-            )}
-          </StoreContext.Provider>
-        </SWRConfig>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter>
+      <SWRConfig value={config}>
+        <StoreContext.Provider value={tab.app}>
+          <section aria-label="draft header">
+            <WorkspaceDraftHeader />
+          </section>
+          {empty ? (
+            <WorkspaceDraftEmptyState workspaceSlug="other" />
+          ) : (
+            <WorkspaceDraftIssuesRoot workspaceSlug="other" />
+          )}
+        </StoreContext.Provider>
+      </SWRConfig>
+    </MemoryRouter>
   );
 function button(text: string) {
-  const node = [...container.querySelectorAll("button")].find((item) => item.textContent?.trim() === text);
+  const node = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === text);
   expect(node, text).toBeDefined();
   return node!;
 }
@@ -98,8 +90,8 @@ it("personal pagination uses response total, keeps its rows on refusal and retri
   const first = { ...draftOf("first", "id-other"), project_id: null };
   const second = { ...draftOf("second", "id-other"), project_id: null };
   await act(async () => reads()[0]!.answer(json(200, { data: [first], total: 123, next_cursor: "opaque" })));
-  expect(container.querySelector('[aria-label="draft header"]')!.textContent).toContain("123");
-  expect(container.textContent).toContain("other:first");
+  expect(host.querySelector('[aria-label="draft header"]')!.textContent).toContain("123");
+  expect(host.textContent).toContain("other:first");
   await act(async () => button("common.load_more ↓").click());
   await act(async () => until(() => reads().length === 2, "next draft page"));
   expect(reads()[1]).toMatchObject({
@@ -109,22 +101,22 @@ it("personal pagination uses response total, keeps its rows on refusal and retri
   });
   expect(button("common.load_more ↓").disabled).toBe(true);
   await act(async () => reads()[1]!.answer(problem(500, "unavailable")));
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  expect(container.textContent).toContain("other:first");
-  await act(async () => container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(host.textContent).toContain("other:first");
+  await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await act(async () => until(() => reads().length === 3, "retry read"));
   expect(reads()[2]).toMatchObject({ method: "GET", path: "/api/v0/workspaces/other/drafts", query: {} });
   await act(async () => reads()[2]!.answer(json(200, { data: [second], total: 1, next_cursor: null })));
-  expect(container.textContent).toContain("other:second");
-  expect(container.textContent).not.toContain("other:first");
-  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(host.textContent).toContain("other:second");
+  expect(host.textContent).not.toContain("other:first");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(reads().every((call) => call.method === "GET" && call.path.endsWith("/drafts"))).toBe(true);
 });
 it("workspace guests do not fetch personal drafts even while the router still names a member workspace", async () => {
   await roles(5);
   await render();
-  expect(container.textContent).toContain("you_do_not_have_the_permission_to_access_this_page");
-  expect(container.textContent).not.toContain("other:");
+  expect(host.textContent).toContain("you_do_not_have_the_permission_to_access_this_page");
+  expect(host.textContent).not.toContain("other:");
   expect(tab.nerve.calls).toHaveLength(0);
   expect(button("workspace_draft_issues.draft_an_issue").disabled).toBe(true);
 });

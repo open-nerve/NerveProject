@@ -5,9 +5,9 @@
 // assigns them nothing anew. So a second press must not take off the next of them: while the list is open they keep
 // their places, taken off or not. The picker, its select, the stores and HTTP are real.
 import { act, type ReactElement, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
@@ -18,8 +18,6 @@ import { MemberDropdown } from "./dropdown";
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const picked = vi.fn<(value: string[] | string | null) => void>();
 const closed = vi.fn<() => void>();
 beforeEach(async () => {
@@ -38,13 +36,9 @@ beforeEach(async () => {
     if (call.path === "/api/v0/projects/A/members")
       call.answer(json(200, { data: [...members, projectMemberOf(tab.project, "Gil", 5)] }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -60,16 +54,14 @@ function Assignees({ on }: { on: string[] }) {
 }
 /** Draws the picker and opens its list, which reads the project's members. */
 async function open(picker: ReactElement) {
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws"]}>
-          <Routes>
-            <Route path="/:workspaceSlug" element={picker} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <MemoryRouter initialEntries={["/ws"]}>
+        <Routes>
+          <Route path="/:workspaceSlug" element={picker} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();

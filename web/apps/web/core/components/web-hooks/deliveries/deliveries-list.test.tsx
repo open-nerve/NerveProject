@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, WebhookDelivery } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -84,7 +84,6 @@ const LOG = `/api/v0/webhooks/${hook.id}/deliveries`;
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
@@ -94,13 +93,9 @@ beforeEach(() => {
   const acme = workspaceOf("acme", { role: 20 });
   sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
   vi.unstubAllEnvs();
@@ -126,7 +121,7 @@ async function render(path = `/acme/settings/webhooks/${hook.id}/deliveries`) {
     { initialEntries: [path] }
   );
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
   await settle();
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

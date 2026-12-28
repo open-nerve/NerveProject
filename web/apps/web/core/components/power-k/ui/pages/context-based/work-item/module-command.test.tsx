@@ -9,12 +9,12 @@
 // takes no whole set. The table of the commands' bodies is commands.test.tsx's; the stores and HTTP here are real
 // (issueStoreTab), the page under the palette's host as wrapper.tsx runs one.
 import { act, createContext, useContext, useMemo } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
@@ -36,7 +36,7 @@ import { signedIn } from "@/lib/auth/fake-tab";
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, view: Root;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 /** One SWR cache for the test, as the app keeps one across its pages. */
 let cache: Map<string, unknown>;
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
@@ -69,8 +69,7 @@ function View({ page, workItem }: Address) {
     </SWRConfig>
   );
 }
-const render = (page = true, workItem = "A-1") =>
-  act(async () => view.render(<View page={page} workItem={workItem} />));
+const render = (page = true, workItem = "A-1") => draw(<View page={page} workItem={workItem} />);
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const lists = (archived = false) =>
@@ -141,13 +140,9 @@ beforeEach(async () => {
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   cache = new Map();
   opened.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });

@@ -5,9 +5,9 @@
 // nerve's order; an archived module it is in is listed after them, only to be taken out; a pick is one addition or one
 // removal, never the whole set, and the list stays open.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab } from "@/store/issue/fake-issues";
@@ -28,8 +28,6 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let other: Project;
 let alpha: Module, beta: Module, delta: Module, gamma: Module, old: Module, elsewhere: Module;
 const changed = vi.fn();
@@ -49,13 +47,9 @@ beforeEach(async () => {
   await loadArchivedModules(tab.nerve, tab.app.planning.modules, [moduleRowOf(gamma), moduleRowOf(old)], tab.project);
   tab.nerve.calls.length = 0;
   changed.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -77,17 +71,15 @@ async function show(
   } = {}
 ) {
   const { value = [], projectId = tab.project.id, disabled = false, issueName } = props;
-  await act(async () =>
-    renderer.render(
-      <ModuleDropdown
-        projectId={projectId}
-        value={value}
-        onChange={changed}
-        disabled={disabled}
-        issueName={issueName}
-        buttonVariant={props.buttonVariant ?? "border-with-text"}
-      />
-    )
+  await draw(
+    <ModuleDropdown
+      projectId={projectId}
+      value={value}
+      onChange={changed}
+      disabled={disabled}
+      issueName={issueName}
+      buttonVariant={props.buttonVariant ?? "border-with-text"}
+    />
   );
 }
 /** Opens the list, which reads the project's modules: the read, which the caller answers, or not. */

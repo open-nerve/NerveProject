@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -39,7 +39,6 @@ vi.mock("./progress-sidebar/root", () => ({
   ),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let location: Location | undefined;
 function Where() {
   location = useLocation();
@@ -47,25 +46,16 @@ function Where() {
 }
 beforeEach(() => {
   Object.assign(held, { modules: listedModules(), readable: true, gated: [] });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 async function previewing(search: string) {
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
-          <ModulePeekOverview workspaceSlug="acme" projectId="p-web" />
-          <Where />
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
+        <ModulePeekOverview workspaceSlug="acme" projectId="p-web" />
+        <Where />
+      </MemoryRouter>
+    </SWRConfig>
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");

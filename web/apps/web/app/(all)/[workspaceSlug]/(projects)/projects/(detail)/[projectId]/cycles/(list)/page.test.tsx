@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -71,19 +71,11 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={params} />;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.toggle.mockReset();
   Object.assign(held, { mobileHeader: undefined, filters: new CycleFilterStore() });
   held.cycles = listedCycles();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -100,19 +92,17 @@ async function opened(caller: Caller, project: Partial<Project> = {}) {
     project
   );
   Object.assign(held, { permissions, projects });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles`]}>
-          <Routes>
-            <Route path=":workspaceSlug/projects/:projectId/cycles" element={<RouteOf Component={routeOf(Layout)} />}>
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/settings/projects/:projectId/features/cycles" element={<p>the features</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles`]}>
+        <Routes>
+          <Route path=":workspaceSlug/projects/:projectId/cycles" element={<RouteOf Component={routeOf(Layout)} />}>
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+          <Route path=":workspaceSlug/settings/projects/:projectId/features/cycles" element={<p>the features</p>} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   return { acme, web };

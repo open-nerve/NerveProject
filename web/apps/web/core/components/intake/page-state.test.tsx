@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { defaultFilters } from "@/lib/intake/filters";
 import { IntakePageStateProvider, useIntakePageState } from "./page-state";
@@ -23,39 +23,29 @@ function Read() {
   return null;
 }
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   held.state = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const address = (search: string) => `/acme/projects/p-web/intake${search}`;
 /** The intake page opens at the address, its state under the layout's provider. */
 const mount = (search = "?currentTab=open") =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[address(search)]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/projects/:projectId/intake"
-            element={
-              <IntakePageStateProvider>
-                <Read />
-              </IntakePageStateProvider>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter initialEntries={[address(search)]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId/intake"
+          element={
+            <IntakePageStateProvider>
+              <Read />
+            </IntakePageStateProvider>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 /** The page leaves: nothing of it is mounted. */
-const leave = () => act(async () => root.render(null));
+const leave = () => draw(null);
 /** The page goes to the address's search, as the tabs or a link go there. */
 const go = (search: string) => act(async () => void held.navigate!(address(search)));
 /** The page's filters as it changes them, then as it renders with them. */

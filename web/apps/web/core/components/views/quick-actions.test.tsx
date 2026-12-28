@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
 import { toasts } from "@/lib/fake-toast";
 import { its, type Caller } from "@/store/user/fake-permissions";
@@ -42,17 +42,9 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.copy.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /**
@@ -64,7 +56,7 @@ async function shown(caller: Caller, owned: boolean) {
   const bugs = viewOf(web, "Bugs", owned ? ME : "u-ann", { description: "Open bugs, the urgent first" });
   await loadViews(nerve, views, web, [bugs]);
   Object.assign(held, { views, permissions });
-  await act(async () => root.render(<ViewPages path={`/${acme.slug}/projects/${web.id}/views`} />));
+  await draw(<ViewPages path={`/${acme.slug}/projects/${web.id}/views`} />);
   await settle();
   return { bugs, link: `/${acme.slug}/projects/${web.id}/views/${bugs.id}` };
 }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationUnreadCount } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { handed } from "@/lib/fake-session-swr";
@@ -29,31 +29,21 @@ vi.mock("@/components/workspace/sidebar/help-section/root", () => ({ HelpMenuRoo
 vi.mock("@/components/workspace/sidebar/user-menu-root", () => ({ UserMenuRoot: () => null }));
 vi.mock("@/components/workspace/sidebar/workspace-menu-root", () => ({ WorkspaceMenuRoot: () => null }));
 
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_000_000 });
   handed.length = 0;
   held.tab = await notificationTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The top navigation on the page at path, a workspace's (/:workspaceSlug/…) or none's ("/"). */
 const render = (path: string) =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/:workspaceSlug/*" element={<TopNavigationRoot />} />
-          <Route path="/" element={<TopNavigationRoot />} />
-        </Routes>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/:workspaceSlug/*" element={<TopNavigationRoot />} />
+        <Route path="/" element={<TopNavigationRoot />} />
+      </Routes>
+    </MemoryRouter>
   );
 const link = () => host.querySelector("a");
 /** The link's dot, which says it by its data attribute, not by its look. */

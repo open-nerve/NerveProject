@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -36,25 +36,18 @@ vi.mock("@/layouts/auth-layout/project-wrapper", () => ({
 }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let root: Root;
-let container: HTMLDivElement;
 let cache: Cache<unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   ui.navigate.mockReset();
   tab = await issueStoreTab();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await takeDown();
   tab.app.dispose();
 });
-const mount = async (child: React.ReactNode) =>
-  act(async () => root.render(<SWRConfig value={{ provider: () => cache }}>{child}</SWRConfig>));
+const mount = async (child: React.ReactNode) => draw(<SWRConfig value={{ provider: () => cache }}>{child}</SWRConfig>);
 const page = (id = "one") => (
   <Page
     {...{
@@ -81,10 +74,10 @@ it("a refused ID entry retains an error state with a workspace projects destinat
   await mount(page());
   await firstRequest();
   await act(async () => tab.nerve.calls[0]!.answer(problem(404, "issue.not_found")));
-  await act(async () => until(() => !!container.querySelector("button"), "entry refusal"));
+  await act(async () => until(() => !!host.querySelector("button"), "entry refusal"));
   expect(ui.navigate).not.toHaveBeenCalled();
   await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...host.querySelectorAll("button")]
       .find((button) => button.textContent === "issue.empty_state.issue_detail.primary_button.text")!
       .click()
   );
@@ -119,9 +112,9 @@ it.each(["id", "archived"])("%s entry exposes a native refusal and a read-only r
     tab.nerve.calls[0]!.answer(problem(403, "forbidden"));
     await vi.advanceTimersByTimeAsync(20);
   });
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
   await act(async () => {
-    [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
+    [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
     await until(() => tab.nerve.to(path).length === 2, "entry retry");
   });
   expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([
@@ -143,6 +136,6 @@ it("the archive page and its header read a guest's work item once, by which the 
   expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([["GET", "/api/v0/issues/one"]]);
   await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf("one"), sequence_id: 42 })));
   await act(async () =>
-    until(() => container.textContent?.includes(`${tab.project.identifier}-42`) === true, "archive identity")
+    until(() => host.textContent?.includes(`${tab.project.identifier}-42`) === true, "archive identity")
   );
 });

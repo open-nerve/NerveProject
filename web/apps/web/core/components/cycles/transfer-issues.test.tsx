@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { dialog, settle } from "@/components/common/fake-quick-actions";
 import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -30,16 +30,8 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("./modal", () => ({ CycleCreateUpdateModal: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /**
@@ -52,7 +44,7 @@ async function at(page: string, caller: Caller = its.admin, names?: string[]) {
   const rows = cyclesOf(web).filter((row) => names?.includes(row.name) ?? true);
   held.cycles = transferCycles(rows);
   const path = page.replace(/<(\w+)>/, (_, name: string) => rows.find((row) => row.name === name)?.id ?? name);
-  await act(async () => root.render(<TransferPages path={`/${acme.slug}/projects/${web.id}/${path}`} />));
+  await draw(<TransferPages path={`/${acme.slug}/projects/${web.id}/${path}`} />);
   await settle();
   return Object.fromEntries(rows.map((row) => [row.name, row.id]));
 }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { listedModules } from "@/components/modules/fake-module-lists";
@@ -47,7 +47,7 @@ vi.mock("../use-favorite-command", () => ({
   }),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
+let commands: TPowerKCommandConfig[];
 const ctx = (): TPowerKContext => contextOf({ params: held.params, activeContext: "module" });
 const Commands = observer(function Commands() {
   commands = usePowerKModuleContextBasedActions();
@@ -56,13 +56,6 @@ const Commands = observer(function Commands() {
 beforeEach(() => {
   held.copy.mockReset().mockResolvedValue(undefined);
   held.modules = listedModules();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /**
@@ -80,7 +73,7 @@ async function onPage(caller: Caller, project: Partial<Project> = {}, fields: Pa
   held.permissions = permissions;
   held.modules.show(auth.archived_at ? "archive" : "modules", web.id, [moduleRowOf(auth)]);
   held.params = { workspaceSlug: acme.slug, projectId: web.id, moduleId: auth.id };
-  await act(async () => root.render(<Commands />));
+  await draw(<Commands />);
   return auth;
 }
 

@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type { Root } from "react-dom/client";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { StateItem } from "./state-item";
 
@@ -37,23 +36,10 @@ vi.mock("./create-update/update", () => ({
 }));
 
 const review = stateOf(projectOf("WEB", "w-acme"), "Review", "started", 70000);
-let host: HTMLDivElement;
-let root: Root;
-beforeEach(() => {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
 
 /** Shows Review's row, one of totalStates in its group, its controls withheld or not. */
 const show = (totalStates = 2, disabled = false) =>
-  act(async () =>
-    root.render(<StateItem groupKey="started" totalStates={totalStates} state={review} disabled={disabled} />)
-  );
+  draw(<StateItem groupKey="started" totalStates={totalStates} state={review} disabled={disabled} />);
 const press = () => act(async () => host.querySelector("button")!.click());
 const row = () => host.querySelector(".group")!;
 

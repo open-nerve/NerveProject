@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import type { Navigation } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import AppProgressBar from "./AppProgressBar";
 
 // When the bar at the top of the page is there: from a navigation's start until it is over, whatever it goes through.
@@ -24,18 +24,13 @@ vi.mock("@bprogress/core", () => ({
   },
 }));
 
-let root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(bar, { on: false, started: 0 });
-  root = createRoot(document.createElement("div"));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
 });
 const go = (state: Navigation["state"]) => {
   navigation.state = state;
-  return act(async () => root.render(<AppProgressBar />));
+  return draw(<AppProgressBar />);
 };
 const pass = () => act(async () => void (await vi.advanceTimersByTimeAsync(1)));
 

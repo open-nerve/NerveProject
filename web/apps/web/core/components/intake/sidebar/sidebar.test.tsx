@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -70,7 +70,7 @@ const Page = observer(function Page() {
 });
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal(
@@ -98,34 +98,28 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
 const render = (search = "?currentTab=open") =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/intake"
+            element={
+              <IntakePageStateProvider>
+                <Page />
+              </IntakePageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 /** The read of p-web's list nerve receives after the `before` reads it received so far. */

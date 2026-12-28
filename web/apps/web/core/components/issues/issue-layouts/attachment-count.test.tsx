@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, IssueListPage, ProjectPreferences } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -35,8 +35,6 @@ class QuietObserver {
 }
 type Layout = "list" | "kanban" | "spreadsheet";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const row = (id: string, attachment_count: number, changes: Partial<Issue> = {}) =>
   listIssue(id, 10, { attachment_count, priority: "high", ...changes });
 const many = row("many", 51);
@@ -64,24 +62,18 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   bound.app = tab.app;
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 async function render(children: ReactNode) {
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter>{children}</MemoryRouter>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 }
 async function mount(

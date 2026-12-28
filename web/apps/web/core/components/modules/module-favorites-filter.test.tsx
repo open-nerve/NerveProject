@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Favorite, Workspace } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
@@ -57,20 +57,12 @@ vi.mock("./module-card-item", () => ({
 }));
 vi.mock("./module-peek-overview", () => ({ ModulePeekOverview: () => null, usePeekModule: () => [null, () => null] }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   held.filters = new ModuleFilterStore();
   held.modules = listedModules();
   held.favorites = favoritesTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -85,12 +77,10 @@ async function rendered(caller: Caller, node: (projectId: string) => ReactNode, 
   const { permissions, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, workspace: acme });
   if (favorites) await loadFavorites(held.favorites.nerve, held.favorites.store, favorites);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
+    </SWRConfig>
   );
   return web;
 }

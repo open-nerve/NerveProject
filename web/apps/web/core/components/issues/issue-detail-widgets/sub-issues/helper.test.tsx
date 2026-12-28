@@ -4,10 +4,10 @@
 // change of it is out: the write queue takes every change in its turn. And its two dates, shown as one, are worked by
 // the keyboard as by a pointer; its name opens the work item beside the page, on a phone in its place.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -24,8 +24,6 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let row: IssueDetail;
 beforeEach(async () => {
   device.isMobile = false;
@@ -48,14 +46,10 @@ beforeEach(async () => {
     if (call.path === "/api/v0/projects/A/members")
       call.answer(json(200, { data: members.map((name) => projectMemberOf(tab.project, name)) }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-  await draw();
+  await show();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const Elsewhere = () => useLocation().pathname;
@@ -77,25 +71,23 @@ function Row() {
 }
 
 /** Draws the row under its parent's detail, on the page's one route; on another page, its address. */
-const draw = () =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug"
-              element={
-                <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
-                  <Row />
-                </IssueDetailHost>
-              }
-            />
-            <Route path="*" element={<Elsewhere />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+const show = () =>
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <MemoryRouter initialEntries={["/ws"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug"
+            element={
+              <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
+                <Row />
+              </IssueDetailHost>
+            }
+          />
+          <Route path="*" element={<Elsewhere />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -232,7 +224,7 @@ it.each([
   { on: "a phone", isMobile: true, peeked: undefined, at: "/ws/browse/A-1" },
 ])("on $on, its name opens the work item: beside the page, $peeked; in its place, $at", async (expected) => {
   device.isMobile = expected.isMobile;
-  await draw();
+  await show();
   await press(() => host.querySelector<HTMLAnchorElement>('a[href="/ws/browse/A-1"]')!, click);
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(expected.peeked);
   if (expected.at) expect(host.textContent).toBe(expected.at);

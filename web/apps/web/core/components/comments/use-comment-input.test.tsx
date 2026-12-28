@@ -3,9 +3,9 @@
 // What becomes of a comment's input once nerve has answered what was sent of it, the user having gone on meanwhile, as
 // in a body drawn since: the real input, kept as a detail keeps it (../issues/fake-detail-inputs.tsx).
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
@@ -22,29 +22,23 @@ const Form = observer(function Form({ comment = NOTHING }: { comment?: string })
 });
 /** nerve has the comment so now, as the page draws it. */
 const edits = (comment: string) =>
-  act(async () =>
-    root.render(
-      <Kept by={kept.inputs}>
-        <Form comment={comment} />
-      </Kept>
-    )
+  draw(
+    <Kept by={kept.inputs}>
+      <Form comment={comment} />
+    </Kept>
   );
-let root: Root;
 let kept: Awaited<ReturnType<typeof detailInputs>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   kept = await detailInputs();
-  root = createRoot(document.createElement("div"));
-  await act(async () =>
-    root.render(
-      <Kept by={kept.inputs}>
-        <Form />
-      </Kept>
-    )
+  await draw(
+    <Kept by={kept.inputs}>
+      <Form />
+    </Kept>
   );
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   kept.dispose();
 });
 

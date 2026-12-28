@@ -8,7 +8,6 @@
 // filters reading none of their own.
 import { act } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,6 +20,7 @@ import {
   type TWorkItemFilterExpression,
   type TWorkItemFilterProperty,
 } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/base";
 import { answered, json } from "@/lib/auth/fake-nerve";
@@ -41,21 +41,15 @@ class NoObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 let changes: TWorkItemFilterExpression[];
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("ResizeObserver", NoObserver);
   tab = await issueStoreTab();
   changes = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -104,33 +98,31 @@ async function render(
   expression: TWorkItemFilterExpression = {},
   { update = (value: TWorkItemFilterExpression) => void changes.push(value), beside = null as ReactNode } = {}
 ) {
-  await act(async () =>
-    view.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <StoreContext.Provider value={tab.app as never}>
-          {beside}
-          <WorkItemFiltersHOC
-            entityId="A"
-            entityType={EIssuesStoreType.PROJECT}
-            workspaceSlug="ws"
-            projectId="A"
-            memberIds={[]}
-            stateIds={[]}
-            labelIds={[]}
-            filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE[page]!.filters}
-            initialWorkItemFilters={{
-              richFilters: expression,
-              displayFilters: undefined,
-              displayProperties: undefined,
-              kanbanFilters: undefined,
-            }}
-            updateFilters={update}
-          >
-            {({ filter }) => filter && <Chips filter={filter} />}
-          </WorkItemFiltersHOC>
-        </StoreContext.Provider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <StoreContext.Provider value={tab.app as never}>
+        {beside}
+        <WorkItemFiltersHOC
+          entityId="A"
+          entityType={EIssuesStoreType.PROJECT}
+          workspaceSlug="ws"
+          projectId="A"
+          memberIds={[]}
+          stateIds={[]}
+          labelIds={[]}
+          filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE[page]!.filters}
+          initialWorkItemFilters={{
+            richFilters: expression,
+            displayFilters: undefined,
+            displayProperties: undefined,
+            kanbanFilters: undefined,
+          }}
+          updateFilters={update}
+        >
+          {({ filter }) => filter && <Chips filter={filter} />}
+        </WorkItemFiltersHOC>
+      </StoreContext.Provider>
+    </SWRConfig>
   );
   return tab.app.workItemFilters.getFilter(EIssuesStoreType.PROJECT, "A")!;
 }

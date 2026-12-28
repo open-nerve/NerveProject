@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -35,8 +35,6 @@ vi.mock("@/components/core/description-versions", () => ({
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 function Host() {
   const issueOperations = useIssueOperations("ws", "A", "x");
   return (
@@ -58,24 +56,18 @@ beforeEach(async () => {
   tab.nerve.respond = (call) => {
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Host />
-          </IssueDetailHost>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+          <Host />
+        </IssueDetailHost>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -86,7 +78,7 @@ const edit = (index: number, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const leave = () => act(async () => renderer.render(null));
+const leave = () => draw(null);
 const answer = (index: number, html: string) =>
   act(async () =>
     writes()[index]!.answer(

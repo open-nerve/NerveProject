@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { acme, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageHeader } from "./page-header";
@@ -23,17 +22,12 @@ vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: ()
 vi.mock("@/components/intake/modals/create-modal", () => ({ IntakeIssueCreateModalRoot: () => null }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -49,15 +43,13 @@ async function webIs(fields: Partial<Project>) {
   if (web.archived_at) await loadArchivedProjects(tab.nerve, store, acme, [web]);
 }
 /** The header of WEB's intake page, at its address. */
-const draw = () =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
-        <Routes>
-          <Route path="/:workspaceSlug/projects/:projectId/intake" element={<IntakePageHeader />} />
-        </Routes>
-      </MemoryRouter>
-    )
+const show = () =>
+  draw(
+    <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
+      <Routes>
+        <Route path="/:workspaceSlug/projects/:projectId/intake" element={<IntakePageHeader />} />
+      </Routes>
+    </MemoryRouter>
   );
 const add = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "add_work_item");
 
@@ -68,7 +60,7 @@ describe("IntakePageHeader", () => {
     ["a guest", GUEST],
   ] as const)("offers %s of the project Add work item while its intake is on", async (_, role) => {
     await webIs({ member_role: role });
-    await draw();
+    await show();
     expect(add()).toBeDefined();
   });
 
@@ -81,13 +73,13 @@ describe("IntakePageHeader", () => {
     ],
   ])("offers no Add work item %s", async (_, fields) => {
     await webIs(fields);
-    await draw();
+    await show();
     expect(add()).toBeUndefined();
   });
 
   it("names the intake's breadcrumb in the page's language, a link to the intake page", async () => {
     await webIs({ member_role: ADMIN });
-    await draw();
+    await show();
     const crumb = [...host.querySelectorAll("a")].find((link) => link.textContent?.includes("sidebar.intake"));
     expect(crumb?.getAttribute("href")).toBe("/acme/projects/p-web/intake");
     expect(host.textContent).not.toContain("Intake");
@@ -96,7 +88,7 @@ describe("IntakePageHeader", () => {
   it("reads the route's project, not the router store's", async () => {
     await webIs({ member_role: GUEST });
     runInAction(() => tab.app.router.setQuery({ workspaceSlug: "acme", projectId: "p-ops" }));
-    await draw();
+    await show();
     expect(add()).toBeDefined();
   });
 });

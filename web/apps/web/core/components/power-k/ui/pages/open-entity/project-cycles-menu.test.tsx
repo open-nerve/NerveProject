@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { refusal } from "@/lib/fake-refusal";
@@ -40,7 +40,6 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 beforeEach(() => {
   vi.useFakeTimers();
@@ -49,13 +48,9 @@ beforeEach(() => {
   held.select.mockReset();
   held.cycles = listedCycles();
   held.project = {};
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   // oxlint-disable-next-line no-extend-native -- restores jsdom's own after the stand-in.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -78,17 +73,15 @@ async function opened(caller: Caller, project: Partial<Project> = {}, wrapped = 
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects, project });
   const context = contextOf({ params: { workspaceSlug: acme.slug, projectId: web.id } });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        {wrapped && <WrapperRead projectId={web.id} />}
-        <Command shouldFilter={false}>
-          <Command.List>
-            <PowerKOpenProjectCyclesMenu context={context} handleSelect={held.select} />
-          </Command.List>
-        </Command>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      {wrapped && <WrapperRead projectId={web.id} />}
+      <Command shouldFilter={false}>
+        <Command.List>
+          <PowerKOpenProjectCyclesMenu context={context} handleSelect={held.select} />
+        </Command.List>
+      </Command>
+    </SWRConfig>
   );
   await settle();
   return web;

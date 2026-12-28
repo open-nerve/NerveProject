@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { dialog, settle, where } from "@/components/common/fake-quick-actions";
 import { listViews } from "@/components/views/fake-view-pages";
 import { problem, type FakeNerve } from "@/lib/auth/fake-nerve";
@@ -59,18 +59,10 @@ vi.mock("@/components/ui/loader/view-list-loader", () => ({
   ViewListLoader: () => <p role="status">views loading</p>,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   held.toggle.mockReset();
   held.members = standInMembers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const text = () => host.textContent ?? "";
@@ -103,7 +95,7 @@ async function search(query: string) {
 async function opened(caller: Caller, fields: Partial<Project> = {}) {
   const tab = await viewsTab(caller, fields);
   Object.assign(held, { views: tab.views, permissions: tab.permissions, projects: tab.projects });
-  await act(async () => root.render(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />));
+  await draw(<ListPages path={`/${tab.acme.slug}/projects/${tab.web.id}/views`} />);
   await settle();
   return tab;
 }

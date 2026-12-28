@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type PropsWithChildren } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -27,8 +27,6 @@ vi.mock("@nerve/ui", async (original) => ({
     isOpen ? <div role="dialog">{children}</div> : null,
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 function Host() {
   const issueOperations = useIssueOperations("ws", "A", "x");
   return (
@@ -48,10 +46,7 @@ beforeEach(async () => {
     else if (call.path === "/api/v0/issues/next") call.answer(json(200, issueDetailOf("next")));
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
-  await act(async () => renderer.render(<Host />));
+  await draw(<Host />);
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="issue.add.parent"]')!.click());
   await act(async () => {
     const input = host.querySelector("input")!;
@@ -61,8 +56,7 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const select = async () => {

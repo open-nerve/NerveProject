@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { Where, settle, where } from "@/components/common/fake-quick-actions";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
@@ -64,7 +64,6 @@ const SPREADSHEET: Pick<View, "display_filters" | "display_properties"> = {
 };
 
 let sent: HeldChange<View>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   closed.mockReset();
@@ -72,31 +71,22 @@ beforeEach(() => {
   sent = heldChange<View>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The workspace's dialog, open on its views list: the change of viewId; none, a new view's, of content if given. */
 async function open(viewId?: string, content?: ViewContent) {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[list]}>
-        <CreateUpdateViewModal
-          isOpen
-          handleClose={closed}
-          workspaceSlug="acme"
-          container={inAcme}
-          viewId={viewId}
-          content={content}
-        />
-        <Where />
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[list]}>
+      <CreateUpdateViewModal
+        isOpen
+        handleClose={closed}
+        workspaceSlug="acme"
+        container={inAcme}
+        viewId={viewId}
+        content={content}
+      />
+      <Where />
+    </MemoryRouter>
   );
   await settle();
 }

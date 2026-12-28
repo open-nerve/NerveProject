@@ -5,9 +5,9 @@
  */
 
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { ProjectCreationForm } from "@/components/project/create/use-create-project";
 import { getProjectFormValues } from "@/components/project/create/utils";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -30,8 +30,6 @@ class NoResize {
   disconnect(): void {}
 }
 
-let root: Root;
-let container: HTMLElement;
 let form: UseFormReturn<ProjectCreationForm> | undefined;
 
 /**
@@ -66,7 +64,7 @@ function renderedForm(): UseFormReturn<ProjectCreationForm> {
 
 /** The control of id, and what its description says (the text of the elements its aria-describedby names). */
 function described(id: string) {
-  const control = container.querySelector(`#${id}`);
+  const control = host.querySelector(`#${id}`);
   const ids = control?.getAttribute("aria-describedby")?.split(" ") ?? [];
   const description = ids.map((each) => document.getElementById(each)?.textContent ?? "").join(" ");
   return { control, invalid: control?.getAttribute("aria-invalid"), description };
@@ -75,7 +73,7 @@ function described(id: string) {
 /** What the control of id said of itself each time it took the focus from now on, as it took it (its focus event). */
 function focusesOf(id: string): { invalid: string | null | undefined; description: string }[] {
   const taken: { invalid: string | null | undefined; description: string }[] = [];
-  container.querySelector(`#${id}`)?.addEventListener("focus", () => {
+  host.querySelector(`#${id}`)?.addEventListener("focus", () => {
     const { invalid, description } = described(id);
     taken.push({ invalid, description });
   });
@@ -84,17 +82,11 @@ function focusesOf(id: string): { invalid: string | null | undefined; descriptio
 
 beforeEach(async () => {
   vi.stubGlobal("ResizeObserver", NoResize);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => {
-    root.render(<Harness onForm={(each) => (form = each)} />);
-  });
+  await draw(<Harness onForm={(each) => (form = each)} />);
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await takeDown();
   form = undefined;
 });
 

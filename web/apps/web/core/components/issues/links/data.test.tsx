@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueLink } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
@@ -54,8 +54,6 @@ vi.mock("@nerve/ui", () => ({
     ),
   }),
 }));
-let renderer: Root;
-let container: HTMLElement;
 const close = vi.fn();
 let modals: ReturnType<typeof useIssueDetailModals>;
 function Host({ id = "x" }: { id?: string }) {
@@ -88,26 +86,20 @@ beforeEach(async () => {
   binding.tab = await issueStoreTab();
   for (const id of ["x", "other"])
     binding.tab.app.issue.issues.acceptRead(issueDetailOf(id), binding.tab.app.issue.captureRead());
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
-const render = (id = "x") => act(async () => renderer.render(<Host id={id} />));
+const render = (id = "x") => draw(<Host id={id} />);
 const fill = (id: string, value: string) =>
   act(async () => {
-    const input = container.querySelector<HTMLInputElement>(`#${id}`)!;
+    const input = host.querySelector<HTMLInputElement>(`#${id}`)!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 const submit = () =>
-  act(async () =>
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
-  );
+  act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 it.each([undefined, "data:image/png;base64,aWNvbg=="])(
   "renders only the native embedded favicon (%s), never the source URL",
   async (favicon) => {
@@ -123,8 +115,8 @@ it.each([undefined, "data:image/png;base64,aWNvbg=="])(
     read.call.answer(json(200, { data: [link] }));
     await read.promise;
     await render();
-    expect(container.querySelector("a")?.textContent).toContain(link.url);
-    expect(container.querySelector("img")?.getAttribute("src")).toBe(favicon);
+    expect(host.querySelector("a")?.textContent).toContain(link.url);
+    expect(host.querySelector("img")?.getAttribute("src")).toBe(favicon);
   }
 );
 it.each([200, 500])(
@@ -139,7 +131,7 @@ it.each([200, 500])(
     expect(close).not.toHaveBeenCalled();
     await act(async () => nerve.to("/api/v0/issues/x/links")[0]!.answer(problem(403, "forbidden")));
     expect(close).not.toHaveBeenCalled();
-    expect(container.querySelector<HTMLInputElement>("#title")?.value).toBe("Keep my title");
+    expect(host.querySelector<HTMLInputElement>("#title")?.value).toBe("Keep my title");
     await submit();
     await until(() => nerve.to("/api/v0/issues/x/links").length === 2, "retry POST");
     const call = nerve.to("/api/v0/issues/x/links")[1]!;
@@ -154,15 +146,15 @@ it.each([200, 500])(
     );
     expect(close).toHaveBeenCalledTimes(1);
     if (status === 500) {
-      expect(container.querySelector('[role="alert"]')).not.toBeNull();
+      expect(host.querySelector('[role="alert"]')).not.toBeNull();
       await act(async () => {
-        [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
+        [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
       });
       await until(() => nerve.to("/api/v0/issues/x").length === 2, "read-only retry");
       await act(async () =>
         nerve.to("/api/v0/issues/x")[1]!.answer(json(200, { ...issueDetailOf("x"), link_count: 9 }))
       );
-      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
       expect(nerve.calls.filter((entry) => entry.method === "POST")).toHaveLength(2);
     }
   }
@@ -184,7 +176,7 @@ it("the edit of a link takes over what is changed elsewhere, but for what the us
   await links({ url: "https://old.test/", title: "Old" });
   await render();
   await act(async () => modals.setIssueLinkData(app.issue.issueDetail.link.getLinkById("x", "link")!));
-  const [url, title] = ["url", "title"].map((id) => container.querySelector<HTMLInputElement>(`#${id}`)!);
+  const [url, title] = ["url", "title"].map((id) => host.querySelector<HTMLInputElement>(`#${id}`)!);
   const shown = () => [url!.isConnected, url!.value, title!.value];
   expect(shown()).toEqual([true, "https://old.test/", "Old"]);
   await links({ url: "https://new.test/", title: "New" });

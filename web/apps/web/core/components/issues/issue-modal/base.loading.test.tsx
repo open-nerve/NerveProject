@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
 import type { Issue } from "@nerve/api-client";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
@@ -92,8 +92,6 @@ class NoResize {
   unobserve() {}
   disconnect() {}
 }
-let root: Root;
-let container: HTMLElement;
 /** The work items nerve refuses to give. */
 let refused: Set<string>;
 let native: Mock<(call: Call) => void>;
@@ -131,13 +129,6 @@ beforeEach(() => {
     else if (!app.issue.verification.isUnsettled(id)) call.answer(json(200, core(id)));
   });
   nerve.respond = (call) => native(call);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
 });
 async function render(source = "source", isOpen = true, parentId: string | undefined = undefined) {
   const props: IssuesModalProps = {
@@ -149,16 +140,14 @@ async function render(source = "source", isOpen = true, parentId: string | undef
     isOpen,
     onClose: ui.close,
   };
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <CreateUpdateIssueModalBase {...props} />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <CreateUpdateIssueModalBase {...props} />
+    </StoreContext.Provider>
   );
 }
 async function title(value: string) {
-  const input = container.querySelector<HTMLInputElement>("input[name=name]")!;
+  const input = host.querySelector<HTMLInputElement>("input[name=name]")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -166,21 +155,21 @@ async function title(value: string) {
 }
 async function submit() {
   await act(async () => {
-    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
 }
 function retry() {
-  const retryButton = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry");
+  const retryButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry");
   expect(retryButton).toBeDefined();
   return retryButton!;
 }
 it("a refused read shows a retryable error in Base/Form, preserving input and blocking fake-empty submit", async () => {
   refused.add("source");
   await render();
-  expect(container.querySelector("[role=alert]")).not.toBeNull();
-  expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
-  expect(container.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
-  const draftSave = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+  expect(host.querySelector("[role=alert]")).not.toBeNull();
+  expect(host.querySelector("textarea[aria-label=description]")).toBeNull();
+  expect(host.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
+  const draftSave = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (button) => button.textContent === "save_to_drafts"
   );
   expect(draftSave).toBeDefined();
@@ -193,9 +182,9 @@ it("a refused read shows a retryable error in Base/Form, preserving input and bl
   expect(ui.update).not.toHaveBeenCalled();
   refused.clear();
   await act(async () => retry().click());
-  expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep my title");
-  expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
+  expect(host.querySelector("[role=alert]")).toBeNull();
+  expect(host.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep my title");
+  expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
   await submit();
   expect(ui.create).toHaveBeenCalledExactlyOnceWith(
     project.id,
@@ -207,7 +196,7 @@ const reads = () => nerve.calls.map((call) => call.path).filter((path) => path.s
 it("reads the work item alone, neither what belongs to it nor what it is under", async () => {
   await render();
   expect(reads()).toEqual(["/api/v0/issues/source"]);
-  expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
+  expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
 });
 it.each(["given", "refused", "on its way"])(
   "names the parent the tab does not hold by its own read: %s",
@@ -220,8 +209,8 @@ it.each(["given", "refused", "on its way"])(
       });
     await render("source", true, "parent");
     expect(reads().toSorted()).toEqual(["/api/v0/issues/parent", "/api/v0/issues/source"]);
-    expect(container.textContent?.includes("The parent")).toBe(read === "given");
-    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(host.textContent?.includes("The parent")).toBe(read === "given");
+    expect(host.querySelector("[role=alert]")).toBeNull();
     await submit();
     expect(ui.create).toHaveBeenCalledExactlyOnceWith(
       project.id,
@@ -245,11 +234,9 @@ it.each(["resolve", "reject"])(
         nerve.to("/api/v0/issues/old")[0]!.answer(json(200, { ...core("old"), description_html: "<p>stale</p>" }));
       else nerve.to("/api/v0/issues/old")[0]!.answer(problem(403, "old-refused"));
     });
-    expect(container.querySelector("[role=alert]")).toBeNull();
-    expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Current input");
-    expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe(
-      "<p>current</p>"
-    );
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(host.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Current input");
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>current</p>");
     await submit();
     expect(ui.create).toHaveBeenCalledWith(
       project.id,
@@ -263,15 +250,15 @@ it("closing during load consumes its late failure and reopening can load another
     if (call.path !== "/api/v0/issues/old") fallback(call);
   });
   await render("old");
-  const discard = [...container.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
+  const discard = [...host.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
   await act(async () => discard.click());
   expect(ui.close).toHaveBeenCalledTimes(1);
   await render("old", false);
   await act(async () => nerve.to("/api/v0/issues/old")[0]!.answer(problem(403, "closed-refused")));
-  expect(container.querySelector("form")).toBeNull();
+  expect(host.querySelector("form")).toBeNull();
   await render("current");
-  expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
+  expect(host.querySelector("[role=alert]")).toBeNull();
+  expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
 });
 it("a response without actual HTML is an error rather than a successful empty clone", async () => {
   sourceHasHtml = false;
@@ -279,14 +266,14 @@ it("a response without actual HTML is an error rather than a successful empty cl
   const authority = nerve.calls.at(-1)!;
   expect(authority.path).toBe("/api/v0/issues/source");
   await act(async () => authority.answer(json(200, core("source"))));
-  expect(container.querySelector("[role=alert]")).not.toBeNull();
+  expect(host.querySelector("[role=alert]")).not.toBeNull();
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
 });
 it("a real empty HTML detail remains a valid editable description", async () => {
   sourceHtml = "";
   await render();
-  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(host.querySelector("[role=alert]")).toBeNull();
   await submit();
   expect(ui.create).toHaveBeenCalledExactlyOnceWith(project.id, expect.objectContaining({ description_html: "" }));
 });
@@ -298,21 +285,19 @@ it.each(["<p>source</p>", ""])(
     refused.add("source");
     await render("source");
     await title("Keep for retry");
-    const discard = [...container.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
+    const discard = [...host.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
     await act(async () => discard.click());
-    const save = [...container.querySelectorAll("button")].find((button) => button.textContent === "save_to_drafts")!;
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "save_to_drafts")!;
     expect(save.disabled).toBe(true);
     expect(ui.draft).not.toHaveBeenCalled();
-    const cancel = [...container.querySelectorAll("button")].find((button) => button.textContent === "cancel")!;
+    const cancel = [...host.querySelectorAll("button")].find((button) => button.textContent === "cancel")!;
     await act(async () => cancel.click());
     refused.clear();
     await act(async () => retry().click());
-    expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep for retry");
-    const discardAfterRetry = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "discard"
-    )!;
+    expect(host.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep for retry");
+    const discardAfterRetry = [...host.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
     await act(async () => discardAfterRetry.click());
-    const saveAfterRetry = [...container.querySelectorAll("button")].find(
+    const saveAfterRetry = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === "save_to_drafts"
     )!;
     expect(saveAfterRetry.disabled).toBe(false);
@@ -338,7 +323,7 @@ it.each(["closed", "source", "unmounted"])(
     expect(ui.create).toHaveBeenCalledTimes(1);
     if (scope === "closed") await render("source", false);
     else if (scope === "source") await render("another");
-    else await act(async () => root.render(null));
+    else await draw(null);
     await act(async () => pending.answer(issueOf("created", project.id, project.workspace_id)));
     expect(ui.close).not.toHaveBeenCalled();
     expect(toasts).toEqual([]);

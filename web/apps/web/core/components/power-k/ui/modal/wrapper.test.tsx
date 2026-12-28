@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { TPowerKCommandsListProps } from "./commands-list";
@@ -27,7 +27,6 @@ vi.mock("./header", () => ({
     <button onClick={() => onSearchChange("fresh query")}>{searchTerm || "empty"}</button>
   ),
 }));
-let root: Root, host: HTMLDivElement;
 const context = contextOf({
   params: { workspaceSlug: "ws" },
   setShouldShowContextBasedActions: ui.context,
@@ -35,27 +34,18 @@ const context = contextOf({
 });
 const Empty = () => null;
 const render = (isOpen: boolean, given: Partial<TPowerKContext> = {}) =>
-  act(async () =>
-    root.render(
-      <ProjectsAppPowerKModalWrapper
-        commandsListComponent={Empty}
-        context={{ ...context, ...given }}
-        isOpen={isOpen}
-        onClose={ui.close}
-      />
-    )
+  draw(
+    <ProjectsAppPowerKModalWrapper
+      commandsListComponent={Empty}
+      context={{ ...context, ...given }}
+      isOpen={isOpen}
+      onClose={ui.close}
+    />
   );
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   ui.retainExit = false;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 it("a closed host has no delayed reset capable of erasing the newly opened query", async () => {
   await render(false);
@@ -92,15 +82,13 @@ it("a retained closing command cannot execute an action, and reopening enables i
     </button>
   );
   const show = (isOpen: boolean) =>
-    act(async () =>
-      root.render(
-        <ProjectsAppPowerKModalWrapper
-          commandsListComponent={Choices}
-          context={context}
-          isOpen={isOpen}
-          onClose={ui.close}
-        />
-      )
+    draw(
+      <ProjectsAppPowerKModalWrapper
+        commandsListComponent={Choices}
+        context={context}
+        isOpen={isOpen}
+        onClose={ui.close}
+      />
     );
   const select = () => act(async () => (host.querySelector('[data-testid="action"]') as HTMLButtonElement).click());
   ui.retainExit = true;
@@ -209,15 +197,13 @@ it.each([true, false])("a pick on a command's page runs, and closes the palette 
     </button>
   );
   const show = (isOpen: boolean) =>
-    act(async () =>
-      root.render(
-        <ProjectsAppPowerKModalWrapper
-          commandsListComponent={Page}
-          context={{ ...context, activeCommand, closePalette }}
-          isOpen={isOpen}
-          onClose={ui.close}
-        />
-      )
+    draw(
+      <ProjectsAppPowerKModalWrapper
+        commandsListComponent={Page}
+        context={{ ...context, activeCommand, closePalette }}
+        isOpen={isOpen}
+        onClose={ui.close}
+      />
     );
   const pick = () => act(async () => host.querySelector<HTMLElement>('[data-testid="pick"]')!.click());
   ui.retainExit = true;

@@ -3,9 +3,9 @@
 // What the app's two outer layouts begin anew, and when: the guard of what nerve does not have yet with each session,
 // a workspace's frame, dialogs and page with each workspace. What the guard asks: components/common/leave-guard.test.tsx.
 import { act, useState, type ComponentProps, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { useLeaveSession } from "@/components/common/leave-guard";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
@@ -43,12 +43,9 @@ function Page() {
   return <Mounted what="page" />;
 }
 
-let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(() => {
   mounts = 0;
-  host = document.createElement("div");
-  root = createRoot(host);
   router = createMemoryRouter(
     [
       {
@@ -59,15 +56,12 @@ beforeEach(() => {
     { initialEntries: ["/acme/drafts"] }
   );
 });
-afterEach(async () => act(async () => root.unmount()));
 const session = () => ({ issue: { unanswered: new UnansweredChanges() } });
 const renderIn = (stores: ReturnType<typeof session>) =>
-  act(async () =>
-    root.render(
-      <StoreContext.Provider value={stores as never}>
-        <RouterProvider router={router} />
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={stores as never}>
+      <RouterProvider router={router} />
+    </StoreContext.Provider>
   );
 const shown = () => [...host.querySelectorAll("p")].map((one) => one.textContent);
 

@@ -4,9 +4,9 @@
 // turns red for the real one says that the editor's contract has changed: the stand-in, and what the tests that use it
 // expect, must follow.
 import { act, useLayoutEffect, type ComponentProps, type ComponentType, type RefObject } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorImages, EditorRefApi } from "@nerve/editor";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { editorDOM } from "./fake-editor-dom";
 import * as standIn from "./fake-editor";
 import * as realLite from "./lite-text/editor-implementation";
@@ -78,8 +78,6 @@ const imagesOf = (signal: AbortSignal) =>
     read: () => ({ getSnapshot: () => ({ phase: "loading" }), subscribe: () => () => {}, dispose: () => {} }),
   }) as unknown as EditorImages;
 
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 /** What the host was told, in order, each with the number of the render whose callback it was. */
 let told: string[];
 let renders: number;
@@ -88,17 +86,14 @@ let committed: (EditorRefApi | null)[];
 beforeEach(() => {
   vi.useFakeTimers();
   editorDOM();
-  host = document.body.appendChild(document.createElement("div"));
-  root = createRoot(host);
   told = [];
   renders = 0;
   ref = { current: null };
   committed = [];
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   await tick();
-  host.remove();
 });
 
 describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
@@ -123,7 +118,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     );
   }
   const render = async (props: Partial<EditorProps> = {}) => {
-    await act(async () => root.render(<Host {...props} />));
+    await draw(<Host {...props} />);
     await tick();
   };
   const press = (init: KeyboardEventInit & { keyCode?: number }) =>
@@ -139,7 +134,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     expect(committed[0]).toBeNull();
     expect(ref.current).not.toBeNull();
     expect(told).toEqual([]);
-    await act(async () => root.render(null));
+    await draw(null);
     expect(ref.current).toBeNull();
   });
   it("says what its text is, and follows another name, as in another language", async () => {
@@ -171,15 +166,15 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     expect(told).toEqual(["ready with a ref"]);
     await render({ handleEditorReady, editable: false });
     expect(told).toEqual(["ready with a ref", "gone", "ready with a ref"]);
-    await act(async () => root.render(null));
+    await draw(null);
     await tick();
     expect(told.slice(3)).toEqual(["gone"]);
   });
   it("is not ready when it is built again at once, as a form does that gets what it is built with one by one", async () => {
     const handleEditorReady = (ready: boolean) => told.push(ready ? "ready" : "gone");
-    await act(async () => root.render(<Host handleEditorReady={handleEditorReady} autofocus editable={false} />));
+    await draw(<Host handleEditorReady={handleEditorReady} autofocus editable={false} />);
     const first = field();
-    await act(async () => root.render(<Host handleEditorReady={handleEditorReady} autofocus />));
+    await draw(<Host handleEditorReady={handleEditorReady} autofocus />);
     expect(field()).not.toBe(first);
     expect(told).toEqual(["gone"]);
     await tick();
@@ -292,7 +287,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     await act(async () => ref.current!.setEditorValue(body("Set again")));
     await tick();
     expect(document.activeElement).toBe(field());
-    await act(async () => root.render(null));
+    await draw(null);
     await render({ autofocus: true });
     expect(document.activeElement).toBe(field());
   });

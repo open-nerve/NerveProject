@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createContext, useContext } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { ProjectsAppPowerKProvider } from "./projects-app-provider";
 import { PowerKStore } from "@/store/power-k.store";
 
@@ -49,27 +49,16 @@ vi.mock("@/components/modals/project-level", async () => {
 vi.mock("@/components/modals/workspace-level", () => ({ WorkspaceLevelModals: () => <span data-workspace /> }));
 vi.mock("@/components/modals/work-item-level", () => ({ WorkItemLevelModals: () => <span data-work-item /> }));
 
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.clearAllMocks();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 const render = (params: Params, powerK?: PowerKStore) =>
-  act(async () =>
-    root.render(
-      <PowerKContext.Provider value={powerK}>
-        <ParamsContext.Provider value={params}>
-          <ProjectsAppPowerKProvider />
-        </ParamsContext.Provider>
-      </PowerKContext.Provider>
-    )
+  draw(
+    <PowerKContext.Provider value={powerK}>
+      <ParamsContext.Provider value={params}>
+        <ProjectsAppPowerKProvider />
+      </ParamsContext.Provider>
+    </PowerKContext.Provider>
   );
 
 it("personal settings keeps its palette and shortcuts without mounting work-item forms", async () => {
@@ -113,7 +102,7 @@ it("workspace and project routes retain their command hosts and retire them on r
   expect(host.querySelector("[data-project]")).not.toBeNull();
   await render({});
   expect(host.querySelector("[data-work-item]")).toBeNull();
-  await act(async () => root.render(null));
+  await draw(null);
   expect(ui.toggle).toHaveBeenLastCalledWith(false);
 });
 it("mounts the project's dialogs' host anew for each project, the host before closing what it renders as it goes", async () => {

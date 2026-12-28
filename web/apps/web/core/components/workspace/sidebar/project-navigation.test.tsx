@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeCountList } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { countsOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -37,16 +37,9 @@ const { RootStore } = await import("@/store/root.store");
 const { ProjectNavigation } = await import("./project-navigation");
 
 const acme = workspaceOf("acme");
-let nerve: FakeNerve, host: HTMLDivElement, root: Root;
+let nerve: FakeNerve;
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The sidebar's items of web, in acme, of the caller's role in each; web's intake on. */
@@ -57,14 +50,12 @@ async function render(caller: Caller) {
   const web = projectOf("WEB", acme.id, { intake_view: true, member_role: caller.projectRole });
   await loadWorkspaces(nerve, held.app.workspaceRoot, [workspace]);
   await loadProjects(nerve, held.app.projectRoot.project, workspace, [web]);
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/projects/p-web/issues"]}>
-        <Routes>
-          <Route path="/:workspaceSlug/*" element={<ProjectNavigation workspaceSlug="acme" projectId="p-web" />} />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={["/acme/projects/p-web/issues"]}>
+      <Routes>
+        <Route path="/:workspaceSlug/*" element={<ProjectNavigation workspaceSlug="acme" projectId="p-web" />} />
+      </Routes>
+    </MemoryRouter>
   );
 }
 /** nerve gives counts as the pending work items of acme's intakes. */

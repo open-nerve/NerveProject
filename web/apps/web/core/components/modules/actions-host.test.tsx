@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -42,7 +42,6 @@ vi.mock("@/hooks/use-directory-read", () => import("./fake-module-dialog"));
 const web = projectOf("WEB", workspaceOf("acme").id);
 const auth = moduleOf(web, "Auth");
 let sent: HeldChange<Module>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   ui.permissions = (await callerInWeb(its.admin.workspaceRole, its.admin.projectRole)).permissions;
@@ -51,13 +50,6 @@ beforeEach(async () => {
   ui.page = undefined;
   sent = heldChange<Module>();
   ui.update.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** A row of the page: its button asks the page for the module's change. */
@@ -73,18 +65,16 @@ function Row({ module }: { module: Module }) {
 
 /** The page of web's modules, with Auth's row while it shows it; or another page, elsewhere, of no modules. */
 function render(page: "with its row" | "without its row" | "elsewhere") {
-  return act(async () =>
-    root.render(
-      <MemoryRouter>
-        {page === "elsewhere" ? (
-          <p>elsewhere</p>
-        ) : (
-          <ModuleActionsHost workspaceSlug="acme" projectId={web.id}>
-            {page === "with its row" && <Row module={auth} />}
-          </ModuleActionsHost>
-        )}
-      </MemoryRouter>
-    )
+  return draw(
+    <MemoryRouter>
+      {page === "elsewhere" ? (
+        <p>elsewhere</p>
+      ) : (
+        <ModuleActionsHost workspaceSlug="acme" projectId={web.id}>
+          {page === "with its row" && <Row module={auth} />}
+        </ModuleActionsHost>
+      )}
+    </MemoryRouter>
   );
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -155,5 +145,5 @@ it("follows nothing of a change answered after another tab moved this one to ano
 
 it("is required by a module's row: none outside a page of modules", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await expect(act(async () => root.render(<Row module={auth} />))).rejects.toThrow(/ModuleActionsHost/);
+  await expect(draw(<Row module={auth} />)).rejects.toThrow(/ModuleActionsHost/);
 });

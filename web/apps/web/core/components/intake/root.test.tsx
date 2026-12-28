@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, use, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createBrowserRouter, Link, RouterProvider, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateCompact } from "@nerve/propel/empty-state";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -71,7 +71,7 @@ function Loading() {
 }
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let cache: Map<string, unknown>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -82,13 +82,9 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
   tab.app.dispose();
@@ -110,12 +106,10 @@ async function render(search = "?currentTab=open") {
     },
   ]);
   router = made;
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <RouterProvider router={made} />
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <RouterProvider router={made} />
+    </SWRConfig>
   );
 }
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));

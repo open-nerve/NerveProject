@@ -6,12 +6,12 @@
 // options; the layouts take the view page's filters, its collapsed groups with them; a drop goes through the view
 // page's commands. The session's stores, hooks, SWR and HTTP are real.
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { usePageDisplay } from "@/components/issues/use-page-display";
 import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
@@ -27,16 +27,14 @@ const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
 let cache = new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  renderer = createRoot(document.createElement("div"));
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -58,12 +56,10 @@ async function onViewPage(view: View) {
   await read.promise;
 }
 const render = (children: ReactNode) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>
-      </StoreContext.Provider>
-    )
+  draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>
+    </StoreContext.Provider>
   );
 
 /** A layout of the view page: it reads its list as the layouts do. */

@@ -2,10 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { observable, runInAction } from "mobx";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -72,28 +72,18 @@ function Page({ listed }: { listed: boolean }) {
   ) : null;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
   signedIn("x");
   held.modules = standIn();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const render = (listed = true) =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <Page listed={listed} />
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <Page listed={listed} />
+    </SWRConfig>
   );
 /** The reads the list made, after its page's own. */
 const reads = () => held.modules.reads.slice(1);

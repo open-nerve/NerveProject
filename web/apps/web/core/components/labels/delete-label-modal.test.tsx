@@ -5,10 +5,10 @@
  */
 
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -27,7 +27,6 @@ vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => held.store }));
 
 const { bug, feature, frontend, backend } = webLabels;
 
-let host: HTMLDivElement, root: Root;
 let tab: Awaited<ReturnType<typeof listTab<LabelStore>>>;
 beforeAll(async () => {
   await initPromise;
@@ -36,20 +35,16 @@ beforeEach(async () => {
   vi.useFakeTimers();
   tab = await listTab(LabelStore);
   held.store = tab.store;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   held.store = undefined;
 });
 
 const body = () => document.querySelector('[role="dialog"] p')?.textContent;
 async function ask(label: Label, labels: Label[]) {
   await loadLabels(tab.nerve, tab.store, labels);
-  await act(async () => root.render(<DeleteLabelModal isOpen onClose={() => undefined} data={label} />));
+  await draw(<DeleteLabelModal isOpen onClose={() => undefined} data={label} />);
 }
 
 it.each([
@@ -119,7 +114,7 @@ const press = (name: string) =>
 it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is gone", async (how) => {
   await setLanguage("en");
   await loadLabels(tab.nerve, tab.store, [feature, frontend, backend]);
-  await act(async () => root.render(<Page />));
+  await draw(<Page />);
   const asked = body();
   expect(asked).toContain("delete feature? 2 labels under it");
   const said = new Set<ReturnType<typeof body>>();

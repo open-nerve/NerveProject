@@ -4,17 +4,16 @@
 // none registered while there is nothing to ask about. The router (on jsdom's history, as the app's is on the
 // browser's) and the dialog are real. What the details and the peek do with it: ../issues/leaving.test.tsx.
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
 import { answerLeave, heldInput, keptInput, leaveQuestion, letGo, View } from "./fake-held-input";
 import { LeaveGuardProvider, useLeave, useLeaveSession, type Leaving } from "./leave-guard";
 
-let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
 let leave: ReturnType<typeof useLeave>;
@@ -55,9 +54,6 @@ beforeEach(async () => {
   peek = heldInput();
   slow = heldChange();
   runInAction(() => session.set("mine"));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   window.history.replaceState(null, "", "/ws/before");
   router = createBrowserRouter([
     {
@@ -70,12 +66,11 @@ beforeEach(async () => {
     },
     { path: "*", element: null },
   ]);
-  await act(async () => root.render(<RouterProvider router={router} />));
+  await draw(<RouterProvider router={router} />);
   await act(async () => router.navigate("/ws/here"));
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router.dispose();
 });
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));

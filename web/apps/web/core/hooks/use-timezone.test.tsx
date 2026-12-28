@@ -2,10 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage, translate } from "@nerve/i18n";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import useTimezone from "./use-timezone";
 
 // the texts are the app's own
@@ -24,8 +23,6 @@ vi.mock("@/services/timezone.service", () => ({
   },
 }));
 
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let options: ReturnType<typeof useTimezone>["timezones"];
 const Probe = () => {
   options = useTimezone().timezones;
@@ -33,16 +30,14 @@ const Probe = () => {
 };
 beforeEach(async () => {
   await initPromise;
-  host = document.createElement("div");
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   await setLanguage("en");
 });
 const render = async (language: "en" | "zh-CN") => {
   await setLanguage(language);
-  await act(async () => root.render(<Probe />));
+  await draw(<Probe />);
   await vi.waitFor(() => expect(options.length).toBeGreaterThan(1));
 };
 

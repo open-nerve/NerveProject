@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { draw, host } from "@/lib/fake-dom";
 import { AppSidebarItem } from "./sidebar-item";
 
 // An item of the app's bars as the trigger of a tooltip (the top navigation's inbox, T15's ruling): the real Propel
@@ -12,30 +12,20 @@ import { AppSidebarItem } from "./sidebar-item";
 // renders takes them, and the tooltip opens as the link has the focus or the pointer; the link keeps its own address
 // and name. A wrapper's props are the link's alone: the button variant, a menu's, takes none.
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  document.body.replaceChildren();
 });
 
 const render = () =>
-  act(async () =>
-    root.render(
-      <MemoryRouter>
-        <Tooltip label="Inbox" side="bottom">
-          <AppSidebarItem
-            variant="link"
-            item={{ href: "/acme/notifications", label: "Inbox, 5 unread", icon: <span data-icon /> }}
-          />
-        </Tooltip>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter>
+      <Tooltip label="Inbox" side="bottom">
+        <AppSidebarItem
+          variant="link"
+          item={{ href: "/acme/notifications", label: "Inbox, 5 unread", icon: <span data-icon /> }}
+        />
+      </Tooltip>
+    </MemoryRouter>
   );
 const link = () => host.querySelector("a")!;
 const tooltip = () => document.querySelector('[role="tooltip"]');

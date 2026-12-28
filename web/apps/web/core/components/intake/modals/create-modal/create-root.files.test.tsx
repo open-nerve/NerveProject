@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IntakeIssueCreate } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
@@ -32,8 +32,6 @@ const ws = workspaceOf("ws");
 const project = projectOf("A", ws.id);
 let nerve: FakeNerve;
 let app: RootStore;
-let host: HTMLElement;
-let root: Root;
 const raw: unknown[] = [];
 const editor = () => host.querySelector<HTMLElement>('.tiptap[contenteditable="true"]');
 beforeEach(async () => {
@@ -51,13 +49,9 @@ beforeEach(async () => {
   await loadWorkspaces(nerve, app.workspaceRoot, [ws]);
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
 });
 async function pasteImage() {
@@ -76,17 +70,15 @@ async function pasteImage() {
 }
 
 it("the unopened intake form keeps a pasted image out and sends no file request of any kind", async () => {
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <IntakeIssueCreateRoot
-          workspaceSlug={ws.slug}
-          projectId={project.id}
-          handleModalClose={() => undefined}
-          onSubmittingChange={() => {}}
-        />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={app}>
+      <IntakeIssueCreateRoot
+        workspaceSlug={ws.slug}
+        projectId={project.id}
+        handleModalClose={() => undefined}
+        onSubmittingChange={() => {}}
+      />
+    </StoreContext.Provider>
   );
   await act(async () => until(() => !!editor(), "description editor"));
   const title = host.querySelector<HTMLInputElement>("input[name=name]")!;

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module, Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -26,7 +26,7 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => ui.navigate }));
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>, config: SWRConfiguration;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 let projects: Project[], holdDirectory: boolean;
 const context = (): TPowerKContext => contextOf({ params: ui.params, navigate: ui.navigate, closePalette: ui.close });
@@ -36,24 +36,22 @@ const render = (
   activeCommand: TPowerKContext["activeCommand"] = null,
   beside?: ReactNode
 ) =>
-  act(async () => {
-    root.render(
-      <SWRConfig value={config}>
-        {beside}
-        <Command shouldFilter={false}>
-          <Command.List>
-            <PowerKModalSearchMenu
-              isOpen={ui.open}
-              context={{ ...context(), activeCommand }}
-              isWorkspaceLevel={isWorkspaceLevel}
-              searchTerm={searchTerm}
-              updateSearchTerm={() => {}}
-            />
-          </Command.List>
-        </Command>
-      </SWRConfig>
-    );
-  });
+  draw(
+    <SWRConfig value={config}>
+      {beside}
+      <Command shouldFilter={false}>
+        <Command.List>
+          <PowerKModalSearchMenu
+            isOpen={ui.open}
+            context={{ ...context(), activeCommand }}
+            isWorkspaceLevel={isWorkspaceLevel}
+            searchTerm={searchTerm}
+            updateSearchTerm={() => {}}
+          />
+        </Command.List>
+      </Command>
+    </SWRConfig>
+  );
 const tick = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const searches = () => tab.nerve.calls.filter((call) => call.path.endsWith("/issue-search"));
 const directory = () => tab.nerve.calls.filter((call) => /workspaces\/[^/]+\/projects$/.test(call.path));
@@ -79,13 +77,9 @@ beforeEach(async () => {
       call.answer(json(200, { data: projects }));
   };
   config = { provider: () => new Map(), dedupingInterval: 0 };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   // oxlint-disable-next-line no-extend-native -- restore the exact pre-test descriptor after the jsdom-only capability stub.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);

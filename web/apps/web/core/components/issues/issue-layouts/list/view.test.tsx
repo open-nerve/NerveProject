@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -29,8 +29,6 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const c = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
@@ -64,30 +62,24 @@ beforeEach(async () => {
     "labels"
   );
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
 });
 async function mount(page: IssueListPage, groupedView = true, empty = false) {
   const prefs = preferencesOf({ filters: { label_id: [a] } });
   prefs.display_filters.group_by = groupedView ? "label_id" : null;
   prefs.display_filters.order_by = "sort_order";
   prefs.display_filters.show_empty_groups = empty;
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter>
-            <ProjectLayoutRoot />
-          </MemoryRouter>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter>
+          <ProjectLayoutRoot />
+        </MemoryRouter>
+      </SWRConfig>
+    </StoreContext.Provider>
   );
   await until(() => tab.nerve.calls.length === 1, "preferences");
   await act(async () => tab.nerve.calls[0]!.answer(json(200, prefs)));

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -21,8 +21,6 @@ vi.mock("react-router", async (original) => ({
   useNavigate: () => vi.fn(),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 const source = () => ({ ...issueDetailOf("x"), start_date: "2026-10-01", target_date: "2026-10-10" });
 function Host({ kind }: { kind: "row" | "child" }) {
   const operations = useIssueOperations("ws", "A", "x");
@@ -52,13 +50,9 @@ beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(source(), tab.app.issue.captureRead());
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const LABEL = "issue.date_range";
@@ -86,7 +80,7 @@ const inputs = [
 ];
 describe.each(["row", "child"] as const)("%s", (kind) => {
   it.each(inputs)("submits $input as one atomic range instead of an invalid intermediate date", async (one) => {
-    await act(async () => renderer.render(<Host kind={kind} />));
+    await draw(<Host kind={kind} />);
     await one.give();
     await act(async () => until(() => tab.nerve.calls.length === 1, "range PATCH"));
     expect(tab.nerve.calls[0]!.body).toEqual(one.sends);
@@ -100,7 +94,7 @@ describe.each(["row", "child"] as const)("%s", (kind) => {
   it.each(["2026-10-01", "2026-10-10", "2026-10-20"])(
     "sends nothing for one day pressed, %s, and shows the work item's days once left",
     async (day) => {
-      await act(async () => renderer.render(<Host kind={kind} />));
+      await draw(<Host kind={kind} />);
       const days = datesButton(LABEL).textContent;
       await pickDays(datesButton(LABEL), day);
       expect(datesButton(LABEL).textContent).not.toBe(days);
@@ -112,7 +106,7 @@ describe.each(["row", "child"] as const)("%s", (kind) => {
   );
 
   it("sends nothing for the range the work item has, picked again", async () => {
-    await act(async () => renderer.render(<Host kind={kind} />));
+    await draw(<Host kind={kind} />);
     await pickDays(datesButton(LABEL), "2026-10-01", "2026-10-10");
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(tab.nerve.calls).toEqual([]);

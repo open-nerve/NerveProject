@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -70,18 +70,10 @@ function Where() {
   return null;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   held.filters = new CycleFilterStore();
   held.cycles = listedCycles();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -100,24 +92,22 @@ const names = () => links().map(({ name }) => name);
 async function opened(caller: Caller) {
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects });
-  await act(async () =>
-    root.render(
-      <EmptyStores>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/cycles`]}>
-            <Routes>
-              <Route
-                path=":workspaceSlug/projects/:projectId/archives/cycles"
-                element={<RouteOf Component={routeOf(Layout)} />}
-              >
-                <Route index element={<RouteOf Component={routeOf(Page)} />} />
-              </Route>
-            </Routes>
-            <Where />
-          </MemoryRouter>
-        </SWRConfig>
-      </EmptyStores>
-    )
+  await draw(
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/archives/cycles`]}>
+          <Routes>
+            <Route
+              path=":workspaceSlug/projects/:projectId/archives/cycles"
+              element={<RouteOf Component={routeOf(Layout)} />}
+            >
+              <Route index element={<RouteOf Component={routeOf(Page)} />} />
+            </Route>
+          </Routes>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
   await settle();
   return { acme, web };

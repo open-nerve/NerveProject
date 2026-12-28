@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { ModulesListMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(list)/mobile-header";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -43,37 +43,27 @@ const beta = moduleRowOf(moduleOf(web, "Beta", { sort_order: 3 }), { total_issue
 const alpha = moduleRowOf(moduleOf(web, "alpha", { sort_order: 2 }), { total_issues: 2, completed_issues: 2 });
 const gamma = moduleRowOf(moduleOf(web, "Gamma", { sort_order: 1 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   localStorage.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, [beta, alpha, gamma]);
   held.filters = new ModuleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <EmptyStores>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
-            <header>
-              <ModuleViewHeader workspaceSlug="acme" projectId={web.id} list="default" />
-            </header>
-            <nav>
-              <ModulesListMobileHeader workspaceSlug="acme" projectId={web.id} />
-            </nav>
-            <ModulesListView workspaceSlug="acme" projectId={web.id} />
-          </MemoryRouter>
-        </SWRConfig>
-      </EmptyStores>
-    )
+  await draw(
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules`]}>
+          <header>
+            <ModuleViewHeader workspaceSlug="acme" projectId={web.id} list="default" />
+          </header>
+          <nav>
+            <ModulesListMobileHeader workspaceSlug="acme" projectId={web.id} />
+          </nav>
+          <ModulesListView workspaceSlug="acme" projectId={web.id} />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** What the list shows of web's modules: rows or cards, and the modules, in its order. */

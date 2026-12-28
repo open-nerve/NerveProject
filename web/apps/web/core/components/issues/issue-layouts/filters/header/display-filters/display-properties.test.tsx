@@ -4,12 +4,11 @@
 // module's) the cycle and the modules are offered while the route's project has each turned on, the page's own domain
 // too; on the member view, which has no project of its route, both are offered. Every other property is offered as
 // the page's options say.
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueDisplayProperties, type TListPageType } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { FilterDisplayProperties } from "./display-properties";
@@ -19,18 +18,12 @@ vi.mock("react-router", () => ({ useParams: () => bound.params }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -41,10 +34,8 @@ const shown: IIssueDisplayProperties = Object.fromEntries(
 /** The properties the page's list layout offers, as the panel shows them. */
 async function offered(keys: (keyof IIssueDisplayProperties)[], switches: Partial<Project> = {}) {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, ...switches }]);
-  await act(async () =>
-    renderer.render(
-      <FilterDisplayProperties displayProperties={shown} displayPropertiesToRender={keys} handleUpdate={vi.fn()} />
-    )
+  await draw(
+    <FilterDisplayProperties displayProperties={shown} displayPropertiesToRender={keys} handleUpdate={vi.fn()} />
   );
   return [...host.querySelectorAll("button[aria-pressed]")].map((button) => button.textContent);
 }

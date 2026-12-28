@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -62,8 +62,6 @@ vi.mock("@nerve/ui", () => ({
       </>
     ) : null,
 }));
-let renderer: Root;
-let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
   binding.close.mockReset();
@@ -74,53 +72,47 @@ beforeEach(async () => {
   await seedAccount(binding.tab.nerve, binding.tab.app.user, { ...accountOf("actor"), id: "actor" });
   for (const id of ["one", "two"])
     binding.tab.app.issue.issues.acceptRead(issueDetailOf(id), binding.tab.app.issue.captureRead());
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  container.remove();
+  await takeDown();
   binding.tab!.app.dispose();
 });
 const render = (id: string, open = true, creator = "actor") =>
-  act(async () =>
-    renderer.render(
-      <DeleteIssueModal
-        isOpen={open}
-        handleClose={binding.close}
-        data={{ ...issueDetailOf(id), created_by_id: creator }}
-        onSubmit={() => binding.tab!.app.issue.writes.deleteIssue(id, binding.tab!.app.issue.scope("ws", "A"))}
-      />
-    )
+  draw(
+    <DeleteIssueModal
+      isOpen={open}
+      handleClose={binding.close}
+      data={{ ...issueDetailOf(id), created_by_id: creator }}
+      onSubmit={() => binding.tab!.app.issue.writes.deleteIssue(id, binding.tab!.app.issue.scope("ws", "A"))}
+    />
   );
 it("keeps the delete confirmation open and retryable on refusal", async () => {
   await render("one");
-  await act(async () => container.querySelector("button")!.click());
-  expect(container.querySelector("button")!.disabled).toBe(true);
+  await act(async () => host.querySelector("button")!.click());
+  expect(host.querySelector("button")!.disabled).toBe(true);
   await act(async () => binding.tab!.nerve.calls[0]!.answer(problem(403, "forbidden")));
   expect(binding.close).not.toHaveBeenCalled();
-  expect(container.querySelector("button")!.disabled).toBe(false);
+  expect(host.querySelector("button")!.disabled).toBe(false);
   expect(toasts).toHaveLength(1);
   expect(toasts[0]?.type).toBe("error");
 });
 it("asks nothing of nerve for a member who did not create the work item, and says why", async () => {
   await render("one", true, "other");
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   expect(binding.tab!.nerve.calls).toEqual([]);
   expect(toasts.map((toast) => toast.type)).toEqual(["error"]);
   expect(binding.close).not.toHaveBeenCalled();
 });
 it("closes once after a confirmed deletion", async () => {
   await render("one");
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   expect(binding.close).not.toHaveBeenCalled();
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
   expect(binding.close).toHaveBeenCalledTimes(1);
 });
 it("says the old deletion is done, and does not close a new issue's modal", async () => {
   await render("one");
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await render("two");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
   expect(binding.close).not.toHaveBeenCalled();
@@ -132,7 +124,7 @@ it.each(["en", "zh"] as const)(
   async (locale) => {
     binding.locale = locale;
     await render("one");
-    const content = container.querySelector("p")!.textContent;
+    const content = host.querySelector("p")!.textContent;
     expect(content).toContain(locale === "en" ? "all its sub-work items" : "全部子工作项");
     expect(content).toContain(locale === "en" ? "archived descendants" : "已归档的后代");
     expect(binding.tab!.nerve.calls).toHaveLength(0);
@@ -142,9 +134,9 @@ it.each(["en", "zh"] as const)(
 it("keeps the owner open under a same-turn double submit and close until confirmation", async () => {
   await render("one");
   await act(async () => {
-    container.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
-    container.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
-    container.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
   });
   expect(binding.tab!.nerve.calls).toHaveLength(1);
   expect(binding.close).not.toHaveBeenCalled();
@@ -154,7 +146,7 @@ it("keeps the owner open under a same-turn double submit and close until confirm
 
 it("says the old deletion is done, and does not close or unlock the reopened same issue", async () => {
   await render("one");
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await render("one", false);
   await render("one");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
@@ -164,7 +156,7 @@ it("says the old deletion is done, and does not close or unlock the reopened sam
 
 it.each([true, false])("does not follow an old session's deletion settlement (confirmed=%s)", async (confirmed) => {
   await render("one");
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   signedIn("two");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(confirmed ? noContent() : problem(403, "forbidden")));
   expect(binding.close).not.toHaveBeenCalled();

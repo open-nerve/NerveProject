@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { beforeEach, it, expect, vi } from "vitest";
 import { CustomSelect, ModalCore, ModalTitle } from "@nerve/ui";
+import { draw, host } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { PriorityDropdown } from "./priority";
@@ -19,7 +19,6 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: { isUserSuspended: () => false }, getUserDetails: () => undefined }),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn(),
   closed = vi.fn(),
   opened = vi.fn();
@@ -67,16 +66,9 @@ beforeEach(() => {
   changed.mockClear();
   closed.mockClear();
   opened.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 async function render(content: ReactNode) {
-  await act(async () => root.render(<EmptyStores>{content}</EmptyStores>));
+  await draw(<EmptyStores>{content}</EmptyStores>);
 }
 async function tick() {
   await act(async () => vi.advanceTimersByTimeAsync(50));

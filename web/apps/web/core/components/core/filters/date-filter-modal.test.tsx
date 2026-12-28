@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { DateFilterModal } from "./date-filter-modal";
 
@@ -19,27 +19,17 @@ vi.mock("@nerve/propel/calendar", () => ({
     </button>
   ),
 }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 9, 30, 12) });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   selected.mockClear();
   closed.mockClear();
-  await act(async () =>
-    root.render(
-      <EmptyStores>
-        <DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />
-      </EmptyStores>
-    )
+  await draw(
+    <EmptyStores>
+      <DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />
+    </EmptyStores>
   );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 const apply = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "date_filter.apply")!;

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import {
   choose,
   dialog,
@@ -42,16 +42,8 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("./modal", () => ({ CycleCreateUpdateModal: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const ARCHIVED = "2026-11-01T09:00:00Z";
@@ -67,7 +59,7 @@ async function at(page: string, fields: Partial<Cycle>) {
   const retro = cycleOf(web, "Retro", { status: "upcoming" });
   held.cycles = standInCycles([sprint, retro]);
   const project = `/${acme.slug}/projects/${web.id}`;
-  await act(async () => root.render(<CyclePages path={`${project}/${page.replace("<id>", sprint.id)}`} />));
+  await draw(<CyclePages path={`${project}/${page.replace("<id>", sprint.id)}`} />);
   await settle();
   return { sprint, retro, project };
 }

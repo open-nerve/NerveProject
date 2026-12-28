@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { toasts } from "@/lib/fake-toast";
 import { moduleProgressOf, moduleRowOf } from "@/store/planning/fake-modules";
@@ -49,7 +49,6 @@ const draft = moduleOf(web, "Draft");
 const alpha = moduleOf(web, "Alpha", { status: "planned", start_date: "2026-11-16", target_date: "2026-11-22" });
 const beta = moduleOf(web, "Beta", { status: "planned", start_date: "2026-11-23", target_date: "2026-11-29" });
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 function Peeker() {
   held.peek = usePeekModule()[1];
   return null;
@@ -59,26 +58,17 @@ beforeEach(() => {
   localStorage.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, [moduleRowOf(draft), moduleRowOf(alpha), moduleRowOf(beta)]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** The list of web's modules, previewing module. */
 async function previewing(module: Module) {
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules?peekModule=${module.id}`]}>
-          <ModulePeekOverview workspaceSlug="acme" projectId={web.id} />
-          <Peeker />
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/acme/projects/${web.id}/modules?peekModule=${module.id}`]}>
+        <ModulePeekOverview workspaceSlug="acme" projectId={web.id} />
+        <Peeker />
+      </MemoryRouter>
+    </SWRConfig>
   );
 }
 /** The list previews another module, in the same panel. */

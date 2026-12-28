@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createContext, useContext, StrictMode, type ComponentProps, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { loadProjects } from "@/store/project/fake-projects";
 import { CommandPaletteStore } from "@/store/command-palette.store";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -39,8 +39,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let commands: CommandPaletteStore;
 let createProps: ComponentProps<typeof CreateUpdateIssueModal>;
 let deleteProps: ComponentProps<typeof DeleteIssueModal>;
-let element: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -55,20 +53,16 @@ beforeEach(async () => {
     (await settle(tab.app.issue.issueDetail.issue.fetchIssueCore("ws", "A", "old"), "detail")).error
   ).toBeUndefined();
   tab.nerve.respond = undefined;
-  element = document.createElement("div");
-  document.body.append(element);
-  root = createRoot(element);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  element.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const view = (key = "commands", identifier: string | undefined = `${tab.project.identifier}-1`) => (
   <WorkItemLevelModals key={key} workItemIdentifier={identifier} />
 );
 const render = async (children: ReactNode) =>
-  act(async () => root.render(<ParamsContext.Provider value={ui.params}>{children}</ParamsContext.Provider>));
+  draw(<ParamsContext.Provider value={ui.params}>{children}</ParamsContext.Provider>);
 
 it("closesOwnedModalsOnScopeChange and clears allowed projects", async () => {
   await render(view());
@@ -125,7 +119,7 @@ it("keeps workspace creation available without a project under StrictMode", asyn
   ui.params = { ...ui.params, projectId: undefined };
   await render(<StrictMode>{view("workspace", undefined)}</StrictMode>);
   await act(async () => commands.toggleCreateIssueModal(true));
-  expect(element.textContent).toContain("create");
+  expect(host.textContent).toContain("create");
   await render(null);
   expect(commands.isCreateIssueModalOpen).toBe(false);
 });

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WebhookPingAccepted } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -40,25 +40,17 @@ const mine: Webhook = {
 const P = "workspace_settings.settings.webhooks.ping";
 const ACCEPTED: WebhookPingAccepted = { delivery_id: "00000000-0000-4000-a000-000000000001" };
 let sent: HeldChange<WebhookPingAccepted>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   sent = heldChange<WebhookPingAccepted>();
   ui.ping.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const button = () => host.querySelector("button")!;
 /** The page shows webhook's button; the caller presses it twice, the second time while the first is out. */
 async function pressed(webhook: Webhook) {
-  await act(async () => root.render(<WebhookPingButton webhook={webhook} />));
+  await draw(<WebhookPingButton webhook={webhook} />);
   expect([button().textContent, button().disabled]).toEqual([`${P}.action`, false]);
   await act(async () => {
     button().click();

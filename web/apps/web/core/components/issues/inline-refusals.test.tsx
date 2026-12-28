@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { problem, json } from "@/lib/auth/fake-nerve";
@@ -29,50 +29,42 @@ vi.mock("@/components/dropdowns/priority", () => ({
   ),
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 const source = () => ({ ...issueDetailOf("x"), start_date: "2026-10-01", target_date: "2026-10-10" });
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(source(), tab.app.issue.captureRead());
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 const update: NonNullable<ComponentProps<typeof IssueProperties>["updateIssue"]> = (project, id, body) =>
   tab.app.issue.projectIssues.updateIssue("ws", project!, id, body);
 async function change(kind: "row" | "table" | "range") {
-  await act(async () =>
-    renderer.render(
-      kind === "table" ? (
-        <table>
-          <tbody>
-            <tr>
-              <IssueColumn
-                displayProperties={{ priority: true }}
-                issueDetail={source()}
-                disableUserActions={false}
-                property="priority"
-                updateIssue={update}
-              />
-            </tr>
-          </tbody>
-        </table>
-      ) : (
-        <IssueProperties
-          issue={source()}
-          displayProperties={kind === "range" ? { start_date: true, due_date: true } : { priority: true }}
-          isReadOnly={false}
-          className=""
-          updateIssue={update}
-        />
-      )
+  await draw(
+    kind === "table" ? (
+      <table>
+        <tbody>
+          <tr>
+            <IssueColumn
+              displayProperties={{ priority: true }}
+              issueDetail={source()}
+              disableUserActions={false}
+              property="priority"
+              updateIssue={update}
+            />
+          </tr>
+        </tbody>
+      </table>
+    ) : (
+      <IssueProperties
+        issue={source()}
+        displayProperties={kind === "range" ? { start_date: true, due_date: true } : { priority: true }}
+        isReadOnly={false}
+        className=""
+        updateIssue={update}
+      />
     )
   );
   const button = kind === "range" ? clearButton("issue.date_range") : host.querySelector<HTMLButtonElement>("button");
@@ -92,7 +84,7 @@ for (const kind of ["row", "table", "range"] as const) {
   });
   it(`${kind} announces a refusal once by the work item's number after its host unmounts`, async () => {
     const write = await change(kind);
-    await act(async () => renderer.render(null));
+    await draw(null);
     await act(async () => {
       write.answer(problem(403, "forbidden"));
       await vi.advanceTimersByTimeAsync(20);

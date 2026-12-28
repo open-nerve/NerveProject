@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host } from "@/lib/fake-dom";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { refusal } from "@/lib/fake-refusal";
@@ -88,20 +88,12 @@ function Layouts() {
   return null;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   held.toggle.mockReset();
   held.modules = listedModules();
   held.filters = new ModuleFilterStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -119,27 +111,25 @@ async function opened(caller: Caller, project: Partial<Project> = {}) {
     project
   );
   Object.assign(held, { permissions, projects });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/modules"
-              element={
-                <>
-                  <Layouts />
-                  <RouteOf Component={routeOf(Layout)} />
-                </>
-              }
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/settings/projects/:projectId/features/modules" element={<p>the features</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>
+        <Routes>
+          <Route
+            path=":workspaceSlug/projects/:projectId/modules"
+            element={
+              <>
+                <Layouts />
+                <RouteOf Component={routeOf(Layout)} />
+              </>
+            }
+          >
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+          <Route path=":workspaceSlug/settings/projects/:projectId/features/modules" element={<p>the features</p>} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   return { acme, web };

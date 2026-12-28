@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { DEFAULT_FILTERS } from "@/lib/notification/filters";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
@@ -18,28 +18,18 @@ function Read() {
   return null;
 }
 
-let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   held.state = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 const mount = () =>
-  act(async () =>
-    root.render(
-      <NotificationPageStateProvider>
-        <Read />
-      </NotificationPageStateProvider>
-    )
+  draw(
+    <NotificationPageStateProvider>
+      <Read />
+    </NotificationPageStateProvider>
   );
 /** The page leaves: nothing of it is mounted. */
-const leave = () => act(async () => root.render(null));
+const leave = () => draw(null);
 /** What the page does to its state, then the state it renders with. */
 async function change(does: (state: ReturnType<typeof useNotificationPageState>) => void) {
   await act(async () => does(held.state!));

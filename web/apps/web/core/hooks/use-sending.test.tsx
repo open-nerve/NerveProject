@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { useSending } from "./use-sending";
 
 // One request at a time from a control (useSending), each held until the test settles it.
 
-let root: Root;
 let control: ReturnType<typeof useSending>;
 function Control() {
   control = useSending();
   return null;
 }
 beforeEach(async () => {
-  root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Control />));
+  await draw(<Control />);
 });
-afterEach(() => act(async () => root.unmount()));
 
 it("sends nothing while the last is out, though asked before the page has shown it", async () => {
   const [first, second] = [heldChange<string>(), vi.fn(async () => "second")];

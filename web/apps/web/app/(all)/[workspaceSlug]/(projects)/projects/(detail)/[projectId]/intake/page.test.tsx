@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { acme, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import Page from "./page";
@@ -21,18 +20,13 @@ vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.pe
 vi.mock("@/components/intake", () => ({ IntakeIssueRoot: () => <p data-intake /> }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
   document.title = "";
   tab = await intakeTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
 });
 
@@ -46,13 +40,11 @@ async function webIs(fields: Partial<Project>) {
   ]);
 }
 const Intake = Page as unknown as (props: { params: Record<string, string> }) => React.JSX.Element;
-const draw = () =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
-        <Intake params={{ workspaceSlug: "acme", projectId: "p-web" }} />
-      </MemoryRouter>
-    )
+const show = () =>
+  draw(
+    <MemoryRouter initialEntries={["/acme/projects/p-web/intake"]}>
+      <Intake params={{ workspaceSlug: "acme", projectId: "p-web" }} />
+    </MemoryRouter>
   );
 const disabledPage = () => host.querySelector('img[src*="/disabled-feature/intake-"]')?.parentElement ?? null;
 const enable = () => disabledPage()?.querySelector("button");
@@ -60,7 +52,7 @@ const enable = () => disabledPage()?.querySelector("button");
 describe("the intake page", () => {
   it("shows the route's project's intake, titled by the project's name", async () => {
     await webIs({ intake_view: true, member_role: MEMBER });
-    await draw();
+    await show();
     expect(host.querySelector("[data-intake]")).not.toBeNull();
     expect(disabledPage()).toBeNull();
     expect(document.title).toBe("intake_issue.page_label WEB");
@@ -71,7 +63,7 @@ describe("the intake page", () => {
     ["a member may not", MEMBER, true],
   ] as const)("is disabled, its intake off, and shows no intake: %s", async (_, role, disabled) => {
     await webIs({ intake_view: false, member_role: role });
-    await draw();
+    await show();
     expect(disabledPage()?.textContent).toContain("disabled_project.empty_state.intake.title");
     expect(enable()?.disabled).toBe(disabled);
     expect(host.querySelector("[data-intake]")).toBeNull();
@@ -80,7 +72,7 @@ describe("the intake page", () => {
   it("reads the route's project, not the router store's", async () => {
     await webIs({ intake_view: false, member_role: MEMBER });
     runInAction(() => tab.app.router.setQuery({ workspaceSlug: "acme", projectId: "p-ops" }));
-    await draw();
+    await show();
     expect(disabledPage()).not.toBeNull();
     expect(enable()?.disabled).toBe(true);
     expect(host.querySelector("[data-intake]")).toBeNull();

@@ -5,8 +5,8 @@
  */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { EAuthModes } from "@/helpers/authentication.helper";
 import { AuthPasswordForm } from "./password";
 
@@ -19,20 +19,11 @@ const account = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => account }));
 
 const strong = "Str0ng-Passw0rd!";
-let host: HTMLDivElement;
-let root: Root;
 
 beforeEach(async () => {
   account.signUp.mockReset();
   account.signUp.mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () => root.render(<AuthPasswordForm mode={EAuthModes.SIGN_UP} />));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await draw(<AuthPasswordForm mode={EAuthModes.SIGN_UP} />);
 });
 
 /** Types value into the field of that id, as a person would. */
