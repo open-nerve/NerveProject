@@ -349,27 +349,27 @@ test("I2 (page): a to-do's checkbox, or the mention of someone who is no member,
   await openIssueDetail(page, seed, issue);
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
   const checkbox = editor.getByRole("checkbox");
-  const pressed = [
-    { on: checkbox, after: ["First", "DoX", "See @suspended user later"] },
-    { on: editor.getByText("@suspended user"), after: ["First", "Do", "See @suspended userX later"] },
-  ];
-  for (const { on, after } of pressed)
-    for (const delay of [0, 600]) {
-      await updateIssue(api, seed.member.token, issue.id, written);
-      await page.reload();
-      await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
-      const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
-        await on.click({ delay });
-        // the caret comes a moment after the focus
-        await expect
-          .poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode)))
-          .toBe(true);
-        await page.keyboard.type("X");
-      });
-      expect(saved.status()).toBe(200);
-      await expect(editor.locator("p")).toHaveText(after);
-      await expect(checkbox).toBeChecked({ checked: on === checkbox });
-    }
+  const pressThenType = async (on: Locator, delay: number, after: string[]) => {
+    await updateIssue(api, seed.member.token, issue.id, written);
+    await page.reload();
+    await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
+    const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
+      await on.click({ delay });
+      // the caret comes a moment after the focus
+      await expect.poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode))).toBe(true);
+      await page.keyboard.type("X");
+    });
+    expect(saved.status()).toBe(200);
+    await expect(editor.locator("p")).toHaveText(after);
+    await expect(checkbox).toBeChecked({ checked: on === checkbox });
+  };
+  const atTheTask = ["First", "DoX", "See @suspended user later"];
+  await pressThenType(checkbox, 0, atTheTask);
+  await pressThenType(checkbox, 600, atTheTask);
+  const mentioned = editor.getByText("@suspended user");
+  const byTheMention = ["First", "Do", "See @suspended userX later"];
+  await pressThenType(mentioned, 0, byTheMention);
+  await pressThenType(mentioned, 600, byTheMention);
 });
 
 test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, or beside an emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
