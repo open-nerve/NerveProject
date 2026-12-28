@@ -149,6 +149,8 @@ type Deps struct {
 	InvitationMAC app.InvitationMAC
 	// CallerLock is identity's credential lock (identity.Provide).
 	CallerLock app.CallerLock
+	// CallerAccountLock is the same lock, its answer converted (bootstrap/workspace_ports.go).
+	CallerAccountLock app.CallerAccountLock
 	// CallerCheck is its check without the lock (identity.Provide).
 	CallerCheck app.CallerCheck
 	// Projects is the project module's Cascade (project.New).
@@ -202,8 +204,8 @@ func New(d Deps) *Module {
 		GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, ReadTx: d.ReadTx, MAC: d.InvitationMAC}),
 		UpdateInvitation: app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
 		DeleteInvitation: app.NewDeleteWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock),
-		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerLock, Images: d.Images,
-			Accounts: d.Accounts, Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
+		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerAccountLock, Images: d.Images,
+			Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
 		}),
 		DeclineInvitation: app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: d.Accounts, Invitations: store, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
 	}}

@@ -242,8 +242,8 @@ M2 设计 3.5 的加锁顺序是全局约定。M3 的表接在它后面，另加
   - 按这个顺序取的**行锁**不会互相等成环。这句话只管行锁：同一张表上并发的插入者在唯一索引上等待对方未提交的索引项，不是行锁，不在这个顺序里。它由约定五的后一半（在共享的父行锁之下批量插入时按键的顺序插入）排除（复核 I2，spike 14a）。
 - **约定一：锁账户行的事务最先锁它**（M2 照旧）。M3 有三类：
   - 创建邀请按 M2 的凭证锁（`CredentialLock`，`FOR NO KEY UPDATE`）锁住邀请人的账户行、复核他的凭证（3.8）；
-  - 让一个账户的工作区成员关系变多的写（接受邀请、创建工作区、`reactivate-member`）以 `FOR SHARE` 锁住那个账户的行，见约定六；
-  - 忽略邀请与接受同一个形状：最先以 `FOR SHARE` 锁住调用者的账户行，在锁下读邮箱与邀请比较（3.8）。
+  - 让一个账户的工作区成员关系变多的写（接受邀请、创建工作区、`reactivate-member`）以 `FOR SHARE` 锁住那个账户的行（接受邀请取更强的凭据锁，见下一条），见约定六；
+  - 忽略邀请与接受同一个形状：最先锁住调用者的账户行，在锁下读邮箱与邀请比较（3.8）；忽略取 `FOR SHARE`，接受要答出带签名的图片，取凭据锁的 `FOR NO KEY UPDATE`，这一把锁就够，不再另取 `FOR SHARE`（2026-12-28 起）。
   - **`Accounts` 只作事务的第一把锁；事务中途要读账户的邮箱，一律经不加锁的 `MemberProfiles`（或同等的只读端口）**。在工作区的锁之后再锁账户行，会与停用（先账户行 N、后工作区 N）互相等成环：复核的 spike 16 让忽略邀请先持工作区 S、再取账户行 S，死锁。中途读邮箱的地方：创建邀请的"已是有效成员"，移出、离开时删除发给他的邀请（3.8）。
 - **约定二：写事务先锁父行，再判定权限。**
   - "父行"是判定所在的那一行：工作区级的操作是工作区行，项目级的操作是项目行。
@@ -381,7 +381,7 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
   - 返回工作区的名称、slug、图标，邀请的角色，以及是否已被忽略；**不返回被邀请的邮箱**（决策点 1：拿到链接的人不能从页面上得知该用哪个邮箱注册）。
   - 访问日志只记路径（`server/internal/platform/httpserver/middleware.go:117,165`），不记查询参数里的令牌。
 - **接受、忽略**：`POST …/accept`、`POST …/decline`，要登录，请求体带令牌。登录账户的邮箱（规范化后）必须等于邀请的邮箱（Plane `views/workspace/invite.py:161-174`，GHSA-4vj8-p63v-8p24），不等时 403 `workspace.invitation_email_mismatch`，回答只说"这份邀请发给了另一个邮箱"，不含那个邮箱。已回应的邀请 409。
-  - **接受最先锁住接收账户的行**（`FOR SHARE`，3.6 约定六）：在锁下重读 `is_active` 和邮箱，已停用答 401；邮箱的比较用锁下读到的邮箱，所以与改邮箱（`FOR UPDATE`）串行。
+  - **接受最先锁住接收账户的行**（凭据锁的 `FOR NO KEY UPDATE`，原来是 `FOR SHARE`，3.6 约定六）：在锁下重读 `is_active` 和邮箱，已停用答 401；邮箱的比较用锁下读到的邮箱，所以与改邮箱（`FOR UPDATE`）串行。
   - **忽略也最先以 `FOR SHARE` 锁住调用者的账户行**（3.6 约定一），在锁下读 `is_active` 和邮箱，已停用答 401，与邀请比较的是锁下的邮箱。忽略不让成员关系变多，锁账户行是为了两种回应一个形状、邮箱的核对相同，也为了不在工作区的锁之后再锁账户行：那样与停用死锁（复核 spike 16）。
   - **邀请从不改变有效的成员关系**：他已是这个工作区的有效成员时，接受只消费这份邀请（同一刻记 `responded_at` 并软删除），成员关系和角色都不变，回答 200 `Workspace`，`role` 是他不变的角色；页面照常进入工作区。角色只经 `updateWorkspaceMember` 改变，带着它的全部规则（不能改自己、唯一管理员、`DemoteToGuest`）。
     - 为什么：Plane 对已存在的成员行无条件改角色（`views/workspace/invite.py:188-195`），不分有效还是已离开。它的 `reactivate_workspace_member` 只恢复成员关系、不动待接受的邀请，于是"恢复成员 → 另一位管理员离开 → 他接受旧的访客邀请"让工作区没有管理员，访客却仍是项目管理员（Codex S2）。登记差异。
@@ -1100,7 +1100,7 @@ modules/access/
 | `WorkspaceMembers`（按 `id` 升序 `FOR SHARE` 锁住若干人的工作区成员行，返回是否有效和角色；约定三） | `project/app` | 同上 | 集成测试；交错测试 4、5、17（3.6） |
 | `ProjectCascade`（`LockWorkspaceProjects`、`DeleteWorkspaceProjects`、`EndMemberships`、`DemoteToGuest`，3.3；`EndMemberships` 在调用时列举项目，3.6 约定六；`LockWorkspaceProjects` 返回本次锁住项目的ID集合；P9已移除 `DeleteWorkspaceProjects` 的 `projectIDs` 入参及末尾issue同步调用，仅M3同步，workspace用例自己将锁返回的集合用于 `workspace.deleted.Changes`，M4设计3.5–3.6） | `workspace/app` | `project/app` 的 `cascade.go`（`project.New` 的 `Cascade()`，或命令行的 `project.NewCascade`，后者随第一个调用连带的命令加入，6.3） | 用例测试；删除工作区、降为访客、移出的集成测试核对连带的行与工作区的写入在同一事务（连带失败时工作区的写入也回滚）；交错测试 1、4、5、6、13–15、17；跨工作区的 `EndMemberships` 按 `id` 升序锁项目、跳过上锁时已删除的项目（P6）；`LockWorkspaceProjects` 的存储测试（回答、按 `id` 加锁、锁的强度）和删除工作区等持它一个项目的写（`TestAWorkspacesDeletionWaitsForAWriteHoldingOneOfItsProjects`，M4/P1a） |
 | `ProjectMembershipCounts`（`CountInactive(ctx, workspaceID, userID) (int, error)`：他在这个工作区无效的项目成员关系个数，不加锁） | `workspace/app` | `project/adapter/postgres`（`project.Provide`） | 集成测试；W12 的输出 |
-| `Accounts`（按 id、按邮箱以 `FOR SHARE` 锁住账户行，交回 `AccountState{ID, Email, Active}`；没有这个账户时交回"不存在"。用例决定怎样对待停用的账户：建工作区、接受和忽略邀请要求有效，`reactivate-member` 允许，3.6 约定六。只作事务的第一把锁，约定一） | `workspace/app` | `identity`（`identity.Provide`，存储之上的薄实现；值在 `bootstrap/workspace_ports.go` 转换） | 集成测试（有效、停用、不存在三种）；交错测试 7、8、12、16、19 |
+| `Accounts`（按 id、按邮箱以 `FOR SHARE` 锁住账户行，交回 `AccountState{ID, Email, Active}`；没有这个账户时交回"不存在"。用例决定怎样对待停用的账户：建工作区、忽略邀请要求有效（接受邀请经 `CallerAccountLock`，由 identity 的凭据锁判定），`reactivate-member` 允许，3.6 约定六。只作事务的第一把锁，约定一） | `workspace/app` | `identity`（`identity.Provide`，存储之上的薄实现；值在 `bootstrap/workspace_ports.go` 转换） | 集成测试（有效、停用、不存在三种）；交错测试 7、8、12、16、19 |
 | `MemberProfiles`（`PublicProfiles(ctx, ids) ([]PublicProfile, error)`：按 id 批量读显示名、名字、邮箱，不加锁，停用的账户也返回；`avatar_url` 在 M5 之前为空。成员列表用它；事务中途要读邮箱时也只用它，约定一） | `workspace/app` | `identity`（`identity.Provide`，一条查询；值在 `bootstrap/workspace_ports.go` 转换） | 集成测试（含停用的账户、不存在的 id）；`listWorkspaceMembers` 的用例测试核对访客看到的 `email` 为 `null` |
 | `CallerLock`（`LockCaller(ctx, actor, now) error`：锁调用者的账户行并复核凭证） | `workspace/app` | `identity` 的 `CredentialLock`（`identity.Provide`） | 交错测试 9 |
 | `CallerCheck`（`CheckCaller(ctx, actor, now) error`：同一项复核，不取锁，给签发图片地址的读在快照里用） | `workspace/app`、`project/app`、`asset/app` | `identity` 的 `CredentialCheck`（`identity.Provide`） | `signed_reads_test.go` |
@@ -1825,7 +1825,7 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
   5. `createWorkspaceInvitations`（账户行锁、批量校验、已忽略的邀请占着邮箱；"已是有效成员"经 `MemberProfiles` 比较邮箱；一批全有或全无，按规范化后的邮箱排序插入，唯一索引的 23505 翻译为 422 `invitations[i].email` 的 `duplicate`，3.8）。
   6. `listWorkspaceInvitations`、`updateWorkspaceInvitation`、`deleteWorkspaceInvitation`。
   7. `getWorkspaceInvitation`（公开，不含邮箱）；访问日志没有 `token=` 的测试（8.1）。
-  8. `acceptWorkspaceInvitation`、`declineWorkspaceInvitation`：两者都最先以 `FOR SHARE` 锁调用者的账户行（锁下重读 `is_active`、邮箱，3.6 约定一、六），再锁工作区（接受 `FOR NO KEY UPDATE`，忽略 `FOR SHARE`）、邀请行 `FOR UPDATE`；已是有效成员时只消费邀请，恢复以前的成员行时取邀请的角色（3.8）；接受的用例测试（9.1）。
+  8. `acceptWorkspaceInvitation`、`declineWorkspaceInvitation`：两者都最先锁调用者的账户行（接受以凭据锁的 `FOR NO KEY UPDATE`，忽略以 `FOR SHARE`；锁下重读 `is_active`、邮箱，3.6 约定一、六），再锁工作区（接受 `FOR NO KEY UPDATE`，忽略 `FOR SHARE`）、邀请行 `FOR UPDATE`；已是有效成员时只消费邀请，恢复以前的成员行时取邀请的角色（3.8）；接受的用例测试（9.1）。
   9. `SignupPolicy` 扩展、`RegisterRequest.invitation`、`bootstrap` 的注册策略（3.8）。
   10. `apitest` 的请求体用例扩展到对象的数组（5.2）。
   11. 交错测试 3（接受与删除工作区）、9（创建邀请与重置密码）、12（接受与改邮箱）、18（两批重叠的邀请、单个邮箱的竞争）、19（忽略与停用，停用一方按 3.9 的取锁顺序）。

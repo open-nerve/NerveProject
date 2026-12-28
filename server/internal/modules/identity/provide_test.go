@@ -25,14 +25,26 @@ func (a *account) rowLockedByAnother(t *testing.T) bool {
 // Provide's CredentialLock is M2's credential lock (M3 design 6.5, 6.6), and
 // its CredentialCheck the lock's check alone: a valid session or personal
 // access token passes either, and only the lock keeps the account row locked
-// until the transaction ends; a session past its expiry at now, a revoked
-// session, a revoked token, a deactivated account and an unknown one are 401
-// unauthorized; a failed read is its own error, not 401.
+// until the transaction ends, whether it answers the account or not; a session
+// past its expiry at now, a revoked session, a revoked token, a deactivated
+// account and an unknown one are 401 unauthorized; a failed read is its own
+// error, not 401.
 func TestProvidedCredentialLockAndCheck(t *testing.T) {
 	a := newAccount(t, "hashed:Tr0ub4dor&3:s")
 	ports := identity.Provide(a.pool)
 	type ask func(context.Context, shared.Actor, time.Time) error
-	asks := map[string]ask{"LockCaller": ports.CredentialLock.LockCaller, "CheckCaller": ports.CredentialCheck.CheckCaller}
+	asks := map[string]ask{"LockCaller": ports.CredentialLock.LockCaller, "CheckCaller": ports.CredentialCheck.CheckCaller,
+		"LockCallerAccount": func(ctx context.Context, actor shared.Actor, now time.Time) error {
+			state, err := ports.CredentialLock.LockCallerAccount(ctx, actor, now)
+			want := app.AccountState{}
+			if err == nil {
+				want = app.AccountState{ID: a.id, Email: "alice@corp.com", Active: true}
+			}
+			if state != want {
+				t.Errorf("LockCallerAccount() = %+v, %v; want %+v", state, err, want)
+			}
+			return err
+		}}
 	ctx, now := context.Background(), time.Now()
 	session := shared.Actor{UserID: a.id, SessionID: a.session}
 	pat := shared.Actor{UserID: a.id, APITokenID: uuid.NewV7()}
@@ -58,7 +70,7 @@ func TestProvidedCredentialLockAndCheck(t *testing.T) {
 				held = a.rowLockedByAnother(t)
 				return nil
 			})
-			if err != nil || held != (name == "LockCaller") || a.rowLockedByAnother(t) {
+			if err != nil || held != (name != "CheckCaller") || a.rowLockedByAnother(t) {
 				t.Errorf("%s: %s() = %v, row held %v; want the row locked by the lock alone, until the transaction ended", credential, name, err, held)
 			}
 		}
