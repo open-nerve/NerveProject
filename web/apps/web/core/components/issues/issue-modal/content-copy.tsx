@@ -6,7 +6,7 @@ import type { Draft, DraftCreate, IssueDetail } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { joinUrlPath } from "@nerve/utils";
-import { isRefusal } from "@/lib/api-error";
+import { isRefusal, problemCode } from "@/lib/api-error";
 import { DraftBase, wholeDraft } from "@/lib/draft-input";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
@@ -37,7 +37,9 @@ export class ContentCopy {
   private base: DraftBase | undefined = undefined;
   constructor(
     private readonly root: RootStore,
-    private readonly slug: string
+    private readonly slug: string,
+    /** Whether what it copies is of a draft that is gone, whose images' files may be gone with it: it does without them. */
+    private readonly isOfGone = false
   ) {
     makeObservable(this, {
       target: observable.ref,
@@ -52,7 +54,8 @@ export class ContentCopy {
   get blocked(): boolean {
     return this.published || (this.unknown !== undefined && !this.checked);
   }
-  async run(input: DraftCreate, publish: boolean): Promise<Draft | IssueDetail> {
+  /** Makes the copy, and says which images it has to do without. */
+  async run(input: DraftCreate, publish: boolean): Promise<{ made: Draft | IssueDetail; lost: string[] }> {
     if (this.blocked) throw new CopyUnconfirmedError();
     const drafts = this.root.issue.workspaceDraftIssues;
     const html = input.payload.description_html ?? "";
@@ -72,17 +75,20 @@ export class ContentCopy {
       this.target = target;
     });
     const base = (this.base ??= new DraftBase(target));
-    await this.copyImages(target, html);
-    const saved = { ...input, payload: { ...input.payload, description_html: withContentImages(html, this.copies) } };
-    const result = publish
+    const lost = await this.copyImages(target, html);
+    const description_html = withContentImages(withoutContentImages(html, lost), this.copies);
+    const saved = { ...input, payload: { ...input.payload, description_html } };
+    const made = publish
       ? await this.attempt("publish", () =>
           drafts.moveIssue(this.slug, target.id, base.input(wholeDraft(saved)), base.standOn)
         )
       : await drafts.updateIssue(this.slug, target.id, base.input(wholeDraft(saved)));
     this.reset();
-    return result;
+    return { made, lost };
   }
-  private async copyImages(target: Draft, html: string): Promise<void> {
+  /** Copies the images that are not copied yet, and returns those whose files are gone with their draft. */
+  private async copyImages(target: Draft, html: string): Promise<string[]> {
+    const lost: string[] = [];
     const view = this.root.asset.openContent({
       kind: "draft",
       workspaceID: target.workspace_id,
@@ -93,10 +99,16 @@ export class ContentCopy {
       for (const source of contentImageIDs(html).ids) {
         if (this.copies.has(source)) continue;
         // One at a time in document order, so a refusal leaves a known prefix that the retry continues from.
-        // oxlint-disable-next-line no-await-in-loop
-        const copy = await this.root.asset.duplicateImage(view, source, view.signal);
-        this.copies.set(source, copy.id);
+        try {
+          // oxlint-disable-next-line no-await-in-loop
+          const copy = await this.root.asset.duplicateImage(view, source, view.signal);
+          this.copies.set(source, copy.id);
+        } catch (error) {
+          if (!this.isOfGone || problemCode(error) !== "asset.not_found") throw error;
+          lost.push(source);
+        }
       }
+      return lost;
     } finally {
       // The save and publish that follow must not find this lifetime still open.
       view.dispose();

@@ -107,7 +107,7 @@ export async function draftFilesTab() {
     }
     if (resource === "drafts") {
       const draft = drafts.find((row) => row.id === key);
-      if (!draft) return call.answer(problem(404, "draft.not_found"));
+      if (!draft) return call.answer(problem(404, "issue.draft_not_found"));
       if (call.method === "PATCH") return control.update(call, draft);
       if (rest === undefined) return call.answer(json(200, draft));
       if (rest === "publish") return control.publish(call, draft);
@@ -156,6 +156,12 @@ export async function draftFilesTab() {
       return call.answer(json(201, issue));
     }
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
+  };
+  /** Deletes a draft as another tab does: its files go with it, but for those that are kept elsewhere by now. */
+  const deleteElsewhere = (draftID: string, kept: string[] = []) => {
+    drafts = drafts.filter((stored) => stored.id !== draftID);
+    for (const [key, asset] of tab.assets)
+      if (asset.scope.id === draftID && !kept.includes(key)) tab.assets.delete(key);
   };
   /** A stored draft whose description already references bound images of its own. */
   const seed = async (row: Partial<Draft> = {}, images: string[] = []) => {
@@ -221,6 +227,7 @@ export async function draftFilesTab() {
     issues,
     drafts: () => drafts,
     seed,
+    deleteElsewhere,
     render,
     close,
     openDraft,

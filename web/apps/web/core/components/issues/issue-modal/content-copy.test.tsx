@@ -5,7 +5,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DraftCreate, DraftUpdate, DuplicateAssetRequest, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { allNamed, button, click } from "@/lib/fake-dom";
+import { allNamed, button, click, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -24,6 +24,7 @@ import { draftFilesTab } from "./fake-draft-files";
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
@@ -253,6 +254,54 @@ it.each(["retry", "close"] as const)(
     expect(publishes()).toHaveLength(1);
   }
 );
+
+// Its images' files went with the draft: no retry would find them, and what is written is not lost for them.
+it.each([
+  { gone: "all of its images", kept: [], left: "<p>First</p><p>Second</p>", places: "1 and 2" },
+  { gone: "one of its images", kept: [s1], left: undefined, places: "2" },
+])("the form of a draft deleted elsewhere is saved as a new one without $gone, and says which", async (row) => {
+  const draft = await tab.seed({ payload: { name: "Source", description_html: body } }, [s1, s2]);
+  await tab.openDraft(draft.id);
+  await tab.waitFor(() => !!editor(), "draft editor");
+  tab.deleteElsewhere(draft.id, row.kept);
+  await type(document.querySelector('input[name="name"]'), "Typed since");
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.draft.gone"), "gone draft");
+  await tab.submit();
+  await tab.waitFor(() => tab.close.mock.calls.length === 1, "saved as a new draft");
+
+  expect(tab.drafts()).toHaveLength(1);
+  const { name, description_html: html } = tab.drafts()[0]!.payload;
+  expect(name).toBe("Typed since");
+  if (row.left) expect(html).toBe(row.left);
+  else expect(contentImageIDs(html!).ids).toEqual(created().copies);
+  expect(duplicates()).toHaveLength(2);
+  // how many, which, of how many
+  const said = `content_files.draft.saved_without_images ${2 - row.kept.length} ${row.places} 2`;
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([["warning", said]]);
+});
+
+it("the form of a draft deleted elsewhere keeps its new draft when an image's copy fails otherwise, and goes on with it", async () => {
+  const draft = await tab.seed({ payload: { name: "Source", description_html: body } }, [s1, s2]);
+  await tab.openDraft(draft.id);
+  await tab.waitFor(() => !!editor(), "draft editor");
+  tab.deleteElsewhere(draft.id, [s1, s2]);
+  await type(document.querySelector('input[name="name"]'), "Typed since");
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.draft.gone"), "gone draft");
+  const { duplicate } = tab.control;
+  tab.control.duplicate = (call) => call.answer(problem(503, "server_busy"));
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.copy.kept"), "kept draft");
+  // what is said of the form is true: it is in a draft by now
+  expect(text()).not.toContain("content_files.draft.gone");
+  tab.control.duplicate = duplicate;
+  await tab.submit();
+  await tab.waitFor(() => tab.close.mock.calls.length === 1, "saved as a new draft");
+  expect(creates()).toHaveLength(1);
+  expect(contentImageIDs(tab.drafts()[0]!.payload.description_html!).ids).toHaveLength(2);
+  expect(toasts.at(-1)!.message).toBe("draft_created");
+});
 
 it("an unconfirmed draft creation is checked against the drafts before the user allows another attempt", async () => {
   let lost = true;

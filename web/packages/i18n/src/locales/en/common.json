@@ -74,7 +74,8 @@
       "keep_mine": "Keep mine",
       "use_latest": "Use the latest",
       "gone": "This draft was published or deleted elsewhere. What is in this form is not saved; you can save it as a new draft.",
-      "save_as_new": "Save as new draft"
+      "save_as_new": "Save as new draft",
+      "saved_without_images": "{total, plural, =1 {Draft created, but without its image: the file is no longer there.} other {Draft created, but without {count, plural, one {image {places}} other {images {places}}} of its {total}, counted from the top: {count, plural, one {the file is} other {the files are}} no longer there.}}"
     },
     "copy": {
       "kept": "A draft copy is kept in your drafts. Trying again continues with the same draft.",
