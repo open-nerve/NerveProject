@@ -42,8 +42,8 @@ func (c clockAt) Now() time.Time {
 }
 
 // fakeTx runs fn in a context marked as inside the transaction; the fakes
-// record whether each call happened there; its beginning is logged among
-// them as "Begin". returned is what fn returned: the error the transaction
+// record whether each call happened there; with a log, its beginning is logged
+// among them as "Begin". returned is what fn returned: the error the transaction
 // rolls back on, nil when it commits. commitErr, when set, is the commit
 // failing after fn succeeded.
 type fakeTx struct {
@@ -57,7 +57,9 @@ type inTxKey struct{}
 
 func (f *fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	f.calls++
-	f.log.calls = append(f.log.calls, "Begin")
+	if f.log != nil {
+		f.log.calls = append(f.log.calls, "Begin")
+	}
 	if f.returned = fn(context.WithValue(ctx, inTxKey{}, true)); f.returned != nil {
 		return f.returned
 	}
