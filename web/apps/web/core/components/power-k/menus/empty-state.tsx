@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { useTranslation } from "@nerve/i18n";
 
 type Props = {

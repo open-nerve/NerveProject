@@ -8,7 +8,7 @@ import { useId } from "react";
 import { observer } from "mobx-react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 // nerve imports
-import type { ProjectMembersAdd } from "@nerve/api-client";
+import type { AddProjectMembersRequest } from "@nerve/api-client";
 import { useProject } from "@/hooks/store/use-project";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { Field, FieldError } from "@makeplane/propel/components/field";
@@ -37,7 +37,7 @@ type Props = {
   projectId: string;
 };
 
-type FormValues = ProjectMembersAdd;
+type FormValues = AddProjectMembersRequest;
 
 const defaultValues: FormValues = {
   members: [

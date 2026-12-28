@@ -3,7 +3,7 @@
 import { act, type ReactNode } from "react";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { button, draw, find, host, key, press, type } from "@/lib/fake-dom";
-import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module-filter.store";
 import { ModuleAppliedFiltersList } from "./applied-filters/root";
 import { membersAtAnotherRouter } from "./fake-module-members";
 import { ModuleViewHeader } from "./module-view-header";
@@ -16,7 +16,7 @@ import { ModuleViewHeader } from "./module-view-header";
 // applied, each removable, all clearable. The days are the project's calendar days, in a zone behind UTC.
 
 const held = vi.hoisted(() => ({
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   members: undefined as unknown as () => unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));

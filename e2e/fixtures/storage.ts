@@ -5,12 +5,12 @@ import { answer, type Api } from "./api";
 import { bearer } from "./auth";
 import type { Database } from "./db";
 
-type NewAsset = components["schemas"]["NewAsset"];
+type AssetCreate = components["schemas"]["AssetCreate"];
 export type Asset = components["schemas"]["Asset"];
 type PreparedAsset = components["schemas"]["PreparedAsset"];
 type Upload = components["schemas"]["Upload"];
-type Content = components["schemas"]["Content"];
-type DuplicateAsset = components["schemas"]["DuplicateAsset"];
+type AssetContent = components["schemas"]["AssetContent"];
+type DuplicateAssetRequest = components["schemas"]["DuplicateAssetRequest"];
 
 /** One real PNG pixel; the fixture makes no claim about full pixel decoding by the server. */
 export const filePixel = Buffer.from(
@@ -18,7 +18,7 @@ export const filePixel = Buffer.from(
   "base64"
 );
 
-export async function prepareFile(api: Api, token: string, body: NewAsset): Promise<PreparedAsset> {
+export async function prepareFile(api: Api, token: string, body: AssetCreate): Promise<PreparedAsset> {
   const { data, error, response } = await api.POST("/api/v0/assets", { body, headers: bearer(token) });
   expect(response.status, JSON.stringify(error)).toBe(201);
   if (!data) throw new Error("asset preparation returned no asset");
@@ -53,7 +53,7 @@ export async function completeFile(api: Api, token: string, id: string): Promise
   return data;
 }
 
-export async function fileContent(api: Api, token: string, id: string): Promise<Content> {
+export async function fileContent(api: Api, token: string, id: string): Promise<AssetContent> {
   const { data, error, response } = await api.GET("/api/v0/assets/{asset_id}/content", {
     params: { path: { asset_id: id } },
     headers: bearer(token),
@@ -70,7 +70,7 @@ export async function readFile(api: Api, token: string, id: string): Promise<Buf
   return Buffer.from(await response.arrayBuffer());
 }
 
-export async function duplicateFile(api: Api, token: string, id: string, body: DuplicateAsset): Promise<Asset> {
+export async function duplicateFile(api: Api, token: string, id: string, body: DuplicateAssetRequest): Promise<Asset> {
   const { data, error, response } = await api.POST("/api/v0/assets/{asset_id}/duplicate", {
     params: { path: { asset_id: id } },
     body,
@@ -82,7 +82,7 @@ export async function duplicateFile(api: Api, token: string, id: string, body: D
 }
 
 /** The answer of POST /api/v0/assets by the caller of token: its status, or the problem's code. */
-export async function filePrepared(api: Api, token: string, body: NewAsset) {
+export async function filePrepared(api: Api, token: string, body: AssetCreate) {
   const { error, response } = await api.POST("/api/v0/assets", { body, headers: bearer(token) });
   return answer(response, error);
 }

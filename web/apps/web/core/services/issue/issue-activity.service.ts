@@ -3,7 +3,7 @@ import type { ApiClient, IssueActivityPage, operations } from "@nerve/api-client
 import { unwrap } from "@/lib/api-error";
 export class IssueActivityService {
   constructor(private readonly api: ApiClient) {}
-  async getIssueActivities(
+  async list(
     issueId: string,
     query?: operations["listIssueActivities"]["parameters"]["query"]
   ): Promise<IssueActivityPage> {

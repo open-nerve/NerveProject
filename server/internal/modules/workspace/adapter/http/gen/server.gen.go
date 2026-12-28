@@ -135,8 +135,8 @@ type InvitationPreview struct {
 	WorkspaceSlug             string                       `json:"workspace_slug"`
 }
 
-// InvitationResponse defines model for InvitationResponse.
-type InvitationResponse struct {
+// InvitationTokenRequest defines model for InvitationTokenRequest.
+type InvitationTokenRequest struct {
 	// Token The token of the invitation's link (WorkspaceInvitation.token).
 	Token string `json:"token"`
 }
@@ -354,10 +354,10 @@ type UpdateWorkspacePreferencesJSONRequestBody = WorkspacePreferencesUpdate
 type UpdateWorkspaceInvitationJSONRequestBody = WorkspaceInvitationUpdate
 
 // AcceptWorkspaceInvitationJSONRequestBody defines body for AcceptWorkspaceInvitation for application/json ContentType.
-type AcceptWorkspaceInvitationJSONRequestBody = InvitationResponse
+type AcceptWorkspaceInvitationJSONRequestBody = InvitationTokenRequest
 
 // DeclineWorkspaceInvitationJSONRequestBody defines body for DeclineWorkspaceInvitation for application/json ContentType.
-type DeclineWorkspaceInvitationJSONRequestBody = InvitationResponse
+type DeclineWorkspaceInvitationJSONRequestBody = InvitationTokenRequest
 
 // UpdateWorkspaceMemberJSONRequestBody defines body for UpdateWorkspaceMember for application/json ContentType.
 type UpdateWorkspaceMemberJSONRequestBody = WorkspaceMemberUpdate

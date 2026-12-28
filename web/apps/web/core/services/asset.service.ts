@@ -2,10 +2,10 @@
 import type {
   ApiClient,
   Asset,
-  Content,
+  AssetContent,
+  AssetCreate,
   DraftAssetPreparationPage,
-  DuplicateAsset,
-  NewAsset,
+  DuplicateAssetRequest,
   PreparedAsset,
 } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
@@ -13,7 +13,7 @@ import { unwrap } from "@/lib/api-error";
 export class AssetService {
   constructor(private readonly api: ApiClient) {}
 
-  async prepare(input: NewAsset, signal?: AbortSignal): Promise<PreparedAsset> {
+  async prepare(input: AssetCreate, signal?: AbortSignal): Promise<PreparedAsset> {
     return unwrap(await this.api.POST("/api/v0/assets", { body: input, signal }));
   }
 
@@ -35,7 +35,7 @@ export class AssetService {
     unwrap(await this.api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: id } }, signal }));
   }
 
-  async duplicate(id: string, input: DuplicateAsset, signal?: AbortSignal): Promise<Asset> {
+  async duplicate(id: string, input: DuplicateAssetRequest, signal?: AbortSignal): Promise<Asset> {
     return unwrap(
       await this.api.POST("/api/v0/assets/{asset_id}/duplicate", {
         params: { path: { asset_id: id } },
@@ -45,7 +45,7 @@ export class AssetService {
     );
   }
 
-  async content(id: string, signal?: AbortSignal): Promise<Content> {
+  async content(id: string, signal?: AbortSignal): Promise<AssetContent> {
     return unwrap(
       await this.api.GET("/api/v0/assets/{asset_id}/content", { params: { path: { asset_id: id } }, signal })
     );

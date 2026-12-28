@@ -9,8 +9,8 @@ import type {
   IntakeIssueCreate,
   IntakeIssuePage,
   IntakeIssueUpdate,
-  IntakeTriage,
   IssueDetail,
+  TriageIntakeIssueRequest,
 } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
 import type { IntakeListQuery } from "@/lib/intake/filters";
@@ -28,7 +28,7 @@ export class IntakeService {
    * of that is not archived and has its intake turned on, once, in id order, a snooze whose time has come counted as
    * pending (getIntakeCounts).
    */
-  async counts(slug: string): Promise<IntakeCountList> {
+  async getCounts(slug: string): Promise<IntakeCountList> {
     return unwrap(await this.api.GET("/api/v0/workspaces/{slug}/intake-counts", { params: { path: { slug } } }));
   }
 
@@ -48,7 +48,7 @@ export class IntakeService {
    * Triages the work item of a project's intake: a status, with the time of a snooze or the work item it duplicates
    * alone (C8); nerve's answer, the work item triaged (triageIntakeIssue).
    */
-  async triage(issueId: string, body: IntakeTriage): Promise<IssueDetail> {
+  async triage(issueId: string, body: TriageIntakeIssueRequest): Promise<IssueDetail> {
     return unwrap(
       await this.api.POST("/api/v0/intake-issues/{issue_id}/triage", { params: { path: { issue_id: issueId } }, body })
     );

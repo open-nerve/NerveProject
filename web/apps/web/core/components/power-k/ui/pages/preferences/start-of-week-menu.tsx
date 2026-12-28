@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { Command } from "cmdk";
 // nerve imports
 import { START_OF_THE_WEEK_OPTIONS } from "@nerve/constants";

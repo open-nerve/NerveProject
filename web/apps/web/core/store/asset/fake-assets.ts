@@ -1,7 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { runInAction } from "mobx";
 import { expect, vi } from "vitest";
-import type { Asset, Attachment, Draft, IssueComment, IssueDetail, NewAsset, PreparedAsset } from "@nerve/api-client";
+import type {
+  Asset,
+  AssetCreate,
+  Attachment,
+  Draft,
+  IssueComment,
+  IssueDetail,
+  PreparedAsset,
+} from "@nerve/api-client";
 import { answered, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { draftOf, issueCommentOf, issueDetailOf } from "@/store/issue/fake-issues";
@@ -38,7 +46,7 @@ export const imageFile = (name = "picture.png", bytes = 4, type = "image/png") =
   new File([new Uint8Array(bytes)], name, { type });
 export const avatarTarget = { purpose: "USER_AVATAR", scope: { kind: "user" } } as const;
 
-function preparedAsset(id: string, input: NewAsset): PreparedAsset {
+function preparedAsset(id: string, input: AssetCreate): PreparedAsset {
   return {
     asset: {
       ...input,
@@ -67,7 +75,7 @@ export function assetService(assets: Map<string, Asset>, id: () => string) {
   let grants = 0;
   return {
     prepare(call: Call) {
-      const prepared = preparedAsset(id(), call.body as NewAsset);
+      const prepared = preparedAsset(id(), call.body as AssetCreate);
       assets.set(prepared.asset.id, prepared.asset);
       call.answer(json(201, prepared));
     },
@@ -110,7 +118,7 @@ export async function assetTab() {
   let number = 0;
   const answer = (call: Call) => {
     if (call.path === "/api/v0/assets") {
-      const prepared = preparedAsset(`asset-${++number}`, call.body as NewAsset);
+      const prepared = preparedAsset(`asset-${++number}`, call.body as AssetCreate);
       assets.set(prepared.asset.id, prepared.asset);
       call.answer(json(201, prepared));
     } else if (call.path.endsWith("/complete")) {

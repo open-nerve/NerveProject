@@ -8,6 +8,6 @@ import { useContext } from "react";
 // mobx store
 import { StoreContext } from "@/hooks/store/store-context";
 // types
-import type { ICalendarStore } from "@/store/issue/issue_calendar_view.store";
+import type { ICalendarStore } from "@/store/issue/issue-calendar-view.store";
 
 export const useCalendarView = (): ICalendarStore => useContext(StoreContext).issue.issueCalendarView;

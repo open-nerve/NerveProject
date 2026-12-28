@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import React, { StrictMode, useLayoutEffect } from "react";
+import { StrictMode, useLayoutEffect } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";

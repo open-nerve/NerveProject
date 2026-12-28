@@ -3,7 +3,7 @@ import type { ApiClient, DescriptionVersionPage, DescriptionVersionDetail, opera
 import { unwrap } from "@/lib/api-error";
 export class WorkItemVersionService {
   constructor(private readonly api: ApiClient) {}
-  async listDescriptionVersions(
+  async list(
     issueId: string,
     query?: operations["listDescriptionVersions"]["parameters"]["query"]
   ): Promise<DescriptionVersionPage> {
@@ -13,7 +13,7 @@ export class WorkItemVersionService {
       })
     );
   }
-  async retrieveDescriptionVersion(versionId: string): Promise<DescriptionVersionDetail> {
+  async get(versionId: string): Promise<DescriptionVersionDetail> {
     return unwrap(
       await this.api.GET("/api/v0/issue-description-versions/{version_id}", {
         params: { path: { version_id: versionId } },

@@ -171,30 +171,8 @@ type Asset struct {
 // AssetState pending until its bytes are confirmed (completeAsset), then uploaded.
 type AssetState string
 
-// AssetPurpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
-type AssetPurpose string
-
-// AssetScope What a file belongs to. Each purpose takes its own kinds:
-//
-//   - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
-//   - `WORKSPACE_LOGO`: `workspace`
-//   - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
-//     by its workspace's id
-//   - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
-//   - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
-//     `new_comment` for one not written yet, by its work item's id
-//   - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
-type AssetScope struct {
-	// ID The id of what kind names: left out for user, required for the others.
-	ID   *uuid.UUID     `json:"id,omitempty"`
-	Kind AssetScopeKind `json:"kind"`
-}
-
-// AssetScopeKind defines model for AssetScope.Kind.
-type AssetScopeKind string
-
-// Content defines model for Content.
-type Content struct {
+// AssetContent defines model for AssetContent.
+type AssetContent struct {
 	// ExpiresAt Until when the address answers the bytes.
 	ExpiresAt time.Time `json:"expires_at"`
 
@@ -202,37 +180,8 @@ type Content struct {
 	URL string `json:"url"`
 }
 
-// DraftAssetPreparationPage defines model for DraftAssetPreparationPage.
-type DraftAssetPreparationPage struct {
-	Data []Asset `json:"data"`
-
-	// NextCursor The cursor of the next page; null on the last page.
-	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
-}
-
-// DuplicateAsset defines model for DuplicateAsset.
-type DuplicateAsset struct {
-	// Name The new file's name; the source's when left out.
-	Name *string `json:"name,omitempty"`
-
-	// Purpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
-	Purpose AssetPurpose `json:"purpose"`
-
-	// Scope What a file belongs to. Each purpose takes its own kinds:
-	//
-	// - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
-	// - `WORKSPACE_LOGO`: `workspace`
-	// - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
-	//   by its workspace's id
-	// - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
-	// - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
-	//   `new_comment` for one not written yet, by its work item's id
-	// - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
-	Scope AssetScope `json:"scope"`
-}
-
-// NewAsset defines model for NewAsset.
-type NewAsset struct {
+// AssetCreate defines model for AssetCreate.
+type AssetCreate struct {
 	// ContentType The file's media type in lower case, without parameters, as application/pdf. The purpose of an image takes image/jpeg, image/png, image/webp and image/gif alone (asset.type_unsupported).
 	ContentType string `json:"content_type"`
 
@@ -256,6 +205,57 @@ type NewAsset struct {
 
 	// Size The file's exact size in bytes, at least 1. One above the instance's limit (InstanceInfo.file_size_limit) answers asset.too_large.
 	Size int64 `json:"size"`
+}
+
+// AssetPurpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
+type AssetPurpose string
+
+// AssetScope What a file belongs to. Each purpose takes its own kinds:
+//
+//   - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+//   - `WORKSPACE_LOGO`: `workspace`
+//   - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+//     by its workspace's id
+//   - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+//   - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+//     `new_comment` for one not written yet, by its work item's id
+//   - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+type AssetScope struct {
+	// ID The id of what kind names: left out for user, required for the others.
+	ID   *uuid.UUID     `json:"id,omitempty"`
+	Kind AssetScopeKind `json:"kind"`
+}
+
+// AssetScopeKind defines model for AssetScope.Kind.
+type AssetScopeKind string
+
+// DraftAssetPreparationPage defines model for DraftAssetPreparationPage.
+type DraftAssetPreparationPage struct {
+	Data []Asset `json:"data"`
+
+	// NextCursor The cursor of the next page; null on the last page.
+	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
+}
+
+// DuplicateAssetRequest defines model for DuplicateAssetRequest.
+type DuplicateAssetRequest struct {
+	// Name The new file's name; the source's when left out.
+	Name *string `json:"name,omitempty"`
+
+	// Purpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
+	Purpose AssetPurpose `json:"purpose"`
+
+	// Scope What a file belongs to. Each purpose takes its own kinds:
+	//
+	// - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+	// - `WORKSPACE_LOGO`: `workspace`
+	// - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+	//   by its workspace's id
+	// - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+	// - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+	//   `new_comment` for one not written yet, by its work item's id
+	// - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+	Scope AssetScope `json:"scope"`
 }
 
 // PreparedAsset defines model for PreparedAsset.
@@ -307,13 +307,13 @@ type ListDraftAssetPreparationsParams struct {
 }
 
 // CreateAssetJSONRequestBody defines body for CreateAsset for application/json ContentType.
-type CreateAssetJSONRequestBody = NewAsset
+type CreateAssetJSONRequestBody = AssetCreate
 
 // CompleteAssetJSONRequestBody defines body for CompleteAsset for application/json ContentType.
 type CompleteAssetJSONRequestBody = CompleteAssetJSONBody
 
 // DuplicateAssetJSONRequestBody defines body for DuplicateAsset for application/json ContentType.
-type DuplicateAssetJSONRequestBody = DuplicateAsset
+type DuplicateAssetJSONRequestBody = DuplicateAssetRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -876,7 +876,7 @@ type ResolveAssetContentResponseObject interface {
 	VisitResolveAssetContentResponse(w http.ResponseWriter) error
 }
 
-type ResolveAssetContent200JSONResponse Content
+type ResolveAssetContent200JSONResponse AssetContent
 
 func (response ResolveAssetContent200JSONResponse) VisitResolveAssetContentResponse(w http.ResponseWriter) error {
 

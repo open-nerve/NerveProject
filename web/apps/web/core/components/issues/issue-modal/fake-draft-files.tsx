@@ -7,7 +7,7 @@ import type {
   Draft,
   DraftCreate,
   DraftUpdate,
-  DuplicateAsset,
+  DuplicateAssetRequest,
   IssueDetail,
 } from "@nerve/api-client";
 import { click } from "@/lib/fake-dom";
@@ -88,7 +88,7 @@ export async function draftFilesTab() {
       call.answer(json(200, issue));
     },
     duplicate: (call: Call, source: Asset) => {
-      const body = call.body as DuplicateAsset;
+      const body = call.body as DuplicateAssetRequest;
       const row: Asset = { ...source, ...body, id: id(), is_bound: false, created_at: now(), updated_at: now() };
       tab.assets.set(row.id, row);
       call.answer(json(201, row));

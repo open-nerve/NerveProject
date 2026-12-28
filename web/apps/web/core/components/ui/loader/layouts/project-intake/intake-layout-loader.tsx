@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // ui
 import { Loader } from "@nerve/ui";
 import { IntakeSidebarLoader } from "./intake-sidebar-loader";

@@ -15,5 +15,5 @@ export function capabilityFailure(url: string, expiresAt: string): "invalid-gran
   }
   const expiry = Date.parse(expiresAt);
   if (!Number.isFinite(expiry)) return "invalid-grant";
-  if (expiry <= Date.now()) return "expired";
+  return expiry <= Date.now() ? "expired" : undefined;
 }

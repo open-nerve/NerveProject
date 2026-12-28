@@ -7,7 +7,6 @@
 import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 
-import React from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { StartDateOutline } from "@makeplane/propel/icons";

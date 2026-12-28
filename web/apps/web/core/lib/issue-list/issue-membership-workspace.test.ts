@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// Whether a row is in a workspace's list goes by the list's own words (M7/P6b spec 2.3, re-97 I1): the workspace, an
+// Whether a row is in a workspace's list goes by the list's own words (M7/P6b spec 2.3): the workspace, an
 // open work item and its projects, as a member's list; its state, assignees and creator, `me` the caller, as a project's
 // list; a mention or a subscription condition leaves it unknown, to be read again; no relation. A default view's own
 // term is one of those words ("Assigned to me" is assignee_id: ["me"]), so an inline edit or a creation lists right at

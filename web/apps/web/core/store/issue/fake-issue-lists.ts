@@ -3,7 +3,7 @@
 // the query selects, by the query's groups, in its order, a page of its limit from after its cursor; a group with no
 // work item is left out. For the tests whose pages must fit together, whatever is asked in between; most is the most
 // work items it gives in a page, whatever the limit, for a page's layout whose own is more than a test should draw.
-import type { Issue, IssueListPage } from "@nerve/api-client";
+import type { Issue, IssuePage } from "@nerve/api-client";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 
 type Query = Record<string, string | undefined>;
@@ -35,7 +35,7 @@ export class FakeIssueLists {
   answer(call: Call): void {
     call.answer(json(200, this.page(call.query)));
   }
-  page(query: Query): IssueListPage {
+  page(query: Query): IssuePage {
     const { group_by, sub_group_by, group_key, sub_group_key } = query;
     const selected = [...this.issues.values()].filter(
       (issue) =>

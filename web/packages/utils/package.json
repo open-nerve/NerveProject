@@ -22,7 +22,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@makeplane/propel": "catalog:",
     "@nerve/api-client": "workspace:*",
     "@nerve/constants": "workspace:*",
     "@nerve/types": "workspace:*",
@@ -31,9 +30,7 @@
     "hast": "catalog:",
     "hast-util-to-mdast": "catalog:",
     "lodash-es": "catalog:",
-    "lucide-react": "catalog:",
     "mdast": "catalog:",
-    "react": "catalog:",
     "rehype-parse": "catalog:",
     "rehype-remark": "catalog:",
     "remark-gfm": "catalog:",
@@ -48,7 +45,6 @@
     "@types/lodash-es": "catalog:",
     "@types/mdast": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "catalog:",
     "jsdom": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

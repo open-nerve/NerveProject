@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { useDirectoryRead } from "@/hooks/use-directory-read";
 import { observer } from "mobx-react";

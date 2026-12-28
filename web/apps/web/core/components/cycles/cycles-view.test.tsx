@@ -8,7 +8,7 @@ import type { CycleListItem } from "@nerve/api-client";
 import { draw, host, settle } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { rowOf } from "@/store/planning/fake-cycles";
-import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
+import { CycleFilterStore } from "@/store/planning/cycle-filter.store";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclesView } from "./cycles-view";

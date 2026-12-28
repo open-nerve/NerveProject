@@ -6,7 +6,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
-import type { IntakeTriage } from "@nerve/api-client";
+import type { TriageIntakeIssueRequest } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
@@ -143,7 +143,7 @@ export function useIntakeActions(
     if (!followed()) throw new SessionChangedError();
     setBusy(false);
   };
-  const triage = async (body: IntakeTriage, underField?: (error: unknown) => boolean) => {
+  const triage = async (body: TriageIntakeIssueRequest, underField?: (error: unknown) => boolean) => {
     const to = neighbour();
     await command(
       () => root.writes.triageIntake(issueId, body, scope()),

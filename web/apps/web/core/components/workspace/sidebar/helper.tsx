@@ -8,19 +8,17 @@ import {
   ArchiveOutline,
   DraftsOutline,
   HomeOutline,
-  InboxOutline,
   ProjectsOutline,
   ViewsOutline,
   YourWorkOutline,
 } from "@makeplane/propel/icons";
+import type { IWorkspaceSidebarNavigationItem } from "@nerve/constants";
 import { cn } from "@nerve/utils";
 
-export const getSidebarNavigationItemIcon = (key: string, className: string = "") => {
+export const getSidebarNavigationItemIcon = (key: IWorkspaceSidebarNavigationItem["key"], className: string = "") => {
   switch (key) {
     case "home":
       return <HomeOutline className={cn("size-4 flex-shrink-0", className)} />;
-    case "inbox":
-      return <InboxOutline className={cn("size-4 flex-shrink-0", className)} />;
     case "projects":
       return <ProjectsOutline className={cn("size-4 flex-shrink-0", className)} />;
     case "views":

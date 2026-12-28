@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The filters of the projects' page in its two headers, a wide screen's and a narrow one's: a pick in either menu does
-// the same to the page's filters (the store's toggleFilter, whose rules are project_filter.store.test.ts's), and an open
+// the same to the page's filters (the store's toggleFilter, whose rules are project-filter.store.test.ts's), and an open
 // menu takes in the workspace's members as they are read. The menus and the stores are real.
 import { act } from "react";
 import { Route, Routes } from "react-router";

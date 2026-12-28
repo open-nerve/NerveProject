@@ -8,7 +8,7 @@ import type {
   IssueLinkUpdate,
   IssueRelationList,
   IssueRelationsCreate,
-  SubIssuesAdd,
+  AddSubIssuesRequest,
 } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
 
@@ -22,7 +22,7 @@ export class IssueDetailService {
     );
   }
 
-  async addSubIssues(issueId: string, body: SubIssuesAdd): Promise<IssueList> {
+  async addSubIssues(issueId: string, body: AddSubIssuesRequest): Promise<IssueList> {
     return unwrap(
       await this.api.POST("/api/v0/issues/{issue_id}/sub-issues", { params: { path: { issue_id: issueId } }, body })
     );

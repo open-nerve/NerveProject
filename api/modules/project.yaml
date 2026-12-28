@@ -350,7 +350,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProjectMembersAdd'
+              $ref: '#/components/schemas/AddProjectMembersRequest'
       responses:
         '201':
           description: The accounts' memberships, in the request's order.
@@ -1331,7 +1331,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMember'
-    ProjectMembersAdd:
+    AddProjectMembersRequest:
       type: object
       additionalProperties: false
       required: [members]

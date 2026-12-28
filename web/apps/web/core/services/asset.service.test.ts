@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type {
   Asset,
-  Content,
+  AssetContent,
+  AssetCreate,
   DraftAssetPreparationPage,
-  DuplicateAsset,
-  NewAsset,
+  DuplicateAssetRequest,
   PreparedAsset,
   Problem,
 } from "@nerve/api-client";
@@ -18,7 +18,7 @@ import { AssetService } from "./asset.service";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const input: NewAsset = {
+const input: AssetCreate = {
   purpose: "USER_AVATAR",
   scope: { kind: "user" },
   name: "头像.png",
@@ -44,13 +44,13 @@ const prepared: PreparedAsset = {
     expires_at: "2026-11-04T00:10:00Z",
   },
 };
-type Answer = Asset | Content | DraftAssetPreparationPage | PreparedAsset | void;
-const copy: DuplicateAsset = {
+type Answer = Asset | AssetContent | DraftAssetPreparationPage | PreparedAsset | void;
+const copy: DuplicateAssetRequest = {
   purpose: "ISSUE_DESCRIPTION",
   scope: { kind: "issue", id: "target-8" },
   name: "copy.png",
 };
-const content: Content = { url: "/assets/storage/local/a?signature=secret", expires_at: "2026-11-05T01:00:00Z" };
+const content: AssetContent = { url: "/assets/storage/local/a?signature=secret", expires_at: "2026-11-05T01:00:00Z" };
 const draftPage: DraftAssetPreparationPage = {
   data: [{ ...asset, purpose: "DRAFT_ISSUE_DESCRIPTION", scope: { kind: "draft", id: "draft-5" } }],
   next_cursor: "opaque-next",
@@ -59,7 +59,7 @@ const operations: {
   name: string;
   method: "POST" | "GET" | "DELETE";
   path: string;
-  body?: NewAsset | DuplicateAsset | Record<string, never>;
+  body?: AssetCreate | DuplicateAssetRequest | Record<string, never>;
   query?: [string, string][];
   answer: Answer;
   run: (service: AssetService, signal?: AbortSignal) => Promise<Answer>;

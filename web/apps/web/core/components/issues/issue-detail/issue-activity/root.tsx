@@ -48,7 +48,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
     if (!selectedFilters) return;
     let _filters = [];
     if (selectedFilters.includes(filter)) {
-      if (selectedFilters.length === 1) return selectedFilters; // Ensure at least one filter is applied
+      if (selectedFilters.length === 1) return; // Ensure at least one filter is applied
       _filters = selectedFilters.filter((f) => f !== filter);
     } else {
       _filters = [...selectedFilters, filter];

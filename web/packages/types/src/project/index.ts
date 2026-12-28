@@ -4,4 +4,4 @@
  * See the LICENSE file for details.
  */
 
-export * from "./project_filters";
+export * from "./project-filters";

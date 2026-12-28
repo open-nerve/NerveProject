@@ -1013,7 +1013,7 @@ users
 |---|---|---|---|---|---|
 | `POST /api/v0/auth/register` | `register` | 公开 | `RegisterRequest {email, password}` | 201 `AuthTokens` | 403 `identity.signup_disabled`（结构合乎契约的请求在查看邮箱和密码之前就得到它；平台链的 400 结构错误和 413 可以在它之前，3.9）；422 `validation_failed`；409 `identity.email_taken`；503 `server_busy` |
 | `POST /api/v0/auth/login` | `login` | 公开 | `LoginRequest {email, password}` | 200 `AuthTokens` | 401 `identity.invalid_credentials`；403 `identity.account_deactivated`；503 `server_busy`。缺字段是 400（结构） |
-| `POST /api/v0/auth/refresh` | `refreshTokens` | 公开 | `RefreshRequest {refresh_token}` | 200 `AuthTokens` | 401 `identity.refresh_token_invalid` |
+| `POST /api/v0/auth/refresh` | `refreshTokens` | 公开 | `RefreshTokensRequest {refresh_token}` | 200 `AuthTokens` | 401 `identity.refresh_token_invalid` |
 | `POST /api/v0/auth/logout` | `logout` | 公开 | `LogoutRequest {refresh_token}` | 204 | 无。令牌未知、已过期、已撤销、不是当前一代时也返回 204，不泄露它的状态（3.5） |
 | `GET /api/v0/me` | `getMe` | bearer | — | 200 `User` | — |
 | `PATCH /api/v0/me` | `updateMe` | bearer | `UserUpdate` | 200 `User` | 422 `validation_failed`；M5/P4新增404 `asset.not_found`、409 `asset.not_uploaded`/`asset.bound`/`asset.scope_changed` |

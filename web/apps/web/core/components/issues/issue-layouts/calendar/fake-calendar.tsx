@@ -3,7 +3,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import type { IssueListPage } from "@nerve/api-client";
+import type { IssuePage } from "@nerve/api-client";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -37,7 +37,7 @@ export const first = {
 };
 export const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 export const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
-export const page = (): IssueListPage => ({
+export const page = (): IssuePage => ({
   total: 1,
   groups: [
     { key: sourceDate, total: 1, data: [first], next_cursor: null },

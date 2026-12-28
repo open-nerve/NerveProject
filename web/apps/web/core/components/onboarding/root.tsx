@@ -50,6 +50,7 @@ const OnboardingSteps = observer(function OnboardingSteps({ workspaces }: Props)
     if (afterProfile(workspaces) === "finish") return finish();
     change({ onboarding_step: { profile_complete: true } });
     setPlace({ kind: EOnboardingSteps.WORKSPACE_CREATE_OR_JOIN });
+    return undefined;
   };
 
   // the workspace created is the one opened last, and the one the invitation step invites to. A workspace for its
