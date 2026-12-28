@@ -53,6 +53,7 @@ var guestRuleCallers = map[call]struct{ asks, why string }{
 	{"modules/issue/app WebhookRender.Comment", "WebhookCommentRow"}:               {asks: "judge"},
 	{"modules/notification/app Fanout.Execute", "ShareIssue"}:                      {asks: "HiddenFrom"},
 	{"modules/notification/app Fanout.Execute", "NotificationIssue"}:               {asks: "HiddenFrom"},
+	{"modules/notification/app UpdateNotification.reach", "GetNotification"}:       {asks: "HiddenFrom"},
 
 	{"modules/issue/app parentsOf", "IssueRefRows"}:  {why: handsOn},
 	{"modules/issue/app asAnswered", "parentsOf"}:    {asks: "hiddenFrom"},
@@ -189,14 +190,16 @@ func (s source) names(name string) bool {
 
 // Whoever reads work items without the guest rule asks it himself, or is
 // registered with why he need not (M4 design 3.4): a use case that answers
-// what GetIssue or UnfilteredIssueSummaries reads, and asks no one, shows a
-// guest another's work item, and no statement's test says so. A function by
+// what GetIssue or UnfilteredIssueSummaries reads, or a notification of a work
+// item, and asks no one, shows a guest another's work item, and no statement's test says so. A function by
 // the read's own name hands it on, and who calls that is looked at the same.
 func TestEveryReaderOfWorkItemsAsksTheGuestRule(t *testing.T) {
 	watched := map[string]reader{} // by the name guestRuleCallers calls it
-	for name, statement := range guestRuleElsewhere {
-		if statement.why == byTheUseCase {
-			watched[name] = reader{name: name}
+	for _, r := range guestRuled {
+		for name, statement := range r.elsewhere {
+			if statement.why == byTheUseCase {
+				watched[name] = reader{name: name}
+			}
 		}
 	}
 	for c, how := range guestRuleCallers {

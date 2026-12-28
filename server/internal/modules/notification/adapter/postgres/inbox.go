@@ -20,7 +20,7 @@ func (s *Store) ListNotifications(ctx context.Context, r app.ListRead) ([]app.No
 		return nil, err
 	}
 	ids, own := grantArrays(r.Grants)
-	p := gen.ListNotificationsParams{ReceiverID: r.ReceiverID, WorkspaceID: r.WorkspaceID, ProjectIds: ids, ProjectOwn: own, Senders: senderTexts(r.Filter.Senders),
+	p := gen.ListNotificationsParams{ActorID: r.ReceiverID, WorkspaceID: r.WorkspaceID, ProjectIds: ids, ProjectOwn: own, Senders: senderTexts(r.Filter.Senders),
 		Read: r.Filter.Read, Archived: r.Filter.Archived, Now: r.Now, Snoozed: r.Filter.Snoozed, PageLimit: int32(r.Limit)}
 	if r.After != nil {
 		p.HasAfter, p.AfterAt, p.AfterID = true, r.After.CreatedAt, r.After.ID
@@ -43,7 +43,7 @@ func (s *Store) ListNotifications(ctx context.Context, r app.ListRead) ([]app.No
 func (s *Store) CountUnread(ctx context.Context, r app.UnreadRead) (app.UnreadCounts, error) {
 	ids, own := grantArrays(r.Grants)
 	c, err := s.queries(ctx).CountUnreadNotifications(ctx, gen.CountUnreadNotificationsParams{AllSenders: senderTexts(r.All), MentionSenders: senderTexts(r.Mentions),
-		ReceiverID: r.ReceiverID, WorkspaceID: r.WorkspaceID, Now: r.Now, ProjectIds: ids, ProjectOwn: own})
+		ActorID: r.ReceiverID, WorkspaceID: r.WorkspaceID, Now: r.Now, ProjectIds: ids, ProjectOwn: own})
 	if err != nil {
 		return app.UnreadCounts{}, fmt.Errorf("count the unread notifications of %s in workspace %s: %w", r.ReceiverID, r.WorkspaceID, err)
 	}
