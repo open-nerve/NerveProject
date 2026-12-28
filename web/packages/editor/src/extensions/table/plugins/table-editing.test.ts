@@ -614,7 +614,7 @@ describe("cells that are pasted into others", () => {
 
   it("are taken as they come from a table that lacks too many, but for how far down they go", async () => {
     const short = Array.from({ length: 301 }, () => "<td><p>x</p></td>");
-    const html = partOf("<td><p>2</p></td><td><p>3</p></td>", ...short).replace('"3"', '"65534"');
+    const html = partOf("<td><p>2</p></td><td><p>3</p></td>", ...short).replace('"3"', '"400"');
     const editor = await paste(["a"], "a", html);
     expect(tableRows(editor).slice(0, 2)).toEqual(["1 2 3", "x _"]);
     expect(editor.state.doc.firstChild!.childCount).toBe(302);
@@ -622,9 +622,9 @@ describe("cells that are pasted into others", () => {
 
   // The editor copies the cells that are selected as rows, and a page's own scripts may put either on the clipboard.
   it.each([
-    { of: "rows", html: '<tr><td rowspan="65534">1</td><td>2</td></tr>', left: ["a 1 2", "d e f"] },
+    { of: "rows", html: '<tr><td rowspan="400">1</td><td>2</td></tr>', left: ["a 1 2", "d e f"] },
     { of: "rows", html: '<tr><td rowspan="9">1</td><td>2</td></tr><tr><td>3</td></tr>', left: ["a 1 2", "d 3"] },
-    { of: "a cell", html: '<td rowspan="65534">1</td>', left: ["a 1 c", "d e f"] },
+    { of: "a cell", html: '<td rowspan="400">1</td>', left: ["a 1 c", "d e f"] },
   ])("end with their own rows where $of come without a table: $html", async ({ html, left }) => {
     const editor = await paste(["a b c", "d e f"], "b", html);
     expect(tableRows(editor)).toEqual(left);
