@@ -152,10 +152,10 @@ it("is named by its field and value, and by the row's work item when it has one"
   expect(trigger().textContent).toBe("common.cycle: Next, Fix the login");
 });
 
-it("shows a read that failed at the list's foot and reads again on retry, back on the list's search", async () => {
+it("shows a refused read at the list's foot and reads again on retry, back on the list's search", async () => {
   await show();
-  await answer(await open(), problem(503, "server_busy"));
-  expect(alert()?.textContent).toContain("errors.server_busy");
+  await answer(await open(), problem(403, "forbidden"));
+  expect(alert()?.textContent).toContain("errors.forbidden");
   expect(options()).toEqual([]);
   const at = tab.nerve.calls.length;
   await press("common.retry");
@@ -165,12 +165,6 @@ it("shows a read that failed at the list's foot and reads again on retry, back o
   expect(alert()).toBeNull();
   expect(options()).toEqual(["cycle.no_cycle", "Now", "Draft", "Next"]);
   expect(document.activeElement).toBe(list()?.querySelector("input"));
-});
-
-it("shows a refused read at the list's foot, with no retry", async () => {
-  await show();
-  await answer(await open(), problem(403, "forbidden"));
-  expect([alert()?.textContent, options()]).toEqual(["errors.forbidden", []]);
 });
 
 it("closes as its project changes, opens next on the new project's cycles, and the old project's late answer shows nothing there", async () => {

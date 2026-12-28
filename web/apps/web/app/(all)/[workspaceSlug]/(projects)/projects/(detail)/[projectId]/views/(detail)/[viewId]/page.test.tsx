@@ -193,7 +193,7 @@ it("reads the project's views only once its switcher opens, and another view mou
 
 /** What the open switcher offers, and what it says besides. */
 const inSwitcher = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
-const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent;
+const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent?.trim();
 
 it("says in its switcher why the project's other views could not be read, with a retry, and none once nerve refuses them", async () => {
   await opened();
@@ -203,7 +203,7 @@ it("says in its switcher why the project's other views could not be read, with a
   await openSwitcher();
   await until(() => page.viewLists().length === 1, "the project's views");
   await act(async () => page.viewLists()[0]!.answer(problem(503, "server_busy")));
-  expect([inSwitcher(), said()]).toEqual([["First"], "errors.server_busycommon.retry"]);
+  expect([inSwitcher(), said()]).toEqual([["First"], "errors.server_busy common.retry"]);
   await press("common.retry");
   await act(async () => page.viewLists()[1]!.answer(json(200, { data: [first, second] })));
   expect([inSwitcher(), said()]).toEqual([["First", "Second"], undefined]);

@@ -121,7 +121,11 @@ export const WorkspaceViewHeader = observer(function WorkspaceViewHeader(props: 
                 <BreadcrumbNavigationSearchDropdown
                   selectedItem={globalViewId}
                   navigationItems={switcherOptions}
-                  footer={failure && <DirectoryReadError error={failure.error} retry={failure.retry} />}
+                  footer={
+                    failure && (
+                      <DirectoryReadError error={failure.error} retry={failure.denied ? undefined : failure.retry} />
+                    )
+                  }
                   onOpen={() => setSwitcherOpened(true)}
                   onChange={(value: string) => {
                     void navigate(`/${workspaceSlug}/workspace-views/${value}`);

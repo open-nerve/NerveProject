@@ -91,7 +91,7 @@ it("reads the workspace's own views only once its switcher opens, and goes to th
 });
 
 /** What the open switcher says besides its options. */
-const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent;
+const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent?.trim();
 const inSwitcher = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 
 it("says in its switcher why the workspace's own views could not be read, with a retry that goes back to its search", async () => {
@@ -99,7 +99,7 @@ it("says in its switcher why the workspace's own views could not be read, with a
   await openSwitcher("default_global_view.all_issues");
   await until(() => page.viewLists().length === 1, "the workspace's views");
   await act(async () => page.viewLists()[0]!.answer(problem(503, "server_busy")));
-  expect([inSwitcher(), said()]).toEqual([DEFAULTS, "errors.server_busycommon.retry"]);
+  expect([inSwitcher(), said()]).toEqual([DEFAULTS, "errors.server_busy common.retry"]);
   await press("common.retry");
   await act(async () => page.viewLists()[1]!.answer(json(200, { data: [first, second] })));
   expect([inSwitcher(), said()]).toEqual([[...DEFAULTS, "First", "Second"], undefined]);
