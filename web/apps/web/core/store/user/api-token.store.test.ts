@@ -12,7 +12,7 @@ import { inTurn } from "@/store/fake-queue";
 import { ApiTokenStore } from "@/store/user/api-token.store";
 
 // The personal access tokens of an account (M2 design 7.5), against a fake nerve. That the store sends as the
-// session of its RootStore, and that a new session starts with a store of its own, is store-context.test.ts.
+// session of its RootStore, and that a new session starts with a store of its own, is store-provider.test.ts.
 
 const LIST = "/api/v0/me/api-tokens";
 

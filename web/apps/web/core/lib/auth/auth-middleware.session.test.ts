@@ -25,7 +25,7 @@ const Z = "abababababababababababababababab";
 
 /**
  * A tab in the session X, or signed out, and the client of its stores, built as the app builds it: for the
- * session the tab is in as it loads, before the first refresh has decided it (store-context.tsx).
+ * session the tab is in as it loads, before the first refresh has decided it (store-provider.tsx).
  */
 async function setUp(record = true) {
   const storage = new SharedStorage();

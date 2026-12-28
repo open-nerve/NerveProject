@@ -10,7 +10,7 @@ import { ModuleFilterStore } from "@/store/planning/module_filter.store";
 // What each project's modules list and archive are filtered and searched by (P6a spec 2.4, R4), kept by the
 // project's id for the session: every reader and change takes it from its caller (the route's). The store is built
 // without the RootStore, so it follows no address; that a retired session's filters do not follow the page's
-// RouterStore is store-context.test.ts. The layout and the order are the browser's, kept by the list's pages.
+// RouterStore is store-provider.test.ts. The layout and the order are the browser's, kept by the list's pages.
 
 const WEB = "p-web";
 const OPS = "p-ops";

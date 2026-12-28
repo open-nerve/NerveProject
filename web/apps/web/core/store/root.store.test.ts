@@ -11,28 +11,17 @@ import { FakeNerve, answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { AUTH_KEY, SessionChangedError, TokenManager } from "@/lib/auth/token-manager";
 import { inTurn } from "@/store/fake-queue";
+import { invitationOf, membershipOf } from "@/store/member/workspace/fake-members";
+import { labelOf, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
+import { RootStore } from "@/store/root.store";
+import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
+import { ALL_CALLS } from "@/lib/all-calls";
 
 // A RootStore holds the stores of one session (M2 design 7.1: a tab never writes as the wrong account): it hands
 // the client it is built with, bound to that session, to the stores that send requests with the session's
 // token, and builds its stores anew for each session but for what is the page's. The real stores, token
-// manager and middleware, against a fake nerve. How store-context.tsx starts a RootStore for each session of
-// the tab is store-context.test.ts.
-
-// The page's localStorage, which stores read as they are built.
-const page = new Map<string, string>();
-vi.stubGlobal("localStorage", {
-  getItem: (key: string) => page.get(key) ?? null,
-  setItem: (key: string, value: string) => void page.set(key, value),
-  removeItem: (key: string) => void page.delete(key),
-});
-
-// At the top level, after the mocks: the first import of the stores compiles a few hundred modules, which must
-// happen as the file loads, not inside a test's 5 s (store-context.test.ts's beforeAll).
-const { RootStore } = await import("@/store/root.store");
-const { invitationOf, membershipOf } = await import("@/store/member/workspace/fake-members");
-const { loadWorkspaces, workspaceOf } = await import("@/store/workspace/fake-workspaces");
-const { labelOf, loadProjects, projectOf, stateOf } = await import("@/store/project/fake-projects");
-const { ALL_CALLS } = await import("@/lib/all-calls");
+// manager and middleware, against a fake nerve. How store-provider.tsx starts a RootStore for each session of
+// the tab is store-provider.test.ts.
 
 const REFRESH = "/api/v0/auth/refresh";
 const ME = "/api/v0/me";
@@ -88,6 +77,13 @@ async function setUp() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
+  // the page's localStorage, which stores read as they are built
+  const page = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => page.get(key) ?? null,
+    setItem: (key: string, value: string) => void page.set(key, value),
+    removeItem: (key: string) => void page.delete(key),
+  });
 });
 
 describe("RootStore", () => {
