@@ -16,6 +16,21 @@ export const trimLines = (text: string) => {
   return first < 0 ? lines[0]! : lines.slice(first, lines.findLastIndex(isWritten) + 1).join("\n");
 };
 
+/** The part of markdown-it's inline state that a rule of its reads and moves on. */
+type InlineState = { src: string; pos: number; push: (type: string, tag: string, nesting: number) => unknown };
+
+/**
+ * `<br>`, the only way to break a line in a Markdown table's cell. All other tags are text (markdown-it's `html` is off).
+ * Where the line ends behind it, that is the same line break.
+ */
+const lineBreakTag = (state: InlineState, isSilent: boolean) => {
+  const tag = /^<\/?br(?:\s[^<>]*)?\/?>(?:[ \t]*\n)?/i.exec(state.src.slice(state.pos));
+  if (!tag) return false;
+  if (!isSilent) state.push("hardbreak", "br", 0);
+  state.pos += tag[0].length;
+  return true;
+};
+
 /**
  * Reads pasted plain text as Markdown, and only that. As published, tiptap-markdown also sends every string the editor
  * is given (its initial content, setContent, insertContentAt) through markdown-it. The strings this editor is given are
@@ -32,6 +47,7 @@ export const MarkdownPasteExtension = Markdown.extend({
   // in place of tiptap-markdown's own, which is off by default
   addProseMirrorPlugins() {
     const { schema, storage } = this.editor;
+    storage.markdown.parser.md.inline.ruler.after("autolink", "line_break_tag", lineBreakTag);
     return [
       new Plugin({
         key: new PluginKey("markdownPaste"),
