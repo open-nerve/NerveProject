@@ -2,16 +2,13 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, vi } from "vitest";
+import { until } from "@/lib/auth/fake-time";
 import type { RootStore } from "@/store/root.store";
 import { assetTab, avatarTarget, imageFile } from "@/store/asset/fake-assets";
 
-/** Let React commit between animation frames; stop at the condition with a bounded fake-time deadline. */
-export async function waitForPickerDOM(done: () => boolean, what: string, remaining = 20_000): Promise<void> {
-  if (done()) return;
-  if (remaining <= 0) throw new Error(`timed out waiting for ${what}`);
-  await act(async () => vi.advanceTimersByTimeAsync(10));
-  return waitForPickerDOM(done, what, remaining - 10);
-}
+/** Waits until the page shows it (until), React's work done after each step. */
+export const waitForPickerDOM = (done: () => boolean, what: string) =>
+  until(done, what, undefined, (ms) => act(async () => vi.advanceTimersByTimeAsync(ms)));
 
 /** Real upload session and transport edges, with native controls in JSDOM. */
 export async function pickerTab() {

@@ -3,17 +3,37 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Waiting under vitest's fake timers: time moves only when a test moves it, and every wait has a deadline in fake time,
-// so a test that would hang fails instead.
+// Waiting under vitest's fake timers: time moves only when a test moves it, and every wait has a deadline, so a test that
+// would hang fails instead. The deadline is in fake time, which passes in some fifty real milliseconds. What does not
+// hang on the fake clock, a module's loading or another thread's work, may take longer on a busy machine: once the
+// fake time has run out a wait goes on looking, that time standing still, for LATE real milliseconds.
 
 import { vi } from "vitest";
 
-/** Moves the fake time on in 10 ms steps until done() holds; fails after `deadline` ms of fake time. */
-export async function until(done: () => boolean, what: string, deadline = 20_000): Promise<void> {
+/** How long a wait still looks, in real milliseconds, once its fake time has run out. */
+const LATE = 2_000;
+
+/** Moves the fake time on by ms. A wait on what React draws gives its own, in an act. */
+type Move = (ms: number) => Promise<unknown>;
+const moves: Move = (ms) => vi.advanceTimersByTimeAsync(ms);
+
+/** Moves the fake time on in 10 ms steps until done() holds; fails, naming what, `deadline` ms of fake time and LATE later. */
+export async function until(done: () => boolean, what: string, deadline = 20_000, move = moves): Promise<void> {
   if (done()) return;
-  if (deadline <= 0) throw new Error(`timed out waiting for ${what}`);
-  await vi.advanceTimersByTimeAsync(10);
-  return until(done, what, deadline - 10);
+  if (deadline <= 0) return untilLate(done, what, move);
+  await move(10);
+  return until(done, what, deadline - 10, move);
+}
+
+/** Looks on, the fake time standing still, until done() holds; fails after LATE real milliseconds. */
+async function untilLate(done: () => boolean, what: string, move: Move): Promise<void> {
+  const end = vi.getRealSystemTime() + LATE;
+  while (vi.getRealSystemTime() < end) {
+    // oxlint-disable-next-line no-await-in-loop -- each look comes after what the one before let happen
+    await move(0);
+    if (done()) return;
+  }
+  throw new Error(`timed out waiting for ${what}`);
 }
 
 /** Records what a promise resolves to or throws, so a test can look without awaiting it. */
