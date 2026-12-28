@@ -140,7 +140,7 @@ func TestMemberAvatarReadErrors(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			f := newMembers()
 			failure := errors.New("avatar dependency failed")
-			caller, images, tx := &fakeCallerCheck{log: f.log}, memberImageReader{}, &fakeTx{}
+			caller, images, tx := &fakeCallerCheck{log: f.log}, memberImageReader{}, &fakeTx{log: f.log}
 			switch stage {
 			case "caller":
 				caller.err = failure
@@ -154,8 +154,8 @@ func TestMemberAvatarReadErrors(t *testing.T) {
 			if err != failure || got != nil || !tx.answered(err) {
 				t.Fatal("partial or misclassified member collection", got, err)
 			}
-			if stage == "caller" && len(f.log.calls) != 1 {
-				t.Errorf("calls = %q after the credential was refused, want the check alone", f.log.calls)
+			if stage == "caller" {
+				lockPath.WantGotTo(t, f.log.calls, "Begin", "CheckCaller")
 			}
 		})
 	}

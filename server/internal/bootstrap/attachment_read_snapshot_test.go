@@ -1,64 +1,14 @@
 package bootstrap
 
 import (
-	"context"
 	"encoding/json"
-	"log/slog"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
-	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/migrations"
 )
-
-type attachmentSnapshotTrace struct {
-	gate     *gate
-	pauseSQL string
-	mu       sync.Mutex
-	queries  []string
-	err      error
-	pid      uint32
-	multiple bool
-}
-
-func (p *attachmentSnapshotTrace) TraceQueryStart(ctx context.Context, c *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
-	if httpserver.RequestID(ctx) != "attachment-snapshot-reader" {
-		return ctx
-	}
-	p.mu.Lock()
-	p.queries = append(p.queries, d.SQL)
-	// Authentication can borrow a different connection before BEGIN. Track
-	// only the read transaction, from its BEGIN through COMMIT/ROLLBACK.
-	if strings.HasPrefix(strings.ToLower(d.SQL), "begin ") {
-		p.pid = c.PgConn().PID()
-	}
-	if p.pid != 0 && p.pid != c.PgConn().PID() {
-		p.multiple = true
-	}
-	p.mu.Unlock()
-	pauseSQL := p.pauseSQL
-	if pauseSQL == "" {
-		pauseSQL = "ListAttachments"
-	}
-	if strings.HasPrefix(d.SQL, "-- name: "+pauseSQL+" :many") {
-		err := p.gate.wait(ctx)
-		p.mu.Lock()
-		p.err = err
-		p.mu.Unlock()
-	}
-	return ctx
-}
-func (*attachmentSnapshotTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestAttachmentListsUseOneSnapshot(t *testing.T) {
 	t.Parallel()
@@ -121,27 +71,4 @@ func TestAttachmentListsUseOneSnapshot(t *testing.T) {
 			attachmentListRead(t, w, "bob", host+"/attachments", 404)
 		})
 	}
-}
-
-func attachmentSnapshotWorld(t *testing.T, trace *attachmentSnapshotTrace) issueWorld {
-	t.Helper()
-	dbURL := pgtest.NewDatabase(t)
-	pool := openPool(t, dbURL)
-	cfg := testConfig(t, dbURL, false)
-	factory := func(ctx context.Context, c config.DatabaseConfig) (*pgxpool.Pool, error) {
-		source, err := postgres.NewPool(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		pc := source.Config()
-		source.Close()
-		pc.ConnConfig.Tracer = trace
-		return pgxpool.NewWithConfig(ctx, pc)
-	}
-	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: factory, assets: newAssets})
-	if err != nil {
-		t.Fatal(err)
-	}
-	closeAtEnd(t, a)
-	return prepareIssueWorld(t, issueWorld{base: runBuiltApp(t, a), pool: pool, contract: apitest.Load(t), tokens: map[string]string{}, ids: map[string]uuid.UUID{}})
 }

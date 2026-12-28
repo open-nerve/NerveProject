@@ -4,13 +4,13 @@ import (
 	"context"
 	"maps"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // subscriptions is subscribeIssue and unsubscribeIssue over web's world
@@ -104,9 +104,7 @@ func TestASubscriptionWritesTheCallersRowUnderTheWorkItemsShare(t *testing.T) {
 			if err := tt.run(s, as(alice)); err != nil {
 				t.Fatal(err)
 			}
-			if want := append(sharedCalls(s.id), "Now", tt.write); !slices.Equal(s.w.log.calls, want) {
-				t.Errorf("calls:\n%q\nwant\n%q", s.w.log.calls, want)
-			}
+			sharedtest.WantWrites(t, s.w.log.calls, append(sharedCalls(s.id), "Now", tt.write)...)
 			tt.check(t, s)
 		})
 	}
@@ -144,19 +142,19 @@ func TestSubscribingAndUnsubscribingTwiceSucceed(t *testing.T) {
 func TestASubscriptionRefusedByThePrecheckTakesNoLock(t *testing.T) {
 	for _, write := range subscriptionWrites() {
 		for _, tt := range []struct {
-			name  string
-			set   func(s *subscriptions)
-			ctx   context.Context
-			want  error
-			calls int // of the precheck's two
+			name string
+			set  func(s *subscriptions)
+			ctx  context.Context
+			want error
+			at   string // as wantGotTo has it
 		}{
-			{"no work item", func(s *subscriptions) { s.id = uuid.NewV7() }, as(alice), domain.ErrIssueNotFound, 1},
-			{"a project not seen", func(s *subscriptions) { s.w.auth.answers = []error{shared.ErrNotVisible} }, as(alice), domain.ErrIssueNotFound, 2},
-			{"hidden by the guest rule", func(s *subscriptions) { s.w.auth.grants = []shared.Grant{{OwnOnly: true}} }, as(alice), domain.ErrIssueNotFound, 2},
-			{"a role not allowed", func(s *subscriptions) { s.w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(), 2},
-			{"the read fails", func(s *subscriptions) { s.w.log.fail = "GetIssue" }, as(alice), errDisk, 1},
-			{"the decision fails", func(s *subscriptions) { s.w.log.fail = "Authorize" }, as(alice), errDisk, 2},
-			{"no caller", func(*subscriptions) {}, context.Background(), shared.Unauthenticated(), 0},
+			{"no work item", func(s *subscriptions) { s.id = uuid.NewV7() }, as(alice), domain.ErrIssueNotFound, "GetIssue outside tx"},
+			{"a project not seen", func(s *subscriptions) { s.w.auth.answers = []error{shared.ErrNotVisible} }, as(alice), domain.ErrIssueNotFound, "Authorize outside tx"},
+			{"hidden by the guest rule", func(s *subscriptions) { s.w.auth.grants = []shared.Grant{{OwnOnly: true}} }, as(alice), domain.ErrIssueNotFound, "Authorize outside tx"},
+			{"a role not allowed", func(s *subscriptions) { s.w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(), "Authorize outside tx"},
+			{"the read fails", func(s *subscriptions) { s.w.log.fail = "GetIssue" }, as(alice), errDisk, "GetIssue outside tx"},
+			{"the decision fails", func(s *subscriptions) { s.w.log.fail = "Authorize" }, as(alice), errDisk, "Authorize outside tx"},
+			{"no caller", func(*subscriptions) {}, context.Background(), shared.Unauthenticated(), sharedtest.AtItsInput},
 		} {
 			t.Run(write.name+": "+tt.name, func(t *testing.T) {
 				s := newSubscriptions()
@@ -164,9 +162,7 @@ func TestASubscriptionRefusedByThePrecheckTakesNoLock(t *testing.T) {
 				if err := write.run(s, tt.ctx); !reflect.DeepEqual(err, tt.want) {
 					t.Errorf("Execute() = %v; want %v", err, tt.want)
 				}
-				if want := sharedCalls(s.id)[:tt.calls]; !slices.Equal(s.w.log.calls, want) {
-					t.Errorf("calls:\n%q\nwant\n%q", s.w.log.calls, want)
-				}
+				wantGotTo(t, s.w, tt.at)
 			})
 		}
 	}
@@ -181,17 +177,17 @@ func TestASubscriptionRefusedByThePrecheckTakesNoLock(t *testing.T) {
 func TestASubscriptionDecidesAgainOnTheLockedRow(t *testing.T) {
 	for _, write := range subscriptionWrites() {
 		for _, tt := range []struct {
-			name  string
-			set   func(s *subscriptions)
-			want  error
-			calls int // of sharedCalls'
+			name string
+			set  func(s *subscriptions)
+			want error
+			at   string // as wantGotTo has it
 		}{
-			{"deleted while the lock waited", func(s *subscriptions) { s.w.issues.sharing = func() { s.w.issues.issue = nil } }, domain.ErrIssueNotFound, 4},
-			{"the lock fails", func(s *subscriptions) { s.w.log.fail = "ShareIssue" }, errDisk, 4},
-			{"removed from the project meanwhile", func(s *subscriptions) { s.w.auth.answers = []error{1: shared.ErrNotVisible} }, domain.ErrIssueNotFound, 5},
+			{"deleted while the lock waited", func(s *subscriptions) { s.w.issues.sharing = func() { s.w.issues.issue = nil } }, domain.ErrIssueNotFound, "ShareIssue"},
+			{"the lock fails", func(s *subscriptions) { s.w.log.fail = "ShareIssue" }, errDisk, "ShareIssue"},
+			{"removed from the project meanwhile", func(s *subscriptions) { s.w.auth.answers = []error{1: shared.ErrNotVisible} }, domain.ErrIssueNotFound, "Authorize"},
 			{"made a guest who sees only her own meanwhile", func(s *subscriptions) { s.w.auth.grants = []shared.Grant{1: {OwnOnly: true}} },
-				domain.ErrIssueNotFound, 5},
-			{"a role no longer allowed", func(s *subscriptions) { s.w.auth.answers = []error{1: shared.Forbidden()} }, shared.Forbidden(), 5},
+				domain.ErrIssueNotFound, "Authorize"},
+			{"a role no longer allowed", func(s *subscriptions) { s.w.auth.answers = []error{1: shared.Forbidden()} }, shared.Forbidden(), "Authorize"},
 		} {
 			t.Run(write.name+": "+tt.name, func(t *testing.T) {
 				s := newSubscriptions()
@@ -199,9 +195,7 @@ func TestASubscriptionDecidesAgainOnTheLockedRow(t *testing.T) {
 				if err := write.run(s, as(alice)); !reflect.DeepEqual(err, tt.want) {
 					t.Errorf("Execute() = %v; want %v", err, tt.want)
 				}
-				if want := sharedCalls(s.id)[:tt.calls]; !slices.Equal(s.w.log.calls, want) {
-					t.Errorf("calls:\n%q\nwant\n%q", s.w.log.calls, want)
-				}
+				wantGotTo(t, s.w, tt.at)
 			})
 		}
 	}

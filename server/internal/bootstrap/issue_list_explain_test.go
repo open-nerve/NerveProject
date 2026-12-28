@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -27,12 +29,6 @@ func listEvidence(t *testing.T, dir, name string, v any) {
 	if err = os.WriteFile(filepath.Join(dir, name+".json"), data, 0644); err != nil {
 		t.Fatal(err)
 	}
-}
-func listStatementName(sql string) string {
-	if strings.HasPrefix(sql, "-- name: ") {
-		return strings.Fields(sql)[2]
-	}
-	return strings.TrimSpace(sql)
 }
 func listStatementClass(name string) string {
 	switch name {

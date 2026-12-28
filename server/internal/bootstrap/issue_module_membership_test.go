@@ -1,73 +1,15 @@
 package bootstrap
 
 import (
-	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// moduleRows are the work item's module_issues rows, in the order made,
-// then by module id: its module, made by whom and when, and, for a row
-// left, by whom and when, each row of the work item's workspace and
-// project.
-func (n cycleNames) moduleRows(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	rows, err := n.w.pool.Query(pgtest.Soon(t), `SELECT m.module_id, m.created_by_id, m.created_at, m.updated_by_id, m.updated_at, m.deleted_at,
-		m.workspace_id = i.workspace_id AND m.project_id = i.project_id FROM module_issues m JOIN issues i ON i.id = m.issue_id
-		WHERE m.issue_id = $1 ORDER BY m.created_at, m.module_id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var module uuid.UUID
-		var made, changed *uuid.UUID
-		var at, updated time.Time
-		var deleted *time.Time
-		var under bool
-		if err := rows.Scan(&module, &made, &at, &changed, &updated, &deleted, &under); err != nil {
-			t.Fatal(err)
-		}
-		row := fmt.Sprintf("%s made by %s at %s", n.of(&module), n.of(made), n.at(at))
-		switch {
-		case !under:
-			row += " outside the work item's project"
-		case deleted != nil:
-			row += fmt.Sprintf(", left by %s at %s, written at %s", n.of(changed), n.at(*deleted), n.at(updated))
-		case !updated.Equal(at) || n.of(changed) != n.of(made):
-			row += fmt.Sprintf(", changed by %s at %s", n.of(changed), n.at(updated))
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// newModule is the id of the module alice creates in Web with body.
-func (w issueWorld) newModule(t *testing.T, body string) uuid.UUID {
-	t.Helper()
-	return w.createModule(t, "alice", body, http.StatusCreated).ID
-}
-
-// modulesBody is a body naming the modules ids, in their order.
-func modulesBody(ids ...uuid.UUID) string {
-	quoted := make([]string, len(ids))
-	for i, id := range ids {
-		quoted[i] = fmt.Sprintf("%q", id)
-	}
-	return fmt.Sprintf(`{"module_ids":[%s]}`, strings.Join(quoted, ","))
-}
 
 // The app puts work items in Web's modules through their own field, a new
 // set replacing the whole (M6 P3a spec 2.3, 2.4, R3, R4, R5): bob creates

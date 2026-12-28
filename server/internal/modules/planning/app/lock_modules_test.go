@@ -254,11 +254,18 @@ func (w *lockWorld) read(action shared.Action, n named) (held, error) {
 
 // A module's read decides module.read (M6 P2 spec R1) in its own snapshot, as a cycle's decides cycle.read: the
 // module read first, then its project's facts, the module's creator in the target; a project's read, its facts alone.
-// Its refusals are its 404 and the role's 403; an OwnOnly grant, an archived project and modules turned off refuse a
-// read nothing (R6, R7).
-func TestReadsOnModules(t *testing.T) {
-	module := lockModule
+// The other reads' tests leave these calls to this one (wantRead). Its refusals are its 404 and the role's 403; an
+// OwnOnly grant, an archived project and modules turned off refuse a read nothing (R6, R7).
+func TestReadsOpenTheirSnapshot(t *testing.T) {
+	cycle, module := lockCycle, lockModule
 	w := newModuleWorld()
+	if _, err := w.read(domain.ActionCycleRead, named{cycle: &cycle}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "read", "End"}; !slices.Equal(w.calls, want) {
+		t.Fatalf("a cycle's calls\n%q\nwant\n%q", w.calls, want)
+	}
+	w = newModuleWorld()
 	h, err := w.read(domain.ActionModuleRead, named{module: &module})
 	if err != nil {
 		t.Fatal(err)

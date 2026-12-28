@@ -224,18 +224,3 @@ func purgeActive(t *testing.T, ctx context.Context, pool *pgxpool.Pool) []active
 	}
 	return active
 }
-func awaitPurge(t *testing.T, ctx context.Context, logs *lockedBuffer, condition string, ready func() bool) {
-	t.Helper()
-	tick := time.NewTicker(20 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		if ready() {
-			return
-		}
-		select {
-		case <-tick.C:
-		case <-ctx.Done():
-			t.Fatalf("waiting for %s: %v; logs:\n%s", condition, ctx.Err(), logs.String())
-		}
-	}
-}

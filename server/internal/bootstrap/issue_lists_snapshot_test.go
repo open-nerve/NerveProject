@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
@@ -40,6 +39,15 @@ func (s *checkedListSnapshot) WithinTx(ctx context.Context, fn func(context.Cont
 		return fn(ctx)
 	})
 }
+
+// listingOn is the listing of work items as the issue module builds it, on
+// pool.
+func listingOn(pool *pgxpool.Pool) *issueapp.Listing {
+	store, dirs := issuepg.New(pool), newIssueProjects(project.Provide(pool, nil))
+	return issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(pool), clock.System{}), Rows: store, States: dirs, Labels: dirs,
+		Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(pool).PublicProfiles}})
+}
+
 func TestIssueListReadSnapshot(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
@@ -49,11 +57,9 @@ func TestIssueListReadSnapshot(t *testing.T) {
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+own.String(), `{"parent_id":"`+parent.String()+`"}`, 200)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects := project.Provide(one, nil)
-	workspaces := workspace.Provide(one, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
+	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
-	store := issuepg.New(one)
-	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
+	store, listing := issuepg.New(one), listingOn(one)
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
 	u := issueapp.NewListIssues(issueapp.ListIssuesDeps{ReadTx: tx, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil), Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)
@@ -95,10 +101,9 @@ func TestMemberIssueReadSnapshot(t *testing.T) {
 	w.send(t, "alice", http.MethodPatch, "/api/v0/project-members/"+pm.String(), `{"role":5}`, 200)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
+	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
-	store := issuepg.New(one)
-	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
+	listing := listingOn(one)
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
 	u := issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Members: workspaces.WorkspaceMemberDirectory, Projects: dirs, Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)

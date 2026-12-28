@@ -103,6 +103,9 @@ func TestRules(t *testing.T) {
 		{m("internal/platform/clock/clocktest"), "time", nil},
 		{m("internal/platform/s3test"), m("internal/platform/containertest"), nil},
 		{m("internal/platform/postgres"), m("internal/platform/containertest"), []string{testOnly}},
+		{m("internal/modules/issue/app"), m("internal/shared/sharedtest"), []string{testOnly}},
+		{m("internal/shared"), m("internal/shared/sharedtest"), []string{testOnly}},
+		{m("internal/shared/sharedtest"), "testing", nil},
 		{m("internal/modules/asset/adapter/local"), m("internal/modules/asset/adapter/storagetest"), []string{testOnly}},
 	}
 	fired := map[string]bool{}

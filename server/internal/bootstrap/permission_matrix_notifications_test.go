@@ -157,18 +157,8 @@ func (s seeded) notification(c caller) uuid.UUID {
 func seedMatrixNotifications(t *testing.T, pool *pgxpool.Pool, s seeded, at time.Time) {
 	t.Helper()
 	for _, n := range matrixNotifications() {
-		tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO notifications (id, workspace_id, project_id, receiver_id, issue_id, issue_created_by_id, sender,
-				data, event_id, change_seq, created_at, updated_at)
-			SELECT $1, i.workspace_id, i.project_id, $2, i.id, i.created_by_id, 'subscribed',
-				jsonb_build_object('issue', jsonb_build_object('id', i.id, 'name', i.name, 'sequence_id', i.sequence_id, 'identifier', p.identifier,
-					'state_name', st.name, 'state_group', st."group"),
-					'change', jsonb_build_object('field', 'archived_at', 'verb', 'updated', 'new_value', 'archive')),
-				$3, 0, $4, $4
-			FROM issues i JOIN projects p ON p.id = i.project_id JOIN states st ON st.id = i.state_id
-			WHERE i.id = $5`, s.notifications[n.key], s.account(n.receiver), uuid.NewV7(), at, s.issue(n.project, n.item))
-		if err != nil || tag.RowsAffected() != 1 {
-			t.Fatalf("seeding the notification %s on %s's %s: %d rows, %v; want 1", n.key, n.project, n.item, tag.RowsAffected(), err)
-		}
+		insertNotification(t, pool, s.notifications[n.key], s.account(n.receiver), readNotedIssue(t, pool, s.issue(n.project, n.item)),
+			columns{"created_at": at, "updated_at": at})
 	}
 }
 

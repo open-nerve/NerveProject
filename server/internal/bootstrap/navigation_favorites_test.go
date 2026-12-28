@@ -79,8 +79,7 @@ func newFavoritesWorld(t *testing.T) favoritesWorld {
 // (listsTiesByID); walt, Web's guest who sees only his own, and bob's and
 // alice's views of Web (favorsAsTheGuestRuleSays); bob's undeleted
 // favorites of Old and Shelf, archived, left behind by SQL
-// (listsNoArchivedTarget); the start-time runs waited for before the
-// deletion window holds its locks (favoritesDeletionWindow).
+// (listsNoArchivedTarget).
 func TestFavoritesOfEveryKindThroughTheApp(t *testing.T) {
 	t.Parallel()
 	w := newFavoritesWorld(t)

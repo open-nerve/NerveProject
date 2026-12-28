@@ -10,11 +10,11 @@ import (
 // The group of a favorite created again of TestFavoriteWritesInterleaveWithArchives
 // (navigation_favorites_interleaving_test.go).
 
-// favoritesRaceAgain races alice's deletion of her favorite of a view of
+// favoritesRaceARecreation races alice's deletion of her favorite of a view of
 // acme's own, and her deletion of a folder that holds it, with her creation
 // of a favorite of the view again. Each in both orders, each cell on a view
 // of its own.
-func favoritesRaceAgain(t *testing.T, w issueWorld) {
+func favoritesRaceARecreation(t *testing.T, w issueWorld) {
 	n := 0
 	for _, deletion := range []string{"its deletion", "its folder's deletion"} {
 		for _, ours := range []bool{false, true} {
@@ -23,12 +23,12 @@ func favoritesRaceAgain(t *testing.T, w issueWorld) {
 			if ours {
 				first = "the creation first"
 			}
-			t.Run("by "+deletion+", "+first, func(t *testing.T) { raceAgain(t, w, n, deletion == "its folder's deletion", ours) })
+			t.Run("by "+deletion+", "+first, func(t *testing.T) { raceARecreation(t, w, n, deletion == "its folder's deletion", ours) })
 		}
 	}
 }
 
-// raceAgain is one cell of favoritesRaceAgain's (spec 2.5, 2.8): the other
+// raceARecreation is one cell of favoritesRaceARecreation's (spec 2.5, 2.8): the other
 // transaction holds her favorite of the view FOR UPDATE; its deletion
 // waits for it at LockFavorite, a folder's at LockFolderChildren once it
 // holds the folder, and the creation at ShareFavoriteOfTarget, its last
@@ -41,7 +41,7 @@ func favoritesRaceAgain(t *testing.T, w issueWorld) {
 // undeleted favorite of the view. First, it answers the one she has as it
 // is, 200, the same bytes as its creation answered, in its folder; the
 // deletion deletes it then, and no favorite of the view is left undeleted.
-func raceAgain(t *testing.T, w issueWorld, n int, inFolder, ours bool) {
+func raceARecreation(t *testing.T, w issueWorld, n int, inFolder, ours bool) {
 	view, _ := w.newView(t, "alice", workspaceViewsPath("acme"), fmt.Sprintf(`{"name":"Again %d"}`, n))
 	var folder uuid.UUID
 	var parent []uuid.UUID

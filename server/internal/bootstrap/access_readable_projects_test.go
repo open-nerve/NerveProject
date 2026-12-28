@@ -11,7 +11,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -33,10 +32,8 @@ func TestReadableIsAuthorizeOnTheMatrixSeed(t *testing.T) {
 	d := prepareMatrix(t)
 	s := d.seeded.in(t)
 	pool := openPool(t, pgtest.NewDatabaseFrom(t, d.url))
-	wp, pp := workspace.Provide(pool, nil), project.Provide(pool, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
-	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: wp.WorkspaceRoles,
-		Projects: accessMemberProjects{projects: pp.MemberProjectAccess}})
+	c := composedOn(pool, moduleConfig)
+	auth, readable := c.authorizer, c.readable
 	ctx := context.Background()
 	keys := map[uuid.UUID]string{}
 	for _, p := range matrixProjects {

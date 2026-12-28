@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // ticking is a clock of the world that moves a second at each read, so that a second read is another moment.
@@ -48,12 +49,10 @@ func TestDeletingAViewDeletesItsFavorites(t *testing.T) {
 		grant shared.Grant
 		calls []string
 	}{
-		{"project", webView, projectAdmin, []string{"view webView", "authorize alice view.delete acme/web",
-			"begin write", "share workspace acme", "share project web", "lock view webView", "authorize alice view.delete acme/web",
-			"now", "delete webView by alice", "delete favorites of view webView by alice", "end write"}},
-		{"workspace", acmeView, workspaceAdmin, []string{"view acmeView", "authorize alice workspace_view.delete acme/-",
-			"begin write", "share workspace acme", "lock view acmeView", "authorize alice workspace_view.delete acme/-",
-			"now", "delete acmeView by alice", "delete favorites of view acmeView by alice", "end write"}},
+		{"project", webView, projectAdmin, append(decided("view.delete", "acme/web"),
+			"now", "delete webView by alice", "delete favorites of view webView by alice", "end write")},
+		{"workspace", acmeView, workspaceAdmin, append(decided("workspace_view.delete", "acme/-"),
+			"now", "delete acmeView by alice", "delete favorites of view acmeView by alice", "end write")},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()
@@ -64,7 +63,7 @@ func TestDeletingAViewDeletesItsFavorites(t *testing.T) {
 			if err := app.NewDeleteView(d).Execute(as(t), v.ID); err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, tt.calls...)
+			sharedtest.WantWrites(t, w.calls, tt.calls...)
 			at := moment.Add(time.Second)
 			if !reflect.DeepEqual(w.deleted, []deletion{{id: v.ID, by: alice, at: at}}) ||
 				!reflect.DeepEqual(w.cascaded, []cascadeCall{{domain.FavoriteView, v.ID, at, alice}}) {

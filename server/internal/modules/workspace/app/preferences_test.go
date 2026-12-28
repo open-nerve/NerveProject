@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // prefsFixture is the preference use cases over fakes sharing one log:
@@ -29,7 +29,7 @@ var tabbed = domain.Preferences{NavigationControl: "TABBED", NavigationProjectLi
 
 func newPrefs() *prefsFixture {
 	log := &callLog{}
-	f := &prefsFixture{log: log, tx: &fakeTx{},
+	f := &prefsFixture{log: log, tx: &fakeTx{log: log},
 		workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 			prefs: map[prefsKey]domain.Preferences{{acme.ID, alice.ID}: tabbed}},
 		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
@@ -66,10 +66,8 @@ func TestGetWorkspacePreferencesReadsTheCallersOwn(t *testing.T) {
 			"Authorize " + tt.user.ID.String() + " workspace_preferences.read on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
 			"Preferences " + tt.w.ID.String() + " " + tt.user.ID.String() + " outside tx",
 		}
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 0 || len(f.workspaces.upserts) != 0 {
-			t.Errorf("%s, %s: calls = %q, %d transactions, %d writes; want %q, none", tt.user.Email, tt.w.Slug, f.log.calls, f.tx.calls,
-				len(f.workspaces.upserts), want)
-		}
+		sharedtest.WantWrites(t, f.log.calls, want...)
+		sharedtest.WantNone(t, f.log.calls, "Begin")
 	}
 }
 
@@ -79,34 +77,34 @@ func TestGetWorkspacePreferencesReadsTheCallersOwn(t *testing.T) {
 func TestGetWorkspacePreferencesRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		set   func(f *prefsFixture)
-		want  error
-		calls int
+		name string
+		user app.AccountState
+		slug string
+		set  func(f *prefsFixture)
+		want error
+		at   string // where it stopped, as lockPath.WantGotTo has it
 	}{
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 1},
-		{"not visible", carol, "acme", nil, domain.ErrNotFound, 2},
-		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, 2},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, "WorkspaceBySlug outside tx"},
+		{"not visible", carol, "acme", nil, domain.ErrNotFound, "Authorize outside tx"},
+		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, "Authorize outside tx"},
 		{"forbidden", bob, "acme", func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), 2},
-		{"the store failed", alice, "gamma", func(f *prefsFixture) { f.workspaces.slugErrs = map[string]error{"gamma": failure} }, failure, 1},
+			shared.Forbidden(), "Authorize outside tx"},
+		{"the store failed", alice, "gamma", func(f *prefsFixture) { f.workspaces.slugErrs = map[string]error{"gamma": failure} }, failure, "WorkspaceBySlug outside tx"},
 		{"the Authorizer failed", alice, "acme", func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
-			failure, 2},
-		{"the read failed", alice, "acme", func(f *prefsFixture) { f.workspaces.prefsErr = failure }, failure, 3},
+			failure, "Authorize outside tx"},
+		{"the read failed", alice, "acme", func(f *prefsFixture) { f.workspaces.prefsErr = failure }, failure, "Preferences outside tx"},
 	}
 	for _, tt := range tests {
-		f := newPrefs()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		if got, err := f.get.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != (domain.Preferences{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want no settings and %v", tt.name, got, err, tt.want)
-		}
-		if len(f.log.calls) != tt.calls {
-			t.Errorf("%s: calls = %q, want %d", tt.name, f.log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newPrefs()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			if got, err := f.get.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != (domain.Preferences{}) {
+				t.Errorf("Execute() = %+v, %v; want no settings and %v", got, err, tt.want)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
+		})
 	}
 	f := newPrefs()
 	if _, err := f.get.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 {
@@ -138,9 +136,10 @@ func TestUpdateWorkspacePreferencesLocksThenDecidesThenWrites(t *testing.T) {
 		}
 		want := append(lockedDecision(tt.user, tt.w, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate),
 			"UpsertPreferences "+tt.w.ID.String()+" "+tt.user.ID.String()+" "+tt.call+" at "+clockNow.Format(time.RFC3339Nano))
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("%s, %s: calls = %q in %d transactions, want %q in one", tt.user.Email, tt.w.Slug, f.log.calls, f.tx.calls, want)
+		if f.tx.calls != 1 {
+			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, want...)
 	}
 	f := newPrefs()
 	for range 2 {
@@ -165,41 +164,39 @@ func TestUpdateWorkspacePreferencesRefusals(t *testing.T) {
 	limit := domain.PreferencesPatch{NavigationProjectLimit: ptr(5)}
 	shared403 := func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} }
 	tests := []struct {
-		name   string
-		user   app.AccountState
-		slug   string
-		p      domain.PreferencesPatch
-		set    func(f *prefsFixture)
-		want   error
-		calls  []string
-		inTxes int
+		name  string
+		user  app.AccountState
+		slug  string
+		p     domain.PreferencesPatch
+		set   func(f *prefsFixture)
+		want  error
+		steps []string // how far it got, as lockPath.WantGotTo has it
 	}{
 		{"invalid values", alice, "acme", domain.PreferencesPatch{NavigationProjectLimit: ptr(-1)}, nil,
-			shared.Invalid(shared.FieldError{Field: "navigation_project_limit", Code: shared.FieldOutOfRange, Message: "must be between 0 and 2147483647"}), nil, 0},
-		{"no such workspace", alice, "nothing", limit, nil, domain.ErrNotFound, []string{"ShareWorkspaceBySlug nothing"}, 1},
-		{"not visible", carol, "acme", limit, nil, domain.ErrNotFound, lockedDecision(carol, acme, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate), 1},
-		{"forbidden", bob, "acme", limit, shared403, shared.Forbidden(), lockedDecision(bob, acme, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate), 1},
+			shared.Invalid(shared.FieldError{Field: "navigation_project_limit", Code: shared.FieldOutOfRange, Message: "must be between 0 and 2147483647"}), nil},
+		{"no such workspace", alice, "nothing", limit, nil, domain.ErrNotFound, underTheLock},
+		{"not visible", carol, "acme", limit, nil, domain.ErrNotFound, underTheLock},
+		{"forbidden", bob, "acme", limit, shared403, shared.Forbidden(), underTheLock},
 		{"the lock failed", alice, "acme", limit, func(f *prefsFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} }, failure,
-			[]string{"ShareWorkspaceBySlug acme"}, 1},
+			underTheLock},
 		{"the write failed", alice, "acme", limit, func(f *prefsFixture) { f.workspaces.prefsErr = failure }, failure,
-			append(lockedDecision(alice, acme, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate),
-				"UpsertPreferences "+acme.ID.String()+" "+alice.ID.String()+` mode=<nil> limit="5" at `+clockNow.Format(time.RFC3339Nano)), 1},
+			[]string{"Authorize", "UpsertPreferences " + acme.ID.String() + " " + alice.ID.String()}},
 	}
 	for _, tt := range tests {
-		f := newPrefs()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := f.update.Execute(as(tt.user), tt.slug, tt.p)
-		if !errors.Is(err, tt.want) || got != (domain.Preferences{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want no settings and %v", tt.name, got, err, tt.want)
-		}
-		if tt.want == failure && errors.Is(err, domain.ErrNotFound) {
-			t.Errorf("%s: Execute() = %v, which is also workspace.not_found", tt.name, err)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != tt.inTxes {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in %d", tt.name, f.log.calls, f.tx.calls, tt.calls, tt.inTxes)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newPrefs()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := f.update.Execute(as(tt.user), tt.slug, tt.p)
+			if !errors.Is(err, tt.want) || got != (domain.Preferences{}) {
+				t.Errorf("Execute() = %+v, %v; want no settings and %v", got, err, tt.want)
+			}
+			if tt.want == failure && errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("Execute() = %v, which is also workspace.not_found", err)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
+		})
 	}
 	f := newPrefs()
 	if _, err := f.update.Execute(context.Background(), "acme", limit); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.calls != 0 {

@@ -115,9 +115,7 @@ func (e *archiveRaceEvents) snapshot() []shared.Event {
 }
 
 // archiveAhead puts a job's clock so far ahead of the real one that a
-// candidate archiveRaceSeed ages 40 days for it is due on that clock alone:
-// the app's own start-time auto-archive (waitForStartupRuns), on the real
-// clock, must not find it due and archive it first.
+// candidate archiveRaceSeed ages 40 days for it is due on that clock alone.
 const archiveAhead = 30 * 24 * time.Hour
 
 func archiveRaceSeed(t *testing.T, w issueWorld, at time.Time, age time.Duration) uuid.UUID {
@@ -133,8 +131,7 @@ func archiveRaceSeed(t *testing.T, w issueWorld, at time.Time, age time.Duration
 // Observe the actual waiter, waiter's own backend, but also allow a broken
 // implementation to finish early. Callers still run their final business
 // assertions in either case; removal of a lock must not merely turn into a
-// synchronization timeout. Another backend's row wait never counts: a
-// start-time run queues on project rows too (waitForStartupRuns).
+// synchronization timeout. Another backend's row wait never counts.
 func archiveWaitOrDone(t *testing.T, w issueWorld, waiter *requestProbe, done <-chan error) (string, bool, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

@@ -41,7 +41,7 @@ func newMembers() *membersFixture {
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleGuest},
 		}}}
-	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{log: f.log}, Clock: clockAt{at: clockNow}})
 	return f
 }
 
@@ -90,12 +90,12 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, tt.want)
 		}
 		want := []string{
-			callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
+			"Begin", callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
 			"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
 			"ListMembers " + tt.w.ID.String(),
 			"PublicProfiles " + tt.ids,
 		}
-		if !slices.Equal(f.log.calls, want) {
+		if !slices.Equal(f.log.calls, want) { // each read once, whatever the members
 			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
 		}
 	}
@@ -107,33 +107,33 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 func TestListWorkspaceMembersRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		set   func(f *membersFixture)
-		want  error
-		calls int
+		name string
+		user app.AccountState
+		slug string
+		set  func(f *membersFixture)
+		want error
+		at   string // where it stopped, his credential checked before it
 	}{
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 2},
-		{"not visible", carol, "acme", nil, domain.ErrNotFound, 3},
-		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, 3},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, "WorkspaceBySlug"},
+		{"not visible", carol, "acme", nil, domain.ErrNotFound, "Authorize"},
+		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, "Authorize"},
 		{"forbidden", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), 3},
-		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, 3},
-		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, 4},
-		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, 5},
+			shared.Forbidden(), "Authorize"},
+		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, "Authorize"},
+		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, "ListMembers"},
+		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, "PublicProfiles"},
 	}
 	for _, tt := range tests {
-		f := newMembers()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		if got, err := f.uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != nil {
-			t.Errorf("%s: Execute() = %+v, %v; want no list and %v", tt.name, got, err, tt.want)
-		}
-		if len(f.log.calls) != tt.calls {
-			t.Errorf("%s: calls = %q, want %d", tt.name, f.log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newMembers()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			if got, err := f.uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want no list and %v", got, err, tt.want)
+			}
+			lockPath.WantGotTo(t, f.log.calls, "Begin", "CheckCaller", tt.at)
+		})
 	}
 	// carol has no account: the error names her membership, and is no
 	// problem of the contract (so a 500), never a 404 or a 403.

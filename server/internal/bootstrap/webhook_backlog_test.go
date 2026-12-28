@@ -81,8 +81,8 @@ func TestWebhookABacklogDelaysOnlyItsOwnWebhook(t *testing.T) {
 	deliveredWithin(t, r, otherWorkspaceLimit, "beta's write", func() {
 		w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+there.String(), `{"name":"Delivered"}`, http.StatusOK)
 	})
-	// nerve's own archiving of a work item of Ops done 40 days before a business moment 20 days ahead, due then; on the
-	// real clock, which the app's start-time run reads, it is not due. Its creation is delivered first.
+	// nerve's own archiving of a work item of Ops done 40 days before a business moment 20 days ahead, due then.
+	// Its creation is delivered first.
 	at := time.Now().Add(20 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 	done := w.newWorkItemIn(t, ops, `{"name":"Old"}`)
 	r.await(t, 2)

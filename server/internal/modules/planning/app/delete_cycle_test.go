@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (s *storedCycles) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
@@ -45,12 +46,8 @@ func TestDeleteCycle(t *testing.T) {
 		if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.delete outside tx", "Enter 1 outside tx", "Begin", "Lock",
-			"GetCycle", "Authorize cycle.delete", "Now", "DeleteCycle true true true", "DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted",
-			"End", "Leave"}
-		if !slices.Equal(w.calls, want) {
-			t.Fatalf("%s: calls\n%q\nwant\n%q", name, w.calls, want)
-		}
+		sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleDelete, "Now", "DeleteCycle true true true",
+			"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted")...)
 		for _, target := range w.targets {
 			if target.CreatorID != lockCreator {
 				t.Fatalf("%s: target %+v, want its creator", name, target)
@@ -107,7 +104,5 @@ func TestDeleteCyclePublishesItsDeletion(t *testing.T) {
 	if err := uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle); !errors.Is(err, events.refusal) {
 		t.Fatalf("Execute() = %v, want the publication's error", err)
 	}
-	if want := []string{"DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted", "End", "Leave"}; !slices.Equal(w.calls[len(w.calls)-4:], want) {
-		t.Errorf("calls %q, want them to end %q", w.calls, want)
-	}
+	sharedtest.WantStoppedAt(t, w.calls, "DeleteCyclePreferenceRows true true true", "Publish planning.cycle_deleted", "End", "Leave")
 }

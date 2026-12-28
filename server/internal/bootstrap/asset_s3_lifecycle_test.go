@@ -93,7 +93,6 @@ func TestAssetS3Lifecycle(t *testing.T) {
 
 func s3ReadWithoutDML(t *testing.T, w assetS3World, file preparedAssetAnswer) {
 	t.Helper()
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	_, err := w.pool.Exec(t.Context(), `CREATE TABLE s3_read_audit (op text NOT NULL);
 CREATE FUNCTION audit_s3_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO s3_read_audit VALUES(TG_OP); RETURN NULL; END $$;
 CREATE TRIGGER audit_s3_write AFTER INSERT OR UPDATE OR DELETE ON file_assets FOR EACH STATEMENT EXECUTE FUNCTION audit_s3_write();`)

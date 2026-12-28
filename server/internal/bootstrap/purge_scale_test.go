@@ -1,10 +1,10 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"log/slog"
 	"maps"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -21,19 +21,7 @@ import (
 // observations.
 func TestPurgeScale(t *testing.T) {
 	alone(t, timesItself)
-	if os.Getenv("NERVE_PURGE_SCALE") != "1" {
-		t.Skip("NERVE_PURGE_SCALE=1 required: default skip is not scale validation")
-	}
-	dir := os.Getenv("NERVE_PURGE_SCALE_EVIDENCE")
-	if dir == "" {
-		dir = t.TempDir()
-	}
-	var err error
-	dir, err = filepath.Abs(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log("purge scale evidence:", dir)
+	dir := scaleEvidence(t)
 	roles := newSplitRoles(t)
 	observeJobStates(t, roles.owner)
 	f := preparePurgeScale(t, roles, dir)
@@ -64,6 +52,7 @@ func TestPurgeScale(t *testing.T) {
 	trace := &purgeScaleTrace{}
 	var logs lockedBuffer
 	cfg := testConfig(t, roles.serverURL, false)
+	cfg.Cleanup.PurgeInterval = atStart
 	constructing := time.Now()
 	a, err := newAppWith(t.Context(), cfg, slog.New(slog.NewTextHandler(&logs, nil)), migrations.FS(), testWebUI, appFactories{pool: trace.pool, assets: newAssets})
 	if err != nil {

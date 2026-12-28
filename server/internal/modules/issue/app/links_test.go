@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -12,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type fakeLinks struct {
@@ -82,8 +82,9 @@ func TestCreateIssueLink(t *testing.T) {
 			}
 			wantCollaborationEvent(t, p, "issue.link_created", "issue_link", got.ID, []shared.Change{{Field: "url", New: evptr(want.URL)}, {Field: "title", New: title}, {Field: "issue", NewID: &id}})
 			calls := append(locked(id), line("LinkURLExists", id, uuid.UUID{}, want.URL), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertLink", id), line("InsertActivities", 1))
-			if !slices.Equal(w.log.calls, calls) || eventClockReads(w) != 1 {
-				t.Fatalf("calls=%q want=%q", w.log.calls, calls)
+			sharedtest.WantWrites(t, w.log.calls, calls...)
+			if n := eventClockReads(w); n != 1 {
+				t.Errorf("the clock read %d times, want once", n)
 			}
 		})
 	}
@@ -121,9 +122,7 @@ func TestCreateIssueLinkRefusals(t *testing.T) {
 				t.Fatalf("refusal wrote/published/read clock: f.inserted = %+v; f.marked = %+v; len(w.issues.activities) = %d, want 0; len(p.rows) = %d, want 0", f.inserted, f.marked, len(w.issues.activities), len(p.rows))
 			}
 			if reason == "hidden forbidden" || reason == "forbidden" {
-				if len(w.log.calls) != 2 {
-					t.Fatal("refusal passed precheck", w.log.calls)
-				}
+				wantGotTo(t, w, "Authorize outside tx")
 			}
 			if reason == "validation" && len(w.log.calls) != 0 {
 				t.Fatal(w.log.calls)
@@ -205,9 +204,7 @@ func TestListIssueLinks(t *testing.T) {
 			if err != nil || got == nil || len(got) != len(f.rows) || (len(got) > 0 && !reflect.DeepEqual(got, f.rows)) {
 				t.Fatal(got, err)
 			}
-			if !slices.Equal(w.log.calls, []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Links", id)}) {
-				t.Fatal(w.log.calls)
-			}
+			sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Links", id))
 		})
 	}
 }

@@ -236,6 +236,18 @@ $(TEST_SHARDS): test-shard-%:
 test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试（持续集成 server 任务）
 	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)" -v
 
+# 规模测量与演练带构建标签 scale，不在 make test 与持续集成里跑；改了别处之后还能不能编译，由 lint-go 与架构测试看着。
+# 一次只跑一个，旁边不要跑别的：它们量的是时间，几分钟到一小时
+SCALE_TIMEOUT ?= 60m
+EVIDENCE ?= $(BIN_DIR)/scale/$(NAME)
+.PHONY: test-scale
+test-scale: ## 跑一个规模测量或演练：NAME=<测试名>，证据写进 EVIDENCE（默认 bin/scale/<测试名>）；不给 NAME 时列出名字（需要 Docker）
+	@files=$$(grep -rlx --include='*_test.go' '//go:build scale' server/internal); \
+	if [ -z "$(NAME)" ]; then grep -hoE '^func Test[A-Za-z0-9]+' $$files | sed 's/^func //' | sort; exit 0; fi; \
+	file=$$(grep -lE '^func $(NAME)\(' $$files) || { echo "没有叫 $(NAME) 的规模测量；make test-scale 列出名字" >&2; exit 2; }; \
+	mkdir -p "$(EVIDENCE)" && cd "$$(dirname "$$file")" && \
+		NERVE_SCALE_EVIDENCE="$(abspath $(EVIDENCE))" go test -tags=scale -count=1 -v -timeout="$(SCALE_TIMEOUT)" -run '^$(NAME)$$' .
+
 .PHONY: test-web
 test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）
 	$(TURBO) run test $(TURBO_QUIET)

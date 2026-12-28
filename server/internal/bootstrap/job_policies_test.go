@@ -32,6 +32,9 @@ type jobPolicy struct {
 	// tx names the kinds of its transactions, as the fields of transactions
 	// do; empty for a job each of whose statements stands alone.
 	tx string
+	// every is, in the configuration, how often a periodic kind runs, the first
+	// time as the server starts; nil for a kind that requests enqueue.
+	every *time.Duration
 }
 
 // jobPolicies is every kind of background job nerve serve runs with c, one
@@ -44,36 +47,36 @@ type jobPolicy struct {
 // stored by value when the methods are the pointer's. A kind that has all of
 // its transactions so shows none here, against its line; one that has some of
 // them so passes, and those go unchecked.
-func jobPolicies(c config.Config) []jobPolicy {
+func jobPolicies(c *config.Config) []jobPolicy {
 	// A run that stops by itself at its budget has this long after it to give
 	// its progress back.
 	const rest = 5 * time.Second
 	files := c.Files.CleanupBudget + rest
 	return []jobPolicy{
 		// Periodic, at least hourly: the next interval's run is the retry.
-		{"asset.cleanup", "periodic", 1, files, "patient"},
-		{"cleanup.expire_logs", "periodic", 1, c.Cleanup.ExpireLogsBudget + rest, ""},
-		{"identity.cleanup_expired_sessions", "periodic", 1, time.Minute, ""},
-		{"planning.freeze_cycles", "periodic", 1, 15*time.Minute + rest, "jobs"},
-		{"webhook.relink", "periodic", 1, 30 * time.Second, "patient"},
+		{"asset.cleanup", "periodic", 1, files, "patient", &c.Files.CleanupInterval},
+		{"cleanup.expire_logs", "periodic", 1, c.Cleanup.ExpireLogsBudget + rest, "", &c.Cleanup.ExpireLogsInterval},
+		{"identity.cleanup_expired_sessions", "periodic", 1, time.Minute, "", &c.Auth.SessionCleanupInterval},
+		{"planning.freeze_cycles", "periodic", 1, 15*time.Minute + rest, "jobs", &c.Planning.FreezeInterval},
+		{"webhook.relink", "periodic", 1, 30 * time.Second, "patient", &c.Webhook.RelinkInterval},
 		// Periodic, daily: a run that fails does not wait for the next day's.
-		{"cleanup.purge_deleted", "periodic", 5, files, "patient"},
-		{"issue.auto_archive", "periodic", 5, 15*time.Minute + rest, "jobs"},
-		{"issue.trim_description_versions", "periodic", 5, 15*time.Minute + rest, "jobs"},
+		{"cleanup.purge_deleted", "periodic", 5, files, "patient", &c.Cleanup.PurgeInterval},
+		{"issue.auto_archive", "periodic", 5, 15*time.Minute + rest, "jobs", &c.Issue.AutoArchiveInterval},
+		{"issue.trim_description_versions", "periodic", 5, 15*time.Minute + rest, "jobs", &c.Issue.TrimVersionsInterval},
 		// What a request left to delete: given up only after River's 25 attempts,
 		// over three weeks.
-		{"asset.delete_scope", "default", 25, files, "patient"},
-		{"issue.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
-		{"navigation.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
-		{"notification.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
-		{"planning.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
+		{"asset.delete_scope", "default", 25, files, "patient", nil},
+		{"issue.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs", nil},
+		{"navigation.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs", nil},
+		{"notification.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs", nil},
+		{"planning.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs", nil},
 		// What is stale soon after the request.
-		{"issue.crawl_link", "default", 3, 30 * time.Second, ""},
-		{"notification.fanout", "default", 5, 30 * time.Second, "jobs"},
-		{"planning.crawl_link", "default", 3, 30 * time.Second, ""},
+		{"issue.crawl_link", "default", 3, 30 * time.Second, "", nil},
+		{"notification.fanout", "default", 5, 30 * time.Second, "jobs", nil},
+		{"planning.crawl_link", "default", 3, 30 * time.Second, "", nil},
 		// A webhook's chain of deliveries. A receiver that refuses one does not
 		// fail the job: the chain tries that delivery again by its own schedule.
-		{"webhook.drain", "webhook", 25, 30 * time.Second, "patient snapshots"},
+		{"webhook.drain", "webhook", 25, 30 * time.Second, "patient snapshots", nil},
 	}
 }
 
@@ -99,7 +102,7 @@ func TestEachJobRunsAsItsPolicySays(t *testing.T) {
 		}
 		got[kind] = fmt.Sprintf("%s in %q", timeoutOf(worker), strings.Join(slices.Sorted(maps.Keys(kinds)), " "))
 	}
-	for _, p := range jobPolicies(cfg) {
+	for _, p := range jobPolicies(&cfg) {
 		want[p.kind] = fmt.Sprintf("%s in %q", p.timeout, p.tx)
 	}
 	compareJobs(t, got, want)
@@ -111,8 +114,8 @@ func TestEachJobRunsAsItsPolicySays(t *testing.T) {
 // and the project's deletion, with a webhook told of them.
 func TestEachJobIsInsertedAsItsPolicySays(t *testing.T) {
 	t.Parallel()
-	w := newIssueWorld(t)
-	waitForStartupRuns(t, w.pool)
+	w := newIssueWorldWith(t, everySchedule)
+	waitForStartupRuns(t, w.pool, periodicKinds()...)
 	w.turnModulesOn(t, w.web)
 	w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/policies","issue":true}`)
 	item, module := w.newWorkItem(t), w.newModule(t, `{"name":"Core"}`)
@@ -135,7 +138,7 @@ func TestEachJobIsInsertedAsItsPolicySays(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range jobPolicies(config.Config{}) {
+	for _, p := range jobPolicies(&config.Config{}) {
 		want[p.kind] = fmt.Sprintf("%s, %d attempts", p.queue, p.attempts)
 	}
 	compareJobs(t, got, want)

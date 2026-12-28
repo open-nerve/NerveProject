@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newMarkDefaultState is MarkDefaultState over newStates' fakes, its clock
@@ -20,11 +22,11 @@ func newMarkDefaultState() (*app.MarkDefaultState, *writeFixture, *fakeStates) {
 	return app.NewMarkDefaultState(f.locks(), s, f.tx, clockAt{clockNow, f.log}), f, s
 }
 
-// defaultMarked are the calls of user's making the state id of project its
+// defaultMarked are the steps of user's making the state id of project its
 // default: its locks and decision, the clock, the two statements by user at
 // that time.
 func defaultMarked(user, id, project uuid.UUID) []string {
-	return append(stateLocked(id, project, user, domain.ActionStateMarkDefault), "Now",
+	return append(decided(user, project, domain.ActionStateMarkDefault), "Now",
 		fmt.Sprintf("MarkDefaultState %s %s by %s at %s", project, id, user, clockNow.Format(timeFormat)))
 }
 
@@ -57,9 +59,7 @@ func TestMarkDefaultState(t *testing.T) {
 			if err != nil || !maps.Equal(s.states, want) {
 				t.Errorf("Execute() = %v, the states after it %v; want nil, %v", err, s.states, want)
 			}
-			if calls := defaultMarked(bob, tt.id, tt.project); !slices.Equal(f.log.calls, calls) {
-				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, f.log.calls, defaultMarked(bob, tt.id, tt.project)...)
 		})
 	}
 }
@@ -72,28 +72,26 @@ func TestMarkDefaultState(t *testing.T) {
 // the transaction rolls the first back from. A refusal before the
 // statements leaves the states as they were.
 func TestMarkDefaultStateRefuses(t *testing.T) {
-	upTo := func(n int) []string { return stateLocked(webTodo, webID, bob, domain.ActionStateMarkDefault)[:n] }
 	for _, tt := range []struct {
 		name  string
 		ctx   context.Context
 		id    uuid.UUID
 		set   func(f *writeFixture, s *fakeStates)
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webTodo, nil, shared.Unauthenticated(), nil},
-		{"no state", as(bob), uuid.Nil(), nil, domain.ErrStateNotFound, []string{"Begin", "StateByID " + uuid.Nil().String()}},
+		{"no state", as(bob), uuid.Nil(), nil, domain.ErrStateNotFound, underTheLock},
 		{"acme deleted while its lock waited", as(bob), webTodo, func(f *writeFixture, _ *fakeStates) { f.workspaces.gone = true },
-			domain.ErrStateNotFound, upTo(3)},
+			domain.ErrStateNotFound, underTheLock},
 		{"web deleted while its lock waited", as(bob), webTodo, func(f *writeFixture, _ *fakeStates) { f.store.deleted = true },
-			domain.ErrStateNotFound, upTo(4)},
+			domain.ErrStateNotFound, underTheLock},
 		{"the state deleted while the locks waited", as(bob), webTodo, func(f *writeFixture, _ *fakeStates) { f.store.reread.gone = true },
-			domain.ErrStateNotFound, upTo(5)},
+			domain.ErrStateNotFound, underTheLock},
 		{"the state moved to ops", as(bob), webTodo, func(f *writeFixture, _ *fakeStates) { f.store.reread.project = opsID },
-			domain.ErrStateNotFound, upTo(5)},
-		{"a caller who does not see web", as(erin), webTodo, nil, domain.ErrStateNotFound,
-			stateLocked(webTodo, webID, erin, domain.ActionStateMarkDefault)},
-		{"a member", as(alice), webTodo, nil, shared.Forbidden(), stateLocked(webTodo, webID, alice, domain.ActionStateMarkDefault)},
+			domain.ErrStateNotFound, underTheLock},
+		{"a caller who does not see web", as(erin), webTodo, nil, domain.ErrStateNotFound, underTheLock},
+		{"a member", as(alice), webTodo, nil, shared.Forbidden(), underTheLock},
 		{"a state the second statement passed over", as(bob), webTodo, func(_ *writeFixture, s *fakeStates) { s.passOver = "gone" },
 			domain.ErrStateNotFound, defaultMarked(bob, webTodo, webID)},
 	} {
@@ -104,9 +102,9 @@ func TestMarkDefaultStateRefuses(t *testing.T) {
 			}
 			before := maps.Clone(s.states)
 			err := uc.Execute(tt.ctx, tt.id)
-			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			beforeTheStatements := len(tt.calls) <= len(stateLocked(tt.id, webID, bob, domain.ActionStateMarkDefault))
-			if beforeTheStatements && !maps.Equal(s.states, before) {
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			ran := slices.ContainsFunc(f.log.calls, func(call string) bool { return strings.HasPrefix(call, "MarkDefaultState ") })
+			if !ran && !maps.Equal(s.states, before) {
 				t.Errorf("the states after the refusal: %v; want them as they were, %v", s.states, before)
 			}
 		})
@@ -121,23 +119,23 @@ func TestMarkDefaultStateReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the write's calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the state's read", fail("StateByID"), 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", fail("LockProject"), 4},
-		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, 5},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 6},
-		{"the statements", fail("MarkDefaultState"), 8},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 8},
+		{"the state's read", fail("StateByID"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the statements", fail("MarkDefaultState"), "MarkDefaultState"},
+		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "MarkDefaultState"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newMarkDefaultState()
 			tt.fail(f)
 			err := uc.Execute(as(bob), webTodo)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, err, f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, err, f)
 		})
 	}
 }

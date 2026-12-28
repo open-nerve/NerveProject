@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newDeleteState is DeleteState over newStates' fakes, its clock logged.
@@ -20,11 +22,11 @@ func newDeleteState() (*app.DeleteState, *writeFixture, *fakeStates) {
 	return app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: s, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f, s
 }
 
-// stateDeleted are the calls of user's deletion of the state id of project
+// stateDeleted are the steps of user's deletion of the state id of project
 // up to the deletion: its locks and decision, whether a work item is in
 // the state, the clock, the deletion by user at that time.
 func stateDeleted(user, id, project uuid.UUID) []string {
-	return append(stateLocked(id, project, user, domain.ActionStateDelete), "StateInUse "+id.String(), "Now",
+	return append(decided(user, project, domain.ActionStateDelete), "StateInUse "+id.String(), "Now",
 		fmt.Sprintf("DeleteState %s by %s at %s", id, user, clockNow.Format(timeFormat)))
 }
 
@@ -57,9 +59,7 @@ func TestDeleteState(t *testing.T) {
 			if err != nil || !maps.Equal(s.states, want) {
 				t.Errorf("Execute() = %v, the states after it %v; want nil, %v", err, s.states, want)
 			}
-			if !slices.Equal(f.log.calls, calls) {
-				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, f.log.calls, calls...)
 		})
 	}
 }
@@ -80,13 +80,12 @@ func TestDeleteState(t *testing.T) {
 // nor the default is the write's own error. A refusal before the deletion
 // leaves the states as they were.
 func TestDeleteStateRefuses(t *testing.T) {
-	upTo := func(n int) []string { return stateLocked(webReview, webID, bob, domain.ActionStateDelete)[:n] }
 	readAgain := func(id uuid.UUID) []string { return append(stateDeleted(bob, id, webID), "StateByID "+id.String()) }
 	inUse := func(id uuid.UUID) func(f *writeFixture, _ *fakeStates) {
 		return func(f *writeFixture, _ *fakeStates) { f.issues.inUse = map[uuid.UUID]bool{id: true} }
 	}
 	checked := func(id uuid.UUID) []string {
-		return append(stateLocked(id, webID, bob, domain.ActionStateDelete), "StateInUse "+id.String())
+		return []string{"StateInUse " + id.String()}
 	}
 	for _, tt := range []struct {
 		name  string
@@ -94,21 +93,20 @@ func TestDeleteStateRefuses(t *testing.T) {
 		id    uuid.UUID
 		set   func(f *writeFixture, s *fakeStates)
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webReview, nil, shared.Unauthenticated(), nil},
-		{"no state", as(bob), uuid.Nil(), nil, domain.ErrStateNotFound, []string{"Begin", "StateByID " + uuid.Nil().String()}},
+		{"no state", as(bob), uuid.Nil(), nil, domain.ErrStateNotFound, underTheLock},
 		{"acme deleted while its lock waited", as(bob), webReview, func(f *writeFixture, _ *fakeStates) { f.workspaces.gone = true },
-			domain.ErrStateNotFound, upTo(3)},
+			domain.ErrStateNotFound, underTheLock},
 		{"web deleted while its lock waited", as(bob), webReview, func(f *writeFixture, _ *fakeStates) { f.store.deleted = true },
-			domain.ErrStateNotFound, upTo(4)},
+			domain.ErrStateNotFound, underTheLock},
 		{"the state deleted while the locks waited", as(bob), webReview, func(f *writeFixture, _ *fakeStates) { f.store.reread.gone = true },
-			domain.ErrStateNotFound, upTo(5)},
+			domain.ErrStateNotFound, underTheLock},
 		{"the state moved to ops", as(bob), webReview, func(f *writeFixture, _ *fakeStates) { f.store.reread.project = opsID },
-			domain.ErrStateNotFound, upTo(5)},
-		{"a caller who does not see web", as(erin), webReview, nil, domain.ErrStateNotFound,
-			stateLocked(webReview, webID, erin, domain.ActionStateDelete)},
-		{"a member", as(alice), webReview, nil, shared.Forbidden(), stateLocked(webReview, webID, alice, domain.ActionStateDelete)},
+			domain.ErrStateNotFound, underTheLock},
+		{"a caller who does not see web", as(erin), webReview, nil, domain.ErrStateNotFound, underTheLock},
+		{"a member", as(alice), webReview, nil, shared.Forbidden(), underTheLock},
 		{"Review, which a work item is in", as(bob), webReview, inUse(webReview), domain.ErrStateInUse, checked(webReview)},
 		{"Backlog, which a work item is in", as(bob), webBacklog, inUse(webBacklog), domain.ErrStateInUse, checked(webBacklog)},
 		{"Backlog, the default and its group's only state", as(bob), webBacklog, nil, domain.ErrStateDefault, readAgain(webBacklog)},
@@ -126,9 +124,9 @@ func TestDeleteStateRefuses(t *testing.T) {
 			}
 			before := maps.Clone(s.states)
 			err := uc.Execute(tt.ctx, tt.id)
-			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			beforeTheDeletion := len(tt.calls) < len(stateDeleted(bob, tt.id, webID))
-			if beforeTheDeletion && !maps.Equal(s.states, before) {
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+			ran := slices.ContainsFunc(f.log.calls, func(call string) bool { return strings.HasPrefix(call, "DeleteState ") })
+			if !ran && !maps.Equal(s.states, before) {
 				t.Errorf("the states after the refusal: %v; want them as they were, %v", s.states, before)
 			}
 		})
@@ -143,25 +141,25 @@ func TestDeleteStateReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the deletion's calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the state's read", fail("StateByID"), 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", fail("LockProject"), 4},
-		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, 5},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 6},
-		{"the work items' check", func(f *writeFixture) { f.issues.errs = map[string]error{"StateInUse": errDisk} }, 7},
-		{"the deletion", fail("DeleteState"), 9},
-		{"the count of the group", fail("CountGroupStates"), 10},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 10},
+		{"the state's read", fail("StateByID"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the work items' check", func(f *writeFixture) { f.issues.errs = map[string]error{"StateInUse": errDisk} }, "StateInUse"},
+		{"the deletion", fail("DeleteState"), "DeleteState"},
+		{"the count of the group", fail("CountGroupStates"), "CountGroupStates"},
+		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "CountGroupStates"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newDeleteState()
 			tt.fail(f)
 			err := uc.Execute(as(bob), webReview)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, err, f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, err, f)
 		})
 	}
 }

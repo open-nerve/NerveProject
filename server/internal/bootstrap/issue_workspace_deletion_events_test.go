@@ -38,9 +38,7 @@ func TestWorkspaceDeletionPublishesOnlyLockedProjects(t *testing.T) {
 		if n == 4 {
 			ws = kept.ID
 		}
-		if _, err := w.pool.Exec(pgtest.Soon(t), "INSERT INTO draft_issues(id,workspace_id,project_id,created_by_id,updated_by_id) VALUES($1,$2,$3,$4,$4)", drafts[n], ws, p, w.ids["bob"]); err != nil {
-			t.Fatal(err)
-		}
+		insertDraft(t, w.pool, drafts[n], ws, w.ids["bob"], columns{"project_id": p, "updated_by_id": w.ids["bob"]})
 	}
 	oldItem := w.newWorkItemIn(t, old, `{"name":"Old pending"}`)
 	pItem := w.newWorkItem(t)
@@ -157,9 +155,7 @@ func TestWorkspaceDeletionEmptyAndPublicationFailure(t *testing.T) {
 			}
 			decodeAnswer(t, w.send(t, "alice", http.MethodPost, "/api/v0/workspaces", `{"name":"Empty","slug":"empty"}`, 201), &ws)
 			draft := uuid.NewV7()
-			if _, err := w.pool.Exec(pgtest.Soon(t), "INSERT INTO draft_issues(id,workspace_id,created_by_id) VALUES($1,$2,$3)", draft, ws.ID, w.ids["bob"]); err != nil {
-				t.Fatal(err)
-			}
+			insertDraft(t, w.pool, draft, ws.ID, w.ids["bob"])
 			if failure == "InsertTx" {
 				if _, err := w.pool.Exec(pgtest.Soon(t), "ALTER TABLE river_job ADD CONSTRAINT reject_deletion CHECK(kind<>'issue.delete_rows') NOT VALID"); err != nil {
 					t.Fatal(err)

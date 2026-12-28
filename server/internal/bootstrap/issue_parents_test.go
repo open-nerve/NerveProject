@@ -7,58 +7,12 @@ import (
 	"strconv"
 	"testing"
 	"uuid"
-
-	"github.com/jackc/pgx/v5"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 // parentNotAllowed is the refusal of a parent a work item may not have, as
 // refusalOf writes it with its messages (M4 design 3.9).
 const parentNotAllowed = "validation_failed parent_id not_allowed: must be a work item of the project that you see, not archived, and " +
 	"neither this one nor under it"
-
-// parentOf is the parent of the work item id as the database has it, nil
-// for none.
-func (w issueWorld) parentOf(t *testing.T, id uuid.UUID) *uuid.UUID {
-	t.Helper()
-	var parent *uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT parent_id FROM issues WHERE id = $1", id).Scan(&parent); err != nil {
-		t.Fatal(err)
-	}
-	return parent
-}
-
-// parentRows are the rows of the work item item's activity on its parent
-// (row 5 of M4 design 3.13), in their ids' order, each as "<actor>:
-// <old value> → <new value>, <old identifier> → <new identifier>", an
-// account by its name in the world, an identifier none for NULL.
-func (w issueWorld) parentRows(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT actor_id, old_value, new_value, coalesce(old_identifier::text, 'none'),
-		coalesce(new_identifier::text, 'none') FROM issue_activities WHERE issue_id = $1 AND field = 'parent' ORDER BY id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := w.names()
-	said, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
-		var actor uuid.UUID
-		var oldValue, newValue, oldID, newID string
-		if err := row.Scan(&actor, &oldValue, &newValue, &oldID, &newID); err != nil {
-			return "", err
-		}
-		return names[actor] + ": " + oldValue + " → " + newValue + ", " + oldID + " → " + newID, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return said
-}
-
-// underParent is the body of a work item named name under parent.
-func underParent(name string, parent uuid.UUID) string {
-	return `{"name":"` + name + `","parent_id":"` + parent.String() + `"}`
-}
 
 // Parents as bootstrap wires them (M4 design 3.5, 3.9, 3.13). alice makes
 // Top, Up, and Part under Up, WEB-1 to WEB-3: Part is answered and stored

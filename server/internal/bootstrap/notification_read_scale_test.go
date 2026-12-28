@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -37,15 +39,13 @@ const (
 // know that there are no more. Last it marks all of them read.
 func TestReadingALongInbox(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("long inbox evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	var effective config.Config
 	w := newIssueWorldOn(t, db, openPool(t, db), func(c *config.Config) {
 		backlogProduction(c)
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["seed_version"] = fmt.Sprintf("long-inbox-v1: %d notifications of bob's beside %d others' each, the oldest %d each mentions, archived, snoozed", longInbox, longInboxOthers, longInboxOldest)
 	environment["measurement"] = "the reads of one account through the intact app, one after the other, after a VACUUM ANALYZE as autovacuum does"

@@ -54,6 +54,9 @@ func testPackage(t *testing.T, root, pattern string) *packages.Package {
 		Mode:  packages.NeedName | packages.NeedFiles | packages.NeedImports | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
 		Dir:   root,
 		Tests: true,
+		// The measurements of make test-scale too, which nothing else of the
+		// tests compiles.
+		BuildFlags: []string{"-tags=scale"},
 	}, pattern)
 	if err != nil {
 		t.Fatalf("load packages: %v", err)

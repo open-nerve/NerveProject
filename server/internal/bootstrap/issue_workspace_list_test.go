@@ -11,13 +11,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -165,10 +161,9 @@ func workspaceListSnapshot(t *testing.T, w workspaceListWorld, want []uuid.UUID)
 	t.Helper()
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
+	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
-	store := issuepg.New(one)
-	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
+	listing := listingOn(one)
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
 	u := issueapp.NewListWorkspaceIssues(issueapp.ListWorkspaceIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Projects: dirs, Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)

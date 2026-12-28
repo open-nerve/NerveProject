@@ -228,24 +228,14 @@ func seedWorkspace(t *testing.T, contract *apitest.Contract, base string, pool *
 // back), so a deletion by admin that kept a row's writer would show.
 func seedProject(t *testing.T, pool *pgxpool.Pool, id, admin, member uuid.UUID, name string) {
 	t.Helper()
-	ctx, project := context.Background(), uuid.NewV7()
-	for _, stmt := range []struct {
-		sql  string
-		args []any
-	}{
-		{"INSERT INTO projects (id, workspace_id, name, identifier, created_by_id) VALUES ($1, $2, $4::text, upper($4::text), $3)",
-			[]any{project, id, admin, name}},
-		{"INSERT INTO project_members (id, workspace_id, project_id, member_id, role) VALUES ($1, $2, $3, $4, 20)",
-			[]any{uuid.NewV7(), id, project, member}},
-		{"INSERT INTO project_user_properties (id, workspace_id, project_id, user_id) VALUES ($1, $2, $3, $4)",
-			[]any{uuid.NewV7(), id, project, member}},
-		{`INSERT INTO states (id, workspace_id, project_id, name, color, "default") VALUES ($1, $2, $3, 'Backlog', '#60646C', true)`,
-			[]any{uuid.NewV7(), id, project}},
-	} {
-		if _, err := pool.Exec(ctx, stmt.sql, stmt.args...); err != nil {
-			t.Fatal(err)
-		}
+	project := uuid.NewV7()
+	insertProject(t, pool, project, id, strings.ToUpper(name), columns{"name": name, "created_by_id": admin})
+	insertProjectMember(t, pool, id, project, member, shared.RoleAdmin)
+	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO project_user_properties (id, workspace_id, project_id, user_id) VALUES ($1, $2, $3, $4)",
+		uuid.NewV7(), id, project, member); err != nil {
+		t.Fatal(err)
 	}
+	insertState(t, pool, uuid.NewV7(), id, project, "Backlog", columns{"default": true})
 	seedLabels(t, pool, project, member)
 	seedCycles(t, pool, project, member)
 	seedModules(t, pool, project, member)

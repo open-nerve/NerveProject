@@ -255,13 +255,6 @@ func TestValidateCrossKeyRules(t *testing.T) {
 			want: "server.trusted_proxies: ::/0 trusts every address, so any client could choose its own IP; list only your proxies' addresses",
 		},
 		{
-			// River's documentation says a periodic interval should never be
-			// less than one second; River does not enforce it, validate does.
-			name:   "session cleanup more often than once a second",
-			change: func(c *Config) { c.Auth.SessionCleanupInterval = 500 * time.Millisecond },
-			want:   "auth.session_cleanup_interval: must be at least 1s, got 500ms",
-		},
-		{
 			name:   "negative jobs shutdown timeout",
 			change: func(c *Config) { c.Jobs.ShutdownTimeout = -time.Second },
 			want:   "jobs.shutdown_timeout: must be positive, got -1s",

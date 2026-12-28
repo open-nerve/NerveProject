@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
@@ -54,7 +55,7 @@ func newCreate() (*app.CreateProject, *createFixture) {
 
 func ptr[T any](v T) *T { return &v }
 
-// created are the calls of a creation of the project id in w by user, lead
+// created are the steps of a creation of the project id in w by user, lead
 // the other admin or none: its locks and decision, then the inserts, then
 // its event, before it is read back (M8 P2a spec 2.6, R14).
 func created(id uuid.UUID, w app.Workspace, user uuid.UUID, lead *uuid.UUID, row string, sortOrders map[uuid.UUID]string) []string {
@@ -99,10 +100,11 @@ func (f *createFixture) createdID(t *testing.T) uuid.UUID {
 // order of M3 design 3.6, locks the workspace, decides, locks the creator's
 // and the lead's memberships, and inserts the project, each of them its
 // admin with his display settings first in his sidebar, and the six
-// default states, by the caller at the clock's time read once before the
-// transaction; the answer is the project as stored, read back as the
+// default states, by the caller at the time the clock gives after the last
+// of those locks; the answer is the project as stored, read back as the
 // caller sees it. The project takes the workspace's time zone unless the
-// request gives one.
+// request gives one. It takes its locks itself, so its calls are compared
+// whole.
 func TestCreateProject(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -138,12 +140,51 @@ func TestCreateProject(t *testing.T) {
 			}
 			id := f.createdID(t)
 			if want := created(id, tt.w, tt.user, tt.lead, tt.row, tt.sortOrders); !slices.Equal(f.log.calls, want) {
-				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
+				t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
 			}
 			if got.ID != id || !got.CreatedAt.Equal(now) || got.CreatedAt != now || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
 				t.Errorf("Execute() = %+v; want the project %s as stored at %v, the caller its admin", got, id, now)
 			}
 		})
+	}
+}
+
+// createdCover are the image bindings of a creation: they log what they are
+// asked, change the cover asked for at the moment, clockNow, the lock gives.
+type createdCover struct{ log *callLog }
+
+func (f createdCover) LockImageBindings(ctx context.Context, q app.CoverImageChange) (time.Time, error) {
+	f.log.add(ctx, "LockImageBindings %s", coverChange(q))
+	return clockNow, nil
+}
+
+func (f createdCover) ApplyImageBindings(ctx context.Context, q app.CoverImageChange, at time.Time) error {
+	f.log.add(ctx, "ApplyImageBindings %s at %s", coverChange(q), at.Format(timeFormat))
+	return nil
+}
+
+func coverChange(q app.CoverImageChange) string {
+	return fmt.Sprintf("of %s/%s new %t from %v to %v by %s", q.WorkspaceID, q.ProjectID, q.NewProject, q.Current, q.Next, q.ActorID)
+}
+
+// A project created with a cover takes the image's lock last, whose moment is
+// that of every row, the clock not read again, and binds the image once the
+// rows it hangs on are written, before the event.
+func TestCreateProjectBindsItsCover(t *testing.T) {
+	_, f := newCreate()
+	uc := app.NewCreateProject(app.CreateProjectDeps{Workspaces: f.workspaces, Members: f.members, Projects: f.projects, Auth: f.auth, Tx: f.tx,
+		Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Bindings: createdCover{f.log}, Images: coverReader{}, Events: f.events})
+	cover := uuid.NewV7()
+	if _, err := uc.Execute(as(erin), "beta", domain.NewProject{Name: "Web", Identifier: "WEB", CoverImageAssetID: &cover}); err != nil {
+		t.Fatal(err)
+	}
+	id := f.createdID(t)
+	change := coverChange(app.CoverImageChange{ActorID: erin, WorkspaceID: beta.ID, ProjectID: id, NewProject: true, Next: &cover})
+	want := created(id, beta, erin, nil, `"Web" "WEB" "" network 2 lead <nil> logo {} timezone UTC`, map[uuid.UUID]string{erin: "65535"})
+	want[slices.Index(want[4:], "Now")+4] = "LockImageBindings " + change
+	want = slices.Insert(want, len(want)-2, "ApplyImageBindings "+change+" at "+clockNow.Format(timeFormat))
+	if !slices.Equal(f.log.calls, want) {
+		t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
 	}
 }
 
@@ -177,8 +218,9 @@ func TestCreateProjectRefuses(t *testing.T) {
 	leadIs := func(lead uuid.UUID) domain.NewProject {
 		return domain.NewProject{Name: "Web", Identifier: "WEB", LeadID: &lead}
 	}
-	decided := func(user uuid.UUID, w app.Workspace, slug string) []string {
-		return []string{"WorkspaceBySlug " + slug + " outside tx", fmt.Sprintf("Authorize %s project.create on %s/%s outside tx", user, w.ID, uuid.UUID{}), "Begin", "Now", "LockCaller " + user.String(), "ShareWorkspaceBySlug " + slug, fmt.Sprintf("Authorize %s project.create on %s/%s", user, w.ID, uuid.UUID{})}
+	atThePrecheck := []string{"WorkspaceBySlug acme outside tx", "Authorize outside tx"}
+	members := func(accounts ...uuid.UUID) []string {
+		return []string{"Begin", "Now", "LockCaller", "ShareWorkspaceBySlug acme", "Authorize", fmt.Sprintf("ShareMembers %s %v", acme.ID, accounts)}
 	}
 	tests := []struct {
 		name  string
@@ -186,23 +228,23 @@ func TestCreateProjectRefuses(t *testing.T) {
 		slug  string
 		in    domain.NewProject
 		want  error
-		calls []string
+		steps []string // how far it got, as lockPath.WantGotTo has it
 	}{
 		{"an invalid identifier", alice, "acme", domain.NewProject{Name: "Web", Identifier: "WEB-2"},
 			shared.Invalid(shared.FieldError{Field: "identifier", Code: "invalid_format"}), nil},
 		{"no workspace", alice, "gone", domain.NewProject{Name: "Web", Identifier: "WEB"}, domain.ErrWorkspaceNotFound,
 			[]string{"WorkspaceBySlug gone outside tx"}},
 		{"a workspace he is not in", dave, "acme", domain.NewProject{Name: "Web", Identifier: "WEB"}, domain.ErrWorkspaceNotFound,
-			decided(dave, acme, "acme")[:2]},
-		{"a guest", carol, "acme", domain.NewProject{Name: "Web", Identifier: "WEB"}, shared.Forbidden(), decided(carol, acme, "acme")[:2]},
-		{"a guest naming a non-member lead", carol, "acme", leadIs(dave), shared.Forbidden(), decided(carol, acme, "acme")[:2]},
-		{"an outsider naming a lead", dave, "acme", leadIs(bob), domain.ErrWorkspaceNotFound, decided(dave, acme, "acme")[:2]},
+			atThePrecheck},
+		{"a guest", carol, "acme", domain.NewProject{Name: "Web", Identifier: "WEB"}, shared.Forbidden(), atThePrecheck},
+		{"a guest naming a non-member lead", carol, "acme", leadIs(dave), shared.Forbidden(), atThePrecheck},
+		{"an outsider naming a lead", dave, "acme", leadIs(bob), domain.ErrWorkspaceNotFound, atThePrecheck},
 		{"a guest as the lead", alice, "acme", leadIs(carol), domain.LeadNotAllowed(),
-			append(decided(alice, acme, "acme"), fmt.Sprintf("ShareMembers %s %v", acme.ID, []uuid.UUID{alice, carol}))},
+			members(alice, carol)},
 		{"no active member as the lead", alice, "acme", leadIs(dave), domain.LeadNotAllowed(),
-			append(decided(alice, acme, "acme"), fmt.Sprintf("ShareMembers %s %v", acme.ID, []uuid.UUID{alice, dave}))},
+			members(alice, dave)},
 		{"another workspace's admin as the lead", alice, "acme", leadIs(erin), domain.LeadNotAllowed(),
-			append(decided(alice, acme, "acme"), fmt.Sprintf("ShareMembers %s %v", acme.ID, []uuid.UUID{alice, erin}))},
+			members(alice, erin)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -213,9 +255,7 @@ func TestCreateProjectRefuses(t *testing.T) {
 			if !sameError(err, tt.want) || got.ID != (uuid.UUID{}) {
 				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
-			if !slices.Equal(f.log.calls, tt.calls) || f.projects.project != nil {
-				t.Errorf("calls %q, a project inserted %v; want %q and none", f.log.calls, f.projects.project != nil, tt.calls)
-			}
+			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
 		})
 	}
 }

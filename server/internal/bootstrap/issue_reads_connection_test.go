@@ -14,7 +14,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
-func p5ReadsOnSnapshotConnection(t *testing.T) {
+// Each list reads all it shows on one connection, in one read-only transaction
+// at REPEATABLE READ: the page and the names beside it are of one moment.
+func TestAnIssueListReadsOnOneSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	parent := w.newWorkItem(t)
 	w.adminGuest(t)

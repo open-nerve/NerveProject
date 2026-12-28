@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -50,8 +52,7 @@ const fanoutScaleHold = time.Second
 // held: the first two again, which write none, and the third.
 func TestAFanoutToAThousandSubscribers(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("fan-out scale evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	pool := openPool(t, db)
 	holdFanouts(t, pool)
@@ -60,7 +61,6 @@ func TestAFanoutToAThousandSubscribers(t *testing.T) {
 		c.Auth.AccessTokenTTL = time.Hour
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = fmt.Sprintf("fanout-v1: one work item of Web, %d subscribers besides alice, each acme's and Web's member", fanoutScaleSubscribers)
@@ -285,12 +285,12 @@ func (x timedFanoutTx) WithinTx(ctx context.Context, fn func(context.Context) er
 }
 
 // fanoutAtScale runs the held fan-out job once through the module's worker
-// as newApp wires it over pool with cfg's job settings (notificationDeps),
+// as newApp wires it over pool with cfg's job settings (composedOn),
 // within the worker's timeout, its lock and transaction timed and, with a
 // gate, stopped once its row is locked. It reports, rather than fails the
 // test, so that it may run beside it.
 func fanoutAtScale(pool *pgxpool.Pool, cfg config.Config, job heldFanout, gate *fanoutGate) fanoutScaleRun {
-	d := notificationDeps(pool, cfg)
+	d := composedOn(pool, cfg).notificationDeps()
 	r := &fanoutScaleRun{JobID: job.ID, EventID: job.Args.EventID}
 	uc := notificationapp.NewFanout(notificationapp.FanoutDeps{Lock: timedShareIssue{d.Issues, r, gate}, Issues: d.Issues, Projects: d.Projects,
 		Readers: d.Readers, GuestRule: d.Issues, Rows: notificationpg.New(pool), Tx: timedFanoutTx{d.JobTx, r}, Logger: d.Logger})

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type listSnapshot struct {
@@ -44,9 +44,7 @@ func TestListIssues(t *testing.T) {
 				t.Fatal(page, err)
 			}
 			want := []string{"Begin", line("Find", web), line("Authorize", alice, action, acme, web)}
-			if !slices.Equal(w.log.calls, want) {
-				t.Fatal(w.log.calls, want)
-			}
+			sharedtest.WantOrder(t, w.log.calls, want...)
 			read := p.reads[0]
 			if read.ActorID != alice || read.TargetMemberID != nil || read.Query.Relation != "" || read.Query.Filters.Archived != archived || !reflect.DeepEqual(read.Directories.Projects, []app.VisibleProject{{ID: web, Role: shared.RoleGuest, OwnOnly: true}}) {
 				t.Fatal(read)
@@ -61,15 +59,15 @@ func TestListIssuesRefusals(t *testing.T) {
 		raw   map[string][]string
 		ctx   context.Context
 		want  error
-		calls int
+		at    string // as wantGotTo has it
 	}{
 		{name: "no actor", ctx: context.Background(), want: shared.Unauthenticated()},
 		{name: "unknown query", ctx: as(alice), raw: map[string][]string{"target_member_id": {bob.String()}}, want: shared.Invalid(shared.FieldError{Field: "target_member_id", Code: "not_allowed", Message: "is not allowed for this list"})},
-		{name: "missing project", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.project.found = false }, want: domain.ErrProjectNotFound, calls: 2},
-		{name: "invisible", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.auth.answers = []error{shared.ErrNotVisible} }, want: domain.ErrProjectNotFound, calls: 3},
-		{name: "forbidden", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.auth.answers = []error{shared.Forbidden()} }, want: shared.Forbidden(), calls: 3},
-		{name: "find", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.log.fail = "Find" }, want: errDisk, calls: 2},
-		{name: "authorize", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.log.fail = "Authorize" }, want: errDisk, calls: 3},
+		{name: "missing project", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.project.found = false }, want: domain.ErrProjectNotFound, at: "Find"},
+		{name: "invisible", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.auth.answers = []error{shared.ErrNotVisible} }, want: domain.ErrProjectNotFound, at: "Authorize"},
+		{name: "forbidden", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.auth.answers = []error{shared.Forbidden()} }, want: shared.Forbidden(), at: "Authorize"},
+		{name: "find", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.log.fail = "Find" }, want: errDisk, at: "Find"},
+		{name: "authorize", ctx: as(alice), setup: func(w *world, _ *listingPorts) { w.log.fail = "Authorize" }, want: errDisk, at: "Authorize"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			u, w, p := projectList(t)
@@ -77,9 +75,10 @@ func TestListIssuesRefusals(t *testing.T) {
 				tt.setup(w, p)
 			}
 			got, err := u.Execute(tt.ctx, web, tt.raw)
-			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(got, app.IssueListPage{}) || len(w.log.calls) != tt.calls {
+			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(got, app.IssueListPage{}) {
 				t.Fatal(got, err, w.log.calls, tt.want)
 			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 	for _, fail := range []string{"states", "flat", "parents", "total"} {

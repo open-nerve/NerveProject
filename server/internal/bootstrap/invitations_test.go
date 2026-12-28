@@ -29,51 +29,6 @@ import (
 // The invitations on the wired app and a real database: what the matrix
 // and the modules' tests cannot see.
 
-// invitationLink is an invitation's id and its link's token.
-type invitationLink struct {
-	id    uuid.UUID
-	token string
-}
-
-// invite has admin, with the bearer token, invite email to the workspace
-// slug as a member, and returns the invitation's link.
-func invite(t *testing.T, contract *apitest.Contract, base, admin, slug, email string) invitationLink {
-	t.Helper()
-	return inviteAs(t, contract, base, admin, slug, email, shared.RoleMember)
-}
-
-// inviteAs is invite with the invitation's role.
-func inviteAs(t *testing.T, contract *apitest.Contract, base, admin, slug, email string, role shared.Role) invitationLink {
-	t.Helper()
-	status, body := call(t, contract, http.MethodPost, base+"/api/v0/workspaces/"+slug+"/invitations", admin,
-		fmt.Sprintf(`{"invitations":[{"email":%q,"role":%d}]}`, email, role))
-	var list struct {
-		Data []struct {
-			ID    uuid.UUID `json:"id"`
-			Token string    `json:"token"`
-		} `json:"data"`
-	}
-	if status != http.StatusCreated {
-		t.Fatalf("inviting %s = %d %s", email, status, body)
-	}
-	decodeAnswer(t, body, &list)
-	if len(list.Data) != 1 {
-		t.Fatalf("inviting %s answers %d invitations, want 1: %s", email, len(list.Data), body)
-	}
-	return invitationLink{list.Data[0].ID, list.Data[0].Token}
-}
-
-// answerInvitation has the bearer accept or decline the invitation of
-// link, wanting status.
-func answerInvitation(t *testing.T, contract *apitest.Contract, base, bearer, answer string, link invitationLink, status int) {
-	t.Helper()
-	got, body := call(t, contract, http.MethodPost, base+"/api/v0/workspace-invitations/"+link.id.String()+"/"+answer, bearer,
-		`{"token":"`+link.token+`"}`)
-	if got != status {
-		t.Fatalf("%s %s = %d %s, want %d", answer, link.id, got, body, status)
-	}
-}
-
 // The server never stores an invitation's token: it computes it again from
 // the invitation's id whenever it answers or checks one (M3 design 3.8,
 // 8.1). After each step that does, workspace_member_invites has one row for
@@ -231,30 +186,6 @@ func tokensIn(t *testing.T, tables map[string]string, links []invitationLink) []
 		}
 	}
 	return found
-}
-
-// registrationRows keeps every ordinary table's complete rows and appends
-// the stable id/kind/args of declared request jobs. River's progress and
-// scheduling are left out; request inserts and payload replacements are not.
-// It reads them once the notification fan-outs enqueued so far have run
-// (waitForFanouts): they write notifications in the background, after the
-// write that enqueued them (M7 P1b spec 2.9, R10).
-func registrationRows(t *testing.T, pool *pgxpool.Pool) string {
-	t.Helper()
-	waitForFanouts(t, pool)
-	tables := tableRows(t, pool, writtenInTheBackground)
-	kinds := []string{"issue.crawl_link", "issue.delete_rows", "asset.delete_scope"}
-	var requests string
-	if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(row_to_json(j)::text, E'\n' ORDER BY id), '')
-		FROM (SELECT id,kind,args FROM river_job WHERE kind=ANY($1::text[])) j`, kinds).Scan(&requests); err != nil {
-		t.Fatal(err)
-	}
-	tables["public.river_job (request jobs)"] = requests
-	var rows strings.Builder
-	for _, table := range slices.Sorted(maps.Keys(tables)) {
-		rows.WriteString(table + ":\n" + tables[table] + "\n")
-	}
-	return rows.String()
 }
 
 // While sign-up is off, a registration goes on only with the link of a

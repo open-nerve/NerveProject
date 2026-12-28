@@ -28,11 +28,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func autoArchiveOn(w issueWorld, c issueapp.Clock, events shared.EventBatchPublisher) *issueapp.AutoArchive {
-	p := project.Provide(w.pool, nil)
-	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
-}
-
 // archivePlanning is planning's IssueTargets as the job's OpenPlanning, as
 // the app wires it (issue.Deps.Planning).
 func archivePlanning(w issueWorld) issueapp.OpenPlanning {
@@ -43,8 +38,7 @@ func archivePlanning(w issueWorld) issueapp.OpenPlanning {
 // Complete row snapshots protect hierarchy, creator, state and all other fields.
 func TestAutoArchiveDatabaseBoundariesAndNullActor(t *testing.T) {
 	t.Parallel()
-	// The app's business clock stands on 1 February 2044, before cutoff: its
-	// own start-time auto-archive, 30 days behind it, finds none of these due.
+	// The app's business clock stands on 1 February 2044, before cutoff.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	at := time.Date(2044, 3, 31, 10, 0, 0, 123456000, time.UTC)
 	cutoff := time.Date(2044, 3, 1, 10, 0, 0, 123456000, time.UTC)

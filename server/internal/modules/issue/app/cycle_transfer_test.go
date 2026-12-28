@@ -13,6 +13,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // cycleTransferRows are the transfer's store as fakes: each call in order, as "name count-or-ids at by"; what each
@@ -99,9 +100,7 @@ func TestTransferringACyclesWorkItems(t *testing.T) {
 	at, by := tr.At.Format(time.RFC3339Nano), tr.By
 	want := []string{fmt.Sprint("RemoveTransferredCycleIssues ", tr.From.ID, " ", at, " ", by),
 		fmt.Sprint("InsertTransferredCycleIssues ", tr.To.ID, " ", at, " ", by), "InsertActivities 2", fmt.Sprint("MarkChanged ", []uuid.UUID{a, b}, " ", at, " ", by)}
-	if !slices.Equal(rows.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", rows.calls, want)
-	}
+	sharedtest.WantWrites(t, rows.calls, want...)
 	if !reflect.DeepEqual(rows.removed, []CycleTransfer{tr}) {
 		t.Errorf("removal asked of %+v, want the transfer %+v", rows.removed, tr)
 	}

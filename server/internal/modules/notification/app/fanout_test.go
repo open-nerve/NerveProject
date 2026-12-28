@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // commentedCalls are the calls of commented's fan-out, in their order: the work item's row FOR SHARE first; then only
@@ -53,7 +54,7 @@ func TestFanoutLocksTheWorkItemFirstThenOnlyReads(t *testing.T) {
 func TestFanoutOfADeletedWorkItemWritesNothing(t *testing.T) {
 	f := newFanoutPorts()
 	f.exists = false
-	if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); err != nil || !slices.Equal(f.calls, commentedCalls()[:1]) || len(f.inserted) != 0 {
+	if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); err != nil || !slices.Equal(f.calls, sharedtest.Through(commentedCalls(), "ShareIssue")) || len(f.inserted) != 0 {
 		t.Fatalf("Execute = %v, calls %v, inserted %v; want the lock alone and nothing written", err, f.calls, f.inserted)
 	}
 }

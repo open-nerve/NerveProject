@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeReader holds projects by id, logs each read and fails with err.
@@ -44,11 +44,11 @@ func TestGetProject(t *testing.T) {
 
 	got, err := uc.Execute(as(alice), web.ID)
 
-	want := append(checkedCaller(alice), fmt.Sprintf("GetProject %s for %s", web.ID, alice),
-		fmt.Sprintf("Authorize %s project.read on %s/%s", alice, acme.ID, web.ID))
-	if err != nil || got.ID != web.ID || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin || !slices.Equal(reader.log.calls, want) {
-		t.Errorf("Execute() = %+v, %v, calls %q; want the project as read, calls %q", got, err, reader.log.calls, want)
+	if err != nil || got.ID != web.ID || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin {
+		t.Errorf("Execute() = %+v, %v; want the project as read", got, err)
 	}
+	sharedtest.WantWrites(t, reader.log.calls, append(checkedCaller(alice), fmt.Sprintf("GetProject %s for %s", web.ID, alice),
+		fmt.Sprintf("Authorize %s project.read on %s/%s", alice, acme.ID, web.ID))...)
 }
 
 // A project not there and one the caller does not see answer the same
@@ -63,28 +63,31 @@ func TestGetProjectRefuses(t *testing.T) {
 		readErr  error // the read's failure
 		alicesTo error // the Authorizer's answer to alice
 		want     error
-		calls    int
+		at       string // where it stopped, its caller checked before it
 	}{
-		{"no project", as(alice), true, nil, nil, domain.ErrNotFound, 4},
-		{"not seen", as(dave), false, nil, nil, domain.ErrNotFound, 5},
-		{"forbidden", as(alice), false, nil, shared.Forbidden(), shared.Forbidden(), 5},
-		{"the decision failing", as(alice), false, nil, failure, failure, 5},
-		{"the read failing", as(alice), false, failure, nil, failure, 4},
-		{"no caller", context.Background(), false, nil, nil, shared.Unauthenticated(), 0},
+		{"no project", as(alice), true, nil, nil, domain.ErrNotFound, "GetProject"},
+		{"not seen", as(dave), false, nil, nil, domain.ErrNotFound, "Authorize"},
+		{"forbidden", as(alice), false, nil, shared.Forbidden(), shared.Forbidden(), "Authorize"},
+		{"the decision failing", as(alice), false, nil, failure, failure, "Authorize"},
+		{"the read failing", as(alice), false, failure, nil, failure, "GetProject"},
+		{"no caller", context.Background(), false, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
 	}
 	for _, tt := range tests {
-		uc, reader, auth, web := newGet()
-		reader.err = tt.readErr
-		if tt.alicesTo != nil {
-			auth.errs = map[grantKey]error{{alice, acme.ID}: tt.alicesTo}
-		}
-		id := web.ID
-		if tt.another {
-			id = uuid.NewV7()
-		}
-		got, err := uc.Execute(tt.ctx, id)
-		if !errors.Is(err, tt.want) || got.ID != (uuid.UUID{}) || len(reader.log.calls) != tt.calls {
-			t.Errorf("%s: Execute() = %+v, %v, calls %q; want %v after %d calls", tt.name, got, err, reader.log.calls, tt.want, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, reader, auth, web := newGet()
+			reader.err = tt.readErr
+			if tt.alicesTo != nil {
+				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.alicesTo}
+			}
+			id := web.ID
+			if tt.another {
+				id = uuid.NewV7()
+			}
+			got, err := uc.Execute(tt.ctx, id)
+			if !errors.Is(err, tt.want) || got.ID != (uuid.UUID{}) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			wantReadTo(t, reader.log.calls, tt.at)
+		})
 	}
 }

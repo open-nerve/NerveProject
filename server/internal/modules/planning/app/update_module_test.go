@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // removal is a call of RemoveModuleMembers: the module, the accounts whose rows it soft-deletes, when and by whom.
@@ -78,12 +79,8 @@ func TestUpdateModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetModule", "Authorize module.write", "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers", "Publish planning.module_updated",
-		"End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Roles", "Now", "UpdateModule", "RemoveModuleMembers",
+		"InsertModuleMembers", "Publish planning.module_updated")...)
 	added := slices.SortedFunc(slices.Values([]uuid.UUID{changeNew, changeAdmin}), uuid.UUID.Compare)
 	if len(w.asked) != 1 || !slices.Equal(w.asked[0], append([]uuid.UUID{changeAdmin}, added...)) {
 		t.Fatalf("roles asked of %v; want the new lead, then the added members, once", w.asked)
@@ -139,10 +136,7 @@ func TestUpdateModuleLeadAndMembers(t *testing.T) {
 			if !reflect.DeepEqual(w.asked, tt.asked) {
 				t.Errorf("roles asked of %v; want %v", w.asked, tt.asked)
 			}
-			now := slices.Index(w.calls, "Now")
-			if writes := w.calls[now+1 : len(w.calls)-2]; now < 0 || !slices.Equal(writes, tt.calls) {
-				t.Errorf("calls %q; want the writes %q", w.calls, tt.calls)
-			}
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, append([]string{"Now"}, tt.calls...)...)...)
 			want := slices.SortedFunc(slices.Values(tt.member), uuid.UUID.Compare)
 			if !sameLead(got.LeadID, tt.lead) || !slices.Equal(got.MemberIDs, want) {
 				t.Errorf("answered %+v; want the lead %v and the members %v", got, tt.lead, want)

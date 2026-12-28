@@ -3,13 +3,13 @@ package app_test
 import (
 	"context"
 	"fmt"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newRemoveMember is RemoveProjectMember over newMemberWrites' fakes, its
@@ -19,12 +19,11 @@ func newRemoveMember() (*app.RemoveProjectMember, *writeFixture) {
 	return app.NewRemoveProjectMember(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
 }
 
-// removed are the calls of caller's removal of user's membership of web:
+// removed are the steps of caller's removal of user's membership of web:
 // its locks and decision, no workspace membership among them, the clock,
 // the ending at that time.
 func removed(caller, user uuid.UUID) []string {
-	id := newMemberWrites().memberOf(webID, user)
-	return append(memberLocked(id, user, webID, caller, domain.ActionMemberRemove, false), "Now",
+	return append(decided(caller, webID, domain.ActionMemberRemove), "Now",
 		fmt.Sprintf("EndMember %s of %s by %s at %s", user, webID, caller, clockNow.Format(timeFormat)))
 }
 
@@ -38,9 +37,10 @@ func TestRemoveProjectMember(t *testing.T) {
 	for _, tt := range []struct{ caller, user uuid.UUID }{{bob, alice}, {bob, carol}, {bob, frank}, {gina, alice}, {gina, ivy}} {
 		uc, f := newRemoveMember()
 		before := f.store.projects[webID].members[tt.user]
-		if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil || !slices.Equal(f.log.calls, removed(tt.caller, tt.user)) {
-			t.Errorf("Execute() by %s of %s = %v, calls\n%q\nwant\n%q", tt.caller, tt.user, err, f.log.calls, removed(tt.caller, tt.user))
+		if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil {
+			t.Errorf("Execute() by %s of %s = %v", tt.caller, tt.user, err)
 		}
+		sharedtest.WantWrites(t, f.log.calls, removed(tt.caller, tt.user)...)
 		if m := f.store.projects[webID].members[tt.user]; m.Active || m.Role != before.Role || m.ID != before.ID {
 			t.Errorf("the membership after the removal: %+v; want %+v ended", m, before)
 		}
@@ -63,42 +63,36 @@ func TestRemoveProjectMember(t *testing.T) {
 // same locks. An answer of the lock path for another key than it asked for
 // is the path's to refuse (TestLocksCheckEachAnswerAgainstItsKey).
 func TestRemoveProjectMemberRefuses(t *testing.T) {
-	locked := func(f *writeFixture, caller, user uuid.UUID) []string {
-		return memberLocked(f.memberOf(webID, user), user, webID, caller, domain.ActionMemberRemove, false)
-	}
-	upTo := func(n int) func(f *writeFixture, caller, user uuid.UUID) []string {
-		return func(f *writeFixture, caller, user uuid.UUID) []string { return locked(f, caller, user)[:n] }
-	}
 	for _, tt := range []struct {
 		name         string
 		caller, user uuid.UUID // no caller when caller is zero; a membership not there when user is zero
 		set          func(f *writeFixture)
 		want         error
-		calls        func(f *writeFixture, caller, user uuid.UUID) []string
+		steps        []string // how far it got (outcome)
 	}{
-		{"no caller", uuid.UUID{}, alice, nil, shared.Unauthenticated(), func(*writeFixture, uuid.UUID, uuid.UUID) []string { return nil }},
+		{"no caller", uuid.UUID{}, alice, nil, shared.Unauthenticated(), nil},
 		{"no membership", bob, uuid.UUID{}, nil, domain.ErrMemberNotFound,
-			func(*writeFixture, uuid.UUID, uuid.UUID) []string {
-				return []string{"Begin", "MemberByID " + uuid.Nil().String()}
-			}},
-		{"acme deleted while its lock waited", bob, alice, func(f *writeFixture) { f.workspaces.gone = true }, domain.ErrMemberNotFound, upTo(3)},
-		{"web deleted while its lock waited", bob, alice, func(f *writeFixture) { f.store.deleted = true }, domain.ErrMemberNotFound, upTo(4)},
-		{"web moved to another workspace", bob, alice, func(f *writeFixture) { f.store.moved = uuid.NewV7() }, domain.ErrMemberNotFound, upTo(4)},
+			underTheLock},
+		{"acme deleted while its lock waited", bob, alice, func(f *writeFixture) { f.workspaces.gone = true }, domain.ErrMemberNotFound,
+			underTheLock},
+		{"web deleted while its lock waited", bob, alice, func(f *writeFixture) { f.store.deleted = true }, domain.ErrMemberNotFound, underTheLock},
+		{"web moved to another workspace", bob, alice, func(f *writeFixture) { f.store.moved = uuid.NewV7() }, domain.ErrMemberNotFound,
+			underTheLock},
 		{"the membership deleted while the locks waited", bob, alice, func(f *writeFixture) { f.store.reread.gone = true },
-			domain.ErrMemberNotFound, upTo(5)},
-		{"the membership moved to ops", bob, alice, func(f *writeFixture) { f.store.reread.project = opsID }, domain.ErrMemberNotFound, upTo(5)},
-		{"a caller who does not see web", erin, alice, nil, domain.ErrMemberNotFound, locked},
-		{"a project member", alice, carol, nil, shared.Forbidden(), locked},
-		{"an ended membership", bob, dave, nil, domain.ErrMemberNotFound, locked},
+			domain.ErrMemberNotFound, underTheLock},
+		{"the membership moved to ops", bob, alice, func(f *writeFixture) { f.store.reread.project = opsID }, domain.ErrMemberNotFound, underTheLock},
+		{"a caller who does not see web", erin, alice, nil, domain.ErrMemberNotFound, underTheLock},
+		{"a project member", alice, carol, nil, shared.Forbidden(), underTheLock},
+		{"an ended membership", bob, dave, nil, domain.ErrMemberNotFound, underTheLock},
 		{"an admin's membership ended while the locks waited, by the workspace's admin", gina, frank,
-			func(f *writeFixture) { f.store.reread.ended = true }, domain.ErrMemberNotFound, locked},
+			func(f *writeFixture) { f.store.reread.ended = true }, domain.ErrMemberNotFound, underTheLock},
 		{"his own membership ended while the locks waited", bob, bob, func(f *writeFixture) { f.store.reread.ended = true },
-			domain.ErrMemberNotFound, locked},
-		{"his own", bob, bob, nil, domain.ErrOwnMembership, locked},
-		{"the workspace's admin's own", gina, gina, nil, domain.ErrOwnMembership, locked},
-		{"an admin, by the workspace's admin who is a project member", gina, bob, nil, domain.ErrRoleTooHigh, locked},
+			domain.ErrMemberNotFound, underTheLock},
+		{"his own", bob, bob, nil, domain.ErrOwnMembership, underTheLock},
+		{"the workspace's admin's own", gina, gina, nil, domain.ErrOwnMembership, underTheLock},
+		{"an admin, by the workspace's admin who is a project member", gina, bob, nil, domain.ErrRoleTooHigh, underTheLock},
 		{"a member made an admin while the locks waited, by the workspace's admin", gina, alice,
-			func(f *writeFixture) { f.store.reread.role = shared.RoleAdmin }, domain.ErrRoleTooHigh, locked},
+			func(f *writeFixture) { f.store.reread.role = shared.RoleAdmin }, domain.ErrRoleTooHigh, underTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newRemoveMember()
@@ -113,7 +107,7 @@ func TestRemoveProjectMemberRefuses(t *testing.T) {
 				id = f.memberOf(webID, tt.user)
 			}
 			before := f.store.projects[webID].members[tt.user]
-			outcome{tt.name, tt.want, tt.calls(f, tt.caller, tt.user)}.check(t, uc.Execute(ctx, id), f)
+			outcome{tt.name, tt.want, tt.steps}.check(t, uc.Execute(ctx, id), f)
 			if after := f.store.projects[webID].members[tt.user]; after != before {
 				t.Errorf("the membership after the refusal: %+v, want it as it was, %+v", after, before)
 			}
@@ -126,22 +120,22 @@ func TestRemoveProjectMemberRefuses(t *testing.T) {
 func TestRemoveProjectMemberReturnsEachFailure(t *testing.T) {
 	all := removed(bob, alice)
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the removal's calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the read", func(f *writeFixture) { f.store.errs = map[string]error{"MemberByID": errDisk} }, 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, 4},
-		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, 5},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, 6},
-		{"the ending", func(f *writeFixture) { f.store.errs = map[string]error{"EndMember": errDisk} }, 8},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 8},
+		{"the read", func(f *writeFixture) { f.store.errs = map[string]error{"MemberByID": errDisk} }, sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, sharedtest.UnderTheLock},
+		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, sharedtest.UnderTheLock},
+		{"the ending", func(f *writeFixture) { f.store.errs = map[string]error{"EndMember": errDisk} }, "EndMember"},
+		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "EndMember"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newRemoveMember()
 			tt.fail(f)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, uc.Execute(as(bob), aliceInWeb), f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, uc.Execute(as(bob), aliceInWeb), f)
 		})
 	}
 }

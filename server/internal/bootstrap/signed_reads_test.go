@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/png"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"uuid"
@@ -24,8 +23,6 @@ type signedFiles struct {
 }
 
 const acmePath = "/api/v0/workspaces/acme"
-
-func (w issueWorld) webPath() string { return "/api/v0/projects/" + w.web.String() }
 
 // newSignedFiles uploads the files and puts each where it shows, the avatar
 // on the account who. The images are assetTestPNG.
@@ -49,20 +46,6 @@ func (f signedFiles) invitationPath() string {
 // signedRead is a read whose answer carries signed URLs, sent as the account
 // by, or without a token.
 type signedRead struct{ name, by, path string }
-
-// signedReads is every such read, each showing one of f's files, sent as by.
-func (w issueWorld) signedReads(f signedFiles, by string) []signedRead {
-	return []signedRead{
-		{"getMe", by, "/api/v0/me"},
-		{"listWorkspaces", by, "/api/v0/workspaces"},
-		{"getWorkspace", by, acmePath},
-		{"listWorkspaceMembers", by, acmePath + "/members"},
-		{"listProjects", by, acmePath + "/projects"},
-		{"getProject", by, w.webPath()},
-		{"resolveAssetContent", by, "/api/v0/assets/" + f.attachment.String() + "/content"},
-		{"getWorkspaceInvitation", "", f.invitationPath() + "?token=" + url.QueryEscape(f.link.token)},
-	}
-}
 
 // aroundCommit is read's answer from a snapshot taken before a change was
 // committed and from one taken after.

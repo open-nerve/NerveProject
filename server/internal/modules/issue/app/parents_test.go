@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // kin are the work items a write may put another under, or may not (M4
@@ -48,9 +49,7 @@ func TestCreateIssueUnderAParent(t *testing.T) {
 	id := w.issues.issue.ID
 	want := created(id, backlog.ID, nil, []uuid.UUID{bug}, nil, []uuid.UUID{bug}, []uuid.UUID{alice}, 1)
 	want = slices.Insert(want, slices.Index(want, line("Next", web)), line("GetIssue", k.up.ID))
-	if !slices.Equal(w.log.calls, want) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
-	}
+	sharedtest.WantWrites(t, w.log.calls, want...)
 	wantActivity(t, w, id, domain.CreationActivity(nil))
 }
 
@@ -61,8 +60,6 @@ func TestCreateIssueUnderAParent(t *testing.T) {
 // lock (Grant.OwnOnly). By the precheck's alone he may, and under his own
 // work item too.
 func TestCreateIssueRefusesAParentItMayNotHave(t *testing.T) {
-	decided := []string{line("Find", web, "outside tx"), line("Authorize", alice, domain.ActionCreate, acme, web, "outside tx"), "Begin",
-		line("Lock", web), line("Authorize", alice, domain.ActionCreate, acme, web), line("States", web)}
 	stateNotAllowed := shared.FieldError{Field: "state_id", Code: "not_allowed", Message: "must be a state of the project that is not its triage state"}
 	for _, tt := range []struct {
 		name   string
@@ -80,7 +77,7 @@ func TestCreateIssueRefusesAParentItMayNotHave(t *testing.T) {
 			w.auth.grants = tt.grants
 			parent := tt.parent(k)
 			_, err := uc.Execute(as(alice), web, domain.NewIssue{Name: "a", StateID: &triage.ID, ParentID: &parent})
-			refused(t, w, err, shared.Invalid(stateNotAllowed, domain.ParentNotAllowed()), append(slices.Clone(decided), line("GetIssue", parent)))
+			refused(t, w, err, shared.Invalid(stateNotAllowed, domain.ParentNotAllowed()), line("GetIssue", parent))
 		})
 	}
 	for _, tt := range []struct {
@@ -149,9 +146,7 @@ func TestUpdateIssueMovesTheWorkItem(t *testing.T) {
 			}
 			calls := slices.Concat(locked(id), tt.reads(k), []string{"Now", line("UpdateIssue", id), line("InsertActivities", 1),
 				line("GetIssue", id), counted(id)})
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			if fields := (app.IssueFields{SortOrder: 65535, ID: id, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh, ParentID: tt.to(k), By: alice,
 				At: clockNow}); w.issues.changed == nil || !reflect.DeepEqual(*w.issues.changed, fields) {
 				t.Errorf("the fields written %+v, want %+v", w.issues.changed, fields)
@@ -199,7 +194,7 @@ func TestUpdateIssueRefusesAParentItMayNotHave(t *testing.T) {
 			parent := tt.set(w, k, id)
 			_, err := uc.Execute(as(alice), id, domain.IssuePatch{SetStartDate: true, StartDate: october(20), SetTargetDate: true,
 				TargetDate: october(19), SetParentID: true, ParentID: &parent})
-			unchanged(t, w, err, shared.Invalid(outOfOrder, domain.ParentNotAllowed()), append(locked(id), tt.reads(parent)...))
+			unchanged(t, w, err, shared.Invalid(outOfOrder, domain.ParentNotAllowed()), tt.reads(parent)...)
 		})
 	}
 	uc, w, id := newUpdate()
@@ -214,10 +209,11 @@ func TestUpdateIssueRefusesAParentItMayNotHave(t *testing.T) {
 	w.issues.issue.ParentID = &k.up.ID
 	again := k.up.ID
 	if got, err := uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true, ParentID: &again}); err != nil ||
-		!reflect.DeepEqual(got.ParentID, &k.up.ID) || !slices.Equal(w.log.calls, append(locked(id), counted(id))) || w.issues.changed != nil {
-		t.Errorf("Execute() of the parent it has = %+v, %v after\n%q; want it as it was after\n%q, nothing written", got, err, w.log.calls,
-			append(locked(id), counted(id)))
+		!reflect.DeepEqual(got.ParentID, &k.up.ID) || w.issues.changed != nil {
+		t.Errorf("Execute() of the parent it has = %+v, %v; want it as it was, nothing written", got, err)
 	}
+	sharedtest.WantWrites(t, w.log.calls, append(locked(id), counted(id))...)
+	sharedtest.WantNone(t, w.log.calls, line("GetIssue", again))
 }
 
 // An update compares the parent it sets with the parent its caller is
@@ -247,7 +243,7 @@ func TestUpdateIssueComparesTheParentAsItsCallerIsAnswered(t *testing.T) {
 		uc, w, id, k := underUp()
 		parent := named(k)
 		_, err := uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true, ParentID: &parent})
-		unchanged(t, w, err, shared.Invalid(domain.ParentNotAllowed()), append(locked(id), before(k), line("GetIssue", parent)))
+		unchanged(t, w, err, shared.Invalid(domain.ParentNotAllowed()), before(k), line("GetIssue", parent))
 		refusals = append(refusals, err)
 	}
 	if !reflect.DeepEqual(refusals[0], refusals[1]) {
@@ -256,17 +252,21 @@ func TestUpdateIssueComparesTheParentAsItsCallerIsAnswered(t *testing.T) {
 
 	uc, w, id, k := underUp()
 	got, err := uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true})
-	if calls := append(locked(id), before(k), counted(id), shown(k.up.ID)); err != nil || got.ParentID != nil || w.issues.changed != nil ||
-		!slices.Equal(w.log.calls, calls) {
-		t.Errorf("none: Execute() = %v, %v after\n%q; want under none, nothing written, after\n%q", got.ParentID, err, w.log.calls, calls)
+	if err != nil || got.ParentID != nil || w.issues.changed != nil {
+		t.Errorf("none: Execute() = %v, %v; want under none, nothing written", got.ParentID, err)
 	}
+	sharedtest.WantWrites(t, w.log.calls, append(locked(id), before(k), counted(id), shown(k.up.ID))...)
 
 	uc, w, id, k = underUp()
 	got, err = uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true, ParentID: &k.mine.ID})
 	calls := slices.Concat(locked(id), []string{before(k), line("GetIssue", k.mine.ID), line("Ancestry", k.mine.ID), "Now", line("UpdateIssue", id),
 		line("InsertActivities", 1), line("GetIssue", id), counted(id), shown(k.mine.ID)})
-	if err != nil || !reflect.DeepEqual(got.ParentID, &k.mine.ID) || !slices.Equal(w.log.calls, calls) {
-		t.Errorf("under mine: Execute() = %v, %v after\n%q; want under mine after\n%q", got.ParentID, err, w.log.calls, calls)
+	if err != nil || !reflect.DeepEqual(got.ParentID, &k.mine.ID) {
+		t.Errorf("under mine: Execute() = %v, %v; want under mine", got.ParentID, err)
+	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
+	if n := len(slices.DeleteFunc(slices.Clone(w.log.calls), func(call string) bool { return call != before(k) })); n != 1 {
+		t.Errorf("up read %d times, want once", n)
 	}
 	wantActivity(t, w, id, []domain.Activity{domain.ParentActivity(domain.Changed[*domain.Ref]{Old: &domain.Ref{ID: k.up.ID, Identifier: "WEB-3"},
 		New: &domain.Ref{ID: k.mine.ID, Identifier: "WEB-10"}})})
@@ -301,9 +301,7 @@ func TestAParentsFailingReadEndsTheWrite(t *testing.T) {
 	w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants = alice, &k.up.ID, []shared.Grant{adminGuest, adminGuest}
 	w.log.fail = line("IssueRefRows", []uuid.UUID{k.up.ID})
 	_, err = uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true})
-	if calls := append(locked(id), w.log.fail); !errors.Is(err, errDisk) || !slices.Equal(w.log.calls, calls) {
-		t.Errorf("Execute() = %v after the calls\n%q\nwant %v after\n%q", err, w.log.calls, errDisk, calls)
-	}
+	wantStoppedOn(t, w, err, w.log.fail)
 	uc, w, id = newUpdate()
 	k = withKin(w)
 	gone := uuid.NewV7()

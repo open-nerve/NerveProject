@@ -132,11 +132,13 @@ func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
 			if victim == "purge" {
 				workerDetect, purgeDetect = "30s", "1s"
 			}
+			const purges = 2 * time.Second
 			var purgeErrors = make(chan error, 8)
 			f := newDeletionLifecycle(t, func(c *config.Config) {
 				c.Cleanup.DeleteBatch = 2
 				c.Cleanup.DeleteBudget = time.Minute
 				c.Database.LockTimeout = time.Minute
+				c.Cleanup.PurgeInterval = purges
 				u, err := url.Parse(c.Database.URL)
 				if err != nil {
 					t.Fatal(err)
@@ -165,7 +167,7 @@ func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
 						return n, err
 					})
 				}
-				return []jobs.Job{purgeJob(p, 2*time.Second)}
+				return []jobs.Job{purgeJob(p, purges)}
 			})
 			w := f.w
 			a := w.newWorkItemIn(t, w.web, `{"name":"A"}`)

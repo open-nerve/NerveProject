@@ -221,8 +221,7 @@ func TestAWriteOnARowUnderAProjectFindsWhatChangedMeanwhile(t *testing.T) {
 				}
 				changed := rowJSON(t, other, table, id)
 				req, answered := m.sent(t, w)
-				// The write's own wait, behind other: a start-time run queues on
-				// project rows too (waitForStartupRuns).
+				// The write's own wait, behind other.
 				requestBlocked(t, w.pool, w.requests.forRequest(req), other.Conn().PgConn().PID(), c.holds)
 				if err := other.Commit(pgtest.Soon(t)); err != nil {
 					t.Fatal(err)

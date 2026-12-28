@@ -22,17 +22,8 @@ func TestAWebhookIsPurgedSixtyDaysAfterItsDeletion(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	owner, workspace := uuid.NewV7(), uuid.NewV7()
-	for _, seed := range []struct {
-		sql  string
-		args []any
-	}{
-		{"INSERT INTO users (id, email, password, display_name) VALUES ($1, 'purge@example.com', 'x', 'Purge')", []any{owner}},
-		{"INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Purge', 'purge')", []any{workspace}},
-	} {
-		if _, err := pool.Exec(pgtest.Soon(t), seed.sql, seed.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
+	insertUser(t, pool, owner, "Purge")
+	insertWorkspace(t, pool, workspace, "Purge")
 	for range 3 {
 		seedWebhook(t, pool, workspace, owner)
 	}

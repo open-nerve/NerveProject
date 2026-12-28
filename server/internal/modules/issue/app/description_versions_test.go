@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type versionReads struct {
@@ -38,6 +39,7 @@ func TestDescriptionVersionPages(t *testing.T) {
 	for _, limit := range []int{1, 50, 100} {
 		t.Run(line("limit", limit), func(t *testing.T) {
 			_, w, id := newUpdate()
+			gated(w, nil)
 			f := &versionReads{log: w.log, rows: []domain.DescriptionVersion{{ID: alice, IssueID: id, LastSavedAt: clockNow}, {ID: bob, IssueID: id, LastSavedAt: clockNow}}}
 			page, err := versionList(w, f).Execute(as(alice), id, &limit, nil)
 			if err != nil {
@@ -69,9 +71,9 @@ func TestDescriptionVersionPages(t *testing.T) {
 				t.Fatalf(`full terminal page has cursor: page.NextCursor = %q, want ""`, page.NextCursor)
 			}
 			wantCalls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, shared.Action("issue_description_version.read"), acme, web), line("DescriptionVersions", id)}
-			if !slices.Equal(w.log.calls, wantCalls) {
-				t.Fatal("snapshot must include first visibility read without write gate/lock", w.log.calls)
-			}
+			// The snapshot holds the first read, and no write gate or lock is taken.
+			sharedtest.WantOrder(t, w.log.calls, wantCalls...)
+			sharedtest.WantNone(t, w.log.calls, "Enter", "Lock")
 		})
 	}
 	_, w, id := newUpdate()
@@ -106,10 +108,10 @@ func TestDescriptionVersionVisibility(t *testing.T) {
 			} else if err != nil || v.HTML != "<p>Saved</p>" {
 				t.Fatal(v, err)
 			}
-			for _, call := range w.log.calls {
-				if call == "Begin" {
-					t.Fatal("get entered transaction")
-				}
+			sharedtest.WantNone(t, w.log.calls, "Begin")
+			if tt.found {
+				sharedtest.WantOrder(t, w.log.calls, line("GetDescriptionVersion", carol, "outside tx"), line("GetIssue", id, "outside tx"),
+					line("Authorize", alice, domain.ActionReadDescriptionVersion, acme, web, "outside tx"))
 			}
 		})
 	}

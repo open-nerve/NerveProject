@@ -76,7 +76,6 @@ func s3LateOwnerChange(t *testing.T, b *s3test.Bucket, change string) {
 	w := newAssetS3World(t, b, func(c *config.Config) {
 		c.Issue.WriteGate = config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second}
 	}, func(c *assetComponents) { c.sealing.Sealer = controlledAssetSeal(c.store, attempts) })
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	w.send(t, "alice", "PATCH", "/api/v0/projects/"+w.web.String(), `{"network":0}`, 200)
 	item := w.newWorkItem(t)
 	file := prepareAssetHTTP(t, w.issueWorld, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "late.txt", "text/plain", 3)

@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 )
 
 // testInvitationMAC is the invitation MAC of the tests' signing key, as
@@ -22,13 +21,6 @@ func testInvitationMAC(t testing.TB) identity.MAC {
 		t.Fatal(err)
 	}
 	return mac
-}
-
-// invitationToken is the token of the invitation id under
-// testInvitationMAC: the one an app wired on the tests' key gives it.
-func invitationToken(t testing.TB, id uuid.UUID) string {
-	t.Helper()
-	return domain.FormatToken(testInvitationMAC(t).Tag(domain.InvitationMessage(id)))
 }
 
 // invitationMAC, the MAC newApp gives the workspace module, is the

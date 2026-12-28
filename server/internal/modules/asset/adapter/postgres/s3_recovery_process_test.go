@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -38,7 +37,7 @@ type s3RecoveryProcessInput struct {
 func startS3RecoveryRunner(t *testing.T, pool *pgxpool.Pool, s *assets3.Store, d app.ObjectDeleter, in s3RecoveryProcessInput) *jobs.Runner {
 	t.Helper()
 	rows := New(pool)
-	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: cleanupClock(in.Business), RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
+	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: cleanupClock(in.Business), RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
 	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 50 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -129,9 +128,8 @@ func s3ProcessRecovery(t *testing.T, b *s3test.Bucket) {
 		t.Fatal(err)
 	}
 	in := s3RecoveryProcessInput{Database: w.pool.Config().ConnString(), Storage: cfg, Business: firstInfo.ModifiedAt, Runtime: firstInfo.ModifiedAt.Add(25 * time.Hour), JobID: insertS3Sweep(t, w.pool)}
-	var calls atomic.Int32
 	blocking := deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
-		if calls.Add(1) > 3 {
+		if key > keys[2] {
 			<-ctx.Done()
 			return ctx.Err()
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // intakeScope is project's side of the counts as a fake: the projects the
@@ -106,9 +107,7 @@ func TestCountIntakeIssuesCountsTheProjectsSeenWithTheirIntakeOn(t *testing.T) {
 	}
 	calls := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionCountIntake, acme, uuid.Nil()),
 		line("Visible", acme, alice), line("IntakeOn", []uuid.UUID{off, web, archived, ops}), "Now", line("CountPendingIntake", alice, 2, true)}
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 }
 
 // A caller who sees no project, or none with its intake on, is answered
@@ -134,27 +133,27 @@ func TestCountIntakeIssuesWithoutAProjectToCount(t *testing.T) {
 // without a caller is unauthenticated. A failing port ends the count with
 // its failure, as itself. None answers a count.
 func TestCountIntakeIssuesRefusals(t *testing.T) {
-	decided := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionCountIntake, acme, uuid.Nil())}
 	for _, tt := range []struct {
-		name  string
-		ctx   context.Context
-		slug  string
-		set   func(w *intakeCountWorld)
-		want  error
-		calls []string
+		name string
+		ctx  context.Context
+		slug string
+		set  func(w *intakeCountWorld)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no caller", context.Background(), "acme", func(*intakeCountWorld) {}, shared.Unauthenticated(), nil},
-		{"no workspace", as(alice), "nowhere", func(*intakeCountWorld) {}, domain.ErrWorkspaceNotFound, []string{"Begin", line("WorkspaceBySlug", "nowhere")}},
-		{"a workspace not seen", as(alice), "acme", func(w *intakeCountWorld) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrWorkspaceNotFound, decided},
-		{"a role not allowed", as(alice), "acme", func(w *intakeCountWorld) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), decided},
+		{"no caller", context.Background(), "acme", func(*intakeCountWorld) {}, shared.Unauthenticated(), sharedtest.AtItsInput},
+		{"no workspace", as(alice), "nowhere", func(*intakeCountWorld) {}, domain.ErrWorkspaceNotFound, line("WorkspaceBySlug", "nowhere")},
+		{"a workspace not seen", as(alice), "acme", func(w *intakeCountWorld) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrWorkspaceNotFound, "Authorize"},
+		{"a role not allowed", as(alice), "acme", func(w *intakeCountWorld) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), "Authorize"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w, _, _ := newIntakeCount()
 			tt.set(w)
 			got, err := w.uc.Execute(tt.ctx, tt.slug)
-			if !reflect.DeepEqual(err, tt.want) || got != nil || !slices.Equal(w.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, w.log.calls, tt.want, tt.calls)
+			if !reflect.DeepEqual(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			wantGotTo(t, w.world, tt.at)
 		})
 	}
 	for _, port := range []string{"WorkspaceBySlug", "Authorize", "Visible", "IntakeOn", "CountPendingIntake"} {

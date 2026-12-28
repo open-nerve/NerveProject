@@ -22,8 +22,7 @@ type collaborationClock struct {
 	fixed *clocktest.Fixed
 }
 
-func clockAt(at time.Time) *collaborationClock { return &collaborationClock{fixed: clocktest.At(at)} }
-func (c *collaborationClock) Now() time.Time   { c.mu.Lock(); defer c.mu.Unlock(); return c.fixed.Now() }
+func (c *collaborationClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.fixed.Now() }
 func (c *collaborationClock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -58,7 +57,7 @@ func TestDescriptionSavesSerialize(t *testing.T) {
 			second := collaborationAt(secondActor, http.MethodPatch, path, fmt.Sprintf(`{"description_html":%q}`, secondHTML), c)
 			var a, b exchange
 			w.serializeAtObserved(t, "projects", first, second, &a, &b, func(holder, _ *requestProbe) {
-				// The holder's own lock: a start-time run locks project rows too.
+				// The holder's own lock.
 				if requestGateRowLock(t, w.pool, w.pool, holder, "projects WHERE id = $1", w.web) != "FOR NO KEY UPDATE" {
 					t.Fatal("description holder lost project N lock")
 				}
@@ -127,8 +126,7 @@ func TestCollaborationReadsClockUnderLock(t *testing.T) {
 					w.makeMember(t, "walt", w.web, 15)
 					id := w.newWorkItemIn(t, w.web, `{"name":"Clock target"}`)
 					comment := w.newComment(t, "bob", id)
-					// An hour after the app's business clock: the start-time purge, 60
-					// days behind it, never takes the tombstones counted below.
+					// An hour after the app's business clock.
 					c := clockAt(business.Now().Truncate(time.Second).Add(time.Hour))
 					method, path, body := http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"description_html":%q}`, mentionHTML(w.ids["walt"]))
 					expected := map[string]int{"issues": 1, "issue_subscribers": 1, "issue_mentions": 1, "issue_activities": 1, "issue_description_versions": 1}
@@ -160,8 +158,7 @@ func TestCollaborationReadsClockUnderLock(t *testing.T) {
 					}
 					var holder, writer exchange
 					w.serializeAtObserved(t, "projects", changesIssue("alice", named("Holder committed first")), collaborationAt("bob", method, path, body, c), &holder, &writer, func(held, waiting *requestProbe) {
-						// Each probe reads its request's own locks: a start-time run
-						// locks each project in turn (waitForStartupRuns).
+						// Each probe reads its request's own locks.
 						if requestGateRowLock(t, w.pool, w.pool, held, "projects WHERE id = $1", w.web) != "FOR NO KEY UPDATE" {
 							t.Fatal("holder does not hold project N lock")
 						}

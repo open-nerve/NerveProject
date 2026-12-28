@@ -26,8 +26,7 @@ type visitsFollowWorld struct {
 // one row each a target, and bob visits Side; the subtree is bob's, and
 // alice, not its creator, deletes it. The visits of Shelf, Shelved and
 // Side, which no deletion takes, stay as they were, byte for byte, through
-// every cell. The start-time runs are waited for before the first deletion
-// (waitForStartupRuns). Every deletion through the app has its actor, so
+// every cell. Every deletion through the app has its actor, so
 // the cascade of nerve's own, with none, is the unit tests'
 // (TestForgettingADeletedWorkItemsVisits, TestAWorkItemsDeletionForgetsEveryonesVisitsOfIt).
 func TestRecentVisitsFollowDeletedWorkItems(t *testing.T) {
@@ -53,7 +52,6 @@ func TestRecentVisitsFollowDeletedWorkItems(t *testing.T) {
 	w.visit(t, "bob", "project", w.side)
 	untouched := append(liveVisits(t, w.pool, w.both(), w.shelf, w.shelved), liveVisit(t, w.pool, w.ids["bob"], w.side))
 	rows := visitsText(t, w.pool, untouched...)
-	waitForStartupRuns(t, w.pool)
 	var forgotten []visitRow
 	t.Run("subtree", func(t *testing.T) { forgotten = forgetsADeletedSubtree(t, w) })
 	t.Run("intake", func(t *testing.T) { forgotten = append(forgotten, forgetsADeletedIntakeItem(t, w)...) })

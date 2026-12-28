@@ -19,9 +19,7 @@ import (
 // (planning_write_locks_test.go).
 
 // newPlanningLockWorld is the issue world on the whole app's request probe
-// (requestQueries), each request's lock waits its own and no start-time run
-// still pending (newIssueWorldOnRequests), the trim interval testIssueConfig's,
-// so that no periodic run takes Web's row among the probes; its write gate a
+// (requestQueries), each request's lock waits its own; its write gate a
 // place a project and no queue, so that a second gated write on a project
 // whose place is taken answers server_busy at once (as
 // asset_content_races_test.go; M8 P5 spec §2.4); Web's cycles turned on, in

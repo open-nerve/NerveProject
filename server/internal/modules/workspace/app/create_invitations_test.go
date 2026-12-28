@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // create is CreateWorkspaceInvitations over f's fakes and clock.
@@ -20,18 +21,13 @@ func (f *invitationsFixture) create(clock app.Clock) *app.CreateWorkspaceInvitat
 		Auth: f.auth, Tx: f.tx, Clock: clock, MAC: f.mac})
 }
 
-// createCalls are the calls of a creation by user in w up to the inserts:
-// the credential, the workspace's lock, the decision, the members, their
-// addresses, the invitations.
-func createCalls(user app.AccountState, w domain.Workspace, active ...uuid.UUID) []string {
-	return []string{
-		fmt.Sprintf("LockCaller %s session %s token %s at %s", user.ID, session, uuid.Nil(), clockNow.Format(time.RFC3339Nano)),
-		"ShareWorkspaceBySlug " + w.Slug,
-		"Authorize " + user.ID.String() + " workspace_invitation.create on " + w.ID.String() + "/" + uuid.Nil().String(),
-		"ListMembers " + w.ID.String(),
-		fmt.Sprintf("PublicProfiles %v", active),
-		"ListInvitations " + w.ID.String(),
-	}
+// creating are the steps of a creation by user in w up to the insert: in its
+// transaction the lock of his credential, his session's, the workspace's FOR
+// SHARE, the decision, the members, their addresses, the invitations.
+func creating(user app.AccountState, w domain.Workspace, active ...uuid.UUID) []string {
+	credential := fmt.Sprintf("LockCaller %s session %s token %s at %s", user.ID, session, uuid.Nil(), clockNow.Format(time.RFC3339Nano))
+	return append(slices.Insert(lockedDecision(user, w, "ShareWorkspaceBySlug", domain.ActionInvitationCreate), 1, credential),
+		"ListMembers "+w.ID.String(), fmt.Sprintf("PublicProfiles %v", active), "ListInvitations "+w.ID.String())
 }
 
 // fieldsOf are err's field problems as "field code".
@@ -80,11 +76,12 @@ func TestCreateWorkspaceInvitationsLocksDecidesChecksThenInserts(t *testing.T) {
 				t.Errorf("%s invites to %s: invitation %d = %+v, want %+v", tt.user.Email, tt.w.Slug, i, inv, want)
 			}
 		}
-		wantCalls := append(createCalls(tt.user, tt.w, tt.active...),
+		wantCalls := append(creating(tt.user, tt.w, tt.active...),
 			fmt.Sprintf("CreateInvitations %s in %s by %s at %s", tt.insert, tt.w.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-			t.Errorf("%s invites to %s: calls = %q in %d transactions, want %q in one", tt.user.Email, tt.w.Slug, f.log.calls, f.tx.calls, wantCalls)
+		if f.tx.calls != 1 {
+			t.Errorf("%s invites to %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 	}
 }
 
@@ -123,10 +120,8 @@ func TestCreatingInvitationsLocksACallersPersonalAccessToken(t *testing.T) {
 	if _, err := f.create(clockAt{at: clockNow}).Execute(ctx, "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("LockCaller %s session %s token %s at %s", alice.ID, uuid.Nil(), token, clockNow.Format(time.RFC3339Nano))
-	if f.log.calls[0] != want {
-		t.Errorf("the first call = %q, want %q", f.log.calls[0], want)
-	}
+	sharedtest.WantOrder(t, f.log.calls, "Begin",
+		fmt.Sprintf("LockCaller %s session %s token %s at %s", alice.ID, uuid.Nil(), token, clockNow.Format(time.RFC3339Nano)), "ShareWorkspaceBySlug")
 }
 
 // A batch the request alone refuses is refused before anything is read or
@@ -157,9 +152,7 @@ func TestCreateWorkspaceInvitationsRefusesMembersAndInvitedAddresses(t *testing.
 	if !errors.Is(err, shared.Invalid()) || !slices.Equal(fieldsOf(err), want) {
 		t.Errorf("Execute() = %v (%q), want 422 %q", err, fieldsOf(err), want)
 	}
-	if wantCalls := createCalls(alice, acme, alice.ID, bob.ID); !slices.Equal(f.log.calls, wantCalls) {
-		t.Errorf("calls = %q, want %q: no insert", f.log.calls, wantCalls)
-	}
+	sharedtest.WantWrites(t, f.log.calls, creating(alice, acme, alice.ID, bob.ID)...) // no insert
 	// carol's membership of acme ended: without her invitation, she can be
 	// invited again.
 	f = newInvitations()
@@ -181,10 +174,9 @@ func TestADuplicateFromTheUniqueKeyNamesTheRequestsIndex(t *testing.T) {
 	if want := []string{"invitations[1].email duplicate"}; !errors.Is(err, shared.Invalid()) || !slices.Equal(fieldsOf(err), want) {
 		t.Errorf("Execute() = %v (%q), want 422 %q", err, fieldsOf(err), want)
 	}
-	if last := f.log.calls[len(f.log.calls)-1]; last != fmt.Sprintf("CreateInvitations abe@corp.com as 5, yan@corp.com as 5, zoe@corp.com as 5 in %s by %s at %s",
-		acme.ID, alice.ID, clockNow.Format(time.RFC3339Nano)) {
-		t.Errorf("the insert = %q, want the rows in the order of their addresses", last)
-	}
+	// The rows in the order of their addresses, and nothing after the insert.
+	sharedtest.WantStoppedAt(t, f.log.calls, fmt.Sprintf("CreateInvitations abe@corp.com as 5, yan@corp.com as 5, zoe@corp.com as 5 in %s by %s at %s",
+		acme.ID, alice.ID, clockNow.Format(time.RFC3339Nano)))
 }
 
 // Each refusal and failure is the answer, and nothing after it runs: a
@@ -194,51 +186,48 @@ func TestADuplicateFromTheUniqueKeyNamesTheRequestsIndex(t *testing.T) {
 // caller it is 401 and nothing runs.
 func TestCreateWorkspaceInvitationsRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	all := append(createCalls(alice, acme, alice.ID, bob.ID),
+	all := append(creating(alice, acme, alice.ID, bob.ID),
 		fmt.Sprintf("CreateInvitations zoe@corp.com as 5 in %s by %s at %s", acme.ID, alice.ID, clockNow.Format(time.RFC3339Nano)))
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		set   func(f *invitationsFixture)
-		want  error
-		calls int // how many of the calls of all, or of the calls up to the decision
+		name string
+		user app.AccountState
+		slug string
+		set  func(f *invitationsFixture)
+		want error
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the credential revoked", alice, "acme", func(f *invitationsFixture) { f.caller.err = shared.Unauthenticated() }, shared.Unauthenticated(), 1},
-		{"the credential lock failed", alice, "acme", func(f *invitationsFixture) { f.caller.err = failure }, failure, 1},
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 2},
+		{"the credential revoked", alice, "acme", func(f *invitationsFixture) { f.caller.err = shared.Unauthenticated() }, shared.Unauthenticated(), "LockCaller"},
+		{"the credential lock failed", alice, "acme", func(f *invitationsFixture) { f.caller.err = failure }, failure, "LockCaller"},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, sharedtest.UnderTheLock},
 		{"the workspace lock failed", alice, "acme", func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} },
-			failure, 2},
-		{"not visible", carol, "acme", nil, domain.ErrNotFound, 3},
+			failure, sharedtest.UnderTheLock},
+		{"not visible", carol, "acme", nil, domain.ErrNotFound, sharedtest.UnderTheLock},
 		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), 3},
+			shared.Forbidden(), sharedtest.UnderTheLock},
 		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
-			failure, 3},
-		{"the members failed", alice, "acme", func(f *invitationsFixture) { f.invitations.membersErr = failure }, failure, 4},
-		{"their profiles failed", alice, "acme", func(f *invitationsFixture) { f.profiles.err = failure }, failure, 5},
-		{"the invitations failed", alice, "acme", func(f *invitationsFixture) { f.invitations.listErr = failure }, failure, 6},
-		{"the insert failed", alice, "acme", func(f *invitationsFixture) { f.invitations.createErr = failure }, failure, 7},
-		{"the commit failed", alice, "acme", func(f *invitationsFixture) { f.tx.commitErr = failure }, failure, 7},
+			failure, sharedtest.UnderTheLock},
+		{"the members failed", alice, "acme", func(f *invitationsFixture) { f.invitations.membersErr = failure }, failure, "ListMembers"},
+		{"their profiles failed", alice, "acme", func(f *invitationsFixture) { f.profiles.err = failure }, failure, "PublicProfiles"},
+		{"the invitations failed", alice, "acme", func(f *invitationsFixture) { f.invitations.listErr = failure }, failure, "ListInvitations"},
+		{"the insert failed", alice, "acme", func(f *invitationsFixture) { f.invitations.createErr = failure }, failure, "CreateInvitations"},
+		{"the commit failed", alice, "acme", func(f *invitationsFixture) { f.tx.commitErr = failure }, failure, "CreateInvitations"},
 	}
 	for _, tt := range tests {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := f.create(clockAt{at: clockNow}).Execute(withSession(tt.user), tt.slug, []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}})
-		if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && (errors.Is(err, domain.ErrNotFound) || errors.Is(err, shared.Invalid()))) {
-			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
-		}
-		want := slices.Clone(all[:tt.calls])
-		if tt.user != alice {
-			want = createCalls(tt.user, acme)[:tt.calls]
-		}
-		if tt.slug != "acme" {
-			want[1] = "ShareWorkspaceBySlug " + tt.slug
-		}
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in one", tt.name, f.log.calls, f.tx.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := f.create(clockAt{at: clockNow}).Execute(withSession(tt.user), tt.slug, []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}})
+			if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && (errors.Is(err, domain.ErrNotFound) || errors.Is(err, shared.Invalid()))) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			steps := lockPath.Stopped(all, tt.at)
+			if tt.at == sharedtest.UnderTheLock {
+				steps = underHisLock
+			}
+			lockPath.WantGotTo(t, f.log.calls, steps...)
+		})
 	}
 	f := newInvitations()
 	if _, err := f.create(clockAt{at: clockNow}).Execute(context.Background(), "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); !errors.Is(err,

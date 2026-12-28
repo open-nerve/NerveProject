@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (f *invitationsFixture) delete() *app.DeleteWorkspaceInvitation {
@@ -35,11 +36,12 @@ func TestDeleteWorkspaceInvitationLocksThenDecidesThenDeletes(t *testing.T) {
 	} {
 		f := newInvitations()
 		err := f.delete().Execute(as(tt.user), tt.inv.ID)
-		wantCalls := append(lockedInvitationCalls(tt.user, tt.inv, domain.ActionInvitationDelete),
+		wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationDelete),
 			fmt.Sprintf("DeleteInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if err != nil || !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-			t.Errorf("%s: Execute() = %v, calls = %q in %d transactions; want %q in one", tt.inv.Email, err, f.log.calls, f.tx.calls, wantCalls)
+		if err != nil || f.tx.calls != 1 {
+			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 		if !slices.EqualFunc(f.invitations.invitations, tt.left, func(a, b domain.Invitation) bool { return a.ID == b.ID }) {
 			t.Errorf("%s: left %+v, want %+v", tt.inv.Email, f.invitations.invitations, tt.left)
 		}
@@ -52,7 +54,6 @@ func TestDeleteWorkspaceInvitationLocksThenDecidesThenDeletes(t *testing.T) {
 // A failure is itself, never a 404.
 func TestDeleteWorkspaceInvitationRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	decided := lockedInvitationCalls(alice, carolToAcme, domain.ActionInvitationDelete)
 	stranger := uuid.NewV7()
 	tests := []struct {
 		name  string
@@ -60,43 +61,41 @@ func TestDeleteWorkspaceInvitationRefusals(t *testing.T) {
 		id    uuid.UUID
 		set   func(f *invitationsFixture)
 		want  error
-		calls []string
+		steps []string // how far it got, as lockPath.WantGotTo has it
 	}{
-		{"no such invitation", alice, stranger, nil, domain.ErrInvitationNotFound, []string{"InvitationByID " + stranger.String()}},
+		{"no such invitation", alice, stranger, nil, domain.ErrInvitationNotFound, underTheLock},
 		{"acme deleted while the lock waited", alice, carolToAcme.ID,
-			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": app.ErrNotFound} }, domain.ErrInvitationNotFound,
-			decided[:2]},
+			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": app.ErrNotFound} }, domain.ErrInvitationNotFound, underTheLock},
 		{"deleted while the lock waited", alice, carolToAcme.ID,
 			func(f *invitationsFixture) {
 				f.invitations.onLock = func() { f.invitations.invitations = []domain.Invitation{daveToAcme, erinToBeta} }
 			},
-			domain.ErrInvitationNotFound, decided[:3]},
-		{"not visible", carol, carolToAcme.ID, nil, domain.ErrInvitationNotFound,
-			lockedInvitationCalls(carol, carolToAcme, domain.ActionInvitationDelete)},
+			domain.ErrInvitationNotFound, underTheLock},
+		{"not visible", carol, carolToAcme.ID, nil, domain.ErrInvitationNotFound, underTheLock},
 		{"a member", bob, daveToAcme.ID, func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), lockedInvitationCalls(bob, daveToAcme, domain.ActionInvitationDelete)},
-		{"the read failed", alice, carolToAcme.ID, func(f *invitationsFixture) { f.invitations.readErr = failure }, failure, decided[:1]},
+			shared.Forbidden(), underTheLock},
+		{"the read failed", alice, carolToAcme.ID, func(f *invitationsFixture) { f.invitations.readErr = failure }, failure, underTheLock},
 		{"the workspace's lock failed", alice, carolToAcme.ID,
-			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} }, failure, decided[:2]},
+			func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} }, failure, underTheLock},
 		{"the invitation's lock failed", alice, carolToAcme.ID,
-			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure, decided[:3]},
+			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure, underTheLock},
 		{"the Authorizer failed", alice, carolToAcme.ID,
-			func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, decided},
+			func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, underTheLock},
 		{"the write failed", alice, carolToAcme.ID, func(f *invitationsFixture) { f.invitations.writeErr = failure }, failure,
-			append(decided, fmt.Sprintf("DeleteInvitation %s by %s at %s", carolToAcme.ID, alice.ID, clockNow.Format(time.RFC3339Nano)))},
+			[]string{"Authorize", "DeleteInvitation " + carolToAcme.ID.String()}},
 	}
 	for _, tt := range tests {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		err := f.delete().Execute(as(tt.user), tt.id)
-		if !errors.Is(err, tt.want) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
-			t.Errorf("%s: Execute() = %v, want %v", tt.name, err, tt.want)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != 1 {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in one", tt.name, f.log.calls, f.tx.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			err := f.delete().Execute(as(tt.user), tt.id)
+			if !errors.Is(err, tt.want) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
+				t.Errorf("Execute() = %v, want %v", err, tt.want)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
+		})
 	}
 	f := newInvitations()
 	if err := f.delete().Execute(context.Background(), carolToAcme.ID); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 {

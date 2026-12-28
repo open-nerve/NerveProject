@@ -13,15 +13,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// changeModule has the account name PATCH the module id with body, checks the answer is want, and returns the module
-// it answers.
-func (w issueWorld) changeModule(t *testing.T, name string, id uuid.UUID, body string, want int) moduleAnswer {
-	t.Helper()
-	var m moduleAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodPatch, "/api/v0/modules/"+id.String(), body, want), &m)
-	return m
-}
-
 // refusedModuleChange has the account name PATCH the module id with body and checks it is refused with status and the
 // refusal (refusalOf).
 func (w issueWorld) refusedModuleChange(t *testing.T, name string, id uuid.UUID, body string, status int, refusal string) {

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -67,16 +66,6 @@ func answeredUnlessWaiting(t *testing.T, pool *pgxpool.Pool, answered <-chan ans
 			t.Fatalf("no answer, and no %s waiting for a row, within 5s", statement)
 		}
 	}
-}
-
-// bobsOf are the ids of bob's notifications of item, in id order.
-func (w issueWorld) bobsOf(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	var ids []string
-	for _, id := range queryIDs(t, w.pool, "SELECT id FROM notifications WHERE receiver_id = $1 AND issue_id = $2 ORDER BY id", w.ids["bob"], item) {
-		ids = append(ids, id.String())
-	}
-	return ids
 }
 
 // Mark-all-read passes over the notifications a work item's deletion
@@ -140,12 +129,12 @@ func TestMarkAllReadPassesOverTheNotificationsAWorkItemsDeletionHolds(t *testing
 	}
 
 	w.send(t, "walt", http.MethodPost, commentsOf(side), `{"comment_html":"<p>Meanwhile</p>"}`, http.StatusCreated)
+	row := holding(t, w.pool, "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", last)
 	account := holding(t, w.pool, "SELECT 1 FROM users WHERE id = $1 FOR UPDATE", w.ids["walt"])
 	if n := releaseFanouts(t, w.pool); n != 1 {
 		t.Fatalf("released %d fan-outs; want walt's comment's", n)
 	}
 	pgtest.WaitForStatementLockWaitBehind(t, w.pool, account.Conn().PgConn(), 5*time.Second, "InsertNotifications")
-	row := holding(t, w.pool, "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", last)
 	deleted := w.deleting(t, "/api/v0/issues/"+parent.String())
 	pgtest.WaitForStatementLockWaitBehind(t, w.pool, row.Conn().PgConn(), 5*time.Second, "DeleteIssueNotifications")
 

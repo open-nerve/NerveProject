@@ -62,7 +62,6 @@ func TestImageAuthNoStorageIOOrAuditWrites(t *testing.T) {
 	p := "/api/v0/projects/" + w.web.String()
 	bindRaceImage(t, w, "alice", "PROJECT_COVER", assetScopeBody("project", w.web), p, "cover_image")
 	link := invite(t, w.contract, w.base, w.tokens["alice"], "acme", "olga@example.com")
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	if storage.io.Load() == 0 {
 		t.Fatal("the real upload did not exercise the storage instrumentation")
 	}

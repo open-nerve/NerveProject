@@ -59,7 +59,6 @@ func assetS3Composition(t *testing.T, b *s3test.Bucket) {
 // it does not change the provider clock or claim two wall-clock hours elapsed.
 func restartAssetS3Cleanup(t *testing.T, w assetS3World, businessShift time.Duration) *assets3.Store {
 	t.Helper()
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	var before int64
 	if err := w.pool.QueryRow(t.Context(), "SELECT max(id) FROM river_job WHERE kind='asset.cleanup'").Scan(&before); err != nil {
 		t.Fatal(err)
@@ -68,6 +67,7 @@ func restartAssetS3Cleanup(t *testing.T, w assetS3World, businessShift time.Dura
 	w.program.close()
 	cfg := w.cfg
 	cfg.Clock.Offset += businessShift
+	cfg.Files.CleanupInterval = atStart
 	cfg.Server.AddrFile = filepath.Join(t.TempDir(), "restarted.addr")
 	a, store := buildAssetS3App(t, cfg, &requestQueries{}, func(c *assetComponents) { c.runtimeNow = func() time.Time { return time.Now().Add(2 * time.Hour) } })
 	runBuiltApp(t, a)

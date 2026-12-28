@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // storedCycles is the cycles' store: cycles are its rows, by id; created and updated what CreateCycle and a change of a
@@ -90,10 +90,8 @@ func TestCreateCycleDraft(t *testing.T) {
 	if !c.CreatedAt.Equal(w.now) || !c.UpdatedAt.Equal(w.now) || len(w.created) != 1 || w.created[0] != c {
 		t.Fatalf("stored %+v at %s/%s", w.created, c.CreatedAt, c.UpdatedAt)
 	}
-	lock, now := slices.Index(w.calls, "Lock"), slices.Index(w.calls, "Now")
-	if lock < 0 || now < lock || slices.Contains(w.calls, "ProjectCycleDates") || w.calls[len(w.calls)-1] != "Leave" {
-		t.Fatalf("calls %q: want the clock read after the lock, no dates read for a draft", w.calls)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "CreateCycle", "Publish planning.cycle_created")...)
+	sharedtest.WantNone(t, w.calls, "ProjectCycleDates") // a draft has none to check
 }
 
 // A dated cycle is checked against the project's other cycles under the lock: one sharing a day is refused and
@@ -108,10 +106,7 @@ func TestCreateCycleWithDates(t *testing.T) {
 	if _, err := w.create(t, domain.NewCycle{Name: "Overlap", Dates: domain.Dates{Start: date(t, "2026-11-07"), End: date(t, "2026-11-10")}}); !errors.Is(err, domain.ErrDatesOverlap) || len(w.created) != 0 {
 		t.Fatalf("overlap = %v, created %d", err, len(w.created))
 	}
-	read, lock := slices.Index(w.calls, "ProjectCycleDates"), slices.Index(w.calls, "Lock")
-	if read < lock || lock < 0 {
-		t.Fatalf("calls %q: want the dates read under the lock", w.calls)
-	}
+	sharedtest.WantOrder(t, w.calls, "Lock", "ProjectCycleDates")
 	w.calls = nil
 	got, err := w.create(t, domain.NewCycle{Name: "Next", Dates: domain.Dates{Start: date(t, "2026-11-08"), End: date(t, "2026-11-10")}})
 	if err != nil {

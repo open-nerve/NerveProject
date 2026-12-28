@@ -1,28 +1,12 @@
 package bootstrap
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
-
-func profileImageSnapshot(t *testing.T, w issueWorld) string {
-	t.Helper()
-	var data string
-	if err := w.pool.QueryRow(t.Context(), `SELECT jsonb_build_object(
- 'user',(SELECT to_jsonb(u) FROM users u WHERE id=$1),
- 'assets',(SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM file_assets a))::text`, w.ids["alice"]).Scan(&data); err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
 
 func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	t.Parallel()
@@ -38,7 +22,6 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	assetAPICall(t, w, "alice", "DELETE", "/api/v0/assets/"+removed.String(), "", 204)
 	pending := prepareAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "pending.png", "image/png", len(data)).Asset.ID
 	// The files' cleanup as the app starts would delete the one aged below.
-	waitForStartupRuns(t, w.pool)
 	if _, err := w.pool.Exec(t.Context(), "UPDATE file_assets SET created_at=$1 WHERE id=$2", time.Now().Add(-8*24*time.Hour), old); err != nil {
 		t.Fatal(err)
 	}
@@ -69,18 +52,6 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	}
 }
 
-type profileSigningFault struct {
-	assetStore
-	fail atomic.Bool
-}
-
-func (s *profileSigningFault) SignRead(ctx context.Context, grant domain.ReadGrant) (domain.SignedRequest, error) {
-	if s.fail.Load() {
-		return domain.SignedRequest{}, errors.New("injected profile signing failure")
-	}
-	return s.assetStore.SignRead(ctx, grant)
-}
-
 func TestProfileImagesRollback(t *testing.T) {
 	t.Parallel()
 	for _, stage := range []string{"owner", "second asset", "signer", "commit"} {
@@ -94,7 +65,6 @@ func TestProfileImagesRollback(t *testing.T) {
 			oldAvatar, oldCover := makeImage("USER_AVATAR"), makeImage("USER_COVER")
 			w.send(t, "alice", "PATCH", "/api/v0/me", fmt.Sprintf(`{"avatar_asset_id":%q,"cover_image_asset_id":%q}`, oldAvatar, oldCover), 200)
 			nextAvatar, nextCover := makeImage("USER_AVATAR"), makeImage("USER_COVER")
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 			before := profileImageSnapshot(t, w)
 			table := "users"
 			if stage == "signer" {

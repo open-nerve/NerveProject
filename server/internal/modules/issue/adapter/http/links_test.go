@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,3 +135,15 @@ func TestCreateIssueLinkHTTPRefusals(t *testing.T) {
 }
 
 func linkString(s string) *string { return &s }
+
+// A link's page that could not be read left one of two words, blocked or
+// failed; null, or no word at all, is a page that was read or is still to be.
+func TestALinksErrorIsBlockedOrFailed(t *testing.T) {
+	contract := apitest.Load(t)
+	if got, want := slices.Sorted(slices.Values(contract.Enum(t, "LinkMetadata", "error"))), []string{"blocked", "failed"}; !slices.Equal(got, want) {
+		t.Errorf("the contract's errors are %q, want %q", got, want)
+	}
+	for _, body := range []string{`{}`, `{"error":null}`, `{"error":"blocked"}`, `{"error":"failed"}`} {
+		contract.CheckSchema(t, "LinkMetadata", []byte(body))
+	}
+}

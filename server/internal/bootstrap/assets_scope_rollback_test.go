@@ -11,7 +11,6 @@ func TestAssetScopeDeletionRollback(t *testing.T) {
 	for _, scope := range []string{"issue", "comment", "draft", "project", "workspace"} {
 		t.Run(scope, func(t *testing.T) {
 			w := newIssueWorld(t)
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 			item := w.newWorkItem(t)
 			purpose, fileScope := "ISSUE_ATTACHMENT", assetScopeBody("issue", item)
 			table, path, actor := "issues", "/api/v0/issues/"+item.String(), "alice"

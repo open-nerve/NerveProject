@@ -32,7 +32,6 @@ type answeredActivityPage struct {
 	Next *string            `json:"next_cursor"`
 }
 
-func activitiesOf(id uuid.UUID) string { return "/api/v0/issues/" + id.String() + "/activities" }
 func activityIDs(rows []answeredActivity) []uuid.UUID {
 	ids := make([]uuid.UUID, len(rows))
 	for n, r := range rows {

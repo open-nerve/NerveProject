@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // own is v made alice's, in w.
@@ -38,12 +39,10 @@ func TestUpdatingAView(t *testing.T) {
 		view  func(*world) domain.View
 		calls []string
 	}{
-		{"project", webView, []string{"view webView", "authorize alice view.update acme/web", "words project",
-			"begin write", "share workspace acme", "share project web", "lock view webView", "authorize alice view.update acme/web",
+		{"project", webView, []string{"authorize alice view.update acme/web", "words project", "begin write", "authorize alice view.update acme/web",
 			"now", "update webView by alice", "end write"}},
-		{"workspace", acmeView, []string{"view acmeView", "authorize alice workspace_view.update acme/-", "words workspace",
-			"begin write", "share workspace acme", "lock view acmeView", "authorize alice workspace_view.update acme/-",
-			"now", "update acmeView by alice", "end write"}},
+		{"workspace", acmeView, []string{"authorize alice workspace_view.update acme/-", "words workspace", "begin write",
+			"authorize alice workspace_view.update acme/-", "now", "update acmeView by alice", "end write"}},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()
@@ -59,7 +58,7 @@ func TestUpdatingAView(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, tt.calls...)
+			sharedtest.WantWrites(t, w.calls, tt.calls...)
 			want := v
 			want.Name, want.Filters, want.UpdatedAt = "New", domain.Filters{ListFilters: shared.ListFilters{StartDate: none}}, moment
 			if !reflect.DeepEqual(got, want) {
@@ -209,9 +208,7 @@ func TestAnUpdateThatChangesNothing(t *testing.T) {
 				t.Fatalf("answered %+v, %v; want the view as it is", got, err)
 			}
 			wroteNothing(t, w)
-			if last := w.calls[len(w.calls)-2:]; !reflect.DeepEqual(last, []string{"authorize alice view.update acme/web", "end write"}) {
-				t.Errorf("calls %q; want the decision under the locks last", w.calls)
-			}
+			wantStoppedAt(t, w, decided("view.update", "acme/web")...)
 		})
 	}
 	t.Run("as changed while the lock waited", func(t *testing.T) {

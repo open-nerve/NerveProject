@@ -10,34 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// listCycles is the account name's list of Web's cycles with query, its ids in its order.
-func (w issueWorld) listCycles(t *testing.T, name, query string) []uuid.UUID {
-	t.Helper()
-	var list struct{ Data []cycleAnswer }
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/projects/"+w.web.String()+"/cycles"+query, "", http.StatusOK), &list)
-	ids := []uuid.UUID{}
-	for _, c := range list.Data {
-		ids = append(ids, c.ID)
-	}
-	return ids
-}
-
-// getCycle is the account name's read of the cycle id.
-func (w issueWorld) getCycle(t *testing.T, name string, id uuid.UUID) cycleAnswer {
-	t.Helper()
-	var c cycleAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/cycles/"+id.String(), "", http.StatusOK), &c)
-	return c
-}
-
-// newCycle is the id of the cycle the account name creates in Web with body.
-func (w issueWorld) newCycle(t *testing.T, name, body string) uuid.UUID {
-	t.Helper()
-	var c cycleAnswer
-	decodeAnswer(t, w.createCycle(t, name, body, http.StatusCreated), &c)
-	return c.ID
-}
-
 // The app reads Web's cycles as the contract says: the list leaves the archived ones out, in its default order (sort
 // order, then creation, then id), or, with archived=true, lists them alone, the latest archived first; each read
 // answers the cycle as created, its status on Shanghai's day; a deleted cycle is in neither list and not read. Reads
@@ -113,12 +85,4 @@ func TestReadCyclesThroughTheApp(t *testing.T) {
 	w.send(t, "alice", http.MethodDelete, "/api/v0/projects/"+w.web.String(), "", http.StatusNoContent)
 	w.refusedRead(t, "bob", "/api/v0/projects/"+w.web.String()+"/cycles", http.StatusNotFound, "project.not_found")
 	w.refusedRead(t, "bob", "/api/v0/cycles/"+later.String(), http.StatusNotFound, "planning.cycle_not_found")
-}
-
-// refusedRead has the account name GET path and checks it is refused with status and code.
-func (w issueWorld) refusedRead(t *testing.T, name, path string, status int, code string) {
-	t.Helper()
-	if got := refusalOf(t, []byte(w.send(t, name, http.MethodGet, path, "", status)), false); got != code {
-		t.Errorf("GET %s as %s = %s, want %s", path, name, got, code)
-	}
 }

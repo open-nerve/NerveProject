@@ -167,10 +167,7 @@ func TestGetCycleProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "StateGroups", "CycleItems", "CycleSnapshot", "Now", "End"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "StateGroups", "CycleItems", "CycleSnapshot", "Now")
 	if len(w.viewers) != 1 || w.viewers[0] != nil {
 		t.Fatalf("viewers %v, want every account's (nil)", w.viewers)
 	}
@@ -193,9 +190,7 @@ func TestGetCycleProgressOfAnOwnOnlyCaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "StateGroups", "CycleItems", "Now", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "StateGroups", "CycleItems", "Now")
 	if len(w.viewers) != 1 || w.viewers[0] == nil || *w.viewers[0] != caller.UserID {
 		t.Fatalf("viewers %v, want the caller %s", w.viewers, caller.UserID)
 	}
@@ -212,9 +207,7 @@ func TestGetModuleProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "GetModule", "Facts", "Authorize module.read", "StateGroups", "ModuleItems", "Now", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionModuleRead, "StateGroups", "ModuleItems", "Now")
 	if len(w.viewers) != 1 || w.viewers[0] != nil {
 		t.Fatalf("viewers %v, want every account's (nil)", w.viewers)
 	}

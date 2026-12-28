@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The lock world's display settings on the pages (M6 P3b): their store, and the issue module's list settings.
@@ -73,21 +74,21 @@ func (s *pageSettings) Validate(filters map[string][]string, display *shared.Lis
 
 // page is the page of the lock world's cycle, or of its module, as the display settings' tests read and change it.
 type page[F domain.PageFilters] struct {
-	id                  uuid.UUID
-	action              shared.Action
-	object, read, write string // what the world logs: the read of the page's cycle or module; the settings' read and upsert
-	notFound            error
-	world               func() *lockWorld // a world with the page, its project's toggle of it on
-	remove, archive     func(w *lockWorld)
-	get                 func(ctx context.Context, w *lockWorld) (domain.Preferences[F], error)
-	update              func(ctx context.Context, w *lockWorld, p domain.PreferencesPatch[F]) (domain.Preferences[F], error)
-	filters             F                   // the page's filters, the other page's key among them
-	byName              map[string][]string // filters by their JSON names
+	id              uuid.UUID
+	action          shared.Action
+	read, write     string // what the world logs of the settings: their read and their upsert
+	notFound        error
+	world           func() *lockWorld // a world with the page, its project's toggle of it on
+	remove, archive func(w *lockWorld)
+	get             func(ctx context.Context, w *lockWorld) (domain.Preferences[F], error)
+	update          func(ctx context.Context, w *lockWorld, p domain.PreferencesPatch[F]) (domain.Preferences[F], error)
+	filters         F                   // the page's filters, the other page's key among them
+	byName          map[string][]string // filters by their JSON names
 }
 
 func cyclePage() page[domain.CycleFilters] {
 	return page[domain.CycleFilters]{
-		id: lockCycle, action: domain.ActionCyclePreferences, object: "GetCycle", read: "CyclePreferences", write: "UpsertCyclePreferences",
+		id: lockCycle, action: domain.ActionCyclePreferences, read: "CyclePreferences", write: "UpsertCyclePreferences",
 		notFound: domain.ErrCycleNotFound, world: newLockWorld,
 		remove: func(w *lockWorld) { delete(w.cycles, lockCycle) },
 		archive: func(w *lockWorld) {
@@ -108,7 +109,7 @@ func cyclePage() page[domain.CycleFilters] {
 
 func modulePage() page[domain.ModuleFilters] {
 	return page[domain.ModuleFilters]{
-		id: lockModule, action: domain.ActionModulePreferences, object: "GetModule", read: "ModulePreferences", write: "UpsertModulePreferences",
+		id: lockModule, action: domain.ActionModulePreferences, read: "ModulePreferences", write: "UpsertModulePreferences",
 		notFound: domain.ErrModuleNotFound, world: newModuleWorld,
 		remove: func(w *lockWorld) { delete(w.modules, lockModule) },
 		archive: func(w *lockWorld) {
@@ -152,9 +153,9 @@ func getPagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Begin", p.object, "Facts", "Authorize " + string(p.action), p.read, "End"}
-	if !slices.Equal(w.calls, want) || !reflect.DeepEqual(got, domain.DefaultPreferences[F]()) || len(w.pageChanges) != 0 {
-		t.Fatalf("without a row: %+v, calls\n%q\nwant the defaults, nothing written, calls\n%q", got, w.calls, want)
+	w.wantRead(t, p.action, p.read)
+	if !reflect.DeepEqual(got, domain.DefaultPreferences[F]()) || len(w.pageChanges) != 0 {
+		t.Fatalf("without a row: %+v, written %+v; want the defaults, nothing written", got, w.pageChanges)
 	}
 	stored := domain.Preferences[F]{Filters: p.filters, DisplayProperties: shared.ListDisplayProperties{Key: true}}
 	w = p.world()
@@ -183,10 +184,8 @@ func updatePagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 		t.Fatal(err)
 	}
 	authorize := "Authorize " + string(p.action)
-	want := []string{"Validate", "Begin", p.object, "Facts", authorize, "Share", p.object, authorize, "Now", p.write, "End"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, "Validate", "Begin", authorize, "Share", authorize, "Now", p.write, "End")
+	sharedtest.WantNone(t, w.calls, "Enter", "Lock")
 	stored := domain.DefaultPreferences[F]().Apply(patch)
 	if !reflect.DeepEqual(got, stored) || len(w.pageChanges) != 1 {
 		t.Fatalf("answer %+v after %d changes; want %+v after one", got, len(w.pageChanges), stored)

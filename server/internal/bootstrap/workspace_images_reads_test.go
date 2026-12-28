@@ -23,7 +23,6 @@ func TestWorkspaceImagesReadsAndRollback(t *testing.T) {
 	if err := w.pool.QueryRow(t.Context(), `SELECT w.updated_at,a.bound_at,a.updated_at FROM workspaces w JOIN file_assets a ON a.id=w.logo_asset_id WHERE w.id=$1`, w.acme).Scan(&ownerAt, &boundAt, &assetAt); err != nil || !ownerAt.Equal(boundAt) || !ownerAt.Equal(assetAt) {
 		t.Fatal("logo audit time differs", ownerAt, boundAt, assetAt, err)
 	}
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	if _, err := w.pool.Exec(t.Context(), `CREATE TABLE workspace_image_writes(name text NOT NULL);
 CREATE FUNCTION audit_workspace_image() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO workspace_image_writes VALUES(TG_TABLE_NAME); RETURN NULL; END $$;
 CREATE TRIGGER workspace_image_write AFTER INSERT OR UPDATE OR DELETE ON workspaces FOR EACH STATEMENT EXECUTE FUNCTION audit_workspace_image();

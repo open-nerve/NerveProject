@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -95,22 +96,22 @@ func TestACallerWhoDoesNotGetEachKeyHoldsNone(t *testing.T) {
 // A caller waits MaxWait in all for his keys, not MaxWait for each: one
 // who waited for api three quarters of MaxWait gives up on web at MaxWait
 // from his start, where a wait of MaxWait for web alone would last until
-// one and three quarters. MaxWait is a second, so the two are three
-// quarters of a second apart: the answer must come at MaxWait at the
-// earliest and before halfway between them.
+// one and three quarters.
 func TestACallerWaitsMaxWaitInAll(t *testing.T) {
-	const maxWait = time.Second
-	g := New[string](Limits{PerKey: 1, MaxQueue: 8, MaxWait: maxWait})
-	api, web := enter(g, context.Background(), "api").held(t), enter(g, context.Background(), "web").held(t)
-	start := time.Now()
-	both := enter(g, context.Background(), "api", "web")
-	queued(t, g, "api", 1)
-	time.Sleep(maxWait * 3 / 4)
-	api.leave()
-	both.returned(t)
-	if took := time.Since(start); !errors.Is(both.err, ErrTimeout) || took < maxWait || took >= maxWait*11/8 {
-		t.Errorf("Enter() = %v after %v; want ErrTimeout at %v, before %v", both.err, took, maxWait, maxWait*11/8)
-	}
-	web.leave()
-	forgotten(t, g)
+	synctest.Test(t, func(t *testing.T) {
+		const maxWait = time.Second
+		g := New[string](Limits{PerKey: 1, MaxQueue: 8, MaxWait: maxWait})
+		api, web := enter(g, t.Context(), "api").held(t), enter(g, t.Context(), "web").held(t)
+		start := time.Now()
+		both := enter(g, t.Context(), "api", "web")
+		synctest.Wait()
+		time.Sleep(maxWait * 3 / 4)
+		api.leave()
+		<-both.done
+		if took := time.Since(start); !errors.Is(both.err, ErrTimeout) || took != maxWait {
+			t.Errorf("Enter() = %v after %v; want ErrTimeout after %v", both.err, took, maxWait)
+		}
+		web.leave()
+		forgotten(t, g)
+	})
 }

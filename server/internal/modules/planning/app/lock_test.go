@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // portLog is the calls of planning's ports in order, inside or outside the write's transaction.
@@ -172,6 +173,26 @@ func (w *lockWorld) run(wr write) (held, error) {
 	return got, err
 }
 
+// decided are the steps of a write that decides action, then makes own, its own calls: the precheck's decision,
+// outside any transaction; the write gate; in the transaction the project's lock, then the decision again; own; the
+// transaction's end, and the gate left last. What the lock path reads among them is this file's and
+// lock_modules_test.go's to check, which compare its calls whole.
+func decided(action shared.Action, own ...string) []string {
+	decision := "Authorize " + string(action)
+	return slices.Concat([]string{decision + " outside tx", "Enter 1 outside tx", "Begin", "Lock", decision}, own, []string{"End", "Leave"})
+}
+
+// wantRead checks the calls of a read that decides action: decided in its snapshot, it makes own, its own calls, each
+// once, and nothing else before the snapshot ends. What it reads to decide is TestReadsOpenTheirSnapshot's.
+func (w *lockWorld) wantRead(t *testing.T, action shared.Action, own ...string) {
+	t.Helper()
+	decision := "Authorize " + string(action)
+	sharedtest.WantOrder(t, w.calls, "Begin", decision)
+	if got, want := sharedtest.After(t, w.calls, decision), append(own, "End"); !slices.Equal(got, want) {
+		t.Errorf("the calls after the decision\n%q\nwant\n%q", got, want)
+	}
+}
+
 // A write's precheck reads, then decides, outside any transaction; it enters the project's write gate holding
 // nothing; in its transaction it locks the project first, reads the cycle again under the lock and decides again;
 // the body runs last, and the gate is left once the transaction has ended (M6 design 6).
@@ -203,6 +224,32 @@ func TestTheLockPathsOrder(t *testing.T) {
 	want = []string{"Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock", "Authorize cycle.write", "write", "End", "Leave"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("a project write's calls\n%q\nwant\n%q", w.calls, want)
+	}
+}
+
+// A change of one's own display settings takes the share's way (M6 P3b spec R6), all of it in the write's transaction:
+// what it names and its project's facts read, and the decision; then the project FOR SHARE, what it names read again
+// under it, and the decision again; the body last. No gate and no write lock.
+func TestTheSharePathsOrder(t *testing.T) {
+	cycle, module := lockCycle, lockModule
+	for _, tt := range []struct {
+		object string
+		action shared.Action
+		on     named
+	}{{"GetCycle", domain.ActionCyclePreferences, named{cycle: &cycle}}, {"GetModule", domain.ActionModulePreferences, named{module: &module}}} {
+		t.Run(tt.object, func(t *testing.T) {
+			w := newModuleWorld()
+			err := w.locks().share(context.Background(), shared.Actor{UserID: uuid.NewV7()}, tt.action, tt.on, func(ctx context.Context,
+				_ held) error {
+				w.log(ctx, "write")
+				return nil
+			})
+			decision := "Authorize " + string(tt.action)
+			want := []string{"Begin", tt.object, "Facts", decision, "Share", tt.object, decision, "write", "End"}
+			if err != nil || !slices.Equal(w.calls, want) {
+				t.Errorf("share() = %v, calls\n%q\nwant\n%q", err, w.calls, want)
+			}
+		})
 	}
 }
 

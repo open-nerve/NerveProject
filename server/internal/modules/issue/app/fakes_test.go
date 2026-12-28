@@ -374,7 +374,7 @@ func (f *fakeIssues) InsertActivities(ctx context.Context, rows []app.ActivityRo
 	if err := f.log.add(ctx, "InsertActivities", len(rows)); err != nil {
 		return err
 	}
-	f.activities = rows
+	f.activities = append(f.activities, rows...)
 	if f.lost {
 		f.lose(rows)
 	}

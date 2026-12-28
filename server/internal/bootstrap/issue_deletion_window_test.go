@@ -7,44 +7,6 @@ import (
 	"uuid"
 )
 
-type deletionWindowRequest struct {
-	name, actor, method, path, body string
-	want                            int
-	absentPath, absentBody          string
-	check                           func(*testing.T, string)
-}
-
-func (r deletionWindowRequest) answer(t *testing.T, w issueWorld) wholeAnswer {
-	t.Helper()
-	req := newRequest(t, r.method, w.base+r.path, w.tokens[r.actor], nil)
-	if r.body != "" {
-		req = newRequest(t, r.method, w.base+r.path, w.tokens[r.actor], []byte(r.body))
-	}
-	w.contract.CheckRequest(t, req)
-	res, raw := send(t, req)
-	w.contract.CheckResponse(t, req, res)
-	if res.StatusCode != r.want {
-		t.Fatalf("%s: %s %s as %s = %d %s want %d", r.name, r.method, r.path, r.actor, res.StatusCode, raw, r.want)
-	}
-	if r.check != nil {
-		r.check(t, string(raw))
-	}
-	return wholeAnswerOf(res, raw)
-}
-
-func (r deletionWindowRequest) checked(t *testing.T, w issueWorld) wholeAnswer {
-	t.Helper()
-	got := r.answer(t, w)
-	if r.absentPath != "" {
-		missing := r
-		missing.path, missing.body, missing.check = r.absentPath, r.absentBody, nil
-		if absent := missing.answer(t, w); got != absent {
-			t.Fatalf("%s differs from unknown resource:\n%+v\n%+v", r.name, got, absent)
-		}
-	}
-	return got
-}
-
 func (f deletionWindowFixture) requests(t *testing.T, workspace bool) []deletionWindowRequest {
 	t.Helper()
 	absent := f.x.absent(workspace)

@@ -72,11 +72,3 @@ func TestDeleteCycleThroughTheApp(t *testing.T) {
 	w.turnCyclesOn(t, w.web)
 	w.send(t, "alice", http.MethodDelete, path(sprint), "", http.StatusNoContent)
 }
-
-// refusedDelete has the account name DELETE path and checks it is refused with status and code.
-func (w issueWorld) refusedDelete(t *testing.T, name, path string, status int, code string) {
-	t.Helper()
-	if got := refusalOf(t, []byte(w.send(t, name, http.MethodDelete, path, "", status)), false); got != code {
-		t.Errorf("DELETE %s as %s = %s, want %s", path, name, got, code)
-	}
-}

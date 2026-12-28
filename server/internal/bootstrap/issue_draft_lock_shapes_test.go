@@ -40,8 +40,7 @@ func testDraftFinalClock(t *testing.T) {
 			var business clock.Offset
 			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 			d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{"name":"Clock"}}`)
-			// An hour after the app's business clock: the start-time purge, 60
-			// days behind it, never takes the consumed draft read below.
+			// An hour after the app's business clock.
 			at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 			controlled := clockAt(at)
 			clock := &eventCountingClock{base: controlled}

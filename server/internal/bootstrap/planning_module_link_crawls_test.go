@@ -44,36 +44,6 @@ func (w issueWorld) moduleLinkCrawls(t *testing.T, id uuid.UUID) []string {
 	return urls
 }
 
-// waitModuleLinkCrawl waits for the one planning.crawl_link job of the link at its address, on the default queue with
-// three attempts, to complete; a second job, or none, fails the test.
-func (w issueWorld) waitModuleLinkCrawl(t *testing.T, link moduleLinkAnswer) {
-	t.Helper()
-	tick := time.NewTicker(25 * time.Millisecond)
-	defer tick.Stop()
-	deadline := time.NewTimer(15 * time.Second)
-	defer deadline.Stop()
-	for {
-		var count, attempts int
-		var state, queue string
-		if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*), coalesce(min(state::text), ''), coalesce(min(queue), ''), coalesce(min(max_attempts), 0)
-			FROM river_job WHERE kind = 'planning.crawl_link' AND args->>'link_id' = $1 AND args->>'url' = $2`, link.ID.String(), link.URL).Scan(
-			&count, &state, &queue, &attempts); err != nil {
-			t.Fatal(err)
-		}
-		if count != 1 || queue != "default" || attempts != 3 {
-			t.Fatalf("crawl jobs = %d on %s with %d attempts; want one on default with 3 for %s %q", count, queue, attempts, link.ID, link.URL)
-		}
-		if state == "completed" {
-			return
-		}
-		select {
-		case <-tick.C:
-		case <-deadline.C:
-			t.Fatalf("crawl job %s; want completed for %s %q", state, link.ID, link.URL)
-		}
-	}
-}
-
 // A module link's crawl runs through the app as bootstrap wires it (M6 P2 spec R11, R12): its creation enqueues one
 // planning.crawl_link, whose worker fetches the page through the outbound client every module shares, as itself, and
 // writes the metadata it found, the link's other columns and its module as they were.

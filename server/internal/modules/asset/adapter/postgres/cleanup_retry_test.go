@@ -9,7 +9,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 type recoveryWriter struct {
@@ -38,7 +37,9 @@ func TestAssetCleanupReplaysDeletedCandidateUntilAcknowledged(t *testing.T) {
 	}
 	fault := errors.New("acknowledgement transaction failed")
 	writer := &recoveryWriter{MetadataWriter: w.store, failAt: 2, fault: fault}
-	uc := app.NewCleanup(app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: writer, Parents: parentFacts{}, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: cleanupClock(w.now), RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
+	deps := w.cleanupDeps(objects, parentFacts{}, w.now)
+	deps.Writer = writer
+	uc := app.NewCleanup(deps)
 	progress, err := uc.Execute(t.Context(), app.SweepCursor{})
 	if !errors.Is(err, fault) || progress.Removed != 0 || progress.Cursor.After != uuid.Nil() {
 		t.Fatalf("failed ack advanced: %+v %v", progress, err)
@@ -79,7 +80,9 @@ func TestAssetCleanupSkipsChangedRevisionAfterParentFacts(t *testing.T) {
 	if _, err := w.store.CreateAsset(t.Context(), a); err != nil {
 		t.Fatal(err)
 	}
-	uc := app.NewCleanup(app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: w.store, Parents: changingParentFacts{w, a}, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: cleanupClock(w.now), RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
+	deps := w.cleanupDeps(objects, nil, w.now)
+	deps.Parents = changingParentFacts{w, a}
+	uc := app.NewCleanup(deps)
 	r, err := uc.Execute(t.Context(), app.SweepCursor{})
 	if err != nil || !r.Complete || r.Scanned != 1 {
 		t.Fatalf("sweep=%+v %v", r, err)

@@ -3,8 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
-	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -145,12 +146,7 @@ func TestMigrateDownInProdNeedsDestroyData(t *testing.T) {
 // nerve serve runs the API and the jobs until it is cancelled, then stops in
 // the order of M2 design 3.15: HTTP, the jobs, the pool.
 func TestServeUntilCancelled(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
+	addrFile := filepath.Join(t.TempDir(), "addr")
 	url := pgtest.NewDatabase(t)
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
@@ -160,7 +156,8 @@ func TestServeUntilCancelled(t *testing.T) {
 	environ := []string{
 		"NERVE_ENV=test",
 		"NERVE_DATABASE__URL=" + url,
-		"NERVE_SERVER__ADDR=" + addr,
+		"NERVE_SERVER__ADDR=127.0.0.1:0",
+		"NERVE_SERVER__ADDR_FILE=" + addrFile,
 		"NERVE_LOG__LEVEL=info",
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -176,8 +173,14 @@ func TestServeUntilCancelled(t *testing.T) {
 	}()
 
 	client := &http.Client{Timeout: time.Second}
+	var addr string
 	ready, worked := false, false
 	for deadline := time.Now().Add(15 * time.Second); (!ready || !worked) && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if listening, err := os.ReadFile(addrFile); err != nil {
+			continue
+		} else {
+			addr = string(listening)
+		}
 		if resp, err := client.Get("http://" + addr + "/readyz"); err == nil {
 			_ = resp.Body.Close()
 			ready = resp.StatusCode == http.StatusOK
@@ -185,8 +188,9 @@ func TestServeUntilCancelled(t *testing.T) {
 		// The jobs run: the session cleanup ran when nerve started.
 		_ = pool.QueryRow(context.Background(), "SELECT EXISTS (SELECT 1 FROM river_job WHERE state = 'completed')").Scan(&worked)
 	}
-	// nerve healthcheck, on the same configuration, finds it ready (M8 P7a spec §2.5).
-	healthCode, _, healthStderr := execute(context.Background(), environ, "healthcheck")
+	// nerve healthcheck, on the same configuration but for the port, finds it
+	// ready (M8 P7a spec §2.5).
+	healthCode, _, healthStderr := execute(context.Background(), append(environ, "NERVE_SERVER__ADDR="+addr), "healthcheck")
 	cancel()
 	r := <-done
 
@@ -217,15 +221,8 @@ func TestServeUntilCancelled(t *testing.T) {
 // nerve healthcheck exits 1 when nothing listens at the configured address
 // (M8 P7a spec §2.5).
 func TestHealthcheckNotReady(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
-
 	code, stdout, stderr := execute(t.Context(), []string{
-		"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://127.0.0.1:1/unused", "NERVE_SERVER__ADDR=" + addr,
+		"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://127.0.0.1:1/unused", "NERVE_SERVER__ADDR=127.0.0.1:1",
 	}, "healthcheck")
 
 	if code != 1 || stdout != "" || !strings.Contains(stderr, "nerve: not ready: ") {

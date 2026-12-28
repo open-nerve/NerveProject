@@ -63,8 +63,8 @@ func newRecentVisitsWorld(t *testing.T) recentVisitsWorld {
 // (keepsTriageOutUntilAccepted); carl's visit made first but not visited
 // first, the pending one hidden among his 20, and his visit in his own
 // workspace (capsAtTwenty); the projects of the deletion window with their
-// views turned on and one view each, which the window holds, after the
-// start-time runs (visitsDeletionWindow).
+// views turned on and one view each, which the window holds
+// (visitsDeletionWindow).
 func TestRecentVisitsThroughTheApp(t *testing.T) {
 	t.Parallel()
 	w := newRecentVisitsWorld(t)

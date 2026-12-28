@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newUpdateLabel is UpdateLabel over newLabels' fakes, its clock logged.
@@ -19,20 +19,12 @@ func newUpdateLabel() (*app.UpdateLabel, *writeFixture, *fakeLabels) {
 	return app.NewUpdateLabel(f.locks(), l, f.tx, clockAt{clockNow, f.log}), f, l
 }
 
-// labelLocked are the calls of a write by caller on the label id of
-// project up to its decision on action: the transaction, the label read,
-// acme's row FOR SHARE, the project FOR NO KEY UPDATE, the label read
-// again, the decision.
-func labelLocked(id, project, caller uuid.UUID, action shared.Action) []string {
-	return rowLocked("LabelByID", id, project, caller, action)
-}
-
-// labelUpdated are the calls of user's change p of the label id of
+// labelUpdated are the steps of user's change p of the label id of
 // project: its locks and decision; whether it has labels under it and the
 // parent's read, when p gives a parent; the clock; the change by user at
 // that time.
 func labelUpdated(user, id, project uuid.UUID, p domain.LabelPatch) []string {
-	calls := labelLocked(id, project, user, domain.ActionLabelUpdate)
+	calls := decided(user, project, domain.ActionLabelUpdate)
 	if p.SetParent && p.ParentID != nil {
 		calls = append(calls, "HasChildren "+id.String(), "LabelByID "+p.ParentID.String())
 	}
@@ -75,9 +67,7 @@ func TestUpdateLabel(t *testing.T) {
 			if err != nil || labelJSON(t, got) != labelJSON(t, want) || labelJSON(t, l.labels[tt.id]) != labelJSON(t, want) {
 				t.Errorf("Execute() = %+v, %v, stored %+v; want %+v", got, err, l.labels[tt.id], want)
 			}
-			if calls := labelUpdated(bob, tt.id, before.ProjectID, tt.p); !slices.Equal(f.log.calls, calls) {
-				t.Errorf("calls\n%q\nwant\n%q", f.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, f.log.calls, labelUpdated(bob, tt.id, before.ProjectID, tt.p)...)
 		})
 	}
 }
@@ -96,11 +86,12 @@ func TestUpdateLabel(t *testing.T) {
 // change answered for another label is the write's own error; the label
 // read for another id is the shared path's, pinned once in lock_test.go.
 func TestUpdateLabelRefuses(t *testing.T) {
-	upTo := func(n int) []string { return labelLocked(webFeature, webID, bob, domain.ActionLabelUpdate)[:n] }
 	rename := domain.LabelPatch{Name: ptr("Story")}
 	under := func(parent uuid.UUID) domain.LabelPatch { return domain.LabelPatch{SetParent: true, ParentID: &parent} }
-	// parentRead are the calls of the move of id under parent up to the parent's read.
-	parentRead := func(id, parent uuid.UUID) []string { return labelUpdated(bob, id, webID, under(parent))[:8] }
+	// parentRead are the steps of the move of id under parent once its own children are read, up to the parent's read.
+	parentRead := func(id, parent uuid.UUID) []string {
+		return []string{"HasChildren " + id.String(), "LabelByID " + parent.String()}
+	}
 	parentRefused := shared.Invalid(shared.FieldError{Field: "parent_id", Code: shared.FieldNotAllowed})
 	none := uuid.NewV7()
 	for _, tt := range []struct {
@@ -110,23 +101,22 @@ func TestUpdateLabelRefuses(t *testing.T) {
 		p     domain.LabelPatch
 		set   func(f *writeFixture, l *fakeLabels)
 		want  error
-		calls []string
+		steps []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webFeature, rename, nil, shared.Unauthenticated(), nil},
 		{"a blank name", as(bob), webFeature, domain.LabelPatch{Name: ptr("")}, nil,
 			shared.Invalid(shared.FieldError{Field: "name", Code: shared.FieldTooShort}), nil},
-		{"no label", as(bob), uuid.Nil(), rename, nil, domain.ErrLabelNotFound, []string{"Begin", "LabelByID " + uuid.Nil().String()}},
+		{"no label", as(bob), uuid.Nil(), rename, nil, domain.ErrLabelNotFound, underTheLock},
 		{"acme deleted while its lock waited", as(bob), webFeature, rename, func(f *writeFixture, _ *fakeLabels) { f.workspaces.gone = true },
-			domain.ErrLabelNotFound, upTo(3)},
+			domain.ErrLabelNotFound, underTheLock},
 		{"web deleted while its lock waited", as(bob), webFeature, rename, func(f *writeFixture, _ *fakeLabels) { f.store.deleted = true },
-			domain.ErrLabelNotFound, upTo(4)},
+			domain.ErrLabelNotFound, underTheLock},
 		{"the label deleted while the locks waited", as(bob), webFeature, rename,
-			func(f *writeFixture, _ *fakeLabels) { f.store.reread.gone = true }, domain.ErrLabelNotFound, upTo(5)},
+			func(f *writeFixture, _ *fakeLabels) { f.store.reread.gone = true }, domain.ErrLabelNotFound, underTheLock},
 		{"the label moved to ops", as(bob), webFeature, rename, func(f *writeFixture, _ *fakeLabels) { f.store.reread.project = opsID },
-			domain.ErrLabelNotFound, upTo(5)},
-		{"a caller who does not see web", as(erin), webFeature, rename, nil, domain.ErrLabelNotFound,
-			labelLocked(webFeature, webID, erin, domain.ActionLabelUpdate)},
-		{"a member", as(alice), webFeature, rename, nil, shared.Forbidden(), labelLocked(webFeature, webID, alice, domain.ActionLabelUpdate)},
+			domain.ErrLabelNotFound, underTheLock},
+		{"a caller who does not see web", as(erin), webFeature, rename, nil, domain.ErrLabelNotFound, underTheLock},
+		{"a member", as(alice), webFeature, rename, nil, shared.Forbidden(), underTheLock},
 		{"Feature under itself", as(bob), webFeature, under(webFeature), nil, parentRefused, parentRead(webFeature, webFeature)},
 		{"Feature under UI, which is under Bug", as(bob), webFeature, under(webUI), nil, parentRefused, parentRead(webFeature, webUI)},
 		{"Feature under ops's Docs", as(bob), webFeature, under(opsDocs), nil, parentRefused, parentRead(webFeature, opsDocs)},
@@ -146,7 +136,7 @@ func TestUpdateLabelRefuses(t *testing.T) {
 			}
 			before := maps.Clone(l.labels)
 			_, err := uc.Execute(tt.ctx, tt.id, tt.p)
-			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
+			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
 			if l.changedAs == (uuid.UUID{}) && !maps.Equal(l.labels, before) {
 				t.Errorf("the labels after the refusal: %v; want them as they were, %v", l.labels, before)
 			}
@@ -164,25 +154,25 @@ func TestUpdateLabelReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture, _ *fakeLabels) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture, l *fakeLabels)
-		calls int // how many of the change's calls ran
+		name string
+		fail func(f *writeFixture, l *fakeLabels)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the label's read", fail("LabelByID"), 2},
-		{"the workspace's lock", func(f *writeFixture, _ *fakeLabels) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", fail("LockProject"), 4},
-		{"the read under the locks", func(f *writeFixture, _ *fakeLabels) { f.store.reread.err = errDisk }, 5},
-		{"the decision", func(f *writeFixture, _ *fakeLabels) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 6},
-		{"the children", fail("HasChildren"), 7},
-		{"the parent", func(_ *writeFixture, l *fakeLabels) { l.failsFor = webBug }, 8},
-		{"the change", fail("UpdateLabel"), 10},
-		{"the commit", func(f *writeFixture, _ *fakeLabels) { f.tx.commitErr = errDisk }, 10},
+		{"the label's read", fail("LabelByID"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture, _ *fakeLabels) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the read under the locks", func(f *writeFixture, _ *fakeLabels) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture, _ *fakeLabels) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the children", fail("HasChildren"), "HasChildren"},
+		{"the parent", func(_ *writeFixture, l *fakeLabels) { l.failsFor = webBug }, "LabelByID"},
+		{"the change", fail("UpdateLabel"), "UpdateLabel"},
+		{"the commit", func(f *writeFixture, _ *fakeLabels) { f.tx.commitErr = errDisk }, "UpdateLabel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, l := newUpdateLabel()
 			tt.fail(f, l)
 			_, err := uc.Execute(as(bob), webFeature, move)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, err, f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, err, f)
 		})
 	}
 }

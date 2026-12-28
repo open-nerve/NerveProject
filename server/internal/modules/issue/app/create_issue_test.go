@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The accounts, drawn in this order, ascending: bob, web's member, then
@@ -81,9 +82,14 @@ func line(name string, args ...any) string {
 // subscribers the accounts and labels it is created with, in id order;
 // rows its activity's rows.
 func created(id, state uuid.UUID, asked, labelsAsked, assignees, labels, subscribers []uuid.UUID, rows int) []string {
+	return createdBy(domain.ActionCreate, id, state, asked, labelsAsked, assignees, labels, subscribers, rows)
+}
+
+// createdBy are created's calls, of a creation decided on action.
+func createdBy(action shared.Action, id, state uuid.UUID, asked, labelsAsked, assignees, labels, subscribers []uuid.UUID, rows int) []string {
 	calls := []string{
-		line("Find", web, "outside tx"), line("Authorize", alice, domain.ActionCreate, acme, web, "outside tx"), "Begin", line("Lock", web),
-		line("Authorize", alice, domain.ActionCreate, acme, web), line("States", web),
+		line("Find", web, "outside tx"), line("Authorize", alice, action, acme, web, "outside tx"), "Begin", line("Lock", web),
+		line("Authorize", alice, action, acme, web), line("States", web),
 	}
 	if len(asked) > 0 {
 		calls = append(calls, line("Roles", web, asked))
@@ -127,9 +133,7 @@ func TestCreateIssueWritesTheWorkItemAndItsRows(t *testing.T) {
 	id := w.issues.issue.ID
 	want := created(id, done.ID, []uuid.UUID{carol, bob}, []uuid.UUID{ui, bug}, []uuid.UUID{bob, carol}, []uuid.UUID{bug, ui},
 		[]uuid.UUID{bob, alice, carol}, 3)
-	if !slices.Equal(w.log.calls, want) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
-	}
+	sharedtest.WantWrites(t, w.log.calls, want...)
 	row := app.IssueRow{DescriptionHTML: "<p></p>", DescriptionStripped: new(string), ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix the login", StateID: done.ID,
 		Priority: domain.PriorityHigh, StartDate: october(12), TargetDate: october(19), SortOrder: 95535, CompletedAt: &clockNow, By: alice,
 		At: clockNow}
@@ -170,15 +174,22 @@ func wantActivityRows(t *testing.T, w *world, rows []app.ActivityRow) {
 	}
 }
 
-// wantRefusal checks a use case's refusal over w: err is want
-// (wantRefused), and the calls are calls. Each use case's test checks what
+// wantRefusal checks a use case's refusal over w: err is want (wantRefused),
+// and the use case got to steps (wantGotTo). Each use case's test checks what
 // its refusal leaves unwritten (refused, unchanged).
-func wantRefusal(t *testing.T, w *world, err, want error, calls []string) {
+func wantRefusal(t *testing.T, w *world, err, want error, steps ...string) {
 	t.Helper()
 	wantRefused(t, err, want)
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	wantGotTo(t, w, steps...)
+}
+
+// lockPath are the calls of Locks in a write's transaction.
+var lockPath = sharedtest.LockPath{"Lock", "LockMany", "Find", "GetIssue", "Authorize"}
+
+// wantGotTo checks how far a use case over w got (sharedtest.LockPath).
+func wantGotTo(t *testing.T, w *world, steps ...string) {
+	t.Helper()
+	lockPath.WantGotTo(t, w.log.calls, steps...)
 }
 
 // wantRefused checks a use case's refusal err: it is want, of its code and
@@ -206,6 +217,17 @@ func wantStoppedOn(t *testing.T, w *world, err error, call string) {
 	t.Helper()
 	n := len(w.log.calls)
 	wantStopped(t, w, err, call, n > 0 && w.log.calls[n-1] == call)
+}
+
+// wantStoppedUnderTheLock is wantStoppedAt for a port that failed in the
+// transaction, whatever calls of it came before: its first call there is the
+// last.
+func wantStoppedUnderTheLock(t *testing.T, w *world, err error, call string) {
+	t.Helper()
+	if !errors.Is(err, errDisk) {
+		t.Errorf("Execute() = %v, want %v", err, errDisk)
+	}
+	sharedtest.WantStoppedAt(t, w.log.calls, call)
 }
 
 // wantStopped is the check of wantStoppedAt and wantStoppedOn: err is the
@@ -249,10 +271,7 @@ func TestCreateIssueDefaults(t *testing.T) {
 				t.Fatalf("Execute() = %v, %v; want the work item", got, err)
 			}
 			subscribers := slices.Compact(slices.SortedFunc(slices.Values(append([]uuid.UUID{alice}, tt.assignees...)), uuid.UUID.Compare))
-			if want := created(w.issues.issue.ID, backlog.ID, tt.read, nil, tt.assignees, nil, subscribers, 1+len(tt.assignees)); !slices.Equal(
-				w.log.calls, want) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
-			}
+			sharedtest.WantWrites(t, w.log.calls, created(w.issues.issue.ID, backlog.ID, tt.read, nil, tt.assignees, nil, subscribers, 1+len(tt.assignees))...)
 			r := w.issues.issue
 			if r.StateID != backlog.ID || r.Priority != domain.PriorityNone || r.SortOrder != 65535 || r.CompletedAt != nil ||
 				!slices.Equal(got.AssigneeIDs, tt.assignees) {
@@ -264,9 +283,9 @@ func TestCreateIssueDefaults(t *testing.T) {
 
 // refused checks a creation's refusal (wantRefusal), which writes nothing
 // and takes no number.
-func refused(t *testing.T, w *world, err, want error, calls []string) {
+func refused(t *testing.T, w *world, err, want error, steps ...string) {
 	t.Helper()
-	wantRefusal(t, w, err, want, calls)
+	wantRefusal(t, w, err, want, steps...)
 	if w.issues.issue != nil || w.project.last != 6 {
 		t.Errorf("after the refusal: the work item %+v, the last number %d; want none and 6", w.issues.issue, w.project.last)
 	}
@@ -279,29 +298,28 @@ func refused(t *testing.T, w *world, err, want error, calls []string) {
 // the dates out of order as given too, are refused before even the project
 // is read.
 func TestCreateIssueRefusesBeforeAnyLock(t *testing.T) {
-	precheck := []string{line("Find", web, "outside tx"), line("Authorize", alice, domain.ActionCreate, acme, web, "outside tx")}
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world)
-		in    domain.NewIssue
-		want  error
-		calls []string
+		name string
+		set  func(w *world)
+		in   domain.NewIssue
+		want error
+		at   string // as wantGotTo has it
 	}{
 		{"a blank name", func(*world) {}, domain.NewIssue{Name: " "}, shared.Invalid(shared.FieldError{Field: "name", Code: "too_short",
-			Message: "must not be empty"}), nil},
+			Message: "must not be empty"}), sharedtest.AtItsInput},
 		{"a start date after the target date", func(*world) {}, domain.NewIssue{Name: "a", StartDate: october(20), TargetDate: october(19)},
-			shared.Invalid(shared.FieldError{Field: "target_date", Code: "not_allowed", Message: "must not be before the start date"}), nil},
-		{"no project", func(w *world) { w.project.found = false }, domain.NewIssue{Name: "a"}, domain.ErrProjectNotFound, precheck[:1]},
+			shared.Invalid(shared.FieldError{Field: "target_date", Code: "not_allowed", Message: "must not be before the start date"}), sharedtest.AtItsInput},
+		{"no project", func(w *world) { w.project.found = false }, domain.NewIssue{Name: "a"}, domain.ErrProjectNotFound, "Find outside tx"},
 		{"a project not seen", func(w *world) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.NewIssue{Name: "a"},
-			domain.ErrProjectNotFound, precheck},
+			domain.ErrProjectNotFound, "Authorize outside tx"},
 		{"a role not allowed", func(w *world) { w.auth.answers = []error{shared.Forbidden()} }, domain.NewIssue{Name: "a"}, shared.Forbidden(),
-			precheck},
+			"Authorize outside tx"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w := newCreate()
 			tt.set(w)
 			_, err := uc.Execute(as(alice), web, tt.in)
-			refused(t, w, err, tt.want, tt.calls)
+			refused(t, w, err, tt.want, tt.at)
 		})
 	}
 }
@@ -314,43 +332,39 @@ func TestCreateIssueRefusesBeforeAnyLock(t *testing.T) {
 // its member; a label not its: every problem in one 422, each at its
 // place, and no number taken.
 func TestCreateIssueRefusesUnderTheLock(t *testing.T) {
-	locked := []string{line("Find", web, "outside tx"), line("Authorize", alice, domain.ActionCreate, acme, web, "outside tx"), "Begin",
-		line("Lock", web)}
-	decided := append(slices.Clone(locked), line("Authorize", alice, domain.ActionCreate, acme, web))
 	other := uuid.NewV7() // after bug: the labels {other, bug} are asked out of id order
 	notAllowed := func(field, message string) shared.FieldError {
 		return shared.FieldError{Field: field, Code: "not_allowed", Message: message}
 	}
 	unassignable := "must be an active member of the project who is not its guest"
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world)
-		in    domain.NewIssue
-		want  error
-		calls []string
+		name string
+		set  func(w *world)
+		in   domain.NewIssue
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"deleted while the lock waited", func(w *world) { w.project.locked = nil }, domain.NewIssue{Name: "a"}, domain.ErrProjectNotFound, locked},
+		{"deleted while the lock waited", func(w *world) { w.project.locked = nil }, domain.NewIssue{Name: "a"}, domain.ErrProjectNotFound, sharedtest.UnderTheLock},
 		{"no longer seen", func(w *world) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.NewIssue{Name: "a"},
-			domain.ErrProjectNotFound, decided},
+			domain.ErrProjectNotFound, sharedtest.UnderTheLock},
 		{"no longer allowed", func(w *world) { w.auth.answers = []error{nil, shared.Forbidden()} }, domain.NewIssue{Name: "a"}, shared.Forbidden(),
-			decided},
-		{"archived", func(w *world) { w.project.locked.Archived = true }, domain.NewIssue{Name: "a"}, domain.ErrProjectArchived, decided},
+			sharedtest.UnderTheLock},
+		{"archived", func(w *world) { w.project.locked.Archived = true }, domain.NewIssue{Name: "a"}, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 		{"the triage state, a guest, no member, a label not the project's", func(*world) {},
 			domain.NewIssue{Name: "a", StateID: &triage.ID, AssigneeIDs: []uuid.UUID{gus, bob, out}, LabelIDs: []uuid.UUID{other, bug}},
 			shared.Invalid(notAllowed("state_id", "must be a state of the project that is not its triage state"),
 				notAllowed("assignee_ids[0]", unassignable), notAllowed("assignee_ids[2]", unassignable),
 				notAllowed("label_ids[0]", "must be a label of the project")),
-			append(slices.Clone(decided), line("States", web), line("Roles", web, []uuid.UUID{gus, bob, out}),
-				line("Labels", web, []uuid.UUID{other, bug}))},
+			line("Labels", web, []uuid.UUID{other, bug})},
 		{"another project's state", func(*world) {}, domain.NewIssue{Name: "a", StateID: &other},
 			shared.Invalid(notAllowed("state_id", "must be a state of the project that is not its triage state")),
-			append(slices.Clone(decided), line("States", web))},
+			line("States", web)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w := newCreate()
 			tt.set(w)
 			_, err := uc.Execute(as(alice), web, tt.in)
-			refused(t, w, err, tt.want, tt.calls)
+			refused(t, w, err, tt.want, tt.at)
 		})
 	}
 }

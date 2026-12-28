@@ -3,12 +3,14 @@ package app_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // errForbidden stands, in a table, for the Authorizer's 403, which is a new value each time.
@@ -25,68 +27,42 @@ var (
 	parentNotAllowed = shared.FieldError{Field: "parent_id", Code: shared.FieldNotAllowed, Message: "is none of your folders in this workspace"}
 )
 
-// The pre-read, the locks and the reads under them of each kind, in order (spec 2.7, 2.8): the workspace's slug and
-// favorite.write's decision on it without a lock; the target read without a lock, which names its project and its
-// view; then, in the write's transaction, the workspace's FOR SHARE and the decision again, the target's project's
-// FOR SHARE, a view's FOR SHARE, the parent's FOR SHARE, her favorite of the target FOR SHARE, the target and its
-// project read again under them with the projects she reads, and, after the last lock, the moment, the greatest
-// sequence and the insertion.
-var kindCalls = []struct {
-	name             string
-	n                domain.NewFavorite
-	project          *uuid.UUID
-	answer           string
-	logo             shared.LogoProps
-	check, locks, at []string
+// kinds are a creation of a favorite of each kind, its project, and its target's name and icon in the answer.
+var kinds = []struct {
+	name    string
+	n       domain.NewFavorite
+	project *uuid.UUID
+	answer  string
+	logo    shared.LogoProps
 }{
-	{"a project", favor(domain.FavoriteProject, web), ptr(web), "Web", icon,
-		[]string{"project targets web"}, []string{"share project web"}, []string{"project targets web", "readable alice acme"}},
-	{"a cycle", favor(domain.FavoriteCycle, sprint), ptr(web), "Sprint 1", shared.LogoProps{},
-		[]string{"cycles sprint", "project targets web"}, []string{"share project web"}, []string{"cycles sprint", "project targets web", "readable alice acme"}},
-	{"a module", favor(domain.FavoriteModule, docs), ptr(web), "Docs", shared.LogoProps{},
-		[]string{"modules docs", "project targets web"}, []string{"share project web"}, []string{"modules docs", "project targets web", "readable alice acme"}},
-	{"a project's view", favor(domain.FavoriteView, theirs), ptr(web), "Theirs", icon,
-		[]string{"view targets theirs", "project targets web"}, []string{"share project web", "share view theirs"},
-		[]string{"view targets theirs", "project targets web", "readable alice acme"}},
-	{"a workspace's view", favor(domain.FavoriteView, board), nil, "Board", icon,
-		[]string{"view targets board"}, []string{"share view board"}, []string{"view targets board"}},
-	{"a folder", domain.NewFavorite{Kind: domain.FavoriteFolder, Name: ptr("  Pinned ")}, nil, "Pinned", shared.LogoProps{}, nil, nil, nil},
+	{"a project", favor(domain.FavoriteProject, web), ptr(web), "Web", icon},
+	{"a cycle", favor(domain.FavoriteCycle, sprint), ptr(web), "Sprint 1", shared.LogoProps{}},
+	{"a module", favor(domain.FavoriteModule, docs), ptr(web), "Docs", shared.LogoProps{}},
+	{"a project's view", favor(domain.FavoriteView, theirs), ptr(web), "Theirs", icon},
+	{"a workspace's view", favor(domain.FavoriteView, board), nil, "Board", icon},
+	{"a folder", domain.NewFavorite{Kind: domain.FavoriteFolder, Name: ptr("  Pinned ")}, nil, "Pinned", shared.LogoProps{}},
 }
 
-// callsOf are a creation's calls: kc's check, locks and reads, with parent's lock when it is not "" and the lock of
-// her favorite of the target, when there is one, last.
-func callsOf(kc []string, locks, at []string, kind domain.FavoriteKind, parent, target string) []string {
-	calls := append([]string{"slug acme", "authorize alice favorite.write acme/-"}, kc...)
-	calls = append(calls, "begin write", "share workspace acme", "authorize alice favorite.write acme/-")
-	calls = append(calls, locks...)
-	if parent != "" {
-		calls = append(calls, "share folder "+parent)
-	}
-	if target != "" {
-		calls = append(calls, "share favorite of "+string(kind)+" "+target)
-	}
-	calls = append(calls, at...)
-	return append(calls, "now", "greatest alice acme", "insert "+string(kind)+" by alice", "end write")
-}
+// decidedFavorite are the decisions of a write of alice's favorite, before its locks and under them.
+var decidedFavorite = decided("favorite.write", "acme/-")
 
 // A favorite of each kind is created, 201 (spec 2.4, 2.5): her own, of the workspace, its project the target's (the
 // project itself for a project's, none for a workspace's view's and a folder), its target's id, a folder's name
 // without its surrounding white space, her first sequence 65535, made and last changed by her at the one moment read
-// after the last lock, and answered with its target's name and icon. Each takes its locks in spec 2.8's order: the
-// workspace, the target's project, a view, the parent, and reads its target again under them.
+// after the last lock, and answered with its target's name and icon.
 func TestCreateAFavoriteOfEachKind(t *testing.T) {
-	for _, kc := range kindCalls {
+	for _, kc := range kinds {
 		for _, inFolder := range []bool{false, true} {
 			if inFolder && kc.n.Kind == domain.FavoriteFolder {
 				continue
 			}
 			t.Run(kc.name+map[bool]string{true: " in a folder"}[inFolder], func(t *testing.T) {
 				s := newShelf()
-				n, parent := kc.n, ""
+				n := kc.n
 				if inFolder {
 					folder := favored(uuid.NewV7(), acme, domain.FavoriteFolder, nil, "Work", nil, 1)
 					s.stored, s.names[folder.ID] = append(s.stored, folder), "work"
-					n.ParentID, parent = &folder.ID, "work"
+					n.ParentID = &folder.ID
 				}
 				got, created, err := s.createFavorite().Execute(as(t), "acme", n)
 				if err != nil || !created {
@@ -110,11 +86,11 @@ func TestCreateAFavoriteOfEachKind(t *testing.T) {
 				if len(s.inserted) != 1 || s.inserted[0].favorite != f || s.inserted[0].by != alice {
 					t.Errorf("inserted %+v; want the one answered, by alice", s.inserted)
 				}
-				target := ""
-				if n.EntityID != nil {
-					target = s.name(*n.EntityID)
+				steps := slices.Clone(decidedFavorite)
+				if inFolder {
+					steps = append(steps, "share folder work")
 				}
-				wantCalls(t, s.world, callsOf(kc.check, kc.locks, kc.at, n.Kind, parent, target)...)
+				sharedtest.WantWrites(t, s.calls, append(steps, "now", "greatest alice acme", "insert "+string(n.Kind)+" by alice", "end write")...)
 			})
 		}
 	}
@@ -150,8 +126,6 @@ func TestCreateAFavoriteRefusals(t *testing.T) {
 			return member, nil
 		}
 	}
-	check, locked := []string{"slug acme", "authorize alice favorite.write acme/-", "project targets web"},
-		[]string{"begin write", "share workspace acme", "authorize alice favorite.write acme/-", "end write"}
 	for _, tt := range []struct {
 		name   string
 		slug   string
@@ -159,22 +133,22 @@ func TestCreateAFavoriteRefusals(t *testing.T) {
 		decide func(shared.Action, shared.Target, bool) (shared.Grant, error)
 		gone   bool
 		want   error
-		calls  []string
+		at     []string // where it stopped; nil, before any read
 	}{
 		{"a bad body on a slug of none", "nowhere", bad, nil, false, nil, nil},
 		{"a bad body on a workspace she does not see", "acme", bad, refuse(shared.ErrNotVisible), false, nil, nil},
 		{"a bad body as a guest", "acme", bad, refuse(shared.Forbidden()), false, nil, nil},
 		{"a slug of none", "nowhere", favor(domain.FavoriteProject, web), nil, false, domain.ErrWorkspaceNotFound, []string{"slug nowhere"}},
 		{"a workspace she does not see", "acme", favor(domain.FavoriteProject, web), refuse(shared.ErrNotVisible), false, domain.ErrWorkspaceNotFound,
-			[]string{"slug acme", "authorize alice favorite.write acme/-"}},
+			decidedFavorite[:1]},
 		{"a guest", "acme", favor(domain.FavoriteProject, web), refuse(shared.Forbidden()), false, errForbidden,
-			[]string{"slug acme", "authorize alice favorite.write acme/-"}},
+			decidedFavorite[:1]},
 		{"a workspace deleted while the lock waited", "acme", favor(domain.FavoriteProject, web), nil, true, domain.ErrWorkspaceNotFound,
-			append(append([]string{}, check...), "begin write", "share workspace acme", "end write")},
+			[]string{"begin write", "share workspace acme"}},
 		{"removed from the workspace meanwhile", "acme", favor(domain.FavoriteProject, web), underLock(shared.ErrNotVisible), false, domain.ErrWorkspaceNotFound,
-			append(append([]string{}, check...), locked...)},
+			decidedFavorite},
 		{"made a guest meanwhile", "acme", favor(domain.FavoriteProject, web), underLock(shared.Forbidden()), false, errForbidden,
-			append(append([]string{}, check...), locked...)},
+			decidedFavorite},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newShelf()
@@ -194,7 +168,11 @@ func TestCreateAFavoriteRefusals(t *testing.T) {
 			default:
 				wantSame(t, err, tt.want)
 			}
-			wantCalls(t, s.world, tt.calls...)
+			if tt.at == nil {
+				calledNothing(t, s.world)
+			} else {
+				wantStoppedAt(t, s.world, tt.at...)
+			}
 			wroteNothing(t, s.world)
 			if len(s.inserted) != 0 {
 				t.Errorf("inserted %+v", s.inserted)
@@ -310,9 +288,7 @@ func TestCreateAFavoriteSheHas(t *testing.T) {
 		t.Errorf("answered %+v\nwant %+v", got, want)
 	}
 	wroteNoFavorite(t, s)
-	wantCalls(t, s.world, "slug acme", "authorize alice favorite.write acme/-", "project targets web", "begin write", "share workspace acme",
-		"authorize alice favorite.write acme/-", "share project web", "share favorite of project web", "project targets web", "readable alice acme",
-		"end write")
+	sharedtest.WantOrder(t, s.calls, append(slices.Clone(decidedFavorite), "share favorite of project web", "end write")...)
 	for _, tt := range []struct {
 		name      string
 		before    []domain.Favorite

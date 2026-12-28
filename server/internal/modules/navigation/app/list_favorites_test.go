@@ -40,8 +40,8 @@ func TestListFavoritesNamedByTheirTargets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("listed:\n got %+v\nwant %+v", got, want)
 	}
-	wantCalls(t, s.world, "begin read", "slug acme", "authorize alice favorite.read acme/-", "favorites alice acme", "cycles sprint", "modules docs",
-		"view targets "+s.idsOf([]uuid.UUID{theirs, board}), "project targets "+s.idsOf([]uuid.UUID{web, ops}), "readable alice acme", "end read")
+	wantRead(t, s.world, "favorite.read", "acme/-", "favorites alice acme", "cycles sprint", "modules docs",
+		"view targets "+s.idsOf([]uuid.UUID{theirs, board}), "project targets "+s.idsOf([]uuid.UUID{web, ops}), "readable alice acme")
 	wroteNothing(t, s.world)
 }
 
@@ -57,7 +57,7 @@ func TestListFavoritesOfFoldersAlone(t *testing.T) {
 	if got, err := s.listFavorites().Execute(as(t), "acme"); err != nil || len(got) != 1 || got[0].Name != "Pinned" {
 		t.Fatalf("listed %+v, %v; want the folder", got, err)
 	}
-	wantCalls(t, s.world, "begin read", "slug acme", "authorize alice favorite.read acme/-", "favorites alice acme", "end read")
+	wantRead(t, s.world, "favorite.read", "acme/-", "favorites alice acme")
 }
 
 // visibleRows are spec 2.5's table, row by row: a favorite of each target as alice sees it (listed) or not, alike for
@@ -159,11 +159,11 @@ func TestListFavoritesRefusals(t *testing.T) {
 		slug   string
 		decide func(shared.Action, shared.Target, bool) (shared.Grant, error)
 		want   func(*testing.T, error)
-		calls  []string
+		at     string // where it stopped
 	}{
-		{"no workspace", "nowhere", nil, notFound, []string{"begin read", "slug nowhere", "end read"}},
-		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
-		{"a guest", "acme", refuse(shared.Forbidden()), want403, []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
+		{"no workspace", "nowhere", nil, notFound, "slug nowhere"},
+		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, "authorize alice favorite.read acme/-"},
+		{"a guest", "acme", refuse(shared.Forbidden()), want403, "authorize alice favorite.read acme/-"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newShelf()
@@ -172,7 +172,7 @@ func TestListFavoritesRefusals(t *testing.T) {
 			}
 			_, err := s.listFavorites().Execute(as(t), tt.slug)
 			tt.want(t, err)
-			wantCalls(t, s.world, tt.calls...)
+			wantStoppedAt(t, s.world, "begin read", tt.at)
 		})
 	}
 }

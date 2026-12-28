@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Matching before narrowing the catalog makes the hidden uppercase I steal
@@ -25,9 +25,7 @@ func TestSearchVisibleIdentifierAndSeen(t *testing.T) {
 		t.Fatal(rows.in)
 	}
 	want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionSearch, acme, uuid.Nil()), line("Visible", acme, alice), line("Identifiers", acme), "Search", line("SubIssueCounts", alice, []uuid.UUID{got[0].ID}), line("IssueRefRows", []uuid.UUID{bob})}
-	if !slices.Equal(w.log.calls, want) {
-		t.Fatal(w.log.calls, want)
-	}
+	sharedtest.WantOrder(t, w.log.calls, want...)
 }
 func TestSearchIdentifierUsesExplicitScope(t *testing.T) {
 	u, _, d, _, rows := searchFixture()
@@ -41,34 +39,32 @@ func TestSearchSourceReadFailure(t *testing.T) {
 	u, w, _, _, _ := searchFixture()
 	w.log.fail = "GetIssue"
 	_, err := u.Execute(as(alice), "acme", map[string][]string{"for": {"parent"}, "issue_id": {w.issues.issue.ID.String()}})
-	if !errors.Is(err, errDisk) || len(w.log.calls) != 5 {
-		t.Fatal(err, w.log.calls)
-	}
+	wantStoppedAt(t, w, err, "GetIssue")
 }
 
 func TestSearchPreflightAndFailures(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		ctx   context.Context
-		raw   map[string][]string
-		auth  error
-		slug  string
-		fail  string
-		want  error
-		calls int
+		name string
+		ctx  context.Context
+		raw  map[string][]string
+		auth error
+		slug string
+		fail string
+		want error
+		at   string // as wantGotTo has it
 	}{
 		{name: "actor first", ctx: context.Background(), raw: map[string][]string{"limit": {"bad"}}, want: shared.Unauthenticated()},
 		{name: "syntax before tx", ctx: as(alice), raw: map[string][]string{"limit": {"bad"}}},
-		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, calls: 2},
-		{name: "invisible workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, calls: 3},
-		{name: "guest", ctx: as(alice), auth: shared.Forbidden(), want: shared.Forbidden(), calls: 3},
-		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, calls: 2},
-		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, calls: 3},
-		{name: "directory error", ctx: as(alice), fail: "Visible", want: errDisk, calls: 4},
-		{name: "catalog error", ctx: as(alice), fail: "Identifiers", want: errDisk, calls: 5},
-		{name: "rows error", ctx: as(alice), fail: "Search", want: errDisk, calls: 6},
-		{name: "count error", ctx: as(alice), fail: "SubIssueCounts", want: errDisk, calls: 7},
-		{name: "parents error", ctx: as(alice), fail: "IssueRefRows", want: errDisk, calls: 8},
+		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, at: "WorkspaceBySlug"},
+		{name: "invisible workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, at: "Authorize"},
+		{name: "guest", ctx: as(alice), auth: shared.Forbidden(), want: shared.Forbidden(), at: "Authorize"},
+		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, at: "WorkspaceBySlug"},
+		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, at: "Authorize"},
+		{name: "directory error", ctx: as(alice), fail: "Visible", want: errDisk, at: "Visible"},
+		{name: "catalog error", ctx: as(alice), fail: "Identifiers", want: errDisk, at: "Identifiers"},
+		{name: "rows error", ctx: as(alice), fail: "Search", want: errDisk, at: "Search"},
+		{name: "count error", ctx: as(alice), fail: "SubIssueCounts", want: errDisk, at: "SubIssueCounts"},
+		{name: "parents error", ctx: as(alice), fail: "IssueRefRows", want: errDisk, at: "IssueRefRows"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u, w, _, _, _ := searchFixture()
@@ -86,9 +82,10 @@ func TestSearchPreflightAndFailures(t *testing.T) {
 			} else if !errors.Is(err, tc.want) {
 				t.Fatal(err, tc.want)
 			}
-			if got != nil || len(w.log.calls) != tc.calls {
+			if got != nil {
 				t.Fatal(got, w.log.calls)
 			}
+			wantGotTo(t, w, tc.at)
 			for _, call := range w.log.calls {
 				if strings.Contains(call, "outside tx") {
 					t.Fatal(call)

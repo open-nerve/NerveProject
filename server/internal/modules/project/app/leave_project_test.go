@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newLeave is LeaveProject over newMemberWrites' fakes, its clock logged,
@@ -30,11 +30,11 @@ func newLeave() (*app.LeaveProject, *writeFixture) {
 	return app.NewLeaveProject(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
 }
 
-// left are the calls of user's leaving project: its locks and decision, the
+// left are the steps of user's leaving project: its locks and decision, the
 // other admins read when admin is set, the clock, the ending at that time,
 // by himself.
 func left(user, project uuid.UUID, admin bool) []string {
-	calls := lockedDecision(user, project, domain.ActionLeave)
+	calls := decided(user, project, domain.ActionLeave)
 	if admin {
 		calls = append(calls, fmt.Sprintf("HasOtherAdmin %s but %s", project, user))
 	}
@@ -54,9 +54,10 @@ func TestLeaveProject(t *testing.T) {
 	}{{alice, false}, {carol, false}, {ivy, false}, {gina, false}, {bob, true}, {frank, true}} {
 		uc, f := newLeave()
 		before := maps.Clone(f.store.projects[webID].members)
-		if err := uc.Execute(as(tt.user), webID); err != nil || !slices.Equal(f.log.calls, left(tt.user, webID, tt.admin)) {
-			t.Errorf("Execute() by %s = %v, calls\n%q\nwant\n%q", tt.user, err, f.log.calls, left(tt.user, webID, tt.admin))
+		if err := uc.Execute(as(tt.user), webID); err != nil {
+			t.Errorf("Execute() by %s = %v", tt.user, err)
 		}
+		sharedtest.WantWrites(t, f.log.calls, left(tt.user, webID, tt.admin)...)
 		ended := before[tt.user]
 		ended.Active = false
 		before[tt.user] = ended
@@ -75,8 +76,7 @@ func TestLeaveProject(t *testing.T) {
 // the other a member now, and one who is the project's only member, is
 // project.sole_admin.
 func TestLeaveProjectRefuses(t *testing.T) {
-	upTo := func(n int) []string { return lockedDecision(bob, webID, domain.ActionLeave)[:n] }
-	soleAdmin := append(lockedDecision(bob, webID, domain.ActionLeave), fmt.Sprintf("HasOtherAdmin %s but %s", webID, bob))
+	soleAdmin := []string{fmt.Sprintf("HasOtherAdmin %s but %s", webID, bob)}
 	frankAs := func(role shared.Role, active bool) func(f *writeFixture) {
 		return func(f *writeFixture) {
 			f.store.projects[webID].members[frank] = app.Membership{ID: frankInWeb, Role: role, Active: active}
@@ -88,19 +88,19 @@ func TestLeaveProjectRefuses(t *testing.T) {
 		project uuid.UUID
 		set     func(f *writeFixture)
 		want    error
-		calls   []string
+		steps   []string // how far it got (outcome)
 	}{
 		{"no caller", context.Background(), webID, nil, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, noProject},
-		{"acme deleted while its lock waited", as(bob), webID, func(f *writeFixture) { f.workspaces.gone = true }, domain.ErrNotFound, upTo(3)},
-		{"web deleted while its lock waited", as(bob), webID, func(f *writeFixture) { f.store.deleted = true }, domain.ErrNotFound, upTo(4)},
-		{"web moved to another workspace", as(bob), webID, func(f *writeFixture) { f.store.moved = uuid.NewV7() }, domain.ErrNotFound, upTo(4)},
-		{"a caller who does not see web", as(erin), webID, nil, domain.ErrNotFound, lockedDecision(erin, webID, domain.ActionLeave)},
-		{"a caller who sees web, not its member", as(hank), webID, nil, shared.Forbidden(), lockedDecision(hank, webID, domain.ActionLeave)},
+		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, underTheLock},
+		{"acme deleted while its lock waited", as(bob), webID, func(f *writeFixture) { f.workspaces.gone = true }, domain.ErrNotFound, underTheLock},
+		{"web deleted while its lock waited", as(bob), webID, func(f *writeFixture) { f.store.deleted = true }, domain.ErrNotFound, underTheLock},
+		{"web moved to another workspace", as(bob), webID, func(f *writeFixture) { f.store.moved = uuid.NewV7() }, domain.ErrNotFound, underTheLock},
+		{"a caller who does not see web", as(erin), webID, nil, domain.ErrNotFound, underTheLock},
+		{"a caller who sees web, not its member", as(hank), webID, nil, shared.Forbidden(), underTheLock},
 		{"web's only admin, the other's membership ended", as(bob), webID, frankAs(shared.RoleAdmin, false), domain.ErrSoleAdmin, soleAdmin},
 		{"web's only admin, the other a member now", as(bob), webID, frankAs(shared.RoleMember, true), domain.ErrSoleAdmin, soleAdmin},
 		{"ops' only admin and member", as(bob), opsID, nil, domain.ErrSoleAdmin,
-			append(lockedDecision(bob, opsID, domain.ActionLeave), fmt.Sprintf("HasOtherAdmin %s but %s", opsID, bob))},
+			[]string{fmt.Sprintf("HasOtherAdmin %s but %s", opsID, bob)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newLeave()
@@ -108,7 +108,7 @@ func TestLeaveProjectRefuses(t *testing.T) {
 				tt.set(f)
 			}
 			web, ops := maps.Clone(f.store.projects[webID].members), maps.Clone(f.store.projects[opsID].members)
-			outcome{tt.name, tt.want, tt.calls}.check(t, uc.Execute(tt.ctx, tt.project), f)
+			outcome{tt.name, tt.want, tt.steps}.check(t, uc.Execute(tt.ctx, tt.project), f)
 			if !maps.Equal(f.store.projects[webID].members, web) || !maps.Equal(f.store.projects[opsID].members, ops) {
 				t.Errorf("the memberships after the refusal: %v, %v; want them as they were, %v, %v", f.store.projects[webID].members,
 					f.store.projects[opsID].members, web, ops)
@@ -125,22 +125,22 @@ func TestLeaveProjectReturnsEachFailure(t *testing.T) {
 		return func(f *writeFixture) { f.store.errs = map[string]error{method: errDisk} }
 	}
 	for _, tt := range []struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of the leaving's calls ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"the project's workspace", fail("FindProject"), 2},
-		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
-		{"the project's lock", fail("LockProject"), 4},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 5},
-		{"the other admins", fail("HasOtherAdmin"), 6},
-		{"the ending", fail("EndMember"), 8},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, 8},
+		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
+		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
+		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the other admins", fail("HasOtherAdmin"), "HasOtherAdmin"},
+		{"the ending", fail("EndMember"), "EndMember"},
+		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "EndMember"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newLeave()
 			tt.fail(f)
-			outcome{tt.name, errDisk, all[:tt.calls]}.check(t, uc.Execute(as(bob), webID), f)
+			outcome{tt.name, errDisk, lockPath.Stopped(all, tt.at)}.check(t, uc.Execute(as(bob), webID), f)
 		})
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (s *storedCycles) UpdateCycle(ctx context.Context, c domain.Cycle) error {
@@ -50,11 +51,8 @@ func TestUpdateCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "Now", "ProjectCycleDates", "UpdateCycle", "Publish planning.cycle_updated", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "ProjectCycleDates", "UpdateCycle",
+		"Publish planning.cycle_updated")...)
 	stored := w.updated[0]
 	old := sprintWorld(t).cycles[lockCycle]
 	if stored.Name != "Sprint 2" || stored.Dates.End.String() != "2026-11-20" || stored.Dates.Start.String() != "2026-11-02" ||

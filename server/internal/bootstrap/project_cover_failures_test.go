@@ -17,7 +17,6 @@ func TestProjectCoverCreateRollback(t *testing.T) {
 			w, _ := newAssetCompleteWorld(t, func(c *assetComponents) { signing = &profileSigningFault{assetStore: c.store}; c.store = signing })
 			data := assetTestPNG(t)
 			id := uploadedAssetHTTP(t, w, "alice", "PROJECT_COVER", assetScopeBody("new_project", w.acme), "cover.png", "image/png", data).Asset.ID
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 			before := projectCoverSnapshot(t, w)
 			table, trigger := "states", "CREATE TRIGGER reject_cover BEFORE INSERT ON states FOR EACH ROW EXECUTE FUNCTION reject_cover()"
 			switch stage {
@@ -64,7 +63,6 @@ func TestProjectCoverUpdateRollback(t *testing.T) {
 	next := uploadedAssetHTTP(t, w, "alice", "PROJECT_COVER", assetScopeBody("project", w.web), "next.png", "image/png", data).Asset.ID
 	path := "/api/v0/projects/" + w.web.String()
 	w.send(t, "alice", "PATCH", path, fmt.Sprintf(`{"cover_image_asset_id":%q}`, old), 200)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	before := projectCoverSnapshot(t, w)
 	signing.fail.Store(true)
 	body := fmt.Sprintf(`{"cover_image_asset_id":%q,"name":"Must roll back"}`, next)

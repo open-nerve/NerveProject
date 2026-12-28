@@ -6,6 +6,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -116,5 +117,28 @@ func TestDraftLocksRejectOwnerLostWhileWaiting(t *testing.T) {
 	_, err := w.update().Execute(as(alice), w.s.row.ID, domain.DraftPatch{})
 	if !errors.Is(err, domain.ErrDraftNotFound) || w.s.written.ID != (uuid.UUID{}) {
 		t.Fatalf("err=%v write=%+v", err, w.s.written)
+	}
+}
+
+// A draft's publication makes these calls and no other up to its payload
+// (DraftLocks.publish): before any lock, the draft as its owner sees it and
+// the creation's precheck in its project; the project's gate; then, in the
+// transaction, the workspace, the draft and the decision on it again, the
+// project and the decision on the creation again, and the draft's row last.
+// The refusal of its payload ends it there, so nothing after the last lock
+// but the write's own.
+func TestADraftsPublicationTakesItsLocksInOrder(t *testing.T) {
+	w := newDraftWorld()
+	w.p.id, w.p.locked = web, &app.LockedProject{WorkspaceID: acme}
+	id := w.s.row.ID
+	if _, err := app.NewPublishDraft(app.PublishDraftDeps{Locks: w.locks(), Decoder: &refusingPayload{}}).Execute(as(alice), id); !errors.Is(err, errDisk) {
+		t.Fatalf("Execute() = %v; want the decoder's failure", err)
+	}
+	see, create := line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.Nil()), line("Authorize", alice, domain.ActionCreate, acme, web)
+	want := gatedCalls([]string{line("GetDraft", id, "outside tx"), line("Find", web, "outside tx"), see + " outside tx",
+		line("Find", web, "outside tx"), create + " outside tx", "Begin",
+		line("ShareWorkspace", acme), line("GetDraft", id), line("Find", web), see, line("Lock", web), create, line("LockDraft", id)}, web)
+	if !slices.Equal(w.log.calls, want) {
+		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
 	}
 }

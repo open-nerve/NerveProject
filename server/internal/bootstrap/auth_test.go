@@ -13,7 +13,6 @@ import (
 	"encoding/pem"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -27,21 +26,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
-
-// testKeyPEM is an Ed25519 key made by `openssl genpkey -algorithm ed25519`
-// for these tests only.
-const testKeyPEM = "-----BEGIN PRIVATE KEY-----\n" +
-	"MC4CAQAwBQYDK2VwBCIEIGqen6oN2FFQjS+yPQPHLVBIW0B2O9faCmNwftOWxqyE\n" +
-	"-----END PRIVATE KEY-----\n"
-
-func writeFile(t *testing.T, content string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "key.pem")
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
 
 // Registration and GET /me through the wired app and a real database; the
 // access token is signed with the key of auth.jwt.private_key_file, and the
@@ -170,20 +154,6 @@ func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
 type pat struct {
 	ID    string `json:"id"`
 	Token string `json:"token"`
-}
-
-// createPAT makes a personal access token with the bearer token given.
-func createPAT(t *testing.T, contract *apitest.Contract, base, bearer string) pat {
-	t.Helper()
-	req := newRequest(t, http.MethodPost, base+"/api/v0/me/api-tokens", bearer, []byte(`{"label":"ci"}`))
-	contract.CheckRequest(t, req)
-	res, body := send(t, req)
-	contract.CheckResponse(t, req, res)
-	var created pat
-	if err := json.Unmarshal(body, &created); err != nil || res.StatusCode != http.StatusCreated || !strings.HasPrefix(created.Token, "nrv_pat_") {
-		t.Fatalf("POST /me/api-tokens = %d %s, want 201 with a token", res.StatusCode, body)
-	}
-	return created
 }
 
 // privateKeyOf is the Ed25519 key of the PKCS#8 PEM keyPEM.

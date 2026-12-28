@@ -49,7 +49,7 @@ func TestIssueLinkHiddenAnswers(t *testing.T) {
 	for _, who := range []string{"bob", "walt"} {
 		for i, op := range linkRequests(id, link.ID) {
 			t.Run(who+"/"+op.op, func(t *testing.T) {
-				before := collaborationState(t, w)
+				before := allItemRows(t, w)
 				answer := func(path string) wholeAnswer {
 					req := newRequest(t, op.method, w.base+path, w.tokens[who], []byte(op.body))
 					w.contract.CheckRequest(t, req)
@@ -66,7 +66,7 @@ func TestIssueLinkHiddenAnswers(t *testing.T) {
 						t.Fatal("hidden/deleted parent differs from absent", actual, absent)
 					}
 				}
-				if !reflect.DeepEqual(before, collaborationState(t, w)) {
+				if !reflect.DeepEqual(before, allItemRows(t, w)) {
 					t.Fatal("hidden request changed business rows")
 				}
 			})
@@ -109,7 +109,7 @@ func testIssueLinkPrecheckResources(t *testing.T) {
 	// inserting, acme's and Web's FOR KEY SHARE: one still running as the
 	// tables are locked in turn would deadlock with them (R10).
 	waitForFanouts(t, w.pool)
-	before := collaborationState(t, w)
+	before := allItemRows(t, w)
 	held := lockedTables(t, w.pool, issueTables, "EXCLUSIVE")
 	for _, who := range []string{"walt", "wanda", "olga"} {
 		ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids[who]})
@@ -140,7 +140,7 @@ func testIssueLinkPrecheckResources(t *testing.T) {
 	if resources.gates != 0 || resources.transactions != 0 || one.Stat().AcquiredConns() != 0 {
 		t.Fatal("refusal acquired write resources", resources, one.Stat().AcquiredConns())
 	}
-	if !reflect.DeepEqual(before, collaborationState(t, w)) {
+	if !reflect.DeepEqual(before, allItemRows(t, w)) {
 		t.Fatal("refusal changed rows")
 	}
 }

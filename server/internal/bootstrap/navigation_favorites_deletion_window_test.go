@@ -17,10 +17,8 @@ import (
 // favorite has, and a favorite of each target in acme is the one 422 of a
 // target she may not favor, byte for byte: what is deleted is not seen,
 // whatever the job has done. Released, the job deletes them at the
-// deletion's moment, by its deleter. The start-time runs have run first,
-// so none queues on a lock the test holds (P2a review §4).
+// deletion's moment, by its deleter.
 func favoritesDeletionWindow(t *testing.T, w favoritesWorld) {
-	waitForStartupRuns(t, w.pool)
 	t.Run("project", func(t *testing.T) {
 		dropped := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Dropped", "DRP")
 		w.turnCyclesOn(t, dropped)

@@ -11,6 +11,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // ListMembers is the project's active memberships, in storeOrder: an order
@@ -52,7 +54,7 @@ func storeOrder(accounts []uuid.UUID) []uuid.UUID {
 // byAccount orders accounts by their ids.
 func byAccount(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }
 
-// listed are the calls of user's list of project's members: the project's
+// listed are the steps of user's list of project's members: the project's
 // workspace, the decision, the list; none in a transaction.
 func listed(user, project uuid.UUID) []string {
 	return []string{"FindProject " + project.String() + " outside tx",
@@ -76,25 +78,27 @@ func TestListProjectMembers(t *testing.T) {
 	for _, user := range order {
 		want = append(want, domain.Member{ID: members[user].ID, ProjectID: webID, MemberID: user, Role: members[user].Role, CreatedAt: now})
 	}
-	if err != nil || !reflect.DeepEqual(got, want) || !slices.Equal(f.log.calls, listed(bob, webID)) {
-		t.Errorf("Execute() = %+v, %v, calls %q; want %+v, calls %q", got, err, f.log.calls, want, listed(bob, webID))
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
+	sharedtest.WantWrites(t, f.log.calls, listed(bob, webID)...)
 }
 
 // Refusals, each in its place: no caller; a project not there, or not
 // visible: 404; a member's 403 from the Authorizer. Every port's failure
 // comes back as itself, after the calls before it and none after.
 func TestListProjectMembersRefuses(t *testing.T) {
-	for _, tt := range readRefusals(listed, "the list", "ListMembers") {
+	for _, tt := range readRefusals("the list", "ListMembers") {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newWrites()
 			if tt.fail != nil {
 				tt.fail(f)
 			}
 			got, err := app.NewListProjectMembers(f.store, f.auth).Execute(tt.ctx, tt.id)
-			if !refusedAs(err, tt.want) || got != nil || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
 		})
 	}
 }

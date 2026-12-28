@@ -17,8 +17,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func linkPath(id uuid.UUID) string { return "/api/v0/issue-links/" + id.String() }
-
 func TestUpdateIssueLinkAPI(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
@@ -87,8 +85,7 @@ func TestUpdateIssueLinkEventsAndDeleteIssueLink(t *testing.T) {
 	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	id := w.newWorkItem(t)
 	l := createLink(t, w, "bob", id, "http://169.254.169.254/before")
-	// An hour after the app's business clock: the start-time purge, 60 days
-	// behind it, never takes the link's tombstone read below.
+	// An hour after the app's business clock.
 	at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 	clock := &eventCountingClock{base: clockAt(at)}
 	var events []shared.Event

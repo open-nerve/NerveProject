@@ -3,14 +3,13 @@ package app_test
 import (
 	"errors"
 	"reflect"
-	"slices"
-	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // counted is the call that counts the sub-items of the work items ids for
@@ -84,14 +83,14 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 			w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: tt.by}}}
 		}
 		got, err := get.Execute(as(alice), id)
-		want := []string{counted(id)}
-		if tt.reads {
-			want = append(want, read)
+		if err != nil || !reflect.DeepEqual(got.ParentID, tt.want) {
+			t.Errorf("%s: Execute() = %v, %v; want the parent %v", tt.name, got.ParentID, err, tt.want)
 		}
-		if calls := w.log.calls[len(w.log.calls)-len(want):]; err != nil || !reflect.DeepEqual(got.ParentID, tt.want) ||
-			!slices.Equal(calls, want) {
-			t.Errorf("%s: Execute() = %v, %v, its last calls %q; want the parent %v, the last calls %q", tt.name, got.ParentID, err, calls,
-				tt.want, want)
+		if tt.reads {
+			sharedtest.WantOrder(t, w.log.calls, counted(id), read)
+			sharedtest.WantStoppedAt(t, w.log.calls, read) // read once
+		} else {
+			sharedtest.WantNone(t, w.log.calls, "IssueRefRows")
 		}
 	}
 
@@ -100,10 +99,10 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 	w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: &carol}}}
 	w.auth.grants = []shared.Grant{adminGuest, adminGuest}
 	got, err := updateOver(w).Execute(as(alice), id, domain.IssuePatch{Name: name("Mend")})
-	if calls := w.log.calls[len(w.log.calls)-2:]; err != nil || got.ParentID != nil || !slices.Equal(calls, []string{counted(id), read}) {
-		t.Errorf("a change: Execute() = %v, %v, its last calls %q; want no parent, the last calls %q", got.ParentID, err, calls,
-			[]string{counted(id), read})
+	if err != nil || got.ParentID != nil {
+		t.Errorf("a change: Execute() = %v, %v; want no parent", got.ParentID, err)
 	}
+	sharedtest.WantOrder(t, w.log.calls, "UpdateIssue", counted(id), read)
 
 	get, w, id := newGet()
 	w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants, w.log.fail = alice, &parent, []shared.Grant{ownOnly}, "IssueRefRows"
@@ -162,18 +161,13 @@ func TestAWritesAnswerCountsTheSubItemsTheCallerSees(t *testing.T) {
 				w.auth.grants = []shared.Grant{view.grant, view.grant}
 				tt.prepare(w)
 				got, err := tt.write(w, id)
-				before := line("GetIssue", id) // the read back
-				if !tt.writes {
-					before = line("Authorize", alice) // the decision under the lock
+				if err != nil || got.SubIssuesCount != view.want {
+					t.Errorf("Execute() = %+v, %v; want %d sub-items", got, err, view.want)
 				}
-				n := len(w.log.calls)
-				if err != nil || got.SubIssuesCount != view.want || n < 2 || w.log.calls[n-1] != counted(id) ||
-					!strings.HasPrefix(w.log.calls[n-2], before) {
-					t.Errorf("Execute() = %+v, %v after %q; want %d sub-items, counted last, after %s", got, err, w.log.calls, view.want,
-						before)
-				}
-				if !tt.writes && slices.Contains(w.log.calls, "Now") {
-					t.Errorf("calls %q; want nothing written", w.log.calls)
+				if tt.writes {
+					sharedtest.WantOrder(t, w.log.calls, "InsertActivities", line("GetIssue", id), counted(id)) // counted after the read back
+				} else {
+					sharedtest.WantWrites(t, w.log.calls, "Lock", line("Authorize", alice), counted(id))
 				}
 			})
 		}

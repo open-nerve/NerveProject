@@ -75,7 +75,6 @@ func deletesIntake(name string, item uuid.UUID) racingWrite {
 func TestIntakeEditsDeletionsAndCountsInterleave(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForStartupRuns(t, w.pool) // 03 §5: no start-time run queues on what a write holds, nor changes the rows asserted after it.
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
 	w.intakeOn(t)
 	items := map[string]uuid.UUID{}

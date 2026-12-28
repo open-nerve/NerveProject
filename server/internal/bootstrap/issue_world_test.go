@@ -12,16 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	assetriver "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/river"
-	identityriver "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/river"
-	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
-	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
-	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
-	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 // issueWorld is the wired app on a database of its own, as the tests of
@@ -61,54 +55,6 @@ func newIssueWorldWith(t *testing.T, configure func(cfg *config.Config)) issueWo
 func newIssueWorldOn(t *testing.T, dbURL string, pool *pgxpool.Pool, configure func(*config.Config)) issueWorld {
 	t.Helper()
 	return newIssueWorldOnRequests(t, dbURL, pool, configure, nil)
-}
-
-func newIssueWorldOnRequests(t *testing.T, dbURL string, pool *pgxpool.Pool, configure func(*config.Config), requests *requestQueries) issueWorld {
-	t.Helper()
-	contract := apitest.Load(t)
-	cfg := testConfig(t, dbURL, false)
-	configure(&cfg)
-	base := ""
-	if requests == nil {
-		base = startApp(t, cfg, migrations.FS())
-	} else {
-		base = startObservedApp(t, cfg, requests)
-	}
-	w := issueWorld{requests: requests, contract: contract, base: base, pool: pool, tokens: map[string]string{},
-		ids: map[string]uuid.UUID{}}
-	w = prepareIssueWorld(t, w)
-	if requests != nil {
-		// An observed world attributes every lock wait to its request, so no
-		// start-time run may still be pending to queue among them.
-		waitForStartupRuns(t, pool)
-	}
-	return w
-}
-
-// waitForStartupRuns returns once every job serve runs at start (RunOnStart)
-// has completed once. Those runs usually end one to three seconds after the
-// app starts, after a world is built; one still pending queues on the locks a
-// test holds and stands between its request and its fixture (P8 T14), or
-// takes them as the test lets go, and the issue runs lock each project in
-// turn. A probe of locks or waits therefore reads its actor's own
-// (requestRowLock, requestBlocked), never any backend's; queuedRun stands in
-// for such a run where a test shows its probe tells them apart. Only the
-// tests whose fixture such a run would change wait: those that observe every
-// request's lock waits, those whose auto-archive candidate is due on the
-// real clock too (archiveAhead), those with a cycle that has ended on
-// the app's clock, which the freeze's run locks the project of and freezes
-// (planning.freeze_cycles), and those whose barriers leave the app's requests
-// a single connection, which a run queued on a barrier would take
-// (TestProjectDeletionPublishesAndEnqueuesAtomically), and those that hold a
-// lock for a periodic job to queue on, which River does not insert before
-// these runs (TestPublishSnapshotIgnoresPeriodicProgress). Every world waiting
-// would double the package's run time.
-func waitForStartupRuns(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	waitForCompletedKinds(t, pool, map[string]int{identityriver.CleanupKind: 1, issueriver.AutoArchiveKind: 1,
-		issueriver.TrimVersionsKind: 1, (purgeArgs{}).Kind(): 1, assetriver.CleanupKind: 1, planningriver.FreezeCyclesKind: 1, (expireLogsArgs{}).Kind(): 1,
-		webhookriver.RelinkKind: 1},
-		&lockedBuffer{})
 }
 
 // prepareIssueWorld shares the original API and membership-store fixture with
@@ -180,13 +126,13 @@ func (w issueWorld) newWorkItemBy(t *testing.T, name string, project uuid.UUID, 
 	return created.ID
 }
 
-// bobsWorkItem is aWorkItem made by bob, Web's member: three rows, his.
+// bobsWorkItem is aWorkItem made by bob, Web's member: four rows, his.
 func bobsWorkItem(t *testing.T, w issueWorld) {
 	w.newWorkItemBy(t, "bob", w.web, `{"name":"Fix"}`)
 }
 
 // waltsWorkItem is aWorkItem made by walt, registered after bob and so of
-// an id after his, once alice has made him a member of Web: three rows,
+// an id after his, once alice has made him a member of Web: four rows,
 // his.
 func waltsWorkItem(t *testing.T, w issueWorld) {
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

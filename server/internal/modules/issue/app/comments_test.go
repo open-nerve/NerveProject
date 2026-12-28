@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func newComment() (*app.CreateIssueComment, *world, *fakeComments, uuid.UUID) {
@@ -75,9 +76,7 @@ func TestCreateCommentSubscribesOnlyVisibleMembersAndWritesInOrder(t *testing.T)
 		t.Fatalf("subscription visibility: %v", f.subscribed.Targets)
 	}
 	want := append(lockedAs(domain.ActionCreateComment, id), line("MentionMembers", web, []uuid.UUID{bob, carol, gus, out, dave}), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertSubscribers", []uuid.UUID{bob, alice, carol, dave}), line("InsertComment", id))
-	if !slices.Equal(w.log.calls, want) {
-		t.Fatalf("calls = %q; want %q", w.log.calls, want)
-	}
+	sharedtest.WantWrites(t, w.log.calls, want...)
 }
 
 func TestCreateCommentStopsAtFailingPort(t *testing.T) {
@@ -115,9 +114,7 @@ func TestListComments(t *testing.T) {
 			} else if len(page.Data) != 2 || page.NextCursor != "" {
 				t.Fatal(page)
 			}
-			if !slices.Equal(w.log.calls, []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Comments", id), line("CommentReactions", f.reactionIDs)}) {
-				t.Fatal(w.log.calls)
-			}
+			sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Comments", id), line("CommentReactions", f.reactionIDs))
 		})
 	}
 }
@@ -134,10 +131,7 @@ func TestListCommentsValidatesCursorBeforeLimitAndDoesNotAuthorizeCursor(t *test
 	cursor, _ := shared.EncodeCursor(domain.RowCursor{At: earlier, ID: uuid.NewV7()})
 	w.auth.answers = []error{shared.ErrNotVisible}
 	_, err = uc.Execute(as(alice), id, nil, &cursor)
-	wantRefused(t, err, domain.ErrIssueNotFound)
-	if len(w.log.calls) != 3 {
-		t.Fatal(w.log.calls)
-	}
+	wantRefusal(t, w, err, domain.ErrIssueNotFound, "Authorize")
 }
 
 func TestListCommentsDefaultAndPortFailures(t *testing.T) {
@@ -165,8 +159,8 @@ func TestCreateCommentHiddenGuestNeverEntersGate(t *testing.T) {
 	locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
 	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
 	_, err := uc.Execute(as(alice), id, domain.NewComment{HTML: "<p>Hidden</p>"})
-	wantRefused(t, err, domain.ErrIssueNotFound)
-	if len(w.log.calls) != 2 || f.inserted != nil || f.subscribed != nil || f.marked != nil {
-		t.Fatal(w.log.calls)
+	wantRefusal(t, w, err, domain.ErrIssueNotFound, "Authorize outside tx")
+	if f.inserted != nil || f.subscribed != nil || f.marked != nil {
+		t.Errorf("wrote %+v, %+v, %+v; want nothing", f.inserted, f.subscribed, f.marked)
 	}
 }

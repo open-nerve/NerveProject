@@ -12,25 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func memberIssuesPath(w issueWorld, target string) string {
-	return "/api/v0/workspaces/acme/members/" + w.ids[target].String() + "/issues"
-}
-func memberListIDs(t *testing.T, w issueWorld, actor, target, relation, extra string, want ...uuid.UUID) issueListHTTP {
-	t.Helper()
-	p := checkListEnvelope(t, w.send(t, actor, http.MethodGet, memberIssuesPath(w, target)+"?relation="+relation+extra, "", 200), false, false)
-	got := make([]uuid.UUID, len(p.Data))
-	for n, row := range p.Data {
-		got[n] = row.ID
-	}
-	want = slices.Clone(want)
-	slices.SortFunc(want, uuid.UUID.Compare)
-	slices.SortFunc(got, uuid.UUID.Compare)
-	if p.Total != int64(len(want)) || !slices.Equal(got, want) || p.NextCursor != nil {
-		t.Fatalf("%s reads %s/%s = %+v, want %v", actor, target, relation, p, want)
-	}
-	return p
-}
-
 // A=walt, B=bob, C=alice. Automatic subscriptions intentionally overlap.
 func memberRelations(t *testing.T, w issueWorld) []uuid.UUID {
 	t.Helper()

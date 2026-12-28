@@ -61,9 +61,7 @@ func TestGetCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "GetCycle", "Facts", "Authorize cycle.read", "Now", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionCycleRead, "Now")
 	if got.ID != lockCycle || got.Status != domain.StatusCurrent {
 		t.Fatalf("got %+v, want the cycle, current", got)
 	}
@@ -99,10 +97,7 @@ func TestListCycles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"Begin", "Facts", "Authorize cycle.read", tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts",
-			"Now", "End"}; !slices.Equal(w.calls, want) {
-			t.Fatalf("archived=%t: calls\n%q\nwant\n%q", tt.archived, w.calls, want)
-		}
+		w.wantRead(t, domain.ActionCycleRead, tt.list, "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
 		var ids []uuid.UUID
 		for _, c := range got {
 			ids = append(ids, c.ID)

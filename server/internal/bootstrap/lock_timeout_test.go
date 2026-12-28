@@ -30,7 +30,6 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 	w.changeProject(t, w.web, `{"cycle_view":true,"issue_views_view":true}`)
 	item := w.newWorkItem(t) // whose creation notifies bob
 	waitForFanouts(t, w.pool)
-	waitForStartupRuns(t, w.pool)
 	const acme = "/api/v0/workspaces/acme"
 	web := "/api/v0/projects/" + w.web.String()
 	parents := map[string]uuid.UUID{"users": w.ids["bob"], "workspaces": w.acme, "projects": w.web}

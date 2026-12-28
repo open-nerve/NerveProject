@@ -52,7 +52,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 							op = candidate
 						}
 					}
-					before := collaborationState(t, w)
+					before := allItemRows(t, w)
 					change, status := demotesBob, 200
 					if removed {
 						change, status = removesBob, 204
@@ -72,7 +72,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 						want, code = 403, "forbidden"
 					}
 					w.refused(t, written, want, code)
-					if !reflect.DeepEqual(before, collaborationState(t, w)) {
+					if !reflect.DeepEqual(before, allItemRows(t, w)) {
 						t.Fatal("authorization changed while waiting, but write changed rows")
 					}
 					if want == 404 {
@@ -129,8 +129,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 			id := w.newWorkItem(t)
 			link := createLink(t, w, "alice", id, "http://169.254.169.254/clock")
-			// An hour after the app's business clock: the start-time purge, 60
-			// days behind it, never takes the link's tombstone counted below.
+			// An hour after the app's business clock.
 			c := clockAt(business.Now().Truncate(time.Second).Add(time.Hour))
 			tracked := &eventCountingClock{base: c}
 			for _, op := range linkRequests(id, link.ID) {
@@ -165,8 +164,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 	}
 }
 
-// assertLinkProjectLock reads the held request's own locks: a start-time run
-// locks project rows too (waitForStartupRuns).
+// assertLinkProjectLock reads the held request's own locks.
 func assertLinkProjectLock(t *testing.T, w issueWorld, holder *requestProbe) {
 	t.Helper()
 	if lock := requestGateRowLock(t, w.pool, w.pool, holder, "projects WHERE id = $1", w.web); lock != "FOR NO KEY UPDATE" {
@@ -198,7 +196,7 @@ func TestIssueLinkWriteRollback(t *testing.T) {
 			writePort := map[string]string{"createIssueLink": "InsertLink", "updateIssueLink": "UpdateLink", "deleteIssueLink": "DeleteLink"}[operation]
 			for _, port := range []string{"MarkChanged", writePort, "InsertActivities", "Publish"} {
 				t.Run(port, func(t *testing.T) {
-					before := collaborationState(t, w)
+					before := allItemRows(t, w)
 					failure := errors.New("failed after real link stage: " + port)
 					wrapped := collaborationFaultStore{Store: store, port: port, failure: failure}
 					var err error
@@ -227,7 +225,7 @@ func TestIssueLinkWriteRollback(t *testing.T) {
 							t.Fatal("failure identity lost", err, failure)
 						}
 					}
-					if after := collaborationState(t, w); !reflect.DeepEqual(before, after) {
+					if after := allItemRows(t, w); !reflect.DeepEqual(before, after) {
 						for table, rows := range before {
 							if rows != after[table] {
 								t.Error("failed link write committed business/activity rows", table, rows, after[table])

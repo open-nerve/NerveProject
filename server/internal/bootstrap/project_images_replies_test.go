@@ -23,7 +23,6 @@ func TestProjectImageReplies(t *testing.T) {
 	path := "/api/v0/projects/" + created.ID.String()
 	checkImageReply(t, w, w.send(t, "alice", "PATCH", path, `{"description":"With image"}`, 200), "cover_image", image, data)
 	w.makeMember(t, "walt", created.ID, shared.RoleGuest)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	if _, err := w.pool.Exec(t.Context(), `CREATE TABLE project_image_writes(name text NOT NULL);
 CREATE FUNCTION audit_project_image() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO project_image_writes VALUES(TG_TABLE_NAME); RETURN NULL; END $$;
 CREATE TRIGGER project_image_write AFTER INSERT OR UPDATE OR DELETE ON projects FOR EACH STATEMENT EXECUTE FUNCTION audit_project_image();
@@ -86,7 +85,6 @@ func TestProjectImageRepliesSigningRollback(t *testing.T) {
 	image := uploadedAssetHTTP(t, w, "alice", "PROJECT_COVER", assetScopeBody("project", w.web), "cover.png", "image/png", data).Asset.ID
 	path := "/api/v0/projects/" + w.web.String()
 	w.send(t, "alice", "PATCH", path, fmt.Sprintf(`{"cover_image_asset_id":%q}`, image), 200)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	for _, action := range []string{"get", "list", "archive", "unarchive", "join"} {
 		t.Run(action, func(t *testing.T) {
 			if action == "unarchive" {

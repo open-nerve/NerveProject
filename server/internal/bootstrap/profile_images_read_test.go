@@ -16,7 +16,6 @@ func TestProfileImagesReadsDoNotWrite(t *testing.T) {
 	avatar := uploadedAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "avatar.png", "image/png", data).Asset.ID
 	patch := fmt.Sprintf(`{"avatar_asset_id":%q}`, avatar)
 	w.send(t, "alice", "PATCH", "/api/v0/me", patch, 200)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	if _, err := w.pool.Exec(t.Context(), `CREATE TABLE profile_read_writes (name text NOT NULL);
 CREATE FUNCTION audit_profile_read() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO profile_read_writes VALUES(TG_TABLE_NAME); RETURN NULL; END $$;
 CREATE TRIGGER profile_read_user AFTER INSERT OR UPDATE OR DELETE ON users FOR EACH STATEMENT EXECUTE FUNCTION audit_profile_read();

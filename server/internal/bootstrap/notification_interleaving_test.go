@@ -26,24 +26,6 @@ func eventNotifications(t *testing.T, pool *pgxpool.Pool, event uuid.UUID) (all,
 	return all, live
 }
 
-// deleting sends alice's deletion of path through the API in the background; deleted checks that it answered 204.
-func (w issueWorld) deleting(t *testing.T, path string) func(t *testing.T) {
-	t.Helper()
-	req := newRequest(t, http.MethodDelete, w.base+path, w.tokens["alice"], nil)
-	answered := sendInBackground(req)
-	return func(t *testing.T) {
-		t.Helper()
-		got := receiveWithin(t, answered, 10*time.Second, "the deletion of "+path)
-		if got.err != nil {
-			t.Fatal(got.err)
-		}
-		w.contract.CheckResponse(t, req, got.res)
-		if got.res.StatusCode != http.StatusNoContent {
-			t.Fatalf("DELETE %s = %d %s; want 204", path, got.res.StatusCode, got.body)
-		}
-	}
-}
-
 // A fan-out and the deletion of its work item or of its project come one after the other, through the work item's row
 // (M7 P1b spec 2.8, 2.9, R3), each ordering made by the statement probes, never by waiting a while. alice renames a work
 // item bob is assigned to, mentioning him in its description, which sends him his mention; its fan-out is held until

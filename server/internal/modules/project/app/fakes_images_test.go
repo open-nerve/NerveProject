@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Legacy fixtures have no cover rows. Never manufacture a signed success if
@@ -63,6 +65,17 @@ func checkedCaller(user uuid.UUID) []string {
 	return []string{"Begin", "Now", fmt.Sprintf("CheckCaller %s at %s", user, clockNow.Format(time.RFC3339Nano))}
 }
 
+// wantReadTo checks that calls, those of a read that begins with
+// checkedCaller, stopped at at (lockPath.WantGotTo).
+func wantReadTo(t *testing.T, calls []string, at string) {
+	t.Helper()
+	if at == sharedtest.AtItsInput {
+		lockPath.WantGotTo(t, calls)
+		return
+	}
+	lockPath.WantGotTo(t, calls, "Begin", "Now", "CheckCaller", at)
+}
+
 type imageGate struct{ log *callLog }
 
 func (f imageGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) {
@@ -70,7 +83,9 @@ func (f imageGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) 
 	return func() { f.log.calls = append(f.log.calls, fmt.Sprintf("Leave %v", ids)) }, nil
 }
 
-// Only image-returning writes add the account lock before the old sequence.
-func withImageCaller(user uuid.UUID, calls []string) []string {
-	return append([]string{"Begin", "Now", fmt.Sprintf("LockCaller %s", user)}, calls[1:]...)
+// decidedAfterHim are decided of a write that answers with images: it locks its
+// caller's account first, his credential checked at the first reading of the
+// clock.
+func decidedAfterHim(user, project uuid.UUID, action shared.Action) []string {
+	return append([]string{"Begin", "Now", "LockCaller " + user.String()}, decided(user, project, action)[1:]...)
 }

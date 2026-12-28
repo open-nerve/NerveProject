@@ -31,7 +31,7 @@ type invitationsFixture struct {
 
 func newInvitations() *invitationsFixture {
 	log := &callLog{}
-	return &invitationsFixture{log: log, tx: &fakeTx{}, caller: &fakeCallerLock{log: log},
+	return &invitationsFixture{log: log, tx: &fakeTx{log: log}, caller: &fakeCallerLock{log: log},
 		invitations: &fakeInvitations{fakeWorkspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 			memberships: map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}},
 			invitations: []domain.Invitation{carolToAcme, daveToAcme, erinToBeta}},

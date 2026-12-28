@@ -12,29 +12,8 @@ import (
 
 	planningpg "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
 	planningdomain "github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// newNoonWorld is the issue world whose business clock reads 12:00 in
-// Shanghai, on the day it is there as the test starts, and that clock's
-// reading now: a test that counts on a day in Shanghai, today's completions
-// on it, runs far from its midnight, whenever it runs.
-func newNoonWorld(t *testing.T) (issueWorld, time.Time) {
-	t.Helper()
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		t.Fatal(err)
-	}
-	started := time.Now()
-	y, m, d := started.In(loc).Date()
-	offset := time.Date(y, m, d, 12, 0, 0, 0, loc).Sub(started)
-	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = offset })
-	// As the business clock reads it, to the microsecond in UTC: a moment
-	// nerve stores (a clocktest.At reading too) never carries the
-	// nanoseconds Linux's clock has, so one compared to this must not.
-	return w, time.Now().Add(offset).UTC().Truncate(time.Microsecond)
-}
 
 // cycleProgressAnswer is a cycle's progress as the API answers it, its
 // progress read into the domain's values, whose JSON names are the API's
@@ -45,22 +24,6 @@ type cycleProgressAnswer struct {
 	Snapshot *planningdomain.Frozen  `json:"progress_snapshot"`
 }
 
-// cycleProgress is the account name's read of the progress of the cycle id.
-func (w issueWorld) cycleProgress(t *testing.T, name string, id uuid.UUID) cycleProgressAnswer {
-	t.Helper()
-	var p cycleProgressAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/cycles/"+id.String()+"/progress", "", http.StatusOK), &p)
-	return p
-}
-
-// moduleProgress is the account name's read of the progress of the module id.
-func (w issueWorld) moduleProgress(t *testing.T, name string, id uuid.UUID) planningdomain.Progress {
-	t.Helper()
-	var p planningdomain.Progress
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/modules/"+id.String()+"/progress", "", http.StatusOK), &p)
-	return p
-}
-
 // listTotal is the total of the account name's list of Web's work items
 // filtered by query, sub-items in and archived ones out: the list engine's
 // count of what a progress counts (M6 P4 spec R1).
@@ -68,13 +31,6 @@ func (w issueWorld) listTotal(t *testing.T, name, query string) int64 {
 	t.Helper()
 	path := "/api/v0/projects/" + w.web.String() + "/issues?" + query + "&sub_issue=true&archived=false"
 	return checkListEnvelope(t, w.send(t, name, http.MethodGet, path, "", http.StatusOK), false, false).Total
-}
-
-// workItemBody is the body of a work item named name in state, with the
-// assignees, labels and the rest more gives.
-func workItemBody(name string, state uuid.UUID, assignees, labels []uuid.UUID, more string) string {
-	return `{"name":"` + name + `","state_id":"` + state.String() + `","assignee_ids":` + idArray(assignees...) + `,"label_ids":` +
-		idArray(labels...) + more + `}`
 }
 
 // burndown is a burndown from start to end, YYYY-MM-DD, of scope, whose

@@ -22,12 +22,6 @@ func (c *purgeClockProbe) Now() time.Time {
 	return c.now.Add(time.Duration(c.calls-1) * time.Hour)
 }
 
-type purgeFunc func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
-
-func (f purgeFunc) Page(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
-	return f(ctx, cutoff, batch, cursor)
-}
-
 type purgeContextKey struct{}
 
 func TestPurgeDeletedUsesOneCutoffAndModuleOrder(t *testing.T) {
@@ -119,33 +113,4 @@ func TestPurgeCursorBudgetResumeAndError(t *testing.T) {
 			t.Fatalf("accepted cursor %+v", cursor)
 		}
 	}
-}
-
-// The previous all-module regression fixtures drain only in tests. Production
-// callers must retain the page cursor when their work budget ends.
-func drainPurge(p *purgeDeleted, ctx context.Context) (int, error) {
-	total := 0
-	var cursor purgeCursor
-	for attempts := 0; attempts < 10000; attempts++ {
-		r, err := p.Execute(ctx, cursor)
-		total += r.Deleted
-		if err != nil || r.Complete {
-			return total, err
-		}
-		cursor = r.Cursor
-	}
-	return total, errors.New("test purge did not converge")
-}
-func drainPurgeModule(p purger, ctx context.Context, cutoff time.Time, batch int) (int, error) {
-	total := 0
-	var cursor purge.Cursor
-	for attempts := 0; attempts < 10000; attempts++ {
-		r, err := p.Page(ctx, cutoff, batch, cursor)
-		total += r.Deleted
-		if err != nil || r.Done {
-			return total, err
-		}
-		cursor = r.Cursor
-	}
-	return total, errors.New("test module purge did not converge")
 }

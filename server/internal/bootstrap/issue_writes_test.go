@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,13 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -70,54 +64,22 @@ func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
 	}
 }
 
-// testIssueConfig is the work-item side's configuration of the tests'
-// apps: the write gate's defaults.
-var testIssueConfig = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64}}
-
-// newIssueRoute is the issue module (issue.New) on pool, with tx its
-// transactions, the write gate of testIssueConfig, the Authorizer on pool
-// and project's, workspace's and identity's ports converted, all as
-// bootstrap wires them.
-func newIssueRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithClock(t, pool, tx, clock.System{})
-}
-
-// newIssueRouteWithClock keeps the production wiring and supplies a test clock.
-func newIssueRouteWithClock(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithPublisher(t, pool, tx, clock, discardIssueEvents{})
-}
-
-func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithGate(t, pool, tx, clock, events, newWriteGate(testIssueConfig.WriteGate))
-}
-
-func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig})
-}
-
 func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) moduleRoute {
 	t.Helper()
-	return newRouteWithTimeout(t, newIssueModuleWithConfig(t, pool, tx, clock, events, gate, cfg).Register, cfg.Server.RequestTimeout)
+	return newRouteWithTimeout(t, newIssueModuleWithConfig(pool, tx, clock, events, gate, cfg).Register, cfg.Server.RequestTimeout)
 }
 
-// Share one module construction between HTTP and real Runner tests so their
-// request and background use cases receive the same observable publisher.
-func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
-	t.Helper()
-	planningPorts := planning.Provide(pool, newPlanningProjects(project.Provide(pool, nil)))
-	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, JobTx: newTransactions(pool, cfg.Database).jobs, ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
-		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup), Logger: slog.New(slog.DiscardHandler),
-		ReadTx:    postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
-		WriteGate: gate, Clock: clock,
-		Authorizer: authorizerOn(pool), Projects: newIssueProjects(project.Provide(pool, nil)),
-		Planning:   issuePlanning{IssueTargets: planningPorts.IssueTargets, directory: planningPorts.IssueDirectory},
-		Workspaces: workspaceIDs{directory: workspace.Provide(pool, nil).WorkspaceDirectory},
-		Members:    workspace.Provide(pool, nil).WorkspaceMemberDirectory,
-		Profiles:   issueProfiles{profiles: identity.Provide(pool).PublicProfiles}})
+// newIssueModuleWithConfig is the issue module as nerve serve wires it on pool
+// (composedOn), with tx its requests' transactions, clock its business clock
+// and events and gate in the place of the app's: the same module behind the
+// routes and the jobs of a test, so that both publish to events.
+func newIssueModuleWithConfig(pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
+	c := composedOn(pool, cfg)
+	d := c.issueDeps()
+	d.Tx, d.Clock, d.Events, d.BatchEvents, d.WriteGate = tx, clock, events, events, gate
+	d.ContentBindings = issueContentBindings{bindings: asset.NewContentBindings(c.asset, clock)}
+	d.DraftAssetTransfer = issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(c.asset, clock, events)}
+	return issue.New(d)
 }
 
 // Each write on the work-item side runs every statement of its transaction
