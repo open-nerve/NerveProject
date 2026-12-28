@@ -42,7 +42,7 @@ import {
   openIssueList,
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
-import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 
 for (const layout of ["list", "spreadsheet"] as const) {
   test(`I8 (page): ${layout} child count opens the exact native parent detail by click and keyboard without a fragment`, async ({
@@ -114,9 +114,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   const watch = await openIssueDetail(page, seed, top);
   // The section of the sub-work items, once there is one, has a second beside its name.
   const add = page.getByRole("button", { name: "Add sub-work item", exact: true }).first();
-  // Opening the actual widget's menu is also a keyboard-accessible, named entry. It is below the description, whose
-  // editor mounts late and moves it.
-  await descriptionEditorMounted(page, top);
+  // Opening the actual widget's menu is also a keyboard-accessible, named entry.
   await add.click();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const search = await answerTo(page, "GET", searchPath, () =>

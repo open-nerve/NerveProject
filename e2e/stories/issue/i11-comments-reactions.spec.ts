@@ -21,7 +21,7 @@ import { newAccount, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { VISIT } from "../../fixtures/mounts";
 import { toast } from "../../fixtures/toasts";
@@ -291,8 +291,6 @@ test("I11 (page): both reactions remove only the current actor after confirmatio
   await expect(issueGroup.locator("button button")).toHaveCount(0);
   await expect(issueReaction.locator("xpath=ancestor::button")).toHaveCount(0);
   const removeComment = `/api/v0/issue-comments/${comment.id}/reactions/128077-65039`;
-  // The reactions are below the description, whose editor mounts late and moves them (M6-M8-13).
-  await descriptionEditorMounted(page, issue);
   const held = await sentHeld(page, "DELETE", removeComment, () => commentReaction.dblclick());
   await expect(commentReaction).toBeDisabled();
   await expect(commentReaction).toHaveText("👍\uFE0F2");
@@ -529,7 +527,7 @@ for (const language of ["en", "zh-CN"] as const) {
     await expect(page.getByRole("tooltip")).toBeVisible();
     await page.keyboard.press("Escape");
     // The description's editor mounts late and moves the reactions down (M6-M8-13); click them once it is there.
-    await descriptionEditorMounted(page, issue);
+    await descriptionMounted(page, issue);
     const path = `/api/v0/issues/${issue.id}/reactions/128077-65039`;
     expect((await answerTo(page, "DELETE", path, () => reaction.click())).status()).toBe(204);
     await expect(page.getByRole("button", { name: "👍\uFE0F 5", exact: true })).toHaveAttribute(

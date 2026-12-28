@@ -3,8 +3,9 @@ import type { Page } from "@playwright/test";
 import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createLabel } from "../../fixtures/api";
 import { contentOf, intakeNamesOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
-import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { browserDay } from "../../fixtures/days";
+import { modalDialog } from "../../fixtures/dialogs";
 import {
   EMPTY_INTAKE,
   createMore,
@@ -166,6 +167,8 @@ test("H8 (page): alice submits a work item to the intake, a name too long, empty
   await dismissToasts(page);
   await openCreateModal(page);
   const more = createMore(page);
+  // The switch is small, and moves by about half of itself as the dialog comes in.
+  await transitionsEnded(modalDialog(page));
   await more.click();
   await expect(more).toBeChecked();
   await more.click();

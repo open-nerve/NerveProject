@@ -481,6 +481,8 @@ for (const dirty of [false, true]) {
     const outer = newIssueDialog(page);
     const title = titleField(outer);
     await expect(title).toBeVisible();
+    // The description's editor comes in after the title, and moves the buttons below it.
+    await expect(editable(outer)).toBeVisible();
     if (dirty) await title.fill("Unsaved child");
     const parent = outer.getByRole("button", { name: "Add parent", exact: true });
     await parent.focus();

@@ -10,7 +10,7 @@ import { signInPath } from "../../fixtures/auth-pages";
 import { failedLoads } from "../../fixtures/browser";
 import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
-import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
   expectListPageQuiet,
   issueListProject,
@@ -85,14 +85,13 @@ for (const { where, leave, signOut } of PLACES)
     const issue = await createIssue(api, token, seed.project.id, { name: "Labelled on the way out" });
     const bug = await createLabel(api, token, seed.project.id, { name: "Bug" });
     const ui = await createLabel(api, token, seed.project.id, { name: "UI" });
-    const watch = await openIssueDetail(page, seed, issue);
     // The code of what the story shows is loaded before any route is (WebKit's preloads): the editor's, and that of the
     // page they leave for, there and back.
-    await descriptionEditorMounted(page, issue);
+    const watch = await openIssueDetail(page, seed, issue);
     if (leave) {
       await leave(page);
       await page.goBack();
-      await descriptionEditorMounted(page, issue);
+      await descriptionMounted(page, issue);
     }
     const path = `/api/v0/issues/${issue.id}`;
     const sent: string[] = [];
@@ -205,9 +204,8 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
     state_id: seed.states.Done,
   });
   await createLabel(api, token, seed.project.id, { name: "Bug" });
-  const watch = await openIssueDetail(page, seed, issue);
   // the editor's code is loaded before any route is (WebKit's preloads)
-  await descriptionEditorMounted(page, issue);
+  const watch = await openIssueDetail(page, seed, issue);
   const { pathname } = new URL(page.url());
   const path = `/api/v0/issues/${issue.id}`;
   await page.getByRole("button", { name: `Labels: ${issue.name}`, exact: true }).click();
@@ -246,7 +244,6 @@ test("C12 (leaving): a file on its way to a work item, which storage does not ta
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Filed on the way out" });
   const watch = await openIssueDetail(page, seed, issue);
-  await descriptionEditorMounted(page, issue);
   const { pathname } = new URL(page.url());
   const trigger = page.getByRole("button", { name: "Attachments 0", exact: true });
   await trigger.press("Enter");
@@ -284,7 +281,6 @@ test("C12 (leaving): a description typed as the tab is closed, which the user co
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Closed", description_html: "" });
   await openIssueDetail(page, seed, issue);
-  await descriptionEditorMounted(page, issue);
   await descriptionEditor(page, issue.id).click();
   await page.keyboard.type("Typed last");
   const [question] = await Promise.all([page.waitForEvent("dialog"), page.close({ runBeforeUnload: true })]);

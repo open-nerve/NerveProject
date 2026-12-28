@@ -1,5 +1,5 @@
 import { storedRows } from "../../fixtures/assert/stored";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { type Issue, createIssue } from "../../fixtures/issues";
 import { cancelButton } from "../../fixtures/locators/controls";
@@ -31,8 +31,6 @@ test.describe("New York date boundaries", () => {
     const watch = await openIssueDetail(page, seed, parent);
     const filters = page.getByRole("button", { name: "Filters", exact: true }).first();
     await expect(issueRow(page, children[0]!.id)).toBeVisible();
-    // The description's editor mounts late and moves the sub-items down (M6-M8-13); click below it once it is there.
-    await descriptionEditorMounted(page, parent);
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
     await page.keyboard.press("Escape");

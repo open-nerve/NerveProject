@@ -5,7 +5,7 @@ import { chooseAttachment, contentFilesPage, putEnded, textFile as text } from "
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
-import { descriptionEditorMounted, expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
 import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { storedFile, type Asset } from "../../fixtures/storage";
@@ -44,7 +44,7 @@ pageFileStory(
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     await expect(issueTitle(page)).toHaveValue(issue.name);
-    await descriptionEditorMounted(page, issue);
+    await descriptionMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
     const openWidget = async (count: number) => {
       await trigger(count).focus();
@@ -130,7 +130,7 @@ pageFileStory(
     const listReads = () => files.calls("GET", `/api/v0/issues/${issue.id}/attachments`);
     const readBefore = listReads().length;
     await page.reload();
-    await descriptionEditorMounted(page, issue);
+    await descriptionMounted(page, issue);
     await openWidget(51);
     await expect(downloads).toHaveCount(50);
     // The stopped one was not confirmed meanwhile, all these reads answered since its end.

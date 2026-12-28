@@ -1,4 +1,5 @@
 import { expectArrival } from "../../fixtures/addresses";
+import { descriptionMounted } from "../../fixtures/issue-detail-page";
 import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
@@ -523,6 +524,7 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await expect(peek.getByText(child.name, { exact: true })).toBeVisible();
   const parentRead = `GET /api/v0/issues/${parent.id}`;
   const childrenRead = `${parentRead}/sub-issues`;
+  await descriptionMounted(page, parent);
   await peek.getByRole("button", { name: "Add relation", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -532,6 +534,7 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await closePeekButton(peek).click();
   await page.goto(`/${seed.slug}/browse/WEB-${parent.sequence_id}`);
   await expect(page.getByText(child.name, { exact: true })).toBeVisible();
+  await descriptionMounted(page, parent);
   await page.getByRole("button", { name: "Add relation", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");

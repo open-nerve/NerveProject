@@ -36,7 +36,7 @@ import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
 // URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without
@@ -49,8 +49,6 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     const watch = await openIssueDetail(page, seed, issue);
     const path = `/api/v0/issues/${issue.id}/links`;
     const bodies = await bodiesSentTo(page, "POST", path);
-    // "Add link" is below the description, whose editor mounts late and moves it (M6-M8-13).
-    await descriptionEditorMounted(page, issue);
     await page.getByRole("button", { name: "Add link", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Add link", exact: true });
     const url = form.getByRole("textbox", { name: "URL", exact: true });

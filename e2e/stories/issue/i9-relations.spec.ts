@@ -13,6 +13,7 @@ import {
 import { createdFor, expectIssueUpdated, itemRef, madeBy, relatedRow, unrelatedRow } from "../../fixtures/assert/issue";
 import { expectRelations } from "../../fixtures/assert/relation";
 import { accountId, emailFor } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import {
   createIssue,
   createIssueRelations,
@@ -99,6 +100,8 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
     page.getByRole("menuitem", { name: "Relates to", exact: true }).click()
   );
   await expect(modal.getByRole("option").filter({ hasText: target.name })).toHaveCount(0);
+  // The switch is small, and moves by about half of itself as the dialog comes in.
+  await transitionsEnded(modal);
   const workspaceSearch = await answerTo(page, "GET", searchPath, () =>
     modal.getByRole("switch", { name: "Workspace level" }).click()
   );

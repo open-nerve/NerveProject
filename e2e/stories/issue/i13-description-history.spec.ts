@@ -9,6 +9,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { accountId, emailFor, named } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import {
   createIssue,
   descriptionPage,
@@ -26,7 +27,7 @@ import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requ
 import { stateIds } from "../../fixtures/states";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
-import { descriptionEditorMounted, openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
 
@@ -267,6 +268,7 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
     `/${seed.slug}/browse/WEB-${issue.sequence_id}`,
     page.getByText(issue.name, { exact: true })
   );
+  await descriptionMounted(page, issue);
   await expect(page.getByRole("alert")).toBeVisible();
   await retryButton(page).click();
   const trigger = page.getByRole("button", { name: /^Last edited by/ });
@@ -343,7 +345,6 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   await updateIssue(api, other.token, issue.id, { description_html: "<p>Current revision</p>" });
   const path = `/api/v0/issues/${issue.id}`;
   const watch = await openIssueDetail(page, seed, issue);
-  await descriptionEditorMounted(page, issue);
   const calls = await page.evaluateHandle(() => {
     const copied: string[] = [];
     Object.defineProperty(navigator, "clipboard", {
@@ -356,6 +357,8 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   await page.getByRole("menuitem").last().click();
   const history = page.getByRole("dialog", { name: "Description history", exact: true });
   await expect(history.getByText("Second paragraph", { exact: true })).toBeVisible();
+  // As a dialog comes in, what is far from its middle moves by more than half of so small a button.
+  await transitionsEnded(history);
   await history.getByRole("button", { name: "Copy markdown", exact: true }).click();
   await expect.poll(() => calls.jsonValue()).toHaveLength(1);
   const [markdown] = await calls.jsonValue();
