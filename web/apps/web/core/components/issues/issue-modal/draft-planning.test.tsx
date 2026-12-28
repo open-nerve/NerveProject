@@ -55,7 +55,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.WORKSPACE_DRAFT }));
+vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
     createIssueAsGiven: (project: string, body: IssueCreate) =>

@@ -4,8 +4,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { SWRConfig } from "swr";
-import { useIssues } from "@/hooks/store/use-issues";
-import { EIssuesStoreType } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -41,10 +39,6 @@ it("renders unassigned native drafts with no project directory and no preference
   app.router.setQuery({ workspaceSlug: "ws" });
   const container = document.createElement("div");
   const root = createRoot(container);
-  const Probe = () => {
-    expect(useIssues(EIssuesStoreType.WORKSPACE_DRAFT).issues).toBe(app.issue.workspaceDraftIssues);
-    return null;
-  };
   try {
     await act(async () => {
       root.render(
@@ -52,7 +46,6 @@ it("renders unassigned native drafts with no project directory and no preference
           {/* A single fixed context is used for this one mount. */}
           {/* eslint-disable-next-line react/jsx-no-constructed-context-values */}
           <StoreContext.Provider value={app}>
-            <Probe />
             <WorkspaceDraftIssuesRoot workspaceSlug="ws" />
           </StoreContext.Provider>
         </SWRConfig>

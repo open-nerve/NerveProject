@@ -19,12 +19,8 @@ import type { ProjectViewIssuesFilter } from "@/store/issue/project-view/filter.
 import type { IIssueRootStore } from "@/store/issue/root.store";
 import type { GlobalIssues } from "@/store/issue/workspace/issue.store";
 import type { GlobalIssuesFilter } from "@/store/issue/workspace/filter.store";
-import type { IWorkspaceDraftIssues } from "@/store/issue/workspace-draft";
 
 export type TStoreIssues = {
-  [EIssuesStoreType.WORKSPACE_DRAFT]: {
-    issues: IWorkspaceDraftIssues;
-  };
   [EIssuesStoreType.PROFILE]: {
     issues: ProfileIssues;
     issuesFilter: ProfileIssuesFilter;
@@ -65,7 +61,6 @@ export type TStoreIssues = {
 
 /** Where a list of each kind keeps its work items and its preferences. */
 const stores: { [T in EIssuesStoreType]: (issue: IIssueRootStore) => TStoreIssues[T] } = {
-  [EIssuesStoreType.WORKSPACE_DRAFT]: (issue) => ({ issues: issue.workspaceDraftIssues }),
   [EIssuesStoreType.PROFILE]: (issue) => ({ issues: issue.profileIssues, issuesFilter: issue.profileIssuesFilter }),
   [EIssuesStoreType.PROJECT]: (issue) => ({ issues: issue.projectIssues, issuesFilter: issue.projectIssuesFilter }),
   [EIssuesStoreType.ARCHIVED]: (issue) => ({ issues: issue.archivedIssues, issuesFilter: issue.archivedIssuesFilter }),
