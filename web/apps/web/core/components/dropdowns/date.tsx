@@ -72,6 +72,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
     if (disabled) setIsOpen(false);
   }, [disabled]);
   const isDateSelected = value && value.toString().trim() !== "";
+  const day = value ? renderFormattedDate(value, language) : undefined;
   const dropdownOnChange = (date: Date | null) => {
     onChange(date);
     if (closeOnSelect) setIsOpen(false);
@@ -84,6 +85,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
   return (
     <DatePopover
       label={placeholder}
+      days={day}
       isOpen={isOpen}
       setIsOpen={setIsOpen}
       onClosed={onClose}
@@ -102,14 +104,14 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
           className={buttonClassName}
           isActive={isOpen}
           tooltipHeading={placeholder}
-          tooltipContent={value ? renderFormattedDate(value, language) : t("common.none")}
+          tooltipContent={day ?? t("common.none")}
           showTooltip={showTooltip}
           variant={buttonVariant}
         >
           {!hideIcon && icon}
           {BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && (
             <span className={cn("flex-grow truncate text-left text-body-xs-medium", labelClassName)}>
-              {value ? renderFormattedDate(value, language) : placeholder}
+              {day ?? placeholder}
             </span>
           )}
         </DropdownButton>

@@ -10,7 +10,8 @@ import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { IssueListRetry, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
+import { listReads, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
+import { ReadGate } from "@/components/common/read-gate";
 import { HeaderFilters } from "../../filters";
 import { ProjectIssuesMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(list)/mobile-header";
 
@@ -27,7 +28,7 @@ const initial = preferencesOf({
   display_filters: { ...preferencesOf().display_filters, calendar: { layout: "week", show_weekends: false } },
 });
 const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
-  const retry = useIssueListRefresh(tab.app.issue.projectIssues.currentList, []);
+  const { list } = useIssueListRefresh(tab.app.issue.projectIssues.currentList, []);
   return (
     <>
       {mobile ? (
@@ -35,7 +36,9 @@ const View = observer(function View({ mobile = false }: { mobile?: boolean }) {
       ) : (
         <HeaderFilters storeType={EIssuesStoreType.PROJECT} entityId="A" />
       )}
-      <IssueListRetry {...retry} />
+      <ReadGate reads={listReads(list)} held={list?.total}>
+        {() => null}
+      </ReadGate>
     </>
   );
 });
@@ -170,7 +173,8 @@ it("keeps a saved display setting when its new list read fails and retries only 
   expect(read.method).toBe("GET");
   await act(async () => read.answer(problem(503, "server_busy")));
   expect(button("issue.display.extra.show_sub_issues").getAttribute("aria-pressed")).toBe("false");
-  expect(fixture.toast).toHaveBeenCalledTimes(1);
+  expect(names("alert").map((said) => said.startsWith("errors.server_busy"))).toEqual([true]);
+  expect(fixture.toast).not.toHaveBeenCalled();
   await click("common.retry");
   await act(async () => until(() => tab.nerve.calls.length === 5, "read retry"));
   expect(tab.nerve.calls[4]).toMatchObject({ method: "GET", path: read.path, query: read.query });

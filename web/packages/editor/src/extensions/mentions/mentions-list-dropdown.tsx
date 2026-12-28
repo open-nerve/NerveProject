@@ -178,7 +178,9 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
         onClick={(e) => {
           e.stopPropagation();
         }}
+        // the focus stays in the editor, whose keys choose from the list
         onMouseDown={(e) => {
+          e.preventDefault();
           e.stopPropagation();
         }}
       >

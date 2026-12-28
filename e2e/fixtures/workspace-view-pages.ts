@@ -176,8 +176,8 @@ export function defaultQuery(own: Record<string, string> = {}, order = "-created
 }
 
 /**
- * What a view the web app makes of the workspace's own holds besides its words (WORKSPACE_VIEW_CONTENT; M7/P6b spec
- * 2.11, R8): the display nerve gives a view made without one, in the spreadsheet's layout; every property shown.
+ * What a view the web app makes of the workspace's own holds besides its words (M7/P6b spec 2.11, R8): the default
+ * views' display (DEFAULT_VIEW_DISPLAY), the spreadsheet's; every property shown.
  */
 export const workspaceViewContent = {
   display_filters: { ...viewDefaults.display_filters, layout: "spreadsheet" },

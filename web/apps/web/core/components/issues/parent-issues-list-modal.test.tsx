@@ -3,7 +3,7 @@
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import { button } from "@/lib/fake-dom";
+import { press } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
@@ -141,12 +141,18 @@ it("an old consumer cannot close the new project", async () => {
   await act(async () => pending.answer());
   expect(close).not.toHaveBeenCalled();
 });
+it("says that nerve refuses the search, with no retry", async () => {
+  await opened();
+  await act(async () => tab.searches()[0]!.answer(problem(403, "forbidden")));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
+});
 it("reports a current read refusal, retries only GET, and names the modal without nested option controls", async () => {
   await opened();
   await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(document.querySelector('[role="listbox"] button')).toBeNull();
-  await act(async () => button("common.retry").click());
+  await press("common.retry");
+  expect(document.activeElement).toBe(document.querySelector('[role="combobox"]'));
   await answer();
   expect(tab.searches()).toHaveLength(2);
   expect(document.querySelector('[role="alert"]')).toBeNull();

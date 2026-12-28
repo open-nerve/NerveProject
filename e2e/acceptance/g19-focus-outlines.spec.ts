@@ -7,6 +7,7 @@ import { cyclePath, cycleSection, cyclesPath, sectionToggle } from "../fixtures/
 import { dayFromToday } from "../fixtures/days";
 import { addCondition, displayPanel } from "../fixtures/issue-filters-page";
 import { tabKey } from "../fixtures/keys";
+import { datesButton } from "../fixtures/locators/controls";
 import { groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, moduleRow, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink } from "../fixtures/modules";
@@ -57,7 +58,7 @@ function button(page: Page, name: string): Locator {
 
 /** The page's breadcrumb link of name: in its header, not the sidebar's link of the same name. */
 function crumb(page: Page, name: string): Locator {
-  return page.getByRole("main").last().getByRole("link", { name, exact: true });
+  return page.getByRole("main").getByRole("link", { name, exact: true });
 }
 
 /**
@@ -81,9 +82,9 @@ async function workItemControls(page: Page, key: string, item: string, filter: s
     button(page, "Add existing work item: All work items"),
     ofPlan("Modules"),
     ofPlan("Cycle"),
-    row("Plan").getByRole("button", { name: "Start date", exact: true }),
-    row("Plan").getByRole("button", { name: "Due date", exact: true }),
-    row("Ship").getByRole("button", { name: "Date Range", exact: true })
+    datesButton(row("Plan"), "Start date"),
+    datesButton(row("Plan"), "Due date"),
+    datesButton(row("Ship"), "Date Range")
   );
 
   // A condition of filter, its value picked: the condition's property, its value and its removal.
@@ -113,7 +114,7 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
   const toggle = button(page, "Toggle details");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expectOutlinesWhole(page, key, button(page, "Date range"), page.getByRole("tab", { selected: true }), ...more);
+  await expectOutlinesWhole(page, key, datesButton(page), page.getByRole("tab", { selected: true }), ...more);
 }
 
 /**
@@ -122,12 +123,10 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
  * transition has it. Closed, the main area starts where its box does; open, after the sidebar.
  */
 async function atWidth(page: Page, small: boolean) {
-  const main = page.getByRole("main").last();
+  const main = page.getByRole("main");
   await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 720 });
-  const sidebarWidth = () =>
-    main.evaluate((element) =>
-      Math.round(element.getBoundingClientRect().left - (element.parentElement?.getBoundingClientRect().left ?? 0))
-    );
+  // From the box it is laid out in: its parent, there to be made inert (OutOfReach), has none.
+  const sidebarWidth = () => main.evaluate((element) => (element as HTMLElement).offsetLeft);
   if (small) await expect.poll(sidebarWidth).toBeLessThanOrEqual(1);
   else await expect.poll(sidebarWidth).toBeGreaterThan(0);
   await transitionsEnded(page.locator("body"));
@@ -190,7 +189,7 @@ test("G19 (acceptance): the focus outlines of the cycles list are whole, wide an
   // At 390 x 844: the breadcrumbs' Cycles, alone once they have rendered for the small screen ("..." before it), a
   // section and Next's link.
   await atWidth(page, true);
-  await expect(page.getByRole("main").last().getByText("...", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("...", { exact: true }).first()).toBeVisible();
   await expectOutlinesWhole(page, key, crumb(page, "Cycles"), sectionToggle(page, "Upcoming cycle"), nextLink.first());
 });
 
@@ -233,13 +232,7 @@ test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide
   const alphaRow = moduleRow(page, w.alpha.id, "Alpha");
   const alphaLink = alphaRow.locator(`a[href="${modulePath(w.slug, w.web.id, w.alpha.id)}"]`).first();
   await expect(alphaLink).toBeVisible();
-  await expectOutlinesWhole(
-    page,
-    key,
-    alphaLink,
-    alphaRow.getByRole("button", { name: "Date range", exact: true }),
-    crumb(page, "Modules")
-  );
+  await expectOutlinesWhole(page, key, alphaLink, datesButton(alphaRow), crumb(page, "Modules"));
 
   // Alpha's page, its sidebar closed, then open.
   await alphaLink.click();

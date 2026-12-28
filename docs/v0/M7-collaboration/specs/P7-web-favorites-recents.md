@@ -146,6 +146,8 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **项目行**（照 Plane `recents/project.tsx`）：图标、标识、名字、几分钟前；成员头像只给项目 store 给得出的项目（`member_ids`；已归档的不在列表里，不显示，P3d PE-4）。链接 `/{slug}/projects/{id}/issues`。
 - 首页的读是 GET，不写；首页不记最近访问。
 
+> 2026-12-28 起，读失败照总体设计 7.7 的一条规则（`ReadGate`）：没有持有时说 nerve 的原因并给重试，持有时行留着、上面一行说没能读到；`home.recents.failed` 去掉了。
+
 ### 2.10 首页的预览（R14，L!）
 
 - 新 `C/components/home/widgets/recents/home-peek.tsx`：挂在 `RecentsWidget` 里，`<IssuePeekOverview hostScope={JSON.stringify(["home", workspaceSlug])} />`（`hostScope` 是共用件要的，`C/components/issues/peek-overview/root.tsx:32-35`）；预览打开、是这个工作区的时，以 `useProjectLabelsRead(peekIssue.projectId)` 读那个项目的标签（首页不在项目的页里，照通知页的预览 `C/components/workspace-notifications/root.tsx:161`、`C/hooks/use-project-labels-read.ts:13-16`）。共用件只在调用者在项目里有角色时读（`peek-overview/root.tsx:38-44`）；工作项行开预览的条件（§2.9，`joinedAndUnarchived`）蕴含它，所以开了的预览都读得到。不改 M4/P5b 的预览与 P5b 的读法。预览不记最近访问（R11）。

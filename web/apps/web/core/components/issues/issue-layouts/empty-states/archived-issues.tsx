@@ -13,6 +13,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-work-item-filter-instance";
 import { useParams, useNavigate } from "react-router";
+import { NoMatchEmptyState } from "./no-match";
 
 export const ProjectArchivedEmptyState = observer(function ProjectArchivedEmptyState() {
   // router
@@ -29,19 +30,7 @@ export const ProjectArchivedEmptyState = observer(function ProjectArchivedEmptyS
   return (
     <div className="relative h-full w-full overflow-y-auto">
       {archivedWorkItemFilter?.hasActiveFilters ? (
-        <EmptyStateDetailed
-          assetKey="search"
-          title={t("common_empty_state.search.title")}
-          description={t("common_empty_state.search.description")}
-          actions={[
-            {
-              label: t("common.clear_filters"),
-              onClick: archivedWorkItemFilter?.clearFilters,
-              disabled: !canPerformEmptyStateActions || !archivedWorkItemFilter,
-              variant: "secondary",
-            },
-          ]}
-        />
+        <NoMatchEmptyState onClear={archivedWorkItemFilter.clearFilters} />
       ) : (
         <EmptyStateDetailed
           assetKey="archived-work-item"

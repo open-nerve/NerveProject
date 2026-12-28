@@ -50,6 +50,12 @@ export const settle = async (ms = 100) => {
   await act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 };
 
+/** The network comes back, long enough after what was read before for SWR to read it all again. */
+export const backOnline = async () => {
+  await settle(5_000);
+  await act(async () => void window.dispatchEvent(new Event("online")));
+};
+
 /** What a role is written as in the markup; any other is looked for by its attribute. */
 const ROLES = {
   button: 'button:not([role]), [role="button"]',

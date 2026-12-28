@@ -49,7 +49,7 @@ import { switchWorkspace } from "../../fixtures/workspace-pages";
 // aborted on its way or refused says nothing, and a new session records the entry anew, as its account's. The home's
 // Recents, the caller's, every role's, read at every mount and by each filter's own query, write nothing: the rows of
 // both kinds in nerve's order, a revisit moving its row up, a deleted work item's gone; why a read failed, with Retry,
-// while nothing is held, the rows held while something is; each filter's own empty words. A work item's row peeks at it
+// over the rows held while there are any; each filter's own empty words. A work item's row peeks at it
 // on the home when its project is the caller's, not archived (the project's labels read for it), and follows its link
 // otherwise, an archived project's held in the store too; Ctrl/⌘ and the middle button are the browser's. The API
 // version is h17-recent-visits.spec.ts.
@@ -207,14 +207,14 @@ test("H17 (page): a record aborted or refused says nothing, and a new session re
       return bodies;
     });
 
-  await test.step("Home: All read again, refused: the rows held stay, no failure", async () => {
-    // Work items, never read, refused: why, and Retry.
+  await test.step("Home: All read again, which fails: the rows held stay, under a line that says so", async () => {
     const reread = await answerTo(page, "GET", recentsPath(slug), () => moveWithinApp(page, `/${slug}`, recents(page)));
     expect(reread.status()).toBe(500);
-    expect(await shownWithin(recents(page).getByRole("alert")), "a failure shown over the rows held").toBe(false);
+    await expect(recents(page).getByRole("alert")).toContainText("Part of this could not be read");
     expect(await recentLinks(page)).toEqual([issuesPath(slug, web.id)]);
+    // Work items, never read, fails: why, and Retry.
     expect((await chooseRecents(page, slug, "All", "Work items")).status()).toBe(500);
-    await expect(recents(page).getByRole("alert")).toHaveText("Recents could not be loaded");
+    await expect(recents(page).getByRole("alert")).toContainText("Something went wrong. Please try again.");
     const retry = retryButton(recents(page));
     expect((await answerTo(page, "GET", recentsPath(slug), () => retry.click())).status()).toBe(200);
     await expect(recents(page).getByText(emptyRecents["Work items"], { exact: true })).toBeVisible();

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import { observer } from "mobx-react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { button, click } from "@/lib/fake-dom";
+import { button, click, type } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -16,6 +17,11 @@ import { ProjectDetailsForm } from "./form";
 import { ProjectCard } from "./card";
 
 let tab: Awaited<ReturnType<typeof coverPage>>;
+/** The form as its page shows it: of the project as the store has it. */
+const Settings = observer(function Settings({ project }: { project: Project }) {
+  const held = tab.app.projectRoot.project.getProjectById(project.id) ?? project;
+  return <ProjectDetailsForm project={held} workspaceSlug={tab.workspace.slug} />;
+});
 const render = (project = tab.project()) =>
   tab.render(
     <Routes location={`/${tab.workspace.slug}/settings/projects/${project.id}`}>
@@ -24,7 +30,7 @@ const render = (project = tab.project()) =>
         element={
           <>
             <div data-testid="settings">
-              <ProjectDetailsForm project={project} workspaceSlug={tab.workspace.slug} />
+              <Settings project={project} />
             </div>
             <div data-testid="card">
               <ProjectCard project={project} openDialog={() => {}} />
@@ -73,6 +79,59 @@ it("the admin selects an upload, then one existing form PATCH binds it with unsa
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_image_asset_id");
   expect(tab.writes()[1]?.body).not.toHaveProperty("cover_builtin_id");
   expect(tab.puts).toHaveLength(1);
+});
+
+it("sends the fields changed since it opened alone, so that another admin's change of another stays", async () => {
+  await render();
+  expect(button("common.update_project").disabled).toBe(true);
+  await tab.name("Mine");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
+  // saved, it starts anew from nerve's answer: the name is no change of the next
+  expect(button("common.update_project").disabled).toBe(true);
+  toasts.length = 0;
+  await type(document.querySelector<HTMLTextAreaElement>("#description"), "What it is for");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes()[1]?.body).toEqual({ description: "What it is for" });
+  // a field put back is none either
+  await tab.name("Theirs");
+  expect(button("common.update_project").disabled).toBe(false);
+  await tab.name("Mine");
+  expect(button("common.update_project").disabled).toBe(true);
+});
+
+it("shows another admin's change as the store has it, a field changed here as it was left, and sends that one alone", async () => {
+  await render();
+  await tab.name("Mine");
+  const theirs = { ...tab.project(), name: "Theirs", description: "Theirs too" };
+  tab.nerve.respond = undefined;
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
+  tab.nerve.respond = tab.answer;
+  expect(document.querySelector<HTMLInputElement>("#name")?.value).toBe("Mine");
+  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
+});
+
+it("another admin's change that comes while a save is out waits for its end: the form stays stopped until then", async () => {
+  await render();
+  await tab.name("Mine");
+  let save: Call | undefined;
+  tab.nerve.respond = (call) => void (save = call);
+  await click("common.update_project");
+  await act(async () => until(() => !!save, "the save"));
+  tab.nerve.respond = undefined;
+  const theirs = { ...tab.project(), description: "Theirs too" };
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
+  await click("updating");
+  await act(async () => save!.answer(json(200, { ...theirs, name: "Mine" })));
+  await saved();
+  expect(tab.writes()).toHaveLength(1);
+  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  expect(button("common.update_project").disabled).toBe(true);
 });
 
 it.each(["preset", "clear"])(
@@ -192,6 +251,8 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   const form = document.querySelector("form");
   if (!form) throw new Error("form absent");
   await act(async () => {
+    // Enter, in a field
+    document.querySelector<HTMLInputElement>("#name")?.focus();
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
@@ -238,9 +299,10 @@ it("cancelling a replacement drops its prior unbound asset while preserving the 
   await tab.select();
   await click("cancel");
   await tab.closed();
+  await tab.name("Another name");
   await click("common.update_project");
   await saved();
-  expect(tab.writes()[0]?.body).not.toHaveProperty("cover_image_asset_id");
+  expect(tab.writes()[0]?.body).toEqual({ name: "Another name" });
   expect(card()?.querySelector('img[src="/static/old-cover.png"]')).not.toBeNull();
 });
 

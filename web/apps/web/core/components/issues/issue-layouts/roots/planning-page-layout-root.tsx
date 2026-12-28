@@ -6,7 +6,7 @@ import { useParams } from "react-router";
 import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 // components
 import { FeatureOff } from "@/components/empty-state/feature-off";
-import { ReadFailure } from "@/components/common/read-failure";
+import { FirstRead } from "@/components/common/read-gate";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
@@ -23,7 +23,6 @@ import { IssuePeekOverview } from "../../peek-overview";
 import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
-import { PreferencesRereadFailure } from "../preferences-reread-failure";
 
 type Props = {
   /** The page's store type, which picks its domain's rows (PLANNING_PAGE_DOMAINS, PLANNING_PAGE_LAYOUTS). */
@@ -66,13 +65,10 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
     issuesFilter.fetchFilters(slug, id)
   );
   const workItemFilters = entityId ? issuesFilter.getIssueFilters(entityId) : undefined;
-  const retry = () => void preferences.mutate();
 
   if (!workspaceSlug || !projectId || !entityId || !readable) return null;
   if (!listed) return <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature={domain} />;
-  // nerve has not given the page's preferences yet: why its first read failed, or nothing while it is out
-  if (!workItemFilters)
-    return preferences.error === undefined ? null : <ReadFailure error={preferences.error} onRetry={retry} />;
+  if (!workItemFilters) return <FirstRead reads={[preferences]} />;
 
   return (
     <IssuesStoreContext.Provider value={storeType}>
@@ -90,9 +86,8 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
       >
         {({ filter: pageWorkItemsFilter }) => (
           <div className="relative flex h-full w-full flex-col overflow-hidden">
-            {preferences.error !== undefined && <PreferencesRereadFailure error={preferences.error} onRetry={retry} />}
             {pageWorkItemsFilter && <FiltersRow filter={pageWorkItemsFilter} />}
-            <IssueListFrame>
+            <IssueListFrame reads={[preferences]}>
               <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify([name, workspaceSlug, projectId, entityId])} />

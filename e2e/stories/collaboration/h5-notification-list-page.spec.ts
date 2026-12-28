@@ -133,6 +133,7 @@ test("H5 (page): bob's notifications page pages by Load more, and its filters, v
     const cursor = new URL((await cursorAsked).url()).searchParams.get("cursor") ?? "";
     await expect(cards).toHaveCount(102);
     await expect(more).toHaveCount(0);
+    await expect(cards.nth(100).getByRole("button").first(), "the first that came").toBeFocused();
     await expect(cardSaying(page, "Alice renamed the work item to Plan B")).toHaveCount(1);
     const refreshed = recordApi(page);
     await page.getByRole("button", { name: "Refresh", exact: true }).click();

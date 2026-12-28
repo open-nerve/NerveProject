@@ -53,7 +53,8 @@ vi.mock("@/components/issues/issue-detail/use-issue-operations", () => ({
       new Promise<void>((resolve, reject) => fixture.reads.push(heldRead(id, resolve, reject))),
   }),
 }));
-// the peek: it reads its work item through the real hook, with SWR's defaults; a comment's input, its retry, its close
+// the peek: it reads its work item through the real hook, with SWR's defaults; a comment's input, its retry, and what
+// closes it from in it
 vi.mock("@/components/issues/peek-overview", async () => ({
   IssuePeekOverview: (await import("mobx-react")).observer(function IssuePeekOverview(props: PeekProps) {
     const peek = fixture.detail.peekIssue;
@@ -69,9 +70,6 @@ vi.mock("@/components/intake/content", () => ({
         <input aria-label="embed input" />
         <button type="button" onClick={() => selection.leave(props.intakeIssueId, undefined)}>
           embed leave
-        </button>
-        <button type="button" onClick={() => selection.kind === "embed" && selection.close()}>
-          embed close
         </button>
       </section>
     );
@@ -264,7 +262,7 @@ describe("the preview's judgement, by its own read of the work item (R16)", () =
     await open("n-pending");
     await answered("i-x", intakeOf("declined"));
     expect(embed()).not.toBeNull();
-    await click("embed close");
+    await click("close");
     // another notification of the same work item: the stores hold it declined, this read is out
     await open("n-again");
     await readOf("i-x", 2);
@@ -369,9 +367,7 @@ describe("a read that fails (O-1 乙)", () => {
     await open("n-plain");
     (await readOf("i-y")).fail(refusal(503, "service.unavailable"));
     await settle();
-    const close = preview()?.querySelector<HTMLElement>('[aria-label="common.close_peek_view"]');
-    expect(close).toBeTruthy();
-    await act(async () => close!.click());
+    await click("close");
     await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-plain"));
@@ -381,9 +377,10 @@ describe("a read that fails (O-1 乙)", () => {
 describe("closing the preview, through the page's landing (R26; re-95 O7)", () => {
   it.each<[string, string, IssueIntake | null]>([
     ["peek close", "n-plain", null],
-    ["embed close", "n-pending", intakeOf("pending")],
+    ["close", "n-plain", null],
+    ["close", "n-pending", intakeOf("pending")],
     ["embed leave", "n-pending", intakeOf("pending")],
-  ])("by the %s: the selection cleared, the focus on the card's main button", async (button, note, intake) => {
+  ])("by the %s of %s: the selection cleared, the focus on the card's main button", async (button, note, intake) => {
     await open(note);
     await answered(note === "n-plain" ? "i-y" : "i-x", intake);
     expect(peek() ?? embed()).not.toBeNull();
@@ -394,7 +391,7 @@ describe("closing the preview, through the page's landing (R26; re-95 O7)", () =
   });
 });
 
-it("the embed's close asks before input held in the preview is lost (leave-guard.tsx); an action's end does not", async () => {
+it("its close asks before input held in the preview is lost (leave-guard.tsx); an action's end does not", async () => {
   const input = heldInput();
   await draw(
     <SWRConfig value={{ provider: () => cache as never }}>
@@ -410,12 +407,12 @@ it("the embed's close asks before input held in the preview is lost (leave-guard
   );
   await open("n-pending");
   await answered("i-x", intakeOf("pending"));
-  await click("embed close");
+  await click("close");
   await settle();
   expect([leaveQuestion() === undefined, pageState?.selected?.notificationId]).toEqual([false, "n-pending"]);
   await answerLeave("common.cancel");
   expect(embed()).not.toBeNull();
-  await click("embed close");
+  await click("close");
   await settle();
   await answerLeave("discard");
   expect([pageState?.selected, document.activeElement]).toEqual([undefined, cardOf("n-pending")]);

@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { settle } from "@/lib/fake-dom";
+import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { updateButton, viewSavingTab } from "./fake-view-saving";
@@ -81,4 +82,32 @@ it("offers Update view once the page's display changes, its filters the view's, 
   await settle();
   expect(updateButton(), "the display the view's again").toBeUndefined();
   expect(page.writes(), "nothing is sent").toEqual([]);
+});
+
+it("offers no Update view for what another tab changed the view to: only for what this page changes of it", async () => {
+  await opened();
+  const drafts = page.app.issue.projectViewIssuesFilter;
+  // the view read again (the list of the project's views, on reconnecting), as another tab saved it meanwhile
+  const saved: View = {
+    ...page.view,
+    display_filters: { ...page.view.display_filters, show_empty_groups: false, order_by: "priority" },
+    updated_at: "2026-11-25T09:00:00Z",
+  };
+  const before = page.reads(page.view).length;
+  const again = page.app.views.fetchView(page.view.id);
+  await until(() => page.reads(page.view).length === before + 1, "the view read again");
+  await act(async () => page.reads(page.view).at(-1)!.answer(json(200, saved)));
+  await again;
+  await settle();
+  expect(page.app.views.getViewById(page.view.id)).toEqual(saved);
+  expect(updateButton(), "nothing changed here").toBeUndefined();
+  const showEmptyGroups = (show: boolean) =>
+    act(async () =>
+      drafts.updateFilters("ws", page.view.id, EIssueFilterType.DISPLAY_FILTERS, { show_empty_groups: show })
+    );
+  await showEmptyGroups(false);
+  await until(() => updateButton() !== undefined, "Update view");
+  await showEmptyGroups(true);
+  await settle();
+  expect(updateButton(), "the display as the page opened it").toBeUndefined();
 });

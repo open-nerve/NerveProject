@@ -25,7 +25,7 @@ import {
   sentWithin,
 } from "../../fixtures/dialogs";
 import { tabKey, tabStops } from "../../fixtures/keys";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { registerOnboarded, seenBy } from "../../fixtures/people";
 import { sentHeld, sentTo } from "../../fixtures/requests";
@@ -176,7 +176,7 @@ test("G1 (page): mem turns to Web's cycles, off then on, and creates Backlog and
       return sprint2;
     });
 
-  const days = dialog.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(dialog);
   await test.step("Sprint 1, described, picked from d1 to d15, Sprint 2's first day: nerve refuses the overlap", async () => {
     // The dialog stays with what it holds and says why, read out beside it; nothing is written.
     await dismissToasts(page);

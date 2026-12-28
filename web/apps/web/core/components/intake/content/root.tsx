@@ -16,6 +16,7 @@ import type { Leaving } from "@/components/common/leave-guard";
 import { endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
+import { UNDER_EMBED_CLOSE } from "@/components/common/embed-close";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -35,7 +36,6 @@ import { DeleteIntakeIssueModal } from "../modals/delete-issue-modal";
 import { SelectDuplicateIntakeIssueModal } from "../modals/select-duplicate";
 import { IntakeIssueSnoozeModal } from "../modals/snooze-issue-modal";
 import { IntakeDetail } from "./detail";
-import { IntakeEmbedClose } from "./header/embed-close";
 import type { IntakeActions } from "./header/intake-actions";
 import { IntakeMobileHeader } from "./header/mobile";
 import { IntakeHeader } from "./header/root";
@@ -49,7 +49,7 @@ type TIntakeContentRoot = {
   /**
    * The selection, as what shows it gives it (R18): where it leaves the work item for as an action on it ends or the
    * region cannot show it, the region's element; the intake page's, the row a triage leaves it for and the navigation
-   * the headers draw; the notifications page's embed (R17), the close its headers draw.
+   * the headers draw.
    */
   selection: IntakeSelectionPort;
 };
@@ -89,19 +89,18 @@ export const IntakeContentRoot = observer(function IntakeContentRoot(props: TInt
 });
 
 /**
- * The selected work item of a project's intake: read as the selection begins, by a read of its own (P4 m1), never by
- * an answer SWR keeps from an earlier one, and again only by a retry, not as the browser reconnects: the selection owns
+ * The selected work item of a project's intake: read as the selection begins, by a read of its own (P4 m1), never by an
+ * answer SWR keeps from an earlier one, and again only by a retry, not as the browser reconnects: the selection owns
  * the detail host and the input the host keeps, as the browse detail's route does (M5 design §9). Until that read
  * settles it says it is loading. Once it settles, nerve refusing it (the work item is gone, or the caller may not read
- * it), or the work item held out of the intake, clears the selection (replace) and says why, once (re-94 m4); any
- * other failure is shown with its retry, the selection kept. A later read that finds the work item gone or out of the
- * intake, a triage's read again (R34) or a refused write's (spec 2.4), clears it too, unless the caller is deleting
- * it, whose clearing is the delete's. A work item it cannot show leaves the intake's lists as well (drop), so that the
- * page, which selects a list's first row once nothing is selected, selects another row rather than it again. The
- * header and the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such
- * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, its
- * Close is drawn above its read in flight or failed too, where no header is (T11 m1); not once a write's read again
- * has failed, the work item not held and the headers drawing nothing (left to after v0).
+ * it), or the work item held out of the intake, clears the selection (replace) and says why, once (re-94 m4); any other
+ * failure is shown with its retry, the selection kept. A later read that finds the work item gone or out of the intake,
+ * a triage's read again (R34) or a refused write's (spec 2.4), clears it too, unless the caller is deleting it, whose
+ * clearing is the delete's. A work item it cannot show leaves the intake's lists as well (drop), so that the page,
+ * which selects a list's first row once nothing is selected, selects another row rather than it again. The header and
+ * the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such a read has
+ * failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, it leaves room
+ * for the Close drawn over it (EmbedClose): in its headers, or above the rest wherever they are not drawn.
  */
 const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentRoot & { identity: string }) {
   const { workspaceSlug, projectId, intakeIssueId: issueId, identity, selection } = props;
@@ -128,6 +127,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
     settled && error === undefined && !leaving.current && root.issues.getIssueDetailById(issueId)?.intake === null;
   // a later read's conclusion, as the detail host draws it: not there, nor being read again
   const later = root.verification.getError(issueId);
+  const headed = settled && error === undefined && !!root.issues.getIssueDetailById(issueId)?.intake;
   const gone =
     settled &&
     error === undefined &&
@@ -152,18 +152,26 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
 
   return (
     <>
+      {selection.kind === "embed" && !headed && <div className={UNDER_EMBED_CLOSE} />}
       {settled && error === undefined ? (
         <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} endsWith={endsWith}>
-          <div className="z-[11] min-h-[52px] flex-shrink-0">
-            <IntakeHeader
-              projectId={projectId}
-              issueId={issueId}
-              actions={actions}
-              isSubmitting={isSubmitting}
-              selection={selection}
-            />
-            <IntakeMobileHeader issueId={issueId} actions={actions} isSubmitting={isSubmitting} selection={selection} />
-          </div>
+          {headed && (
+            <div className="z-[11] min-h-[52px] flex-shrink-0">
+              <IntakeHeader
+                projectId={projectId}
+                issueId={issueId}
+                actions={actions}
+                isSubmitting={isSubmitting}
+                selection={selection}
+              />
+              <IntakeMobileHeader
+                issueId={issueId}
+                actions={actions}
+                isSubmitting={isSubmitting}
+                selection={selection}
+              />
+            </div>
+          )}
           <ContentWrapper className="divide-y-2 divide-subtle-1">
             <IntakeDetail
               workspaceSlug={workspaceSlug}
@@ -174,17 +182,12 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
             />
           </ContentWrapper>
         </IssueDetailHost>
+      ) : error !== undefined && !refused ? (
+        <ReadFailure error={error} onRetry={() => read.mutate()} />
       ) : (
-        <>
-          {selection.kind === "embed" && <IntakeEmbedClose onClose={selection.close} className="m-4 self-start" />}
-          {error !== undefined && !refused ? (
-            <ReadFailure error={error} onRetry={() => void read.mutate()} />
-          ) : (
-            <div role="status" className="p-4 text-13 text-secondary">
-              {t("common.loading")}
-            </div>
-          )}
-        </>
+        <div role="status" className="p-4 text-13 text-secondary">
+          {t("common.loading")}
+        </div>
       )}
       <IntakeModals workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} actions={actions} />
     </>

@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller } from "react-hook-form";
 import { useParams } from "react-router";
 // Nerve Imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
@@ -27,12 +27,14 @@ import { TimezoneSelect } from "@/components/global/timezone-select";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
+import { useFollowingForm } from "@/hooks/use-following-form";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // components
 import { DeleteWorkspaceSection } from "@/components/workspace/delete-workspace-section";
 import { useWorkspaceNameRule } from "@/components/workspace/use-workspace-name-rule";
 // lib
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { changedFields, isEmptyChange } from "@/lib/changed-fields";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 
@@ -54,15 +56,30 @@ const formValues = (workspace: Pick<Workspace, "name" | "organization_size" | "t
   timezone: workspace.timezone,
 });
 
+/** The fields of values that differ from opened, as a change of the workspace: a size is only ever picked, never none. */
+const changeOf = (opened: TWorkspaceForm, values: TWorkspaceForm): WorkspaceUpdate => {
+  const { organization_size, ...change } = changedFields(opened, values);
+  return organization_size ? { ...change, organization_size } : change;
+};
+
+/** The general settings of the address's workspace, a form of its own for each (the wrapper shows it once held). */
 export const WorkspaceDetails = observer(function WorkspaceDetails() {
+  const workspace = useRouteWorkspace();
+  return workspace ? <WorkspaceDetailsForm key={workspace.id} workspace={workspace} /> : null;
+});
+
+/**
+ * A workspace's general settings. It shows the workspace as the caller's list has it, a field he has changed as he
+ * left it; it sends the fields changed alone, and nothing while none is, which its button is not pressable for.
+ */
+const WorkspaceDetailsForm = observer(function WorkspaceDetailsForm({ workspace }: { workspace: Workspace }) {
   // states
   const [isLoading, setIsLoading] = useState(false);
-  const [imageWorkspace, setImageWorkspace] = useState<string>();
-  // router: the address's workspace, as the caller's list has it (the wrapper shows the page once it has)
+  const [isLogoOpen, setIsLogoOpen] = useState(false);
+  // router
   const { workspaceSlug } = useParams();
   // store hooks
   const { updateWorkspace } = useWorkspace();
-  const workspace = useRouteWorkspace();
   const { can } = useUserPermissions();
   const { t } = useTranslation();
   const refuse = useFormRefusal(FIELDS);
@@ -70,41 +87,33 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   const copyLink = useCopyLink();
 
   // form info
+  const { form, opened, follow } = useFollowingForm(formValues(workspace));
   const {
     handleSubmit,
     control,
-    reset,
     setError,
     watch,
     formState: { errors, submitCount },
-  } = useForm<TWorkspaceForm>({
-    defaultValues: workspace ? formValues(workspace) : { name: "", organization_size: "2-10", timezone: "UTC" },
-    shouldFocusError: false,
-  });
+  } = form;
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
 
-  // the fields the form edits, which nerve's WorkspaceUpdate takes; the page follows the change only in the session it
-  // was sent in (M3 design 7.1)
+  // the page follows the change only in the session it was sent in (M3 design 7.1)
   const onSubmit = async (formData: TWorkspaceForm) => {
-    if (!workspace) return;
+    const change = changeOf(opened, formData);
+    if (isEmptyChange(change)) return;
 
     setIsLoading(true);
 
-    const payload: WorkspaceUpdate = {
-      name: formData.name,
-      organization_size: formData.organization_size ?? undefined,
-      timezone: formData.timezone,
-    };
-
-    await followInSession(() => updateWorkspace(workspace.slug, payload), {
+    await followInSession(() => updateWorkspace(workspace.slug, change), {
       done: (updated) => {
-        if (updated)
-          setToast({
-            title: t("toast.success"),
-            type: TOAST_TYPE.SUCCESS,
-            message: t("workspace_settings.settings.general.updated"),
-          });
+        if (!updated) return;
+        follow(formValues(updated), formData);
+        setToast({
+          title: t("toast.success"),
+          type: TOAST_TYPE.SUCCESS,
+          message: t("workspace_settings.settings.general.updated"),
+        });
       },
       failed: (error) => refuse(error, (field, message) => setError(field, { type: "server", message })),
     });
@@ -112,23 +121,11 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   };
 
   const handleCopyUrl = () => {
-    if (!workspace) return;
     void copyLink(workspace.slug, t("workspace_settings.settings.general.url_copied"));
   };
 
-  const workspaceID = workspace?.id;
-  const workspaceName = workspace?.name;
-  const workspaceSize = workspace?.organization_size;
-  const workspaceZone = workspace?.timezone;
-  useEffect(() => {
-    if (workspaceID && workspaceName !== undefined && workspaceZone !== undefined)
-      reset(formValues({ name: workspaceName, organization_size: workspaceSize ?? null, timezone: workspaceZone }));
-  }, [workspaceID, workspaceName, workspaceSize, workspaceZone, reset]);
-  useEffect(() => setImageWorkspace(undefined), [workspaceID]);
-
   const canUpdate = can("workspace.update", workspaceSlug);
 
-  if (!workspace) return null;
   const logoLabel = t(
     workspace.logo_asset_id
       ? "workspace_settings.settings.general.edit_logo"
@@ -145,8 +142,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   return (
     <>
       <ImageUploadModal
-        key={workspace.id}
-        isOpen={imageWorkspace === workspace.id}
+        isOpen={isLogoOpen}
         title={logoLabel}
         target={{ purpose: "WORKSPACE_LOGO", scope: { kind: "workspace", id: workspace.id } }}
         currentImage={logo}
@@ -154,7 +150,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
         onSubmit={async (asset) => {
           await updateWorkspace(workspace.slug, { logo_asset_id: asset?.id ?? null });
         }}
-        onClose={() => setImageWorkspace(undefined)}
+        onClose={() => setIsLogoOpen(false)}
       />
       <div ref={formRef} className={cn("flex w-full flex-col gap-y-7", { "opacity-60": !canUpdate })}>
         <div className="flex items-center gap-5">
@@ -164,7 +160,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                 type="button"
                 aria-label={logoLabel}
                 className="rounded-md focus-visible:outline-2 focus-visible:outline-accent-strong"
-                onClick={() => setImageWorkspace(workspace.id)}
+                onClick={() => setIsLogoOpen(true)}
               >
                 {logo}
               </button>
@@ -181,7 +177,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
               <button
                 type="button"
                 className="text-left text-caption-sm-medium text-accent-primary"
-                onClick={() => setImageWorkspace(workspace.id)}
+                onClick={() => setIsLogoOpen(true)}
               >
                 {logoLabel}
               </button>
@@ -291,6 +287,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
               onClick={(e) => {
                 void handleSubmit(onSubmit)(e);
               }}
+              disabled={isEmptyChange(changeOf(opened, watch()))}
               loading={isLoading}
             >
               {isLoading ? t("updating") : t("workspace_settings.settings.general.update_workspace")}

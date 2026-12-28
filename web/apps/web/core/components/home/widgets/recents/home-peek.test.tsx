@@ -23,7 +23,7 @@ let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW });
-  page = await recentsPage(<HomePeek workspaceSlug="acme" />);
+  page = await recentsPage(<HomePeek workspaceSlug="acme" onClosed={() => {}} />);
   await page.open();
 });
 afterEach(async () => {

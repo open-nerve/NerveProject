@@ -70,7 +70,6 @@
         "description": "Automate notifications to external services when project events occur.",
         "title": "Webhooks",
         "add_webhook": "Add webhook",
-        "load_failed": "The webhooks could not be loaded.",
         "form": {
           "active": "Active",
           "url_hint": "Only http and https URLs, in ASCII alone: percent-encode spaces and other characters in the path and query. Host names with an underscore, or with -- as their third and fourth characters, are refused. Some addresses are refused as well: private and local ones unless this instance allows its network, cloud metadata addresses always. A refusal does not say which rule it broke."

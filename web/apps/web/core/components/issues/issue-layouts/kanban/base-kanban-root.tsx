@@ -20,7 +20,7 @@ import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
-import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
+import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 // types
@@ -75,7 +75,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
 
   const groups = issues?.groups;
   const collapsed = localFilters?.kanbanFilters ?? EMPTY_KANBAN_FILTERS;
-  const staleRefresh = useIssueListRefresh(
+  useIssueListRefresh(
     issues.currentList,
     // What is collapsed is read again as it is opened; what is empty at once, as it may have no header to open it by.
     [...(groups ?? [])].flatMap(([group, { total, subgroups }]) => {
@@ -141,7 +141,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
-      <IssueListRetry {...staleRefresh} />
       <DeleteIssueModal
         data={issueToDelete}
         isOpen={!!issueToDelete}

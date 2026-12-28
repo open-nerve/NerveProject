@@ -80,7 +80,7 @@ test("P3 (page): the project's admin changes its general settings", async ({
   await expect(update).toBeEnabled();
   expect(changes).toEqual([]);
 
-  // Changed: the fields the page edits, the button busy until nerve answers.
+  // Changed: every field the page edits here, the button busy until nerve answers, then with nothing to send.
   await page.locator("#identifier").fill("site");
   const { body, release } = await sentHeld(page, "PATCH", `/api/v0/projects/${web.id}`, () => update.click());
   const logo = { in_use: "emoji", emoji: { value: "128640" } };
@@ -96,7 +96,7 @@ test("P3 (page): the project's admin changes its general settings", async ({
   expect(await enabledWithin(page.getByRole("button", { name: "Updating" }))).toBe(false);
   expect((await release()).status()).toBe(200);
   await expect(page.getByText("Project updated successfully")).toBeVisible();
-  await expect(update).toBeEnabled();
+  await expect(update).toBeDisabled();
   expect(await projectSettingsOf(db, web.id)).toMatchObject({ ...settings, by: adminEmail });
   await page.reload();
   await expect(page.locator("#name")).toHaveValue("Site");

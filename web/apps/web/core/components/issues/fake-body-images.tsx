@@ -130,6 +130,7 @@ export async function bodyImagesTab() {
         handleClose={() => {}}
         handleNavigation={() => {}}
         handleRestore={async () => {}}
+        retry={async () => {}}
         isNextDisabled
         isPrevDisabled
         isRestoreDisabled

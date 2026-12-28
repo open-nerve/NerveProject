@@ -226,19 +226,19 @@ it("shares display settings across views of one target but isolates another targ
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it.each(["desktop", "mobile"])(
-  "%s display update retains its save after read refusal, reports once, and retries only GET",
+  "%s display update keeps its save as the read after it fails, says why in the place of the list, and retries that read alone",
   async (owner) => {
     saved();
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("shared")])));
     await mount();
-    respondList = (call) => call.answer(problem(503, "unavailable"));
+    respondList = (call) => call.answer(problem(503, "server_busy"));
     await click("common.display", document.querySelector(`[data-${owner}]`)!);
     await click("common.order_by.last_updated", document);
     expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayFilters?.order_by).toBe(
       "-updated_at"
     );
-    expect(toasts.filter((toast) => toast.type === "error")).toHaveLength(1);
-    expect(find("button", "common.retry")).toBeDefined();
+    expect(toasts.filter((toast) => toast.type === "error")).toEqual([]);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("errors.server_busycommon.retry");
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("retried")])));
     await click("common.retry", document);
     expect(document.querySelector('[data-issue-id="retried"]')).not.toBeNull();

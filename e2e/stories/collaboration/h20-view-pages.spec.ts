@@ -175,11 +175,7 @@ test("H20 (page): Web's views read late change nothing on Ops' views", async ({ 
     expect((await update.release()).status()).toBe(200);
     expect(await shownWithin(anyToast(page))).toBe(false);
     await expectArrival(page, viewPath(w.slug, w.web.id, cold.id));
-    expect(update.body).toEqual({
-      filters: { priority: ["low"] },
-      display_filters: viewDefaults.display_filters,
-      display_properties: viewDefaults.display_properties,
-    });
+    expect(update.body).toEqual({ filters: { priority: ["low"] } });
     viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: { priority: ["urgent"] } }), 200);
     const forward = recordApi(page);
     await page.goForward();
@@ -377,11 +373,7 @@ test("H20 (page): alice works Web's views and a view's page by the keyboard", as
   await expect(button).toHaveCount(0);
   await expectLanded(addFilterButton(pageMain(page)));
   await noteFocus(page, testInfo, "Update view saved");
-  expect(saved.body).toEqual({
-    filters: { priority: ["urgent"] },
-    display_filters: { ...viewDefaults.display_filters, layout: "calendar" },
-    display_properties: viewDefaults.display_properties,
-  });
+  expect(saved.body).toEqual({ display_filters: { ...viewDefaults.display_filters, layout: "calendar" } });
   expect(await viewCalls(api).read(w.alice.token, hot.id)).toEqual({ status: 200, view: await saved.answer.json() });
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

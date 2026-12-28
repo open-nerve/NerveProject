@@ -119,7 +119,7 @@ export const IntakeIssueRoot = observer(function IntakeIssueRoot(props: TIntakeI
     navigation: (screen) => (
       <>
         {screen === "narrow" && (
-          <IntakeListToggle shown={isMobileSidebar} onToggle={setIsMobileSidebar} className="my-auto flex-shrink-0" />
+          <IntakeListToggle shown={isMobileSidebar} onToggle={setIsMobileSidebar} className="flex-shrink-0" />
         )}
         <IntakeNavigation projectId={projectId} issueId={selected} />
       </>

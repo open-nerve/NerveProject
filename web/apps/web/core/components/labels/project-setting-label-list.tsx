@@ -12,9 +12,12 @@ import { Button } from "@nerve/propel/button";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import type { Label } from "@nerve/api-client";
 import { Loader } from "@nerve/ui";
+// components
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // local imports
 import { SettingsHeading } from "../settings/heading";
 import { CreateUpdateLabelInline } from "./create-update-label-inline";
@@ -40,6 +43,7 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
   const { getProjectLabels, getProjectLabelsTree } = useLabel();
   const { move } = useLabelChanges();
   const { can } = useUserPermissions();
+  const reads = useShellReads();
 
   // derived values
   const projectLabels = getProjectLabels(projectId);
@@ -91,69 +95,75 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
             />
           </div>
         )}
-        {projectLabels ? (
-          projectLabels.length === 0 && !showLabelForm ? (
-            <EmptyStateCompact
-              assetKey="label"
-              assetClassName="size-20"
-              title={t("settings_empty_state.labels.title")}
-              description={t("settings_empty_state.labels.description")}
-              actions={
-                isEditable
-                  ? [
-                      {
-                        label: t("settings_empty_state.labels.cta_primary"),
-                        onClick: () => {
-                          newLabel();
+        <ReadGate
+          reads={[reads.labels]}
+          held={projectLabels}
+          loader={
+            !showLabelForm && (
+              <Loader className="space-y-5">
+                <Loader.Item height="42px" />
+                <Loader.Item height="42px" />
+                <Loader.Item height="42px" />
+                <Loader.Item height="42px" />
+              </Loader>
+            )
+          }
+        >
+          {(held) =>
+            held.length === 0 && !showLabelForm ? (
+              <EmptyStateCompact
+                assetKey="label"
+                assetClassName="size-20"
+                title={t("settings_empty_state.labels.title")}
+                description={t("settings_empty_state.labels.description")}
+                actions={
+                  isEditable
+                    ? [
+                        {
+                          label: t("settings_empty_state.labels.cta_primary"),
+                          onClick: () => {
+                            newLabel();
+                          },
                         },
-                      },
-                    ]
-                  : undefined
-              }
-              align="start"
-              rootClassName="py-20"
-            />
-          ) : (
-            projectLabelsTree?.map((label, index) => {
-              if (label.children.length > 0) {
+                      ]
+                    : undefined
+                }
+                align="start"
+                rootClassName="py-20"
+              />
+            ) : (
+              projectLabelsTree?.map((label, index) => {
+                if (label.children.length > 0) {
+                  return (
+                    <ProjectSettingLabelGroup
+                      key={label.id}
+                      label={label}
+                      labelChildren={label.children}
+                      handleLabelDelete={setSelectDeleteLabel}
+                      isUpdating={isUpdating}
+                      setIsUpdating={setIsUpdating}
+                      isLastChild={index === projectLabelsTree.length - 1}
+                      onDrop={onDrop}
+                      isEditable={isEditable}
+                    />
+                  );
+                }
                 return (
-                  <ProjectSettingLabelGroup
-                    key={label.id}
+                  <ProjectSettingLabelItem
                     label={label}
-                    labelChildren={label.children}
-                    handleLabelDelete={setSelectDeleteLabel}
-                    isUpdating={isUpdating}
+                    key={label.id}
                     setIsUpdating={setIsUpdating}
+                    handleLabelDelete={setSelectDeleteLabel}
+                    isChild={false}
                     isLastChild={index === projectLabelsTree.length - 1}
                     onDrop={onDrop}
                     isEditable={isEditable}
                   />
                 );
-              }
-              return (
-                <ProjectSettingLabelItem
-                  label={label}
-                  key={label.id}
-                  setIsUpdating={setIsUpdating}
-                  handleLabelDelete={setSelectDeleteLabel}
-                  isChild={false}
-                  isLastChild={index === projectLabelsTree.length - 1}
-                  onDrop={onDrop}
-                  isEditable={isEditable}
-                />
-              );
-            })
-          )
-        ) : (
-          !showLabelForm && (
-            <Loader className="space-y-5">
-              <Loader.Item height="42px" />
-              <Loader.Item height="42px" />
-              <Loader.Item height="42px" />
-              <Loader.Item height="42px" />
-            </Loader>
-          )
-        )}
+              })
+            )
+          }
+        </ReadGate>
       </div>
     </>
   );

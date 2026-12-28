@@ -14,7 +14,7 @@ func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map
 	settle := func(a *domain.Asset) ([]domain.ObjectKey, bool) {
 		deleted := a.ApplyDeletions(facts, cutoff)
 		keys, claimed := a.ClaimObjects(cutoff.Add(-u.d.PurgeAfter), u.d.RuntimeNow())
-		return keys, deleted || claimed
+		return keys, a.DeleteFailedCopy(cutoff) || deleted || claimed
 	}
 	// Nothing, for most: they are not locked to find it out again.
 	if keys, changed := settle(&snapshot); len(keys) == 0 && !changed {

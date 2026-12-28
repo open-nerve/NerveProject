@@ -48,15 +48,6 @@ const DEFAULTS = ["All work items", "Assigned", "Created", "Subscribed"];
 /** A toast on page: the page said something. */
 const anyToast = (page: Page) => page.getByLabel("Notifications", { exact: true }).getByRole("dialog");
 
-/** The words Update view saves of a view of Acme's own, in nerve's words: its filters and its order as given. */
-function saved(filters: Record<string, string[]>, order = "-created_at") {
-  return {
-    filters,
-    display_filters: { ...workspaceViewContent.display_filters, order_by: order },
-    display_properties: workspaceViewContent.display_properties,
-  };
-}
-
 /**
  * Opens the view named to from the header of the page of the view named from by the keyboard (its switcher's
  * CustomSearchSelect): Enter on its button opens its list, its search focused; to typed, ArrowDown makes its option the
@@ -270,7 +261,7 @@ test("H20 (page): alice's Update view, answered after Back came to another view,
   expect((await update.release()).status()).toBe(200);
   expect(await shownWithin(anyToast(page))).toBe(false);
   await expectArrival(page, workspaceViewPath(w.slug, keep.id));
-  expect(update.body).toEqual(saved({ priority: ["urgent"] }));
+  expect(update.body).toEqual({ filters: { priority: ["urgent"] } });
   const forward = recordApi(page);
   await answerTo(page, "GET", issues, async () => {
     await page.goForward();
@@ -426,7 +417,9 @@ test("H20 (page): alice works Acme's views and a view's page by the keyboard", a
     await expect(button).toHaveCount(0);
     await expectLanded(addFilterButton(pageMain(page)));
     await noteFocus(page, testInfo, "Update view saved by Enter");
-    expect(sent.body).toEqual(saved({ priority: ["low"] }, "-priority"));
+    expect(sent.body).toEqual({
+      display_filters: { ...workspaceViewContent.display_filters, order_by: "-priority" },
+    });
     expect(await viewCalls(api).read(w.alice.token, cold.id)).toEqual({ status: 200, view: await sent.answer.json() });
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
     await expectQuietConsole(page, watch);

@@ -98,30 +98,38 @@ it("a previous ID entry cannot navigate after its host has moved", async () => {
 });
 
 const pageInputs = { loaderData: undefined, actionData: undefined, matches: [] };
-it.each(["id", "archived"])("%s entry exposes a native refusal and a read-only retry", async (entry) => {
-  await mount(
-    entry === "id" ? (
-      page()
-    ) : (
-      <ArchivedPage {...pageInputs} params={{ workspaceSlug: "ws", projectId: "A", archivedIssueId: "one" }} />
-    )
-  );
-  await firstRequest();
-  const path = tab.nerve.calls[0]!.path;
-  await act(async () => {
-    tab.nerve.calls[0]!.answer(problem(403, "forbidden"));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
-  await act(async () => {
-    [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
-    await until(() => tab.nerve.to(path).length === 2, "entry retry");
-  });
-  expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([
-    ["GET", path],
-    ["GET", path],
-  ]);
-});
+it.each(["id", "archived"])(
+  "%s entry says why its read failed, with a read-only retry, and a native refusal, with none",
+  async (entry) => {
+    await mount(
+      entry === "id" ? (
+        page()
+      ) : (
+        <ArchivedPage {...pageInputs} params={{ workspaceSlug: "ws", projectId: "A", archivedIssueId: "one" }} />
+      )
+    );
+    await firstRequest();
+    const path = tab.nerve.calls[0]!.path;
+    await act(async () => {
+      tab.nerve.calls[0]!.answer(problem(503, "server_busy"));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
+    await act(async () => {
+      [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
+      await until(() => tab.nerve.to(path).length === 2, "entry retry");
+    });
+    expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([
+      ["GET", path],
+      ["GET", path],
+    ]);
+    await act(async () => {
+      tab.nerve.to(path)[1]!.answer(problem(403, "forbidden"));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
+  }
+);
 it("the archive page and its header read a guest's work item once, by which the header names it", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
   tab.nerve.calls.length = 0;

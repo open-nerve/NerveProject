@@ -14,8 +14,11 @@ import { useProjectRead } from "@/hooks/use-project-read";
 import { useProjectPreferences } from "@/hooks/store/use-project-preferences";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspace } from "@/hooks/store/use-workspace";
+import type { ShellReads } from "@/hooks/use-shell-reads";
 // lib
 import { isDenied, problemCode } from "@/lib/api-error";
+import { rereadOvertaken, type Reread } from "@/lib/overtaken-read";
+import { pageRead } from "@/lib/page-read";
 import { planningOn } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
@@ -27,11 +30,11 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  */
 export type ProjectAccess =
   | { kind: "unavailable"; retry: () => void }
-  | { kind: "loading"; reread?: () => Promise<unknown> }
+  | { kind: "loading"; reread?: Reread }
   | { kind: "not-found" }
   | { kind: "archived"; project: Project }
   | { kind: "not-member"; project: Project }
-  | { kind: "member"; project: Project };
+  | { kind: "member"; project: Project; reads: ShellReads };
 
 /**
  * The project side of what a page of a project fetches as it mounts (M3 design 3.1, 7.1), and the one decision what
@@ -42,7 +45,7 @@ export type ProjectAccess =
  * 2.2, P6a spec 2.2), by the switch predicate the gate of their pages reads (planningOn, P6a spec 2.3). A project
  * counts in the address's workspace alone, workspaceSlug's (the route's, as useWorkspaceFetch reads it; the stores'
  * current workspace follows the address a render later): one of another of his workspaces is not found here. Gives
- * what the wrapper shows.
+ * what the wrapper shows, and a member's directories' reads, which the pages inside say failed (useShellReads).
  */
 export function useProjectFetch(workspaceSlug: string | undefined, projectId: string): ProjectAccess {
   const { getWorkspaceBySlug } = useWorkspace();
@@ -58,37 +61,45 @@ export function useProjectFetch(workspaceSlug: string | undefined, projectId: st
   const workspace = workspaceSlug === undefined ? null : getWorkspaceBySlug(workspaceSlug);
   const held = getProjectById(projectId);
   const project = held && held.workspace_id === workspace?.id ? held : undefined;
-  const access = decide(read, project);
+  const decided = decide(read, project);
   // the project's own reads, a member's alone, of a project not archived: for anything else they are nothing to fetch
-  const member = access.kind === "member" ? access.project.id : undefined;
-  useSessionSWR(member ? ["PROJECT_PREFERENCES", member] : null, (id) => fetchNavigation(id));
-  useProjectLabelsRead(member);
-  useSessionSWR(member ? ["PROJECT_MEMBERS", member] : null, (id) => fetchProjectMembers(id));
-  useSessionSWR(member ? ["PROJECT_STATES", member] : null, (id) => fetchProjectStates(id));
-  const cycles = access.kind === "member" && planningOn(access.project, "cycles") ? access.project.id : undefined;
-  useSessionSWR(cycles ? ["PROJECT_CYCLES", cycles] : null, (id) => fetchCycles(id));
-  const modules = access.kind === "member" && planningOn(access.project, "modules") ? access.project.id : undefined;
-  useSessionSWR(modules ? ["PROJECT_MODULES", modules] : null, (id) => fetchModules(id));
-  return access;
+  const joined = decided.kind === "member" ? decided.project : undefined;
+  const member = joined?.id;
+  const preferences = useSessionSWR(member ? ["PROJECT_PREFERENCES", member] : null, (id) => fetchNavigation(id));
+  const labels = useProjectLabelsRead(member);
+  const members = useSessionSWR(member ? ["PROJECT_MEMBERS", member] : null, (id) => fetchProjectMembers(id));
+  const states = useSessionSWR(member ? ["PROJECT_STATES", member] : null, (id) => fetchProjectStates(id));
+  const cycles = useSessionSWR(joined && planningOn(joined, "cycles") ? ["PROJECT_CYCLES", joined.id] : null, (id) =>
+    fetchCycles(id)
+  );
+  const modules = useSessionSWR(joined && planningOn(joined, "modules") ? ["PROJECT_MODULES", joined.id] : null, (id) =>
+    fetchModules(id)
+  );
+  const reads: ShellReads = {
+    projectPreferences: pageRead(preferences),
+    labels: pageRead(labels),
+    members: pageRead(members),
+    states: pageRead(states),
+    cycles: pageRead(cycles),
+    modules: pageRead(modules),
+  };
+  return decided.kind === "member" ? { ...decided, reads } : decided;
 }
 
-/** Of the SWR answer to the read of the project, what the decision takes. */
-type Read = { data?: unknown; error?: unknown; isValidating: boolean; mutate: () => Promise<unknown> };
+/** What the project is to the caller, before a member's own reads. */
+type Decision = Exclude<ProjectAccess, { kind: "member" }> | { kind: "member"; project: Project };
 
 /**
  * The decision, in this order: nerve's refusal of the read (the project not found, else nerve not reached, unless it
- * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken: a read
- * that another read of the project overtook settles with nothing (the store gives it none, Reconciled), which SWR keeps
- * as no error and no data, its read over (not validating, which loading implies), and the wrapper reads again, its read
- * then the newest; the project as the store now gives it (none once deleted or left, or of another workspace than the
+ * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken by
+ * another read of the project, whose read again the wrapper makes (rereadOvertaken); the project as the store now gives it (none once deleted or left, or of another workspace than the
  * address's), archived whatever his role, else member_role says whether he is a member.
  */
-function decide(read: Read, project: Project | undefined): ProjectAccess {
+function decide(read: ReturnType<typeof useProjectRead>, project: Project | undefined): Decision {
   if (problemCode(read.error) === "project.not_found") return { kind: "not-found" };
   const held = read.data !== undefined && project !== undefined;
   if (read.error && (!held || isDenied(read.error))) return { kind: "unavailable", retry: () => void read.mutate() };
-  if (read.data === undefined)
-    return read.isValidating ? { kind: "loading" } : { kind: "loading", reread: read.mutate };
+  if (read.data === undefined) return { kind: "loading", reread: rereadOvertaken(read) };
   if (project === undefined) return { kind: "not-found" };
   if (project.archived_at !== null) return { kind: "archived", project };
   return project.member_role === null ? { kind: "not-member", project } : { kind: "member", project };

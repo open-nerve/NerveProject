@@ -57,8 +57,8 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
     expect.objectContaining({ group_key: "L1", sub_group_key: "high", cursor: "next:L1" }),
     expect.objectContaining({ group_key: "L2", sub_group_key: "high", cursor: "next:L2" }),
   ]);
-  expect(more("L1").disabled).toBe(true);
-  expect(more("L2").disabled).toBe(true);
+  expect(more("L1").ariaDisabled).toBe("true");
+  expect(more("L2").ariaDisabled).toBe("true");
   await act(async () => {
     tab.nerve.calls[0]!.answer(problem(503, "server_busy"));
     tab.nerve.calls[1]!.answer(
@@ -69,7 +69,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
       })
     );
   });
-  expect(more("L1").disabled).toBe(false);
+  expect(more("L1").ariaDisabled).toBeNull();
   expect(more("L2")).toBeUndefined();
   await act(async () => {
     more("L1").click();

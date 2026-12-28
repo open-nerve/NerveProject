@@ -34,7 +34,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton, deleteButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   APP,
@@ -163,7 +163,7 @@ test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes 
     await chooseFromMenu(page, "Alpha", "Edit");
     await expect(dialog).toHaveAccessibleName("Update cycle");
     await expect(name).toHaveValue("Alpha");
-    const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
+    const formDays = datesButton(dialog);
     await expect(formDays).toContainText(shownDay(a14));
     await name.fill("Sprint A");
     await pickDays(page, formDays, [a1, a20]);
@@ -199,7 +199,7 @@ test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes 
     await menusOf(wanda.email, [reads, reads]);
   });
 
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   await test.step("On Sprint A's page, its sidebar's days picked again, to end on Beta's first day, b1", async () => {
     // Nerve refuses the overlap, said, and the days are nerve's again; nothing is written.
     await dismissToasts(page);
@@ -303,7 +303,7 @@ test("G3 (page): a cycle of no days is given two on its page by its admin", asyn
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
   await page.goto(cyclePath(slug, web.id, draft.id));
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   const updated = toast(page, "Cycle updated successfully.");
   await expect(days).toContainText("Start date");
   const draftPath = `/api/v0/cycles/${draft.id}`;

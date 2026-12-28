@@ -57,8 +57,8 @@ let tab: ReturnType<typeof session>;
 beforeEach(() => {
   vi.useFakeTimers();
   decided.access = {
-    [web.id]: { kind: "member", project: web } satisfies ProjectAccess,
-    [ops.id]: { kind: "member", project: ops } satisfies ProjectAccess,
+    [web.id]: { kind: "member", project: web, reads: {} } satisfies ProjectAccess,
+    [ops.id]: { kind: "member", project: ops, reads: {} } satisfies ProjectAccess,
   };
   tab = session();
 });

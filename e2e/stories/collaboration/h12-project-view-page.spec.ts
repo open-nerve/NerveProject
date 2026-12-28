@@ -31,7 +31,7 @@ import {
   viewsPath,
   viewsRead,
 } from "../../fixtures/view-pages";
-import { savedQuery, viewCalls, viewDefaults } from "../../fixtures/views";
+import { savedQuery, viewCalls } from "../../fixtures/views";
 
 // H12's page version, a project's view's page (M7 design 3.7; P6a spec 2.2, 2.6, 2.7, 2.11; R2, R6, R9, R10, R29):
 // opened, it reads the view once, its own read whatever SWR keeps, and then the project's work items under the view's
@@ -311,11 +311,8 @@ test("H12 (page): alice changes the filters of her view and saves them by Update
   await expect(rowButton(page, "Update view")).toHaveCount(0);
   await expect(rowButton(page, "Confirming")).toHaveCount(0);
   await expectDraftControls(page, true, 1);
-  const body = {
-    filters: { priority: ["urgent"] },
-    display_filters: viewDefaults.display_filters,
-    display_properties: viewDefaults.display_properties,
-  };
+  // What the page changed of the view, and no more.
+  const body = { filters: { priority: ["urgent"] } };
   expect(saved.body).toEqual(body);
   const updated = await answer.json();
   expect(updated).toEqual({ ...mine, ...body, updated_at: updated.updated_at });
@@ -349,7 +346,7 @@ test("H12 (page): alice changes the filters of her view and saves them by Update
   await expectDraftControls(page, true, 2);
   await expect(rowButton(page, "Update view")).toBeFocused();
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  expect(refused.body).toEqual({ ...body, filters: { priority: ["urgent"], state_id: [states.Backlog] } });
+  expect(refused.body).toEqual({ filters: { priority: ["urgent"], state_id: [states.Backlog] } });
   expect(await viewCalls(api).read(w.alice.token, mine.id)).toEqual({ status: 200, view: updated });
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`409 PATCH ${change}`], [], []]);

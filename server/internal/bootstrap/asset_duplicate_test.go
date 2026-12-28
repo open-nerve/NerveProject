@@ -130,8 +130,8 @@ func TestAssetDuplicateRevalidatesImagePurpose(t *testing.T) {
 						t.Fatalf("failed copy target lost: %v", rows)
 					}
 					target, err := assetpg.New(w.pool).FindAsset(t.Context(), rows[0])
-					if err != nil || target.Metadata.Origin != domain.OriginCopy || target.Metadata.Staging != nil || len(target.Metadata.Candidates) != 1 || target.UploadExpiresAt != nil {
-						t.Fatalf("failed copy has no recovery record: %+v %v", target, err)
+					if err != nil || target.Metadata.Origin != domain.OriginCopy || target.Metadata.Staging != nil || len(target.Metadata.Candidates) != 1 || target.UploadExpiresAt != nil || target.DeletedAt == nil {
+						t.Fatalf("failed copy has no recovery record, or is not deleted: %+v %v", target, err)
 					}
 				}
 				return

@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { ChevronRightOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import { cn } from "@nerve/utils";
@@ -29,6 +30,7 @@ function BreadcrumbItemLoader() {
 }
 
 function Breadcrumbs({ className, children, onBack, isLoading = false }: BreadcrumbsProps) {
+  const { t } = useTranslation();
   const [isSmallScreen, setIsSmallScreen] = React.useState(false);
 
   React.useEffect(() => {
@@ -57,14 +59,19 @@ function Breadcrumbs({ className, children, onBack, isLoading = false }: Breadcr
 
       {isSmallScreen && childrenArray.length > 1 && (
         <>
-          <div className="flex items-center gap-2.5 p-1">
-            {onBack && (
-              <span onClick={onBack} className="text-secondary">
+          {onBack && (
+            <div className="flex items-center gap-2.5 p-1">
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label={t("common.go_back")}
+                className="rounded-sm px-1 text-secondary focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong"
+              >
                 ...
-              </span>
-            )}
-            <ChevronRightOutline className="h-3.5 w-3.5 flex-shrink-0 text-placeholder" aria-hidden="true" />
-          </div>
+              </button>
+              <ChevronRightOutline className="h-3.5 w-3.5 flex-shrink-0 text-placeholder" aria-hidden="true" />
+            </div>
+          )}
           <div className="flex min-w-0 items-center gap-2.5 p-1">
             {isLoading ? (
               <BreadcrumbItemLoader />

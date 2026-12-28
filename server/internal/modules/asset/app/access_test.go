@@ -23,6 +23,7 @@ import (
 type accessRecording struct {
 	log          []string
 	tx           sharedtest.Tx
+	ended        []error // how each transaction ended, in order
 	hosts        map[uuid.UUID]Host
 	rows         []domain.Asset
 	fail         string
@@ -71,7 +72,9 @@ func (r *accessRecording) WithinTx(ctx context.Context, fn func(context.Context)
 	}
 	r.inTx = true
 	defer func() { r.inTx = false; r.log = append(r.log, "End") }()
-	return r.tx.WithinTx(ctx, fn)
+	err := r.tx.WithinTx(ctx, fn)
+	r.ended = append(r.ended, err)
+	return err
 }
 func (r *accessRecording) LockCaller(ctx context.Context, _ shared.Actor, at time.Time) error {
 	if at.Unix() != 11 {

@@ -126,14 +126,17 @@ describe("what the user asks for while the files are read again after a change o
 
   it("reads the next page after that, by the cursor nerve has given then", async () => {
     await readingAgain();
+    await act(async () => button("content_files.more").focus());
     await click("content_files.more");
     await click("content_files.more");
     expect([says(), reads().length]).toEqual([true, 2]);
     await answer(1, files(["file-a"], "two"));
     await sent(3);
     expect([says(), names()]).toEqual([true, ["file-a"]]);
+    expect(document.activeElement).toBe(button("content_files.more"));
     await answer(2, files(["file-b"], null));
     expect([says(), names(), cursors()]).toEqual([false, ["file-a", "file-b"], [undefined, undefined, "two"]]);
+    expect(document.activeElement, "the file that came").toBe(document.querySelectorAll("li")[1]);
   });
 
   it("does both after that, in the order they were asked for", async () => {

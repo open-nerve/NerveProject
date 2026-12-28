@@ -16,8 +16,8 @@ import { closed, field, fill, submit, title } from "./fake-view-dialog";
 import { CreateUpdateViewModal } from "./modal";
 
 // The view's dialog in a workspace (M7/P6b spec 2.11, R14, R29): a new view of the workspace's own, of no project,
-// goes to the workspace with its name, description and icon and the spreadsheet's display nerve gives a view made
-// without one (WORKSPACE_VIEW_CONTENT), no filters, or with the content Save as gives it; once nerve has made it, the
+// goes to the workspace with its name, description and icon and the default views' display (DEFAULT_VIEW_DISPLAY, the
+// spreadsheet's), its filters and properties nerve's to give, or with the content Save as gives it; once nerve has made it, the
 // dialog says so by the workspace's key and shows the new view's page at the workspace's address. A change sends the
 // fields changed alone and says so by the workspace's key. Its views' store is a stand-in whose changes nerve settles
 // when the test says (fake-tab.ts); the dialog real. A project's dialog is as ever (modal.test.tsx,
@@ -34,7 +34,7 @@ const roadmap = workspaceViewOf(acme, "Roadmap", "u-me", { description: "What co
 const made = workspaceViewOf(acme, "Release", "u-me");
 /** The workspace's views list, where its dialog of a new view opens ("Add view"). */
 const list = "/acme/workspace-views";
-/** The display nerve gives a view made without one (ViewCreate; navigation.yaml), in the spreadsheet's layout. */
+/** What a view in the spreadsheet's layout shows, in nerve's words. */
 const SPREADSHEET: Pick<View, "display_filters" | "display_properties"> = {
   display_filters: {
     layout: "spreadsheet",
@@ -96,13 +96,13 @@ const answer = async (view: View) => {
 };
 const address = () => where.location?.pathname;
 
-it("makes a workspace's view of 'Add view' with its name, description and icon and the spreadsheet's display, no filters", async () => {
+it("makes a workspace's view of 'Add view' with its name, description and icon and the spreadsheet's display alone", async () => {
   await open();
   expect(title()).toBe("view.create.label");
   await fill("name", "Release");
   await submit();
   expect(ui.create.mock.calls).toStrictEqual([
-    [inAcme, { name: "Release", description: "", logo_props: {}, ...SPREADSHEET }],
+    [inAcme, { name: "Release", description: "", logo_props: {}, display_filters: SPREADSHEET.display_filters }],
   ]);
 });
 

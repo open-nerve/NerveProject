@@ -7,7 +7,8 @@
 import type { ComponentType } from "react";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
-import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
+import { useTranslation } from "@nerve/i18n";
+import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 // components
 import { usePaletteHost } from "@/components/power-k/use-palette-host";
 // lib
@@ -28,6 +29,7 @@ type Props = {
 /** The command palette: the commands' host (usePaletteHost) in a dialog, its search in the dialog's header. */
 export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerKModalWrapper(props: Props) {
   const { commandsListComponent: CommandsListComponent, context, isOpen, onClose } = props;
+  const { t } = useTranslation();
   const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({ context, isOpen, onClose });
 
   return (
@@ -38,6 +40,7 @@ export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerK
       width={EModalWidth.XXL}
       className="divide-opacity-10 flex flex-col items-center justify-center divide-y divide-subtle-1"
     >
+      <ModalTitle className="sr-only">{t("power_k.title")}</ModalTitle>
       <Command
         // An exiting list must release Ctrl+K to the document opener, not consume it as Vim navigation.
         vimBindings={isOpen}

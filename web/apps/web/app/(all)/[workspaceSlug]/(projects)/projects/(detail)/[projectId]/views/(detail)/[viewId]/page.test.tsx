@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { button, dialog, press, settle } from "@/lib/fake-dom";
+import { backOnline, button, dialog, press, settle } from "@/lib/fake-dom";
 import { Where, where } from "@/components/common/fake-quick-actions";
 import { viewPageTab } from "@/components/views/fake-view-page";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -191,6 +191,28 @@ it("reads the project's views only once its switcher opens, and another view mou
   expect(page.viewLists()).toHaveLength(1);
 });
 
+/** What the open switcher offers, and what it says besides. */
+const inSwitcher = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent?.trim();
+
+it("says in its switcher why the project's other views could not be read, with a retry, and none once nerve refuses them", async () => {
+  await opened();
+  await page.answerRead(first);
+  await page.answerList();
+  await settle();
+  await openSwitcher();
+  await until(() => page.viewLists().length === 1, "the project's views");
+  await act(async () => page.viewLists()[0]!.answer(problem(503, "server_busy")));
+  expect([inSwitcher(), said()]).toEqual([["First"], "errors.server_busy common.retry"]);
+  await press("common.retry");
+  await act(async () => page.viewLists()[1]!.answer(json(200, { data: [first, second] })));
+  expect([inSwitcher(), said()]).toEqual([["First", "Second"], undefined]);
+  await backOnline();
+  await until(() => page.viewLists().length === 3, "the project's views again");
+  await act(async () => page.viewLists()[2]!.answer(problem(403, "forbidden")));
+  expect([inSwitcher(), said()]).toEqual([["First"], "errors.forbidden"]);
+});
+
 it("is a new visit in a new session: it reads the view once more, and never says that nerve has no such view", async () => {
   await opened();
   await page.answerRead(first);
@@ -244,6 +266,12 @@ it("says why nerve could not read the view, under the crumbs, and reads it again
   await page.answerRead(first);
   expect(page.reads(first)).toHaveLength(2);
   expect(header()).toContain("common.display");
+});
+
+it("says that nerve refuses the view, with no retry, which changes nothing of that", async () => {
+  await opened();
+  await page.answerRead(first, problem(403, "forbidden"));
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("errors.forbidden");
 });
 
 it("is the views' turned-off state while the project's views are off, under the crumbs, and reads nothing", async () => {

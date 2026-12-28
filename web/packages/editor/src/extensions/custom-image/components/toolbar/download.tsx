@@ -2,6 +2,7 @@
 import { DownloadOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 export function ImageDownloadAction({
   download,
   tabIndex,
@@ -39,17 +40,15 @@ export function ImageDownloadAction({
   };
   return (
     <>
-      <button
-        type="button"
+      <PlainButton
         tabIndex={tabIndex}
         onClick={start}
-        // disabled, it would lose the focus of the one who pressed it
-        aria-disabled={busy}
+        loading={busy}
         aria-label={t(busy ? "editor.image.downloading" : "editor.image.download")}
         className="grid h-full shrink-0 place-items-center text-white"
       >
         <DownloadOutline className="size-4" />
-      </button>
+      </PlainButton>
       {busy && (
         <button
           type="button"

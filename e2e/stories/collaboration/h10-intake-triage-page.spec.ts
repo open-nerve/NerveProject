@@ -23,6 +23,7 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
+import { datesButton } from "../../fixtures/locators/controls";
 import { seenBy } from "../../fixtures/people";
 import { sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -89,7 +90,7 @@ test("H10 (page): alice snoozes the work item selected till a day of Los Angeles
   const tomorrow = await browserDay(page, 1);
   await fromMenu(page, "Snooze");
   const snoozing = page.getByRole("dialog", { name: "Snooze work item", exact: true });
-  const day = snoozing.getByRole("button", { name: "Snooze until", exact: true });
+  const day = datesButton(snoozing, "Snooze until");
   await expect(day).toHaveText(shownDay(tomorrow));
   const snoozed = await sentTo(page, "POST", triagePath(crash), () =>
     snoozing.getByRole("button", { name: "Snooze", exact: true }).click()

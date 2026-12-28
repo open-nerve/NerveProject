@@ -69,16 +69,10 @@ vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
 vi.mock("@/components/modules/progress-sidebar/root", () => ({
-  ModuleDetailsSidebar: (props: { moduleId: string; handleClose: () => void }) => {
+  ModuleDetailsSidebar: (props: { moduleId: string }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.moduleId));
-    return (
-      <aside aria-label={props.moduleId}>
-        <button type="button" onClick={props.handleClose}>
-          close
-        </button>
-      </aside>
-    );
+    return <aside aria-label={props.moduleId} />;
   },
 }));
 vi.mock("@/components/issues/issue-layouts/roots/planning-page-layout-root", () => ({
@@ -364,7 +358,7 @@ it("shows in its body the module's work items, by the module's store type, then 
   expect(aside && workItems?.compareDocumentPosition(aside)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
+it("hides and shows its sidebar by the header's toggle, and hides it by its Close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
   await act(async () => button("aria_labels.toggle_details").click());

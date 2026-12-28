@@ -156,18 +156,19 @@ function answerDialogReads(row: Issue, list: unknown) {
     else normal?.(call);
   };
 }
-/** nerve refuses the reads of the project's two lists that are out. */
-const refuseLists = () =>
+/** nerve answers the reads of the project's two lists that are out with a problem of status and code. */
+const failLists = (status: number, code: string) =>
   act(async () => {
-    for (const read of [...cycleReads(), ...moduleReads()]) read.answer(problem(403, "forbidden"));
+    for (const read of [...cycleReads(), ...moduleReads()]) read.answer(problem(status, code));
     await vi.advanceTimersByTimeAsync(20);
   });
-/** What the form says of its lists' reads nerve refused: each refusal, with its retry. */
-const refusals = () => [...(form()?.querySelectorAll('[role="alert"]') ?? [])].map((node) => node.textContent);
-/** Retries the read of the list whose refusal is the form's index'th. */
+const refuseLists = () => failLists(403, "forbidden");
+/** What the form says of its lists' reads that failed: each reason, with its retry where nerve did not refuse it. */
+const refusals = () => [...(form()?.querySelectorAll('[role="alert"]') ?? [])].map((node) => node.textContent?.trim());
+/** Retries the read of the list whose failure is the form's index'th. */
 async function retry(index: number) {
   const button = form()?.querySelectorAll('[role="alert"]')[index]?.querySelector("button");
-  expect(button?.textContent, "the refusal's retry").toBe("common.retry");
+  expect(button?.textContent, "the failure's retry").toBe("common.retry");
   await act(async () => button!.click());
 }
 /** The form's "discard", which closes it. */
@@ -333,7 +334,7 @@ it("keeps no cycle in a form whose project changed and changed back before the l
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
-it("shows under each field nerve's refusal of its project's list, with a retry; the form holds none of the copy's cycle and modules", async () => {
+it("shows under each field nerve's refusal of its project's list, with no retry; the form holds none of the copy's cycle and modules", async () => {
   await projectShown();
   await copied();
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
@@ -343,7 +344,7 @@ it("shows under each field nerve's refusal of its project's list, with a retry; 
     false,
     false,
   ]);
-  expect(refusals()).toEqual(["errors.forbidden common.retry", "errors.forbidden common.retry"]);
+  expect(refusals()).toEqual(["errors.forbidden", "errors.forbidden"]);
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
 });
@@ -352,13 +353,14 @@ it("starts the copy with what it may join once a retry of each list answers, as 
   await projectShown();
   await copied();
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
-  await refuseLists();
+  await failLists(503, "server_busy");
+  expect(refusals()).toEqual(["errors.server_busy common.retry", "errors.server_busy common.retry"]);
   // the modules' first, then the cycles' (a list read again is out, and says nothing meanwhile)
   await retry(1);
   await retry(0);
   await until(() => cycleReads().length === 2 && moduleReads().length === 2, "the reads of the two lists again");
   await answerLists();
-  expect(refusals(), "the refusals, once a retry answered").toEqual([]);
+  expect(refusals(), "the failures, once a retry answered").toEqual([]);
   expect(cycleField()?.textContent).toBe("common.cycle: Now");
   expect(moduleField()?.textContent).toBe("common.modules: Edge");
   await discard();
@@ -389,7 +391,7 @@ it("starts the copy with the modules it may join once its modules' field, opened
   });
   await until(() => moduleReads().length === 2, "the field's read of the modules");
   await answerLists();
-  expect(refusals(), "the cycles' refusal alone").toEqual(["errors.forbidden common.retry"]);
+  expect(refusals(), "the cycles' refusal alone").toEqual(["errors.forbidden"]);
   expect(moduleField()?.textContent).toBe("common.modules: Edge");
   expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
 });

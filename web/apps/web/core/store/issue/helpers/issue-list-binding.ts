@@ -77,9 +77,13 @@ export class IssueListBinding {
   get value(): PagedGroups | undefined {
     return this.permissionStale ? undefined : this.reconciled.value;
   }
+  /** Why nerve did not give a page of the list, the last of those. */
+  get pageError(): unknown {
+    return [...this.failedReads.values()].at(-1)?.error;
+  }
   /** Why the list is not shown in full, or not as new as it should be: a page nerve did not give, or a work item. */
   get error(): unknown {
-    return [...this.failedReads.values()].at(-1)?.error ?? this.root.verification.refusal(this);
+    return this.pageError ?? this.root.verification.refusal(this);
   }
   /** How many work items the list holds, those it does not show yet among them: news as it changes, not as they do. */
   get total(): number | undefined {

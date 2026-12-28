@@ -17,7 +17,6 @@ import { ModuleSidebarHeader } from "./sidebar-header";
 import { ModuleSidebarLinks } from "./sidebar-links";
 
 type Props = {
-  handleClose: () => void;
   moduleId: string;
   projectId: string;
   workspaceSlug: string;
@@ -30,7 +29,7 @@ type Props = {
  * (canWriteModules, R5) and the module is not archived; an archived module's sidebar is read-only.
  */
 export const ModuleDetailsSidebar = observer(function ModuleDetailsSidebar(props: Props) {
-  const { handleClose, moduleId, projectId, workspaceSlug } = props;
+  const { moduleId, projectId, workspaceSlug } = props;
   // store hooks
   const { getModuleById, getModuleProgress } = useModules();
   const { canWriteModules } = useUserPermissions();
@@ -56,7 +55,7 @@ export const ModuleDetailsSidebar = observer(function ModuleDetailsSidebar(props
   return (
     <div className="relative pb-2">
       <div className="flex w-full flex-col gap-5">
-        <ModuleSidebarHeader module={module} editable={editable} handleClose={handleClose} />
+        <ModuleSidebarHeader module={module} editable={editable} />
         <ModuleSidebarDetails module={module} projectId={projectId} progress={progress} editable={editable} />
       </div>
       <ModuleProgress module={module} projectId={projectId} progress={progress} />

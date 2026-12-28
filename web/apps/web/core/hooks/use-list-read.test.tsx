@@ -15,6 +15,8 @@ import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { useIssues } from "./store/use-issues";
@@ -41,6 +43,8 @@ let cache = new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // a default view's display is kept by account
+  await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   const projects = ["A", "B"].map((id) => projectOf(id, tab.workspace.id, { id }));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, projects);
   tab.nerve.calls.length = 0;
@@ -49,6 +53,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await takeDown();
   tab.app.dispose();
+  window.localStorage.clear();
 });
 
 const Page = observer(function Page({ type }: { type: TListPageType }) {

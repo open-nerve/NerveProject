@@ -4,12 +4,13 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProjectUpdate } from "@nerve/api-client";
 import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
-import { projectDetailsOf, useUpdateProjectDetails, type ProjectDetails } from "./use-update-project-details";
+import { useUpdateProjectDetails } from "./use-update-project-details";
 
 // How a project's general page changes it (M3 design 2 P3, 7.1, 7.6): the hook runs in a component drawn once, with
 // stand-ins for the project store's change and identifier check, which nerve answers when the test says, and for the
@@ -20,10 +21,10 @@ vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({ updateProject: page.updateProject, checkProjectIdentifier: page.checkProjectIdentifier }),
 }));
 
-const web = projectOf("WEB", "w-acme", { member_role: 20, description: "The site", timezone: "Asia/Shanghai" });
-const renamed: ProjectDetails = { ...projectDetailsOf(web), name: "Site", network: 0 };
-const update = (details = renamed, current = () => true) =>
-  drawnOnce(useUpdateProjectDetails)(web, "acme", details, page.setError, current);
+const web = projectOf("WEB", "w-acme", { member_role: 20 });
+const renamed: ProjectUpdate = { name: "Site", network: 0 };
+const update = (change = renamed, current = () => true) =>
+  drawnOnce(useUpdateProjectDetails)(web, "acme", change, page.setError, current);
 
 beforeEach(() => {
   page.updateProject.mockReset();
@@ -34,21 +35,9 @@ beforeEach(() => {
 });
 
 describe("useUpdateProjectDetails", () => {
-  it("sends the fields the page edits, asks nothing of an identifier unchanged, and says so", async () => {
-    await update();
-    expect(page.updateProject.mock.calls).toEqual([
-      [
-        "p-web",
-        {
-          name: "Site",
-          identifier: "WEB",
-          description: "The site",
-          network: 0,
-          logo_props: {},
-          timezone: "Asia/Shanghai",
-        },
-      ],
-    ]);
+  it("sends the change it was given, asks nothing of an identifier unchanged, and says so", async () => {
+    expect(await update()).toBe(web);
+    expect(page.updateProject.mock.calls).toEqual([["p-web", { name: "Site", network: 0 }]]);
     expect(page.checkProjectIdentifier).not.toHaveBeenCalled();
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "project_settings.general.toast.success" },
@@ -152,13 +141,11 @@ it.each([
   { cover_builtin_id: "cover-29" },
   { cover_image_asset_id: null, cover_builtin_id: null },
 ])("binds only the explicit cover fields %j with the form fields", async (cover) => {
-  expect(await update({ ...renamed, ...cover })).toBe(true);
-  const sent = page.updateProject.mock.calls[0]?.[1];
-  expect(sent).toMatchObject(cover);
-  expect(Object.keys(sent).filter((key) => key.startsWith("cover_"))).toEqual(Object.keys(cover));
+  expect(await update({ ...renamed, ...cover })).toBe(web);
+  expect(page.updateProject.mock.calls).toEqual([["p-web", { ...renamed, ...cover }]]);
 });
 it("a retired form does not dispatch an identifier check or write", async () => {
-  expect(await update({ ...renamed, identifier: "SITE" }, () => false)).toBe(false);
+  expect(await update({ ...renamed, identifier: "SITE" }, () => false)).toBeUndefined();
   expect(page.checkProjectIdentifier).not.toHaveBeenCalled();
   expect(page.updateProject).not.toHaveBeenCalled();
   expect(toasts).toEqual([]);
@@ -170,7 +157,7 @@ it("a retired form does not dispatch after the identifier check", async () => {
   const updated = update({ ...renamed, identifier: "SITE" }, () => current);
   current = false;
   answer.answer({ available: true });
-  expect(await updated).toBe(false);
+  expect(await updated).toBeUndefined();
   expect(page.updateProject).not.toHaveBeenCalled();
   expect(toasts).toEqual([]);
 });
@@ -181,7 +168,7 @@ it.each(lateSettlings)("a retired form follows neither a late $settles nor its s
   const updated = update(renamed, () => current);
   current = false;
   settle(answer);
-  expect(await updated).toBe(false);
+  expect(await updated).toBeUndefined();
   expect(toasts).toEqual([]);
   expect(page.setError).not.toHaveBeenCalled();
 });

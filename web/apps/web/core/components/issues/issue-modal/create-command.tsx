@@ -84,8 +84,8 @@ function givenOptions(root: RootStore, projectId: string, given: PlanningValues)
  * default values, so that the form holds them whatever fields it shows, and sends what it holds (useCreateCommand). As
  * it opens with its project it reads the project's two lists of what is not archived, the options; while either is out
  * its fields show loading, holding what was given; then of those it keeps the options (givenOptions), which the form
- * takes as its defaults, not as an edit. A list nerve refused its field says so, with a retry (planningRefusals). A
- * work item's edit and a draft's form start as they are and read nothing here.
+ * takes as its defaults, not as an edit. Of a list that could not be read its field says why, with a retry where nerve
+ * did not refuse it (planningRefusals). A work item's edit and a draft's form start as they are and read nothing here.
  */
 export function useCreateStart({ workspaceSlug, storeType, isNewIssue, projectId, data }: CreateStartInput) {
   const root = useContext(StoreContext);

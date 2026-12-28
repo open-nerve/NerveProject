@@ -29,6 +29,7 @@ import { useAwaitedFiles, useIssueDetailForm } from "@/hooks/issue-detail/use-is
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 
 type Props = {
@@ -187,10 +188,10 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
       )}
       <div className="flex gap-2 self-end">
         {!isEmpty && (
-          <button
-            type="button"
+          <PlainButton
             aria-label={t("save")}
             onClick={handleSubmit(onEnter)}
+            loading={isSubmitting}
             disabled={isDisabled}
             className={cn(
               "group grid size-7 place-items-center rounded-lg border border-success-subtle bg-success-subtle shadow-raised-100 duration-300",
@@ -198,7 +199,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             )}
           >
             <TickOutline className="size-4 text-success-primary" />
-          </button>
+          </PlainButton>
         )}
         <button
           type="button"

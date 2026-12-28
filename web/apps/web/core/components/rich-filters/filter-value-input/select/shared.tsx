@@ -4,21 +4,36 @@
  * See the LICENSE file for details.
  */
 
+import { useRef } from "react";
 // nerve imports
 import type { IFilterOption, TFilterValue } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+// components
+import { RetryRead } from "@/components/common/retry-read";
+// hooks
+import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+// lib
+import { failureOf } from "@/lib/page-read";
 // local imports
 import { COMMON_FILTER_ITEM_BORDER_CLASSNAME } from "../../shared";
 
-export function FilterOptionsError({ retry, disabled }: { retry: () => void; disabled?: boolean }) {
+type FilterOptionsErrorProps = { error: unknown; retry: () => void; disabled?: boolean };
+
+/** Why the options of a filter's value could not be read, beside the value, and a retry, which gives that the focus. */
+export function FilterOptionsError({ error, retry, disabled }: FilterOptionsErrorProps) {
   const { t } = useTranslation();
+  const message = useRefusalMessage();
+  const alert = useRef<HTMLDivElement>(null);
+  const again = failureOf([{ error, mutate: async () => retry() }])?.retry;
+  const toValue = () => {
+    const value = alert.current?.previousElementSibling?.querySelector("button");
+    return () => value;
+  };
   return (
-    <div role="alert" className="px-2 text-11 text-danger-primary">
-      {t("common.filter_options.load_failed")}
-      <button type="button" onClick={retry} disabled={disabled} className="ml-2 underline">
-        {t("common.retry")}
-      </button>
+    <div ref={alert} role="alert" className="flex items-center gap-1 px-2 text-11 text-danger-primary">
+      <span>{t("common.filter_options.load_failed")}</span> <span>{message(error)}</span>
+      {again && !disabled && <RetryRead onRetry={again} onward={toValue} />}
     </div>
   );
 }

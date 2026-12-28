@@ -6,10 +6,10 @@
 // page, the stores, SWR and HTTP are real (fake-workspace-view-saving.tsx); the app's header a frame.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { State } from "@nerve/api-client";
+import type { Project, State } from "@nerve/api-client";
 import { COLLECTION_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";
-import { answered } from "@/lib/auth/fake-nerve";
-import { projectOf, stateOf } from "@/store/project/fake-projects";
+import { answered, json } from "@/lib/auth/fake-nerve";
+import { labelOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
@@ -36,16 +36,17 @@ async function readStates(states: State[]) {
   );
   page.nerve.respond = respond;
 }
-/** The options of the state filter on the page of all the workspace's work items. */
-async function stateOptions() {
+/** The options of a filter on the page of all the workspace's work items. */
+async function optionsOf(word: "state_id" | "label_id") {
   const config = page
     .filter("all-issues")
-    .configManager.getConfigByProperty("state_id")
+    .configManager.getConfigByProperty(word)
     ?.getOperatorConfig(COLLECTION_OPERATOR.IN);
   expect(config?.type).toBe(FILTER_FIELD_TYPE.MULTI_SELECT);
-  if (config?.type !== FILTER_FIELD_TYPE.MULTI_SELECT) throw new Error("No state filter");
+  if (config?.type !== FILTER_FIELD_TYPE.MULTI_SELECT) throw new Error(`No filter by ${word}`);
   return typeof config.getOptions === "function" ? config.getOptions() : config.getOptions;
 }
+const stateOptions = () => optionsOf("state_id");
 
 it("offers the states of the caller's projects of the workspace as the state filter's options", async () => {
   page = await workspaceSavingTab();
@@ -59,6 +60,21 @@ it("offers the states of the caller's projects of the workspace as the state fil
   await page.open("all-issues");
   const options = await stateOptions();
   expect(options.map((option) => option.value).toSorted()).toEqual(["s-a", "s-b"]);
+});
+
+it("tells the states and the labels of several projects apart by their project", async () => {
+  page = await workspaceSavingTab();
+  const b = page.app.projectRoot.project.getProjectById("B")!;
+  await readStates([
+    stateOf(page.project, "Todo", "unstarted", 1, { id: "s-a" }),
+    stateOf(b, "Todo", "unstarted", 1, { id: "s-b" }),
+  ]);
+  await page.open("all-issues");
+  const bug = (project: Project) => labelOf(project, "Bug", 1, { id: `l-${project.id}` });
+  await act(async () => page.catalogReads()[0]!.answer(json(200, { data: [bug(page.project), bug(b)] })));
+  const labels = async (word: "state_id" | "label_id") => (await optionsOf(word)).map((option) => option.label);
+  expect(await labels("state_id")).toEqual([`Todo · ${page.project.name}`, `Todo · ${b.name}`]);
+  expect(await labels("label_id")).toEqual(["common.none", `Bug · ${page.project.name}`, `Bug · ${b.name}`]);
 });
 
 it("registers a filter again only once what it offers has changed", async () => {
@@ -82,5 +98,5 @@ it("registers a filter again only once what it offers has changed", async () => 
   expect(registered()).toEqual([]);
   await act(async () => readStates(states("Ready")));
   expect(registered()).toEqual(["state_id"]);
-  expect((await stateOptions()).map((option) => option.label)).toEqual(["Ready"]);
+  expect((await stateOptions()).map((option) => option.label)).toEqual([`Ready · ${page.project.name}`]);
 });

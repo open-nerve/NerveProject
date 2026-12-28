@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState, type ComponentType } from "react";
+import { act, Fragment, useState, type ComponentType, type ReactNode } from "react";
 import { observable, runInAction } from "mobx";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
@@ -8,10 +8,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
+import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 import { button, draw, host, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
+import { pageRead } from "@/lib/page-read";
+import { useSessionSWR } from "@/lib/use-session-swr";
 import { cycleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import type { IThemeStore } from "@/store/theme.store";
@@ -70,16 +73,10 @@ vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({
-  CycleDetailsSidebar: (props: { cycleId: string; handleClose: () => void }) => {
+  CycleDetailsSidebar: (props: { cycleId: string }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.cycleId));
-    return (
-      <aside aria-label={props.cycleId}>
-        <button type="button" onClick={props.handleClose}>
-          close
-        </button>
-      </aside>
-    );
+    return <aside aria-label={props.cycleId} />;
   },
 }));
 vi.mock("@/components/cycles/transfer-issues", () => ({
@@ -175,7 +172,13 @@ const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
  * The caller of a role in acme and in web, at the page of web's cycle of name: the cycles listed are web's Alpha and
  * Beta (not archived, in nerve's order), the page's own one too unless unlisted (its read then gives it).
  */
-async function opened(caller: Caller, name: string, fields: Partial<Cycle> = {}, unlisted = false) {
+async function opened(
+  caller: Caller,
+  name: string,
+  fields: Partial<Cycle> = {},
+  unlisted = false,
+  Shell: ComponentType<{ children?: ReactNode }> = Fragment
+) {
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects });
   const alpha = cycleOf(web, "Alpha", { status: "upcoming" });
@@ -190,7 +193,11 @@ async function opened(caller: Caller, name: string, fields: Partial<Cycle> = {},
           <Routes>
             <Route
               path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
-              element={<RouteOf Component={routeOf(Layout)} />}
+              element={
+                <Shell>
+                  <RouteOf Component={routeOf(Layout)} />
+                </Shell>
+              }
             >
               <Route index element={<RouteOf Component={routeOf(Page)} />} />
             </Route>
@@ -272,6 +279,40 @@ it.each([
   expect(sidebar()).toBe(cycle.id);
 });
 
+/** The project's wrapper: it reads the project's cycles too, and hands its read to the pages inside. */
+function ProjectShell({ children }: { children?: ReactNode }) {
+  const cycles = useSessionSWR(["PROJECT_CYCLES", useParams().projectId], (id) => held.cycles.fetchCycles(id));
+  return <ShellReadsProvider reads={{ cycles: pageRead(cycles) }}>{children}</ShellReadsProvider>;
+}
+
+it.each([
+  { failing: "cycle", shell: Fragment, lines: 1 },
+  { failing: "progress", shell: Fragment, lines: 1 },
+  { failing: "list", shell: Fragment, lines: 1 },
+  // the line of the page's work items says it (IssueListFrame), which this test stands in for
+  { failing: "list", shell: ProjectShell, lines: 0 },
+])("keeps the page as the $failing it has cannot be read again, $lines line saying so", async (row) => {
+  const { cycle, web } = await opened(its.member, "Gamma", { status: "upcoming" }, true, row.shell);
+  await held.cycles.answer("cycle", cycle);
+  await settle();
+  await held.cycles.answer("progress", {});
+  await held.cycles.answer("list", {});
+  await settle(5_000);
+  const before = held.cycles.asked().length;
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await settle();
+  const again = [`cycle of ${cycle.id}`, `progress of ${cycle.id}`, `list of ${web.id}`];
+  expect(held.cycles.asked().slice(before).toSorted()).toEqual(again.toSorted());
+  await held.cycles.refuse(row.failing, refusal(503, "server_busy"));
+  await settle();
+  expect([sidebar(), host.querySelector("[data-work-items]")]).toEqual([cycle.id, expect.anything()]);
+  // one mount: what the person has open in the page stays
+  expect(held.sidebars).toEqual([cycle.id]);
+  const lines = [...host.querySelectorAll('[role="alert"]')];
+  expect(lines).toHaveLength(row.lines);
+  for (const line of lines) expect(line.textContent).toContain("common.reread_failed");
+});
+
 /** Chooses the item of title in the menu of the header's quick actions. */
 async function chooseInHeader(title: string) {
   const menuButton = host.querySelector<HTMLButtonElement>('header button[aria-haspopup="menu"]');
@@ -326,7 +367,7 @@ it("shows in its body the banner of the cycle's transfer, which says itself whet
   expect(aside && workItems?.compareDocumentPosition(aside)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
+it("hides and shows its sidebar by the header's toggle, and hides it by its Close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
   await act(async () => button("aria_labels.toggle_details").click());

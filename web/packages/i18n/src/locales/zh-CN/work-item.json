@@ -78,8 +78,7 @@
         "kanban": "看板布局",
         "calendar": "日历布局",
         "spreadsheet": "表格布局"
-      },
-      "preferences_reread_failed": "未能重新读取本页的偏好，列表按上次读到的偏好显示。"
+      }
     },
     "drag": {
       "ordered_by": "此布局按{order}排序。",

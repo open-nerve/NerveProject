@@ -15,11 +15,10 @@ import { followInSession, sessionGuard } from "@/lib/in-session";
 // local imports
 import { useProjectRefusal, type ProjectFormField } from "./project-refusal";
 
-/** A project's general settings: the fields of ProjectUpdate its general page edits (M3 design 7.6). */
+/** A project's general settings: the fields of ProjectUpdate its general page edits (M3 design 7.6), its cover aside. */
 export type ProjectDetails = Required<
   Pick<ProjectUpdate, "name" | "identifier" | "description" | "network" | "logo_props" | "timezone">
-> &
-  Pick<ProjectUpdate, "cover_image_asset_id" | "cover_builtin_id">;
+>;
 
 /** A project's general settings as nerve last answered them. */
 export const projectDetailsOf = (project: Project): ProjectDetails => ({
@@ -32,48 +31,37 @@ export const projectDetailsOf = (project: Project): ProjectDetails => ({
 });
 
 /**
- * Changes a project's general settings to the values its page holds (M3 design 2 P3, 7.6). An identifier changed is
- * asked of nerve first (checkProjectIdentifier): one another project of the workspace has is said under it, and
- * nothing is sent. Else the page's fields are sent; nerve's refusal shows under the fields it names (the form's
- * setError), else in a toast (useProjectRefusal), and a change made is said so. Settles once the page has followed
- * the change, which it does only in the session the change was sent in (M3 design 7.1).
+ * Changes a project's general settings (M3 design 2 P3, 7.6). An identifier changed is asked of nerve first
+ * (checkProjectIdentifier): one another project of the workspace has is said under it, and nothing is sent. Else the
+ * change is sent as it is; nerve's refusal shows under the fields it names (the form's setError), else in a toast
+ * (useProjectRefusal), and a change made is said so. Settles once the page has followed the change, which it does only
+ * in the session the change was sent in (M3 design 7.1), with the project as nerve answered it; none when none was made.
  */
 export function useUpdateProjectDetails(): (
   project: Project,
   workspaceSlug: string,
-  details: ProjectDetails,
+  change: ProjectUpdate,
   setError: UseFormSetError<ProjectDetails>,
   current: () => boolean
-) => Promise<boolean> {
+) => Promise<Project | undefined> {
   const { updateProject, checkProjectIdentifier } = useProject();
   const { t } = useTranslation();
   const showRefusal = useProjectRefusal();
 
-  return async (project, workspaceSlug, details, setError, current) => {
+  return async (project, workspaceSlug, change, setError, current) => {
     const inSession = sessionGuard();
     const active = () => inSession() && current();
-    let accepted = false;
+    let answer: Project | undefined;
     const underField = (field: ProjectFormField, message: string) => setError(field, { type: "server", message });
-    const data: ProjectUpdate = {
-      name: details.name,
-      identifier: details.identifier,
-      description: details.description,
-      network: details.network,
-      logo_props: details.logo_props,
-      timezone: details.timezone,
-      ...(details.cover_image_asset_id !== undefined ? { cover_image_asset_id: details.cover_image_asset_id } : {}),
-      ...(details.cover_builtin_id !== undefined ? { cover_builtin_id: details.cover_builtin_id } : {}),
-    };
     await followInSession(
-      async (): Promise<"updated" | "identifier_taken" | "retired"> => {
+      async (): Promise<Project | "identifier_taken" | "retired"> => {
         if (!active()) return "retired";
-        if (details.identifier !== project.identifier) {
-          const { available } = await checkProjectIdentifier(workspaceSlug, details.identifier);
+        if (change.identifier !== undefined && change.identifier !== project.identifier) {
+          const { available } = await checkProjectIdentifier(workspaceSlug, change.identifier);
           if (!active()) return "retired";
           if (!available) return "identifier_taken";
         }
-        await updateProject(project.id, data);
-        return "updated";
+        return updateProject(project.id, change);
       },
       {
         done: (outcome) => {
@@ -83,7 +71,7 @@ export function useUpdateProjectDetails(): (
             underField("identifier", t(PROBLEM_MESSAGES["project.identifier_taken"]));
             return;
           }
-          accepted = true;
+          answer = outcome;
           setToast({
             type: TOAST_TYPE.SUCCESS,
             title: t("toast.success"),
@@ -95,6 +83,6 @@ export function useUpdateProjectDetails(): (
         },
       }
     );
-    return accepted;
+    return answer;
   };
 }

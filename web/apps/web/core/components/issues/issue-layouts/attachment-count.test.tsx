@@ -241,11 +241,16 @@ it.each([403, 503])(
     const change = await readIssue(many, problem(status, status === 403 ? "forbidden" : "server_busy"));
     expect(await change.done).toMatchObject({ status });
     expect(chips()).toEqual(["content_files.title1"]);
-    expect(toasts).toHaveLength(1);
+    // of the one work item, its row held back: the others stay
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      `common.reread_failed${status === 403 ? "errors.forbidden" : "errors.server_busy"}`
+    );
+    expect(toasts).toEqual([]);
     const retry = [...host.querySelectorAll("button")].find((node) => node.textContent === "common.retry")!;
     await act(async () => retry.click());
     const path = "/api/v0/issues/many";
     await until(() => tab.nerve.to(path).length === 2, "explicit retry");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reading_again");
     await act(async () => tab.nerve.to(path)[1]!.answer(countAnswer(many, 52)));
     await until(() => lists().length === 2, "re-read for the changed count");
     await act(async () =>

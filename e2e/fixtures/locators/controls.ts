@@ -27,3 +27,8 @@ export function saveButton(host: Page | Locator): Locator {
 export function retryButton(host: Page | Locator): Locator {
   return host.getByRole("button", { name: "Retry", exact: true });
 }
+
+/** The button of the days label names, within a page or a part of it, whatever days it says after that. */
+export function datesButton(within: Page | Locator, label = "Date range"): Locator {
+  return within.getByRole("button", { name: new RegExp(`^${label}(?::|$)`) });
+}

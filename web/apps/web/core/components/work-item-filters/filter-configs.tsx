@@ -74,6 +74,13 @@ const nameIn =
   ({ name, archived_at }: Pick<Cycle, "name" | "archived_at">) =>
     archived_at ? `${name}, ${t("common.archived")}` : name;
 
+/** A value's label on a page of several projects, each of which may have one of its name: with its project after it. */
+const ofProject = ({ projects }: Pick<FilterSources, "projects">) => {
+  const names = new Map(projects.map(({ id, name }) => [id, name]));
+  return ({ name, project_id }: Pick<State | Label, "name" | "project_id">) =>
+    names.size > 1 && names.has(project_id) ? `${name} · ${names.get(project_id)}` : name;
+};
+
 type Property = TWorkItemFilterProperty;
 /** A word's filter, and what of the page's sources it is made of: it is made again as one of those changes. */
 type Making = { of: readonly (keyof FilterSources)[]; make: (sources: FilterSources) => TFilterConfig<Property> };
@@ -85,15 +92,17 @@ const madeOf = <K extends keyof FilterSources = never>(
 /** Every word a list's filters are added and shown by, in the order they are offered in. */
 export const FILTER_CONFIGS: Record<Property, Making> = {
   state_id: madeOf(
-    ({ t, states, offers }) =>
+    ({ t, states, projects, offers }) =>
       getStateFilterConfig<Property>("state_id")({
         label: t("common.filter_options.fields.state_id"),
         isEnabled: offers("state_id") && states !== undefined,
         filterIcon: StateOutline,
         getOptionIcon: (state) => <StateGroupIcon stateGroup={state.group} color={state.color} />,
         states: states ?? [],
+        getOptionLabel: ofProject({ projects }),
       }),
-    "states"
+    "states",
+    "projects"
   ),
   state_group: madeOf(({ t, offers }) => {
     const names = {
@@ -176,12 +185,14 @@ export const FILTER_CONFIGS: Record<Property, Making> = {
         isEnabled: sources.offers("label_id") && sources.labels !== undefined,
         filterIcon: LabelsOutline,
         labels: sources.labels ?? [],
+        getOptionLabel: ofProject(sources),
         additionalOptions: [none(sources)],
         getOptionIcon: (color) => (
           <span className="flex size-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: color }} />
         ),
       }),
-    "labels"
+    "labels",
+    "projects"
   ),
   cycle_id: madeOf(
     (sources) =>

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { button } from "@/lib/fake-dom";
+import { press } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -99,12 +99,18 @@ it("a candidate can still be chosen once another work item is deleted", async ()
   await clickSelection('[role="option"]');
   expect(submit).toHaveBeenCalledExactlyOnceWith("Candidate");
 });
+it("says that nerve refuses the search, with no retry", async () => {
+  await opened();
+  await act(async () => tab.searches()[0]!.answer(problem(403, "forbidden")));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
+});
 it("names the dialog, shows a read refusal and retries only the read", async () => {
   await opened();
   await act(async () => tab.searches()[0]!.answer(problem(503, "unavailable")));
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(document.querySelector('[role="listbox"] button')).toBeNull();
-  await act(async () => button("common.retry").click());
+  await press("common.retry");
+  expect(document.activeElement).toBe(document.querySelector('[role="combobox"]'));
   await answer("Recovered");
   expect(document.querySelector('[role="alert"]')).toBeNull();
   const dialog = document.querySelector('[role="dialog"]')!;

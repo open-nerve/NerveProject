@@ -16,6 +16,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 import { CreateProjectModal } from "@/components/project/create-project-modal";
 import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
 // hooks
@@ -26,6 +27,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyProjectLink } from "@/hooks/use-copy-link";
 import { useIntakeCounts } from "@/hooks/use-intake-counts";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // local imports
 import { SidebarProjectsListItem } from "./projects-list-item";
 import { useProjectDrop } from "./use-project-drop";
@@ -42,6 +44,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
   const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
 
   const { loader, joinedProjectIds: joinedProjects } = useProject();
+  const reads = useShellReads();
   const handleOnProjectDrop = useProjectDrop();
   // the pending work items of the caller's intakes, read once for every project's intake item (P5a spec R7)
   useIntakeCounts();
@@ -130,49 +133,55 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
             leaveFrom="transform scale-100 opacity-100"
             leaveTo="transform scale-95 opacity-0"
           >
-            {loader === "init-loader" && (
-              <Loader className="w-full space-y-1.5">
-                {["first", "second", "third", "fourth"].map((row) => (
-                  <Loader.Item key={row} height="28px" />
-                ))}
-              </Loader>
-            )}
-            {workspaceSlug && isAllProjectsListOpen && (
-              <div className="flex flex-col gap-0.5">
-                <>
-                  {displayedProjects.map((projectId, index) => (
-                    <SidebarProjectsListItem
-                      key={projectId}
-                      workspaceSlug={workspaceSlug}
-                      projectId={projectId}
-                      handleCopyText={() => void copyProjectLink(projectId)}
-                      projectListType="JOINED"
-                      isLastChild={index === displayedProjects.length - 1}
-                      handleOnProjectDrop={handleOnProjectDrop}
-                    />
+            <ReadGate
+              reads={[reads.projects]}
+              held={loader === "loaded" ? displayedProjects : undefined}
+              loader={
+                <Loader className="w-full space-y-1.5">
+                  {["first", "second", "third", "fourth"].map((row) => (
+                    <Loader.Item key={row} height="28px" />
                   ))}
-                  {hasMoreProjects && (
-                    <SidebarNavItem>
-                      <button
-                        type="button"
-                        onClick={() => toggleExtendedProjectSidebar()}
-                        className="flex flex-grow items-center gap-1.5 text-13 font-medium text-tertiary"
-                        id="extended-project-sidebar-toggle"
-                      >
-                        <MoreHorizontalOutline className="size-4 flex-shrink-0" />
-                        <span>
-                          {t(isExtendedProjectSidebarOpened ? "sidebar.fewer_projects" : "sidebar.more_projects")}
-                        </span>
-                      </button>
-                    </SidebarNavItem>
-                  )}
-                </>
-              </div>
-            )}
+                </Loader>
+              }
+            >
+              {(shown) =>
+                workspaceSlug &&
+                isAllProjectsListOpen && (
+                  <div className="flex flex-col gap-0.5">
+                    {shown.map((projectId, index) => (
+                      <SidebarProjectsListItem
+                        key={projectId}
+                        workspaceSlug={workspaceSlug}
+                        projectId={projectId}
+                        handleCopyText={() => void copyProjectLink(projectId)}
+                        projectListType="JOINED"
+                        isLastChild={index === shown.length - 1}
+                        handleOnProjectDrop={handleOnProjectDrop}
+                      />
+                    ))}
+                    {hasMoreProjects && (
+                      <SidebarNavItem>
+                        <button
+                          type="button"
+                          onClick={() => toggleExtendedProjectSidebar()}
+                          className="flex flex-grow items-center gap-1.5 text-13 font-medium text-tertiary"
+                          id="extended-project-sidebar-toggle"
+                        >
+                          <MoreHorizontalOutline className="size-4 flex-shrink-0" />
+                          <span>
+                            {t(isExtendedProjectSidebarOpened ? "sidebar.fewer_projects" : "sidebar.more_projects")}
+                          </span>
+                        </button>
+                      </SidebarNavItem>
+                    )}
+                  </div>
+                )
+              }
+            </ReadGate>
           </Transition>
         </div>
 
-        {isAuthorizedUser && joinedProjects?.length === 0 && (
+        {isAuthorizedUser && loader === "loaded" && joinedProjects.length === 0 && (
           <button
             type="button"
             className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-13 leading-5 font-medium text-secondary hover:bg-surface-2"

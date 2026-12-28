@@ -15,7 +15,7 @@ import { expectQuietConsole, failedLoads, type PageWatch, requestsElsewhere, wat
 import { chooseFromMenu, cyclesPath, itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { anotherBrowser, seenBy } from "../../fixtures/people";
@@ -174,7 +174,7 @@ test("G18 (page): the admin turns Web's cycles off and on on its features page, 
     });
   await test.step("It offers no change", async () => {
     // Sprint's days are disabled, its menu holds its reads alone, no new work item, no layout.
-    await expect.soft(page.getByRole("button", { name: "Date range", exact: true }), "Sprint's days").toBeDisabled();
+    await expect.soft(datesButton(page), "Sprint's days").toBeDisabled();
     expect
       .soft(
         [

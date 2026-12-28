@@ -5,7 +5,7 @@
 // The page is fake-leaving.tsx's. A comment half written: leaving-comments.test.tsx.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { button, click, allNamed, settle } from "@/lib/fake-dom";
+import { button, click, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
@@ -361,10 +361,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   });
 });
 
-describe.each([
-  ["peek", "common.close_peek_view"],
-  ["intake", "close"],
-] as const)("leaving the %s that the notifications page previews", (kind, close) => {
+describe.each(["peek", "intake"] as const)("leaving the %s that the notifications page previews", (kind) => {
   const marked = () => tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path.includes("notification"));
 
   it("by another notification asks first; kept, that one is neither shown nor marked read", async () => {
@@ -381,12 +378,12 @@ describe.each([
   it("by its close asks first", async () => {
     await openPreview(kind);
     await refusedTitle();
-    await click(allNamed("button", close)[0]);
+    await click("close");
     await settle(400);
     expect([question() === undefined, previewed()]).toEqual([false, "n-first"]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
-    await click(allNamed("button", close)[0]);
+    await click("close");
     await settle(400);
     await discard();
     expect([question(), previewed(), tab.titleField()]).toEqual([undefined, undefined, null]);

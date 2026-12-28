@@ -17,6 +17,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { ErrorBoundary } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
+import { BESIDE_EMBED_CLOSE } from "@/components/common/embed-close";
 import { useLeave } from "@/components/common/leave-guard";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -199,16 +200,19 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
           }}
         >
           <div
-            className={cn("flex items-center gap-4 p-4", {
+            className={cn("flex items-center gap-4", embedIssue ? `min-h-[52px] pr-4 ${BESIDE_EMBED_CLOSE}` : "p-4", {
               "border-b border-subtle": isShown && peekMode === "full-screen",
             })}
           >
-            {/* one button through all the peek comes to: a press begun as the work item is read ends on it still */}
-            <Tooltip label={t("common.close_peek_view")} disabled={isMobile}>
-              <button type="button" aria-label={t("common.close_peek_view")} onClick={removeRoutePeekId}>
-                <ArrowNarrowRightOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
-              </button>
-            </Tooltip>
+            {/* One button through all the peek comes to: a press begun as the work item is read ends on it still. The
+              page that embeds the peek has its own (EmbedClose). */}
+            {!embedIssue && (
+              <Tooltip label={t("common.close_peek_view")} disabled={isMobile}>
+                <button type="button" aria-label={t("common.close_peek_view")} onClick={removeRoutePeekId}>
+                  <ArrowNarrowRightOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
+                </button>
+              </Tooltip>
+            )}
             {isShown ? (
               <ErrorBoundary key={issueId}>
                 <IssuePeekOverviewHeader

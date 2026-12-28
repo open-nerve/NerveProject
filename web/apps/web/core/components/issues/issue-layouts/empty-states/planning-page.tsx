@@ -12,6 +12,7 @@ import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-w
 // local imports
 import { useAddExistingRequest } from "../command-host";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
+import { NoMatchEmptyState } from "./no-match";
 
 /**
  * A planning page without work items to show (P5b spec 2.6, P6b spec 2.2, 2.7), in its domain's words: once its list is
@@ -50,18 +51,7 @@ export const PlanningPageEmptyState = observer(function PlanningPageEmptyState(p
           description={t(empty.readOnly.description)}
         />
       ) : pageWorkItemFilter?.hasActiveFilters ? (
-        <EmptyStateDetailed
-          assetKey="search"
-          title={t("common_empty_state.search.title")}
-          description={t("common_empty_state.search.description")}
-          actions={[
-            {
-              label: t("project_issues.empty_state.issues_empty_filter.secondary_button.text"),
-              onClick: pageWorkItemFilter.clearFilters,
-              variant: "secondary",
-            },
-          ]}
-        />
+        <NoMatchEmptyState onClear={pageWorkItemFilter.clearFilters} />
       ) : (
         <EmptyStateDetailed
           assetKey="work-item"

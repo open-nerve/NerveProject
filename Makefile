@@ -180,7 +180,7 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 # make dist 与发布闸用的，还有发布作业调的 deploy/release-publish.sh），再拿守卫核这个仓库。各核什么，写在脚本开头。都不属于
 # 任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## tools/ 下各守卫的测试与它们对仓库的核（关键词、翻译键、故事编号、导入与分层、工作流、部署文档……），前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## tools/ 下各守卫的测试与它们对仓库的核（关键词、翻译键、故事编号、导入与分层、工作流、部署文档……），前端类型检查、oxlint、格式检查、中英文翻译键一致（需要 Node）
 	node --test --test-reporter=dot "tools/*.test.mjs"
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs

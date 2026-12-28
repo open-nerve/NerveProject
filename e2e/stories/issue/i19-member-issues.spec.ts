@@ -462,7 +462,10 @@ test("I19 (page): the header of a member's work items has its controls in sight,
   const crumb = page.getByText(`${LONG_NAME} Work`, { exact: true });
   await expectInSight(page, path, crumb, displayButton(page), [1280, 900]);
   await expectInSight(page, path, crumb, page.getByRole("button", { name: "Toggle details", exact: true }), [480, 390]);
-  await expectInSight(page, path, page.getByRole("link", { name: "Subscribed", exact: true }), undefined, [1280, 768]);
+  const tab = page.getByRole("link", { name: "Subscribed", exact: true });
+  await expectInSight(page, path, tab, undefined, [1280, 768]);
+  // beside the card on a window this narrow the crumb has no room left at all
+  await expectInSight(page, path, tab, displayButton(page), [768]);
 });
 
 // A label selected from a visible detail remains a real restriction after a cold profile reload, its option still
@@ -485,11 +488,9 @@ test("I19 (page): a label selected still restricts a member's work items after a
   await page.keyboard.press("Escape");
   await closePeekButton(peek).click();
   await addCondition(page, "Label");
-  expect(
-    (
-      await answerTo(page, "GET", path, () => page.getByRole("option", { name: seed.label.name, exact: true }).click())
-    ).status()
-  ).toBe(200);
+  // with its project's name beside it: the page is of several projects, whose labels may be called the same
+  const labelled = { name: `${seed.label.name} · ${seed.project.name}`, exact: true };
+  expect((await answerTo(page, "GET", path, () => page.getByRole("option", labelled).click())).status()).toBe(200);
   await page.keyboard.press("Escape");
   await profileRows(page, [seed.assigned.id]);
   const before = [`GET /api/v0/workspaces/${seed.slug}/labels`, `GET /api/v0/projects/${seed.project.id}/labels`];
@@ -498,7 +499,7 @@ test("I19 (page): a label selected still restricts a member's work items after a
   await profileRows(page, [seed.assigned.id]);
   expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ relation: "assigned", label_id: seed.label.id });
   await expect(removeFilterButtons(page)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: seed.label.name, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", labelled)).toBeVisible();
   await expect.poll(() => watch.apiRequests.filter(isLabelRead)).toEqual([...before, before[0]]);
   await expectListPageQuiet(page, watch);
 });

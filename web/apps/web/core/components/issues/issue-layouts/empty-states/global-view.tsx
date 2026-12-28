@@ -23,6 +23,7 @@ import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
 import { workspacePageId } from "@/lib/views/page-id";
 // local imports
 import { DraftBusyContext } from "../draft-busy";
+import { NoMatchEmptyState } from "./no-match";
 
 /**
  * A workspace's view's page with no work items to show (M7/P6b spec 2.8, R24), of the route's workspace and view: while
@@ -56,22 +57,7 @@ export const GlobalViewEmptyState = observer(function GlobalViewEmptyState() {
       return !!project && joinedAndUnarchived(project);
     });
 
-  if (pageFilter?.hasActiveFilters)
-    return (
-      <EmptyStateDetailed
-        assetKey="search"
-        title={t("common_empty_state.search.title")}
-        description={t("common_empty_state.search.description")}
-        actions={[
-          {
-            label: t("project_issues.empty_state.issues_empty_filter.secondary_button.text"),
-            onClick: pageFilter.clearFilters,
-            disabled: busy,
-            variant: "secondary",
-          },
-        ]}
-      />
-    );
+  if (pageFilter?.hasActiveFilters) return <NoMatchEmptyState onClear={pageFilter.clearFilters} disabled={busy} />;
 
   if (!hasProjects)
     return (

@@ -4,7 +4,15 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { moveWithinApp } from "../../fixtures/addresses";
-import { addProjectMembers, createProject, readProjectPreferences, type Api } from "../../fixtures/api";
+import { failedLoads } from "../../fixtures/browser";
+import {
+  addProjectMembers,
+  createProject,
+  projectMembershipOf,
+  projectMemberWrites,
+  readProjectPreferences,
+  type Api,
+} from "../../fixtures/api";
 import { createIssueReaction } from "../../fixtures/comments";
 import {
   expectListOrder,
@@ -26,8 +34,9 @@ import {
   type MemberProject,
   type Recorded,
 } from "../../fixtures/read-again";
-import { holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
+import { busyOnce, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { pageMain } from "../../fixtures/view-pages";
 
 /** Has the member's page list the project by state in layout, in the order its work items were made. */
 async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanban") {
@@ -46,12 +55,17 @@ async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanb
   });
 }
 
-/** Has group, of the list or the board, show the work items of its next page too, which its button asks for. */
+/**
+ * Has group, of the list or the board, show the work items of its next page too, which its button asks for: the focus
+ * goes from it to the first that came.
+ */
 async function readOn(page: Page, group: Locator, ids: readonly string[]) {
+  const held = await group.locator('[id^="issue_"]').count();
   // By the keyboard, as the group's quick add may lie over the button.
   await group.getByRole("button", { name: "Load more" }).focus();
   await page.keyboard.press("Enter");
   await expectListOrder(group, ids);
+  await expect(issueLink(group, ids[held]!)).toBeFocused();
 }
 
 /** In the peek, opened from the work item's link and then closed, the member adds an emoji to the owner's. */
@@ -69,10 +83,12 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue) {
   await expect(link).toBeFocused();
 }
 
-// A list read on to its second page and scrolled to its middle, a row's sub-work items open, stays the same list in
-// the same place as that row's work item is given an emoji in the peek, and is not read again.
+// A list read on to its second page, which fails at first, and scrolled to its middle, a row's sub-work items open,
+// stays the same list in the same place as that row's work item is given an emoji in the peek, and is not read again.
+// The line that says the page failed stays in sight however far what is under it is scrolled.
 test("C12 (read again): a list scrolled into its second page stays as it is when a work item is given an emoji in the peek", async ({
   api,
+  browserName,
   page,
 }, info) => {
   const seed = await memberProject(api, info);
@@ -91,7 +107,17 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   const { watch, queries } = await openIssueList(page, seed);
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, ids.slice(0, 50));
+  const failed = await busyOnce(page, `/api/v0/projects/${project.id}/issues`);
+  await todo.getByRole("button", { name: "Load more" }).press("Enter");
+  const line = page.getByRole("alert");
+  await expect(line).toContainText("may be incomplete or out of date");
+  await line.evaluate((element) => {
+    for (let around = element.parentElement; around; around = around.parentElement)
+      around.scrollTop = around.scrollHeight;
+  });
+  await expect(line).toBeInViewport({ ratio: 1 });
   await readOn(page, todo, ids);
+  await expect(line).toHaveCount(0);
   const row = issueBlock(todo, middle.id);
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await row.getByRole("button", { name: "Sub-work items", exact: true }).click();
@@ -102,14 +128,14 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   const list = await scrollerOf(row);
   const before = await atRest(list);
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
-  const changed = await follow(page.locator("main main"), { list, row: (await row.elementHandle())! });
+  const changed = await follow(page.locator("main"), { list, row: (await row.elementHandle())! });
   const read = queries.length;
   await reactInPeek(page, recorded, middle);
   expect(await atRest(list)).toEqual(before);
   await expectListOrder(todo, shown);
   expect(await changed()).toEqual([]);
   expect(queries).toHaveLength(read);
-  await expectListPageQuiet(page, watch);
+  await expectListPageQuiet(page, watch, { failures: [failed], errors: failedLoads(browserName, 503) });
 });
 
 // A board scrolled to its last column, which is read on to its second page and scrolled to its middle, stays the same
@@ -140,7 +166,7 @@ test("C12 (read again): a board scrolled to its last column stays as it is when 
   const before = [await atRest(column), await atRest(board)];
   expect(before[0]!.top, "how far the column is scrolled down").toBeGreaterThan(0);
   expect(before[1]!.left, "how far the board is scrolled to its end").toBeGreaterThan(0);
-  const changed = await follow(page.locator("main main"), { board, column, card: (await card.elementHandle())! });
+  const changed = await follow(page.locator("main"), { board, column, card: (await card.elementHandle())! });
   const read = queries.length;
   await reactInPeek(page, recorded, middle);
   expect([await atRest(column), await atRest(board)]).toEqual(before);
@@ -188,7 +214,7 @@ test("C12 (read again): a list scrolled into its second page keeps its rows in p
   const list = await scrollerOf(above);
   const before = await atRest(list);
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
-  const changed = await follow(page.locator("main main"), { list, row: (await above.elementHandle())! });
+  const changed = await follow(page.locator("main"), { list, row: (await above.elementHandle())! });
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads, 2);
   await issueRow(page, moved.id).click();
@@ -248,4 +274,39 @@ test("C12 (read again): a list come back to from another project's is there at o
     [states.Todo, true],
   ]);
   await expectListPageQuiet(page, watch);
+});
+
+// Taken out of the project by its owner meanwhile, the member asks for the list's next page: nerve refuses the list,
+// which says so in the rows' place, with no retry. Another project's list is read and shown all the same.
+test("C12 (read again): a list that nerve refuses once the member is taken out of its project says so, and another project's is still its own", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await memberProject(api, info);
+  const { owner, member, slug, project, states } = seed;
+  const other = await createProject(api, owner.token, slug, { name: "Other", identifier: "OTHER" });
+  await addProjectMembers(api, owner.token, other.id, [{ member_id: member.id, role: 15 }]);
+  const its = await createIssue(api, owner.token, other.id, { name: "Of the other project" });
+  const rows = await inTurn(51, (n) =>
+    createIssue(api, owner.token, project.id, { name: `Row ${n}`, state_id: states.Todo })
+  );
+  await listByState(api, seed, "list");
+  const { watch } = await openIssueList(page, seed);
+  const todo = listGroup(page, "Todo");
+  await expectListOrder(
+    todo,
+    rows.slice(0, 50).map(({ id }) => id)
+  );
+  const membership = await projectMembershipOf(api, owner.token, project.id, member.id);
+  expect(await projectMemberWrites(api, project.id).remove(owner.token, membership)).toEqual({ status: 204 });
+  await todo.getByRole("button", { name: "Load more" }).press("Enter");
+  const refused = pageMain(page).getByRole("alert");
+  await expect(refused).toHaveText("The project does not exist, or you cannot see it.");
+  await expect(refused.getByRole("button")).toHaveCount(0);
+  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`, issueRow(page, its.id));
+  await expectListPageQuiet(page, watch, {
+    failures: [`404 GET /api/v0/projects/${project.id}/issues`],
+    errors: failedLoads(browserName, 404),
+  });
 });

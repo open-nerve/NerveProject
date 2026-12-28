@@ -14,7 +14,7 @@ import { cycleCounts } from "@nerve/utils";
 // components
 import { CycleListGroupHeader } from "@/components/cycles/list/cycle-list-group-header";
 import { CyclesListItem } from "@/components/cycles/list/cycles-list-item";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 // lib
@@ -76,6 +76,8 @@ export const ActiveCycleRoot = observer(function ActiveCycleRoot(props: Props) {
   );
 });
 
+const CARDS = "grid grid-cols-1 gap-3 bg-surface-1 lg:grid-cols-2 xl:grid-cols-3";
+
 type ActiveCycleProps = Props & { cycleId: string };
 
 /**
@@ -83,7 +85,7 @@ type ActiveCycleProps = Props & { cycleId: string };
  * breakdowns, ActiveCycleStats). It reads the cycle's progress by the key the cycle's page and its preview read it by
  * (SWR shares the one read); the list page shows the card to the project's members alone, of a project not archived,
  * as it reads the project's cycles. The cards show nerve's progress of one choice (cycleCounts, R7): a cycle in
- * progress has its live one. It waits for nerve's answer, or says why nerve could not give it, with a retry. A row of
+ * progress has its live one. It waits for nerve's answer, or says why nerve could not give it (ReadGate). A row of
  * its cards takes the cycle's page to the row's work items (useEnterFiltered, P5b spec 2.8).
  */
 const ActiveCycle = observer(function ActiveCycle(props: ActiveCycleProps) {
@@ -93,8 +95,8 @@ const ActiveCycle = observer(function ActiveCycle(props: ActiveCycleProps) {
   const read = useSessionSWR(["CYCLE_PROGRESS", cycleId], (id) => fetchProgress(id));
   const enterFiltered = useEnterFiltered(workspaceSlug, projectId, cycleId);
   // derived values
-  const progress = getCycleProgress(cycleId);
-  const shown = progress && cycleCounts(progress.status, progress.live, progress.progress_snapshot);
+  const answer = getCycleProgress(cycleId);
+  const shown = answer && cycleCounts(answer.status, answer.live, answer.progress_snapshot);
 
   return (
     <div className="flex flex-col border-b border-subtle">
@@ -105,36 +107,36 @@ const ActiveCycle = observer(function ActiveCycle(props: ActiveCycleProps) {
         className="!border-b-transparent"
       />
       <Row className="bg-surface-1 pt-3 pb-6">
-        {read.error !== undefined ? (
-          <ReadFailure error={read.error} onRetry={() => void read.mutate()} />
-        ) : (
-          <div className="grid grid-cols-1 gap-3 bg-surface-1 lg:grid-cols-2 xl:grid-cols-3">
-            {shown === undefined ? (
-              <>
-                <CardLoader />
-                <CardLoader />
-                <CardLoader />
-              </>
-            ) : (
-              <>
-                <ActiveCycleProgress progress={shown} enterFiltered={enterFiltered} />
-                <ActiveCycleProductivity
-                  workspaceSlug={workspaceSlug}
-                  projectId={projectId}
-                  cycleId={cycleId}
-                  progress={shown}
-                />
-                <ActiveCycleStats
-                  workspaceSlug={workspaceSlug}
-                  projectId={projectId}
-                  cycleId={cycleId}
-                  progress={shown}
-                  enterFiltered={enterFiltered}
-                />
-              </>
-            )}
-          </div>
-        )}
+        <ReadGate
+          reads={[read]}
+          held={shown}
+          loader={
+            <div className={CARDS}>
+              <CardLoader />
+              <CardLoader />
+              <CardLoader />
+            </div>
+          }
+        >
+          {(progress) => (
+            <div className={CARDS}>
+              <ActiveCycleProgress progress={progress} enterFiltered={enterFiltered} />
+              <ActiveCycleProductivity
+                workspaceSlug={workspaceSlug}
+                projectId={projectId}
+                cycleId={cycleId}
+                progress={progress}
+              />
+              <ActiveCycleStats
+                workspaceSlug={workspaceSlug}
+                projectId={projectId}
+                cycleId={cycleId}
+                progress={progress}
+                enterFiltered={enterFiltered}
+              />
+            </div>
+          )}
+        </ReadGate>
       </Row>
     </div>
   );

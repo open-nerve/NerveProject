@@ -10,7 +10,7 @@ import { QuickAddNameField } from "./name-field";
 import type { TQuickAddIssueForm } from "../root";
 
 export const SpreadsheetQuickAddIssueForm = observer(function SpreadsheetQuickAddIssueForm(props: TQuickAddIssueForm) {
-  const { ref, projectDetail, register, error, onSubmit } = props;
+  const { ref, projectDetail, register, error, pending, onSubmit } = props;
   const { t } = useTranslation();
   return (
     <div className="pb-2">
@@ -23,6 +23,7 @@ export const SpreadsheetQuickAddIssueForm = observer(function SpreadsheetQuickAd
         <QuickAddNameField
           register={register}
           error={error}
+          pending={pending}
           className="w-full rounded-md bg-transparent py-3 text-13 leading-5 text-secondary outline-none"
         />
       </form>

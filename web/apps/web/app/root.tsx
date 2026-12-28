@@ -23,6 +23,7 @@ import type { Route } from "./+types/root";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 // local
 import { CustomErrorComponent } from "./error";
+import { Unstarted } from "./unstarted";
 // fonts
 import "@fontsource-variable/inter";
 import interVariableWoff2 from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -107,6 +108,7 @@ export function HydrateFallback() {
   return (
     <div className="relative flex h-screen w-full items-center justify-center bg-canvas">
       <LogoSpinner />
+      <Unstarted />
     </div>
   );
 }

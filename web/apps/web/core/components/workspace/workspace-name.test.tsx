@@ -37,6 +37,7 @@ afterEach(async () => {
 
 const input = (id: string) => tab.container.querySelector<HTMLInputElement>(`#${id}`)!;
 const enter = async (id: string, value: string) => {
+  await act(async () => input(id).focus());
   await type(input(id), value);
   await settle(20);
 };
@@ -197,8 +198,7 @@ it("the settings of a workspace named with punctuation change its size alone", a
   await settings!.show();
   await pickSize("workspace_settings.settings.general.errors.company_size.select_a_range");
   await settings!.send();
-  expect(sent()).toEqual(["Acme, Inc. (R&D)"]);
-  expect(tab.nerve.calls.at(-1)?.body).toMatchObject({ organization_size: "11-50" });
+  expect(tab.nerve.calls.at(-1)?.body).toEqual({ organization_size: "11-50" });
 });
 
 const leave = (id: string) =>

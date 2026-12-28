@@ -88,6 +88,41 @@ func TestDraftAssetPublishTwiceWithFiles(t *testing.T) {
 	}
 }
 
+// The cleanup, which takes no lock of the draft's, deletes one of its files
+// between the publication's listing them and its locking them: the draft is
+// published without that file, as when the cleanup had come first.
+func TestDraftAssetPublishBesideTheCleanup(t *testing.T) {
+	t.Parallel()
+	w := newObservedIssueWorld(t)
+	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Swept"}}`, w.web))
+	kept := draftAsset(t, w, d.ID, false)
+	swept := prepareAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", d.ID), "swept.txt", "text/plain", 5)
+	cleanup := holding(t, w.pool, "SELECT 1 FROM file_assets WHERE id=$1 FOR UPDATE", swept.Asset.ID)
+	req := newRequest(t, "POST", w.base+publishPath(d.ID), w.tokens["alice"], nil)
+	probe := w.observe(req)
+	response := sendInBackground(req)
+	requestBlocked(t, w.pool, probe, cleanup.Conn().PgConn().PID(), "file_assets")
+	if _, err := cleanup.Exec(t.Context(), "UPDATE file_assets SET is_deleted=true,deleted_at=now() WHERE id=$1", swept.Asset.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanup.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got := receiveWithin(t, response, 5*time.Second, "the publication")
+	if got.err != nil || got.res.StatusCode != 201 {
+		t.Fatalf("published: %+v; want 201", got)
+	}
+	w.contract.CheckResponse(t, req, got.res)
+	var issue storedIssue
+	decodeAnswer(t, string(got.body), &issue)
+	if row := findAsset(t, w, kept.Asset.ID); row.Placement.IssueID != issue.ID {
+		t.Errorf("the other file is %+v; want it the work item's", row)
+	}
+	if row := findAsset(t, w, swept.Asset.ID); row.Placement.DraftID != d.ID || row.DeletedAt == nil {
+		t.Errorf("the deleted file is %+v; want it where it was", row)
+	}
+}
+
 // A successful final with a losing candidate is publishable. The old complete
 // cannot attach itself again after the draft is consumed, and recovery retains
 // both immutable objects until the normal cleanup protocol removes the loser.

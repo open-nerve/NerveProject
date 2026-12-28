@@ -6,9 +6,11 @@
 
 import { observer } from "mobx-react";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // local imports
 import { GroupList } from "./group-list";
 import { ProjectStateLoader } from "./loader";
@@ -23,12 +25,14 @@ export const ProjectStateRoot = observer(function ProjectStateRoot(props: TProje
   // hooks
   const { getGroupedProjectStates } = useProjectState();
   const { can } = useUserPermissions();
+  const reads = useShellReads();
   // derived values
   const groupedStates = getGroupedProjectStates(projectId);
   const isEditable = can("state.update", workspaceSlug, projectId);
 
-  // Loader
-  if (!groupedStates) return <ProjectStateLoader />;
-
-  return <GroupList projectId={projectId} groupedStates={groupedStates} isEditable={isEditable} />;
+  return (
+    <ReadGate reads={[reads.states]} held={groupedStates} loader={<ProjectStateLoader />}>
+      {(held) => <GroupList projectId={projectId} groupedStates={held} isEditable={isEditable} />}
+    </ReadGate>
+  );
 });

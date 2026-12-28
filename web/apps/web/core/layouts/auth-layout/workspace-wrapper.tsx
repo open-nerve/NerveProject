@@ -19,10 +19,12 @@ import WorkSpaceNotAvailable from "@/app/assets/workspace/workspace-not-availabl
 import { SessionUnavailable } from "@/components/account/session-unavailable";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 import { NerveLogo } from "@/components/common/nerve-logo";
+import { PageMain } from "@/components/common/page-main";
 import { PageHead } from "@/components/core/page-title";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 import { useSignOut } from "@/components/common/use-sign-out";
 // local imports
 import { useWorkspaceFetch } from "./use-workspace-fetch";
@@ -63,7 +65,7 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
   // a workspace that is not among the caller's: it does not exist, or he is not a member of it (M3 design 8.3)
   if (access.kind === "not-found") {
     return (
-      <div className="relative flex h-full w-full flex-col items-center justify-center bg-surface-2">
+      <PageMain className="relative flex h-full w-full flex-col items-center justify-center bg-surface-2">
         <div className="relative container mx-auto flex h-full w-full flex-col overflow-hidden overflow-y-auto px-5 py-14 md:px-0">
           <div className="relative flex flex-shrink-0 items-center justify-between gap-4">
             <div className="z-10 flex-shrink-0 bg-surface-2 py-4">
@@ -111,9 +113,9 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
 
           <div className="absolute top-0 bottom-0 left-4 w-0 bg-layer-1 md:w-0.5" />
         </div>
-      </div>
+      </PageMain>
     );
   }
 
-  return <>{children}</>;
+  return <ShellReadsProvider reads={access.reads}>{children}</ShellReadsProvider>;
 });

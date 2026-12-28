@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { isEqual } from "lodash-es";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
@@ -17,7 +16,8 @@ import { useViews } from "@/hooks/store/use-views";
 import { useFollowedChange } from "@/hooks/use-followed-change";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 // lib
-import { NEW_VIEW_CONTENT, WORKSPACE_VIEW_CONTENT, type ViewContent } from "@/lib/views/view-content";
+import { changedFields } from "@/lib/changed-fields";
+import { DEFAULT_VIEW_DISPLAY, type ViewContent } from "@/lib/views/view-content";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 // local imports
@@ -27,10 +27,13 @@ import { viewPath } from "./view-paths";
 /** The fields of the form under which nerve's refusals show (422 validation_failed); others show in a toast. */
 const FIELDS: readonly ViewFormField[] = ["name"];
 /**
- * What "Add view" makes a view of each container with (M7/P6b spec 2.11): a project's in the list layout, a
- * workspace's own in the spreadsheet's.
+ * What "Add view" sends of a view's content (P6a spec 2.4, R28; M7/P6b spec 2.11, R8): what it leaves out nerve gives
+ * the view (ViewCreate), all of it for a project's. A workspace's own opens as the default views beside it do.
  */
-const NEW_CONTENT = { project: NEW_VIEW_CONTENT, workspace: WORKSPACE_VIEW_CONTENT } as const;
+const NEW_CONTENT: Record<ViewContainer["kind"], ViewContent> = {
+  project: {},
+  workspace: { display_filters: DEFAULT_VIEW_DISPLAY.display_filters },
+};
 /**
  * What the dialog says once nerve has made a view of each container or changed one (M7/P6b spec 2.11, R29), its keys
  * whole.
@@ -49,13 +52,7 @@ function creation({ name, description, logo_props }: ViewFormValues, content: Vi
  * A change as nerve takes it (ViewUpdate, each field given replacing the view's): the fields changed since the form
  * opened, nothing else, so never the view's filters nor its display, which its page changes (R28).
  */
-function changes(initial: ViewFormValues, values: ViewFormValues): ViewUpdate {
-  return {
-    ...(values.name === initial.name ? {} : { name: values.name }),
-    ...(values.description === initial.description ? {} : { description: values.description }),
-    ...(isEqual(values.logo_props, initial.logo_props) ? {} : { logo_props: values.logo_props }),
-  };
-}
+const changes = (initial: ViewFormValues, values: ViewFormValues): ViewUpdate => changedFields(initial, values);
 
 type Props = {
   isOpen: boolean;

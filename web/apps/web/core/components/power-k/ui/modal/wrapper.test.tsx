@@ -20,6 +20,7 @@ vi.mock("@nerve/ui", () => ({
   EModalWidth: {},
   ModalCore: ({ children, isOpen }: { children: ReactNode; isOpen: boolean }) =>
     isOpen || ui.retainExit ? children : null,
+  ModalTitle: () => null,
 }));
 vi.mock("./footer", () => ({ PowerKModalFooter: () => null }));
 vi.mock("./header", () => ({

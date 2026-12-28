@@ -56,15 +56,23 @@ const variants = [
     },
   },
 ];
-it.each(variants)("$name exposes a current refusal and retries the original read", async ({ path, view }) => {
+/** The view, once nerve has answered its read of path with a problem of status and code: what it says of that. */
+async function failed({ path, view }: (typeof variants)[number], status: number, code: string) {
   await render(view());
   await act(async () => {
     await until(() => tab.nerve.to(path).length === 1, "initial read");
-    tab.nerve.to(path)[0]!.answer(problem(403, "forbidden"));
+    tab.nerve.to(path)[0]!.answer(problem(status, code));
     await vi.advanceTimersByTimeAsync(20);
   });
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
   expect(host.textContent).not.toContain("common.no_sibling_work_items");
+  return host.querySelector('[role="alert"]')?.textContent?.trim();
+}
+it.each(variants)("$name exposes a current refusal, with no retry", async (variant) => {
+  expect(await failed(variant, 403, "forbidden")).toBe("errors.forbidden");
+});
+it.each(variants)("$name says why its read failed and retries the original read", async (variant) => {
+  const { path } = variant;
+  expect(await failed(variant, 503, "server_busy")).toContain("errors.server_busy");
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => tab.nerve.to(path).length === 2, "retry");

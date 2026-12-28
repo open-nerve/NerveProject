@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
-import { click, draw, find, host, press, settle, type } from "@/lib/fake-dom";
+import { all, click, draw, find, host, press, settle, type } from "@/lib/fake-dom";
 import { listViews } from "@/components/views/fake-view-pages";
+import { problem } from "@/lib/auth/fake-nerve";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import type { ProjectStore } from "@/store/project/project.store";
 import { its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
-import { ME, viewOf, viewsTab } from "@/store/views/fake-views";
+import { ME, viewOf, viewRequests, viewsTab } from "@/store/views/fake-views";
 import type { ViewStore } from "@/store/views/view.store";
 import { ListPages, standInMembers } from "./fake-list-page";
 
@@ -151,4 +152,20 @@ it("keeps the favorites the list's other filters keep, and clears it with them",
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
   await press("common.filters", header());
   expect(favoritesOption()?.getAttribute("aria-pressed")).toBe("false");
+});
+
+it("keeps the project's views when nerve fails to give them again, filtered as they were, and says so", async () => {
+  const { nerve, web } = await listed(its.member);
+  await favoritesOnly();
+  const reads = () => nerve.to(viewRequests.list(web));
+  const sent = reads().length;
+  // back online: SWR reads again what the page shows, past its deduplication of the read before
+  await settle(5_000);
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await settle();
+  expect(reads()).toHaveLength(sent + 1);
+  await act(async () => reads().at(-1)!.answer(problem(503, "server_busy")));
+  await settle();
+  expect([rows(), applied()]).toEqual([["Bugs"], true]);
+  expect(all("alert").map((line) => line.textContent)).toEqual([expect.stringContaining("common.reread_failed")]);
 });

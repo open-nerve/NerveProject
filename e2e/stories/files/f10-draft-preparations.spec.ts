@@ -1,4 +1,5 @@
 import { assetRows } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileStory } from "../../fixtures/file-story";
 import { fileWorld } from "../../fixtures/file-world";
@@ -111,7 +112,7 @@ fileStory(
 );
 
 fileStory(
-  "F10 (API): image validation fails after duplicate created an unknown target; its preparation can be found and discarded without changing source bytes",
+  "F10 (API): a copy whose image validation fails is not among the draft's preparations and does not hold its publication back; the source keeps its bytes",
   async ({ api, db, uploadStatus }, info) => {
     const w = await fileWorld(api, info);
     // Ordinary attachments may hold arbitrary bytes. Copying this one as a
@@ -135,34 +136,23 @@ fileStory(
     expect(failed.response.status).toBe(422);
     expect(failed.error?.code).toBe("asset.content_invalid");
     expect(failed.data).toBeUndefined();
+    const copies = await storedRows(db, "file_assets", { draft_issue_id: w.draft.id }, "id");
+    expect(
+      await assetRows(
+        db,
+        copies.map(({ id }) => id)
+      )
+    ).toMatchObject([{ is_uploaded: false, is_deleted: true, deleted_by_id: w.owner.id }]);
     const listed = await api.GET("/api/v0/drafts/{draft_id}/asset-preparations", {
       params: { path: { draft_id: w.draft.id } },
       headers: bearer(w.owner.token),
     });
     expect(listed.response.status).toBe(200);
-    expect(listed.data?.data).toHaveLength(1);
-    const target = listed.data?.data[0];
-    if (!target) throw new Error("failed duplicate's unknown target was not discoverable");
-    expect(target.id).not.toBe(source.id);
-    expect(target).toMatchObject({ name: "source.png", state: "pending", is_bound: false });
-    expect(await draftPublished(api, w.owner.token, w.draft.id)).toMatchObject({
-      status: 409,
-      code: "asset.not_uploaded",
-    });
-    expect(await readFile(api, w.owner.token, source.id)).toEqual(bytes);
-    expect(
-      (
-        await api.DELETE("/api/v0/assets/{asset_id}", {
-          params: { path: { asset_id: target.id } },
-          headers: bearer(w.owner.token),
-        })
-      ).response.status
-    ).toBe(204);
+    expect(listed.data?.data).toEqual([]);
     expect(await draftPublished(api, w.owner.token, w.draft.id)).toMatchObject({
       status: 201,
       issue: { attachment_count: 0 },
     });
     expect(await readFile(api, w.owner.token, source.id)).toEqual(bytes);
-    expect((await assetRows(db, [target.id]))[0]?.deleted_at).not.toBeNull();
   }
 );

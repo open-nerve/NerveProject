@@ -11,7 +11,6 @@
     "api_tokens": {
       "title": "Personal Access Tokens",
       "description": "Generate secure API tokens to integrate your data with external systems and applications.",
-      "load_failed": "The tokens could not be loaded.",
       "active": "Active",
       "expired": "Expired",
       "expires_at": "Expires {date} at {time}",
@@ -82,7 +81,6 @@
     "work": "Work",
     "details": {
       "joined_on": "Joined on",
-      "load_failed": "Could not load this workspace's members.",
       "not_a_member": "This user is not a member of this workspace."
     },
     "actions": {
