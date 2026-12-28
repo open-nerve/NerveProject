@@ -123,6 +123,15 @@ it("copies an image with its link", async () => {
   );
 });
 
+it.each([
+  { image: '<image-component src="unread"></image-component>', text: "<https://x.test/a>" },
+  { image: "<image-component></image-component>", text: "<https://x.test/a>" },
+  { image: '<image-component src="unread" alt="The plan"></image-component>', text: "[The plan](https://x.test/a)" },
+])("copies the link of an image that nothing is known of with a text of its own: $image", ({ image, text }) => {
+  const description_html = `<p>a</p><a href="https://x.test/a">${image}</a>`;
+  expect(convertHTMLToMarkdown({ description_html, metaData: getEditorMetaData() })).toBe(`a\n\n${text}\n`);
+});
+
 it("copies a mention within a link as the name alone", () => {
   const markdown = convertHTMLToMarkdown({
     description_html: `<p>see <a href="https://x.test/a">what <mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component> says</a></p>`,

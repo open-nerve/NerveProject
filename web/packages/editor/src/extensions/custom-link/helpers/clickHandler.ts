@@ -38,8 +38,10 @@ export function clickHandler(): Plugin {
     props: {
       handleClick: (view, _pos, event) => open(view, event, "a", (link) => (link as HTMLAnchorElement).href),
       handleDOMEvents: {
-        // ProseMirror hears of no press on an image, which selects itself (ImageLink)
-        click: (view, event) => open(view, event, "[data-href]", (link) => link.dataset.href ?? ""),
+        // An image selects itself where it is pressed (ImageLink), and ProseMirror hears nothing of that. To select it is
+        // what most clicks on one are for, so that its link takes the key that opens links elsewhere.
+        click: (view, event) =>
+          (event.metaKey || event.ctrlKey) && open(view, event, "[data-href]", (link) => link.dataset.href ?? ""),
       },
     },
   });

@@ -437,15 +437,19 @@ it("address renewal and actual image load do not change the document; abort remo
 });
 
 const KEPT = "https://x.test/a";
-/** What a click opens on the first such element of the page, which has no layout here. */
-const clickOn = async ({ editor, host }: Awaited<ReturnType<typeof fixture>>, selector: string) => {
+/** What a click, with a key held or none, opens on the first such element of the page, which has no layout here. */
+const clickOn = async (
+  { editor, host }: Awaited<ReturnType<typeof fixture>>,
+  selector: string,
+  held: MouseEventInit = {}
+) => {
   const opened = vi.spyOn(window, "open").mockReturnValue(null);
   opened.mockClear();
   vi.spyOn(editor.view, "posAtCoords").mockReturnValue(null);
   const target = host.querySelector(selector)!;
   await act(async () => {
     for (const type of ["mousedown", "mouseup", "click"])
-      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...held }));
   });
   return [...opened.mock.calls];
 };
@@ -453,11 +457,15 @@ const clickOn = async ({ editor, host }: Awaited<ReturnType<typeof fixture>>, se
 it.each([
   ["img.image-component", `<image-component src="${SOURCE_IMAGE}"></image-component>`],
   ["[data-node-view-wrapper] span:not([data-href])", '<img src="https://x.test/i.png">'],
-])("opens the link of an image that is clicked on: %s", async (drawn, image) => {
+])("opens the link of an image that is clicked on, where it is edited with a key held: %s", async (drawn, image) => {
   const content = `<a href="${KEPT}">${image}</a>`;
   const edited = await fixture(content);
   expect(edited.host.querySelector("a")).toBeNull();
-  expect(await clickOn(edited, drawn)).toEqual([[KEPT, "_blank", "noopener,noreferrer"]]);
+  // which selects it, to be changed
+  expect(await clickOn(edited, drawn)).toEqual([]);
+  for (const held of [{ metaKey: true }, { ctrlKey: true }])
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    expect(await clickOn(edited, drawn, held)).toEqual([[KEPT, "_blank", "noopener,noreferrer"]]);
 
   const read = await fixture(content, false);
   const link = read.host.querySelector("a")!;
@@ -466,11 +474,19 @@ it.each([
   expect(await clickOn(read, drawn)).toEqual([]);
 
   const alone = await fixture(image);
-  expect(await clickOn(alone, drawn)).toEqual([]);
+  expect(await clickOn(alone, drawn, { ctrlKey: true })).toEqual([]);
+});
+it.each([
+  { says: "what the image is said to show", alt: ' alt="The plan"', name: "The plan" },
+  { says: "where it goes, where nothing is said", alt: "", name: KEPT },
+])("has a link around an image that is only read say $says", async ({ alt, name }) => {
+  const image = `<image-component src="${SOURCE_IMAGE}"${alt}></image-component>`;
+  const { host } = await fixture(`<a href="${KEPT}">${image}</a>`, false);
+  expect(host.querySelector("a")!.getAttribute("aria-label")).toBe(name);
 });
 it("selects the image whose link is clicked on, and opens nothing for its buttons", async () => {
   const tab = await fixture(`<p>a</p><a href="${KEPT}"><image-component src="${SOURCE_IMAGE}"></image-component></a>`);
-  expect(await clickOn(tab, '[aria-label="Resize image"]')).toEqual([]);
+  expect(await clickOn(tab, '[aria-label="Resize image"]', { ctrlKey: true })).toEqual([]);
   await clickOn(tab, "img.image-component");
   expect((tab.editor.state.selection as NodeSelection).node.attrs.href).toBe(KEPT);
 });

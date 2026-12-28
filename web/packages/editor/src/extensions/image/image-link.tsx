@@ -30,15 +30,25 @@ export const inItsLink = (image: DOMOutputSpec, href: Address): DOMOutputSpec =>
 /**
  * The link around an image that the editor draws. Where the image can be selected, to be changed, it is no link to the
  * browser: that would take the focus from the editor, and with it the keys that delete the image. The editor opens it at
- * a click there, as it does the link of a text (clickHandler).
+ * a click there with a key held (clickHandler). `says` is what an image shows that has no text beside it.
  */
-export function ImageLink({ editor, href, children }: { editor: Editor; href: Address; children: ReactNode }) {
+export function ImageLink({
+  editor,
+  href,
+  says,
+  children,
+}: {
+  editor: Editor;
+  href: Address;
+  says?: string | null;
+  children: ReactNode;
+}) {
   const link = linkTo(href);
   if (!link) return children;
   if (editor.isEditable) return <span data-href={link.href}>{children}</span>;
   const { class: className, ...rest } = link;
   return (
-    <a className={className} {...rest}>
+    <a className={className} aria-label={says === undefined ? undefined : says || link.href} {...rest}>
       {children}
     </a>
   );

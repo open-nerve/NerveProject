@@ -96,7 +96,7 @@ export function CustomImageBlock({
         className="group/image-component relative inline-block max-w-full"
         style={{ width: size.width, aspectRatio: size.aspectRatio ?? undefined }}
       >
-        <ImageLink editor={editor} href={node.attrs.href}>
+        <ImageLink editor={editor} href={node.attrs.href} says={node.attrs.alt}>
           <img
             className="image-component block rounded-md"
             alt=""
