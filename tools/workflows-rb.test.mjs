@@ -8,7 +8,7 @@ const { workflows } = readWorkflows();
 const sample = (name, want, change) => [name, (world) => change(world[RB].jobs, world[RB]), `${RB}: ${want}`];
 const both = (rule) => ["runtime", "runtime-release"].flatMap(rule);
 
-const step = (job, name) => theOne(job.steps, (one) => one.name === name);
+const step = (job, name) => theOne(`the step "${name}"`, job.steps, (one) => one.name === name);
 const without = (job, name) => job.steps.splice(job.steps.indexOf(step(job, name)), 1);
 const UPLOAD = { uses: "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", with: { path: "dist" } };
 const AFTER = "!cancelled() && steps.inputs.outcome == 'success'";
@@ -57,7 +57,7 @@ const SAMPLES = [
     build.environment = { name: "release" };
   }),
   sample("a checkout that keeps its credentials", "job check: a checkout without persist", ({ check }) => {
-    delete theOne(check.steps, ({ uses }) => uses?.startsWith("actions/checkout@")).with;
+    delete theOne("the step that checks out", check.steps, ({ uses }) => uses?.startsWith("actions/checkout@")).with;
   }),
   sample("runtime-release without build", "job runtime-release must need build", (jobs) => {
     delete jobs["runtime-release"].needs;

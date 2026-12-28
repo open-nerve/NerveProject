@@ -54,8 +54,8 @@ process.exitCode = code;
     { mode: 0o755 }
   );
 
-/** Runs a step, with the answer to each call it may make of gh or docker; any other call fails. */
-function run(step, answers) {
+/** Runs a step, with the answer to each call it may make of gh or docker; any other call fails. unset is left out of the environment. */
+function run(step, answers, unset) {
   for (const file of [CALLS, OUTPUT]) fs.writeFileSync(file, "");
   const { status, stderr } = spawnSync("sh", [path.join(ROOT, "deploy/release-publish.sh"), step], {
     encoding: "utf8",
@@ -67,6 +67,7 @@ function run(step, answers) {
       IMAGE,
       CALLS,
       ANSWERS: JSON.stringify(answers),
+      ...(unset && { [unset]: undefined }),
     },
   });
   const done = fs.readFileSync(CALLS, "utf8").split("\n").slice(0, -1);
@@ -148,6 +149,19 @@ test("gives no digest that is not one", () => {
     assert.equal(status, 1);
     assert.match(stderr, /cannot read the digest/);
     assert.equal(output, "");
+  }
+});
+test("stops before it asks anything when a variable it reads is not set", () => {
+  for (const [name, unset] of [
+    ["not-released", "VERSION"],
+    ["not-released", "GITHUB_REPOSITORY"],
+    ["push-images", "VERSION"],
+    ["push-images", "IMAGE"],
+  ]) {
+    const { status, stderr, done } = run(name, DOCKER, unset);
+    assert.notEqual(status, 0, `${name} without ${unset}`);
+    assert.match(stderr, new RegExp(unset));
+    assert.deepEqual(done, []);
   }
 });
 test("knows its two steps alone", () => assert.equal(run("publish", {}).status, 2));

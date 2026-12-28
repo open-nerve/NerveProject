@@ -1473,11 +1473,11 @@
     {
       "id": "plane-api-urls",
       "phase": "M8/P7",
-      "why": "网页只向 nerve 的 /api/v0/ 要东西（由生成的客户端，v0 设计 7.2）。/api/ 之后不是 v0 的都是 Plane 的地址（/api/users/、/api/workspaces/{slug}/…、/api/instances/、/api/assets/v2/ 一类），nerve 不提供。删掉的功能要回来，都得带回它的地址，也由这一条拦。../ 开头的是仓库里 api/ 目录的相对路径，不算；生成的类型不看",
+      "why": "网页只向 nerve 的 /api/v0/ 要东西（由生成的客户端，v0 设计 7.2）。/api/ 之后不是 v0 的都是 Plane 的地址（/api/users/、/api/workspaces/{slug}/…、/api/instances/、/api/assets/v2/ 一类），nerve 不提供。删掉的功能要回来，都得带回它的地址，也由这一条拦。前面紧挨着别的字的不算：那是一个叫 api 的目录（../api/、@/lib/api/）或别的网站的地址；生成的类型不看",
       "files": "web",
       "but": ["web/packages/api-client/src/schema.gen.ts"],
       "content": {
-        "source": "(?<!\\.\\.)/api/(?!v0\\b)",
+        "source": "(?<![\\w.@-])/api/(?!v0\\b)",
         "flags": ""
       },
       "samples": {
@@ -1493,7 +1493,10 @@
           "    return unwrap(await this.api.GET(\"/api/v0/workspaces\"));",
           "const spec = readFileSync(new URL(\"../../../../../api/dist/openapi.yaml\", import.meta.url), \"utf8\");",
           "      \"/api\": backend,",
-          "to=\"/api-docs\""
+          "to=\"/api-docs\"",
+          "import { client } from \"@/lib/api/client\";",
+          "import { list } from \"./api/handlers\";",
+          "// see https://example.com/api/reference"
         ]
       }
     },
@@ -2617,16 +2620,16 @@
       "path": "web/apps/web/core/components/home/user-greetings.tsx",
       "match": "Intl.DateTimeFormat(",
       "count": 1,
-      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给",
-      "until": "never"
+      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "date-writing",
       "path": "web/apps/web/core/components/workspace-notifications/card/snooze-time.ts",
       "match": "Intl.DateTimeFormat(",
       "count": 1,
-      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给",
-      "until": "never"
+      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "untranslated-text",
@@ -2729,8 +2732,8 @@
       "path": "web/apps/web/core/components/breadcrumbs/project.tsx",
       "match": "currentProjectDetails",
       "count": 6,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",
@@ -2753,8 +2756,8 @@
       "path": "web/apps/web/core/components/issues/issue-detail-widgets/sub-issues/title-actions.tsx",
       "match": "projectMemberIds",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",
@@ -2777,8 +2780,8 @@
       "path": "web/apps/web/core/components/navigation/project-header.tsx",
       "match": "currentProjectDetails",
       "count": 5,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",
@@ -2793,24 +2796,24 @@
       "path": "web/apps/web/core/components/project/confirm-project-member-remove.tsx",
       "match": "currentProjectDetails",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/project/project-feature-update.tsx",
       "match": "currentProjectDetails",
       "count": 4,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/project/settings/features-list.tsx",
       "match": "currentProjectDetails",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store",
-      "until": "never"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store。M9 收尾复核",
+      "until": "M9"
     },
     {
       "rule": "project-address-route",

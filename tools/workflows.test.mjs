@@ -32,8 +32,9 @@ const added = (name, want, on, job) => {
 };
 const RUNNER = { "runs-on": "ubuntu-24.04" };
 
-const step = (job, name) => theOne(job.steps, (one) => one.name === name);
-const checkout = (job) => theOne(job.steps, ({ uses }) => uses?.startsWith("actions/checkout@"));
+const step = (job, name) => theOne(`the step "${name}"`, job.steps, (one) => one.name === name);
+const checkout = (job) =>
+  theOne("the step that checks out", job.steps, ({ uses }) => uses?.startsWith("actions/checkout@"));
 const without = (job, name) => job.steps.splice(job.steps.indexOf(step(job, name)), 1);
 const edit = (one, part, by) => (one.run = swapped(one.run, part, by));
 
@@ -174,6 +175,13 @@ const SAMPLES = [
   release("publish that asks after the push", FIRST, ({ publish }) => {
     const [asks] = without(publish, "Not yet released");
     publish.steps.splice(publish.steps.indexOf(step(publish, "Push the images")) + 1, 0, asks);
+  }),
+  release("publish of another commit's script", "publish must check out with exactly", ({ publish }) => {
+    checkout(publish).with.ref = "main";
+  }),
+  release("publish that checks out once more", "publish must check out with exactly", ({ publish }) => {
+    const { uses } = checkout(publish);
+    publish.steps.push({ uses, with: { "persist-credentials": false, repository: "x/y" } });
   }),
   release("publish that pushes by itself", "job publish pushes an image itself", ({ publish }) => {
     publish.steps.push({ run: 'docker push "$IMAGE:latest"' });

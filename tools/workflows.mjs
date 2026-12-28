@@ -16,7 +16,8 @@
 //   attestations write, rehearse with exactly contents write and every gh release command a draft prerelease; any other
 //   job is read only and without an environment. publish asks deploy/release-publish.sh whether the version is released
 //   right after its checkout, and the same script pushes the images, which nothing else does: how it goes about both is
-//   tools/release-publish.test.mjs's.
+//   tools/release-publish.test.mjs's. The script is the released commit's own: publish checks out with nothing but
+//   persist-credentials: false, so no ref, repository or path of another.
 // - release-build.yml: tools/workflows-rb.mjs.
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error; neither they nor their jobs have defaults (a shell of their own may run nothing).
@@ -52,6 +53,7 @@ const NOTES =
 const PUBLISH = { contents: "write", packages: "write", "id-token": "write", attestations: "write" };
 const NOT_RELEASED = "sh deploy/release-publish.sh not-released";
 const PUSH_IMAGES = "sh deploy/release-publish.sh push-images";
+const CHECKOUT = { "persist-credentials": false };
 const PUSHES = /\bdocker\s+(?:image\s+)?push\b|--push\b|\bimagetools\s+create\b/;
 
 const readOnly = (perms) =>
@@ -147,6 +149,9 @@ function release(doc, flag) {
       flag(`publish must run ${NOT_RELEASED} right after its checkout, before anything else`);
     }
     stepRunning(PUSH_IMAGES, "publish", publish, flag);
+    for (const { with: how } of using(publish, "actions/checkout")) {
+      if (!same(how, CHECKOUT)) flag(`publish must check out with exactly ${canon(CHECKOUT)} (got ${canon(how)})`);
+    }
   }
   for (const [name, job] of Object.entries(jobs)) {
     const push = stepsOf(job)

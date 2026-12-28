@@ -50,7 +50,6 @@ for (const [name, status, body, want] of SAMPLES)
     assert.equal(kind, want, message);
   });
 
-// A tool runs only where import.meta.main says so. A Node without it would do nothing and leave with 0: the gate, open.
 test("the gate itself runs, and fails without a token", () => {
   const { GITHUB_TOKEN: _, ...env } = process.env;
   const gate = spawnSync(process.execPath, [path.join(import.meta.dirname, "release-gate.mjs")], {

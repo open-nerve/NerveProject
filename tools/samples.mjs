@@ -10,10 +10,10 @@ export function swapped(text = "", part, by) {
   return text.replace(part, () => by);
 }
 
-/** The one element of a list that is so: as with a part of a text, a sample whose place has moved is to fail. */
-export function theOne(elements, isIt) {
+/** The one element of a list that is so, called what: as with a part of a text, a sample whose place has moved is to fail. */
+export function theOne(what, elements, isIt) {
   const found = elements.filter(isIt);
-  assert.equal(found.length, 1, `${found.length} elements where ${isIt}`);
+  assert.equal(found.length, 1, `there are ${found.length} of ${what}, not one: a sample changes it`);
   return found[0];
 }
 
