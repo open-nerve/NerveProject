@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -81,7 +82,11 @@ func (u *Duplicate) Execute(ctx context.Context, sourceID uuid.UUID, in domain.D
 		cancel()
 		externalErr = publicationError(ctx, externalErr)
 	}
-	return u.finish(ctx, actor, source, target, candidate, verified, externalErr)
+	copied, err := u.finish(ctx, actor, source, target, candidate, verified, externalErr)
+	if err != nil {
+		return domain.Asset{}, u.withdraw(ctx, actor, target, err)
+	}
+	return copied, nil
 }
 
 func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, target domain.Asset, candidate domain.Candidate, verified verifiedObject, externalErr error) (domain.Asset, error) {
@@ -120,4 +125,28 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 		return domain.Asset{}, err
 	}
 	return result, nil
+}
+
+// withdraw deletes the copy that failed for cause, and answers cause: nothing
+// can complete it, and a draft is not published with an unfinished file. Its
+// attempt stays recorded, for the cleanup: the storage may have the object, or
+// get it yet. A copy whose publication was committed, the answer lost, is
+// uploaded, and stays. However the request ended, there is OperationTimeout for
+// it; a copy that it does not come to is left to the cleanup.
+func (u *Duplicate) withdraw(ctx context.Context, actor shared.Actor, target domain.Asset, cause error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.d.OperationTimeout)
+	defer cancel()
+	request := HostRequest{Scope: target.Placement.Scope, Intent: RemoveAsset}
+	err := u.d.Access.Within(ctx, actor, []HostRequest{request}, []AssetAccessRequest{{ID: target.ID, Host: request}}, func(ctx context.Context, held AccessHeld) error {
+		row := held.Assets[target.ID]
+		if row.Uploaded || !row.MarkDeleted(domain.DeletionStamp{At: held.At, By: &actor.UserID}) {
+			return nil
+		}
+		_, err := u.d.Writer.SaveAsset(ctx, row)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("%w (its copy is left to the cleanup: %s)", cause, err.Error())
+	}
+	return cause
 }

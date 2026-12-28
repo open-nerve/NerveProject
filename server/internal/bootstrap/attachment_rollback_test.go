@@ -78,8 +78,8 @@ func TestAttachmentEventsRollback(t *testing.T) {
 						t.Fatalf("duplicate recovery rows=%d", len(ids))
 					}
 					copy, err := assetpg.New(w.pool).FindAsset(t.Context(), ids[0])
-					if err != nil || copy.Uploaded || copy.BoundAt != nil || copy.Metadata.Final != nil || len(copy.Metadata.Candidates) != 1 {
-						t.Fatalf("failed copy lost recovery: %+v %v", copy, err)
+					if err != nil || copy.Uploaded || copy.BoundAt != nil || copy.Metadata.Final != nil || len(copy.Metadata.Candidates) != 1 || copy.DeletedAt == nil {
+						t.Fatalf("failed copy lost its recovery record, or is not deleted: %+v %v", copy, err)
 					}
 					if _, err := files.Inspect(t.Context(), copy.Metadata.Candidates[0].Key); err != nil {
 						t.Fatal(err)

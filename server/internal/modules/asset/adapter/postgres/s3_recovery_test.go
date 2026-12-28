@@ -185,6 +185,7 @@ func s3LostDeleteResponse(t *testing.T, b *s3test.Bucket) {
 	a := w.asset(domain.ScopeIssue)
 	key := s3Key(t, 'o', a.ID)
 	putS3Recovery(t, b, key, a.ContentType)
+	a.Metadata.Origin = domain.OriginUpload // a copy without an attempt left would be deleted
 	a.Metadata.Candidates = []domain.Candidate{{ObjectRecord: domain.ObjectRecord{Key: key, Phase: domain.ObjectActive, Size: 3, ContentType: a.ContentType, SafeAfter: w.now.Add(-time.Minute)}, LeaseUntil: w.now.Add(-2 * time.Minute)}}
 	// Recovery must preserve the persisted audit, whose precision is microseconds.
 	a, err := w.store.CreateAsset(t.Context(), a)

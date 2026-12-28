@@ -30,7 +30,7 @@ type StorageMetadata struct {
 
 尚未 Inspect 的 staging/candidate 的 ETag/SHA256 为空；已发布 final 两者必有。候选目的 key 每次新建，绝不共享固定 seal key；最多三个候选（包括 reclaiming），满额时，过了 `safe_after` 的候选由这次确认就地回收（至多三个对象，与封存共用一个 `operation_timeout`），腾出位置再确认，不等每小时的清理；一个都没过才返回 503 asset.busy，`Retry-After` 是最早一个候选的 `safe_after`（2026-12-27 起；原来是固定 1 秒、要等清理）。不在 API 内做无界清理。metadata 修改持资产 U 锁，`storage_revision bigint` 每次递增；外部结果提交核对预期候选 key、phase、lease、scope，不靠旧整份 JSON 覆盖别人的候选。
 
-上传申请在同一事务记录 staging、真实 `upload_expires_at` 与 `SafeAfter`，再 CPU-only 签名；commit 成功才给调用者 URL。复制申请没有 staging/上传授权，仍先提交目标 pending 行和候选，才做外部复制。失败复制不开放一个假的 upload URL；调用者可重新发起 duplicate，旧目标按准备件和候选规则回收。
+上传申请在同一事务记录 staging、真实 `upload_expires_at` 与 `SafeAfter`，再 CPU-only 签名；commit 成功才给调用者 URL。复制申请没有 staging/上传授权，仍先提交目标 pending 行和候选，才做外部复制。失败复制不开放一个假的 upload URL；旧目标当场标成已删（§3 第 6 条），调用者可重新发起 duplicate，候选按候选规则回收。
 
 ## 2. 两种时钟与固定参数
 
@@ -59,7 +59,8 @@ type StorageMetadata struct {
 2. 在一个≤10s 的外部段里 Inspect 源，精确核大小/规范 MIME，Open(expectedETag) 流式校验摘要与图片头；Seal(expectedETag) 到候选；Inspect + Open 候选再次验证实际大小、摘要、格式。封存前后 SHA256 必须相同，ETag 只当不透明版本，不当 MD5。复制还在 Seal 前核完整源摘要与已发布 SHA256 相同；大小/MIME始终以资产声明字段为准，不改信恢复记录中的重复值。
 3. 最终提交重新取账户/父/资产锁并复验权限；scope 未变、候选仍 active 且 lease 未过期、资产仍 pending，才将它移到 final、置 is_uploaded。移除该候选条目，不复制引用；其他候选保留至安全期回收，staging 也保留至 SafeAfter。
 4. complete 竞争者若见已有 final：重新授权后返回已有 DTO，不能改写 final/审计。自己的败选候选仍被回收。若在外部阶段报错，也先在短授权事务重读一次已发布结果：只有另一请求确已成功时才可返回同一 DTO；否则原缺失/变化/无效内容/存储错误如实返回。
-5. duplicate 最终还核源 final key/摘要/不透明版本及源权限；失败目标保持 pending，不暴露候选。每次 duplicate 是新资产，不提供跨请求幂等键；响应丢失后的重复可能生成额外准备件，7 天规则负责回收。
+5. duplicate 最终还核源 final key/摘要/不透明版本及源权限；不暴露候选。每次 duplicate 是新资产，不提供跨请求幂等键；响应丢失后的重复可能生成额外准备件，7 天规则负责回收。
+6. 目标行建好之后 duplicate 无论败在哪一步（存储、复验、提交），都另开一个短授权事务把目标标成已删，再答原来的错误（2026-12-29 起；此前目标保持 pending，草稿因此发布不了）。这样的行没有上传可以确认，谁也补不完。候选记录原样留着：对象可能已经写成，或稍后才落盘，由 §4 回收。事务里先看目标：已经发布（提交成了、回答丢了）就不动它。这个事务不随请求取消，期限是一个 operation_timeout；它也没做成时（数据库不通、目标的权限刚被收回），目标留给 §4 的清理。
 
 整个外部段共用一次 deadline，两个 Open 的读取者由 app 关闭，读取或 Close 失败都不发布；请求取消沿用平台取消语义，独立 I/O 预算超时及未分类后端故障为 503 asset.storage_unavailable（Retry-After:1），不暴露磁盘路径/签名 URL。候选增补只改 metadata/revision；成功发布才更新资产业务审计。
 
@@ -71,6 +72,7 @@ type StorageMetadata struct {
 
 - live uploaded：仅可回收安全期已过的 staging、败选候选，final 始终保留。
 - live pending：仅可回收 lease+grace 已过候选；staging 保留到准备件过期或删除，不能因上传 token 过期就禁止之前已完成上传的确认。
+- live pending 的复制（origin=copy）：候选全都认领了（或一个也不剩）就同时标成已删，不等 7 天（2026-12-29 起）。reclaiming 的候选不能再发布，复制又没有上传，所以它的内容不会来了；复制中途进程被杀，留下的就是它。上传的 pending 不这样判：文件可能还在传。
 - deleted：候选/staging 仍满足 runtime 安全期才回收；final 到严格超过配置墓碑期限（默认60天）后回收。bound 的描述图片保留到 owner 删除，不因本文提前加引用垃圾回收；P2 无公开 bound 入口。
 - 物理资产行：严格超过同一配置期限且 staging/final/candidates 全空才 DELETE；SQL 自身含传入cutoff及空记录条件，不能仅靠 app 判断。保护父 FK 到这一刻才解除。
 
