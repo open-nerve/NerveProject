@@ -16,6 +16,8 @@ import { ReadGate } from "@/components/common/read-gate";
 import { MembersSettingsLoader } from "@/components/ui/loader/settings/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
+// lib
+import { failureOf } from "@/lib/page-read";
 // local imports
 import { WorkspaceInvitationsListItem } from "./invitations-list-item";
 import { WorkspaceMembersListItem } from "./members-list-item";
@@ -54,6 +56,8 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
   const pendingInvites = (
     <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
   );
+  const failure = failureOf([invitations]);
+  const isInvitesListed = !failure?.denied && !!searchedInvitationsIds?.length;
 
   return (
     <ReadGate reads={[members]} held={memberships} loader={<MembersSettingsLoader />}>
@@ -70,11 +74,9 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
           {/* a gate of its own: nerve gives the invitations to an admin alone, the members to every member */}
           {isAdmin && (
             <div className="pt-4">
-              <ReadGate
-                reads={[invitations]}
-                held={searchedInvitationsIds}
-                above={<div className="py-2">{pendingInvites}</div>}
-              >
+              {/* what could not be read, where no list says it */}
+              {failure && !isInvitesListed && <div className="py-2">{pendingInvites}</div>}
+              <ReadGate reads={[invitations]} held={searchedInvitationsIds}>
                 {(invitationIds) =>
                   invitationIds.length > 0 && (
                     <Collapsible
