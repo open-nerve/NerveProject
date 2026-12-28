@@ -39,14 +39,12 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
   const [rowDialog, setRowDialog] = useState<TRowDialog | null>(null);
   // store hooks
   const {
-    subIssues: { getError, retry, subIssuesByIssueId },
+    subIssues: { getError, retry },
   } = useIssueDetail();
   const { toggleEditIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
 
   // helpers
   const subIssueOperations = useSubIssueOperations(workspaceSlug, projectId, parentIssueId);
-  // The detail loader owns the initial read. This getter also enforces the resource's current read proof.
-  const visible = subIssuesByIssueId(parentIssueId) !== undefined;
 
   // handlers
   const openRowDialog = (kind: TRowDialog["kind"], parentId: string, issue: Issue) => {
@@ -69,18 +67,16 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
         issueId={parentIssueId}
         retry={() => retry(workspaceSlug, projectId, parentIssueId)}
       />
-      {visible && (
-        <SubIssuesListRoot
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          parentIssueId={parentIssueId}
-          rootIssueId={parentIssueId}
-          spacingLeft={6}
-          canEdit={!disabled}
-          openRowDialog={openRowDialog}
-          subIssueOperations={subIssueOperations}
-        />
-      )}
+      <SubIssuesListRoot
+        workspaceSlug={workspaceSlug}
+        projectId={projectId}
+        parentIssueId={parentIssueId}
+        rootIssueId={parentIssueId}
+        spacingLeft={6}
+        canEdit={!disabled}
+        openRowDialog={openRowDialog}
+        subIssueOperations={subIssueOperations}
+      />
 
       {rowDialog?.kind === "delete" && (
         <DeleteIssueModal
