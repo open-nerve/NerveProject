@@ -17,15 +17,14 @@ import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { ISSUE_RELATION_OPTIONS } from "@/components/relations";
 
 type Props = {
-  issueId: string;
   customButton?: React.ReactNode;
 };
 
 export const RelationActionButton = observer(function RelationActionButton(props: Props) {
-  const { customButton, issueId } = props;
+  const { customButton } = props;
   const { t } = useTranslation();
   // store hooks
-  const { toggleRelationModal } = useIssueDetailModals();
+  const { openRelationDialog } = useIssueDetailModals();
 
   // button element
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
@@ -45,7 +44,7 @@ export const RelationActionButton = observer(function RelationActionButton(props
           <CustomMenu.MenuItem
             // oxlint-disable-next-line react/no-array-index-key
             key={index}
-            onClick={() => toggleRelationModal(issueId, item.key)}
+            onClick={() => openRelationDialog(item.key)}
           >
             <div className="flex items-center gap-2">
               {item.icon(12)}

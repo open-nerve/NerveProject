@@ -50,12 +50,12 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
   const openRowDialog = (kind: TRowDialog["kind"], parentId: string, issue: Issue) => {
     setRowDialog({ kind, parentIssueId: parentId, issue });
     if (kind === "update") toggleEditIssueModal(true);
-    else toggleDeleteIssueModal(issue.id);
+    else toggleDeleteIssueModal(true);
   };
   const closeRowDialog = () => {
     setRowDialog(null);
     toggleEditIssueModal(false);
-    toggleDeleteIssueModal(null);
+    toggleDeleteIssueModal(false);
   };
 
   return (

@@ -2,13 +2,13 @@
 import { makeAutoObservable, runInAction } from "mobx";
 import type { IssueLink } from "@nerve/api-client";
 import type { TIssueRelationTypes, TWorkItemWidgets } from "@nerve/types";
-/** Relates existing work items to one, by a kind of relation. */
-type TIssueRelationModal = { issueId: string; relationType: TIssueRelationTypes };
-
 /** Gives the parent sub-work items: a new one, or existing ones. */
 type TSubIssueDialog = { kind: "create" | "existing"; parentIssueId: string };
 
-/** Presentation state belongs to one mounted detail/peek, never to the entity cache. */
+/**
+ * Presentation state belongs to one mounted detail/peek, never to the entity cache: it is of the work item that shows,
+ * and says no other's id but a sub-work item's parent.
+ */
 export class IssueDetailModals {
   active = false;
   private readonly contentDialogs = new Set<symbol>();
@@ -16,9 +16,10 @@ export class IssueDetailModals {
   subIssueDialog: TSubIssueDialog | null = null;
   isEditIssueModalOpen = false;
   isIssueLinkModalOpen = false;
-  isParentIssueModalOpen: string | null = null;
-  isDeleteIssueModalOpen: string | null = null;
-  isRelationModalOpen: TIssueRelationModal | null = null;
+  isParentIssueModalOpen = false;
+  isDeleteIssueModalOpen = false;
+  /** The kind of relation the dialog that relates existing work items relates them by, while it is open. */
+  relationDialog: TIssueRelationTypes | null = null;
   constructor(private readonly open: (widget: TWorkItemWidgets) => void) {
     makeAutoObservable(this);
   }
@@ -32,9 +33,9 @@ export class IssueDetailModals {
     this.subIssueDialog = null;
     this.isEditIssueModalOpen = false;
     this.isIssueLinkModalOpen = false;
-    this.isParentIssueModalOpen = null;
-    this.isDeleteIssueModalOpen = null;
-    this.isRelationModalOpen = null;
+    this.isParentIssueModalOpen = false;
+    this.isDeleteIssueModalOpen = false;
+    this.relationDialog = null;
   };
   get isAnyModalOpen() {
     return (
@@ -42,9 +43,9 @@ export class IssueDetailModals {
       !!this.subIssueDialog ||
       this.isEditIssueModalOpen ||
       this.isIssueLinkModalOpen ||
-      !!this.isParentIssueModalOpen ||
-      !!this.isDeleteIssueModalOpen ||
-      !!this.isRelationModalOpen
+      this.isParentIssueModalOpen ||
+      this.isDeleteIssueModalOpen ||
+      !!this.relationDialog
     );
   }
   retainContentDialog = () => {
@@ -70,14 +71,17 @@ export class IssueDetailModals {
   toggleIssueLinkModal = (value: boolean) => {
     if (this.active) this.isIssueLinkModalOpen = value;
   };
-  toggleParentIssueModal = (value: string | null) => {
+  toggleParentIssueModal = (value: boolean) => {
     if (this.active) this.isParentIssueModalOpen = value;
   };
-  toggleDeleteIssueModal = (value: string | null) => {
+  toggleDeleteIssueModal = (value: boolean) => {
     if (this.active) this.isDeleteIssueModalOpen = value;
   };
-  toggleRelationModal = (issueId: string | null, relationType: TIssueRelationTypes | null) => {
-    if (this.active) this.isRelationModalOpen = issueId && relationType ? { issueId, relationType } : null;
+  openRelationDialog = (relationType: TIssueRelationTypes) => {
+    if (this.active) this.relationDialog = relationType;
+  };
+  closeRelationDialog = () => {
+    this.relationDialog = null;
   };
   /** Opens the section that one of these dialogs has added to. */
   openWidget = (widget: TWorkItemWidgets) => {

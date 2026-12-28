@@ -34,14 +34,11 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     subIssueDialog,
     closeSubIssueDialog,
     isIssueLinkModalOpen,
-    isRelationModalOpen,
+    relationDialog,
+    closeRelationDialog,
     toggleIssueLinkModal,
-    toggleRelationModal,
     openWidget,
   } = useIssueDetailModals();
-
-  /** The kind of relation that the dialog relates by, while it is open. */
-  const relationType = isRelationModalOpen?.issueId === issueId ? isRelationModalOpen.relationType : undefined;
 
   // helper hooks
   const subIssueOperations = useSubIssueOperations(workspaceSlug, projectId, issueId);
@@ -55,8 +52,8 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
   };
 
   const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<Outcomes> => {
-    if (!relationType) throw new SessionChangedError();
-    await createRelation(workspaceSlug, projectId, issueId, relationType, [...ids]);
+    if (!relationDialog) throw new SessionChangedError();
+    await createRelation(workspaceSlug, projectId, issueId, relationDialog, [...ids]);
     openWidget("relations");
     return { confirmedIds: ids, failures: [] };
   };
@@ -97,8 +94,8 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
       <ExistingIssuesListModal
         workspaceSlug={workspaceSlug}
         projectId={projectId}
-        isOpen={!!relationType}
-        handleClose={() => toggleRelationModal(null, null)}
+        isOpen={!!relationDialog}
+        handleClose={closeRelationDialog}
         searchParams={{ for: "relation", issue_id: issueId }}
         handleOnSubmit={handleExistingIssueModalOnSubmit}
         workspaceLevelToggle

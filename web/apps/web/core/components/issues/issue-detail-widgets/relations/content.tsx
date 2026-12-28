@@ -55,12 +55,12 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
   const openRowDialog = (kind: TRowDialog["kind"], issue: Issue) => {
     setRowDialog({ kind, issue });
     if (kind === "update") toggleEditIssueModal(true);
-    else toggleDeleteIssueModal(issue.id);
+    else toggleDeleteIssueModal(true);
   };
   const closeRowDialog = () => {
     setRowDialog(null);
     toggleEditIssueModal(false);
-    toggleDeleteIssueModal(null);
+    toggleDeleteIssueModal(false);
   };
 
   // map relations to array

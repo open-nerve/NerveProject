@@ -34,7 +34,6 @@ export function IssueDetailWidgetActionButtons(props: Props) {
         }
       />
       <RelationActionButton
-        issueId={issueId}
         customButton={
           <IssueDetailWidgetButton
             title={t("issue.add.relation")}
