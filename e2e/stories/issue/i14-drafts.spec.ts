@@ -471,6 +471,69 @@ test("I14 (page): a draft saved in another tab keeps what was written there, and
   expect(await stored()).toMatchObject({ description_html: expect.stringContaining("Kept") });
 });
 
+// The editor writes the text anew, and nerve what it stores of that: neither is a change of another's. A link is.
+test("I14 (page): a save whose answer was lost is known again in whatever format its text is, but not once another changed that text's link alone", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const description_html = [
+    '<h2 style="text-align: center">Plan</h2>',
+    '<p>See <strong>the <em>plan</em></strong>, <a href="https://example.test/é?a=1&amp;b=2">the notes</a> &amp; <code>x &lt; y</code></p>',
+    "<ul><li><p>one</p><ol><li><p>two</p></li></ol></li></ul><blockquote><p>said</p></blockquote><hr>",
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul>',
+    "<pre><code>a\nb</code></pre><table><tbody><tr><th><p>Name</p></th><td><p>Value</p></td></tr></tbody></table>",
+    '<p><span data-text-color="peach">in colour</span></p><p>End</p>',
+  ].join("");
+  const draft = await createDraft(api, seed.member.token, seed.slug, { payload: { name: "Lost", description_html } });
+  await openDrafts(page, seed.slug, seed.member.email);
+  await issueRow(page, draft.id).locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const modal = modalDialog(page);
+  await expect(editable(modal)).toContainText("End");
+  const write = async (words: string) => {
+    await editable(modal).getByText("End").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(words);
+  };
+  const stored = async () => {
+    const read = await draftRead(api, seed.member.token, draft.id);
+    if (!("draft" in read)) throw new Error("the draft is gone");
+    return read.draft.payload.description_html ?? "";
+  };
+  const path = `**/api/v0/drafts/${draft.id}`;
+  /** Presses Update; nerve makes the change, and its answer does not come. */
+  const updateUnanswered = async (words: string) => {
+    await page.route(path, async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      const response = await route.fetch();
+      // a refusal of a save made on an older draft comes; the page then makes it on the one there is
+      if (response.status() !== 200) return route.fulfill({ response });
+      return route.abort("failed");
+    });
+    await update(modal);
+    await expect.poll(stored).toContain(words);
+    await expect(modal.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
+    await page.unroute(path);
+  };
+  const asks = modal.getByText("Changed elsewhere since you opened this draft: Description. Which should stay?");
+
+  await write(" first");
+  await updateUnanswered("End first");
+  await write(" second");
+  await updateUnanswered("End first second");
+  await expect(asks).toHaveCount(0);
+
+  const linked = (await stored()).replace("https://example.test/", "https://example.test/elsewhere/");
+  expect(
+    await draftUpdated(api, seed.member.token, draft.id, { payload: { name: "Lost", description_html: linked } })
+  ).toMatchObject({ status: 200 });
+  await write(" third");
+  await update(modal);
+  await expect(asks).toBeVisible();
+  expect(await stored()).toBe(linked);
+});
+
 test("I14 (page): what was typed in the form of a draft that is deleted in another tab is saved as a new draft, or asked about as the form closes", async ({
   api,
   browserName,

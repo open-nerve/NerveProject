@@ -186,13 +186,18 @@ it("what a form has saved itself is no change of another's", () => {
 const picture = (id: string) => `<image-component src="${id}"></image-component>`;
 it("what a form has sent is no change of another's though its answer was lost: nerve may have it, in its own writing", () => {
   const base = new DraftBase(opened);
-  base.input({ name: "sent", description_html: '<p data-x="1">Sent <b>words</b></p>' })(opened);
-  const stored = since({ name: "sent", description_html: "<p>Sent <b>words</b></p>" });
+  base.input({ name: "sent", description_html: '<p style="text-align: center;">Sent <b>words</b></p>' })(opened);
+  const stored = since({ name: "sent", description_html: '<p style="text-align: center">Sent <b>words</b></p>' });
   const again = { name: "later", description_html: "<p>Later</p>" };
   expect(base.input(again)(stored).payload).toMatchObject(again);
   expect(() => base.input(again)(since({ ...stored.payload, description_html: "<p>Others' words</p>" }))).toThrow(
     DraftConflict
   );
+  // the same words, linked or in another format since
+  for (const words of ['Sent <a href="/x"><b>words</b></a>', "Sent words"])
+    expect(() =>
+      base.input(again)(since({ name: "sent", description_html: `<p style="text-align: center">${words}</p>` }))
+    ).toThrow(DraftConflict);
   base.input({ description_html: picture("mine") })(stored);
   expect(() => base.input(again)(since({ name: "sent", description_html: picture("theirs") }))).toThrow(DraftConflict);
 });

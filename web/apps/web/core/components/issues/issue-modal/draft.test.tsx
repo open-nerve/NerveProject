@@ -526,13 +526,13 @@ it("what the user leaves alone follows the draft as this tab reads it, his edits
 it("the form's own save whose answer was lost is no change of another's, in nerve's writing of it too", async () => {
   await render();
   await input('input[name="name"]', "mine");
-  await input('[aria-label="description"]', '<p data-x="1">Mine</p>');
+  await input('[aria-label="description"]', '<p style="text-align: center;">Mine</p>');
   await submit();
   await act(async () => saves()[0]!.fail());
   await input('input[name="name"]', "mine again");
   await input('[aria-label="description"]', "<p>Mine again</p>");
   await submit();
-  const stored = elsewhere({ name: "mine", description_html: "<p>Mine</p>" });
+  const stored = elsewhere({ name: "mine", description_html: '<p style="text-align: center">Mine</p>' });
   await refusedFor(stored);
   expect(host.textContent).not.toContain(CONFLICT);
   expect(saves()[2]!.body).toMatchObject({
