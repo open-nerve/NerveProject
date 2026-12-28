@@ -1,7 +1,7 @@
 import { expectArrival } from "../../fixtures/addresses";
 import { shownNameOf } from "../../fixtures/auth";
 import { signInPath } from "../../fixtures/auth-pages";
-import { refuseClipboardWrites, transitionsEnded } from "../../fixtures/browser";
+import { refuseClipboardWrites } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import {
   collaborationLANPage,
@@ -9,13 +9,13 @@ import {
   expectLANClipboardWarnings,
   observeLANClipboard,
 } from "../../fixtures/issue-collaboration-page";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, createIssueRelations } from "../../fixtures/issues";
 import { createIssueLink } from "../../fixtures/links";
 import { saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
-import { commentOf } from "../../fixtures/locators/issue-detail";
+import { commentOf, descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
@@ -96,9 +96,7 @@ for (const control of [
           }
           if (control === "relation") {
             const relations = page.getByRole("button", { name: "Relations 1", exact: true });
-            await descriptionEditorMounted(page, source);
-            await relations.click();
-            await transitionsEnded(relations.locator("../.."));
+            await expandBelowDescription(descriptionEditor(page, source.id), relations);
           }
           const before = page.url();
           const requestsBefore = watch.apiRequests.length;
@@ -237,10 +235,7 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     }
     if (control === "relation") {
       const relations = page.getByRole("button", { name: "Relations 1", exact: true });
-      await descriptionEditorMounted(page, source);
-      await relations.click();
-      // A row clipped by the opening panel is not yet a visible keyboard target.
-      await transitionsEnded(relations.locator("../.."));
+      await expandBelowDescription(descriptionEditor(page, source.id), relations);
     }
     await refuseClipboardWrites(page);
     const before = page.url();

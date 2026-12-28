@@ -9,6 +9,7 @@ import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { assetOf, attachmentsOf, confirmation, holdUploads, intakeFilesWorld } from "../../fixtures/intake-files";
 import { expectHeaderOf, intakeDetail, intakeRow, selecting } from "../../fixtures/intake-pages";
+import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { descriptionOf } from "../../fixtures/locators/issue-detail";
 import { answerTo, holdAnswer } from "../../fixtures/requests";
 import { issueAttachmentIds, storedFile } from "../../fixtures/storage";
@@ -43,7 +44,7 @@ pageFileStory(
     await intake.open(own, login);
     const detail = intakeDetail(own.page);
     const files = attachmentsOf(detail);
-    await files.count(0).click();
+    await expandBelowDescription(descriptionOf(detail, login.id), files.count(0));
     await expect(files.panel.getByText("No attachments.", { exact: true })).toBeVisible();
     await own.settled();
     const log = textFile("console.log", "TypeError: session is undefined");
@@ -75,7 +76,7 @@ pageFileStory(
     const reader = await intake.signIn(bob);
     await intake.open(reader, login);
     const listed = attachmentsOf(intakeDetail(reader.page));
-    await listed.count(1).click();
+    await expandBelowDescription(descriptionOf(reader.page, login.id), listed.count(1));
     const download = listed.panel.getByRole("button", { name: `Download ${log.name}`, exact: true });
     await expect(download).toBeVisible();
     await expect(listed.panel.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
@@ -160,7 +161,7 @@ pageFileStory(
         .evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute("aria-label")?.slice("Download ".length))
         );
-    await files.count(1).click();
+    await expandBelowDescription(descriptionOf(detail, signup.id), files.count(1));
     await expect.poll(listed).toEqual([steps.name]);
     await admin.settled();
     const uploads = await holdUploads(admin.page);

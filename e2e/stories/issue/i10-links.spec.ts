@@ -31,11 +31,12 @@ import {
   updateIssueLink,
 } from "../../fixtures/links";
 import { deleteItem } from "../../fixtures/locators/controls";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
 // URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without
@@ -84,6 +85,7 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
     const linksButton = page.getByRole("button", { name: "Links 1", exact: true });
     await expect(linksButton).toHaveAttribute("aria-expanded", "true");
+    await expandBelowDescription(descriptionEditor(page, issue.id), linksButton);
     const panel = linksButton.locator("../..");
     const anchor = panel.locator(`a[href="${source.url}"]`);
     await expect(anchor).toHaveText(source.url);

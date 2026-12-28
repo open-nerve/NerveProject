@@ -5,9 +5,9 @@ import { chooseAttachment, contentFilesPage, putEnded, textFile as text } from "
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
-import { descriptionEditorMounted } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
-import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 import { dismissToasts, recordToasts, toast } from "../../fixtures/toasts";
@@ -50,6 +50,7 @@ pageFileStory(
       await trigger(count).focus();
       await page.keyboard.press("Enter");
       await expect(trigger(count)).toHaveAttribute("aria-expanded", "true");
+      await expandBelowDescription(descriptionEditor(page, issue.id), trigger(count));
     };
     await openWidget(49);
     // The comment composer has its own picker: every control below belongs to the widget's own panel, which stays
@@ -62,8 +63,6 @@ pageFileStory(
     // The native chooser: the selection moves focus to the one action, which the keyboard performs.
     const chosen = text("chosen.txt", "bytes chosen through the native file chooser");
     const picker = widget.getByLabel("Choose or replace file", { exact: true });
-    // The panel is still opening: a click would scroll the picker into the part shown so far, and miss it as that grows.
-    await expect(picker).toBeInViewport({ ratio: 1 });
     const chooser = page.waitForEvent("filechooser");
     await picker.click();
     await (await chooser).setFiles({ name: chosen.name, mimeType: chosen.type, buffer: chosen.bytes });

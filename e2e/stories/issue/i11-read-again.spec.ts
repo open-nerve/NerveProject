@@ -126,6 +126,7 @@ for (const host of ["detail", "peek"] as const)
         // Its section opens for it, beside the one the user has opened.
         await expect(button("Relations 1")).toHaveAttribute("aria-expanded", "true");
         await expect(attachments).toHaveAttribute("aria-expanded", "true");
+        await expandBelowDescription(description, button("Relations 1"));
       });
 
       // A comment, from the body's end. It comes in above the composer, which goes down by its height at most, and in

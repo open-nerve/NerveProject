@@ -1,5 +1,6 @@
+import type { Page } from "@playwright/test";
+
 import { storedRows } from "../../fixtures/assert/stored";
-import { transitionsEnded } from "../../fixtures/browser";
 import {
   addProjectMembers,
   changeProject,
@@ -20,13 +21,16 @@ import {
   listIssueRelations,
   issueUpdated,
 } from "../../fixtures/issues";
-import { descriptionBox } from "../../fixtures/locators/issue-detail";
+import { descriptionBox, descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount, newBrowser, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
+
+/** The section of the one relation of the work item that host shows. */
+const relationsOf = (host: Page) => host.getByRole("button", { name: "Relations 1", exact: true });
 
 // Native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member
 // authorized only at the other end deletes the cross-project relation with both activities.
@@ -86,7 +90,8 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   }
   await expect(modal).toHaveCount(0);
   // The section it was added to opened for it.
-  await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(relationsOf(page)).toHaveAttribute("aria-expanded", "true");
+  await expandBelowDescription(descriptionEditor(page, source.id), relationsOf(page));
   await expect(issueRow(page, target.id)).toBeVisible();
   // the one beside the name of the section
   await page.getByRole("button", { name: "Add relation", exact: true }).last().click();
@@ -157,8 +162,7 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   const answered = await Promise.all(directories);
   expect(await Promise.all(answered.map((answer) => answer.finished()))).toEqual([null, null, null]);
   await page.goto(`/${seed.slug}/browse/WEB-${target.sequence_id}`);
-  await expect(descriptionBox(page, target.id).locator("[contenteditable]")).toBeVisible();
-  await page.getByRole("button", { name: "Relations 1", exact: true }).click();
+  await expandBelowDescription(descriptionOf(page, target.id), relationsOf(page));
   await expect(page.getByRole("button", { name: "Blocked by", exact: true })).toBeVisible();
   await expect(issueRow(page, source.id)).toBeVisible();
   await expectListPageQuiet(page, watch);
@@ -166,11 +170,7 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   const { page: otherPage, close } = await newBrowser(browser, new URL(page.url()).origin);
   try {
     const otherWatch = await openIssueDetail(otherPage, { ...seed, project: ops, member: peer }, cross);
-    await expect(descriptionBox(otherPage, cross.id).locator("[contenteditable]")).toBeVisible();
-    const relationsButton = otherPage.getByRole("button", { name: "Relations 1", exact: true });
-    await relationsButton.click();
-    // Finish revealing the row before Playwright scrolls and clicks its menu through the clip.
-    await transitionsEnded(relationsButton.locator("../.."));
+    await expandBelowDescription(descriptionOf(otherPage, cross.id), relationsOf(otherPage));
     const row = issueRow(otherPage, source.id);
     await expect(row).toBeVisible();
     const relations = await listIssueRelations(api, peer.token, cross.id);

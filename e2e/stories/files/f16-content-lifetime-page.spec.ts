@@ -667,7 +667,7 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
 
   // The sub-item's peek is a second host above the first: neither sees the other's input.
   const subs = page.getByRole("button", { name: /^Sub-work items/ });
-  if ((await subs.getAttribute("aria-expanded")) !== "true") await subs.click();
+  await expandBelowDescription(detail.document, subs);
   const peekHost = peekView(page);
   const peek = controls(peekHost, sub.id);
   const openPeek = async () => {

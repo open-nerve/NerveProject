@@ -10,7 +10,7 @@ import { signInPath } from "../../fixtures/auth-pages";
 import { failedLoads } from "../../fixtures/browser";
 import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
   expectListPageQuiet,
   issueListProject,
@@ -250,6 +250,7 @@ test("C12 (leaving): a file on its way to a work item, which storage does not ta
   const { pathname } = new URL(page.url());
   const trigger = page.getByRole("button", { name: "Attachments 0", exact: true });
   await trigger.press("Enter");
+  await expandBelowDescription(descriptionEditor(page, issue.id), trigger);
   const widget = trigger.locator("xpath=../following-sibling::*[1]");
   await attachmentsRead(widget);
   const [sent, answered] = [deferred(), deferred()];

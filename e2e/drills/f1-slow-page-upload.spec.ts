@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 
 import { chooseAttachment, contentFilesPage, type ContentFile } from "../fixtures/content-files-page";
 import { pageFileStory } from "../fixtures/file-story";
-import { issueTitle } from "../fixtures/locators/issue-detail";
+import { expandBelowDescription } from "../fixtures/issue-detail-page";
+import { descriptionOf, issueTitle } from "../fixtures/locators/issue-detail";
 import { expect } from "../fixtures/test";
 import { toast } from "../fixtures/toasts";
 
@@ -24,8 +25,7 @@ pageFileStory(
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     await expect(issueTitle(page)).toHaveValue(issue.name);
     const trigger = page.getByRole("button", { name: "Attachments 0", exact: true });
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expandBelowDescription(descriptionOf(page, issue.id), trigger);
     const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
 
     const devtools = await page.context().newCDPSession(page);

@@ -29,7 +29,7 @@ import {
   updateIssue,
 } from "../../fixtures/issues";
 import { saveButton } from "../../fixtures/locators/controls";
-import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
@@ -42,7 +42,7 @@ import {
   openIssueList,
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 
 for (const layout of ["list", "spreadsheet"] as const) {
   test(`I8 (page): ${layout} child count opens the exact native parent detail by click and keyboard without a fragment`, async ({
@@ -114,7 +114,9 @@ test("I8 (page): native searches add two existing children and create one; progr
   const watch = await openIssueDetail(page, seed, top);
   // The section of the sub-work items, once there is one, has a second beside its name.
   const add = page.getByRole("button", { name: "Add sub-work item", exact: true }).first();
-  // Opening the actual widget's menu is also a keyboard-accessible, named entry.
+  // Opening the actual widget's menu is also a keyboard-accessible, named entry. It is below the description, whose
+  // editor mounts late and moves it.
+  await descriptionEditorMounted(page, top);
   await add.click();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const search = await answerTo(page, "GET", searchPath, () =>
@@ -144,6 +146,10 @@ test("I8 (page): native searches add two existing children and create one; progr
   await expect(existing).toHaveCount(0);
   await expect(issueRow(page, first.id)).toBeVisible();
   await expect(issueRow(page, done.id)).toBeVisible();
+  // Their section, which counts them, opened for them; a row that has some of its own has a button of the same words.
+  const section = page.getByRole("button", { name: /^Sub-work items .*Done$/ });
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+  await expandBelowDescription(descriptionEditor(page, top.id), section);
   await expect(page.getByText("1/2 Done", { exact: true })).toBeVisible();
   const topRef = itemRef("WEB", top);
   await expectIssueUpdated(db, first.id, {
