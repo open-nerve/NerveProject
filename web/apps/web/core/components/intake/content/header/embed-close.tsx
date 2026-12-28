@@ -11,11 +11,9 @@ import { cn } from "@nerve/utils";
 /**
  * The close of a work item of a project's intake embedded in the notifications page's preview (P5b spec 2.5, R17): a
  * button named Close, where the intake page's headers draw their navigation, which closes the embed (its selection's
- * close). The preview draws it in these states too (T11 m1): above the embed's own read in flight or failed, the
- * headers not drawn then, and while the preview reads the work item to judge whether to embed it, or reads its
- * project; each closes it as the page's landing leaves the notification, the way back below 768 px, where the list
- * beside it has no width. Not once a write's read again of the embedded work item has failed: the work item is not
- * held then, the headers draw nothing, and no Close is drawn (left to after v0).
+ * close). It is there in every state of the preview, as it is the way back below 768 px, where the list beside it has no
+ * width (T11 m1): the embed draws it wherever its headers are not drawn, and the preview while it reads the project or
+ * judges by the work item whether to embed it; each closes it as the page's landing leaves the notification.
  */
 export function IntakeEmbedClose({ onClose, className }: { onClose: () => void; className?: string }) {
   const { t } = useTranslation();

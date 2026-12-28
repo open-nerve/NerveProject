@@ -99,9 +99,9 @@ export const IntakeContentRoot = observer(function IntakeContentRoot(props: TInt
  * it, whose clearing is the delete's. A work item it cannot show leaves the intake's lists as well (drop), so that the
  * page, which selects a list's first row once nothing is selected, selects another row rather than it again. The
  * header and the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such
- * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, its
- * Close is drawn above its read in flight or failed too, where no header is (T11 m1); not once a write's read again
- * has failed, the work item not held and the headers drawing nothing (left to after v0).
+ * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, it
+ * always has a Close, the headers' or, wherever they are not drawn, its own (T11 m1): below 768 px the list beside it
+ * has no width, and nothing else leaves it.
  */
 const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentRoot & { identity: string }) {
   const { workspaceSlug, projectId, intakeIssueId: issueId, identity, selection } = props;
@@ -128,6 +128,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
     settled && error === undefined && !leaving.current && root.issues.getIssueDetailById(issueId)?.intake === null;
   // a later read's conclusion, as the detail host draws it: not there, nor being read again
   const later = root.verification.getError(issueId);
+  const headed = settled && error === undefined && !!root.issues.getIssueDetailById(issueId)?.intake;
   const gone =
     settled &&
     error === undefined &&
@@ -152,18 +153,28 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
 
   return (
     <>
+      {selection.kind === "embed" && !headed && (
+        <IntakeEmbedClose onClose={selection.close} className="m-4 self-start" />
+      )}
       {settled && error === undefined ? (
         <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} endsWith={endsWith}>
-          <div className="z-[11] min-h-[52px] flex-shrink-0">
-            <IntakeHeader
-              projectId={projectId}
-              issueId={issueId}
-              actions={actions}
-              isSubmitting={isSubmitting}
-              selection={selection}
-            />
-            <IntakeMobileHeader issueId={issueId} actions={actions} isSubmitting={isSubmitting} selection={selection} />
-          </div>
+          {headed && (
+            <div className="z-[11] min-h-[52px] flex-shrink-0">
+              <IntakeHeader
+                projectId={projectId}
+                issueId={issueId}
+                actions={actions}
+                isSubmitting={isSubmitting}
+                selection={selection}
+              />
+              <IntakeMobileHeader
+                issueId={issueId}
+                actions={actions}
+                isSubmitting={isSubmitting}
+                selection={selection}
+              />
+            </div>
+          )}
           <ContentWrapper className="divide-y-2 divide-subtle-1">
             <IntakeDetail
               workspaceSlug={workspaceSlug}
@@ -174,17 +185,12 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
             />
           </ContentWrapper>
         </IssueDetailHost>
+      ) : error !== undefined && !refused ? (
+        <ReadFailure error={error} onRetry={() => void read.mutate()} />
       ) : (
-        <>
-          {selection.kind === "embed" && <IntakeEmbedClose onClose={selection.close} className="m-4 self-start" />}
-          {error !== undefined && !refused ? (
-            <ReadFailure error={error} onRetry={() => void read.mutate()} />
-          ) : (
-            <div role="status" className="p-4 text-13 text-secondary">
-              {t("common.loading")}
-            </div>
-          )}
-        </>
+        <div role="status" className="p-4 text-13 text-secondary">
+          {t("common.loading")}
+        </div>
       )}
       <IntakeModals workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} actions={actions} />
     </>

@@ -24,8 +24,8 @@ import { isSeen } from "@/lib/fake-look";
 // focus on the new header's primary action, else on the embed's region; a deletion leaves it (the port's leave). Open
 // is offered on every status while the project's intake is on (off, header.test.tsx): an item not accepted opens in the
 // intake page, selected in the tab that lists it, one accepted in the browse page; copy copies the browse page's
-// address still. Before its detail shows, its read in flight or failed, it draws its Close too (T11 m1); the intake
-// page's selection none; a write's read again draws none (left to M8). The stores, the headers, the action model and
+// address still. Its Close is there wherever its headers are not (T11 m1): its read in flight or failed, a triage's read
+// again failed; the intake page's selection none. The stores, the headers, the action model and
 // the modals are real (the accept modal's form a stand-in), nerve a fake; the session is fake-intake-page.tsx's.
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), where: "", fails: [] as ((error: unknown) => void)[] }));
@@ -239,7 +239,7 @@ describe("opening and copying from the embed (R30)", () => {
   });
 });
 
-describe("the embed's close before its detail shows (T11 m1)", () => {
+describe("the embed's close wherever its headers are not drawn (T11 m1)", () => {
   /** The region's buttons named Close. */
   const closes = () => [...detailRegion()!.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]')];
   /** The region's read, once it is out, fails as nerve is busy (no refusal of the work item: kept, with its retry). */
@@ -268,6 +268,23 @@ describe("the embed's close before its detail shows (T11 m1)", () => {
     await act(async () => closes()[0]!.click());
     expect(port.close).toHaveBeenCalledOnce();
     expect(port.leave).not.toHaveBeenCalled();
+  });
+
+  it("is drawn once a read again after a triage has failed, the headers gone with the work item: pressed, the port's close", async () => {
+    await embedded();
+    expect(closes()).toHaveLength(2);
+    await click("intake_issue.actions.decline", detailRegion());
+    await click("decline", find("dialog", "intake_issue.modals.decline.title"));
+    const declined = detailOf("x", { intake: intakeOf("declined"), sequence_id: 7 });
+    await answer(callTo("POST", TRIAGE), json(200, declined));
+    const seen = () => closes().map((control) => isSeen(control, { width: 390 }));
+    expect(seen(), "while the read again is out").toContain(true);
+    await answer(callTo("GET", ISSUE), problem(503, "server_busy"));
+    await settle();
+    expect(find("button", "intake_issue.actions.copy", detailRegion())).toBeUndefined();
+    expect(closes()).toHaveLength(1);
+    await act(async () => closes()[0]!.click());
+    expect(port.close).toHaveBeenCalledOnce();
   });
 
   it("is not drawn on the intake page (its selection's kind page), its read out or failed: its list is beside it", async () => {

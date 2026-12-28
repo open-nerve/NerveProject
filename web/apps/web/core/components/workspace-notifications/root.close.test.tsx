@@ -16,8 +16,7 @@ import { NotificationsRoot } from "./root";
 // 768 px the list has no width while a notification is selected (sidebar/root.tsx): the close is the way back to it.
 // The page's state, its landing, the preview, the read hooks and SWR are real; the caller's roles, the project's and
 // the work item's fetches (held until a test answers them), the stores, the peek, the embed and the list (its region
-// and cards) are stand-ins. The embed's own read in flight or failed draws its Close too
-// (intake/content/root.embed.test.tsx); a write's read again of the embedded work item draws none (left to M8).
+// and cards) are stand-ins. The embed's own states are intake/content/root.embed.test.tsx's.
 
 const fixture = vi.hoisted(() => ({
   /** The projects read, by their ids: each read held, never answered here. */
