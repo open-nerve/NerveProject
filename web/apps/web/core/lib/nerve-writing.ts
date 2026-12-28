@@ -5,7 +5,7 @@ const ADDRESSES = new Set(["href", "src"]);
 
 /** An address as a browser writes it, which escapes it as nerve does. */
 const addressOf = (value: string) =>
-  URL.canParse(value, "https://nerve") ? new URL(value, "https://nerve").href : value;
+  URL.canParse(value, "https://local.invalid") ? new URL(value, "https://local.invalid").href : value;
 
 /** What an element says by its attributes, each in one way of writing it: not by a style of nothing, nor by its classes. */
 function attributesOf(element: Element): [string, string][] {
