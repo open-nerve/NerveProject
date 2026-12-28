@@ -133,6 +133,7 @@ export const pageMeta = (
   part: import("@/lib/issue-list/paged-groups.refs").PagePart | null = null,
   lower: import("@/lib/issue-list/paged-groups").Boundary | null = null
 ): import("@/lib/issue-list/paged-groups").PageReadMeta => ({
+  askedAfter: pageSource,
   sourceID: ++pageSource,
   part,
   first: lower === null,

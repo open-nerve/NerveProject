@@ -71,13 +71,15 @@ export class PageOvertaken extends Error {}
 
 /**
  * One page of the list, checked against its scope, the session and the directories before any row is published.
- * nextSource numbers the page when it is decoded, so a later answer gets a later source.
+ * The page is numbered when it is decoded, one more than the last of the list's was, so that a later answer has a
+ * greater number.
  */
 export async function readPage(
   list: IssueListBinding,
   request: ReadRequest,
-  nextSource: () => number
+  sources: { last: number }
 ): Promise<PageAnswer> {
+  const askedAfter = sources.last;
   const role = scopeRole(list.root, list.scope);
   if (!allowsRole(list.scope, role)) throw new SessionChangedError();
   const currentScope = () => scopeRole(list.root, list.scope) === role && allowsRole(list.scope, role);
@@ -151,7 +153,8 @@ export async function readPage(
   let answer = decodePage(
     page,
     {
-      sourceID: nextSource(),
+      sourceID: ++sources.last,
+      askedAfter,
       part: list.scope.query.group_by ? part : null,
       first,
       rowParts: known ? rowParts(known) : [],

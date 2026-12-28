@@ -322,6 +322,11 @@ describe("a work item changed while a page is out, which does not tell whether n
   });
 });
 
+/** How many the list says it has, and whether anything of it is to be read again. */
+const says = ({ total, stale, groups }: PagedGroups) => [
+  total,
+  !!stale || [...groups.values()].some((group) => group.stale),
+];
 describe("how many a list has whose groups share work items, one changed while the page of a group is out", () => {
   const labels = listContext({ group_by: "label_id" });
   const of = (id: string, key: number, label_ids: string[], changes: Partial<Issue> = {}) =>
@@ -368,6 +373,70 @@ describe("how many a list has whose groups share work items, one changed while t
 
   it("is nerve's and no more, where the change has left it in the list", () => {
     expect(taken(change(m, { ...m, label_ids: ["N"], updated_at: at }), nextOfL(3))).toEqual([3, false, "l1 l2"]);
+  });
+
+  describe("and the page of another too, asked for with it", () => {
+    const [n, both] = [of("n", 5, ["M"]), of("n", 5, ["L", "M"])];
+    const page = (group: string, total: number, rows: Issue[], list_total: number): PageAnswer => {
+      const last = group === "L" ? l1 : m;
+      return decodePage(
+        { total, list_total, data: rows, next_cursor: null },
+        { ...pageMeta({ group }, { id: last.id, key: last.sort_order }), askedAfter: 1 },
+        labels
+      );
+    };
+    /** The list: a work item of each group is read, the pages with the rest of them are yet to be. */
+    const whole2 = decodePage(
+      {
+        total: 4,
+        groups: [
+          { key: "L", total: 3, data: [l1], next_cursor: "L-next" },
+          { key: "M", total: 3, data: [m], next_cursor: "M-next" },
+        ],
+      },
+      { ...pageMeta(), sourceID: 1 },
+      labels
+    );
+    const archived = (issue: Issue): ConfirmedIssueChange =>
+      change(issue, { ...issue, archived_at: at, updated_at: at });
+
+    it.each([4, 5])("is nerve's where both say the same, to be read again where one says %s", (counted) => {
+      const first = mergePages(whole2, page("L", 2, [l2], counted), labels);
+      expect(says(first)).toEqual([counted, false]);
+      expect(says(mergePages(first, page("M", 3, [l2, n], 4), labels))).toEqual([4, counted !== 4]);
+    });
+
+    it("is to be read again once a change that was out all along is confirmed, though both say the same", () => {
+      // counted for L after it had gone and someone else's had come, for M before either
+      const first = mergePages(whole2, page("L", 2, [l2], 4), labels);
+      const second = mergePages(first, page("M", 3, [l2, n], 4), labels);
+      expect(says(second)).toEqual([4, false]);
+      const { value } = confirmGroups(second, archived(n), labels, heldCounterSources(whole2));
+      expect(says(value)[1]).toBe(true);
+      // one made of what both have left is counted
+      const later = confirmGroups(second, archived(n), labels, heldCounterSources(second)).value;
+      expect(says(later)).toEqual([3, false]);
+    });
+
+    it("is not to be read again for a change that leaves the work item in the list, confirmed between them or after", () => {
+      const renamed = change(l2, { ...l2, name: "Another name", updated_at: at });
+      const [first, answer] = [mergePages(whole2, page("L", 2, [l2], 4), labels), page("M", 3, [l2, n], 4)];
+      const sources = heldCounterSources(whole2);
+      const after = confirmGroups(mergePages(first, answer, labels), renamed, labels, sources).value;
+      expect(says(after)).toEqual([4, false]);
+      const between = mergePages(confirmGroups(first, renamed, labels, sources).value, answer, labels);
+      expect(says(replayGroups(between, renamed, answer, labels).value)).toEqual([4, false]);
+    });
+
+    it("is to be read again where a change is confirmed between them that both were counted before", () => {
+      const first = mergePages(whole2, page("L", 3, [l2, both], 5), labels);
+      const made = archived(both);
+      const confirmed = confirmGroups(first, made, labels, heldCounterSources(whole2)).value;
+      expect(says(confirmed)).toEqual([4, false]);
+      const answer = page("M", 3, [l2, both], 4);
+      const { value } = replayGroups(mergePages(confirmed, answer, labels), made, answer, labels);
+      expect(says(value)[1]).toBe(true);
+    });
   });
 
   it("is to be read again where nobody knows what has gone: all of the group does not tell of the others", () => {

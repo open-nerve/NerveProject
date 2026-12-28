@@ -1,5 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { answerTiming, confirmedMembership, pageEvidence, priorAnswerMembership } from "./paged-groups.evidence";
+import {
+  answerTiming,
+  confirmedMembership,
+  pageEvidence,
+  priorAnswerMembership,
+  unmovedMembership,
+} from "./paged-groups.evidence";
 import type { Membership } from "./filter-words";
 import type { ListContext, PageAnswer, PagedGroups } from "./paged-groups";
 import { applyGroupChange, countedBy, type ConfirmedIssueChange, type GroupChangeResult } from "./paged-groups.changes";
@@ -30,7 +36,11 @@ export function replayGroups(
     ...(timing.phase === "after"
       ? { counted: (_ref, _evidence, next) => made(next), listed: (_ref, next) => made(next) }
       : {
-          counted: countedBy(value, change, (ref) => ({ old: held(ref), told, inferred: false })),
+          counted: countedBy(value, change, (ref, { read }) => ({
+            old: read ? held(ref) : unmovedMembership(change, context, ref),
+            told,
+            inferred: false,
+          })),
           listed: (ref) => ({ old: held(ref), told }),
         }),
     writes: answer.read.part === null ? undefined : answer.read,

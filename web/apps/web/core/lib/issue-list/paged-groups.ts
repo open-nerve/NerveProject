@@ -42,7 +42,10 @@ export type PagedGroups = Readonly<{
 }>;
 export type PageRange = { lower: Boundary | null; upper: Boundary | null; complete: boolean };
 export type PageReadMeta = {
+  /** The number of the read, greater for one answered later. */
   sourceID: number;
+  /** The number of the last read answered by when this one was asked for: nerve had counted for all those before. */
+  askedAfter: number;
   part: PagePart | null;
   ranges: Map<string, PageRange>;
   first: boolean;
@@ -83,6 +86,7 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
   if (!Number.isSafeInteger(meta.sourceID) || meta.sourceID < 1) throw new Error("Missing page source identity");
   const read: PageReadMeta = {
     sourceID: meta.sourceID,
+    askedAfter: meta.askedAfter,
     part: meta.part ? { ...meta.part } : null,
     first: meta.first,
     ranges: new Map(),
@@ -197,13 +201,13 @@ export function farther(a: Boundary | null, b: Boundary | null, context: ListCon
 /** Merge owns exactly the response write set; continuation totals replace local totals. */
 export function mergePages(value: PagedGroups, answer: PageAnswer, context: ListContext): PagedGroups {
   const draft = new GroupsDraft(answer.read.part === null ? answer : value);
+  const before = counterSources(value);
   if (answer.read.part !== null) {
     const refs = counters(value).concat(counters(answer));
     for (const part of answer.read.rowParts) {
       if (part.subgroup !== undefined) refs.push({ kind: "subgroup", subgroup: part.subgroup });
     }
-    const held = counterSources(value);
-    for (const ref of refs) draft.counterEvidence.set(counterKey(ref), held(ref));
+    for (const ref of refs) draft.counterEvidence.set(counterKey(ref), before(ref));
   }
   const parts = answer.read.part === null ? rowParts(value).concat(answer.read.rowParts) : answer.read.rowParts;
   for (const part of parts) {
@@ -226,8 +230,12 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
   const answered = counterSources(answer);
   const earlier = answer.read.rowParts.flatMap((part) => groupAt(value, part)?.rows ?? []);
   for (const ref of answer.read.resetCounters) {
+    // The count held came while this page was out: which of the two nerve made last, nobody can tell.
+    const crossed = answer.read.part !== null && before(ref).sourceID > answer.read.askedAfter;
+    if (crossed && counterValue(value, ref) !== counterValue(answer, ref)) draft.value.stale = true;
     setCounter(draft, ref, counterValue(answer, ref));
-    const source = answered(ref);
+    // Even alike, neither tells of a change that is out as well: one may have counted it, and the other not.
+    const source = crossed ? { ...answered(ref), read: undefined } : answered(ref);
     if (!answer.read.first) {
       const held = Object.freeze({ ...source.held, earlier });
       draft.counterEvidence.set(counterKey(ref), { ...source, held });

@@ -39,8 +39,8 @@ type Field = "state_id" | "priority" | "label_id" | "assignee_id";
 const FIELDS: Field[] = ["state_id", "priority", "label_id", "assignee_id"];
 const isShared = (field: unknown) => field === "label_id" || field === "assignee_id";
 
-function randomQuery({ is, pick }: Chances): ProjectIssueQuery {
-  const group_by = is(0.8) ? pick(FIELDS) : undefined;
+function randomQuery({ is, pick }: Chances, isTogether = false): ProjectIssueQuery {
+  const group_by = isTogether ? pick(FIELDS.filter(isShared)) : is(0.8) ? pick(FIELDS) : undefined;
   const sub_group_by = group_by && is(0.4) ? pick(FIELDS.filter((field) => field !== group_by)) : undefined;
   return {
     order_by: pick(["sort_order", "sort_order", "-updated_at", "-priority"] as const),
@@ -174,13 +174,15 @@ type Read = {
   first: boolean;
   lower: Boundary | null;
   since: ConfirmedIssueChange[];
+  /** The last read answered as it was sent. */
+  askedAfter: number;
   page?: IssueListPage;
   /** Whether someone else has changed something since nerve answered it. */
   overtaken?: boolean;
 };
 
 /** What the stories did in all, so that none of what they check goes unseen. */
-const seen = { sure: 0, unsure: 0, crossed: 0, dropped: 0 };
+const seen = { sure: 0, unsure: 0, crossed: 0, dropped: 0, counted: 0 };
 
 class Story {
   readonly chance: Chances;
@@ -195,6 +197,8 @@ class Story {
   private reads: Read[] = [];
   /** Whether the tab has all that anyone else has changed: a read of the whole list since has brought it. */
   private isCurrent = false;
+  /** Whether nerve has counted the whole list, for a page that is in, since anyone else last changed anything. */
+  private isCounted = false;
   /** Whether the list is as one read of all of it gave it, and the changes confirmed since left it. */
   private isOfOneRead = false;
 
@@ -202,16 +206,17 @@ class Story {
     seed: number,
     /**
      * How often someone else changes a work item too, of which the tab hears nothing; whether the list is of those that
-     * mention the caller; and whether the user changes only those that the tab has.
+     * mention the caller; whether the user changes only those that the tab has; and whether the groups of the list may
+     * share work items.
      */
-    private readonly kind: { others?: number; mentions?: boolean; knownOnly?: boolean } = {}
+    private readonly kind: { others?: number; mentions?: boolean; knownOnly?: boolean; together?: boolean } = {}
   ) {
     this.chance = chances(seed);
-    const query = { ...randomQuery(this.chance), ...(kind.mentions && { mention_id: [ME] }) };
+    const query = { ...randomQuery(this.chance, kind.together), ...(kind.mentions && { mention_id: [ME] }) };
     this.nerve = new Nerve(query, this.chance);
     this.limit = 1 + Math.floor(this.chance.next() * 4);
     for (let count = 4 + this.chance.next() * 10; count > 0; count--) this.nerve.put(this.newIssue());
-    this.send({ part: null, first: true, lower: null, since: [] });
+    this.send({ part: null, first: true, lower: null });
     this.settle();
   }
   private get context() {
@@ -298,6 +303,7 @@ class Story {
   private meddle(): void {
     const { is, pick } = this.chance;
     this.isCurrent = false;
+    this.isCounted = false;
     for (const read of this.reads) if (read.page) read.overtaken = true;
     if (is(0.2) || !this.nerve.issues.size) {
       this.nerve.put(this.newIssue());
@@ -311,7 +317,13 @@ class Story {
     else this.nerve.issues.delete(id);
   }
 
-  private send(read: Read): void {
+  /** Whether places of the list may share a work item: a page of one then has the count of the whole list too. */
+  private get isTogether(): boolean {
+    const { group_by, sub_group_by } = this.nerve.query;
+    return isShared(group_by) || isShared(sub_group_by);
+  }
+  private send(asked: Pick<Read, "part" | "first" | "lower">): void {
+    const read: Read = { ...asked, since: [], askedAfter: this.source };
     // A read of the whole list takes over from all those out: their answers are not taken up.
     if (read.part === null) this.reads = [];
     this.reads.push(read);
@@ -319,21 +331,22 @@ class Story {
   /** Reads again what the list says is stale, or a part's next page, or the whole list: what the page may do then. */
   read(): void {
     const { is, pick } = this.chance;
-    const { group_by, sub_group_by } = this.nerve.query;
     if (this.reads.some((read) => read.part === null)) return;
     const parts = rowParts(this.list).filter(
       (part) => !this.reads.some((read) => read.part && samePart(read.part, part))
     );
     const stale = parts.filter((part) => groupAt(this.list, part)?.stale);
     // Places that may share a work item are read again together: one read alone would not say how many there are.
-    const together = isShared(group_by) || isShared(sub_group_by);
-    if (this.list.stale || (together && stale.length) || is(this.kind.others ? 0.45 - this.kind.others : 0.15))
-      return this.send({ part: null, first: true, lower: null, since: [] });
-    if (stale.length && is(0.8)) return this.send({ part: pick(stale), first: true, lower: null, since: [] });
+    if (this.list.stale || (this.isTogether && stale.length) || is(this.kind.others ? 0.45 - this.kind.others : 0.15))
+      return this.send({ part: null, first: true, lower: null });
+    if (stale.length && is(0.8)) return this.send({ part: pick(stale), first: true, lower: null });
     const more = parts.filter((part) => groupAt(this.list, part)?.nextCursor);
     if (!more.length) return;
-    const part = pick(more);
-    this.send({ part, first: false, lower: groupAt(this.list, part)!.cursorBoundary, since: [] });
+    this.sendNext(pick(more));
+  }
+
+  private sendNext(part: PagePart): void {
+    this.send({ part, first: false, lower: groupAt(this.list, part)!.cursorBoundary });
   }
 
   /** Something out goes on: nerve does it, or its answer comes. */
@@ -363,7 +376,7 @@ class Story {
     this.checkHidden(this.list, value, change);
     this.checkPast(this.list, value, change);
     this.list = verifyIds.length ? { ...value, stale: true } : value;
-    if (write.misled) this.isCurrent = false;
+    if (write.misled) this.isCurrent = this.isCounted = false;
     for (const read of this.reads) {
       read.since.push(change);
       if (write.misled) read.overtaken = true;
@@ -373,7 +386,7 @@ class Story {
     if (change.drop && !this.list.stale) this.checkDropped(change);
   }
   private receive(read: Read, page: IssueListPage): void {
-    const { part, first, lower, since } = read;
+    const { part, first, lower, since, askedAfter } = read;
     this.reads = this.reads.filter((one) => one !== read);
     const held = this.list as PagedGroups | undefined;
     const lanes = part ? [] : [...(held?.subgroupTotals?.keys() ?? [])];
@@ -381,6 +394,7 @@ class Story {
       page,
       {
         sourceID: ++this.source,
+        askedAfter,
         part: this.nerve.query.group_by ? part : null,
         first,
         rowParts: held && !part ? rowParts(held) : [],
@@ -400,6 +414,7 @@ class Story {
     if (held) this.checkRead(held, value, read, page);
     this.list = settled ? value : { ...value, stale: true };
     if (part === null) this.isCurrent = !read.overtaken;
+    if (!read.overtaken) this.isCounted = true;
     this.isOfOneRead = part === null;
     for (const issue of rowsOf(page))
       if ((this.known.get(issue.id)?.updated_at ?? "") < issue.updated_at) this.known.set(issue.id, issue);
@@ -424,9 +439,26 @@ class Story {
     this.settle();
     this.check();
     // read again as a whole, it is right, whatever has come between
-    this.send({ part: null, first: true, lower: null, since: [] });
+    this.send({ part: null, first: true, lower: null });
     this.settle();
     expect(isStale(this.list)).toBe(false);
+    this.check();
+  }
+
+  /**
+   * The next page of every place that has one is asked for at once, or the whole list where it is stale or read to its
+   * end; the user changes something meanwhile, or someone else does; and all is answered, in any order.
+   */
+  readAtOnce(): void {
+    const { is } = this.chance;
+    const more = isStale(this.list) ? [] : rowParts(this.list).filter((part) => groupAt(this.list, part)?.nextCursor);
+    for (const part of more) this.sendNext(part);
+    if (!more.length) this.send({ part: null, first: true, lower: null });
+    while (this.writes.length || this.reads.length) {
+      if (is(0.1)) this.write();
+      if (is(0.1)) this.meddle();
+      this.goOn();
+    }
     this.check();
   }
 
@@ -491,8 +523,7 @@ class Story {
     for (const lane of before.subgroupTotals?.keys() ?? []) expect(after.subgroupTotals?.has(lane)).toBe(true);
     if (part && grouped) {
       // the whole list's count too, where the counts of its groups do not tell it
-      const { group_by, sub_group_by } = this.nerve.query;
-      const total = isShared(group_by) || isShared(sub_group_by) ? page.list_total : before.total;
+      const total = this.isTogether ? page.list_total : before.total;
       if (!since.length) expect(after.total).toBe(total);
       return;
     }
@@ -504,8 +535,13 @@ class Story {
   }
   /** Each place shows what nerve has, or is stale; and what is counted together, unless one of its places is. */
   check(): void {
-    if (this.kind.others && !this.isCurrent) return;
     const { list, nerve } = this;
+    // Whatever else has changed since each of the places was read, the page of any of them has counted this after it.
+    if (this.isTogether && this.isCounted && !isStale(list)) {
+      seen.counted++;
+      expect(list.total, "nerve's own count of the list").toBe(nerve.rows().length);
+    }
+    if (this.kind.others && !this.isCurrent) return;
     const { query } = nerve;
     // Each count, shown or not, is nerve's of all but those that what it was counted by does not tell of: of these it
     // has counted any or none.
@@ -591,4 +627,11 @@ it("is never stale where nothing crosses: each change is confirmed before the ne
       story.check();
     }
   });
+});
+it("has the whole list's count as nerve last counted it, whichever of the pages that brought it is in last", () => {
+  tell(4001, 300, (seed) => {
+    const story = new Story(seed, { others: 0.1, together: true });
+    for (let round = 0; round < 25; round++) story.readAtOnce();
+  });
+  expect(seen.counted).toBeGreaterThan(1000);
 });

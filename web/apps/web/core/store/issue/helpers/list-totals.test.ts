@@ -361,6 +361,9 @@ const flat = (issues: Awaited<ReturnType<typeof page>>) => () => [
   issues.getGroupIssueCount("L"),
   issues.getGroupIssueCount("M"),
 ];
+/** Asks for the next pages of both at once. */
+const both = (issues: Awaited<ReturnType<typeof page>>) => () =>
+  Promise.all(["L", "M"].map((key) => issues.fetchNextIssues("ws", "A", key)));
 describe.each([
   ["label_id", "label_ids"],
   ["assignee_id", "assignee_ids"],
@@ -420,6 +423,78 @@ describe.each([
     await issues.fetchNextIssues("ws", "A", "L");
     expect(await settled(issues, flat(issues))).toEqual(one.counts);
     expect(tab.nerve.calls.length - before).toBe(one.reads);
+  });
+
+  describe("the pages of two of its groups out at once", () => {
+    /** The page of L and M, four in each and one of them in both, two a page: nerve counts at once, and answers later. */
+    async function outAtOnce() {
+      nerve = new FakeIssueLists([
+        ...["a", "b", "c"].map((id, n) => of(id, 10 * n, ["L"])),
+        ...["m", "n", "o"].map((id, n) => of(id, 10 * n, ["M"])),
+        of("s", 5, ["L", "M"]),
+      ]);
+      const issues = await page({ group_by: field }, 2);
+      expect(flat(issues)()).toEqual([7, 4, 4]);
+      const before = tab.nerve.calls.length;
+      return { issues, reads: () => tab.nerve.calls.length - before };
+    }
+    /** The next pages out, once asked for: that of L, then that of M. */
+    async function nextPages(ask: () => Promise<unknown>) {
+      const from = tab.nerve.calls.length;
+      const respond = tab.nerve.respond;
+      const out = () => tab.nerve.calls.slice(from).filter(({ query }) => query.cursor);
+      tab.nerve.respond = (call) => call.query.cursor || respond!(call);
+      const asked = track(ask());
+      await until(() => out().length === 2, "the next page of each");
+      tab.nerve.respond = respond;
+      expect(out().map(({ query }) => query.group_key)).toEqual(["L", "M"]);
+      return { asked, pages: out() };
+    }
+    /** nerve counts for the page of M; someone else changes a work item; it counts for that of L; and both come. */
+    async function crossed({ asked, pages }: Awaited<ReturnType<typeof nextPages>>, changed: Issue, last: "L" | "M") {
+      const [ofL, ofM] = pages;
+      const older = json(200, nerve.page(ofM!.query));
+      nerve.set(changed);
+      const newer = json(200, nerve.page(ofL!.query));
+      const answers = [() => ofL!.answer(newer), () => ofM!.answer(older)];
+      for (const answer of last === "M" ? answers : answers.toReversed()) {
+        answer();
+        // oxlint-disable-next-line no-await-in-loop -- One is in before the other is answered.
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      await until(() => asked.settled, "both in");
+      expect(asked.error).toBeUndefined();
+    }
+    const [come, gone] = [of("z", 99, ["N"], at), of("s", 5, ["L", "M"], { ...at, archived_at: at.updated_at })];
+
+    it.each([
+      ["one more", "M", come, [8, 4, 4]],
+      ["one more", "L", come, [8, 4, 4]],
+      ["one less", "M", gone, [6, 3, 3]],
+      ["one less", "L", gone, [6, 3, 3]],
+    ] as const)(
+      "has as many as nerve once there is %s between its counts for them, the page of %s in last",
+      async (_, last, changed, counts) => {
+        const { issues } = await outAtOnce();
+        await crossed(await nextPages(both(issues)), changed, last);
+        expect(await settled(issues, flat(issues))).toEqual(counts);
+      }
+    );
+
+    it("has as many as nerve once they were read so with the whole list again", async () => {
+      const { issues } = await outAtOnce();
+      await both(issues)();
+      await crossed(await nextPages(() => issues.currentList!.fetchFirst()), come, "M");
+      expect(await settled(issues, flat(issues))).toEqual([8, 4, 4]);
+    });
+
+    it("reads no more than them where nobody has changed anything, whichever is in first", async () => {
+      const { issues, reads } = await outAtOnce();
+      const { asked, pages } = await nextPages(both(issues));
+      for (const call of pages.toReversed()) nerve.answer(call);
+      await until(() => asked.settled, "both in");
+      expect([await settled(issues, flat(issues)), reads()]).toEqual([[7, 4, 4], 2]);
+    });
   });
 
   it("a board's lane and column of a cell that one has come to and one left by its next page have as many too", async () => {

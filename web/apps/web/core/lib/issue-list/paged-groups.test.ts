@@ -14,6 +14,7 @@ const context: ListContext = {
 };
 const first = (): PageReadMeta => ({
   sourceID: 1,
+  askedAfter: 0,
   part: null,
   ranges: new Map(),
   first: true,
@@ -26,6 +27,7 @@ const partKey = pagePartKey(part);
 function continuation(): PageReadMeta {
   return {
     sourceID: 2,
+    askedAfter: 1,
     part: { ...part },
     first: false,
     resetCounters: [],

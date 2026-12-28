@@ -20,6 +20,7 @@ export type ReadEvidence = Readonly<{
 export type CounterEvidence = Readonly<{
   sourceID: number;
   held: RowEvidence;
+  /** None where another count came while the read was out (mergePages): neither read tells what is counted. */
   read?: ReadEvidence;
   /** What the changes made since have left of their work items: counted or not, or undefined, untold (isUntold). */
   confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: Membership }>>;
@@ -142,6 +143,11 @@ export function confirmedMembership(
     ? issueMembership(change.after, context, ref)
     : fact.member;
 }
+/** Whether a count that no read tells of has the work item: known only where the change leaves that as it was. */
+export function unmovedMembership(change: ConfirmedIssueChange, context: ListContext, ref: CounterRef): Membership {
+  const next = issueMembership(change.after, context, ref);
+  return issueMembership(beforeIssue(change.beforeSnapshot), context, ref) === next ? next : undefined;
+}
 export function priorCounterMembership(
   source: CounterEvidence,
   change: ConfirmedIssueChange,
@@ -153,7 +159,7 @@ export function priorCounterMembership(
   if (confirmed !== undefined) return { old: confirmed, told: true, inferred: false };
   if (heldSources.has(source.sourceID))
     return { old: priorRowMembership(source.held, change, context, ref), told: true, inferred: false };
-  if (!source.read) return { old: undefined, told: true, inferred: false };
+  if (!source.read) return { old: unmovedMembership(change, context, ref), told: true, inferred: false };
   const { phase, inferred } = answerTiming(source.read, change, context);
   return {
     old:
