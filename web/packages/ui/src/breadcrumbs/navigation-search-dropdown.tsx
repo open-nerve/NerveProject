@@ -18,6 +18,8 @@ type TBreadcrumbNavigationSearchDropdownProps = {
   title?: string;
   selectedItem: string;
   navigationItems: ICustomSearchSelectOption[];
+  /** Said under the items, as why the rest of them could not be read. */
+  footer?: React.ReactNode;
   onChange?: (value: string) => void;
   navigationDisabled?: boolean;
   isLast?: boolean;
@@ -34,6 +36,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
     title,
     selectedItem,
     navigationItems,
+    footer,
     onChange,
     navigationDisabled = false,
     isLast = false,
@@ -73,6 +76,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         setIsDropdownOpen(false);
       }}
       options={navigationItems}
+      footerOption={footer}
       value={selectedItem}
       onChange={(value: string) => {
         if (value !== selectedItem) {

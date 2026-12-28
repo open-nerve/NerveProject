@@ -226,3 +226,18 @@ export async function wrote(
   const answer = await answerTo(page, method, path, async () => void (await act()));
   return [writes[at]?.body, answer.status()];
 }
+
+/** Has nerve answer the page's next read of path that it is busy; gives how the failed read is said (watchPage). */
+export async function busyOnce(page: Page, path: string): Promise<string> {
+  await page.route(
+    (url) => url.pathname === path,
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ type: "about:blank", title: "Service Unavailable", status: 503, code: "server_busy" }),
+      }),
+    { times: 1 }
+  );
+  return `503 GET ${path}`;
+}

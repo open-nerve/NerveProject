@@ -2886,22 +2886,6 @@
     },
     {
       "rule": "read-result-dropped",
-      "path": "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(detail)/[viewId]/header.tsx",
-      "match": "useSessionSWR(",
-      "count": 1,
-      "reason": "页面本身不缺什么，但这是一处没有补的缺口：切换器打开时才读项目的视图，没读到时只列当前这个，看不出还有别的；面包屑的下拉框（BreadcrumbNavigationSearchDropdown）没有说这句话的地方，要补先给它一处。视图的列表页会说",
-      "until": "never"
-    },
-    {
-      "rule": "read-result-dropped",
-      "path": "web/apps/web/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/header.tsx",
-      "match": "useSessionSWR(",
-      "count": 1,
-      "reason": "同上：切换器打开时才读工作区的视图，没读到时只列四个默认视图与当前这个，看不出还有别的；工作区的视图列表页会说",
-      "until": "never"
-    },
-    {
-      "rule": "read-result-dropped",
       "path": "web/apps/web/core/components/home/widgets/recents/archived-project-states.tsx",
       "match": "useSessionSWR(",
       "count": 1,

@@ -8,8 +8,10 @@ import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/brows
 import { menuEntries } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
+import { tabTo } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey } from "../../fixtures/keys";
 import { retryButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
@@ -17,7 +19,7 @@ import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, bodiesSent, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
+import { answerTo, bodiesSent, busyOnce, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { dismissToasts, toast } from "../../fixtures/toasts";
 import { expectQueryHolds, pageMain, rowButton, turnViews, viewRead } from "../../fixtures/view-pages";
@@ -111,13 +113,23 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
       return { page, watch, recorded };
     });
   await test.step("The switcher reads Acme's own views once it opens, and only then", async () => {
-    // And offers them after the four default views.
+    // And offers them after the four default views; nerve busy at first, it says so, and Retry by Tab and Enter reads
+    // them, the focus back in its search, from which Escape closes it.
     const switched = recordApi(page);
+    await busyOnce(page, `/api/v0/workspaces/${w.slug}/views`);
     await switcher(page, "Hot").click();
+    const list = page.getByRole("listbox");
+    await expect(list.getByRole("alert")).toContainText("The server is busy. Please try again later.");
+    expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed", "Hot"]);
+    await tabTo(page, tabKey(browserName), retryButton(list), 2);
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("alert")).toHaveCount(0);
+    await expect(list.getByRole("combobox")).toBeFocused();
     await readsSettled(switched);
     expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed", "Hot"]);
     await page.keyboard.press("Escape");
-    expect(switched().requests).toEqual([workspaceViewsRead(w.slug)]);
+    await expect(list).toHaveCount(0);
+    expect(switched().requests).toEqual([workspaceViewsRead(w.slug), workspaceViewsRead(w.slug)]);
   });
 
   const updating =
@@ -181,8 +193,12 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
     await expect(rowButton(page, "Update view")).toBeVisible();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
     expect(refused.body).toEqual({ filters: { priority: ["urgent"] } });
-    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`404 PATCH ${change}`], [], []]);
-    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`503 GET /api/v0/workspaces/${w.slug}/views`, `404 PATCH ${change}`],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 503, 404) });
   });
 });
 

@@ -7,7 +7,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
 import { CYCLE_GROUP_COLORS } from "@nerve/propel/icons";
-import { draw, host, pick, takeDown } from "@/lib/fake-dom";
+import { draw, host, pick, press, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -152,20 +152,25 @@ it("is named by its field and value, and by the row's work item when it has one"
   expect(trigger().textContent).toBe("common.cycle: Next, Fix the login");
 });
 
-it("shows a refused read at the list's foot and reads again on retry", async () => {
+it("shows a read that failed at the list's foot and reads again on retry, back on the list's search", async () => {
   await show();
-  await answer(await open(), problem(403, "forbidden"));
-  expect(alert()?.textContent).toContain("errors.forbidden");
+  await answer(await open(), problem(503, "server_busy"));
+  expect(alert()?.textContent).toContain("errors.server_busy");
   expect(options()).toEqual([]);
   const at = tab.nerve.calls.length;
-  await act(async () => {
-    [...document.querySelectorAll("button")].find((item) => item.textContent === "common.retry")!.click();
-    await until(() => tab.nerve.calls.length === at + 1, "the retry");
-  });
+  await press("common.retry");
+  await until(() => tab.nerve.calls.length === at + 1, "the retry");
   expect([tab.nerve.calls[at]!.method, tab.nerve.calls[at]!.path]).toEqual(["GET", cycleRequests.list(tab.project)]);
   await answer(tab.nerve.calls[at]!, json(200, { data: listed() }));
   expect(alert()).toBeNull();
   expect(options()).toEqual(["cycle.no_cycle", "Now", "Draft", "Next"]);
+  expect(document.activeElement).toBe(list()?.querySelector("input"));
+});
+
+it("shows a refused read at the list's foot, with no retry", async () => {
+  await show();
+  await answer(await open(), problem(403, "forbidden"));
+  expect([alert()?.textContent, options()]).toEqual(["errors.forbidden", []]);
 });
 
 it("closes as its project changes, opens next on the new project's cycles, and the old project's late answer shows nothing there", async () => {
