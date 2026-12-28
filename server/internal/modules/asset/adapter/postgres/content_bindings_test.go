@@ -15,13 +15,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (w assetWorld) contentBinder() *app.ContentBinder {
-	return app.NewContentBindings(app.ContentBindingDeps{Locks: w.store, Writer: w.store, Clock: cleanupClock(w.now.Add(time.Second))})
+	return app.NewContentBindings(app.ContentBindingDeps{Locks: w.store, Writer: w.store, Clock: sharedtest.Clock{At: w.now.Add(time.Second)}})
 }
 func (w assetWorld) draftMover() *app.DraftAssetMover {
-	return app.NewDraftAssetTransfer(app.DraftAssetDeps{Events: discardDraftEvents{}, Locks: w.store, Reader: w.store, Writer: w.store, Clock: cleanupClock(w.now.Add(time.Second))})
+	return app.NewDraftAssetTransfer(app.DraftAssetDeps{Events: discardDraftEvents{}, Locks: w.store, Reader: w.store, Writer: w.store, Clock: sharedtest.Clock{At: w.now.Add(time.Second)}})
 }
 func (w assetWorld) contentRequest() app.ContentBindRequest {
 	return app.ContentBindRequest{ActorID: w.user, Host: app.ContentHost{WorkspaceID: w.workspace, ProjectID: w.project, IssueID: w.issue}}

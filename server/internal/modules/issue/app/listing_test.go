@@ -86,7 +86,7 @@ func (f *listingPorts) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app
 }
 func listingFixture(t *testing.T) (*app.Listing, *listingPorts, app.ListingInput) {
 	t.Helper()
-	f := &listingPorts{t: t, ctx: context.WithValue(context.Background(), inTxKey{}, true), pids: []uuid.UUID{web},
+	f := &listingPorts{t: t, ctx: sharedtest.TxContext(context.Background()), pids: []uuid.UUID{web},
 		states: []app.StateRef{{ID: backlog.ID, Name: "BACKlog", Group: "backlog"}, {ID: done.ID, Name: "Unused", Group: "completed"}},
 		labels: []app.LabelRef{{ID: uuid.NewV7(), Name: "ÄZ"}}, assignees: []uuid.UUID{carol, bob}, pages: [][]app.ListRecord{nil}}
 	l := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(f, noIssueAttachments{}, nil), Rows: f, States: f, Labels: f, Assignees: f, Profiles: f})

@@ -104,7 +104,7 @@ func (w *lockWorld) archiveModule() {
 // moment read after the lock; then its crawl enqueued with that address, in the write's transaction (M6 P2 spec R11).
 func TestCreateModuleLink(t *testing.T) {
 	w := newModuleWorld()
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	title := ""
 	l, err := NewCreateModuleLink(w.moduleLinks()).Execute(asCreator(), lockModule, domain.NewModuleLink{URL: " nerve.dev/spec ", Title: &title})
 	if err != nil {
@@ -112,7 +112,7 @@ func TestCreateModuleLink(t *testing.T) {
 	}
 	if l.ID == (uuid.UUID{}) || l.ModuleID != lockModule || l.ProjectID != lockProject || l.WorkspaceID != lockWorkspace || l.URL != "http://nerve.dev/spec" ||
 		l.Title == nil || *l.Title != "" || l.Metadata == nil || len(l.Metadata) != 0 || l.CreatedByID == nil || *l.CreatedByID != lockCreator ||
-		!l.CreatedAt.Equal(w.now) || !l.UpdatedAt.Equal(w.now) || len(w.insertedLinks) != 1 || w.insertedLinks[0].ID != l.ID {
+		!l.CreatedAt.Equal(w.clock.At) || !l.UpdatedAt.Equal(w.clock.At) || len(w.insertedLinks) != 1 || w.insertedLinks[0].ID != l.ID {
 		t.Fatalf("created %+v, stored %+v", l, w.insertedLinks)
 	}
 	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "InsertModuleLink", fmt.Sprint("Enqueue ", l.ID,
@@ -178,7 +178,7 @@ func TestUpdateModuleLink(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newModuleWorld()
-			w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+			w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 			l := w.links[lockLink]
 			l.URL, l.Title, l.Metadata = url, &title, shared.LinkMetadata{"favicon": &favicon}
 			w.links[lockLink] = l
@@ -210,8 +210,8 @@ func TestUpdateModuleLink(t *testing.T) {
 				own = append(own, fmt.Sprint("Enqueue ", lockLink, " ", tt.url))
 			}
 			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, own...)...)
-			if len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.now) {
-				t.Fatalf("stored %+v; want one change, at %v", w.updatedLinks, w.now)
+			if len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.clock.At) {
+				t.Fatalf("stored %+v; want one change, at %v", w.updatedLinks, w.clock.At)
 			}
 		})
 	}
@@ -238,7 +238,7 @@ func TestUpdateModuleLink(t *testing.T) {
 // A link is deleted under the project's lock at the moment read after it, by the caller; an archived module's is not.
 func TestDeleteModuleLink(t *testing.T) {
 	w := newModuleWorld()
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	if err := NewDeleteModuleLink(w.moduleLinks()).Execute(asCreator(), lockLink); err != nil {
 		t.Fatal(err)
 	}

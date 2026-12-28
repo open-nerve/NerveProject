@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type draftProjects struct {
@@ -140,13 +141,13 @@ func (w *draftWorld) locks() app.DraftLocks {
 	return app.NewDraftLocks(app.NewLocks(w.p, nil, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}), w.w, w.p, w.s)
 }
 func (w *draftWorld) update() *app.UpdateDraft {
-	return app.NewUpdateDraft(app.UpdateDraftDeps{Locks: w.locks(), Drafts: w.s, Sanitizer: content.NewSanitizer(), Transfer: assetlessDraft{clockAt{at: clockNow, log: w.log}}})
+	return app.NewUpdateDraft(app.UpdateDraftDeps{Locks: w.locks(), Drafts: w.s, Sanitizer: content.NewSanitizer(), Transfer: assetlessDraft{w.log.clock()}})
 }
 func (w *draftWorld) create() *app.CreateDraft {
-	return app.NewCreateDraft(app.CreateDraftDeps{Locks: w.locks(), Workspaces: w.w, Drafts: w.s, Sanitizer: content.NewSanitizer(), Transfer: assetlessDraft{clockAt{at: clockNow, log: w.log}}, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewCreateDraft(app.CreateDraftDeps{Locks: w.locks(), Workspaces: w.w, Drafts: w.s, Sanitizer: content.NewSanitizer(), Transfer: assetlessDraft{w.log.clock()}, Clock: w.log.clock()})
 }
 func (w *draftWorld) delete() *app.DeleteDraft {
-	return app.NewDeleteDraft(app.DeleteDraftDeps{Locks: w.locks(), Drafts: w.s, Assets: w.s, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewDeleteDraft(app.DeleteDraftDeps{Locks: w.locks(), Drafts: w.s, Assets: w.s, Clock: w.log.clock()})
 }
 
 func (s *draftStore) DeleteDraftAssets(ctx context.Context, d app.DraftDeletion) error {
@@ -156,7 +157,7 @@ func (s *draftStore) DeleteDraftAssets(ctx context.Context, d app.DraftDeletion)
 
 // These old authorization fixtures own no assets. Real asset sets are exercised
 // by the API and dedicated transfer probes.
-type assetlessDraft struct{ clock clockAt }
+type assetlessDraft struct{ clock sharedtest.Clock }
 
 func (a assetlessDraft) LockDraftAssets(context.Context, app.DraftAssetRequest) (time.Time, error) {
 	return a.clock.Now(), nil

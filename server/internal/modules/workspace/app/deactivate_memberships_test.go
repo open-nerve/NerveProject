@@ -26,9 +26,9 @@ var invitationsLocked = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
 // the last step of that transaction (M3 design 3.9). user is the account
 // deactivated, at his address; the invitations' lock finds
 // invitationsLocked.
-func deactivating(f *membersFixture, tx *fakeTx, user app.AccountState) error {
+func deactivating(f *membersFixture, tx *sharedtest.Tx, user app.AccountState) error {
 	f.workspaces.invitations = invitationsLocked
-	d := app.NewDeactivator(f.workspaces, f.projects, clockAt{clockNow, f.log})
+	d := app.NewDeactivator(f.workspaces, f.projects, f.log.clock())
 	return tx.WithinTx(context.Background(), func(ctx context.Context) error { return d.DeactivateMemberships(ctx, user.ID, user.Email) })
 }
 
@@ -67,7 +67,7 @@ func TestDeactivateMembershipsEndsEveryMembership(t *testing.T) {
 		workspaces []uuid.UUID
 	}{{bob, []uuid.UUID{acme.ID, beta.ID}}, {carol, nil}} {
 		f := newMembers()
-		tx := &fakeTx{log: f.log}
+		tx := &sharedtest.Tx{Log: &f.log.calls}
 
 		err := deactivating(f, tx, tt.user)
 
@@ -89,7 +89,7 @@ func TestDeactivateMembershipsEndsEveryMembership(t *testing.T) {
 // any write; her membership stays.
 func TestDeactivateMembershipsRefusesTheOnlyAdmin(t *testing.T) {
 	f := newMembers()
-	tx := &fakeTx{log: f.log}
+	tx := &sharedtest.Tx{Log: &f.log.calls}
 
 	err := deactivating(f, tx, alice)
 
@@ -128,7 +128,7 @@ func TestDeactivateMembershipsFailsAtEachStep(t *testing.T) {
 			projectSoleAdmin, "EndMemberships"},
 	} {
 		f := newMembers()
-		tx := &fakeTx{log: f.log}
+		tx := &sharedtest.Tx{Log: &f.log.calls}
 		tt.set(f)
 
 		err := deactivating(f, tx, bob)

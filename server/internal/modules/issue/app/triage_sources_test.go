@@ -24,7 +24,7 @@ var part = uuid.NewV7()
 func intoIntake(w *world, id uuid.UUID, facts domain.IntakeFacts) *fakeIntake {
 	intake := &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: facts}}
 	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
-	w.answers = app.NewAnswers(intake, noIssueAttachments{}, fixedAt(clockNow))
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, sharedtest.Clock{At: clockNow})
 	return intake
 }
 
@@ -154,41 +154,41 @@ func TestAWorkItemInTheIntakeTakesItsCollaboration(t *testing.T) {
 		run  func(t *testing.T, w *world, id uuid.UUID) error
 	}{
 		{"a link created", func(t *testing.T, w *world, id uuid.UUID) error {
-			uc := app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: links(w, id), Clock: clockAt{at: clockNow, log: w.log},
+			uc := app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: links(w, id), Clock: w.log.clock(),
 				Events: &recordedEvents{t: t}})
 			_, err := uc.Execute(as(alice), id, domain.NewLink{URL: "169.254.169.254/after"})
 			return err
 		}},
 		{"a link changed", func(t *testing.T, w *world, id uuid.UUID) error {
 			l := links(w, id)
-			uc := app.NewUpdateIssueLink(app.UpdateIssueLinkDeps{Locks: w.locks, Links: l, Clock: clockAt{at: clockNow, log: w.log},
+			uc := app.NewUpdateIssueLink(app.UpdateIssueLinkDeps{Locks: w.locks, Links: l, Clock: w.log.clock(),
 				Events: &recordedEvents{t: t}})
 			_, err := uc.Execute(as(alice), l.current.ID, domain.LinkPatch{URL: evptr("169.254.169.254/after")})
 			return err
 		}},
 		{"a link deleted", func(t *testing.T, w *world, id uuid.UUID) error {
 			l := links(w, id)
-			uc := app.NewDeleteIssueLink(app.DeleteIssueLinkDeps{Locks: w.locks, Links: l, Clock: clockAt{at: clockNow, log: w.log},
+			uc := app.NewDeleteIssueLink(app.DeleteIssueLinkDeps{Locks: w.locks, Links: l, Clock: w.log.clock(),
 				Events: &recordedEvents{t: t}})
 			return uc.Execute(as(alice), l.current.ID)
 		}},
 		{"a comment", func(_ *testing.T, w *world, id uuid.UUID) error {
 			uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: w.locks,
 				Comments: &fakeComments{fakeRelations: &fakeRelations{fakeIssues: w.issues}}, Members: w.project, Sanitizer: content.NewSanitizer(),
-				Clock: clockAt{at: clockNow, log: w.log}})
+				Clock: w.log.clock()})
 			_, err := uc.Execute(as(alice), id, domain.NewComment{HTML: "<p>Looks right</p>"})
 			return err
 		}},
 		{"a reaction", func(_ *testing.T, w *world, id uuid.UUID) error {
 			uc := app.NewAddIssueReaction(app.AddIssueReactionDeps{Events: discardEvents{}, Locks: w.locks,
 				Reactions: &fakeReactions{fakeRelations: &fakeRelations{fakeIssues: w.issues}, rows: map[app.ReactionKey]domain.IssueReaction{}},
-				Clock:     clockAt{at: clockNow, log: w.log}})
+				Clock:     w.log.clock()})
 			_, err := uc.Execute(as(alice), id, "10084-65039")
 			return err
 		}},
 		{"a subscription", func(_ *testing.T, w *world, id uuid.UUID) error {
 			uc := app.NewSubscribeIssue(app.SubscriptionDeps{Locks: w.locks, Subscriptions: &fakeSubscriptions{log: w.log, subscribed: map[uuid.UUID]bool{}},
-				Clock: clockAt{at: clockNow, log: w.log}})
+				Clock: w.log.clock()})
 			return uc.Execute(as(alice), id)
 		}},
 	} {

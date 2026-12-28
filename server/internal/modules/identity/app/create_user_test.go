@@ -12,18 +12,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type createUserFixture struct {
 	store  *fakeStore
-	tx     *fakeTx
+	tx     *sharedtest.Tx
 	hasher *fakeHasher
 	logs   *bytes.Buffer
 	uc     *app.CreateUser
 }
 
 func newCreateUser() *createUserFixture {
-	f := &createUserFixture{store: &fakeStore{}, tx: &fakeTx{}, hasher: &fakeHasher{}, logs: &bytes.Buffer{}}
+	f := &createUserFixture{store: &fakeStore{}, tx: &sharedtest.Tx{}, hasher: &fakeHasher{}, logs: &bytes.Buffer{}}
 	f.uc = app.NewCreateUser(app.CreateUserDeps{
 		Rules: domain.NewPasswordRules(), Hasher: f.hasher, Tx: f.tx, Users: f.store, Profiles: f.store,
 		Clock: clocktest.At(now), Logger: slog.New(slog.NewJSONHandler(f.logs, nil)),
@@ -43,10 +44,10 @@ func TestCreateUser(t *testing.T) {
 	if err != nil || email != "carol@corp.com" {
 		t.Fatalf("Execute() = %q, %v; want carol@corp.com", email, err)
 	}
-	if len(f.store.users) != 1 || len(f.store.profiles) != 1 || len(f.store.sessions) != 0 || f.tx.calls != 1 || len(f.store.outsideTx) != 0 ||
+	if len(f.store.users) != 1 || len(f.store.profiles) != 1 || len(f.store.sessions) != 0 || f.tx.Calls != 1 || len(f.store.outsideTx) != 0 ||
 		f.hasher.calls != 1 {
 		t.Fatalf("%d accounts, %d profiles, %d sessions in %d transactions (outside: %v) after %d hashes; want one account and profile in one, no session, one hash",
-			len(f.store.users), len(f.store.profiles), len(f.store.sessions), f.tx.calls, f.store.outsideTx, f.hasher.calls)
+			len(f.store.users), len(f.store.profiles), len(f.store.sessions), f.tx.Calls, f.store.outsideTx, f.hasher.calls)
 	}
 	u := f.store.users[0]
 	if u.Email != "carol@corp.com" || u.PasswordHash != "hashed:Tr0ub4dor&3" || u.DisplayName != "carol" || !u.Now.Equal(now) ||

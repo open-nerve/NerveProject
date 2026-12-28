@@ -31,14 +31,14 @@ func (f *fakeLister) ListProjects(ctx context.Context, workspaceID, userID uuid.
 
 // newList is ListProjects over fakes sharing one log: in acme, alice is a
 // member, bob an admin, carol a guest.
-func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *fakeAuthorizer) {
+func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme}}
 	projects := &fakeLister{log: log, list: []domain.Project{{ID: webID, WorkspaceID: acme.ID, Name: "Web"}}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
 	return app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{},
-		ReadTx: &fakeTx{log: log}, Clock: clockAt{clockNow, log}}), workspaces, projects, auth
+		ReadTx: &sharedtest.Tx{Log: &log.calls}, Clock: log.clock()}), workspaces, projects, auth
 }
 
 // The use case checks the caller's credential, finds the workspace, decides
@@ -93,7 +93,7 @@ func TestListProjectsRefuses(t *testing.T) {
 			uc, workspaces, projects, auth := newList()
 			workspaces.err, projects.err = tt.dirErr, tt.listErr
 			if tt.authErr != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+				auth.Fail(alice, acme.ID, tt.authErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug, false)
 			if !errors.Is(err, tt.want) || got != nil {

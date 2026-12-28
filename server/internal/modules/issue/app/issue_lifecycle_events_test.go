@@ -22,7 +22,7 @@ func TestIssueDeletionEvents(t *testing.T) {
 			if fail {
 				p.fail = errDisk
 			}
-			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: p, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
+			uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: w.log.clock(), Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: p, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
 			err := uc.Execute(as(alice), id)
 			if fail {
 				if !errors.Is(err, errDisk) || len(p.rows) != 1 {
@@ -68,7 +68,7 @@ func TestIssueArchivalEvents(t *testing.T) {
 					if fail {
 						p.fail = errDisk
 					}
-					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: w.log.clock()}
 					execute := app.NewUnarchiveIssue(d).Execute
 					kind := "issue.unarchived"
 					changes := []shared.Change{{Field: "archived_at", Old: evptr("archive"), New: evptr("restore")}}

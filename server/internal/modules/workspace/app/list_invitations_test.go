@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // invitationsFixture is the invitations' use cases over fakes sharing one
@@ -19,24 +20,24 @@ import (
 // acme and admin in beta.
 type invitationsFixture struct {
 	log         *callLog
-	tx          *fakeTx
+	tx          *sharedtest.Tx
 	caller      *fakeCallerLock
 	accounts    *fakeAccounts // responding's
 	projects    *fakeProjects // responding's
 	invitations *fakeInvitations
 	profiles    *fakeProfiles
-	auth        *fakeAuthorizer
+	auth        *sharedtest.Authorizer
 	mac         fakeMAC
 }
 
 func newInvitations() *invitationsFixture {
 	log := &callLog{}
-	return &invitationsFixture{log: log, tx: &fakeTx{log: log}, caller: &fakeCallerLock{log: log},
+	return &invitationsFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, caller: &fakeCallerLock{log: log},
 		invitations: &fakeInvitations{fakeWorkspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 			memberships: map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}},
 			invitations: []domain.Invitation{carolToAcme, daveToAcme, erinToBeta}},
 		profiles: &fakeProfiles{log: log, profiles: profiles},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
@@ -124,11 +125,11 @@ func TestListWorkspaceInvitationsRefusals(t *testing.T) {
 	}{
 		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, []string{"WorkspaceBySlug nothing outside tx"}},
 		{"not visible", carol, "acme", nil, domain.ErrNotFound, decided(carol)},
-		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
+		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), decided(bob)},
 		{"the workspace's read failed", alice, "acme", func(f *invitationsFixture) { f.invitations.slugErrs = map[string]error{"acme": failure} },
 			failure, []string{"WorkspaceBySlug acme outside tx"}},
-		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
+		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) },
 			failure, decided(alice)},
 		{"the list failed", alice, "acme", func(f *invitationsFixture) { f.invitations.listErr = failure }, failure,
 			append(decided(alice), "ListInvitations "+acme.ID.String()+" outside tx")},

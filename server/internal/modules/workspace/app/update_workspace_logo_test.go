@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // logoBindings keeps the logo changes it is asked to lock and to apply, in a
@@ -25,7 +26,7 @@ type logoBindings struct {
 }
 
 func (f *logoBindings) bind(ctx context.Context, name string, change app.LogoImageChange) error {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return errors.New("a logo bound outside the transaction")
 	}
 	f.log.add(ctx, "%s", name)
@@ -50,7 +51,7 @@ func newLogoUpdate(old *uuid.UUID, images *workspaceImageReader, errs map[string
 	_, f := newUpdate()
 	f.workspaces.workspaces[0].LogoAssetID = old
 	bindings := &logoBindings{log: f.log, errs: errs}
-	return app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: f.workspaces, Auth: f.auth, Caller: &fakeCallerLock{log: f.log}, Images: images, Bindings: bindings, Tx: f.tx, Clock: clockAt{at: clockNow}}), f, bindings
+	return app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: f.workspaces, Auth: f.auth, Caller: &fakeCallerLock{log: f.log}, Images: images, Bindings: bindings, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}}), f, bindings
 }
 
 // logoSteps are the calls about the row and its logo, by their names.
@@ -123,7 +124,7 @@ func TestUpdateWorkspaceReturnsItsLogosFailure(t *testing.T) {
 			uc, f, _ := newLogoUpdate(nil, &tt.images, tt.errs)
 			logo := uuid.NewV7()
 			got, err := uc.Execute(as(alice), "acme", domain.WorkspacePatch{SetLogo: true, LogoAssetID: &logo})
-			if !errors.Is(err, failure) || got != (domain.Workspace{}) || !f.tx.answered(err) {
+			if !errors.Is(err, failure) || got != (domain.Workspace{}) || !f.tx.Answered(err) {
 				t.Errorf("changed %+v, %v; want %v out of the transaction", got, err, failure)
 			}
 			if steps := logoSteps(f.log.calls); !slices.Equal(steps, tt.steps) {
@@ -144,19 +145,19 @@ func TestARefusedCredentialStopsAnImageWrite(t *testing.T) {
 	}{
 		{"updateWorkspace", alice, func() ([]string, error) {
 			_, f := newUpdate()
-			_, err := app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: f.workspaces, Auth: f.auth, Caller: refused(f.log), Images: noWorkspaceImages{}, Bindings: noWorkspaceImages{}, Tx: f.tx, Clock: clockAt{at: clockNow}}).
+			_, err := app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: f.workspaces, Auth: f.auth, Caller: refused(f.log), Images: noWorkspaceImages{}, Bindings: noWorkspaceImages{}, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}}).
 				Execute(as(alice), "acme", domain.WorkspacePatch{Name: ptr("Renamed")})
 			return f.log.calls, err
 		}},
 		{"updateWorkspaceMember", alice, func() ([]string, error) {
 			f := newMembers()
-			_, err := app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: f.workspaces, Projects: f.projects, Profiles: f.profiles, Auth: f.auth, Tx: &fakeTx{}, Clock: clockAt{at: clockNow}, Caller: refused(f.log), Images: noWorkspaceImages{}}).
+			_, err := app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: f.workspaces, Projects: f.projects, Profiles: f.profiles, Auth: f.auth, Tx: &sharedtest.Tx{}, Clock: sharedtest.Clock{At: clockNow}, Caller: refused(f.log), Images: noWorkspaceImages{}}).
 				Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
 			return f.log.calls, err
 		}},
 		{"acceptWorkspaceInvitation", frank, func() ([]string, error) {
 			f := responding(frankToAcme)
-			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: refused(f.log), Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects, Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac}).
+			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: refused(f.log), Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac}).
 				Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 			return f.log.calls, err
 		}},

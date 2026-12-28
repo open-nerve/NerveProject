@@ -18,9 +18,9 @@ import (
 // of beta without any; carol sees neither.
 type prefsFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	workspaces *fakeWorkspaces
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	get        *app.GetWorkspacePreferences
 	update     *app.UpdateWorkspacePreferences
 }
@@ -29,16 +29,16 @@ var tabbed = domain.Preferences{NavigationControl: "TABBED", NavigationProjectLi
 
 func newPrefs() *prefsFixture {
 	log := &callLog{}
-	f := &prefsFixture{log: log, tx: &fakeTx{log: log},
+	f := &prefsFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls},
 		workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 			prefs: map[prefsKey]domain.Preferences{{acme.ID, alice.ID}: tabbed}},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleGuest},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleMember},
 		}}}
 	f.get = app.NewGetWorkspacePreferences(f.workspaces, f.auth)
-	f.update = app.NewUpdateWorkspacePreferences(f.workspaces, f.auth, f.tx, clockAt{at: clockNow})
+	f.update = app.NewUpdateWorkspacePreferences(f.workspaces, f.auth, f.tx, sharedtest.Clock{At: clockNow})
 	return f
 }
 
@@ -87,10 +87,10 @@ func TestGetWorkspacePreferencesRefusals(t *testing.T) {
 		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, "WorkspaceBySlug outside tx"},
 		{"not visible", carol, "acme", nil, domain.ErrNotFound, "Authorize outside tx"},
 		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, "Authorize outside tx"},
-		{"forbidden", bob, "acme", func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
+		{"forbidden", bob, "acme", func(f *prefsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), "Authorize outside tx"},
 		{"the store failed", alice, "gamma", func(f *prefsFixture) { f.workspaces.slugErrs = map[string]error{"gamma": failure} }, failure, "WorkspaceBySlug outside tx"},
-		{"the Authorizer failed", alice, "acme", func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
+		{"the Authorizer failed", alice, "acme", func(f *prefsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) },
 			failure, "Authorize outside tx"},
 		{"the read failed", alice, "acme", func(f *prefsFixture) { f.workspaces.prefsErr = failure }, failure, "Preferences outside tx"},
 	}
@@ -136,8 +136,8 @@ func TestUpdateWorkspacePreferencesLocksThenDecidesThenWrites(t *testing.T) {
 		}
 		want := append(lockedDecision(tt.user, tt.w, "ShareWorkspaceBySlug", domain.ActionPreferencesUpdate),
 			"UpsertPreferences "+tt.w.ID.String()+" "+tt.user.ID.String()+" "+tt.call+" at "+clockNow.Format(time.RFC3339Nano))
-		if f.tx.calls != 1 {
-			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
+		if f.tx.Calls != 1 {
+			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.Calls)
 		}
 		sharedtest.WantWrites(t, f.log.calls, want...)
 	}
@@ -162,7 +162,7 @@ func TestUpdateWorkspacePreferencesLocksThenDecidesThenWrites(t *testing.T) {
 func TestUpdateWorkspacePreferencesRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
 	limit := domain.PreferencesPatch{NavigationProjectLimit: ptr(5)}
-	shared403 := func(f *prefsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} }
+	shared403 := func(f *prefsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) }
 	tests := []struct {
 		name  string
 		user  app.AccountState
@@ -199,7 +199,7 @@ func TestUpdateWorkspacePreferencesRefusals(t *testing.T) {
 		})
 	}
 	f := newPrefs()
-	if _, err := f.update.Execute(context.Background(), "acme", limit); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.calls != 0 {
+	if _, err := f.update.Execute(context.Background(), "acme", limit); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.Calls != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and nothing", err, f.log.calls)
 	}
 }

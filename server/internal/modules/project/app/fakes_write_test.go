@@ -40,11 +40,11 @@ var bobsTabs = domain.Preferences{Navigation: domain.Navigation{DefaultTab: "mod
 // writeFixture is a write use case's fakes, sharing one log.
 type writeFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	store      *fakeStore
 	workspaces *fakeWorkspaces
 	members    *fakeMembers
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	issues     *fakeIssues
 	events     *fakeProjectEvents
 }
@@ -55,7 +55,7 @@ type writeFixture struct {
 // other caller sees nothing.
 func newWrites() *writeFixture {
 	log := &callLog{}
-	return &writeFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
+	return &writeFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
 		issues: &fakeIssues{log: log}, events: &fakeProjectEvents{log: log},
 		store: &fakeStore{log: log, projects: map[uuid.UUID]*fakeProject{
 			webID: {workspace: acme.ID, updated: now, members: map[uuid.UUID]app.Membership{
@@ -68,9 +68,7 @@ func newWrites() *writeFixture {
 				bob: {ID: bobInOps, Role: shared.RoleAdmin, Active: true},
 			}},
 		}},
-		auth: &fakeAuthorizer{log: log,
-			grants: map[grantKey]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}},
-			errs:   map[grantKey]error{{alice, acme.ID}: shared.Forbidden()}},
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}}, Errs: map[sharedtest.Who]error{{alice, acme.ID}: shared.Forbidden()}},
 	}
 }
 

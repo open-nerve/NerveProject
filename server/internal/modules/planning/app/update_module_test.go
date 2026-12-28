@@ -57,7 +57,7 @@ func changeWorld(t *testing.T) *lockWorld {
 		CreatedAt: made, UpdatedAt: made, CreatedByID: &lockModuleCreator, UpdatedByID: &lockModuleCreator}
 	w.roles = map[uuid.UUID]shared.Role{changeKept: shared.RoleMember, changeAdmin: shared.RoleAdmin, changeNew: shared.RoleMember,
 		changeGuest: shared.RoleGuest}
-	w.now = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	return w
 }
 
@@ -90,11 +90,11 @@ func TestUpdateModule(t *testing.T) {
 	stored.Name, stored.Description, stored.StartDate, stored.TargetDate = "Auth 2", "", date(t, "2026-11-01"), date(t, "2026-11-20")
 	stored.Status, stored.LeadID, stored.SortOrder = domain.ModuleInProgress, &changeAdmin, -2.5
 	stored.MemberIDs = slices.SortedFunc(slices.Values([]uuid.UUID{changeNew, changeLeft, changeAdmin}), uuid.UUID.Compare)
-	stored.UpdatedAt, stored.UpdatedByID = w.now, &lockEditor
+	stored.UpdatedAt, stored.UpdatedByID = w.clock.At, &lockEditor
 	if len(w.updatedModules) != 1 || !reflect.DeepEqual(w.updatedModules[0], stored) || !reflect.DeepEqual(got, stored) {
 		t.Fatalf("stored %+v\nanswered %+v\nwant %+v", w.updatedModules, got, stored)
 	}
-	if want := []removal{{lockModule, []uuid.UUID{changeKept}, w.now, lockEditor}}; !reflect.DeepEqual(w.removals, want) {
+	if want := []removal{{lockModule, []uuid.UUID{changeKept}, w.clock.At, lockEditor}}; !reflect.DeepEqual(w.removals, want) {
 		t.Fatalf("removals %+v; want kept's row at the change's moment, by the caller", w.removals)
 	}
 	if len(w.memberRows) != 1 {
@@ -102,7 +102,7 @@ func TestUpdateModule(t *testing.T) {
 	}
 	r := w.memberRows[0]
 	if r.WorkspaceID != lockWorkspace || r.ProjectID != lockProject || r.ModuleID != lockModule || !slices.Equal(r.Accounts, added) ||
-		len(r.IDs) != 2 || r.IDs[0] == r.IDs[1] || slices.Contains(r.IDs, uuid.UUID{}) || r.By != lockEditor || !r.At.Equal(w.now) {
+		len(r.IDs) != 2 || r.IDs[0] == r.IDs[1] || slices.Contains(r.IDs, uuid.UUID{}) || r.By != lockEditor || !r.At.Equal(w.clock.At) {
 		t.Fatalf("member rows %+v; want the added members in id order at the change's moment, by the caller", r)
 	}
 }

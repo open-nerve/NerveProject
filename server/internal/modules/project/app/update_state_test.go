@@ -16,7 +16,7 @@ import (
 // newUpdateState is UpdateState over newStates' fakes, its clock logged.
 func newUpdateState() (*app.UpdateState, *writeFixture, *fakeStates) {
 	f, s := newStates()
-	return app.NewUpdateState(f.locks(), s, f.tx, clockAt{clockNow, f.log}), f, s
+	return app.NewUpdateState(f.locks(), s, f.tx, f.log.clock()), f, s
 }
 
 // stateUpdated are the steps of user's change p of the state id of project:
@@ -143,10 +143,10 @@ func TestUpdateStateReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the count of the group", fail("CountGroupStates"), "CountGroupStates"},
 		{"the change", fail("UpdateState"), "UpdateState"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "UpdateState"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "UpdateState"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newUpdateState()

@@ -18,7 +18,7 @@ func TestRelationEventsNameTheEndTheyWereRequestedOn(t *testing.T) {
 	t.Run("blocking asked on the work item, stored as the other's blocked_by", func(t *testing.T) {
 		_, w, rel, id, r := newRelate()
 		p := &recordedEvents{t: t}
-		uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+		uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: w.log.clock()})
 		if _, err := uc.Execute(as(alice), id, domain.Blocking, []uuid.UUID{r.far.ID}); err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestRelationEventsNameTheEndTheyWereRequestedOn(t *testing.T) {
 				w.auth.answers = []error{0: shared.Forbidden(), 2: shared.Forbidden()}
 			}
 			p := &recordedEvents{t: t}
-			uc := app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+			uc := app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: w.log.clock()})
 			if err := uc.Execute(as(alice), r.ID); err != nil || len(p.rows) != 1 {
 				t.Fatalf("removal = %v, events %d; want one", err, len(p.rows))
 			}

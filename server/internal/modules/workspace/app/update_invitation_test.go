@@ -15,7 +15,7 @@ import (
 )
 
 func (f *invitationsFixture) update() *app.UpdateWorkspaceInvitation {
-	return app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: f.invitations, Auth: f.auth, Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
+	return app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: f.invitations, Auth: f.auth, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac})
 }
 
 // UpdateWorkspaceInvitation reads the invitation, locks its workspace FOR
@@ -37,8 +37,8 @@ func TestUpdateWorkspaceInvitationLocksThenDecidesThenWrites(t *testing.T) {
 		}
 		wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationUpdate),
 			fmt.Sprintf("UpdateInvitationRole %s to %d by %s at %s", tt.inv.ID, tt.role, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if f.tx.calls != 1 {
-			t.Errorf("%s to %d: %d transactions, want one", tt.inv.Email, tt.role, f.tx.calls)
+		if f.tx.Calls != 1 {
+			t.Errorf("%s to %d: %d transactions, want one", tt.inv.Email, tt.role, f.tx.Calls)
 		}
 		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 	}
@@ -55,7 +55,9 @@ func TestUpdateWorkspaceInvitationLocksThenDecidesThenWrites(t *testing.T) {
 // workspace.invitation_responded. A failure is itself, never a 404.
 func TestUpdateWorkspaceInvitationRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	forbidBob := func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} }
+	forbidBob := func(f *invitationsFixture) {
+		f.auth.Fail(bob.ID, acme.ID, shared.Forbidden())
+	}
 	stranger := uuid.NewV7()
 	tests := []struct {
 		name  string
@@ -78,7 +80,7 @@ func TestUpdateWorkspaceInvitationRefusals(t *testing.T) {
 			domain.ErrInvitationNotFound, underTheLock},
 		{"of beta when read again under the lock", alice, carolToAcme.ID, shared.RoleGuest,
 			func(f *invitationsFixture) {
-				f.auth.grants[grantKey{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
+				f.auth.Grants[sharedtest.Who{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
 				f.invitations.onLock = func() { f.invitations.invitations[0].WorkspaceID = beta.ID }
 			},
 			domain.ErrInvitationNotFound, underTheLock},
@@ -97,7 +99,7 @@ func TestUpdateWorkspaceInvitationRefusals(t *testing.T) {
 		{"the invitation's lock failed", alice, carolToAcme.ID, shared.RoleGuest,
 			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure, underTheLock},
 		{"the Authorizer failed", alice, carolToAcme.ID, shared.RoleGuest,
-			func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, underTheLock},
+			func(f *invitationsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) }, failure, underTheLock},
 		{"the write failed", alice, carolToAcme.ID, shared.RoleGuest, func(f *invitationsFixture) { f.invitations.writeErr = failure }, failure,
 			[]string{"Authorize", "UpdateInvitationRole " + carolToAcme.ID.String()}},
 	}

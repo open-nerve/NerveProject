@@ -18,7 +18,7 @@ import (
 
 type createFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	accounts   *fakeAccounts
 	workspaces *fakeWorkspaces
 	logs       *strings.Builder // the use case's log, as text
@@ -26,10 +26,10 @@ type createFixture struct {
 
 func newCreate(enabled bool) (*app.CreateWorkspace, *createFixture) {
 	log := &callLog{}
-	f := &createFixture{log: log, tx: &fakeTx{log: log}, accounts: &fakeAccounts{log: log, accounts: []app.AccountState{alice, bob, carol}},
+	f := &createFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, accounts: &fakeAccounts{log: log, accounts: []app.AccountState{alice, bob, carol}},
 		workspaces: &fakeWorkspaces{log: log}, logs: &strings.Builder{}}
 	return app.NewCreateWorkspace(app.CreateWorkspaceDeps{
-		Accounts: f.accounts, Workspaces: f.workspaces, Tx: f.tx, Clock: clockAt{at: clockNow},
+		Accounts: f.accounts, Workspaces: f.workspaces, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow},
 		Logger: slog.New(slog.NewTextHandler(f.logs, nil)), Enabled: enabled,
 	}), f
 }
@@ -113,8 +113,8 @@ func TestExecuteWhileCreationIsDisabled(t *testing.T) {
 	if _, err := uc.Execute(context.Background(), domain.NewWorkspace{Name: "Acme", Slug: "acme"}); !errors.Is(err, domain.ErrCreationDisabled) {
 		t.Errorf("Execute() without an actor = %v, want workspace.creation_disabled", err)
 	}
-	if len(f.log.calls) != 0 || f.tx.calls != 0 {
-		t.Errorf("calls = %q in %d transactions, want none", f.log.calls, f.tx.calls)
+	if len(f.log.calls) != 0 || f.tx.Calls != 0 {
+		t.Errorf("calls = %q in %d transactions, want none", f.log.calls, f.tx.Calls)
 	}
 }
 
@@ -126,8 +126,8 @@ func TestExecuteRefusesInvalidValuesBeforeTheTransaction(t *testing.T) {
 	if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || se.Fields[0].Field != "slug" {
 		t.Errorf("Execute() = %v, want validation_failed on slug", err)
 	}
-	if len(f.log.calls) != 0 || f.tx.calls != 0 {
-		t.Errorf("calls = %q in %d transactions, want none", f.log.calls, f.tx.calls)
+	if len(f.log.calls) != 0 || f.tx.Calls != 0 {
+		t.Errorf("calls = %q in %d transactions, want none", f.log.calls, f.tx.Calls)
 	}
 }
 

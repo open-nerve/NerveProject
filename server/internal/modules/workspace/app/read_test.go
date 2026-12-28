@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // ListWorkspaces is the caller's list, asked of the store for the caller,
@@ -48,7 +49,7 @@ func TestListWorkspacesIsTheCallersList(t *testing.T) {
 func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 	log := &callLog{}
 	store := &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 		{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleGuest},
 		{alice.ID, beta.ID}: {WorkspaceRole: shared.RoleAdmin},
 		{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleMember},
@@ -89,7 +90,7 @@ func TestGetWorkspaceNotFound(t *testing.T) {
 	log := &callLog{}
 	failure := errors.New("connection reset")
 	store := &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}, slugErrs: map[string]error{"gamma": failure}}
-	auth := &fakeAuthorizer{log: log, errs: map[grantKey]error{
+	auth := &sharedtest.Authorizer{Log: &log.calls, Errs: map[sharedtest.Who]error{
 		{bob.ID, beta.ID}:   shared.Forbidden(),
 		{carol.ID, beta.ID}: failure,
 	}}
@@ -122,7 +123,7 @@ func TestGetWorkspaceNotFound(t *testing.T) {
 // refuses on its own, whoever calls it.
 func TestGetWorkspaceWithoutACaller(t *testing.T) {
 	log := &callLog{}
-	uc := getWorkspace(&fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme}}, &fakeAuthorizer{log: log})
+	uc := getWorkspace(&fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme}}, &sharedtest.Authorizer{Log: &log.calls})
 	if _, err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(log.calls) != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and no call", err, log.calls)
 	}

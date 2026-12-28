@@ -20,13 +20,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var now = time.Date(2026, 9, 25, 10, 0, 0, 123456000, time.UTC)
 
 type registerFixture struct {
 	store  *fakeStore
-	tx     *fakeTx
+	tx     *sharedtest.Tx
 	hasher *fakeHasher
 	tokens *fakeTokens
 	logs   *bytes.Buffer
@@ -34,7 +35,7 @@ type registerFixture struct {
 }
 
 func newRegister(policy app.SignupPolicy) *registerFixture {
-	f := &registerFixture{store: &fakeStore{}, tx: &fakeTx{}, hasher: &fakeHasher{}, tokens: newFakeTokens(), logs: &bytes.Buffer{}}
+	f := &registerFixture{store: &fakeStore{}, tx: &sharedtest.Tx{}, hasher: &fakeHasher{}, tokens: newFakeTokens(), logs: &bytes.Buffer{}}
 	f.uc = app.NewRegister(app.RegisterDeps{
 		Policy:   policy,
 		Rules:    domain.NewPasswordRules(),
@@ -93,8 +94,8 @@ func TestRegisterCreatesTheAccountAndSignsIn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if f.tx.calls != 1 || len(f.store.outsideTx) != 0 {
-		t.Errorf("transactions = %d, writes outside one = %q; want every write in one transaction", f.tx.calls, f.store.outsideTx)
+	if f.tx.Calls != 1 || len(f.store.outsideTx) != 0 {
+		t.Errorf("transactions = %d, writes outside one = %q; want every write in one transaction", f.tx.Calls, f.store.outsideTx)
 	}
 	if len(f.store.users) != 1 || len(f.store.profiles) != 1 || len(f.store.sessions) != 1 {
 		t.Fatalf("wrote %d users, %d profiles, %d sessions; want one each", len(f.store.users), len(f.store.profiles), len(f.store.sessions))
@@ -140,8 +141,8 @@ func TestRegisterWhileSignupIsOff(t *testing.T) {
 
 		_, err := f.uc.Execute(context.Background(), in)
 
-		if !errors.Is(err, domain.ErrSignupDisabled) || f.hasher.calls != 0 || f.tx.calls != 0 {
-			t.Errorf("Execute(%q) = %v, hashes %d, transactions %d; want identity.signup_disabled and nothing else", in.Email, err, f.hasher.calls, f.tx.calls)
+		if !errors.Is(err, domain.ErrSignupDisabled) || f.hasher.calls != 0 || f.tx.Calls != 0 {
+			t.Errorf("Execute(%q) = %v, hashes %d, transactions %d; want identity.signup_disabled and nothing else", in.Email, err, f.hasher.calls, f.tx.Calls)
 		}
 	}
 }
@@ -201,8 +202,8 @@ func TestRegisterWhenTheHasherIsBusy(t *testing.T) {
 
 	_, err := f.uc.Execute(context.Background(), input)
 
-	if !errors.Is(err, shared.ServerBusy(0)) || f.tx.calls != 0 {
-		t.Errorf("Execute() = %v, transactions %d; want server_busy before any write", err, f.tx.calls)
+	if !errors.Is(err, shared.ServerBusy(0)) || f.tx.Calls != 0 {
+		t.Errorf("Execute() = %v, transactions %d; want server_busy before any write", err, f.tx.Calls)
 	}
 }
 

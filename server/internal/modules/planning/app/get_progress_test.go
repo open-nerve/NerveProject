@@ -132,7 +132,7 @@ func newProgressWorld(t *testing.T) *lockWorld {
 	m := w.modules[lockModule]
 	m.StartDate, m.TargetDate = date(t, "2026-11-08"), date(t, "2026-11-14")
 	w.modules[lockModule] = m
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	w.groups = map[uuid.UUID]domain.StateGroup{progressBacklog: domain.GroupBacklog, progressDone: domain.GroupCompleted}
 	completed := time.Date(2026, 11, 7, 16, 30, 0, 0, time.UTC)
 	items := []domain.WorkItem{{ID: uuid.NewV7(), StateID: progressBacklog, AssigneeIDs: []uuid.UUID{progressAssignee}},

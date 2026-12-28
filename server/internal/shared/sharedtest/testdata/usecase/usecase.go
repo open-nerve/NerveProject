@@ -10,6 +10,10 @@ type gate interface {
 
 type clock interface{ Now() int }
 
+type authorizer interface {
+	Authorize(ctx context.Context) error
+}
+
 type tx interface {
 	WithinTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
@@ -20,8 +24,11 @@ type rows interface {
 	Silent(ctx context.Context) error
 }
 
-func use(ctx context.Context, g gate, c clock, t tx, r rows) error {
+func use(ctx context.Context, g gate, c clock, a authorizer, t tx, r rows) error {
 	c.Now()
+	if err := a.Authorize(ctx); err != nil {
+		return err
+	}
 	if err := g.Enter(ctx); err != nil {
 		return err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (w assetWorld) preparedImage(t *testing.T, kind domain.ScopeKind, purpose domain.Purpose) domain.Asset {
@@ -29,7 +30,7 @@ func (w assetWorld) preparedImage(t *testing.T, kind domain.ScopeKind, purpose d
 	return a
 }
 func (w assetWorld) imageBinder() *app.ImageBinder {
-	return app.NewImageBindings(app.ImageBindingDeps{Locks: w.store, Writer: w.store, Bindings: w.store, Clock: cleanupClock(w.now)})
+	return app.NewImageBindings(app.ImageBindingDeps{Locks: w.store, Writer: w.store, Bindings: w.store, Clock: sharedtest.Clock{At: w.now}})
 }
 func (w assetWorld) putImage(t *testing.T, a domain.Asset) domain.Asset {
 	t.Helper()

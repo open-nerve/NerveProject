@@ -29,7 +29,7 @@ var (
 func newRowWorld(t *testing.T) (w *lockWorld, quiet, done, old, idle, shelved uuid.UUID) {
 	w = newModuleWorld()
 	w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true}
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	w.groups = map[uuid.UUID]domain.StateGroup{progressBacklog: domain.GroupBacklog, rowStarted: domain.GroupStarted,
 		progressDone: domain.GroupCompleted, rowCancelled: domain.GroupCancelled}
 	archived := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)

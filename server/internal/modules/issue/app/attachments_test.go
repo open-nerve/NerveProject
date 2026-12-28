@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type attachmentAccessFunc func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error)
@@ -41,7 +42,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 			slices.SortFunc(ids, uuid.UUID.Compare)
 			calls := 0
 			access := attachmentAccessFunc(func(ctx context.Context, a shared.Actor, q app.AssetRequest) (app.AssetHost, error) {
-				if ctx.Value(inTxKey{}) != true || a.UserID != alice || q.ID != webSix || q.Intent != app.AssetRead {
+				if !sharedtest.InTx(ctx) || a.UserID != alice || q.ID != webSix || q.Intent != app.AssetRead {
 					t.Fatalf("owner lookup escaped snapshot/actor: %+v", q)
 				}
 				expected := map[string]app.AssetHostKind{"issue": app.AssetIssue, "comment": app.AssetComment, "draft": app.AssetDraft}[kind]

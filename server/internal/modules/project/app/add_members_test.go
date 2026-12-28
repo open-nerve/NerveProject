@@ -19,7 +19,7 @@ import (
 // newAdd is AddProjectMembers over newGrowth's fakes, its clock logged.
 func newAdd() (*app.AddProjectMembers, *writeFixture) {
 	f := newGrowth()
-	return app.NewAddProjectMembers(app.AddMembersDeps{Locks: f.locks(), Projects: f.store, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f
+	return app.NewAddProjectMembers(app.AddMembersDeps{Locks: f.locks(), Projects: f.store, Tx: f.tx, Clock: f.log.clock()}), f
 }
 
 // beforeTargets are the steps of user's addition of the accounts of in to
@@ -156,14 +156,14 @@ func TestAddProjectMembersReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the targets' lock", func(f *writeFixture) { f.members.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the memberships", fail("Memberships"), "Memberships"},
 		{"the least place", fail("LowestSortOrder"), "LowestSortOrder"},
 		{"a new membership", fail("CreateMember"), "CreateMember"},
 		{"the display settings", fail("EnsurePreferences"), "EnsurePreferences"},
 		{"a restored membership", fail("RestoreMember"), "RestoreMember"},
 		{"the answer", fail("ListMembers"), "ListMembers"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "ListMembers"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "ListMembers"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -84,7 +84,7 @@ func (w *transferWorld) sprintFrozen(t *testing.T) domain.Frozen {
 	if left := p.Burndown.Points; *left[0].Remaining != 4 || *left[10].Remaining != 4 || *left[11].Remaining != 3 {
 		t.Fatalf("Sprint's burndown %+v: not the world's", p.Burndown)
 	}
-	return domain.Frozen{Progress: p, FrozenAt: w.now}
+	return domain.Frozen{Progress: p, FrozenAt: w.clock.At}
 }
 
 // A transfer takes the lock path on its cycle (Locks, cycle.write); under the lock, its target read again, then the
@@ -109,7 +109,7 @@ func TestTransferCycleIssues(t *testing.T) {
 			t.Errorf("viewers %v, pages %v; want Sprint's every work item, and Sprint's freeze asked for", w.viewers, w.pages)
 		}
 		wantMove := []Transfer{{ProjectID: lockProject, WorkspaceID: lockWorkspace, From: NamedCycle{ID: lockCycle, Name: "Sprint"},
-			To: NamedCycle{ID: transferNext, Name: "Next"}, StateIDs: domain.PendingStates(w.groups), By: lockEditor, At: w.now}}
+			To: NamedCycle{ID: transferNext, Name: "Next"}, StateIDs: domain.PendingStates(w.groups), By: lockEditor, At: w.clock.At}}
 		if !reflect.DeepEqual(w.transfers, wantMove) || len(wantMove[0].StateIDs) != 3 {
 			t.Errorf("moved\n%+v\nwant\n%+v", w.transfers, wantMove)
 		}
@@ -155,7 +155,7 @@ func TestTransferCycleIssuesRefusesInOrder(t *testing.T) {
 	inLosAngeles := func(w *transferWorld) {
 		// The 13th there: Sprint's last day, so it is current; in UTC, the 14th.
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "America/Los_Angeles", CycleView: true}
-		w.now = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
 	}
 	targetGone := func(w *transferWorld) { delete(w.cycles, transferNext) }
 	invalid := shared.Invalid(domain.TransferTargetNotAllowed())

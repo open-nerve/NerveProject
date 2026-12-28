@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var errDisk = errors.New("disk full")
@@ -44,7 +45,7 @@ func TestDeleteWorkspaceProjects(t *testing.T) {
 	for _, tt := range tests {
 		f := newWrites()
 		f.store.errs = map[string]error{tt.fail: errDisk}
-		inTx := context.WithValue(context.Background(), inTxKey{}, true)
+		inTx := sharedtest.TxContext(context.Background())
 		err := app.NewCascade(f.store, &fakeLocker{}, &fakeDemoter{}, &fakeEnder{}).DeleteWorkspaceProjects(inTx, workspace, by, clockNow)
 		if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
 			t.Errorf("failing %q: DeleteWorkspaceProjects() = %v, the steps\n%q\nwant %v,\n%q", tt.fail, err, f.log.calls, tt.wantErr, tt.want)
@@ -91,7 +92,7 @@ func TestLockWorkspaceProjects(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeLocker{locked: tt.locked, fail: tt.fail}
-			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			inTx := sharedtest.TxContext(context.Background())
 			got, err := app.NewCascade(newWrites().store, f, &fakeDemoter{}, &fakeEnder{}).LockWorkspaceProjects(inTx, workspace)
 			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(got, tt.want) || !slices.Equal(f.log.calls, lock) {
 				t.Errorf("LockWorkspaceProjects() = %v, %v, the calls %q; want %v, %v, %q", got, err, f.log.calls, tt.want, tt.wantErr, lock)
@@ -155,7 +156,7 @@ func TestDemoteToGuest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeDemoter{locked: tt.locked, fail: tt.fail}
-			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			inTx := sharedtest.TxContext(context.Background())
 			err := app.NewCascade(newWrites().store, &fakeLocker{}, f, &fakeEnder{}).DemoteToGuest(inTx, workspace, user, by, now)
 			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
 				t.Errorf("DemoteToGuest() = %v, the calls\n%q\nwant %v,\n%q", err, f.log.calls, tt.wantErr, tt.want)
@@ -237,7 +238,7 @@ func TestEndMemberships(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeEnder{locked: tt.locked, sole: tt.sole, fail: tt.fail}
-			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			inTx := sharedtest.TxContext(context.Background())
 			err := app.NewCascade(newWrites().store, &fakeLocker{}, &fakeDemoter{}, f).EndMemberships(inTx, workspaces, user, by, now)
 			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
 				t.Errorf("EndMemberships() = %v, the calls\n%q\nwant %v,\n%q", err, f.log.calls, tt.wantErr, tt.want)

@@ -10,12 +10,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
-
-// businessClock is the business clock, a fake at one moment.
-type businessClock struct{ at time.Time }
-
-func (c businessClock) Now() time.Time { return c.at }
 
 // id is the id RecordCall gives a call.
 var id = uuid.MustParse("0199a2b4-0000-7000-8000-0000000000aa")
@@ -30,7 +26,7 @@ func input() CallInput {
 // writer not started, and returns what its buffer holds.
 func recorded(t *testing.T, ctx context.Context, in CallInput, now time.Time) []domain.Call {
 	x := newWorld(t)
-	NewRecordCall(x.w, businessClock{now}, func() uuid.UUID { return id }).Execute(ctx, in)
+	NewRecordCall(x.w, sharedtest.Clock{At: now}, func() uuid.UUID { return id }).Execute(ctx, in)
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	return slices.Clone(x.w.calls)

@@ -47,7 +47,7 @@ func newLinkCreate(t *testing.T) (*app.CreateIssueLink, *world, *fakeLinks, *rec
 	_, w, id := newUpdate()
 	f := &fakeLinks{fakeRelations: &fakeRelations{fakeIssues: w.issues}}
 	p := &recordedEvents{t: t}
-	return app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: f, Clock: clockAt{at: clockNow, log: w.log}, Events: p}), w, f, p, id
+	return app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: f, Clock: w.log.clock(), Events: p}), w, f, p, id
 }
 
 // Missing audit, wrong activity slots, event entity/changes or an extra clock

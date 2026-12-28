@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // freezeWorld is the freeze job's ports as fakes that log their calls in order, each inside a project's transaction
@@ -36,20 +37,15 @@ type freezeWorld struct {
 	failure    error
 }
 
-func (w *freezeWorld) log(ctx context.Context, s string) {
-	if ctx.Value(inTx{}) == nil {
-		s += " outside tx"
-	}
-	w.calls = append(w.calls, s)
-}
+func (w *freezeWorld) log(ctx context.Context, s string) { sharedtest.Note(ctx, &w.calls, "%s", s) }
 
 func (w *freezeWorld) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	if ctx.Value(inTx{}) != nil {
+	if sharedtest.InTx(ctx) {
 		return fn(ctx)
 	}
 	w.calls = append(w.calls, "Begin")
 	w.pending, w.open = map[uuid.UUID]domain.Frozen{}, true
-	err := fn(context.WithValue(ctx, inTx{}, true))
+	err := fn(sharedtest.TxContext(ctx))
 	w.open = false
 	if err != nil {
 		w.calls = append(w.calls, "Rollback")

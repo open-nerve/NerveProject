@@ -8,25 +8,8 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
-
-// fakeTx runs fn in a context marked as inside the transaction; fakeStore
-// records whether each write happened there. returned is what fn returned:
-// the error the transaction rolls back on, nil when it commits.
-type fakeTx struct {
-	calls    int
-	returned error
-}
-
-type inTxKey struct{}
-
-func (f *fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	f.calls++
-	f.returned = fn(context.WithValue(ctx, inTxKey{}, true))
-	return f.returned
-}
-
-func inTx(ctx context.Context) bool { return ctx.Value(inTxKey{}) == true }
 
 // fakeHasher "hashes" by prefixing "hashed:"; a hash prefixed "old:" has
 // other parameters, so Verify asks for a rehash. It counts its calls.
@@ -114,12 +97,7 @@ func (m fakeMAC) Verify(message []byte, tag [16]byte) bool { return m.Tag(messag
 // when it ran outside a transaction.
 type callLog struct{ calls []string }
 
-func (l *callLog) add(ctx context.Context, call string) {
-	if !inTx(ctx) {
-		call += " outside tx"
-	}
-	l.calls = append(l.calls, call)
-}
+func (l *callLog) add(ctx context.Context, call string) { sharedtest.Note(ctx, &l.calls, "%s", call) }
 
 // fixedPolicy answers allow and err, and records what it was asked in
 // asked, when set.

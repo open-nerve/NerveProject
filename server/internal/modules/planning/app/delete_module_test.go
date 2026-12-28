@@ -18,7 +18,7 @@ import (
 type moduleDeletions struct{ *lockWorld }
 
 func (w moduleDeletions) deletes(ctx context.Context, name string, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("%s %t %t %t", name, id == lockModule, at.Equal(w.now), by == lockEditor))
+	w.log(ctx, fmt.Sprintf("%s %t %t %t", name, id == lockModule, at.Equal(w.clock.At), by == lockEditor))
 	return nil
 }
 

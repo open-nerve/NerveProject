@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // unreadable is an image that no reader of images may sign.
@@ -39,11 +40,11 @@ func TestInvitationImageReadErrors(t *testing.T) {
 			case "signer":
 				images.err = failure
 			case "commit":
-				f.tx.commitErr = failure
+				f.tx.CommitErr = failure
 			}
 			uc := app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: f.invitations, Images: images, ReadTx: f.tx, MAC: f.mac})
 			got, err := uc.Execute(context.Background(), carolToAcme.ID, tokenOf(f.mac, carolToAcme.ID))
-			if !errors.Is(err, want) || got != (domain.InvitationPreview{}) || !f.tx.answered(err) {
+			if !errors.Is(err, want) || got != (domain.InvitationPreview{}) || !f.tx.Answered(err) {
 				t.Fatal("partial or misclassified preview", got, err, want)
 			}
 		})
@@ -87,7 +88,7 @@ func TestInvitationPreviewShowsItsWorkspacesLogo(t *testing.T) {
 type memberImageReader struct{ err error }
 
 func (r memberImageReader) ReadMemberAvatars(ctx context.Context, viewer uuid.UUID, refs []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return nil, errors.New("member avatars escaped transaction")
 	}
 	if r.err != nil {
@@ -116,7 +117,7 @@ func TestMembersCarryTheirAvatars(t *testing.T) {
 	}
 	f := newMembers()
 	withAvatars(f)
-	list, err := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: memberImageReader{}, ReadTx: &fakeTx{}, Clock: clockAt{at: now}}).
+	list, err := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: memberImageReader{}, ReadTx: &sharedtest.Tx{}, Clock: sharedtest.Clock{At: now}}).
 		Execute(as(bob), "acme")
 	got := map[uuid.UUID]string{}
 	for _, m := range list {
@@ -128,7 +129,7 @@ func TestMembersCarryTheirAvatars(t *testing.T) {
 
 	f = newMembers()
 	withAvatars(f)
-	updated, err := app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: f.workspaces, Projects: f.projects, Profiles: f.profiles, Auth: f.auth, Tx: &fakeTx{}, Clock: clockAt{at: clockNow},
+	updated, err := app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: f.workspaces, Projects: f.projects, Profiles: f.profiles, Auth: f.auth, Tx: &sharedtest.Tx{}, Clock: sharedtest.Clock{At: clockNow},
 		Caller: &fakeCallerLock{log: f.log}, Images: memberImageReader{}}).Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
 	if want := signedFor(bobs, alice.ID); err != nil || addressOf(updated.User.Avatar) != want {
 		t.Errorf("the changed member's avatar is %q, %v; want %q", addressOf(updated.User.Avatar), err, want)
@@ -140,18 +141,18 @@ func TestMemberAvatarReadErrors(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			f := newMembers()
 			failure := errors.New("avatar dependency failed")
-			caller, images, tx := &fakeCallerCheck{log: f.log}, memberImageReader{}, &fakeTx{log: f.log}
+			caller, images, tx := &fakeCallerCheck{log: f.log}, memberImageReader{}, &sharedtest.Tx{Log: &f.log.calls}
 			switch stage {
 			case "caller":
 				caller.err = failure
 			case "signer":
 				images.err = failure
 			case "commit":
-				tx.commitErr = failure
+				tx.CommitErr = failure
 			}
-			uc := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: caller, Images: images, ReadTx: tx, Clock: clockAt{at: now}})
+			uc := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: caller, Images: images, ReadTx: tx, Clock: sharedtest.Clock{At: now}})
 			got, err := uc.Execute(as(alice), "acme")
-			if err != failure || got != nil || !tx.answered(err) {
+			if err != failure || got != nil || !tx.Answered(err) {
 				t.Fatal("partial or misclassified member collection", got, err)
 			}
 			if stage == "caller" {

@@ -31,7 +31,7 @@ func newSubscriptions() subscriptions {
 	w.issues.issue = &app.IssueRow{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID,
 		Priority: domain.PriorityHigh, SortOrder: 65535, By: carol, At: earlier}
 	subs := &fakeSubscriptions{log: w.log, subscribed: map[uuid.UUID]bool{}}
-	d := app.SubscriptionDeps{Locks: w.locks, Subscriptions: subs, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.SubscriptionDeps{Locks: w.locks, Subscriptions: subs, Clock: w.log.clock()}
 	return subscriptions{subscribe: app.NewSubscribeIssue(d), unsubscribe: app.NewUnsubscribeIssue(d), w: w, subs: subs, id: id}
 }
 

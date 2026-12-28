@@ -56,7 +56,7 @@ func TestGetCycle(t *testing.T) {
 	c.Dates = domain.Dates{Start: date(t, "2026-11-08"), End: date(t, "2026-11-14")}
 	w.cycles[lockCycle] = c
 	// 2026-11-07 17:00 UTC is the 8th in Shanghai: current there, upcoming in UTC.
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	got, err := w.get(lockCycle)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestListCycles(t *testing.T) {
 	elsewhere := uuid.NewV7()
 	w.cycles[elsewhere] = domain.Cycle{ID: elsewhere, ProjectID: uuid.NewV7()}
 	// 2026-11-06 17:00 UTC is the 7th in Shanghai: the cycle of the 7th is current there, upcoming in UTC.
-	w.now = time.Date(2026, 11, 6, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 6, 17, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
 		archived bool
 		list     string

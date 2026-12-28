@@ -19,7 +19,7 @@ import (
 // logged.
 func newMarkDefaultState() (*app.MarkDefaultState, *writeFixture, *fakeStates) {
 	f, s := newStates()
-	return app.NewMarkDefaultState(f.locks(), s, f.tx, clockAt{clockNow, f.log}), f, s
+	return app.NewMarkDefaultState(f.locks(), s, f.tx, f.log.clock()), f, s
 }
 
 // defaultMarked are the steps of user's making the state id of project its
@@ -127,9 +127,9 @@ func TestMarkDefaultStateReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the statements", fail("MarkDefaultState"), "MarkDefaultState"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "MarkDefaultState"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "MarkDefaultState"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newMarkDefaultState()

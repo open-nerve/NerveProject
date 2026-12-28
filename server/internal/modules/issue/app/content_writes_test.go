@@ -59,12 +59,12 @@ func contentCreate(w *world, c loggedContent) *app.CreateIssue {
 
 func contentCreation(w *world, c loggedContent) *app.IssueCreation {
 	return app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Issues: w.issues, Sequences: w.project,
-		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}, Sanitizer: content.NewSanitizer(),
+		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock(), Sanitizer: content.NewSanitizer(),
 		ContentBindings: c})
 }
 
 func contentUpdate(w *world, c loggedContent) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{
 		Events: discardEvents{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles,
 		Sanitizer: content.NewSanitizer(), ContentBindings: c})})
 }
@@ -128,7 +128,7 @@ func TestACommentSavedAsItWasBindsItsImages(t *testing.T) {
 	image, at := uuid.NewV7(), clockNow.Add(time.Hour)
 	f.current.HTML = "<p>Before</p>" + showing(image)
 	update := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: loggedContent{w.log, at}, Events: discardEvents{}, Locks: w.locks,
-		Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
+		Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: w.log.clock()})
 	if _, err := update.Execute(as(alice), f.current.ID, f.current.HTML); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestADraftsWritesMoveItsImages(t *testing.T) {
 	t.Run("created", func(t *testing.T) {
 		d, w, c := newWorld()
 		got, err := app.NewCreateDraft(app.CreateDraftDeps{Locks: d.locks(), Workspaces: d.w, Drafts: d.s, Sanitizer: content.NewSanitizer(), Transfer: c,
-			Clock: clockAt{at: clockNow, log: w.log}}).Execute(as(alice), "acme", domain.NewDraft{ProjectID: &web, Payload: payload})
+			Clock: w.log.clock()}).Execute(as(alice), "acme", domain.NewDraft{ProjectID: &web, Payload: payload})
 		if err != nil || !got.CreatedAt.Equal(at) {
 			t.Fatalf("Execute() = %+v, %v; want a draft of the lock's moment", got, err)
 		}

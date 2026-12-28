@@ -29,7 +29,7 @@ func responding(inv ...domain.Invitation) *invitationsFixture {
 
 func (f *invitationsFixture) accept() *app.AcceptWorkspaceInvitation {
 	return app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects,
-		Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
+		Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac})
 }
 
 // Accepting never changes an active membership (M3 design 3.8, 9.1): bob,
@@ -84,8 +84,8 @@ func TestAcceptWorkspaceInvitation(t *testing.T) {
 		}
 		wantCalls := slices.Concat(afterHisCredential(tt.user, answering(tt.user, tt.inv, "LockWorkspace")), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
 			tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
-		if f.tx.calls != 1 {
-			t.Errorf("%s: %d transactions, want one", tt.name, f.tx.calls)
+		if f.tx.Calls != 1 {
+			t.Errorf("%s: %d transactions, want one", tt.name, f.tx.Calls)
 		}
 		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 		if slices.ContainsFunc(f.invitations.invitations, func(inv domain.Invitation) bool { return inv.ID == tt.inv.ID }) {
@@ -200,7 +200,7 @@ func TestAcceptWorkspaceInvitationRefusals(t *testing.T) {
 			"CreateMember"},
 		{responseRefusal{"AcceptInvitation failed", frank, frankToAcme.ID, step("AcceptInvitation"), failure}, franks, "AcceptInvitation"},
 		{responseRefusal{"WorkspaceByID failed", frank, frankToAcme.ID, step("WorkspaceByID"), failure}, franks, "WorkspaceByID"},
-		{responseRefusal{"the commit failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.tx.commitErr = failure }, failure}, franks, "WorkspaceByID"},
+		{responseRefusal{"the commit failed", frank, frankToAcme.ID, func(f *invitationsFixture) { f.tx.CommitErr = failure }, failure}, franks, "WorkspaceByID"},
 		{responseRefusal{"RestoreMember failed", erin, erinToAcme.ID, step("RestoreMember"), failure}, erins, "RestoreMember"},
 		{responseRefusal{"DemoteToGuest failed", erin, erinToAcme.ID,
 			func(f *invitationsFixture) { f.projects.errs = map[string]error{"DemoteToGuest": failure} }, failure}, erins, "DemoteToGuest"},

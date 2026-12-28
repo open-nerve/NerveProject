@@ -15,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // dummyHash is the fixture's DummyHash: it verifies no password a test sends.
@@ -23,7 +24,7 @@ const dummyHash = "hashed:the dummy password"
 type loginFixture struct {
 	logins *fakeLogins
 	hasher *fakeHasher
-	tx     *fakeTx
+	tx     *sharedtest.Tx
 	tokens *fakeTokens
 	logs   *bytes.Buffer
 	uc     *app.Login
@@ -34,7 +35,7 @@ func newLogin(hash string, active bool) *loginFixture {
 	f := &loginFixture{
 		logins: &fakeLogins{account: app.LoginAccount{ID: userID, PasswordHash: hash}, email: "alice@corp.com", active: active, hash: hash},
 		hasher: &fakeHasher{},
-		tx:     &fakeTx{},
+		tx:     &sharedtest.Tx{},
 		tokens: newFakeTokens(),
 		logs:   &bytes.Buffer{},
 	}
@@ -72,8 +73,8 @@ func TestLoginSignsIn(t *testing.T) {
 		t.Errorf("looked up %q, verified against %q, hashed %d times; want the normalized address, the row's hash, no hash",
 			f.logins.lookedUp, f.hasher.verified, f.hasher.calls)
 	}
-	if f.tx.calls != 1 || f.logins.locks != 1 || len(f.logins.outsideTx) != 0 || len(f.logins.hashUpdates) != 0 {
-		t.Errorf("transactions %d, locks %d, outside one %q, hash updates %q; want the lock and the insert in one", f.tx.calls, f.logins.locks, f.logins.outsideTx, f.logins.hashUpdates)
+	if f.tx.Calls != 1 || f.logins.locks != 1 || len(f.logins.outsideTx) != 0 || len(f.logins.hashUpdates) != 0 {
+		t.Errorf("transactions %d, locks %d, outside one %q, hash updates %q; want the lock and the insert in one", f.tx.Calls, f.logins.locks, f.logins.outsideTx, f.logins.hashUpdates)
 	}
 	if len(f.logins.sessions) != 1 {
 		t.Fatalf("sessions = %d, want 1", len(f.logins.sessions))
@@ -119,8 +120,8 @@ func TestLoginFailsAlikeForAnUnknownAddressAndAWrongPassword(t *testing.T) {
 			if !slices.Equal(f.logins.lookedUp, tt.lookedUp) || !slices.Equal(f.hasher.verified, []string{tt.verified}) || f.hasher.calls != 0 {
 				t.Errorf("looked up %q, verified against %q, hashed %d times; want %q, [%q], 0", f.logins.lookedUp, f.hasher.verified, f.hasher.calls, tt.lookedUp, tt.verified)
 			}
-			if f.tx.calls != 0 || len(f.logins.sessions) != 0 {
-				t.Errorf("transactions %d, sessions %d; want none", f.tx.calls, len(f.logins.sessions))
+			if f.tx.Calls != 0 || len(f.logins.sessions) != 0 {
+				t.Errorf("transactions %d, sessions %d; want none", f.tx.Calls, len(f.logins.sessions))
 			}
 		})
 	}
@@ -173,9 +174,9 @@ func TestLoginVerifiesAgainWhenAConcurrentLoginRehashed(t *testing.T) {
 	if err != nil || len(f.logins.sessions) != 1 {
 		t.Fatalf("Execute() = %v with %d sessions, want a session", err, len(f.logins.sessions))
 	}
-	if !slices.Equal(f.hasher.verified, []string{"old:Tr0ub4dor&3", "hashed:Tr0ub4dor&3"}) || f.tx.calls != 2 || len(f.logins.hashUpdates) != 0 {
+	if !slices.Equal(f.hasher.verified, []string{"old:Tr0ub4dor&3", "hashed:Tr0ub4dor&3"}) || f.tx.Calls != 2 || len(f.logins.hashUpdates) != 0 {
 		t.Errorf("verified against %q in %d transactions, wrote %q; want the snapshot, then the new hash, and no write",
-			f.hasher.verified, f.tx.calls, f.logins.hashUpdates)
+			f.hasher.verified, f.tx.Calls, f.logins.hashUpdates)
 	}
 }
 
@@ -198,8 +199,8 @@ func TestLoginFailsWhenTheHashChangesTwice(t *testing.T) {
 
 	_, err := f.uc.Execute(context.Background(), loginInput)
 
-	if !errors.Is(err, domain.ErrInvalidCredentials) || len(f.logins.sessions) != 0 || f.tx.calls != 2 {
-		t.Errorf("Execute() = %v with %d sessions in %d transactions; want identity.invalid_credentials after two", err, len(f.logins.sessions), f.tx.calls)
+	if !errors.Is(err, domain.ErrInvalidCredentials) || len(f.logins.sessions) != 0 || f.tx.Calls != 2 {
+		t.Errorf("Execute() = %v with %d sessions in %d transactions; want identity.invalid_credentials after two", err, len(f.logins.sessions), f.tx.Calls)
 	}
 }
 
@@ -212,8 +213,8 @@ func TestLoginWhenTheHasherIsBusy(t *testing.T) {
 			_, err := f.uc.Execute(context.Background(), app.LoginInput{Email: email, Password: "Tr0ub4dor&3"})
 
 			var se *shared.Error
-			if !errors.As(err, &se) || se.Code != shared.CodeServerBusy || f.tx.calls != 0 {
-				t.Errorf("Execute() = %v after %d transactions; want server_busy before any", err, f.tx.calls)
+			if !errors.As(err, &se) || se.Code != shared.CodeServerBusy || f.tx.Calls != 0 {
+				t.Errorf("Execute() = %v after %d transactions; want server_busy before any", err, f.tx.Calls)
 			}
 		})
 	}

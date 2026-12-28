@@ -17,7 +17,7 @@ import (
 // clock logged.
 func newUpdateMember() (*app.UpdateProjectMember, *writeFixture) {
 	f := newMemberWrites()
-	return app.NewUpdateProjectMember(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
+	return app.NewUpdateProjectMember(f.locks(), f.store, f.tx, f.log.clock()), f
 }
 
 // roleChanged are the steps of caller's change of user's membership of web to
@@ -152,10 +152,10 @@ func TestUpdateProjectMemberReturnsEachFailure(t *testing.T) {
 		{"the member's workspace membership", func(f *writeFixture) { f.members.err = errDisk }, errDisk, sharedtest.UnderTheLock},
 		{"the project's lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, errDisk, sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, errDisk, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, errDisk, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, errDisk, sharedtest.UnderTheLock},
 		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateMemberRole": errDisk} }, errDisk, "UpdateMemberRole"},
 		{"the change answered for another membership", func(f *writeFixture) { f.store.changedAs = uuid.NewV7() }, nil, "UpdateMemberRole"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, errDisk, "UpdateMemberRole"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, errDisk, "UpdateMemberRole"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newUpdateMember()

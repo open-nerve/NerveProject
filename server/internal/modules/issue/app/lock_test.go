@@ -18,8 +18,8 @@ import (
 func gated(w *world, refuse error) (*app.CreateIssue, *app.UpdateIssue) {
 	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log, refuse: refuse}, fakeTx{log: w.log})
 	create := app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Issues: w.issues, Sequences: w.project, States: w.project,
-		Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}})})
-	update := app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+		Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock()})})
+	update := app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 	return create, update
 }

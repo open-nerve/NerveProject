@@ -16,7 +16,7 @@ import (
 )
 
 func (f *invitationsFixture) delete() *app.DeleteWorkspaceInvitation {
-	return app.NewDeleteWorkspaceInvitation(f.invitations, f.auth, f.tx, clockAt{at: clockNow})
+	return app.NewDeleteWorkspaceInvitation(f.invitations, f.auth, f.tx, sharedtest.Clock{At: clockNow})
 }
 
 // DeleteWorkspaceInvitation reads the invitation, locks its workspace FOR
@@ -38,8 +38,8 @@ func TestDeleteWorkspaceInvitationLocksThenDecidesThenDeletes(t *testing.T) {
 		err := f.delete().Execute(as(tt.user), tt.inv.ID)
 		wantCalls := append(lockedInvitation(tt.user, tt.inv, domain.ActionInvitationDelete),
 			fmt.Sprintf("DeleteInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if err != nil || f.tx.calls != 1 {
-			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.calls)
+		if err != nil || f.tx.Calls != 1 {
+			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.Calls)
 		}
 		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 		if !slices.EqualFunc(f.invitations.invitations, tt.left, func(a, b domain.Invitation) bool { return a.ID == b.ID }) {
@@ -72,7 +72,7 @@ func TestDeleteWorkspaceInvitationRefusals(t *testing.T) {
 			},
 			domain.ErrInvitationNotFound, underTheLock},
 		{"not visible", carol, carolToAcme.ID, nil, domain.ErrInvitationNotFound, underTheLock},
-		{"a member", bob, daveToAcme.ID, func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
+		{"a member", bob, daveToAcme.ID, func(f *invitationsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), underTheLock},
 		{"the read failed", alice, carolToAcme.ID, func(f *invitationsFixture) { f.invitations.readErr = failure }, failure, underTheLock},
 		{"the workspace's lock failed", alice, carolToAcme.ID,
@@ -80,7 +80,7 @@ func TestDeleteWorkspaceInvitationRefusals(t *testing.T) {
 		{"the invitation's lock failed", alice, carolToAcme.ID,
 			func(f *invitationsFixture) { f.invitations.onLock = func() { f.invitations.readErr = failure } }, failure, underTheLock},
 		{"the Authorizer failed", alice, carolToAcme.ID,
-			func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, underTheLock},
+			func(f *invitationsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) }, failure, underTheLock},
 		{"the write failed", alice, carolToAcme.ID, func(f *invitationsFixture) { f.invitations.writeErr = failure }, failure,
 			[]string{"Authorize", "DeleteInvitation " + carolToAcme.ID.String()}},
 	}

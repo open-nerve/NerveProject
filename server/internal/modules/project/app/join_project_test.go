@@ -22,9 +22,9 @@ func newJoin() (*app.JoinProject, *writeFixture) {
 	f := newGrowth()
 	for user, g := range map[uuid.UUID]shared.Grant{gina: {WorkspaceRole: shared.RoleAdmin}, hank: {WorkspaceRole: shared.RoleMember},
 		dave: {WorkspaceRole: shared.RoleMember}, carol: {WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest}} {
-		f.auth.grants[grantKey{user, acme.ID}] = g
+		f.auth.Grants[sharedtest.Who{user, acme.ID}] = g
 	}
-	return app.NewJoinProject(app.JoinProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Images: noProjectImages{}}), f
+	return app.NewJoinProject(app.JoinProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Images: noProjectImages{}}), f
 }
 
 // beforeJoin are the steps of user's joining project before it writes: in
@@ -60,7 +60,7 @@ func TestJoinProject(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newJoin()
-			f.auth.grants[grantKey{tt.user, acme.ID}] = shared.Grant{WorkspaceRole: tt.workspace}
+			f.auth.Grants[sharedtest.Who{tt.user, acme.ID}] = shared.Grant{WorkspaceRole: tt.workspace}
 			var ended *app.Membership
 			if tt.ended != nil {
 				m := f.store.projects[webID].members[tt.user]
@@ -116,7 +116,7 @@ func TestJoinProjectRefuses(t *testing.T) {
 		{"not seen", as(erin), webID, nil, domain.ErrNotFound, underHisLock},
 		{"a workspace guest, the project's member", as(carol), webID, nil, shared.Forbidden(), underHisLock},
 		{"a workspace role above the three", as(erin), webID, func(f *writeFixture) {
-			f.auth.grants[grantKey{erin, acme.ID}] = shared.Grant{WorkspaceRole: 25}
+			f.auth.Grants[sharedtest.Who{erin, acme.ID}] = shared.Grant{WorkspaceRole: 25}
 		}, shared.Forbidden(), underHisLock},
 	}
 	for _, tt := range tests {
@@ -173,13 +173,13 @@ func TestJoinProjectReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", hank, func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"his membership's lock", hank, func(f *writeFixture) { f.members.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", hank, fail("LockProject"), sharedtest.UnderTheLock},
-		{"the decision", hank, func(f *writeFixture) { f.auth.errs[grantKey{hank, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", hank, func(f *writeFixture) { f.auth.Fail(hank, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"his membership", hank, fail("Memberships"), "Memberships"},
 		{"a new membership", hank, fail("CreateMember"), "CreateMember"},
 		{"the display settings", hank, fail("EnsurePreferences"), "EnsurePreferences"},
 		{"a restored membership", dave, fail("RestoreMember"), "RestoreMember"},
 		{"the answer", hank, fail("GetProject"), "GetProject"},
-		{"the commit", hank, func(f *writeFixture) { f.tx.commitErr = errDisk }, "GetProject"},
+		{"the commit", hank, func(f *writeFixture) { f.tx.CommitErr = errDisk }, "GetProject"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

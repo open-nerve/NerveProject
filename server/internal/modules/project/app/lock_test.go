@@ -124,8 +124,8 @@ func TestAPrecheckedWriteIsDecidedAgainUnderItsLocks(t *testing.T) {
 func wantStoppedOnPath(t *testing.T, f *writeFixture, err, want error, path []string) {
 	t.Helper()
 	var refusal *shared.Error
-	if want == nil && (err == nil || errors.As(err, &refusal)) || want != nil && !errors.Is(err, want) || !f.tx.answered(err) {
-		t.Errorf("Execute() = %v, the transaction's function returned %v; want %v, or for nil an error that is no refusal", err, f.tx.returned, want)
+	if want == nil && (err == nil || errors.As(err, &refusal)) || want != nil && !errors.Is(err, want) || !f.tx.Answered(err) {
+		t.Errorf("Execute() = %v, the transaction's function returned %v; want %v, or for nil an error that is no refusal", err, f.tx.Returned, want)
 	}
 	if !slices.Equal(f.log.calls, path) {
 		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, path)
@@ -148,7 +148,7 @@ func failOn(f *writeFixture, path []string, n int) {
 	case name == "ShareMembers":
 		f.members.err = errDisk
 	case name == "Authorize":
-		f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk}
+		f.auth.Fail(bob, acme.ID, errDisk)
 	case again:
 		f.store.reread.err = errDisk
 	default:

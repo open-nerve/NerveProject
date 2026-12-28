@@ -16,7 +16,7 @@ import (
 // clock logged.
 func newRemoveMember() (*app.RemoveProjectMember, *writeFixture) {
 	f := newMemberWrites()
-	return app.NewRemoveProjectMember(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
+	return app.NewRemoveProjectMember(f.locks(), f.store, f.tx, f.log.clock()), f
 }
 
 // removed are the steps of caller's removal of user's membership of web:
@@ -128,9 +128,9 @@ func TestRemoveProjectMemberReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the ending", func(f *writeFixture) { f.store.errs = map[string]error{"EndMember": errDisk} }, "EndMember"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "EndMember"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "EndMember"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newRemoveMember()

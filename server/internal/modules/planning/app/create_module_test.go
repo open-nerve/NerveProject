@@ -67,7 +67,7 @@ func (w *lockWorld) createModule(in domain.NewModule) (domain.Module, error) {
 func TestCreateModuleAlone(t *testing.T) {
 	w := newModuleWorld()
 	w.modules = map[uuid.UUID]domain.Module{}
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	m, err := w.createModule(domain.NewModule{Name: "  Auth ", Description: "Sign in"})
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestCreateModuleAlone(t *testing.T) {
 			t.Fatalf("creator/writer %v; want the caller", id)
 		}
 	}
-	if !m.CreatedAt.Equal(w.now) || !m.UpdatedAt.Equal(w.now) || len(w.createdModules) != 1 || w.createdModules[0].ID != m.ID {
+	if !m.CreatedAt.Equal(w.clock.At) || !m.UpdatedAt.Equal(w.clock.At) || len(w.createdModules) != 1 || w.createdModules[0].ID != m.ID {
 		t.Fatalf("stored %+v at %s/%s", w.createdModules, m.CreatedAt, m.UpdatedAt)
 	}
 	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "LowestModuleSortOrder", "Now", "CreateModule",
@@ -95,7 +95,7 @@ func TestCreateModuleAlone(t *testing.T) {
 func TestCreateModuleWithLeadAndMembers(t *testing.T) {
 	w := newModuleWorld()
 	w.modules[lockModule] = domain.Module{ID: lockModule, ProjectID: lockProject, SortOrder: 100}
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	lead, a, b := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	w.roles = map[uuid.UUID]shared.Role{lead: shared.RoleAdmin, a: shared.RoleMember, b: shared.RoleAdmin}
 	status := domain.ModuleInProgress

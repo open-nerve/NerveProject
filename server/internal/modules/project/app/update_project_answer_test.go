@@ -28,7 +28,7 @@ func TestUpdateProjectIsUndoneWhenItDoesNotReadBack(t *testing.T) {
 			tt.fail(f)
 			got, err := uc.Execute(as(bob), webID, domain.ProjectPatch{SetLead: true, LeadID: &alice})
 			var refusal *shared.Error
-			if !f.tx.answered(err) || errors.As(err, &refusal) || tt.want != nil && err != tt.want || got.ID != (uuid.UUID{}) {
+			if !f.tx.Answered(err) || errors.As(err, &refusal) || tt.want != nil && err != tt.want || got.ID != (uuid.UUID{}) {
 				t.Errorf("Execute() = %+v, %v; want no project and the transaction rolled back on %v", got, err, tt.want)
 			}
 			if steps, want := bindingSteps(f), []string{"GetProject", "UpdateProject", "GetProject"}; !slices.Equal(steps, want) {

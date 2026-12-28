@@ -20,7 +20,7 @@ type coverReader struct {
 }
 
 func (r coverReader) ReadProjectImages(ctx context.Context, viewer uuid.UUID, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return nil, errors.New("image read escaped transaction")
 	}
 	if r.err != nil {
@@ -53,7 +53,7 @@ func TestProjectImagesFollowTheList(t *testing.T) {
 	_, workspaces, projects, auth := newList()
 	projects.list = list
 	uc := app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Caller: callerCheck{log: projects.log},
-		Images: coverReader{unreadable: gone}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+		Images: coverReader{unreadable: gone}, ReadTx: &sharedtest.Tx{}, Clock: sharedtest.Clock{At: clockNow}})
 	got, err := uc.Execute(as(alice), "acme", false)
 	if err != nil || len(got) != len(list) {
 		t.Fatal(got, err)
@@ -78,7 +78,7 @@ func TestProjectImageReadErrors(t *testing.T) {
 			_, workspaces, lister, auth := newList()
 			log := lister.log
 			reader := &fakeReader{log: log, projects: map[uuid.UUID]domain.Project{webID: lister.list[0]}}
-			caller, images, tx := callerCheck{log: log}, coverReader{}, &fakeTx{}
+			caller, images, tx := callerCheck{log: log}, coverReader{}, &sharedtest.Tx{}
 			switch stage {
 			case "caller":
 				caller.err = errDisk
@@ -87,15 +87,15 @@ func TestProjectImageReadErrors(t *testing.T) {
 			case "signer":
 				images.err = errDisk
 			case "commit":
-				tx.commitErr = errDisk
+				tx.CommitErr = errDisk
 			}
 			list, err := app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: lister, Auth: auth, Caller: caller, Images: images,
-				ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), "acme", false)
+				ReadTx: tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(alice), "acme", false)
 			if !errors.Is(err, errDisk) || list != nil {
 				t.Error("the list: a partial collection or another error", list, err)
 			}
 			one, err := app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Caller: caller, Images: images,
-				ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), webID)
+				ReadTx: tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(alice), webID)
 			if !errors.Is(err, errDisk) || one.ID != uuid.Nil() {
 				t.Error("the project: a partial reply or another error", one, err)
 			}

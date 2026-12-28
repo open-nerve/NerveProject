@@ -30,7 +30,7 @@ func TestHierarchyEvents(t *testing.T) {
 			} else {
 				w.log.fail = fail
 			}
-			uc := app.NewAddSubIssues(app.AddSubIssuesDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+			uc := app.NewAddSubIssues(app.AddSubIssuesDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: w.log.clock()})
 			_, err := uc.Execute(as(alice), id, []uuid.UUID{k.mine.ID, k.top.ID, k.up.ID})
 			if fail != "" && !errors.Is(err, errDisk) {
 				t.Fatalf("failure lost: %v", err)
@@ -105,7 +105,7 @@ func TestRelationEvents(t *testing.T) {
 						t.Fatalf("event preceded all relation/audit/activity writes: len(rel.inserted) = %d, want 2; rel.marked = %+v; len(w.issues.activities) = %d, want 4", len(rel.inserted), rel.marked, len(w.issues.activities))
 					}
 				}}
-				uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+				uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: w.log.clock()})
 				_, err := uc.Execute(as(alice), from, kind, []uuid.UUID{to, id})
 				if err != nil {
 					t.Fatal(err)
@@ -144,7 +144,7 @@ func TestRelationEvents(t *testing.T) {
 						t.Fatalf("event preceded both relation ends: rel.deleted = %+v; rel.marked = %+v; len(w.issues.activities) = %d, want 2", rel.deleted, rel.marked, len(w.issues.activities))
 					}
 				}}
-				uc := app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+				uc := app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: w.log.clock()})
 				if err := uc.Execute(as(alice), r.ID); err != nil {
 					t.Fatal(err)
 				}
@@ -170,7 +170,7 @@ func TestRelatingSeveralPublishesTheirEventsAtOnce(t *testing.T) {
 			t.Fatalf("event preceded all relation/audit/activity writes: len(rel.inserted) = %d, want 3; rel.marked = %+v; len(w.issues.activities) = %d, want 6", len(rel.inserted), rel.marked, len(w.issues.activities))
 		}
 	}}
-	uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+	uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: w.log.clock()})
 	others := []uuid.UUID{third.ID, r.far.ID, r.near.ID}
 	if _, err := uc.Execute(as(alice), id, domain.RelatesTo, others); err != nil {
 		t.Fatal(err)
@@ -205,9 +205,9 @@ func TestRelationEventsFailures(t *testing.T) {
 				var err error
 				if remove {
 					rel.relations = []domain.Relation{{ID: relationID, WorkspaceID: acme, ProjectID: ops, IssueID: r.far.ID, RelatedID: r.near.ID, Type: domain.BlockedBy}}
-					err = app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}}).Execute(as(alice), relationID)
+					err = app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: w.log.clock()}).Execute(as(alice), relationID)
 				} else {
-					_, err = app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}}).Execute(as(alice), id, domain.Blocking, []uuid.UUID{r.far.ID, r.near.ID})
+					_, err = app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: w.log.clock()}).Execute(as(alice), id, domain.Blocking, []uuid.UUID{r.far.ID, r.near.ID})
 				}
 				if !errors.Is(err, errDisk) {
 					t.Fatalf("failure lost: %v", err)
@@ -234,7 +234,7 @@ func TestHierarchyEventsReadback(t *testing.T) {
 				w.log.fail = "SubIssueCounts"
 			}
 			p := &recordedEvents{t: t}
-			uc := app.NewAddSubIssues(app.AddSubIssuesDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+			uc := app.NewAddSubIssues(app.AddSubIssuesDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: w.log.clock()})
 			if _, err := uc.Execute(as(alice), id, []uuid.UUID{k.top.ID, k.up.ID}); err == nil || len(p.rows) != 0 {
 				t.Fatalf("failed readback/seen err=%v events=%d", err, len(p.rows))
 			}

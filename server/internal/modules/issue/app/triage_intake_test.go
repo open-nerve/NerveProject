@@ -41,7 +41,7 @@ type triageWorld struct {
 }
 
 func newTriage(t *testing.T) *triageWorld {
-	return newTriageWith(t, fixedAt(clockNow))
+	return newTriageWith(t, sharedtest.Clock{At: clockNow})
 }
 
 // newTriageWith is newTriage with Locks' clock locks.
@@ -54,7 +54,7 @@ func newTriageWith(t *testing.T, locks app.Clock) *triageWorld {
 	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
 	w.answers = app.NewAnswers(intake, noIssueAttachments{}, locks)
 	events := &recordedEvents{t: t}
-	clock := clockAt{at: clockNow, log: w.log}
+	clock := w.log.clock()
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: intake,
 		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles})
 	uc := app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: events, Locks: w.locks, Answers: w.answers, Update: update, Intake: intake, Issues: intake,

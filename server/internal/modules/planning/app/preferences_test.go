@@ -176,7 +176,7 @@ func TestUpdatePagePreferences(t *testing.T) {
 
 func updatePagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 	w := p.world()
-	w.now = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	display := shared.ListDisplayFilters{Layout: "kanban", OrderBy: "-cycle_name", Calendar: shared.ListCalendar{Layout: "week"}}
 	patch := domain.PreferencesPatch[F]{Filters: &p.filters, DisplayFilters: &display}
 	got, err := p.update(asPrefsCaller(), w, patch)
@@ -192,7 +192,7 @@ func updatePagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 	}
 	c := w.pageChanges[0].(PreferencesChange[F])
 	if c.ID == (uuid.UUID{}) || c.WorkspaceID != lockWorkspace || c.ProjectID != lockProject || c.Page != p.id || c.UserID != prefsCaller ||
-		!c.Now.Equal(w.now) || !reflect.DeepEqual(c.Patch, patch) {
+		!c.Now.Equal(w.clock.At) || !reflect.DeepEqual(c.Patch, patch) {
 		t.Fatalf("change %+v", c)
 	}
 	// A second change gives the store its fields alone, whatever is stored.

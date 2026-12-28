@@ -17,10 +17,10 @@ import (
 
 // newUpdateMember is UpdateWorkspaceMember over membersFixture's fakes: in
 // acme alice is the admin, bob a member, carol's membership has ended.
-func newUpdateMember() (*app.UpdateWorkspaceMember, *membersFixture, *fakeTx) {
+func newUpdateMember() (*app.UpdateWorkspaceMember, *membersFixture, *sharedtest.Tx) {
 	f := newMembers()
-	tx := &fakeTx{log: f.log}
-	return updateWorkspaceMember(f.workspaces, f.projects, f.profiles, f.auth, tx, clockAt{at: clockNow}, f.log), f, tx
+	tx := &sharedtest.Tx{Log: &f.log.calls}
+	return updateWorkspaceMember(f.workspaces, f.projects, f.profiles, f.auth, tx, sharedtest.Clock{At: clockNow}, f.log), f, tx
 }
 
 // UpdateWorkspaceMember reads the membership, locks its workspace FOR NO
@@ -49,8 +49,8 @@ func TestUpdateWorkspaceMemberLocksThenDecidesThenWrites(t *testing.T) {
 		wantCalls := slices.Concat(afterHisCredential(alice, lockedMember(alice, bobInAcme, domain.ActionMemberUpdate)),
 			[]string{fmt.Sprintf("UpdateMemberRole %s to %d by %s at %s", bobInAcme.ID, tt.role, alice.ID, at)}, tt.cascade,
 			[]string{fmt.Sprintf("PublicProfiles %v", []uuid.UUID{bob.ID})})
-		if tx.calls != 1 {
-			t.Errorf("to %d: %d transactions, want one", tt.role, tx.calls)
+		if tx.Calls != 1 {
+			t.Errorf("to %d: %d transactions, want one", tt.role, tx.Calls)
 		}
 		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 	}
@@ -62,7 +62,7 @@ func TestUpdateWorkspaceMemberLocksThenDecidesThenWrites(t *testing.T) {
 func TestUpdateWorkspaceMemberShowsTheAddressByTheCallersRole(t *testing.T) {
 	for role, seen := range map[shared.Role]bool{shared.RoleAdmin: true, shared.RoleMember: true, shared.RoleGuest: false} {
 		uc, f, _ := newUpdateMember()
-		f.auth.grants[grantKey{alice.ID, acme.ID}] = shared.Grant{WorkspaceRole: role}
+		f.auth.Grants[sharedtest.Who{alice.ID, acme.ID}] = shared.Grant{WorkspaceRole: role}
 		got, err := uc.Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
 		want := bobInAcme
 		want.Role = shared.RoleGuest
@@ -84,7 +84,7 @@ func TestUpdateWorkspaceMemberShowsTheAddressByTheCallersRole(t *testing.T) {
 // workspace.own_membership; a failure is never a 404.
 func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	forbidBob := func(f *membersFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} }
+	forbidBob := func(f *membersFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) }
 	stranger := domain.Membership{ID: uuid.NewV7(), WorkspaceID: uuid.NewV7(), MemberID: bob.ID, Role: shared.RoleMember, IsActive: true}
 	tests := []struct {
 		name string
@@ -109,7 +109,7 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 			domain.ErrMemberNotFound},
 		{"of beta when read again under the lock", alice, bobInAcme.ID, shared.RoleGuest,
 			func(f *membersFixture) {
-				f.auth.grants[grantKey{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
+				f.auth.Grants[sharedtest.Who{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
 				f.workspaces.onLock = func() { f.workspaces.memberships[acme.ID][1].WorkspaceID = beta.ID }
 			},
 			domain.ErrMemberNotFound},
@@ -132,7 +132,7 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 		{"the read under the lock failed", alice, bobInAcme.ID, shared.RoleGuest,
 			func(f *membersFixture) { f.workspaces.onLock = func() { f.workspaces.membersErr = failure } }, failure},
 		{"the Authorizer failed", alice, bobInAcme.ID, shared.RoleGuest,
-			func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure},
+			func(f *membersFixture) { f.auth.Fail(alice.ID, acme.ID, failure) }, failure},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,8 +145,8 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 				t.Errorf("Execute() = %+v, %v; want no member and %v", got, err, tt.want)
 			}
 			answeredAs(t, tt.name, err, tt.want)
-			if tx.calls != 1 {
-				t.Errorf("%d transactions, want one", tx.calls)
+			if tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", tx.Calls)
 			}
 			lockPath.WantGotTo(t, f.log.calls, underHisLock...)
 		})
@@ -190,8 +190,8 @@ func TestUpdateWorkspaceMemberFailsWithinTheTransaction(t *testing.T) {
 			tt.set(f)
 			got, err := uc.Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
 			var se *shared.Error
-			if err == nil || errors.As(err, &se) || got != (domain.Member{}) || tx.calls != 1 {
-				t.Errorf("Execute() = %+v, %v in %d transactions; want an error that is no *shared.Error, in one", got, err, tx.calls)
+			if err == nil || errors.As(err, &se) || got != (domain.Member{}) || tx.Calls != 1 {
+				t.Errorf("Execute() = %+v, %v in %d transactions; want an error that is no *shared.Error, in one", got, err, tx.Calls)
 			}
 			if tt.want != nil && !errors.Is(err, tt.want) {
 				t.Errorf("Execute() = %v, want %v", err, tt.want)

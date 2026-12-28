@@ -15,13 +15,13 @@ import (
 )
 
 func (s *storedCycles) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	s.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(s.now), by == lockEditor))
+	s.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(s.clock.At), by == lockEditor))
 	delete(s.cycles, id)
 	return nil
 }
 
 func (s *storedCycles) DeleteCyclePreferenceRows(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) error {
-	s.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(s.now), by == lockEditor))
+	s.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(s.clock.At), by == lockEditor))
 	return nil
 }
 
@@ -79,7 +79,7 @@ func wantDeletion(t *testing.T, events *deletionEvents, kind string, entity shar
 	}
 	got := events.published[0]
 	editor := lockEditor
-	want := shared.Event{ID: got.ID, Type: kind, OccurredAt: events.now, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &editor,
+	want := shared.Event{ID: got.ID, Type: kind, OccurredAt: events.clock.At, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &editor,
 		Entity: entity, Changes: []shared.Change{{Field: "name", Old: &name}}}
 	if got.ID == uuid.Nil() || !reflect.DeepEqual(got, want) {
 		t.Errorf("published %+v, want %+v", got, want)

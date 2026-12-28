@@ -39,7 +39,7 @@ func TestAssetHostAccessMatrix(t *testing.T) {
 			if !strings.Contains(last, " "+action+" on ") {
 				t.Fatalf("wrong action %s", last)
 			}
-			auth.errs = map[grantKey]error{{alice, acme.ID}: shared.ErrNotVisible}
+			auth.Fail(alice, acme.ID, shared.ErrNotVisible)
 			want := domain.ErrNotFound
 			if newProject {
 				want = domain.ErrWorkspaceNotFound
@@ -65,7 +65,7 @@ func TestAssetHostAccessMatrix(t *testing.T) {
 	if err := a.Check(t.Context(), actor, q, h); !errors.Is(err, domain.ErrArchived) {
 		t.Fatalf("archive check=%v", err)
 	}
-	auth.errs = map[grantKey]error{{alice, acme.ID}: shared.Forbidden()}
+	auth.Fail(alice, acme.ID, shared.Forbidden())
 	if err := a.Check(t.Context(), actor, q, h); !errors.Is(err, shared.Forbidden()) {
 		t.Fatalf("archive before permission: %v", err)
 	}

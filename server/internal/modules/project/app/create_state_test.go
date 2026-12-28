@@ -15,7 +15,7 @@ import (
 // newCreateState is CreateState over newStates' fakes, its clock logged.
 func newCreateState() (*app.CreateState, *writeFixture, *fakeStates) {
 	f, s := newStates()
-	return app.NewCreateState(f.locks(), s, f.tx, clockAt{clockNow, f.log}), f, s
+	return app.NewCreateState(f.locks(), s, f.tx, f.log.clock()), f, s
 }
 
 // review is the state the tests create: QA in the completed group, with a
@@ -147,10 +147,10 @@ func TestCreateStateReturnsEachFailure(t *testing.T) {
 		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the greatest sequence", fail("GreatestSequence"), "GreatestSequence"},
 		{"the insert", fail("CreateState"), "CreateState"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "CreateState"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "CreateState"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newCreateState()

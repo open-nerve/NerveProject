@@ -25,6 +25,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/s3test"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type s3RecoveryProcessInput struct {
@@ -37,7 +38,7 @@ type s3RecoveryProcessInput struct {
 func startS3RecoveryRunner(t *testing.T, pool *pgxpool.Pool, s *assets3.Store, d app.ObjectDeleter, in s3RecoveryProcessInput) *jobs.Runner {
 	t.Helper()
 	rows := New(pool)
-	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: cleanupClock(in.Business), RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
+	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: sharedtest.Clock{At: in.Business}, RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
 	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 50 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 	if err != nil {
 		t.Fatal(err)

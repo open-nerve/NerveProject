@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A list row's intake is its detail's, value for value (M7 P2b spec 2.3,
@@ -59,7 +60,7 @@ func TestAListRowAnswersItsIntakeRowAsItsDetailDoes(t *testing.T) {
 			rows := &intakeLister{log: w.log, pages: [][]app.IntakeRecord{{{Issue: domain.IntakeIssue{IssueSummary: stored.IssueSummary, Intake: *stored.Intake}, Total: 1,
 				Position: domain.IntakeCursor{Order: "-created_at", At: stored.CreatedAt, ID: id}}}}}
 			list := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Answers: w.answers, Rows: rows,
-				Refs: app.NewIssueRefs(w.issues), Clock: fixedAt(clockNow)})
+				Refs: app.NewIssueRefs(w.issues), Clock: sharedtest.Clock{At: clockNow}})
 			page, err := list.Execute(as(alice), web, nil)
 			if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, *want.Intake) {
 				t.Errorf("the list's row %+v, %v; want its intake %+v, the detail's", page.Data, err, *want.Intake)

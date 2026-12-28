@@ -24,7 +24,7 @@ func newSubmit() (*app.SubmitIntakeIssue, *world, *fakeIntake) {
 	intake := &fakeIntake{fakeIssues: w.issues}
 	creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
 		Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles,
-		Clock: clockAt{at: clockNow, log: w.log}})
+		Clock: w.log.clock()})
 	uc := app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: w.locks, Answers: w.answers, Creation: creation, Intake: intake, Issues: intake})
 	return uc, w, intake
 }
@@ -171,7 +171,7 @@ func TestCreationAndPublicationStayInTheDefaultState(t *testing.T) {
 		w := newDraftWorld()
 		w.p.id, w.p.found, w.p.locked, w.p.states = web, true, &app.LockedProject{WorkspaceID: acme}, states
 		issues := newFakeIssues(w.log)
-		clock := clockAt{at: clockNow, log: w.log}
+		clock := w.log.clock()
 		creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
 			Issues: issues, Sequences: w.p, States: w.p, Labels: w.p, Members: w.p, Profiles: fakeProfiles{log: w.log}, Clock: clock})
 		uc := app.NewPublishDraft(app.PublishDraftDeps{Locks: w.locks(), Decoder: payloadOf{domain.NewIssue{Name: "Published"}}, Creation: creation,

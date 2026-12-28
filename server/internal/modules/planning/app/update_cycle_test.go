@@ -38,7 +38,7 @@ func sprintWorld(t *testing.T) *lockWorld {
 	w.cycles[lockCycle] = domain.Cycle{ID: lockCycle, ProjectID: lockProject, WorkspaceID: lockWorkspace, Name: "Sprint", SortOrder: 5,
 		Dates: domain.Dates{Start: date(t, "2026-11-02"), End: date(t, "2026-11-13")}, OwnedByID: &lockCreator, CreatedAt: made, UpdatedAt: made,
 		CreatedByID: &lockCreator, UpdatedByID: &lockCreator}
-	w.now = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	return w
 }
 
@@ -56,7 +56,7 @@ func TestUpdateCycle(t *testing.T) {
 	stored := w.updated[0]
 	old := sprintWorld(t).cycles[lockCycle]
 	if stored.Name != "Sprint 2" || stored.Dates.End.String() != "2026-11-20" || stored.Dates.Start.String() != "2026-11-02" ||
-		!stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor || *stored.OwnedByID != lockCreator ||
+		!stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor || *stored.OwnedByID != lockCreator ||
 		*stored.CreatedByID != lockCreator || !stored.CreatedAt.Equal(old.CreatedAt) || stored.SortOrder != 5 {
 		t.Fatalf("stored %+v", stored)
 	}
@@ -113,11 +113,11 @@ func TestUpdateCycleOverlap(t *testing.T) {
 func TestUpdateCycleRefusals(t *testing.T) {
 	shanghai := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true}
-		w.now = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 	}
 	losAngeles := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "America/Los_Angeles", CycleView: true}
-		w.now = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
 	}
 	archived := func(w *lockWorld) {
 		c := w.cycles[lockCycle]

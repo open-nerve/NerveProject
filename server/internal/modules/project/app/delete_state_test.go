@@ -19,7 +19,7 @@ import (
 // newDeleteState is DeleteState over newStates' fakes, its clock logged.
 func newDeleteState() (*app.DeleteState, *writeFixture, *fakeStates) {
 	f, s := newStates()
-	return app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: s, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f, s
+	return app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: s, Issues: f.issues, Tx: f.tx, Clock: f.log.clock()}), f, s
 }
 
 // stateDeleted are the steps of user's deletion of the state id of project
@@ -149,11 +149,11 @@ func TestDeleteStateReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the work items' check", func(f *writeFixture) { f.issues.errs = map[string]error{"StateInUse": errDisk} }, "StateInUse"},
 		{"the deletion", fail("DeleteState"), "DeleteState"},
 		{"the count of the group", fail("CountGroupStates"), "CountGroupStates"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "CountGroupStates"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "CountGroupStates"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newDeleteState()
@@ -192,7 +192,7 @@ func TestDeleteStateChecksTheReadAfterIt(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f, s := newStates()
-			err := app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: afterDeletion{s, tt.set}, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}).Execute(as(bob), webBacklog)
+			err := app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: afterDeletion{s, tt.set}, Issues: f.issues, Tx: f.tx, Clock: f.log.clock()}).Execute(as(bob), webBacklog)
 			outcome{tt.name, tt.want, append(stateDeleted(bob, webBacklog, webID), "StateByID "+webBacklog.String())}.check(t, err, f)
 		})
 	}

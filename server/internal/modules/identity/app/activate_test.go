@@ -28,8 +28,8 @@ func TestActivate(t *testing.T) {
 		t.Fatalf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
 	want := []string{"lock alice@corp.com", "activate " + userID.String(), "count the tokens of " + userID.String()}
-	if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now}) {
-		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.calls, f.store.writtenAt, want, now)
+	if !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 || !slices.Equal(f.store.writtenAt, []time.Time{now, now}) {
+		t.Errorf("calls %q in %d transactions at %v; want %q in one at %v", f.log.calls, f.tx.Calls, f.store.writtenAt, want, now)
 	}
 	if logs := f.logs.String(); !strings.Contains(logs, `"msg":"account activated","user_id":"`+userID.String()+`","usable_api_tokens":2,"by":"cli"`) {
 		t.Errorf("logs = %s, want the activation with user_id and the usable tokens, by cli", logs)

@@ -39,7 +39,7 @@ func (w *lockWorld) archive(t *testing.T, archive bool) (domain.ReadCycle, []sha
 // (17:00 UTC on the 13th), the day after Sprint's last.
 func completedSprint(w *lockWorld) {
 	w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true}
-	w.now = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 }
 
 // Archiving takes the lock path on the cycle; under the lock, the clock, then the write: archived at that moment,
@@ -54,7 +54,7 @@ func TestArchiveCycle(t *testing.T) {
 	}
 	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "SetCycleArchived true", "Publish planning.cycle_archived")...)
 	stored := w.updated[0]
-	if stored.ArchivedAt == nil || !stored.ArchivedAt.Equal(w.now) || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
+	if stored.ArchivedAt == nil || !stored.ArchivedAt.Equal(w.clock.At) || !stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor ||
 		stored.Name != "Sprint" || *stored.OwnedByID != lockCreator {
 		t.Fatalf("stored %+v", stored)
 	}
@@ -71,7 +71,7 @@ func TestArchiveCycle(t *testing.T) {
 func TestArchiveCycleRefusesAndRepeats(t *testing.T) {
 	losAngeles := func(w *lockWorld) {
 		w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "America/Los_Angeles", CycleView: true}
-		w.now = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
+		w.clock.At = time.Date(2026, 11, 14, 5, 0, 0, 0, time.UTC)
 	}
 	draft := func(w *lockWorld) { c := w.cycles[lockCycle]; c.Dates = domain.Dates{}; w.cycles[lockCycle] = c }
 	for name, change := range map[string]func(w *lockWorld){"current": nil, "current in Los Angeles": losAngeles, "a draft": draft} {
@@ -113,7 +113,7 @@ func TestUnarchiveCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored := w.updated[0]; stored.ArchivedAt != nil || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
+	if stored := w.updated[0]; stored.ArchivedAt != nil || !stored.UpdatedAt.Equal(w.clock.At) || *stored.UpdatedByID != lockEditor ||
 		got.ArchivedAt != nil || got.Status != domain.StatusCurrent || !slices.Contains(w.calls, "SetCycleArchived false") {
 		t.Fatalf("stored %+v, answer %+v, calls %q", stored, got, w.calls)
 	}

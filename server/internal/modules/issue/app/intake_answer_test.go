@@ -12,12 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// fixedAt is a clock that answers its moment, its reads not logged: Locks'
-// clock where a test does not watch it.
-type fixedAt time.Time
-
-func (c fixedAt) Now() time.Time { return time.Time(c) }
-
 // answersClockAt is Answers' clock at the moment at, each read logged as
 // "Answers.Now", apart from a write's own clock ("Now").
 type answersClockAt struct {

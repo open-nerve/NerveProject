@@ -13,6 +13,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // coverBindings keeps the cover changes it is asked to lock and to apply, in
@@ -24,7 +25,7 @@ type coverBindings struct {
 }
 
 func (f *coverBindings) bind(ctx context.Context, name string, change app.CoverImageChange) error {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return errors.New("a cover bound outside the transaction")
 	}
 	f.log.add(ctx, "%s", name)
@@ -49,7 +50,7 @@ func newCoverUpdate(old *uuid.UUID, images coverReader, errs map[string]error) (
 	f := newWrites()
 	f.store.projects[webID].columns.CoverImageAssetID = old
 	bindings := &coverBindings{log: f.log, errs: errs}
-	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Gate: imageGate{f.log},
+	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Gate: imageGate{f.log},
 		Bindings: bindings, Images: images, Events: f.events}), f, bindings
 }
 
@@ -133,7 +134,7 @@ func TestUpdateProjectReturnsItsCoversFailure(t *testing.T) {
 			uc, f, _ := newCoverUpdate(nil, tt.images, tt.errs)
 			cover := uuid.NewV7()
 			got, err := uc.Execute(as(bob), webID, domain.ProjectPatch{SetCoverImage: true, CoverImageAssetID: &cover})
-			if !errors.Is(err, errDisk) || got.ID != uuid.Nil() || !f.tx.answered(err) {
+			if !errors.Is(err, errDisk) || got.ID != uuid.Nil() || !f.tx.Answered(err) {
 				t.Errorf("changed %+v, %v; want %v out of the transaction", got, err, errDisk)
 			}
 			if steps := bindingSteps(f); !slices.Equal(steps, tt.steps) {

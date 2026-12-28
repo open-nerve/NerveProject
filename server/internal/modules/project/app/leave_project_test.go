@@ -20,14 +20,14 @@ import (
 // web and is not its member: the Authorizer's 403.
 func newLeave() (*app.LeaveProject, *writeFixture) {
 	f := newMemberWrites()
-	delete(f.auth.errs, grantKey{alice, acme.ID})
+	delete(f.auth.Errs, sharedtest.Who{alice, acme.ID})
 	for user, g := range map[uuid.UUID]shared.Grant{alice: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleMember},
 		carol: {WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest}, ivy: {WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest},
 		frank: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}} {
-		f.auth.grants[grantKey{user, acme.ID}] = g
+		f.auth.Grants[sharedtest.Who{user, acme.ID}] = g
 	}
-	f.auth.errs[grantKey{hank, acme.ID}] = shared.Forbidden()
-	return app.NewLeaveProject(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
+	f.auth.Fail(hank, acme.ID, shared.Forbidden())
+	return app.NewLeaveProject(f.locks(), f.store, f.tx, f.log.clock()), f
 }
 
 // left are the steps of user's leaving project: its locks and decision, the
@@ -132,10 +132,10 @@ func TestLeaveProjectReturnsEachFailure(t *testing.T) {
 		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the other admins", fail("HasOtherAdmin"), "HasOtherAdmin"},
 		{"the ending", fail("EndMember"), "EndMember"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "EndMember"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "EndMember"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newLeave()

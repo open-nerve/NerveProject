@@ -13,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type commentBindingProbe struct {
@@ -84,10 +85,10 @@ func TestCommentAssetsLockBeforeWrite(t *testing.T) {
 				var got domain.Comment
 				var err error
 				if edit {
-					u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: earlier, log: w.log}})
+					u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: sharedtest.Clock{At: earlier, Log: &w.log.calls}})
 					got, err = u.Execute(as(alice), f.current.ID, html)
 				} else {
-					u := app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: earlier, log: w.log}})
+					u := app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: sharedtest.Clock{At: earlier, Log: &w.log.calls}})
 					got, err = u.Execute(as(alice), f.current.IssueID, domain.NewComment{HTML: html, AttachmentIDs: []uuid.UUID{dave}})
 				}
 				if fail != "" {

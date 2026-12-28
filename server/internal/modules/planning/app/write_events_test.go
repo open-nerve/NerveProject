@@ -82,7 +82,7 @@ func TestCycleAndModuleWritesPublish(t *testing.T) {
 	} {
 		for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
 			w := tt.world(t)
-			read := w.now
+			read := w.clock.At
 			events := &deletionEvents{lockWorld: w, refusal: refusal}
 			got, err := tt.write(t, w, events)
 			sharedtest.WantStoppedAt(t, w.calls, tt.last, "Publish "+tt.kind, "End", "Leave")

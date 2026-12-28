@@ -39,7 +39,7 @@ func archiveWorld(status domain.ModuleStatus, archived bool) *moduleArchives {
 		m.ArchivedAt = &made
 	}
 	w.modules[lockModule] = m
-	w.now = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	return &moduleArchives{lockWorld: w}
 }
 
@@ -67,7 +67,7 @@ func TestArchiveModule(t *testing.T) {
 		}
 		sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "SetModuleArchived true", "Publish planning.module_archived")...)
 		stored := w.modules[lockModule]
-		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = &w.now, w.now, &lockEditor
+		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = &w.clock.At, w.clock.At, &lockEditor
 		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) {
 			t.Fatalf("%s: stored %+v, answered %+v\nwant %+v", status, w.stored, got, stored)
 		}
@@ -110,7 +110,7 @@ func TestUnarchiveModule(t *testing.T) {
 			t.Fatalf("%s: %v", status, err)
 		}
 		stored := w.modules[lockModule]
-		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = nil, w.now, &lockEditor
+		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = nil, w.clock.At, &lockEditor
 		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) ||
 			!slices.Contains(w.calls, "SetModuleArchived false") {
 			t.Fatalf("%s: stored %+v, answered %+v, calls %q\nwant %+v", status, w.stored, got, w.calls, stored)

@@ -17,11 +17,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
-
-type cleanupClock time.Time
-
-func (c cleanupClock) Now() time.Time { return time.Time(c) }
 
 type parentFacts map[domain.ParentKey]domain.DeletionStamp
 
@@ -93,7 +90,7 @@ func (w assetWorld) cleanup(objects cleanupObjects, facts parentFacts, now time.
 // each of its calls of the storage: a machine that stands still for a moment
 // ends neither.
 func (w assetWorld) cleanupDeps(objects cleanupObjects, facts parentFacts, now time.Time) app.CleanupDeps {
-	return app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: w.store, Parents: facts, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: cleanupClock(now), RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Minute, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour}
+	return app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: w.store, Parents: facts, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: sharedtest.Clock{At: now}, RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Minute, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour}
 }
 
 func TestAssetPurgePreservesObjects(t *testing.T) {

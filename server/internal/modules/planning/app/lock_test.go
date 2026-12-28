@@ -17,31 +17,12 @@ import (
 // portLog is the calls of planning's ports in order, inside or outside the write's transaction.
 type portLog struct{ calls []string }
 
-type inTx struct{}
-
-func (l *portLog) log(ctx context.Context, s string) {
-	if ctx.Value(inTx{}) == nil {
-		s += " outside tx"
-	}
-	l.calls = append(l.calls, s)
-}
-
-// portClock stands at now, each read logged.
-type portClock struct {
-	*portLog
-	now time.Time
-}
-
-func (c *portClock) Now() time.Time {
-	c.calls = append(c.calls, "Now")
-	return c.now
-}
+func (l *portLog) log(ctx context.Context, s string) { sharedtest.Note(ctx, &l.calls, "%s", s) }
 
 // lockWorld is planning's ports as fakes, one for each, which note their calls in one log. busy is the transaction's
 // failure, gateFail the write gate's.
 type lockWorld struct {
 	*portLog
-	*portClock
 	*projectFacts
 	*decisions
 	*storedCycles
@@ -50,8 +31,11 @@ type lockWorld struct {
 	*storedLinks
 	*pageSettings
 	*progressReads
+	clock          *sharedtest.Clock
 	busy, gateFail error
 }
+
+func (w *lockWorld) Now() time.Time { return w.clock.Now() }
 
 // projectFacts is the project's side of planning's ports: facts by project, and groups the states' by state (M6 P4).
 // onLock runs as a lock waits: what commits meanwhile.
@@ -120,13 +104,15 @@ func (w *lockWorld) Enter(ctx context.Context, projects ...uuid.UUID) (func(), e
 }
 
 func (w *lockWorld) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	w.calls = append(w.calls, "Begin")
-	if w.busy != nil {
-		return w.busy
-	}
-	err := fn(context.WithValue(ctx, inTx{}, true))
-	w.calls = append(w.calls, "End")
-	return err
+	tx := sharedtest.Tx{Log: &w.calls}
+	return tx.WithinTx(ctx, func(ctx context.Context) error {
+		if w.busy != nil {
+			return w.busy
+		}
+		err := fn(ctx)
+		w.calls = append(w.calls, "End")
+		return err
+	})
 }
 
 var (
@@ -138,11 +124,11 @@ var (
 
 func newLockWorld() *lockWorld {
 	log := &portLog{}
-	clock := &portClock{portLog: log}
-	cycles := &storedCycles{portLog: log, portClock: clock, cycles: map[uuid.UUID]domain.Cycle{
+	clock := &sharedtest.Clock{Log: &log.calls}
+	cycles := &storedCycles{portLog: log, clock: clock, cycles: map[uuid.UUID]domain.Cycle{
 		lockCycle: {ID: lockCycle, ProjectID: lockProject, WorkspaceID: lockWorkspace, CreatedByID: &lockCreator}}}
 	modules := &storedModules{portLog: log}
-	return &lockWorld{portLog: log, portClock: clock, storedCycles: cycles, storedModules: modules,
+	return &lockWorld{portLog: log, clock: clock, storedCycles: cycles, storedModules: modules,
 		projectFacts: &projectFacts{portLog: log,
 			facts: map[uuid.UUID]ProjectFacts{lockProject: {WorkspaceID: lockWorkspace, Timezone: "UTC", CycleView: true}}},
 		decisions:     &decisions{portLog: log, grant: shared.Grant{ProjectRole: shared.RoleMember}},

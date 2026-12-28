@@ -16,7 +16,7 @@ import (
 // cycle were given.
 type storedCycles struct {
 	*portLog
-	*portClock
+	clock            *sharedtest.Clock
 	cycles           map[uuid.UUID]domain.Cycle
 	created, updated []domain.Cycle
 }
@@ -72,7 +72,7 @@ func (w *lockWorld) create(t *testing.T, in domain.NewCycle) (domain.ReadCycle, 
 func TestCreateCycleDraft(t *testing.T) {
 	w := newLockWorld()
 	w.cycles = map[uuid.UUID]domain.Cycle{}
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	got, err := w.create(t, domain.NewCycle{Name: "  Sprint 1 ", Description: "Ship it"})
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestCreateCycleDraft(t *testing.T) {
 			t.Fatalf("owner/creator/writer %v; want the caller", id)
 		}
 	}
-	if !c.CreatedAt.Equal(w.now) || !c.UpdatedAt.Equal(w.now) || len(w.created) != 1 || w.created[0] != c {
+	if !c.CreatedAt.Equal(w.clock.At) || !c.UpdatedAt.Equal(w.clock.At) || len(w.created) != 1 || w.created[0] != c {
 		t.Fatalf("stored %+v at %s/%s", w.created, c.CreatedAt, c.UpdatedAt)
 	}
 	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "CreateCycle", "Publish planning.cycle_created")...)
@@ -102,7 +102,7 @@ func TestCreateCycleWithDates(t *testing.T) {
 	w.cycles[lockCycle] = domain.Cycle{ID: lockCycle, ProjectID: lockProject, SortOrder: 100,
 		Dates: domain.Dates{Start: date(t, "2026-11-01"), End: date(t, "2026-11-07")}}
 	// 16:00 UTC on November 6 is midnight of November 7 in Shanghai.
-	w.now = time.Date(2026, 11, 6, 16, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 6, 16, 0, 0, 0, time.UTC)
 	if _, err := w.create(t, domain.NewCycle{Name: "Overlap", Dates: domain.Dates{Start: date(t, "2026-11-07"), End: date(t, "2026-11-10")}}); !errors.Is(err, domain.ErrDatesOverlap) || len(w.created) != 0 {
 		t.Fatalf("overlap = %v, created %d", err, len(w.created))
 	}

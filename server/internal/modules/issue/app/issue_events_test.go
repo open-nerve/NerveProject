@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // recordedEvents records the events published to it, each checked in the
@@ -29,7 +30,7 @@ type recordedEvents struct {
 
 func (p *recordedEvents) Publish(ctx context.Context, e shared.Event) error {
 	p.t.Helper()
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		p.t.Fatal("event lost business transaction context")
 	}
 	if p.before != nil {
@@ -49,10 +50,10 @@ func (p *recordedEvents) PublishAll(ctx context.Context, events []shared.Event) 
 	return nil
 }
 func eventCreate(w *world, p shared.EventPublisher) *app.CreateIssue {
-	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}, Sanitizer: descriptionSanitizer{}})})
+	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock(), Sanitizer: descriptionSanitizer{}})})
 }
 func eventUpdate(w *world, p shared.EventPublisher) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: descriptionSanitizer{}})})
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: descriptionSanitizer{}})})
 }
 func evptr[T any](v T) *T { return &v }
 func wantIssueEvent(t *testing.T, p *recordedEvents, kind string, id uuid.UUID, changes []shared.Change) shared.Event {

@@ -11,13 +11,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var errDisk = errors.New("disk full")
-
-// inTxKey marks the context of the caller's transaction: a call that does
-// not carry it ran outside it.
-type inTxKey struct{}
 
 // callLog records the calls of the fakes that share or embed it, in order,
 // each with its arguments, and " outside tx" when it ran outside a
@@ -32,25 +29,23 @@ type callLog struct {
 
 func (l *callLog) add(ctx context.Context, name string, args ...any) error {
 	call := line(name, args...)
-	failed := name == l.fail || call == l.fail
-	if ctx.Value(inTxKey{}) != true {
-		call += " outside tx"
-	}
-	l.calls = append(l.calls, call)
-	if failed {
+	sharedtest.Note(ctx, &l.calls, "%s", call)
+	if name == l.fail || call == l.fail {
 		return errDisk
 	}
 	return nil
 }
 
-// fakeTx runs fn in a context marked as inside the transaction.
+// clock is the use cases' clock at clockNow, each reading noted in l.
+func (l *callLog) clock() sharedtest.Clock { return sharedtest.Clock{At: clockNow, Log: &l.calls} }
+
+// fakeTx is sharedtest's, which tells its log, for fakeGate, while it runs.
 type fakeTx struct{ log *callLog }
 
 func (f fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	f.log.calls = append(f.log.calls, "Begin")
 	f.log.inTx = true
 	defer func() { f.log.inTx = false }()
-	return fn(context.WithValue(ctx, inTxKey{}, true))
+	return (&sharedtest.Tx{Log: &f.log.calls}).WithinTx(ctx, fn)
 }
 
 // fakeGate is the write gate. Without a log, it lets every write in. With
@@ -79,17 +74,6 @@ func (f fakeGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), e
 		}
 		f.log.calls = append(f.log.calls, call)
 	}, nil
-}
-
-// clockAt stands at an instant; each read is logged as "Now".
-type clockAt struct {
-	at  time.Time
-	log *callLog
-}
-
-func (c clockAt) Now() time.Time {
-	c.log.calls = append(c.log.calls, "Now")
-	return c.at
 }
 
 // fakeAuthorizer answers its n-th call answers[n], nil or past the end

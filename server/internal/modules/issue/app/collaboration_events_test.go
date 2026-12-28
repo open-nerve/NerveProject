@@ -43,7 +43,7 @@ func TestCommentEvents(t *testing.T) {
 						t.Fatalf("published before child reaction deletion: w.log.calls = %q", w.log.calls)
 					}
 				}
-				clock := clockAt{at: clockNow, log: w.log}
+				clock := w.log.clock()
 				id, issue := f.current.ID, f.current.IssueID
 				html := "<p>After</p><script>bad()</script>"
 				var err error
@@ -116,7 +116,7 @@ func TestReactionEvents(t *testing.T) {
 						id = uuid.NewV7()
 						field, kind = "comment", "comment_reaction"
 						key := app.ReactionKey{ResourceID: container, ActorID: alice, Reaction: "10084-65039"}
-						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: w.log.clock()}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
 								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
@@ -140,7 +140,7 @@ func TestReactionEvents(t *testing.T) {
 						container = target
 						id = uuid.NewV7()
 						key := app.ReactionKey{ResourceID: container, ActorID: alice, Reaction: "10084-65039"}
-						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
 								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
@@ -218,7 +218,7 @@ func TestCommentEventsRefused(t *testing.T) {
 			_, _, w, f := newCommentWrites()
 			p := &recordedEvents{t: t}
 			tt.make(w, f)
-			clock := clockAt{at: clockNow, log: w.log}
+			clock := w.log.clock()
 			var err error
 			switch tt.operation {
 			case create:
@@ -279,7 +279,7 @@ func TestReactionEventsRefused(t *testing.T) {
 					if tt.there {
 						f.rows[key] = domain.CommentReaction{ID: uuid.NewV7(), CommentID: f.current.ID, Reaction: key.Reaction}
 					}
-					d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+					d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: w.log.clock()}
 					if tt.remove {
 						err = app.NewRemoveCommentReaction(d).Execute(as(alice), key.ResourceID, key.Reaction)
 					} else {
@@ -292,7 +292,7 @@ func TestReactionEventsRefused(t *testing.T) {
 					if tt.there {
 						f.rows[key] = domain.IssueReaction{ID: uuid.NewV7(), IssueID: id, Reaction: key.Reaction}
 					}
-					d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+					d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
 					if tt.remove {
 						err = app.NewRemoveIssueReaction(d).Execute(as(alice), id, key.Reaction)
 					} else {
