@@ -787,35 +787,38 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 浏览器故事（8.2） | 每个故事接好线的主路径与数据库；只有真浏览器说得清的：布局、窄屏、滚动、层叠、谁盖住谁，拖放的手势，输入法，图片与文件 |
 
 - **应答的丢失、被拒、晚到、换账户归单测**：`FakeNerve` 让每个请求停住，次序由测试定，故事里伪造应答又慢又只碰得到一种次序。故事里至多留一条代表。
-- **jsdom 没有布局**。窄屏还是宽屏、浮层在不在别的上面，单测只看得到类名，看不到结果：这样的断言写进故事。单测不拿样式的类名当证据，也不拿它找元素。
+- **jsdom 没有布局**。真的画出来谁盖住谁、放不放得下，写进故事。单测要问一样东西此时看不看得见、接不接指针、比另一样高还是低，用 `core/lib/fake-look.ts`：它拿应用自己的样式表，按窗口的宽窄、指针与焦点在哪算出来。单测不拿样式的类名当证据，也不拿它找元素：改个层次值就红，层叠真错了反而不红。
 - 两层都以为对方管着的，最后没有人管。真实的第三方控件乘以边角（空范围上选第一天、同一页第二次打开编辑器）写成挂真实件的单测。
 
 什么用真的，什么用替身：
 
-- **用真的**：`RootStore` 与它的 store，经 `StoreContext` 的 Provider 给下去，不逐个替 `core/hooks/store` 的 hook；路由（`MemoryRouter`；有离开守卫的用数据路由）；SWR；表单库；弹窗、菜单、选择框、日历；纯函数，日期的写法也算，时区由测试钉住（`vi.stubEnv("TZ", …)`）。
+- **用真的**：`RootStore` 与它的 store，经 `StoreContext` 的 Provider 给下去（`draw(<Page />, tab.app)`），不逐个替 `core/hooks/store` 的 hook；路由（`MemoryRouter`；有离开守卫的用数据路由）；SWR；表单库；弹窗、菜单、选择框、日历；拖放库；纯函数，日期的写法也算，时区由测试钉住（`vi.stubEnv("TZ", …)`）。
+- **每个测试的环境只在一处**，`web/apps/web/fake-environment.ts`：标签页已登录，文案就是它的键，提示的列表是空的，没有布局，补上 jsdom 缺的那几样；测试自己放的时钟、监视、全局变量，走的时候一并收回。这些测试里不再写。以某一样为题的测试用 `vi.unmock` 拿回真的，要另一种替身的自己给，自己的算数。
 - **替身只用在边界上**，一个边界只有一份，叫 `fake-*`，放在它替的东西旁边：
 
 | 边界 | 替身 | 说明 |
 |---|---|---|
 | nerve 的接口 | `core/lib/auth/fake-nerve.ts` 的 `FakeNerve` | 请求停住，由测试回答。会被服务端改写的字段，至少有一条用例的回答与请求不同 |
-| 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段 |
+| 接口的记录 | 各 store 目录的 `fake-*.ts`（`issueOf`、`projectOf`……） | 类型取自契约，只写这条用例要的字段；带着 store 的标签页另放（`fake-issue-tab.ts`），只看纯函数的不为它装一遍 store |
+| 标签页的会话 | `core/lib/auth/fake-tab.ts` | 每个测试开始时已登录；`sessionIs`、`signedIn`、`switchAccount` 换一个会话，`tabWith` 给出退出这样的操作 |
 | 时间 | vitest 的假时钟，`core/lib/auth/fake-time.ts` 的 `until` | 没写 `now` 就从 `vitest.config.ts` 定的时刻开始，不读机器的日期 |
 | 文案 | `core/lib/fake-i18n.ts`；要看代进去的值，用 `fake-i18n-values.ts` | 一句话就是它的键 |
 | 消息 | `core/lib/fake-toast.ts` | 用例读 `toasts` |
 | 编辑器 | `core/components/editor/fake-editor.tsx` | 用例不看文档内容时才替；看的，挂真编辑器（`fake-editor-dom.ts`） |
-| 浏览器没有的 | `core/components/editor/fake-editor-dom.ts` 等 | 布局、拖放的事件、观察器 |
+| 人的手 | `core/lib/fake-dom.tsx`；拖动用 `core/lib/fake-drag.ts`，工作项的用 `fake-issue-drag.ts` | 前者画页面、按角色与名字找、按下、输入、按键；后两者只给浏览器的事件，能不能拖、放不放得下由真的拖放库与页面说 |
 
-- **有行为的替身要与真实件对照**：同一张小表对两边各跑一遍（`fake-editor.test.tsx` 是样子）。真实件变了，表先红，再改替身。没有对照的替身只许记下交给它的东西，不许自己有行为；真实件在 jsdom 里挂得起来的，直接用真的（日历就是）。
+- **有行为的替身要与真实件对照**：同一张小表对两边各跑一遍（编辑器的 `fake-editor.test.tsx` 是样子，提示、会话、进入视野才画的那层也各有一份）。真实件变了，表先红，再改替身。没有对照的替身只许记下交给它的东西，不许自己有行为；真实件在 jsdom 里挂得起来的，直接用真的（日历就是）。
 - **替身的形状由类型核**：写 `vi.mock(import("…"), 工厂)`，或让工厂直接 `import("…/fake-…")`；手写字段的工厂在接口改名之后照样是绿的。
 - 兄弟组件与这条用例无关、又要拖进一大片别的东西时，可以替成空的；替它是为了量它收到什么 props，就换成看页面上的结果。
 
 怎么写：
 
-- 渲染用的文件第一行写 `// @vitest-environment jsdom`。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
+- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
 - 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器。
 - 用例的名字是一句话，说规则是什么，不是函数名。
-- 样板各有一份：组件看 `core/components/account/auth-forms/password.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、`fake-form`、把 hook 当函数调）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。
+- 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
+- 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，结束时核没有 `console.error`。
+- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 
