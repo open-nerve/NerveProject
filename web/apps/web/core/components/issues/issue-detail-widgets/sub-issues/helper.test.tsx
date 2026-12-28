@@ -2,10 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // What a sub-work item's row in its parent's detail sends, picked in its own dropdowns and its menu while an earlier
 // change of it is out: the write queue takes every change in its turn. And its two dates, shown as one, are worked by
-// the keyboard as by a pointer.
+// the keyboard as by a pointer; its name opens the work item beside the page, on a phone in its place.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
@@ -20,6 +20,8 @@ import { IssueDetailHost } from "../../detail-host";
 import { useSubIssueOperations } from "./helper";
 import { SubIssuesListItem } from "./issues-list/list-item";
 
+const device = vi.hoisted(() => ({ isMobile: false }));
+vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "row" } }, publicClient: {} }));
 vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
@@ -34,6 +36,7 @@ let renderer: ReturnType<typeof createRoot>;
 let row: IssueDetail;
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  device.isMobile = false;
   vi.useFakeTimers();
   vi.stubGlobal(
     "ResizeObserver",
@@ -66,24 +69,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   renderer = createRoot(host);
-  await act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter initialEntries={["/ws"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug"
-              element={
-                <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
-                  <Row />
-                </IssueDetailHost>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
-  );
+  await draw();
 });
 afterEach(async () => {
   await act(async () => renderer.unmount());
@@ -93,6 +79,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+const Elsewhere = () => useLocation().pathname;
 function Row() {
   return (
     <SubIssuesListItem
@@ -109,6 +96,28 @@ function Row() {
     />
   );
 }
+
+/** Draws the row under its parent's detail, on the page's one route; on another page, its address. */
+const draw = () =>
+  act(async () =>
+    renderer.render(
+      <StoreContext.Provider value={tab.app}>
+        <MemoryRouter initialEntries={["/ws"]}>
+          <Routes>
+            <Route
+              path="/:workspaceSlug"
+              element={
+                <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="parent">
+                  <Row />
+                </IssueDetailHost>
+              }
+            />
+            <Route path="*" element={<Elsewhere />} />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
+    )
+  );
 
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const button = (label: string) =>
@@ -237,4 +246,16 @@ it.each(["Enter", " "])("the row's dates shown as one open, are picked and are c
     { start_date: null, target_date: null },
   ]);
   expect(tab.app.issue.issueDetail.peekIssue, "none of it opens the row's work item").toBeUndefined();
+});
+
+it.each([
+  { on: "a desktop", isMobile: false, peeked: "row", at: undefined },
+  { on: "a phone", isMobile: true, peeked: undefined, at: "/ws/browse/A-1" },
+])("on $on, its name opens the work item: beside the page, $peeked; in its place, $at", async (expected) => {
+  device.isMobile = expected.isMobile;
+  await draw();
+  await press(() => host.querySelector<HTMLAnchorElement>('a[href="/ws/browse/A-1"]')!, click);
+  expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(expected.peeked);
+  if (expected.at) expect(host.textContent).toBe(expected.at);
+  else expect(host.querySelector('a[href="/ws/browse/A-1"]')).not.toBeNull();
 });

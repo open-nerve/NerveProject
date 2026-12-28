@@ -211,6 +211,8 @@ async function pickRole(text: string, role: "guest" | "member" | "admin") {
   );
   await click(option);
 }
+/** The dialog open, if one is. */
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 /** What the menu of the member or the invitation offers. */
 async function offers(name: string) {
   await click(menuOf(name));
@@ -278,7 +280,6 @@ describe("the rows of the members", () => {
     await offers("bob");
     await click(saying("remove"));
     await settle();
-    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
     const confirm = () => click([...dialog()!.querySelectorAll("button")].at(-1));
     expect(dialog()?.textContent).toContain("workspace_settings.settings.members.remove_title bob");
     expect(changes()).toEqual([]);
@@ -299,9 +300,8 @@ describe("the rows of the members", () => {
     await offers("me");
     await click(saying("leave"));
     await settle();
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("workspace_settings.settings.members.leave_title");
-    await click([...dialog.querySelectorAll("button")].at(-1));
+    expect(dialog()?.textContent).toContain("workspace_settings.settings.members.leave_title");
+    await click([...dialog()!.querySelectorAll("button")].at(-1));
     expect(changes().map(([method, path]) => [method, path])).toEqual([["POST", "/api/v0/workspaces/beta/leave"]]);
     expect(host.textContent).not.toContain("at /");
     await act(async () => lastChange().answer(noContent()));

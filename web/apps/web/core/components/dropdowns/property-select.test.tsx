@@ -12,14 +12,12 @@ import { PriorityDropdown } from "./priority";
 import { ProjectDropdownBase } from "./project/base";
 import { WorkItemStateDropdownBase } from "./state/base";
 
-// What the list of every property's dropdown has in common, whatever the property: where it stands and opens, what it
-// says, and that on a phone its search does not take the focus as it opens, whose keyboard would cover the list. The
-// select is a stand-in that keeps the props it is given (fake-controls.ts).
+// What the list of every property's dropdown has in common, whatever the property: where it stands and opens, and what
+// it says; where the focus goes as it opens is phone.test.tsx. The select is a stand-in that keeps the props it is given
+// (fake-controls.ts).
 
-const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@nerve/ui", async () => ({ ...(await import("@/lib/fake-controls")), Spinner: () => null }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
@@ -28,10 +26,7 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("./member/avatar", () => ({ ButtonAvatars: () => null }));
 
-beforeEach(() => {
-  device.isMobile = false;
-  emptyShown();
-});
+beforeEach(emptyShown);
 
 const none = () => undefined;
 const web = projectOf("WEB", "w");
@@ -140,14 +135,6 @@ it.each(dropdowns)("the $of's list stands and opens as every property's", ({ dra
   expect(["group", "h-full", "max-w-full", "hover:bg-transparent", "caller-button"]).toSatisfy((classes: string[]) =>
     classes.every((one) => button.includes(one))
   );
-});
-
-it.each(dropdowns)("focuses the search as the $of list opens on a desktop, not on a phone", ({ draw }) => {
-  const focused = [false, true].map((isMobile) => {
-    device.isMobile = isMobile;
-    return listOf(draw()).focusSearchOnOpen;
-  });
-  expect(focused).toEqual([true, false]);
 });
 
 it.each(dropdowns.filter(({ isRead }) => isRead))(

@@ -11,18 +11,28 @@
 import { gate } from "./fake-browser";
 import type { SessionState } from "./token-manager";
 
-/** The token manager, as far as the session's check reads it: the tab's session. */
-export const tokenManager: { state: SessionState } = { state: { status: "signed-in", loginId: "x" } };
+const listeners = new Set<() => void>();
+
+/** The token manager, as far as the session's check and the components read it: the tab's session, and its changes. */
+export const tokenManager = {
+  state: { status: "signed-in", loginId: "x" } as SessionState,
+  subscribe: (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+};
+
+/** The tab is in this session from now on, and those who follow it hear so. */
+function moveTo(loginId: string) {
+  tokenManager.state = { status: "signed-in", loginId };
+  for (const listener of listeners) listener();
+}
 
 /** Puts the tab in a session of its own, as a test starts: signed in, as login x. */
-export function signedIn() {
-  tokenManager.state = { status: "signed-in", loginId: "x" };
-}
+export const signedIn = () => moveTo("x");
 
 /** Another tab signs another account in, and this one follows it: a change sent before is the previous session's. */
-export function switchAccount() {
-  tokenManager.state = { status: "signed-in", loginId: `${tokenManager.state.loginId ?? ""}+` };
-}
+export const switchAccount = () => moveTo(`${tokenManager.state.loginId ?? ""}+`);
 
 /** A change sent to nerve, and the two ways the test settles it: nerve answers it, or refuses it. */
 export type HeldChange<T> = { sent: Promise<T>; answer: (value: T) => void; refuse: (error: unknown) => void };
