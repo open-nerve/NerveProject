@@ -2,8 +2,10 @@ package sharedtest
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/netip"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,7 +54,8 @@ func ChangesCoverEveryField[T any](t *testing.T, changes func(before, after T) [
 // back, or one of B on the way to A: out and in are an adapter's own words for
 // the same value, as the wire has it and as the domain does. Each is tried on
 // a value whose every field is other than its zero (differing), so that a
-// field added to a type and left out of a conversion, which compiles, fails.
+// field added to a type and left out of a conversion, which compiles, fails,
+// by its name.
 func EveryFieldCrosses[A, B any](t *testing.T, out func(A) B, in func(B) A) {
 	t.Helper()
 	crosses(t, out, in)
@@ -63,9 +66,37 @@ func crosses[A, B any](t *testing.T, there func(A) B, back func(B) A) {
 	t.Helper()
 	var from A
 	reflect.ValueOf(&from).Elem().Set(differing(t, reflect.TypeFor[A]()))
-	if to := back(there(from)); !reflect.DeepEqual(from, to) {
-		t.Errorf("%s became %s on the way through %s", asJSON(t, from), asJSON(t, to), reflect.TypeFor[B]())
+	to := back(there(from))
+	if lost := differences(t, reflect.TypeFor[A]().String(), reflect.ValueOf(from), reflect.ValueOf(to)); len(lost) > 0 {
+		t.Errorf("on the way through %s and back\n  %s\nof the whole %s\nthat became %s", reflect.TypeFor[B](), strings.Join(lost, "\n  "),
+			asJSON(t, from), asJSON(t, to))
 	}
+}
+
+// differences are the fields by which to is not from, each as its path from
+// path and what it became; a value that has no fields to go by, or is there on
+// one side alone, is one.
+func differences(t *testing.T, path string, from, to reflect.Value) []string {
+	t.Helper()
+	if reflect.DeepEqual(from.Interface(), to.Interface()) {
+		return nil
+	}
+	var found []string
+	switch kind := from.Kind(); {
+	case kind == reflect.Pointer && !from.IsNil() && !to.IsNil():
+		return differences(t, path, from.Elem(), to.Elem())
+	case kind == reflect.Struct && from.NumField() > 0 && from.Type().Field(0).IsExported():
+		for i := range from.NumField() {
+			found = append(found, differences(t, path+"."+from.Type().Field(i).Name, from.Field(i), to.Field(i))...)
+		}
+	case kind == reflect.Slice && from.Len() > 0 && from.Len() == to.Len():
+		for i := range from.Len() {
+			found = append(found, differences(t, fmt.Sprintf("%s[%d]", path, i), from.Index(i), to.Index(i))...)
+		}
+	default:
+		found = append(found, fmt.Sprintf("%s became %s, not %s", path, asJSON(t, to.Interface()), asJSON(t, from.Interface())))
+	}
+	return found
 }
 
 // asJSON is v for a message: the pointers in it by what they point to.
