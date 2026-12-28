@@ -38,7 +38,7 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 		value := values[0]
 		switch key {
 		case "start_date", "target_date":
-			condition, invalid := parseDateConditions(key, values)
+			condition, invalid := ParseDateConditions(key, values)
 			fields = append(fields, invalid...)
 			if key == "start_date" {
 				q.StartDate = condition

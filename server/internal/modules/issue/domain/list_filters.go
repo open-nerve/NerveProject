@@ -9,7 +9,7 @@ import (
 
 func (f *ListFilters) parse(field string, values []string, actorID uuid.UUID) error {
 	if field == "start_date" || field == "target_date" {
-		condition, wrong := parseDateConditions(field, values)
+		condition, wrong := ParseDateConditions(field, values)
 		if len(wrong) > 0 {
 			return shared.Invalid(wrong...)
 		}

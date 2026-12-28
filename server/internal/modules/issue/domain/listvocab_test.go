@@ -187,18 +187,6 @@ func TestListVocabulary(t *testing.T) {
 				}
 			})
 		}
-		for _, field := range []string{"start_date", "target_date"} {
-			for _, value := range []string{"2026-10-25", "2026-01-01..2026-12-31", "..2026-10-25", "2026-10-25..", "none"} {
-				if !ListFilterValueAllowed(field, value) {
-					t.Errorf("%s atom %q must be accepted", field, value)
-				}
-			}
-			for _, value := range []string{"..", "2026-12-31..2026-01-01", "2026-02-30", "2026-10-25,2026-10-26", "none..2026-10-25"} {
-				if ListFilterValueAllowed(field, value) {
-					t.Errorf("%s atom %q must be rejected", field, value)
-				}
-			}
-		}
 	})
 	t.Run("group_keys", func(t *testing.T) {
 		id := "11111111-1111-4111-8111-111111111111"

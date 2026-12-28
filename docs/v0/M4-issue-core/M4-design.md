@@ -598,7 +598,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 
 - 逗号分隔的列表是"属于其中之一"，不同参数之间是 AND（v0 3.3）。`none` 可以与 id 并列（`label_id=none,<id>`：没有标签，或有这个标签）。
 - 日期是不带时区的日期（工作项的日期本来就是），不涉及时区。Plane 的富筛选对 `created_at`、`updated_at` 的单日按用户的时区算（`API/utils/filters/filterset.py:171-189`），页面没有启用这两个筛选（R4 第 B.1 节），Nerve 不提供。
-- 取值不合格（不是 id、不认识的词）422，`errors[].field` 是参数名、`code` 是 `not_allowed`；日期写错、范围倒置 422，`code` 是 `invalid_format`，`errors[].field` 指到第几个条件（`start_date[1]`），搜索与存下的筛选相同（M8 批十一起，之前列表答 `not_allowed`，指着参数名）。同一个非日期参数出现两次 422。
+- 取值不合格（不是 id、不认识的词）422，`errors[].field` 是参数名、`code` 是 `not_allowed`；日期写错、范围倒置 422，`code` 是 `invalid_format`，`errors[].field` 指到第几个条件（`start_date[1]`），`none` 与同一字段的另一个条件同放时只指第一个 `none`，`code` 是 `not_allowed`，别的条件写得对不对不再说；搜索与存下的筛选都由同一个函数判，说的一样（M8 批十一起，之前列表答 `not_allowed`，指着参数名）。同一个非日期参数出现两次 422。
 - 公共API客户端为这两条列表GET默认将普通数组编码为单键CSV，日期保留重复键；显式serializer覆盖仍优先，故事不维护私有副本。绑定成功后的strict列表边界显式ParseQuery，损坏的百分号转义/裸分号返回400/bad_request，不丢字段后继续查询；成功解码后的非法词仍422。原绑定/认证顺序及其他接口保持，详见[P5追加整审](../../reviews/re-02-M4P5整体审核.md)。
 - 迭代、模块的筛选（`cycle_id`、`module_id`）在 M6 随它们的表加入；在 M4 是未知的参数。
 - Plane 的富筛选只生成"条件的 AND"，每个条件是等于、属于、范围（R4 第 B.1 节），上面的写法完整表达它；前端的 store 把筛选的表达式翻译成这些参数（3.22），接口不接收表达式。
