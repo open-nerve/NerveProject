@@ -21,7 +21,6 @@ import { DeleteLabelModal } from "./delete-label-modal";
 
 const held = vi.hoisted(() => ({ store: undefined as LabelStore | undefined }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => held.store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 const { bug, feature, frontend, backend } = webLabels;
 

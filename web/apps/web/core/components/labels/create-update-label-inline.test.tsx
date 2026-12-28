@@ -37,7 +37,6 @@ vi.mock("react-hook-form", async (importOriginal) => {
 });
 const store = vi.hoisted(() => ({ createLabel: vi.fn(), updateLabel: vi.fn() }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
