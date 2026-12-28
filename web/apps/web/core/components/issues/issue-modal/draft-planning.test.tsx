@@ -8,7 +8,7 @@
 // One of no project keeps, of its assignees and labels, those its first project has.
 // nerve's refusal to publish it names the cycle or a module under its field; one that names neither is said; either way
 // the draft stays, a copy's draft too. The modal, the form and its fields, the stores and HTTP are real.
-import React, { act } from "react";
+import { act } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftCreate, DraftUpdate, IssueCreate, IssueDraftPayload, Project } from "@nerve/api-client";

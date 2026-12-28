@@ -51,6 +51,7 @@ function shown(): Layout | undefined {
   if (document.querySelector("button[aria-pressed]")) return "calendar";
   if (document.querySelector(".horizontal-scrollbar")) return "kanban";
   if (document.querySelector('a[data-issue-id="first"]')) return "list";
+  return undefined;
 }
 
 it.each(Object.keys(layouts) as Layout[])(

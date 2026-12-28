@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // nerve imports
 // local imports
 import { IssueDetailWidgetActionButtons } from "./action-buttons";

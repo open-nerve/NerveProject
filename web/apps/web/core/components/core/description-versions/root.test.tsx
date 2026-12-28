@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import React, { act } from "react";
+import { act } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import { click, draw, host } from "@/lib/fake-dom";

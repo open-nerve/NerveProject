@@ -9,8 +9,6 @@
     },
     "strictNullChecks": true,
     "exactOptionalPropertyTypes": false,
-    "noUnusedLocals": false,
-    "noImplicitReturns": false,
     "types": ["vite/client"]
   },
   "extends": "@nerve/typescript-config/react-router.json",

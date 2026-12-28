@@ -46,7 +46,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       title: "home.empty.create_project.title",
       description: "home.empty.create_project.description",
       icon: <ProjectsOutline className="size-4" />,
-      flag: "projects",
+      flag: "projects" as const,
       cta: {
         text: "home.empty.create_project.cta",
         onClick: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
@@ -63,7 +63,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       title: "home.empty.invite_team.title",
       description: "home.empty.invite_team.description",
       icon: <MembersOutline className="size-4" />,
-      flag: "visited_members",
+      flag: "visited_members" as const,
       cta: {
         text: "home.empty.invite_team.cta",
         link: `/${workspaceSlug}/settings/members`,
@@ -75,7 +75,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       title: "home.empty.configure_workspace.title",
       description: "home.empty.configure_workspace.description",
       icon: <ProjectsOutline className="size-4" />,
-      flag: "visited_workspace",
+      flag: "visited_workspace" as const,
       cta: {
         text: "home.empty.configure_workspace.cta",
         link: `/${workspaceSlug}/settings`,
@@ -96,7 +96,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
           />
         </Link>
       ),
-      flag: "visited_profile",
+      flag: "visited_profile" as const,
       cta: {
         text: "home.empty.personalize_account.cta",
         link: "/settings/profile/general",
@@ -104,8 +104,8 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       },
     },
   ];
-  const isComplete = (type: string) => {
-    switch (type) {
+  const isComplete = (flag: (typeof STEPS)[number]["flag"]) => {
+    switch (flag) {
       case "projects":
         return joinedProjectIds?.length > 0;
       case "visited_members":
