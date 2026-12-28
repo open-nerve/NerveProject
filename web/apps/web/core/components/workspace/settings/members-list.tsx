@@ -51,6 +51,10 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
     ...searchedMembers.filter((member) => !member.is_active),
   ];
 
+  const pendingInvites = (
+    <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
+  );
+
   return (
     <ReadGate reads={[members]} held={memberships} loader={<MembersSettingsLoader />}>
       {() => (
@@ -66,7 +70,11 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
           {/* a gate of its own: nerve gives the invitations to an admin alone, the members to every member */}
           {isAdmin && (
             <div className="pt-4">
-              <ReadGate reads={[invitations]} held={searchedInvitationsIds}>
+              <ReadGate
+                reads={[invitations]}
+                held={searchedInvitationsIds}
+                above={<div className="py-2">{pendingInvites}</div>}
+              >
                 {(invitationIds) =>
                   invitationIds.length > 0 && (
                     <Collapsible
@@ -74,9 +82,7 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
                       onOpenChange={setShowPendingInvites}
                       trigger={
                         <span className="inline-flex items-center gap-2 py-2">
-                          <span className="text-h5-medium">
-                            {t("workspace_settings.settings.members.pending_invites")}
-                          </span>
+                          {pendingInvites}
                           <CountChip count={invitationIds.length} className="h-5" />
                         </span>
                       }

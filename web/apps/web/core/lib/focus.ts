@@ -14,13 +14,14 @@ export function controlOf(element: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Gives the focus, once React has drawn, to what to then gives, where nothing has it, or from has still: to an element
- * that is no stop of the keyboard's too, which is none after that either. What to gives only later, as a row drawn once
- * it comes into sight, is waited for some frames.
+ * Hands the focus that from has on to what to gives, once React has drawn; not once the user has gone from there, to
+ * another control, or to none while from is there still. An element that is no stop of the keyboard's is given it too,
+ * and is none after that either. What to gives only later, as a row drawn once it comes into sight, is waited for some
+ * frames.
  */
-export function handFocus(from: Element | null, to: () => Element | null | undefined): void {
+export function handFocus(from: Element, to: () => Element | null | undefined): void {
   const land = (frames: number) => {
-    if (!isFocusLost() && document.activeElement !== from) return;
+    if (from.isConnected ? document.activeElement !== from : !isFocusLost()) return;
     const next = to();
     if (!(next instanceof HTMLElement)) {
       if (frames > 0) requestAnimationFrame(() => land(frames - 1));

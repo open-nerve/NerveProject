@@ -36,8 +36,8 @@ export function RetryRead({ onRetry, onward }: Props) {
   useLayoutEffect(() => {
     const it = button.current;
     return () => {
-      const alert = it === document.activeElement && it?.closest('[role="alert"]');
-      if (!alert) return;
+      const alert = it?.closest('[role="alert"]');
+      if (!it || !alert || it !== document.activeElement) return;
       const inPlace = inPlaceOf(alert);
       handFocus(it, () => next.current?.() ?? inPlace());
     };
