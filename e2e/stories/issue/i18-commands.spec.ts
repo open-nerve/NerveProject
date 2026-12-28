@@ -162,12 +162,39 @@ test("C7: commands and labels picked by the pointer leave the focus in the searc
       await page.keyboard.type("Beta");
       await expect(search).toHaveValue("Beta");
       await expect(labels(/label$/)).toHaveText(["Beta label"]);
+      // A right press selects the word under it on macOS, where a row that may be selected takes what is typed next.
+      await labels("Beta label").getByText("Beta label", { exact: true }).click({ button: "right" });
+      await page.keyboard.type(" label");
+      await expect(search).toHaveValue("Beta label");
+      await expect(labels("Beta label")).toHaveCSS("user-select", "none");
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("option")).toHaveCount(0);
     });
   }
   await expectListPageQuiet(page, watch);
+});
+
+test.describe("on a touch screen with a keyboard", () => {
+  test.use({ hasTouch: true });
+
+  test("C7: the palette has the focus in its search as it opens, and as it opens again while it closes", async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Typed on a tablet" });
+    const watch = await openIssueDetail(page, seed, issue);
+    expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
+    await openCommands(page);
+    await page.keyboard.type("state");
+    await expect(page.getByRole("combobox")).toHaveValue("state");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("again");
+    await expect(page.getByRole("combobox")).toHaveValue("again");
+    await expectListPageQuiet(page, watch);
+  });
 });
 
 test("C7: the palette's search names its selected row to a screen reader, as it opens and as the search leaves others", async ({
