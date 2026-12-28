@@ -118,11 +118,11 @@ type Provided struct {
 	// Projects, Members, Catalogs, Directory and IssueNumbers are what the
 	// other modules' reads and writes under a project ask of it, by role
 	// (module_projects.go).
-	Projects     Projects
-	Members      Members
-	Catalogs     Catalogs
-	Directory    Directory
-	IssueNumbers IssueNumbers
+	Projects                Projects
+	Members                 Members
+	Catalogs                Catalogs
+	Directory               Directory
+	IssueNumbers            IssueNumbers
 	ImageReferences         purge.Referrer
 	AssetParents            AssetParents
 	Purger                  *purge.Purger
