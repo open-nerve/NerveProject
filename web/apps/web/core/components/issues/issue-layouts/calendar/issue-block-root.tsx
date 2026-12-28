@@ -18,11 +18,12 @@ import { useRowCapabilities } from "../use-row-capabilities";
 
 type Props = {
   issueId: string;
+  blockId?: string;
   isDragDisabled: boolean;
 };
 
 export const CalendarIssueBlockRoot = observer(function CalendarIssueBlockRoot(props: Props) {
-  const { issueId, isDragDisabled } = props;
+  const { issueId, blockId, isDragDisabled } = props;
   const { canEditProperties } = useRowCapabilities();
 
   const issueRef = useRef<HTMLAnchorElement | null>(null);
@@ -62,5 +63,5 @@ export const CalendarIssueBlockRoot = observer(function CalendarIssueBlockRoot(p
 
   if (!issue) return null;
 
-  return <CalendarIssueBlock isDragging={isDragging} issue={issue} ref={issueRef} />;
+  return <CalendarIssueBlock blockId={blockId} isDragging={isDragging} issue={issue} ref={issueRef} />;
 });

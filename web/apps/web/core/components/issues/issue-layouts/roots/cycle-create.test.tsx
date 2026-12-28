@@ -139,7 +139,7 @@ it.each(Object.keys(entries))(
     await entries[entry]!.send("Made");
     expect(creates()[0]!.body).toMatchObject({ name: "Made", cycle_id: C1 });
     await act(async () => creates()[0]!.answer(json(201, made("Made", { cycle_id: C1 }))));
-    await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+    await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
     expect(toasts.map(({ type }) => type)).toEqual(["success"]);
     expect(creates()).toHaveLength(1);
   }
@@ -155,7 +155,7 @@ it.each([
   expect(creates()[0]!.body).toMatchObject({ cycle_id: C1 });
   await act(async () => creates()[0]!.answer(problem(409, code)));
   expect(toasts).toEqual([expect.objectContaining({ type: "error", message: `errors.${code.replace(".", "_")}` })]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -173,7 +173,7 @@ it("shows under the cycle field of the header's new work item that nerve refused
   expect(document.activeElement, "the focus").toBe(field);
   expect(toasts).toEqual([]);
   expect(form()).not.toBeNull();
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -182,7 +182,7 @@ it("joins the cycle from the app's own new work item while the page shows it tak
   await globalCreate("Global");
   expect(creates()[0]!.body).toEqual(expect.objectContaining({ name: "Global", cycle_id: C1 }));
   await act(async () => creates()[0]!.answer(json(201, made("Global", { cycle_id: C1 }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
 });
 
 const ended: Partial<Cycle> = { status: "completed" };
@@ -201,5 +201,5 @@ it.each([
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
   await act(async () => creates()[0]!.answer(json(201, made("Global"))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
 });

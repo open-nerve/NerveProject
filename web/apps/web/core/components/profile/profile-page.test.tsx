@@ -166,7 +166,7 @@ it.each(["assigned", "created", "subscribed"] as const)(
         )
       );
     await mount(view);
-    expect(document.querySelector("#issue-shared")).not.toBeNull();
+    expect(document.querySelector('[data-issue-id="shared"]')).not.toBeNull();
     expect(reads()[0]?.query).toMatchObject({
       relation: view,
       project_id: pid,
@@ -177,7 +177,7 @@ it.each(["assigned", "created", "subscribed"] as const)(
     await click("common.load_more ↓");
     await act(async () => until(() => reads().length === 2, "next group"));
     expect(reads()[1]?.query).toEqual({ ...reads()[0]!.query, group_key: "high", cursor: "high:/?" });
-    expect(document.querySelector("#issue-second")).not.toBeNull();
+    expect(document.querySelector('[data-issue-id="second"]')).not.toBeNull();
   }
 );
 it.each(["project", "state_detail.group", "priority", "labels"] as const)(
@@ -221,16 +221,16 @@ it.each(["list", "kanban"] as const)("the %s stays while it is read again, and s
   const list = { total: 1, groups: [{ key: "high", total: 1, data: [issueOf("shared")], next_cursor: null }] };
   respondList = (call) => call.answer(json(200, list));
   await mount();
-  const row = document.querySelector("#issue-shared")!;
+  const row = document.querySelector('[data-issue-id="shared"]')!;
   expect(saysReading()).toBe(false);
   respondList = undefined;
   await act(async () => {
     tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
     await until(() => reads().length === 2, "the list, read again");
   });
-  expect([document.querySelector("#issue-shared") === row, saysReading()]).toEqual([true, true]);
+  expect([document.querySelector('[data-issue-id="shared"]') === row, saysReading()]).toEqual([true, true]);
   await act(async () => reads()[1]!.answer(json(200, list)));
-  expect([document.querySelector("#issue-shared") === row, saysReading()]).toEqual([true, false]);
+  expect([document.querySelector('[data-issue-id="shared"]') === row, saysReading()]).toEqual([true, false]);
 });
 it("shares display settings across views of one target but isolates another target and ignores the old answer", async () => {
   saved();
@@ -243,15 +243,15 @@ it("shares display settings across views of one target but isolates another targ
   await act(async () => router!.navigate("/ws/profile/u-bob/created"));
   const old = reads().at(-1)!;
   expect(old.query.relation).toBe("created");
-  expect(document.querySelector("#issue-shared")).toBeNull();
+  expect(document.querySelector('[data-issue-id="shared"]')).toBeNull();
   await act(async () => router!.navigate("/ws/profile/u-alice/subscribed"));
   const current = reads().at(-1)!;
   expect(current.path).toContain("/u-alice/");
   expect(current.query.relation).toBe("subscribed");
   await act(async () => current.answer(json(200, issuePageOf([issueOf("current")]))));
   await act(async () => old.answer(json(200, issuePageOf([issueOf("old")]))));
-  expect(document.querySelector("#issue-old")).toBeNull();
-  expect(document.querySelector("#issue-current")).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="old"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id="current"]')).not.toBeNull();
   expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-alice", "ws")?.displayProperties?.state).toBe(true);
   respondList = (call) => call.answer(json(200, issuePageOf([issueOf("shared")])));
   await act(async () => router!.navigate("/ws/profile/u-bob/subscribed"));
@@ -275,7 +275,7 @@ it.each(["desktop", "mobile"])(
     expect(button("common.retry")).toBeDefined();
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("retried")])));
     await click("common.retry");
-    expect(document.querySelector("#issue-retried")).not.toBeNull();
+    expect(document.querySelector('[data-issue-id="retried"]')).not.toBeNull();
     expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   }
 );

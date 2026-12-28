@@ -105,7 +105,8 @@ export function tile(day: string) {
   expect(target, `real day ${day}`).toBeDefined();
   return target!;
 }
-export const cards = (day: string) => [...tile(day).element.querySelectorAll('a[id^="issue-"]')].map((node) => node.id);
+export const cards = (day: string) =>
+  [...tile(day).element.querySelectorAll<HTMLElement>("a[data-issue-id]")].map((node) => node.dataset.issueId);
 /** The first work item as it is picked up: what the drag says of it until it is dropped. */
 export function pickedUp() {
   const card = [...bound.drags.values()].find((item) => item.getInitialData?.({} as never).id === first.id)!;

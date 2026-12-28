@@ -29,6 +29,7 @@ import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 import type { ListLayoutProps } from "../list/list-view-types";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
+import { getIssueBlockId } from "../utils";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { handleDragDrop } from "./utils";
@@ -115,7 +116,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
         () => handleDragDrop(issueId, sourceDate, destinationDate, workspaceSlug, issueProjectId, dropIssue),
         {
           done: () => {
-            if (current()) highlight(`issue-${issueId}`, false, current);
+            if (current()) highlight(getIssueBlockId(issueId, destinationDate), false, current);
           },
           failed: refusedChange(issueId),
         }

@@ -31,6 +31,8 @@ import { useRegisterIdentifierWidth } from "./identifier-width";
 type Props = {
   issueId: string;
   nestingLevel: number;
+  /** The DOM id of the row that this one is open under. */
+  parentBlockId?: string;
   spacingLeft?: number;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   groupId: string;
@@ -46,6 +48,7 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
     issueId,
     groupId,
     nestingLevel,
+    parentBlockId,
     spacingLeft = 14,
     containerRef,
     isDragAllowed,
@@ -109,9 +112,10 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   if (!issue) return null;
 
   const subIssues = subIssuesStore.subIssuesByIssueId(issueId);
+  const blockId = getIssueBlockId(issueId, groupId, parentBlockId);
   return (
     // clear of the group's header and its quick add, which stay over the rows as they scroll
-    <div className="relative scroll-my-12" ref={issueBlockRef} id={getIssueBlockId(issueId, groupId)}>
+    <div className="relative scroll-my-12" ref={issueBlockRef} id={blockId}>
       <DropIndicator classNames="absolute top-0 z-[2]" isVisible={instruction === "DRAG_OVER"} />
       <RenderIfVisible
         key={`${issueId}`}
@@ -143,6 +147,7 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
               key={`${subIssueId}`}
               issueId={subIssueId}
               nestingLevel={nestingLevel + 1}
+              parentBlockId={blockId}
               spacingLeft={spacingLeft + 12}
               containerRef={containerRef}
               groupId={groupId}

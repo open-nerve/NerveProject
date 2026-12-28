@@ -44,7 +44,7 @@ async function longWorkItem(api: Api, { owner, project }: MemberProject): Promis
 async function openOn(page: Page, seed: MemberProject, issue: Issue, host: Host) {
   const recorded = recordApi(page);
   const watch = host === "detail" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
-  if (host === "peek") await page.locator(`#issue-${issue.id}`).click();
+  if (host === "peek") await page.locator(`[data-issue-id="${issue.id}"]`).click();
   /** What the page shows of it, dialogs and toasts aside. */
   const region = page.locator(host === "detail" ? "main main" : "#full-screen-portal");
   const description = region.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
@@ -189,7 +189,7 @@ for (const [cause, host] of [
         host === "detail" ? "Work item does not exist" : "The work item does not exist, or you cannot see it."
       )
     ).toBeVisible();
-    if (host === "peek") await expect(page.locator(`#issue-${issue.id}`)).toHaveCount(0);
+    if (host === "peek") await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toHaveCount(0);
     const failures = watch.apiFailures;
     expect(new Set(failures)).toEqual(new Set(readsAfter(issue).map((path) => `404 GET ${path}`)));
     const errors = failedLoads(browserName, ...failures.map(() => 404));

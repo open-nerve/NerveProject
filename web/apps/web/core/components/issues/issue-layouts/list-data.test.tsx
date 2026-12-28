@@ -176,7 +176,7 @@ it("the real project layout reports a last-row delete once after its row unmount
   const deletes = () => tab.nerve.to("/api/v0/issues/only").filter((call) => call.method === "DELETE");
   await until(() => deletes().length === 1, "project delete");
   await act(async () => deletes()[0]!.answer(noContent()));
-  expect(document.querySelector("#issue-only")).toBeNull();
+  expect(document.querySelector('[data-issue-id="only"]')).toBeNull();
   expect(toasts).toEqual([expect.objectContaining({ type: "success", message: "entity.delete.success" })]);
   expect(deletes()).toHaveLength(1);
 });

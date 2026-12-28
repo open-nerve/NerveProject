@@ -133,7 +133,7 @@ it.each(Object.keys(entries))(
     await entries[entry]!.send("Made");
     expect(creates()[0]!.body).toMatchObject({ name: "Made", module_ids: [M1] });
     await act(async () => creates()[0]!.answer(json(201, made("Made", { state_id: "state", module_ids: [M1] }))));
-    await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+    await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
     expect(toasts.map(({ type }) => type)).toEqual(["success"]);
     expect(creates()).toHaveLength(1);
   }
@@ -150,7 +150,7 @@ it.each([
   expect(creates()[0]!.body).toMatchObject({ module_ids: [M1] });
   await act(async () => creates()[0]!.answer(problem(409, code)));
   expect(toasts).toEqual([expect.objectContaining({ type: "error", message: `errors.${code.replace(".", "_")}` })]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -159,7 +159,7 @@ it("joins the module from the app's own new work item while the page shows it ta
   await globalCreate("Global");
   expect(creates()[0]!.body).toEqual(expect.objectContaining({ name: "Global", module_ids: [M1] }));
   await act(async () => creates()[0]!.answer(json(201, made("Global", { state_id: "state", module_ids: [M1] }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
 });
 
 // nerve archives only completed or cancelled modules: being archived alone is enough
@@ -176,5 +176,5 @@ it.each([
   expect(creates()[0]!.body).not.toHaveProperty("module_ids");
   await act(async () => creates()[0]!.answer(json(201, made("Global"))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
 });

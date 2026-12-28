@@ -143,7 +143,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
   return (
     <div key={issueId}>
       <ControlLink
-        id={`issue-${issue.id}`}
+        data-issue-id={issue.id}
         href={workItemLink}
         onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
         className="w-full cursor-pointer"

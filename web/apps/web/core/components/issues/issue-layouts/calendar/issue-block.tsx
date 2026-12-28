@@ -29,12 +29,14 @@ import { useRowCapabilities } from "../use-row-capabilities";
 
 type Props = {
   issue: Issue;
+  /** The card's DOM id (getIssueBlockId). */
+  blockId?: string;
   isDragging?: boolean;
 };
 
 export const CalendarIssueBlock = observer(
   forwardRef(function CalendarIssueBlock(props: Props, ref: React.ForwardedRef<HTMLAnchorElement>) {
-    const { issue, isDragging = false } = props;
+    const { issue, blockId, isDragging = false } = props;
     const { displayProperties, quickActions } = useRowCapabilities();
     const [previewOpen, setPreviewOpen] = useState(false);
     useEffect(() => {
@@ -92,7 +94,8 @@ export const CalendarIssueBlock = observer(
           className="w-full"
           render={
             <ControlLink
-              id={`issue-${issue.id}`}
+              id={blockId}
+              data-issue-id={issue.id}
               href={workItemLink}
               onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
               className="block w-full rounded-sm border-b border-subtle text-13 text-primary hover:border-subtle-1 md:border-[1px]"

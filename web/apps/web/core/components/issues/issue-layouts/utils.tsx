@@ -16,9 +16,14 @@ import type {
   IIssueDisplayFilterOptions,
 } from "@nerve/types";
 
-/** The DOM id of a work item's row or card in one of the groups it is in: what a drop highlights. */
-export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, subGroupId?: string) =>
-  `issue_${issueId}_${groupId}_${subGroupId}`;
+/**
+ * The DOM id of a work item's row or card where it is: in one of its groups, there in a lane or under the row that it is
+ * open under (that one's id), or on its day of a calendar. A drop highlights what is in its place. A page shows a work
+ * item in several, so nothing that shows one has an id made of its own alone; what looks for any of them goes by
+ * data-issue-id.
+ */
+export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, within?: string) =>
+  `issue_${issueId}_${groupId}_${within}`;
 
 /**
  * This Method returns if the issue is new or not

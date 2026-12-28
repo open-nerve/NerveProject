@@ -110,7 +110,7 @@ for (const sort of tableOrders)
         // replaces it, and its 100 rows (ascending) count as 100. Rows made within 30 s draw whole (isIssueNew), so the
         // new table comes seconds after the answer on a busy runner: the skeleton stayed 5.3 s on CI 42229175694;
         // answer to first row 4.0–4.3 s at 8× CPU throttling (M8/P1a T11; H13's hundredth row 4.3 s, M7/P8 h13ci).
-        await expect(tableRows.first().locator('td[id^="issue-"]')).toHaveAttribute("id", `issue-${wanted[0]}`, {
+        await expect(tableRows.first().locator("td[data-issue-id]")).toHaveAttribute("data-issue-id", wanted[0]!, {
           timeout: 15_000,
         });
         await expect(tableRows).toHaveCount(100);
@@ -120,12 +120,15 @@ for (const sort of tableOrders)
           async (previous, index) => {
             await previous;
             await tableRows.nth(index).scrollIntoViewIfNeeded();
-            await expect(tableRows.nth(index).locator('td[id^="issue-"]')).toHaveAttribute(
-              "id",
-              `issue-${wanted[index]}`
+            await expect(tableRows.nth(index).locator("td[data-issue-id]")).toHaveAttribute(
+              "data-issue-id",
+              wanted[index]!
             );
             const visible = await tableRows.evaluateAll((elements) =>
-              elements.map((row, position) => ({ position, id: row.querySelector('td[id^="issue-"]')?.id.slice(6) }))
+              elements.map((row, position) => ({
+                position,
+                id: row.querySelector("td[data-issue-id]")?.getAttribute("data-issue-id"),
+              }))
             );
             for (const entry of visible) if (entry.id) observed.set(entry.position, entry.id);
           },

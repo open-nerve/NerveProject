@@ -86,8 +86,10 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 
 const rows = () =>
-  [...document.querySelectorAll<HTMLElement>('[id^="issue-"]')].filter(({ id }) => /^issue-i-\d$/.test(id));
-const shown = () => rows().map((row) => row.id.replace("issue-", ""));
+  [...document.querySelectorAll<HTMLElement>("[data-issue-id]")].filter(({ dataset }) =>
+    /^i-\d$/.test(dataset.issueId!)
+  );
+const shown = () => rows().map((row) => row.dataset.issueId!);
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name));
 /** What opens and closes the group, or the lane, of that name. */

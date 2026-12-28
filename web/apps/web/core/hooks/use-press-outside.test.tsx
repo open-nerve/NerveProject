@@ -37,7 +37,7 @@ beforeEach(() => {
   page = document.createElement("div");
   page.innerHTML = `
     <button id="outside"></button>
-    <div id="issue-old"><b id="row"></b></div>
+    <div data-issue-id="old"><b id="row"></b></div>
     <div data-prevent-outside-click><b id="menu"></b></div>
     <div data-prevent-outside-click id="main-sidebar"><b id="sidebar"></b></div>
     <div data-sidebar-scrim id="scrim"></div>

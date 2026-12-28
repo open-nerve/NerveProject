@@ -101,7 +101,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
   const changed = await follow(page.locator("main main"), { list, row: (await row.elementHandle())! });
   const read = queries.length;
-  await reactInPeek(page, recorded, middle, page.locator(`#issue-${middle.id}`));
+  await reactInPeek(page, recorded, middle, page.locator(`[data-issue-id="${middle.id}"]`));
   expect(await atRest(list)).toEqual(before);
   await expectListOrder(todo, shown);
   expect(await changed()).toEqual([]);
@@ -184,7 +184,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   const changed = await follow(page.locator("main main"), { list, row: (await above.elementHandle())! });
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads, 2);
-  await page.locator(`#issue-${moved.id}`).click();
+  await page.locator(`[data-issue-id="${moved.id}"]`).click();
   await expect
     .poll(() =>
       queries
@@ -216,7 +216,7 @@ test("C12 (read again): a list come back to from another project's is there at o
   const between = await createIssue(api, owner.token, other.id, { name: "Of the other project" });
   const { ids, recorded, watch, queries, todo, reads } = await longList(api, page, seed);
   await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`);
-  await expect(page.locator(`#issue-${between.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${between.id}"]`)).toBeVisible();
   await settled(page, recorded);
   await updateIssue(api, owner.token, ids[0]!, { name: "Row 1, renamed" });
   await updateIssue(api, owner.token, ids[54]!, { state_id: states.Done });
@@ -225,7 +225,7 @@ test("C12 (read again): a list come back to from another project's is there at o
   const release = await holdAnswer(page, "GET", reads);
   await moveWithinApp(page, seed.path);
   const reading = page.getByRole("progressbar", { name: "Loading", exact: true });
-  const first = page.locator(`#issue-${ids[0]}`);
+  const first = page.locator(`[data-issue-id="${ids[0]}"]`);
   await expect(reading).toHaveCount(1);
   await expectListOrder(todo, ids);
   await expect(first).toContainText("Row 1");

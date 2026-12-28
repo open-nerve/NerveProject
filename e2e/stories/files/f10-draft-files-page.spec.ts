@@ -22,7 +22,7 @@ import { expect } from "../../fixtures/test";
 /** The real drafts page row menu opens the draft's own modal. */
 async function openDraft(page: Page, baseURL: string, slug: string, draftID: string, images: number, action = "Edit") {
   await page.goto(`${baseURL}/${slug}/drafts`);
-  const row = page.locator(`[id="issue-${draftID}"]`);
+  const row = page.locator(`[data-issue-id="${draftID}"]`);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   await page.getByRole("menuitem", { name: action, exact: true }).press("Enter");
   const modal = modalDialog(page);

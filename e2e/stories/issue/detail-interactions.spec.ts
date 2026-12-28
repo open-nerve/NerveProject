@@ -33,7 +33,7 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     const watch =
       control === "peek" ? (await openIssueList(page, seed)).watch : await openIssueDetail(page, seed, source);
     if (control === "peek") {
-      await page.locator(`#issue-${source.id}`).click();
+      await page.locator(`[data-issue-id="${source.id}"]`).click();
       await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
     }
     if (control === "relation") {

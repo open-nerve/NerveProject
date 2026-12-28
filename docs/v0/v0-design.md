@@ -730,6 +730,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
 - **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
 - **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
+- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着每一页有没有重复的 `id`。
 - **迭代页与模块页**的页头、框架与正文各一份（`issue-layouts/planning-page-{header,frame,body}.tsx`），两边不同的写在各自路由的 `chrome.tsx`，不合成一张表：合了，一边的页面就带上另一边的弹窗与代码。
 
 ---

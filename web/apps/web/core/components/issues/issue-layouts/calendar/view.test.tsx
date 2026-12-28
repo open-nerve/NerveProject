@@ -55,7 +55,7 @@ it.each(["month", "week"] as const)(
       limit: layout === "month" ? "4" : "30",
     });
     expect(tile(sourceDate).element.querySelector('button[aria-label="2026-12-31"]')?.textContent?.trim()).toBe("31");
-    expect(cards(sourceDate)).toEqual(["issue-first"]);
+    expect(cards(sourceDate)).toEqual(["first"]);
     expect(cards(destinationDate)).toEqual([]);
   }
 );
@@ -142,6 +142,12 @@ it("keeps the navigated week and both date ranges when a confirmed start-of-week
   await act(async () => lists()[2]!.answer(json(200, { total: 0, groups: [] })));
   expect(tile("2027-01-07").element.querySelector('button[aria-label="2027-01-07"]')?.textContent?.trim()).toBe("7");
 });
+it("shows a card of the day chosen below the month too, where it is no place that a drop is looked for", async () => {
+  await mount();
+  const both = [...document.querySelectorAll('[data-issue-id="first"]')];
+  expect(both.map((card) => tile(sourceDate).element.contains(card))).toEqual([true, false]);
+  expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
+});
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {
   await mount();
   await drop();
@@ -149,7 +155,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
   expect(writes()[0]!.body).toEqual({ target_date: destinationDate });
   await act(async () => vi.advanceTimersByTimeAsync(250));
   expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
-  expect(cards(sourceDate)).toEqual(["issue-first"]);
+  expect(cards(sourceDate)).toEqual(["first"]);
   expect(cards(destinationDate)).toEqual([]);
   await act(async () =>
     writes()[0]!.answer(
@@ -162,7 +168,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
     )
   );
   expect(cards(sourceDate)).toEqual([]);
-  expect(cards(destinationDate)).toEqual(["issue-first"]);
+  expect(cards(destinationDate)).toEqual(["first"]);
   expect(tab.app.issue.projectIssues.getGroupIssueCount(sourceDate)).toBe(0);
   expect(tab.app.issue.projectIssues.getGroupIssueCount(destinationDate)).toBe(1);
   await act(async () => vi.advanceTimersByTimeAsync(250));
@@ -178,7 +184,7 @@ it.each([403, 422])(
     await until(() => writes().length === 1, "date PATCH");
     await act(async () => writes()[0]!.answer(problem(status, status === 403 ? "forbidden" : "validation_failed")));
     await act(async () => vi.advanceTimersByTimeAsync(250));
-    expect(cards(sourceDate)).toEqual(["issue-first"]);
+    expect(cards(sourceDate)).toEqual(["first"]);
     expect(cards(destinationDate)).toEqual([]);
     expect(toasts).toEqual([
       {
@@ -204,11 +210,11 @@ it("a work item that someone else has moved to another day while it was dragged 
   await until(() => lists().length === 2, "the list read again");
   const groups = [{ key: "2027-01-02", total: 1, data: [moved], next_cursor: null }];
   await act(async () => lists()[1]!.answer(json(200, { total: 1, groups })));
-  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  expect(cards("2027-01-02")).toEqual(["first"]);
   await drop(destinationDate, dragged);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(writes()).toEqual([]);
-  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  expect(cards("2027-01-02")).toEqual(["first"]);
 });
 it.each([false, true])(
   "once the visible month changes, only a refusal of a drop is told of, success=%s",

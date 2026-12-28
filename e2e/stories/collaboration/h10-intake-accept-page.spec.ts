@@ -48,7 +48,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   const page = await signedInPage(alice.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await page.evaluate(() => Object.assign(window, { h10: "loaded once" }));
   await intakeEntry(page, slug, web.id, 3).click();
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark].map(rowName));
@@ -108,10 +108,10 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
     .and(page.locator(`a[href="/${slug}/projects/${web.id}/issues"]`))
     .click();
   await expect
-    .poll(() => page.locator('[id^="issue-"]').evaluateAll((rows) => rows.map((row) => row.id)))
-    .toEqual([crash, slow, fix].map((issue) => `issue-${issue.id}`));
+    .poll(() => page.locator("[data-issue-id]").evaluateAll((rows) => rows.map((row) => row.dataset.issueId)))
+    .toEqual([crash, slow, fix].map((issue) => issue.id));
   await expect(
-    page.locator(`#issue-${crash.id}`).getByRole("button", { name: "Priority: High", exact: true })
+    page.locator(`[data-issue-id="${crash.id}"]`).getByRole("button", { name: "Priority: High", exact: true })
   ).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { h10?: string }).h10)).toBe("loaded once");
 

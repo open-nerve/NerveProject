@@ -159,7 +159,7 @@ async function open(make: () => Promise<Opened>) {
 }
 
 /** The page's one work item, as its list shows it. */
-const row = () => document.querySelector('a[id="issue-first"]');
+const row = () => document.querySelector('a[data-issue-id="first"]');
 const all = ["list", "kanban", "calendar", "spreadsheet"];
 /** What of the page's work items its header offers. */
 const offered = () => ({

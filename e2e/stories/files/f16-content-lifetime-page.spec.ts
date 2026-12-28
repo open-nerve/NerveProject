@@ -54,7 +54,7 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
     return page.locator("body");
   }
   await page.goto(`${baseURL}/${slug}/projects/${projectID}/issues`);
-  await page.locator(`#issue-${issue.id}`).click();
+  await page.locator(`[data-issue-id="${issue.id}"]`).click();
   const peek = page.locator("#full-screen-portal");
   await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
   return peek;
@@ -655,7 +655,7 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
   const peekHost = page.locator("#full-screen-portal");
   const peek = controls(peekHost, sub.id);
   const openPeek = async () => {
-    await page.locator(`#issue-${sub.id}`).click();
+    await page.locator(`[data-issue-id="${sub.id}"]`).click();
     await expect(peek.title).toHaveValue(sub.name);
   };
   await openPeek();

@@ -77,7 +77,7 @@ async function shown(fields: Parameters<typeof planningPageTab>[1] = {}, layout:
 const offered = () =>
   [...document.querySelectorAll('[data-context-menu="true"] [role="menuitem"]')].map((node) => node.textContent);
 const REMOVE = "issue.remove.cycle.label";
-const row = () => document.querySelector('[id^="issue-first"]');
+const row = () => document.querySelector('[data-issue-id^="first"]');
 const writesOf = (id: string) => page.nerve.to(`/api/v0/issues/${id}`).filter((call) => call.method === "PATCH");
 const progressReads = () => page.nerve.to(cycleRequests.progress({ id: C1 }));
 /** The cycle's work item "first" as nerve answers a write of it with fields. */

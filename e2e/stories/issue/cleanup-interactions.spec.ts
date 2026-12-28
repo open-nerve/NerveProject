@@ -82,7 +82,7 @@ for (const kind of ["row", "column"] as const) {
     });
     const { watch } = await openIssueList(page, seed);
     await moveWithinApp(page, `/${seed.slug}/drafts`);
-    await page.locator(`[id="issue-${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+    await page.locator(`[data-issue-id="${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
     await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
     const name = kind === "row" ? "Table row options" : "Table column options";
@@ -114,7 +114,7 @@ for (const kind of ["row", "column"] as const) {
     expect(await pageBehindHidden(page)).toBe(false);
     expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
     await moveWithinApp(page, seed.path);
-    const row = page.locator(`#issue-${issue.id}`);
+    const row = page.locator(`[data-issue-id="${issue.id}"]`);
     await row.click();
     const peek = page.locator("#full-screen-portal");
     await peek.locator('[contenteditable="true"]').getByText("Nested cell", { exact: true }).click();
@@ -212,7 +212,7 @@ for (const kind of ["row", "column"] as const) {
     expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
     const detailPath = new URL(page.url()).pathname;
     await moveWithinApp(page, seed.path);
-    await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
+    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
     await moveWithinApp(page, detailPath);
     // Handles belong to the currently selected table; select a cell in this newly mounted editor.
     await editor.getByText("Fourth", { exact: true }).click();

@@ -63,7 +63,7 @@ async function avatarList(
   });
   const page = await signedInPage(await login(api, owner.email));
   await page.goto(`/${workspace.slug}/projects/${project.id}/issues`);
-  const row = page.locator(`#issue-${issue.id}`);
+  const row = page.locator(`[data-issue-id="${issue.id}"]`);
   await expect(row.locator(storedImage)).toHaveCount(2);
   // SWR joins a mount's read to one of the last two seconds: past them, a mount that reads is seen to.
   await page.waitForTimeout(2_500);

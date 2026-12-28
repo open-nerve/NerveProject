@@ -232,9 +232,9 @@ it("parent controls use separate native buttons beside the parent link", async (
   expect(remove).toHaveBeenCalledExactlyOnceWith("ws", "A", "parent", "old");
 });
 
-it("Escape belongs to the actual trigger rather than another row with the same global ID", async () => {
+it("Escape belongs to the actual trigger rather than another row of the same work item", async () => {
   const other = document.createElement("button");
-  other.id = "issue-old";
+  other.dataset.issueId = "old";
   const trigger = document.createElement("button");
   document.body.append(other, trigger);
   try {

@@ -156,7 +156,7 @@ const renamed = (issue: Issue, name: string) =>
   });
 /** The work item's row, which in a table its link is a cell of. */
 const row = (id: string) => {
-  const link = document.getElementById(`issue-${id}`)!;
+  const link = document.querySelector(`[data-issue-id="${id}"]`)!;
   return link.closest("tr") ?? link;
 };
 /** Whether the due date in it is in red. */

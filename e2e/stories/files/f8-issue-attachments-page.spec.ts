@@ -227,7 +227,7 @@ pageFileStory(
     const rows = table.locator("tbody > tr");
     const order = () =>
       rows.evaluateAll((elements) =>
-        elements.map((row) => row.querySelector('td[id^="issue-"]')?.id.slice(6)).filter(Boolean)
+        elements.map((row) => row.querySelector("td[data-issue-id]")?.getAttribute("data-issue-id")).filter(Boolean)
       );
     const heading = table.getByRole("columnheader", { name: "Attachments", exact: true });
     for (const [label, direction, ids] of [

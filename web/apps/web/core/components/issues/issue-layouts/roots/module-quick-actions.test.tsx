@@ -104,7 +104,7 @@ async function shown(pageFields: Parameters<typeof planningPageTab>[1] = {}, lay
 const offered = () =>
   [...document.querySelectorAll('[data-context-menu="true"] [role="menuitem"]')].map((node) => node.textContent);
 const REMOVE = "issue.remove.module.label";
-const row = () => document.querySelector('[id^="issue-first"]');
+const row = () => document.querySelector('[data-issue-id^="first"]');
 const writesOf = (id: string) => page.nerve.to(`/api/v0/issues/${id}`).filter((call) => call.method === "PATCH");
 const progressReads = (id = M1) => page.nerve.to(moduleRequests.progress({ id }));
 /** The module's work item "first" as nerve answers a write or a read of it, with fields. */

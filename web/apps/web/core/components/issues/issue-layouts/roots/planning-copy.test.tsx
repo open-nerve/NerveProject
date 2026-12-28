@@ -196,7 +196,7 @@ const discard = () =>
  * for the project's two lists too, which the tests answer).
  */
 async function copied() {
-  await until(() => !!document.querySelector('[id^="issue-first"]'), "the row");
+  await until(() => !!document.querySelector('[data-issue-id^="first"]'), "the row");
   await choose("common.actions.make_a_copy");
   await until(() => !!form()?.querySelector('textarea[aria-label="description"]'), "the form");
 }

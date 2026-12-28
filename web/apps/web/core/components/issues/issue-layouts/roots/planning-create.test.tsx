@@ -197,7 +197,7 @@ it("keeps the page's cycle in one POST; once nerve confirms the work item in it,
   await send("#name", "Made", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Made", cycle_id: C1 })]);
   await act(async () => creates()[0]!.answer(json(201, made("Made", { cycle_id: C1 }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
   expect(await progressAfterwards(CYCLE)).toHaveLength(1);
   expect(creates()).toHaveLength(1);
 });
@@ -236,7 +236,7 @@ it("sends another cycle picked in the form, as picked, in one POST; nerve's work
   await act(async () => creates()[0]!.answer(json(201, made("Elsewhere", { cycle_id: C2 }))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
   expect(await progressAfterwards(CYCLE)).toEqual([]);
-  expect(document.querySelector('[id^="issue-made"]')).toBeNull();
+  expect(document.querySelector('[data-issue-id^="made"]')).toBeNull();
   expect(creates()).toHaveLength(1);
 });
 
@@ -353,7 +353,7 @@ it("sends the page's module and another added in the form, in one POST; nerve's 
   await send("#name", "Both", form);
   expect(creates().map(({ body }) => body)).toEqual([expect.objectContaining({ name: "Both", module_ids: [M1, M2] })]);
   await act(async () => creates()[0]!.answer(json(201, made("Both", { state_id: "state", module_ids: [M1, M2] }))));
-  await until(() => !!document.querySelector('[id^="issue-made"]'), "the new row");
+  await until(() => !!document.querySelector('[data-issue-id^="made"]'), "the new row");
   expect(await progressAfterwards(MODULE)).toHaveLength(1);
 });
 

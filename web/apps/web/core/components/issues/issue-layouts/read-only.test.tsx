@@ -171,7 +171,7 @@ async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_b
   await draw(layout, readOnly);
   await until(() => lists().length === 1, "the page's list");
   await act(async () => lists()[0]!.answer(json(200, page)));
-  expect(document.querySelectorAll('[id^="issue-first"]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
 }
 /** What the shown layout offers: creation, inline edits of the row, dragging it, and its quick actions' mode. */
 function offered() {
@@ -268,7 +268,7 @@ it.each(
     expect(document.body.textContent, "where one is dropped").toContain("issue.drag.drop_to_move");
 
     await act(async () =>
-      document.querySelector('[id^="issue-first"] *')!.dispatchEvent(new Event("dragstart", { bubbles: true }))
+      document.querySelector('[data-issue-id^="first"] *')!.dispatchEvent(new Event("dragstart", { bubbles: true }))
     );
 
     expect(toasts).toEqual([

@@ -14,6 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate } from "@nerve/utils";
 // helpers
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { getIssueBlockId } from "../utils";
 import { CalendarIssueBlockRoot } from "./issue-block-root";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
 
@@ -64,7 +65,12 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     <>
       {issueIdList?.map((issueId) => (
         <div key={issueId} className="relative cursor-pointer p-1 px-2">
-          <CalendarIssueBlockRoot issueId={issueId} isDragDisabled={isDragDisabled || isMobileView} />
+          <CalendarIssueBlockRoot
+            issueId={issueId}
+            // the day chosen, below on a small screen, is a day of the month's too
+            blockId={isMobileView ? undefined : getIssueBlockId(issueId, formattedDatePayload)}
+            isDragDisabled={isDragDisabled || isMobileView}
+          />
         </div>
       ))}
 

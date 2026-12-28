@@ -123,7 +123,7 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
         isDraft
       />
       <div
-        id={`issue-${issue.id}`}
+        data-issue-id={issue.id}
         className="relative w-full cursor-pointer border-b border-b-subtle-1"
         onDoubleClick={(event) => {
           if (event.target instanceof Element && event.target.closest("button, [data-draft-properties]")) return;

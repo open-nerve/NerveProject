@@ -78,7 +78,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
       .toEqual([{ relation_type: "blocked_by" }]);
     await expect(modal).toHaveCount(1);
     await c12Evidence(page, "B12", "relation-pending");
-    await expect(page.locator(`#issue-${target.id}`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${target.id}"]`)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(201);
@@ -86,7 +86,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   await expect(modal).toHaveCount(0);
   // The section it was added to opened for it.
   await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(`#issue-${target.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${target.id}"]`)).toBeVisible();
   // the one beside the name of the section
   await page.getByRole("button", { name: "Add relation", exact: true }).last().click();
   await answerTo(page, "GET", searchPath, () =>
@@ -121,7 +121,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     ).status()
   ).toBe(201);
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`#issue-${cross.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${cross.id}"]`)).toBeVisible();
   await c12Evidence(page, "B12", "cross-project-relation-confirmed");
   await expectRelations(
     db,
@@ -160,7 +160,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   await expect(page.locator(`[id="editor-container-${target.id}"] [contenteditable]`)).toBeVisible();
   await page.getByRole("button", { name: "Relations 1", exact: true }).click();
   await expect(page.getByRole("button", { name: "Blocked by", exact: true })).toBeVisible();
-  await expect(page.locator(`#issue-${source.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${source.id}"]`)).toBeVisible();
   await expectListPageQuiet(page, watch);
 
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
@@ -172,7 +172,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     await relationsButton.click();
     // Finish revealing the row before Playwright scrolls and clicks its menu through the clip.
     await transitionsEnded(relationsButton.locator("../.."));
-    const row = otherPage.locator(`#issue-${source.id}`);
+    const row = otherPage.locator(`[data-issue-id="${source.id}"]`);
     await expect(row).toBeVisible();
     const relations = await listIssueRelations(api, peer.token, cross.id);
     const relation = relations.find((r) => r.issue.id === source.id);

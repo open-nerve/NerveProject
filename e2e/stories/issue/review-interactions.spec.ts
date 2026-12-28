@@ -142,7 +142,7 @@ test("C12 (review): changing the first weekday retains a navigated week outside 
   const { watch, queries } = await openIssueList(page, seed);
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2026-12-27..2027-01-02");
   await page.getByRole("button", { name: "Next period", exact: true }).click();
-  await expect(page.locator(`#issue-${january.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${january.id}"]`)).toBeVisible();
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
   await page.keyboard.press("ControlOrMeta+k");
   await selectCommand(page, /^Change first day of week/);
@@ -153,7 +153,7 @@ test("C12 (review): changing the first weekday retains a navigated week outside 
   expect(queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
   expect((await held.release()).status()).toBe(200);
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-04..2027-01-10");
-  await expect(page.locator(`#issue-${january.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${january.id}"]`)).toBeVisible();
   await c12Evidence(page, "B03", "review-weekday-change-january");
   await expectListPageQuiet(page, watch);
 });
@@ -224,7 +224,7 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   await expect(page).toHaveURL(numberPath);
   await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
   await moveWithinApp(page, seed.path);
-  await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
   const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, () => moveWithinApp(page, idPath));
   await c12Evidence(page, "B10", "review-hot-id-read-pending");
   await expect(page).toHaveURL(idPath);
@@ -234,7 +234,7 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   await moveWithinApp(page, seed.path);
   // The history helper changes the URL before React commits the destination. Retire
   // this entry through the real list before testing a separate entry's late answer.
-  await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
   const late = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, () => moveWithinApp(page, idPath));
   await moveWithinApp(page, `/${seed.slug}/projects`);
   await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();

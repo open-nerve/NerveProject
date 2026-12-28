@@ -113,7 +113,7 @@ async function draftsPage(rows: Draft[]) {
       </MemoryRouter>
     </SWRConfig>
   );
-  await until(() => rows.every((row) => document.getElementById(`issue-${row.id}`) !== null), "the drafts");
+  await until(() => rows.every((row) => document.querySelector(`[data-issue-id="${row.id}"]`) !== null), "the drafts");
   await settle();
 }
 /** The row's control of the field, by the name its row gives it (R20). */
@@ -153,7 +153,7 @@ async function choose(name: string) {
 
 it("says what a draft has none of, and names its copy, in the page's language", async () => {
   await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
-  const row = document.getElementById("issue-bare")!;
+  const row = document.querySelector('[data-issue-id="bare"]')!;
   expect(row.querySelector('button[aria-label="start_date"]')).not.toBeNull();
   expect(row.querySelector('button[aria-label="due_date"]')).not.toBeNull();
   expect(row.textContent).toContain("assignees");

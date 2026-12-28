@@ -139,7 +139,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   return (
     <>
       <ControlLink
-        id={`issue-${issue.id}`}
+        data-issue-id={issue.id}
         href={workItemLink}
         onClick={(event) => handleIssuePeekOverview(issue, event.currentTarget)}
         className="w-full cursor-pointer"

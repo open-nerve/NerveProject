@@ -353,7 +353,7 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
   await act(async () => renderer.render(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />)));
   expect(container.textContent).toContain(row.payload.name);
   await act(async () =>
-    container.querySelector("#issue-d")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    container.querySelector('[data-issue-id="d"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
   );
   expect(container.querySelector('[aria-label="description"]')).not.toBeNull();
   await input('input[name="name"]', "edited in row");
@@ -371,7 +371,7 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
   await act(async () => tab.nerve.calls[1]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => tab.nerve.calls.length === 3, "authoritative total"));
   await act(async () => tab.nerve.calls[2]!.answer(json(200, { data: [], total: 0, next_cursor: null })));
-  expect(container.querySelector("#issue-d")).toBeNull();
+  expect(container.querySelector('[data-issue-id="d"]')).toBeNull();
 });
 it.each([403, 422])("a refused draft deletion leaves the actual dialog and record present (%s)", async (status) => {
   await act(async () => renderer.render(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />)));
@@ -382,7 +382,7 @@ it.each([403, 422])("a refused draft deletion leaves the actual dialog and recor
   expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
   await act(async () => tab.nerve.calls[0]!.answer(problem(status, "forbidden")));
   expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
-  expect(container.querySelector("#issue-d")).not.toBeNull();
+  expect(container.querySelector('[data-issue-id="d"]')).not.toBeNull();
   expect(toasts.at(-1)?.message).toBe("errors.forbidden");
 });
 async function click(text: string, within: ParentNode = container) {

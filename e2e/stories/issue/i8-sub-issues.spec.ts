@@ -79,8 +79,8 @@ for (const layout of ["list", "spreadsheet"] as const) {
       }
       await expect(page).toHaveURL(address);
       await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(parent.name);
-      await expect(page.locator(`#issue-${first.id}`)).toContainText(first.name);
-      await expect(page.locator(`#issue-${second.id}`)).toContainText(second.name);
+      await expect(page.locator(`[data-issue-id="${first.id}"]`)).toContainText(first.name);
+      await expect(page.locator(`[data-issue-id="${second.id}"]`)).toContainText(second.name);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.goBack();
       await expect(page).toHaveURL(seed.path);
@@ -134,13 +134,13 @@ test("I8 (page): native searches add two existing children and create one; progr
       .toEqual([first, done].toSorted(byId).map(({ id }) => ({ id })));
     await expect(existing).toHaveCount(1);
     await c12Evidence(page, "B12", "sub-items-add-pending");
-    await expect(page.locator(`#issue-${first.id}`)).toHaveCount(0);
+    await expect(page.locator(`[data-issue-id="${first.id}"]`)).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(200);
   }
   await expect(existing).toHaveCount(0);
-  await expect(page.locator(`#issue-${first.id}`)).toBeVisible();
-  await expect(page.locator(`#issue-${done.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${first.id}"]`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${done.id}"]`)).toBeVisible();
   await expect(page.getByText("1/2 Done", { exact: true })).toBeVisible();
   const topRef = itemRef("WEB", top);
   await expectIssueUpdated(db, first.id, {
@@ -170,7 +170,7 @@ test("I8 (page): native searches add two existing children and create one; progr
     )
   )[0]!;
   await expect(form).toHaveCount(0);
-  await expect(page.locator(`#issue-${createdRow.id}`)).toBeVisible();
+  await expect(page.locator(`[data-issue-id="${createdRow.id}"]`)).toBeVisible();
   await expect(page.getByText("1/3 Done", { exact: true })).toBeVisible();
   await c12Evidence(page, "B12", "three-confirmed-sub-items");
   await expectIssueCreated(db, createdRow.id, {
@@ -183,7 +183,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
 
   // Follow the child's own native address; the picker must exclude it and every level below it.
-  const childHref = await page.locator(`#issue-${first.id}`).getAttribute("href");
+  const childHref = await page.locator(`[data-issue-id="${first.id}"]`).getAttribute("href");
   expect(childHref).toBe(`/${seed.slug}/browse/WEB-${first.sequence_id}`);
   await page.goto(childHref!);
   const changeParent = page.getByRole("button", { name: "Add parent work item", exact: true });
