@@ -283,6 +283,109 @@ describe.each(["visibilitychange", "pagehide"] as const)("as the page goes out o
   });
 });
 
+// Nobody chooses characters in a page out of sight, and it may end there without a word: ten seconds are enough, before
+// it goes, after, or both together. In sight, however long the user thinks, the spelling is not saved.
+describe("a page that stays out of sight", () => {
+  /** The page goes out of sight, or comes back, and is so until told otherwise. */
+  const turn = (state: "hidden" | "visible") =>
+    act(async () => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+  it.each(everywhere)(
+    "%s, %s: a spelling is saved once it has stood for ten seconds, three in sight",
+    async (host, kind) => {
+      await open(host);
+      await fields[kind].write("Mine ");
+      await spell(kind);
+      await settle(3000);
+      await turn("hidden");
+      await settle(6900);
+      expect(saved(), "what stood before it").toEqual([expect.stringContaining("Mine")]);
+      expect(saved()[0]).not.toContain("ni");
+      await settle(100);
+      await settle(400);
+      expect(saved()).toEqual([expect.anything(), expect.stringContaining(`Mine ${SPELT}`)]);
+      expect([saving(), reloadAsks()]).toEqual([false, false]);
+      await settle(60_000);
+      expect(saved(), "saved once").toHaveLength(2);
+    }
+  );
+
+  it.each(KINDS)("%s: a spelling that stood for ten seconds in sight is saved as the page goes", async (kind) => {
+    await open("detail");
+    await spell(kind);
+    await settle(12_000);
+    expect(saved()).toEqual([]);
+    await turn("hidden");
+    expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+    await settle(60_000);
+    expect(saved(), "saved once").toHaveLength(1);
+  });
+
+  it.each(KINDS)("%s: back in sight before the ten seconds are over, a spelling is left to its user", async (kind) => {
+    await open("detail");
+    await spell(kind);
+    await settle(3000);
+    await turn("hidden");
+    await settle(3000);
+    await turn("visible");
+    await settle(60_000);
+    expect(saved()).toEqual([]);
+  });
+
+  it.each(KINDS)("%s: one spelled on once back in sight waits anew, there and out of sight again", async (kind) => {
+    const { write, erase } = fields[kind];
+    await open("detail");
+    await write("Mine ");
+    await spell(kind);
+    await turn("hidden");
+    await settle(10_000);
+    await settle(400);
+    expect(saved()).toHaveLength(2);
+
+    await turn("visible");
+    await write(" ma");
+    await settle(9000);
+    await turn("hidden");
+    // neither the longer spelling nor, over the one that nerve has, what stood before both
+    expect(saved()).toHaveLength(2);
+    await settle(1000);
+    await settle(400);
+    expect(saved().slice(2)).toEqual([expect.stringContaining(`Mine ${SPELT} ma`)]);
+
+    await turn("visible");
+    await write(" ni");
+    await settle(60_000);
+    expect(saved(), "in sight").toHaveLength(3);
+    await erase(`${SPELT} ma ni`.length);
+    await write("你好吗你");
+    await compose(kind, "compositionend");
+    await settle(1500);
+    await settle(400);
+    expect(saved().slice(3)).toEqual([expect.stringContaining("Mine 你好吗你")]);
+    expect([saving(), reloadAsks()]).toEqual([false, false]);
+  });
+
+  it.each(KINDS)("%s: given up once back in sight, a spelling that was saved is taken out again", async (kind) => {
+    await open("detail");
+    await fields[kind].write("Mine ");
+    await spell(kind);
+    await turn("hidden");
+    await settle(10_000);
+    await settle(400);
+    await turn("visible");
+    await fields[kind].erase(SPELT.length);
+    await compose(kind, "compositionend");
+    await settle(1500);
+    await settle(400);
+    expect(saved()).toHaveLength(3);
+    expect(saved()[2]).toContain("Mine");
+    expect(saved()[2]).not.toContain("ni");
+  });
+});
+
 // A browser may tell of no end as the user goes to another field, or the field itself goes.
 it.each(KINDS.flatMap((kind) => [5000, 15_000].map((spelled) => [kind, spelled] as const)))(
   "%s: a spelling whose field loses the focus after %i ms is saved, though no end of it was told",
