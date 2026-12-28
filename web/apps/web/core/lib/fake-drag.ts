@@ -6,7 +6,7 @@
 // and no element at a point: the test says how far down an element the pointer is (0 its top, 1 its bottom).
 
 import { act } from "react";
-import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import { draggable, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { afterEach, vi } from "vitest";
 
 const HEIGHT = 100;
@@ -33,11 +33,8 @@ const followed = () => act(async () => void (await vi.advanceTimersByTimeAsync(5
 export const gripIn = (row: Element) => row.querySelector<HTMLElement>('button[aria-hidden="true"][tabindex="-1"]');
 
 /** The drag that is not over yet: the library knows one at a time, and a test leaves none to the next. */
-let going: { cancel: () => Promise<void> } | undefined;
-afterEach(() => going?.cancel());
-
-/** What the page tells the library of a place it may be dropped on: a group's id, a day, a row's. */
-type Says = Record<string, unknown>;
+let end: (() => void) | undefined;
+afterEach(() => end?.());
 
 /**
  * Presses the pointer on an element and starts to move: the drag of what holds the element (its nearest draggable).
@@ -48,19 +45,9 @@ export async function dragBy(pressed: Element) {
   if (!source) return undefined;
   const data = new Map<string, string>();
   document.elementsFromPoint = () => [pressed];
-  // where the drag is, the innermost place first, as the library tells whoever watches it
-  let places: { element: Element; data: Says }[] = [];
-  let what: Says = {};
-  const stop = monitorForElements({
-    onGenerateDragPreview: (drag) => void (what = drag.source.data),
-    onDropTargetChange: ({ location }) => void (places = location.current.dropTargets),
-  });
   const started = event("dragstart", 0, data);
   await act(async () => void source.dispatchEvent(started));
-  if (started.defaultPrevented) {
-    stop();
-    return undefined;
-  }
+  if (started.defaultPrevented) return undefined;
   await followed();
   let last: { over: Element; y: number; accepted: boolean } | undefined;
   /** Moves over an element, at y of its height: whether it may be dropped there. */
@@ -76,39 +63,63 @@ export async function dragBy(pressed: Element) {
     await followed();
     return last.accepted;
   }
+  end = () => {
+    end = undefined;
+    // the library listens at the window, where what a source gone from the page says does not come
+    (source.isConnected ? source : window).dispatchEvent(event("dragend", last?.y ?? 0, data));
+  };
   /** Ends the drag: with nothing dropped, as Escape does. */
   async function cancel() {
-    going = undefined;
-    // a row that its drop took away tells no one of the end: the browser tells the window
-    const from = source!.isConnected ? source! : window;
-    await act(async () => void from.dispatchEvent(event("dragend", last?.y ?? 0, data)));
-    stop();
+    await act(async () => end?.());
     await followed();
   }
-  const drag = {
-    /** What the page says is dragged. */
-    what,
+  return {
     over,
     cancel,
-    /** Moves over the place of which the page says all this, wherever on the page: false when none that takes it does. */
-    async overWhat(says: Says): Promise<boolean> {
-      for (const place of document.querySelectorAll("[data-drop-target-for-element]")) {
-        // oxlint-disable-next-line no-await-in-loop -- one pointer, from one place to the next
-        await act(async () => void place.dispatchEvent(event("dragenter", 0.5, data)));
-        const here = places.find(({ element }) => element === place);
-        // oxlint-disable-next-line no-await-in-loop -- it stops at the place
-        if (here && Object.entries(says).every(([key, value]) => here.data[key] === value)) return over(place);
-      }
-      return false;
-    },
     /** Lets go where it is: dropped where it may be, else the drag ends with nothing dropped. */
     async drop() {
       if (last?.accepted) await act(async () => void last!.over.dispatchEvent(event("drop", last!.y, data)));
       await cancel();
     },
   };
-  going = drag;
-  return drag;
+}
+
+/** Whether the pointer may drag any of these, each taken and let go of: by itself, all the page has. */
+export async function isAnyDragged(elements: Iterable<Element> = document.querySelectorAll('[draggable="true"]')) {
+  for (const element of [...elements]) {
+    // oxlint-disable-next-line no-await-in-loop -- one pointer, from one to the next
+    const drag = await dragBy(element);
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await drag?.cancel();
+    if (drag) return true;
+  }
+  return false;
+}
+
+/**
+ * The places on the page something may be dropped on, in its order, each with what the page tells the library of it (a
+ * group's id, a day): found by dragging over them something of the test's own.
+ */
+export async function places() {
+  const own = document.body.appendChild(document.createElement("div"));
+  const release = draggable({ element: own });
+  let under: { element: Element; data: Record<string | symbol, unknown> }[] = [];
+  const stop = monitorForElements({
+    onDropTargetChange: ({ location }) => void (under = location.current.dropTargets),
+  });
+  const drag = await dragBy(own);
+  const found: { element: HTMLElement; says: Record<string | symbol, unknown> }[] = [];
+  for (const element of document.querySelectorAll<HTMLElement>("[data-drop-target-for-element]")) {
+    // oxlint-disable-next-line no-await-in-loop -- one pointer, from one place to the next
+    await act(async () => void element.dispatchEvent(event("dragenter", 0, new Map())));
+    const here = under.find((each) => each.element === element);
+    if (here) found.push({ element, says: here.data });
+  }
+  await drag!.cancel();
+  stop();
+  release();
+  own.remove();
+  return found;
 }
 
 const rect: DOMRect = {

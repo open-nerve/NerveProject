@@ -112,10 +112,10 @@ function pointOf(element: HTMLElement): string {
   return element.className.includes("ring-2") ? (element.contains(toggle() ?? null) ? "over" : "into") : "none";
 }
 
-/** Drops the drag on the row of name (or the header) at y: "refused" where it takes none, else the drop point it showed. */
-async function drop(drag: Drag, name: string, y: number): Promise<string> {
+/** Drops the drag on the row of name (or the header) at down: "refused" where it takes none, else the drop point it showed. */
+async function drop(drag: Drag, name: string, down: number): Promise<string> {
   const element = elementOf(name);
-  const taken = await drag.over(element, y);
+  const taken = await drag.over(element, down);
   const shown = taken ? pointOf(element) : "refused";
   await drag.drop();
   await settle();
@@ -123,11 +123,11 @@ async function drop(drag: Drag, name: string, y: number): Promise<string> {
   return shown;
 }
 
-/** Drags the favorite of name onto the row of onto (or the header) at y: the drop point it showed. */
-async function dragOnto(name: string, onto: string, y: number): Promise<string> {
+/** Drags the favorite of name onto the row of onto (or the header) at down: the drop point it showed. */
+async function dragOnto(name: string, onto: string, down: number): Promise<string> {
   const drag = await grab(name);
   expect(drag, `${name}'s drag starts`).toBeDefined();
-  return drop(drag!, onto, y);
+  return drop(drag!, onto, down);
 }
 
 it.each<[string, string, string, number, string, Record<string, unknown>]>([
@@ -155,9 +155,9 @@ it.each<[string, string, string, number, string, Record<string, unknown>]>([
   // rule 4: a folder among the rows at the top
   ["Done on A's top half: 10000 past the first", "Done", "A", UPPER, "above", { sequence: 40000 }],
   ["Done on Later's top quarter: between C and Later", "Done", "Later", TOP, "above", { sequence: 15000 }],
-])("sends one PATCH of what changes: %s", async (_, name, onto, y, point, body) => {
+])("sends one PATCH of what changes: %s", async (_, name, onto, down, point, body) => {
   await opened();
-  expect(await dragOnto(name, onto, y)).toBe(point);
+  expect(await dragOnto(name, onto, down)).toBe(point);
   await until(() => sent().length === 1, "the move");
   expect(sent()).toMatchObject([{ method: "PATCH", path: at(byName[name]!) }]);
   expect(sent()[0]!.body).toEqual(body);
@@ -180,9 +180,9 @@ it.each<[string, string, string, number, string]>([
   ["X on Later's middle: in Later already", "X", "Later", MIDDLE, "into"],
   ["A on the header: at the top already", "A", HEADER, MIDDLE, "over"],
   ["Done on the header: at the top already", "Done", HEADER, MIDDLE, "over"],
-])("sends nothing: %s", async (_, name, onto, y, point) => {
+])("sends nothing: %s", async (_, name, onto, down, point) => {
   await opened();
-  expect(await dragOnto(name, onto, y)).toBe(point);
+  expect(await dragOnto(name, onto, down)).toBe(point);
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
   expect(sent()).toEqual([]);
   expect(shownNames()).toEqual(shownAtFirst);

@@ -1,7 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
 import type { TRenderQuickActions } from "../list/list-view-types";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
@@ -18,32 +16,15 @@ import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-g
 import { FakeRows } from "../fake-row-capabilities";
 import { KanBan } from "./default";
 import { KanBanSwimLanes } from "./swimlanes";
+import { cardOf } from "../fake-issue-drag";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { dragBy } from "@/lib/fake-drag";
 
-type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const fixture = vi.hoisted(() => ({
-  drops: new Map<Element, Drop>(),
-  drags: new Map<Element, Drag>(),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: Drop) => {
-    fixture.drops.set(options.element, options);
-    return () => fixture.drops.delete(options.element);
-  },
-  draggable: (options: Drag) => {
-    fixture.drags.set(options.element, options);
-    return () => fixture.drags.delete(options.element);
-  },
-}));
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-export let container: HTMLDivElement;
-export let view: ReturnType<typeof createRoot>;
-export const dragSources = fixture.drags;
 let quickActions: TRenderQuickActions;
 let groupBy: TIssueGroupByOptions;
 let subgroupBy: TIssueGroupByOptions | undefined;
@@ -57,8 +38,6 @@ beforeEach(async () => {
   groupBy = "state";
   subgroupBy = undefined;
   tab = await issueStoreTab();
-  fixture.drops.clear();
-  fixture.drags.clear();
   await answered(
     tab.nerve,
     () => tab.app.state.fetchProjectStates("A"),
@@ -71,14 +50,10 @@ beforeEach(async () => {
     },
     "states"
   );
-  container = document.createElement("div");
-  document.body.append(container);
-  view = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
 });
 const Host = observer(function Host() {
   const issues = tab.app.issue.projectIssues;
@@ -131,71 +106,28 @@ export async function mount(rows: Issue[] = [a, b, c], actions?: TRenderQuickAct
   await renderBoard();
   tab.nerve.calls.length = 0;
 }
-function column(group: string) {
-  return [...fixture.drops.values()].find(
-    (d) => d.getData?.({ element: d.element, input: { clientX: 0, clientY: 0 } } as never).groupId === group
-  )!;
-}
-const columnTarget = (d: Drop) => ({ element: d.element, data: d.getData!({} as never) });
-export function payload(
-  sourceId: string,
-  sourceGroup: string,
-  targetId: string | undefined,
-  targetGroup = "done",
-  below = false
-) {
-  const drag = [...fixture.drags.values()].find((d) => d.getInitialData?.({} as never).id === sourceId)!;
-  expect(drag, "the real card must register a drag source").toBeDefined();
-  const sourceColumn = column(sourceGroup);
-  const targetColumn = column(targetGroup);
-  const card = [...fixture.drops.values()].find(
-    (d) => d.getData?.({ input: { clientY: 0 }, element: d.element } as never).id === targetId && targetId
-  )!;
-  if (card) vi.spyOn(card.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
-  return {
-    source: { data: drag.getInitialData!({} as never), element: drag.element },
-    location: {
-      initial: { dropTargets: [columnTarget(sourceColumn)] },
-      current: {
-        dropTargets: [
-          ...(card
-            ? [
-                {
-                  element: card.element,
-                  data: card.getData!({
-                    element: card.element,
-                    input: { clientY: below ? 90 : 10, clientX: 50 },
-                  } as never),
-                },
-              ]
-            : []),
-          columnTarget(targetColumn),
-        ],
-      },
-    },
-  };
-}
+const column = (group: string) => host.querySelector(`[id^="${group}__"]`)!;
 export function visible(group: string) {
-  return [...column(group).element.querySelectorAll('a[id^="issue_"]')].map((el) => el.id.split("_")[1]);
+  return [...column(group).querySelectorAll('a[id^="issue_"]')].map((el) => el.id.split("_")[1]);
 }
-export async function send(sourceId: string, sourceGroup: string, targetId: string | undefined, below = false) {
-  const data = payload(sourceId, sourceGroup, targetId, "done", below);
-  await act(async () => {
-    column("done").onDrop!(data as never);
-    await until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "card PATCH");
-  });
+/** Drags the card to the Done column, over the upper or lower half of the target's card if one is given, and drops it. */
+export async function send(sourceId: string, targetId: string | undefined, below = false) {
+  const drag = await dragBy(cardOf(sourceId));
+  expect(drag, "the real card may be dragged").toBeDefined();
+  const over = targetId ? cardOf(targetId) : column("done");
+  expect(await drag!.over(over, below ? 0.9 : 0.1), "it is taken there").toBe(true);
+  await drag!.drop();
+  await until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "card PATCH");
   return tab.nerve.calls.find((call) => call.method === "PATCH")!;
 }
 
 export async function renderBoard() {
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <MemoryRouter>
-          <Host />
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <StoreContext.Provider value={tab.app}>
+      <MemoryRouter>
+        <Host />
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 export function setGrouping(group: TIssueGroupByOptions, subgroup: TIssueGroupByOptions) {

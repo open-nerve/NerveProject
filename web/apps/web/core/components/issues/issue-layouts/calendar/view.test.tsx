@@ -10,7 +10,6 @@ import {
   writes,
   page,
   mount,
-  tile,
   cards,
   drop,
   pickedUp,
@@ -24,9 +23,11 @@ import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
 import { changedElsewhere, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
 import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
+import { dayOf } from "../fake-issue-drag";
+import { isAnyDragged } from "@/lib/fake-drag";
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
-  const button = tile(sourceDate).element.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
+  const button = dayOf(sourceDate).querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
   expect(button).not.toBeNull();
   await act(async () => {
     button.focus();
@@ -54,14 +55,14 @@ it.each(["month", "week"] as const)(
       target_date: layout === "month" ? "2026-12-15..2027-01-02" : "2026-12-27..2027-01-02",
       limit: layout === "month" ? "4" : "30",
     });
-    expect(tile(sourceDate).element.querySelector('button[aria-label="2026-12-31"]')?.textContent?.trim()).toBe("31");
+    expect(dayOf(sourceDate).querySelector('button[aria-label="2026-12-31"]')?.textContent?.trim()).toBe("31");
     expect(cards(sourceDate)).toEqual(["first"]);
     expect(cards(destinationDate)).toEqual([]);
   }
 );
 it("marks each day by its number, the first of a month by its month too", async () => {
   await mount("week");
-  const marks = ["2026-12-31", "2027-01-01", "2027-01-02"].map((day) => tile(day).element.firstChild?.textContent);
+  const marks = ["2026-12-31", "2027-01-01", "2027-01-02"].map((day) => dayOf(day).firstChild?.textContent);
   expect(marks).toEqual(["31", "Jan 1", "2"]);
 });
 it("the mobile selected-day section is mounted once", async () => {
@@ -140,12 +141,12 @@ it("keeps the navigated week and both date ranges when a confirmed start-of-week
     limit: "30",
   });
   await act(async () => lists()[2]!.answer(json(200, { total: 0, groups: [] })));
-  expect(tile("2027-01-07").element.querySelector('button[aria-label="2027-01-07"]')?.textContent?.trim()).toBe("7");
+  expect(dayOf("2027-01-07").querySelector('button[aria-label="2027-01-07"]')?.textContent?.trim()).toBe("7");
 });
 it("shows a card of the day chosen below the month too, where it is no place that a drop is looked for", async () => {
   await mount();
   const both = [...document.querySelectorAll('[data-issue-id="first"]')];
-  expect(both.map((card) => tile(sourceDate).element.contains(card))).toEqual([true, false]);
+  expect(both.map((card) => dayOf(sourceDate).contains(card))).toEqual([true, false]);
   expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
 });
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {
@@ -172,7 +173,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
   expect(tab.app.issue.projectIssues.getGroupIssueCount(sourceDate)).toBe(0);
   expect(tab.app.issue.projectIssues.getGroupIssueCount(destinationDate)).toBe(1);
   await act(async () => vi.advanceTimersByTimeAsync(250));
-  expect(tile(destinationDate).element.querySelector(`.${HIGHLIGHT_CLASS}`)).not.toBeNull();
+  expect(dayOf(destinationDate).querySelector(`.${HIGHLIGHT_CLASS}`)).not.toBeNull();
   await drop(destinationDate);
   expect(writes()).toHaveLength(1);
 });
@@ -204,7 +205,7 @@ it("a date earlier than the start date is refused locally and does not patch", a
 });
 it("a work item that someone else has moved to another day while it was dragged stays there", async () => {
   await mount();
-  const dragged = pickedUp();
+  const dragged = await pickedUp();
   const moved = { ...first, target_date: "2027-01-02", updated_at: "2026-12-31T04:00:00Z" };
   await act(async () => changedElsewhere(tab, moved));
   await until(() => lists().length === 2, "the list read again");
@@ -277,9 +278,24 @@ it("the calendar guest has no creation or add-existing entry and cannot submit a
   tab.nerve.calls.length = 0;
   await mount();
   expect(
-    [...tile(destinationDate).element.querySelectorAll("button")].some((node) => node.textContent === "issue.add.label")
+    [...dayOf(destinationDate).querySelectorAll("button")].some((node) => node.textContent === "issue.add.label")
   ).toBe(false);
-  await drop();
+  expect(await isAnyDragged()).toBe(false);
+});
+
+it("a drag begun by a member whom his project has made a guest since sends nothing", async () => {
+  await mount();
+  const dragged = await pickedUp();
+  await act(async () =>
+    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({
+      ...project,
+      member_role: 5,
+      guest_view_all_features: true,
+    }))
+  );
+  await until(() => lists().length === 2, "the guest's list");
+  await act(async () => lists()[1]!.answer(json(200, page())));
+  await drop(destinationDate, dragged);
   expect(writes()).toHaveLength(0);
 });
 

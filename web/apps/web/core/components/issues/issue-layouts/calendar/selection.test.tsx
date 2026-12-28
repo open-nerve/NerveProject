@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, destinationDate, mount, tile, writes, cards } from "./fake-calendar";
+import { tab, destinationDate, mount, writes, cards } from "./fake-calendar";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
@@ -8,13 +8,12 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { searchSelection, selectionButton } from "@/components/core/modals/fake-issue-selection";
+import { dayOf } from "../fake-issue-drag";
 
 const one = { ...issueOf("one"), priority: "urgent" as const };
 const two = { ...issueOf("two"), priority: "urgent" as const, sequence_id: 2 };
 async function open(day = destinationDate) {
-  const trigger = [...tile(day).element.querySelectorAll("button")].find(
-    (node) => node.textContent === "issue.add.label"
-  )!;
+  const trigger = [...dayOf(day).querySelectorAll("button")].find((node) => node.textContent === "issue.add.label")!;
   vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 150, 30));
   await act(async () => trigger.click());
   await act(async () =>

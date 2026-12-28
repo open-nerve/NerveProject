@@ -20,15 +20,9 @@ import { getSourceFromDropPayload, getDestinationFromDropPayload } from "./group
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 import { ArchivedIssueLayoutRoot } from "./roots/archived-issue-layout-root";
 import { ProfileIssuesPage } from "@/components/profile/profile-issues";
+import { cardOf, dayOf, dragIssue } from "./fake-issue-drag";
+import { dragBy, places } from "@/lib/fake-drag";
 
-type DropRegistration = Parameters<
-  typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements
->[0];
-type DragRegistration = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const dnd = vi.hoisted(() => ({
-  drops: new Map<Element, DropRegistration>(),
-  drags: new Map<Element, DragRegistration>(),
-}));
 class VisibleObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe(target: Element) {
@@ -40,17 +34,6 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: DropRegistration) => {
-    dnd.drops.set(options.element, options);
-    return () => dnd.drops.delete(options.element);
-  },
-  draggable: (options: DragRegistration) => {
-    dnd.drags.set(options.element, options);
-    return () => dnd.drags.delete(options.element);
-  },
-}));
 const fixture = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   params: { workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" },
@@ -69,8 +52,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
-  dnd.drops.clear();
-  dnd.drags.clear();
   tab = await issueStoreTab();
   fixture.app = tab.app;
   fixture.params.projectId = "A";
@@ -331,30 +312,12 @@ it("actual calendar producer and day drop use newly created entity and refreshed
   await act(async () => {
     await creation!;
   });
-  const drag = [...dnd.drags.values()].find((entry) => entry.getInitialData?.({} as never).id === issue.id)!;
-  expect(drag).toBeDefined();
-  expect(
-    [...dnd.drops.values()].some(
-      (entry) =>
-        entry.getData?.({ input: { clientX: 0, clientY: 0 }, element: entry.element } as never).date === "2026-10-20"
-    )
-  ).toBe(true);
-  const day = () =>
-    [...dnd.drops.values()].find(
-      (entry) =>
-        entry.getData?.({ input: { clientX: 0, clientY: 0 }, element: entry.element } as never).date === "2026-10-20"
-    )!;
-  const drop = () => {
-    const target = day();
-    target.onDrop!({
-      source: { data: drag.getInitialData!({} as never), element: drag.element },
-      self: { data: target.getData!({} as never) },
-    } as never);
+  const drop = async () => {
+    const drag = await dragBy(cardOf(issue.id));
+    expect(await drag!.over(dayOf("2026-10-20"))).toBe(true);
+    await drag!.drop();
   };
-  await act(async () => {
-    drop();
-    await vi.advanceTimersByTimeAsync(20);
-  });
+  await drop();
   const writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ path: "/api/v0/issues/calendar-x", body: { target_date: "2026-10-20" } });
@@ -367,33 +330,17 @@ it("actual calendar producer and day drop use newly created entity and refreshed
       tab.app.issue.captureRead()
     )
   );
-  await act(async () => {
-    drop();
-    await vi.advanceTimersByTimeAsync(20);
-  });
+  await drop();
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
 });
-it("actual ungrouped ListGroup and card producers reorder through parsers and root", async () => {
+it("the project page's list without groups puts a work item dropped on it last", async () => {
   const prefs = preferencesOf();
   prefs.display_filters.order_by = "sort_order";
   await mountWithPreferences(prefs);
   const first = { ...issueDetailOf("first"), sort_order: 10 };
   const second = { ...issueDetailOf("second"), sort_order: 20 };
   await act(async () => tab.nerve.calls[1]!.answer(json(200, issuePageOf([first, second]))));
-  const column = [...dnd.drops.values()].find(
-    (entry) => entry.getData?.({ input: { clientX: 0, clientY: 0 }, element: entry.element } as never).type === "COLUMN"
-  )!;
-  const drag = [...dnd.drags.values()].find((entry) => entry.getInitialData?.({} as never).id === "first")!;
-  expect(column.getData!({} as never)).toMatchObject({ groupId: "", type: "COLUMN" });
-  expect(drag.getInitialData!({} as never)).toMatchObject({ id: "first", groupId: "", type: "ISSUE" });
-  const target = { data: column.getData!({} as never), element: column.element };
-  await act(async () => {
-    column.onDrop!({
-      source: { data: drag.getInitialData!({} as never), element: drag.element },
-      location: { initial: { dropTargets: [target] }, current: { dropTargets: [target] } },
-    } as never);
-    await vi.advanceTimersByTimeAsync(20);
-  });
+  await dragIssue("first", [""], [""]);
   const writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ path: "/api/v0/issues/first", body: { sort_order: 65555 } });
@@ -533,12 +480,10 @@ it.each(["calendar", "list"] as const)(
       )
     );
     expect(host.textContent).toContain("grouped-visible");
-    expect(
-      [...dnd.drops.values()].some((entry) => {
-        const data = entry.getData?.({ input: { clientX: 0, clientY: 0 }, element: entry.element } as never);
-        return layout === "calendar" ? data?.date === "2026-10-20" : data?.groupId === "high";
-      })
-    ).toBe(true);
+    const takes = (await places()).map(({ says }) => says);
+    expect(takes).toContainEqual(
+      expect.objectContaining(layout === "calendar" ? { date: "2026-10-20" } : { groupId: "high" })
+    );
   }
 );
 
@@ -570,8 +515,6 @@ it("a refused filter save keeps the current draft without refreshing or retrying
   expect(tab.nerve.calls).toHaveLength(3);
 });
 
-const dataOf = (entry: DropRegistration) =>
-  entry.getData!({ input: { clientX: 50, clientY: 90 }, element: entry.element } as never);
 /** The row of the work item that the user sees. */
 const rowOf = (id: string) => host.querySelector(`[id^="issue_${id}_"]`);
 /** Has the work item's row go, as a read of it fails, and come back, as the user presses Retry. */
@@ -602,27 +545,14 @@ it.each([
   const rows = ["x", "a", "b", "c"].map((id, i) => Object.assign(issueDetailOf(id), { sort_order: (i + 1) * 1000 }));
   await act(async () => tab.nerve.calls[1]!.answer(json(200, issuePageOf(rows))));
   await meanwhile(rows[2]!);
-  const column = [...dnd.drops.values()].find((entry) => dataOf(entry).type === "COLUMN")!;
-  const row = dnd.drops.get(rowOf("b")!)!;
-  expect(row, "the row takes a drop").toBeDefined();
-  vi.spyOn(row.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
-  const drag = [...dnd.drags.values()].find((entry) => entry.getInitialData?.({} as never).id === "x")!;
-  const target = { element: column.element, data: dataOf(column) };
-  const card = { element: row.element, data: dataOf(row) };
-  await act(async () => row.onDrag!({ self: card } as never));
+  const drag = await dragBy(cardOf("x"));
+  const row = rowOf("b")!;
+  expect(await drag!.over(row, 0.9), "the row takes a drop").toBe(true);
   expect(
-    row.element.lastElementChild?.classList.contains("bg-accent-primary"),
+    row.lastElementChild?.classList.contains("bg-accent-primary"),
     "middle row has its bottom drop indicator"
   ).toBe(true);
-  const payload = {
-    source: { element: drag.element, data: drag.getInitialData!({} as never) },
-    location: { initial: { dropTargets: [target] }, current: { dropTargets: [card, target] } },
-  };
-  expect(getDestinationFromDropPayload(payload as never)?.canAddIssueBelow).toBe(true);
-  await act(async () => {
-    column.onDrop!(payload as never);
-    await until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "middle drop");
-  });
+  await drag!.drop();
   const call = tab.nerve.calls.find((entry) => entry.method === "PATCH")!;
   expect(call.body).toEqual({ sort_order: 3500 });
   await act(async () =>

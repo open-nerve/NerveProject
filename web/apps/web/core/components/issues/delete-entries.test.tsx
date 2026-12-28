@@ -22,40 +22,23 @@ import {
   WorkItemDetailQuickActions,
 } from "./issue-layouts/quick-action-dropdowns";
 import { RelationIssueListItem } from "./relations/issue-list-item";
+import { cardOf, deleteZone } from "./issue-layouts/fake-issue-drag";
+import { dragBy } from "@/lib/fake-drag";
 
 // Who is offered the deletion of a work item: its project's admins, and the member who created it, as nerve allows it;
 // another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged. And who is
 // offered to edit or copy one, to archive a completed one or to restore an archived one: its project's admins and
 // members. No one is offered any of them once the project is archived: its work items are there to be read. Real menus,
-// stores and board; the browser's drag is the test's.
+// stores, board and drag.
 
-type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const held = vi.hoisted(() => ({
-  drops: new Map<Element, Drop>(),
-  drags: new Map<Element, Drag>(),
-}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: Drop) => {
-    held.drops.set(options.element, options);
-    return () => held.drops.delete(options.element);
-  },
-  draggable: (options: Drag) => {
-    held.drags.set(options.element, options);
-    return () => held.drags.delete(options.element);
-  },
 }));
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  held.drops.clear();
-  held.drags.clear();
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
 });
 afterEach(async () => tab.close());
@@ -250,19 +233,14 @@ it.each([
   );
   await act(async () => vi.advanceTimersByTimeAsync(100));
 
-  const zone = [...held.drops.values()].find((drop) => drop.getData?.({} as never).type === "DELETE")!;
-  const banner = zone.element.firstElementChild!;
-  expect(banner.textContent).toBe("issue.drag.drop_to_delete");
+  const { zone, isShown } = deleteZone();
+  expect(isShown()).toBe(false);
   const offered = async (id: string) => {
-    const card = [...held.drags.values()].find((drag) => drag.getInitialData?.({} as never).id === id)!;
-    expect(card, id).toBeDefined();
-    const source = { element: card.element, data: card.getInitialData!({} as never) };
-    await act(async () => card.onDragStart!({ source } as never));
-    const shown = banner.classList.contains("opacity-100");
-    const takes = zone.canDrop?.({ source } as never) ?? true;
-    await act(async () => card.onDrop!({ source } as never));
-    expect(banner.classList.contains("opacity-0")).toBe(true);
-    expect(takes).toBe(shown);
+    const drag = await dragBy(cardOf(id));
+    const shown = isShown();
+    expect(await drag!.over(zone)).toBe(shown);
+    await drag!.cancel();
+    expect(isShown()).toBe(false);
     return shown;
   };
   expect([await offered("hers"), await offered("theirs")]).toEqual([says.own, says.others]);

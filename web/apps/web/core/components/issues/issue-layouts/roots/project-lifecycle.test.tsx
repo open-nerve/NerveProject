@@ -14,12 +14,10 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
+import { cardOf, deleteZone } from "../fake-issue-drag";
+import { dragBy } from "@/lib/fake-drag";
 
-type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const bound = vi.hoisted(() => ({
-  drops: new Map<Element, Drop>(),
-  drags: new Map<Element, Drag>(),
   scrolls: new Set<Element>(),
 }));
 vi.mock("react-router", async (original) => ({
@@ -30,17 +28,6 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
   autoScrollForElements: ({ element }: { element: Element }) => {
     bound.scrolls.add(element);
     return () => bound.scrolls.delete(element);
-  },
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: Drop) => {
-    bound.drops.set(options.element, options);
-    return () => bound.drops.delete(options.element);
-  },
-  draggable: (options: Drag) => {
-    bound.drags.set(options.element, options);
-    return () => bound.drags.delete(options.element);
   },
 }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
@@ -56,8 +43,6 @@ beforeEach(async () => {
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: 20 }));
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  bound.drops.clear();
-  bound.drags.clear();
   bound.scrolls.clear();
 });
 afterEach(async () => tab.close());
@@ -105,16 +90,11 @@ async function mount(
   if (answer) await act(async () => lists()[0]!.answer(json(200, list(layout, grouped))));
   return prefs;
 }
-async function requestDelete(id = "parent") {
-  const source = [...bound.drags.values()].find((drag) => drag.getInitialData!({} as never).id === id)!;
-  expect(source).toBeDefined();
-  const target = [...bound.drops.values()].find((drop) => drop.getData!({} as never).type === "DELETE")!;
-  await act(async () =>
-    target.onDrop!({
-      source: { element: source.element, data: source.getInitialData!({} as never) },
-      location: { initial: { dropTargets: [{ data: { type: "COLUMN", groupId: "state" } }] } },
-    } as never)
-  );
+/** Drags the parent's card to where the board has it deleted, and drops it. */
+async function requestDelete() {
+  const drag = await dragBy(cardOf("parent"));
+  expect(await drag!.over(deleteZone().zone)).toBe(true);
+  await drag!.drop();
 }
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>

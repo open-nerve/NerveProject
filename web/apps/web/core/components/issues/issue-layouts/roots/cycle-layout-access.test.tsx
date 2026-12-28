@@ -12,22 +12,12 @@ import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { IQuickActionProps } from "../list/list-view-types";
 import { C1, buttonOf, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
+import { isAnyDragged } from "@/lib/fake-drag";
 
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const bound = vi.hoisted(() => ({
-  params: {} as Record<string, string>,
-  drags: new Map<Element, Drag>(),
-}));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  draggable: (options: Drag) => {
-    bound.drags.set(options.element, options);
-    return () => bound.drags.delete(options.element);
-  },
 }));
 // A row's quick actions say whether they were given read-only.
 vi.mock("../quick-action-dropdowns", async (original) => ({
@@ -44,7 +34,6 @@ async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  bound.drags.clear();
 });
 afterEach(async () => page.close());
 
@@ -57,13 +46,13 @@ const priorities = () =>
     node.textContent?.startsWith("common.priority: ")
   );
 /** What the shown layout offers: creation, inline edits of the row, dragging it, and its quick actions' mode. */
-function offered() {
+async function offered() {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
   return {
     quickAdd: buttons.some((node) => ["issue.new", "issue.add.label"].includes(node.textContent?.trim() ?? "")),
     groupCreate: !!document.querySelector('button[aria-label^="create_work_item: "]'),
     inlineEdit: priorities().some((node) => !node.disabled),
-    drag: [...bound.drags.values()].some((drag) => drag.canDrag?.({} as never) ?? true),
+    drag: await isAnyDragged(),
     quickActions: [...new Set([...document.querySelectorAll("[data-quick-actions]")].map((node) => node.textContent))],
   };
 }
@@ -84,7 +73,7 @@ it.each(each)("the $layout of a cycle $cycle is read-only for a member", async (
   await opened({ cycle: fields });
   await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
   expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
-  expect(offered()).toEqual(none);
+  expect(await offered()).toEqual(none);
 });
 
 it.each(Object.keys(layouts) as Layout[])(
@@ -92,7 +81,7 @@ it.each(Object.keys(layouts) as Layout[])(
   async (layout) => {
     await opened();
     await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
-    expect(offered()).toEqual({ quickAdd: true, ...writes[layout], quickActions: ["writable"] });
+    expect(await offered()).toEqual({ quickAdd: true, ...writes[layout], quickActions: ["writable"] });
   }
 );
 
@@ -100,7 +89,7 @@ it("shows a guest the cycle's work items without a write", async () => {
   await opened({ role: 5 });
   await page.show(cyclePreferencesOf(layouts.list.display), layouts.list.page());
   expect(document.querySelectorAll('[data-issue-id^="first"]').length).toBeGreaterThan(0);
-  expect(offered()).toEqual(none);
+  expect(await offered()).toEqual(none);
 });
 
 it("offers a member of a cycle under way a new work item of the cycle when it has none", async () => {

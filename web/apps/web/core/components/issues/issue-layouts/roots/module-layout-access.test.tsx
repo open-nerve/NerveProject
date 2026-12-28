@@ -13,22 +13,12 @@ import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { until } from "@/lib/auth/fake-time";
 import { M1, buttonOf, layouts, modulePreferencesOf, planningPageTab, type Layout } from "./fake-planning-page";
+import { isAnyDragged } from "@/lib/fake-drag";
 
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
-const bound = vi.hoisted(() => ({
-  params: {} as Record<string, string>,
-  drags: new Map<Element, Drag>(),
-}));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  draggable: (options: Drag) => {
-    bound.drags.set(options.element, options);
-    return () => bound.drags.delete(options.element);
-  },
 }));
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
@@ -38,7 +28,6 @@ async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
-  bound.drags.clear();
 });
 afterEach(async () => page.close());
 
@@ -53,13 +42,13 @@ const priorities = () =>
     node.textContent?.startsWith("common.priority: ")
   );
 /** What the shown layout offers: creation, inline edits of the row, dragging it, and its quick actions by name. */
-function offered() {
+async function offered() {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
   return {
     quickAdd: buttons.some((node) => ["issue.new", "issue.add.label"].includes(node.textContent?.trim() ?? "")),
     groupCreate: !!document.querySelector('button[aria-label^="create_work_item: "]'),
     inlineEdit: priorities().some((node) => !node.disabled),
-    drag: [...bound.drags.values()].some((drag) => drag.canDrag?.({} as never) ?? true),
+    drag: await isAnyDragged(),
     quickActions: [
       ...new Set(
         [...document.querySelectorAll('[data-context-menu="true"] [role="menuitem"]')].map((node) => node.textContent)
@@ -90,7 +79,7 @@ async function shown(fields: Parameters<typeof planningPageTab>[1], layout: Layo
 
 it.each(Object.keys(layouts) as Layout[])("the %s of an archived module is read-only for a member", async (layout) => {
   await shown({ module: archived }, layout);
-  expect(offered()).toEqual(none);
+  expect(await offered()).toEqual(none);
 });
 
 it.each(
@@ -99,7 +88,7 @@ it.each(
   )
 )("the $layout of a module $status offers a member each write the project page does", async ({ layout, status }) => {
   await shown({ module: { status } }, layout);
-  const { quickActions, ...rest } = offered();
+  const { quickActions, ...rest } = await offered();
   expect(rest).toEqual({ quickAdd: true, ...writes[layout] });
   expect(quickActions).toEqual(expect.arrayContaining(["common.actions.edit", "common.actions.make_a_copy"]));
   // the row is of a work item another created: its deletion is his, or an admin's
@@ -108,7 +97,7 @@ it.each(
 
 it("shows a guest the module's work items without a write", async () => {
   await shown({ role: 5 }, "list");
-  expect(offered()).toEqual(none);
+  expect(await offered()).toEqual(none);
 });
 
 it("offers a member a new work item of the module when it has none", async () => {
