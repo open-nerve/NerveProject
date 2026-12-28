@@ -78,6 +78,11 @@ const BACKSPACE: Row[] = [
     ["- a", "- |b", "  - c"],
     ["- a", "  |b", "  - c"],
   ],
+  [
+    "joins a nested item with items of its own to the text before it, those moving up one level",
+    ["- a", "  - |b", "    - c"],
+    ["- a|b", "  - c"],
+  ],
   ["joins an item's second paragraph to its first", ["- a", "  |b"], ["- a|b"]],
   ["joins the paragraph after a list to its last item", ["- a", "- b", "|c"], ["- a", "- b|c"]],
   ["joins it to the last item, however deep that is", ["- a", "  - b", "|c"], ["- a", "  - b|c"]],
