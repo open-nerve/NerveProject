@@ -9,7 +9,7 @@ import { createIssue } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { answerTo, holdAnswer } from "../../fixtures/requests";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { s3Test } from "../../fixtures/s3-world";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
@@ -78,11 +78,12 @@ test("F5 (page): opening a work item with avatars reads the account no more, and
 }, info) => {
   const { page, row } = await avatarList({ api, signedInPage }, info);
   const accountReads = await refuseReads(page, "/api/v0/me");
+  const recorded = recordApi(page);
 
   await row.click();
   const title = issueTitle(page);
   await expect(title).toHaveValue("Work with avatars");
-  await page.waitForTimeout(1_000);
+  await readsSettled(recorded);
 
   expect(accountReads()).toBe(0);
   await expect(title).toBeVisible();
@@ -114,15 +115,17 @@ test("F5 (page): avatars stay while a mention reads the members again, and after
 
   // what is typed on is looked for among those read; the next mention reads them again
   const refused = await refuseReads(page, members);
+  const recorded = recordApi(page);
   await page.keyboard.type("f");
-  await page.waitForTimeout(1_000);
+  await expect(comment).toHaveText("@f");
+  await readsSettled(recorded);
   expect(refused(), "reads of the members for what is typed on").toBe(0);
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await expect(page.locator('[id^="mention-item-"]')).toHaveCount(0);
   await page.keyboard.type("@");
   await expect.poll(refused, { message: "nerve fails the next read of the members" }).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
+  await readsSettled(recorded);
   await expect(row.locator(storedImage)).toHaveCount(2);
 });
 
@@ -202,13 +205,14 @@ s3Test(
     // an address signed in the same second is the same
     await page.waitForTimeout(1_500);
 
+    const recorded = recordApi(page);
     await page.locator("#first_name").fill("Ada");
     const saved = await answerTo(page, "PATCH", "/api/v0/me", () =>
       page.getByRole("button", { name: "Save changes", exact: true }).click()
     );
     expect(((await saved.json()) as { avatar_url: string }).avatar_url).not.toBe(address);
     await expect(page.getByText("Ada", { exact: true }).first()).toBeVisible();
-    await page.waitForTimeout(500);
+    await readsSettled(recorded);
     expect(await avatar.getAttribute("src")).toBe(address);
     expect(loads).toEqual([]);
   }

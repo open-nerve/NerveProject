@@ -146,6 +146,7 @@ pageFileStory(
     expect(await dropFiles(editor.locator("p").last(), [first])).toBe(true);
     const placeholder = editor.locator(".image-upload-component");
     await expect.poll(() => held.length).toBe(1);
+    const firstUpload = files.calls("PUT", /./)[0]!;
     await expect(placeholder.getByText("Uploading image", { exact: true })).toBeVisible();
 
     // The person chooses another image for the same placeholder while the first is still on its way.
@@ -155,8 +156,8 @@ pageFileStory(
     await (await chooser).setFiles({ name: second.name, mimeType: second.type, buffer: second.bytes });
     await expect.poll(() => held.length).toBe(2);
     await expect(placeholder.getByText("Uploading image", { exact: true })).toBeVisible();
-    // The first transfer ended with its own generation, as the second one was prepared and sent: its end reaches nothing
-    // the second one shows.
+    // The page dropped the first transfer as the second one was chosen: its end reaches nothing the second one shows.
+    await expect.poll(() => firstUpload.failure()).not.toBeNull();
     await expect(placeholder.getByRole("alert")).toHaveCount(0);
     await expect(retryButton(placeholder)).toHaveCount(0);
     const prepares = files.calls("POST", "/api/v0/assets");
@@ -183,7 +184,6 @@ pageFileStory(
     expect(imageIDs(((await saved).request().postDataJSON() as Saved).description_html!)).toEqual([secondID]);
     await files.persisted(secondID!, second);
     held[0]!();
-    await page.waitForTimeout(1000);
     expect(files.calls("POST", `/api/v0/assets/${secondID}/complete`)).toHaveLength(1);
     expect(files.calls("POST", `/api/v0/assets/${firstID}/complete`)).toHaveLength(0);
     expect(await assetRows(db, [firstID!])).toMatchObject([{ is_uploaded: false }]);
