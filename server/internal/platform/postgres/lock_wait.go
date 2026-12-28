@@ -40,6 +40,9 @@ const (
 	// keptFor is how long the watcher's connection stays open with no
 	// transaction left to ask for.
 	keptFor = time.Second
+	// retryAfter is how long the watcher waits to connect again after it could
+	// not: a database that is full logs each connection it refuses.
+	retryAfter = time.Second
 )
 
 // lockWatcher tells of a transaction whose context ended whether it was
@@ -57,6 +60,8 @@ type lockWatcher struct {
 	mu      sync.Mutex
 	near    map[*lockWatch]struct{} // those to ask for
 	running bool                    // whether run is
+
+	retryAt time.Time // run's alone: no connecting before
 }
 
 // lockWatch is a transaction the lockWatcher may have to ask for.
@@ -161,7 +166,7 @@ func (w *lockWatcher) look(conn *pgx.Conn, near []*lockWatch) *pgx.Conn {
 	var waiting []uint32
 	var err error
 	if conn == nil {
-		conn, err = pgx.ConnectConfig(ctx, w.pool.Config().ConnConfig)
+		conn, err = w.connect(ctx)
 	}
 	if err == nil {
 		waiting, err = waitingForALock(ctx, conn, near)
@@ -174,6 +179,22 @@ func (w *lockWatcher) look(conn *pgx.Conn, near []*lockWatch) *pgx.Conn {
 		return nil
 	}
 	return conn
+}
+
+// errNotYet is connect's error until retryAt.
+var errNotYet = errors.New("could not connect a moment ago")
+
+// connect opens the connection to ask on, as the pool opens its own, but not
+// within retryAfter of a time it could not.
+func (w *lockWatcher) connect(ctx context.Context) (*pgx.Conn, error) {
+	if time.Now().Before(w.retryAt) {
+		return nil, errNotYet
+	}
+	conn, err := pgx.ConnectConfig(ctx, w.pool.Config().ConnConfig)
+	if err != nil {
+		w.retryAt = time.Now().Add(retryAfter)
+	}
+	return conn, err
 }
 
 // waitingForALock are the backends among those of asked that wait for a lock.

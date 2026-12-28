@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -157,5 +158,62 @@ func TestATransactionThatCannotBeAskedForIsNotSaidToWait(t *testing.T) {
 	}
 	if n := d.dialled.Load(); n < 2 {
 		t.Errorf("%d connections tried: nerve never asked", n)
+	}
+}
+
+// A database that takes no more connections writes a line to its log for each
+// one it refuses. So nerve, refused, waits a second before it tries again,
+// however many transactions come to their end meanwhile; then it asks as
+// before.
+func TestAConnectionRefusedIsNotTriedAgainAtOnce(t *testing.T) {
+	t.Parallel()
+	const waiting = 6
+	notes := newNotes(t, 2)
+	holdNote(t, notes)
+	var refuses atomic.Bool
+	var refused atomic.Int64
+	refuses.Store(true)
+	c := notes.Config()
+	c.MaxConns = waiting
+	// Refused where the host is looked up, once a try; it is dialled once for
+	// each of its addresses.
+	asPooled := c.ConnConfig.LookupFunc
+	c.ConnConfig.LookupFunc = func(ctx context.Context, host string) ([]string, error) {
+		if refuses.Load() {
+			refused.Add(1)
+			return nil, errors.New("no more connections")
+		}
+		return asPooled(ctx, host)
+	}
+	// The pool's own are never refused, only what connects beside it.
+	c.BeforeConnect = func(_ context.Context, own *pgx.ConnConfig) error {
+		own.LookupFunc = asPooled
+		return nil
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	tx := postgres.NewTxManager(pool, commitTimeout, postgres.LockTimeout(5*time.Second))
+
+	// One after another near their ends, for two seconds on end.
+	var transactions sync.WaitGroup
+	for n := range waiting {
+		transactions.Go(func() {
+			time.Sleep(time.Duration(n) * 300 * time.Millisecond)
+			if err := within(tx, pool, 800*time.Millisecond, lockTheNote); !errors.Is(err, context.DeadlineExceeded) || postgres.LockNotAvailable(err) {
+				t.Errorf("out of time while nerve could not ask: %v, want its context's end alone", err)
+			}
+		})
+	}
+	transactions.Wait()
+	if n := refused.Load(); n < 2 || n > 3 {
+		t.Errorf("tried %d times in two seconds, want once a second", n)
+	}
+
+	refuses.Store(false)
+	if err := within(tx, pool, 1800*time.Millisecond, lockTheNote); !postgres.LockNotAvailable(err) {
+		t.Errorf("out of time amid a wait, connections to be had again: %v, want LockNotAvailable", err)
 	}
 }
