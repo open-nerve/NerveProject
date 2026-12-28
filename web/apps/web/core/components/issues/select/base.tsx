@@ -10,6 +10,7 @@ import { Field, FieldError } from "@makeplane/propel/components/field";
 import { LabelsOutline, LoadingOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import type { Label } from "@nerve/api-client";
+import { StayWithButton } from "@nerve/ui";
 import { cn, isComposing, sortBySelectedFirst } from "@nerve/utils";
 import { IssueLabelsList } from "@/components/ui/labels-list";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -97,7 +98,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
   const pending = useRef<symbol | null>(null);
   const [reference, setReference] = useState<HTMLButtonElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const { styles, attributes } = usePopper(reference, panel, {
+  const { styles, attributes, update } = usePopper(reference, panel, {
     placement: placement ?? "bottom-start",
     modifiers: [{ name: "preventOverflow", options: { padding: 12 } }],
   });
@@ -232,6 +233,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
                 </span>
               ))}
           </Popover.Button>
+          {open && <StayWithButton button={reference} panel={panel} update={update} close={close} />}
           {open && (
             <PickerLifetime
               opened={() => {

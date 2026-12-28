@@ -15,6 +15,7 @@ import { usePopper } from "react-popper";
 import { useInsideModal } from "../modals/modal-core";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
+import { StayWithButton } from "./stay-with-button";
 // types
 import type { ICustomMenuDropdownProps, ICustomMenuItemProps } from "./helper";
 
@@ -67,7 +68,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
   const [popperElement, setPopperElement] = React.useState<HTMLElement | null>(null);
   const insideModal = useInsideModal();
   const said = { ...fieldButtonProps(props), ...busyButtonProps(busy) };
-  const { styles, attributes } = usePopper(referenceElement, popperElement, {
+  const { styles, attributes, update } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "auto",
     strategy: "fixed",
   });
@@ -139,6 +140,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
           return (
             <>
               <OpenChange open={open} onOpen={menuButtonOnClick} onClose={onMenuClose} />
+              {open && <StayWithButton button={referenceElement} panel={popperElement} update={update} close={close} />}
               {customButton ? (
                 <Menu.Button as={React.Fragment} disabled={disabled}>
                   <button

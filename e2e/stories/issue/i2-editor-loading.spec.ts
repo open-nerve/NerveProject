@@ -3,7 +3,7 @@ import type { Locator } from "@playwright/test";
 import { storedRows } from "../../fixtures/assert/stored";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
-import { descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, descriptionOf, issueTitle } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
@@ -13,44 +13,76 @@ import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { createIssueComment } from "../../fixtures/comments";
 import { createIssue } from "../../fixtures/issues";
 import { password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { editorChunks, holdEditorImplementation } from "../../fixtures/editor-chunks";
 
-test("C10 (page): an open peek display panel follows its button when the editor finishes loading", async ({
+test("C10 (page): what is under a description and in the comments stays where it is as the editor finishes loading, and an open list follows its button", async ({
   api,
   page,
 }, info) => {
   const { held, release } = await holdEditorImplementation(page);
   try {
     const seed = await issueListProject(api, info);
-    const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Loading parent" });
+    const line = "One line of the text, long enough to say something. ";
+    const parent = await createIssue(api, seed.member.token, seed.project.id, {
+      name: "Loading parent",
+      description_html:
+        `<h2>Heading</h2><p>${line}</p><ul><li><p>one</p></li><li><p>two</p></li></ul>` +
+        `<p>${line.repeat(12)}</p><p></p><pre><code>code</code></pre>`,
+    });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Loading child", parent_id: parent.id });
+    await createIssueComment(api, seed.member.token, parent.id, `<p>${line.repeat(3)}</p><p>${line}</p>`);
     const { watch } = await openIssueList(page, seed);
     await issueRow(page, parent.id).click();
     const peek = peekView(page);
     await expect(peek.getByText("Loading child", { exact: true })).toBeVisible();
     const trigger = displayButton(peek);
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    const panel = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
-    await transitionsEnded(panel);
-    await expectPopupBesideButton(panel, trigger);
+    const comment = peek.locator('[id^="comment-"]').first();
+    await expect(comment).toBeVisible();
     await expect.poll(() => held.length).toBeGreaterThan(0);
     const editor = descriptionOf(peek, parent.id);
     await expect(editor).toHaveCount(0);
-    const before = (await trigger.boundingBox())!;
+    // where both stand from the top of the text above them, however far the peek is scrolled
+    const places = async () => {
+      const top = (await issueTitle(peek).boundingBox())!.y;
+      return [(await trigger.boundingBox())!.y - top, (await comment.boundingBox())!.y - top];
+    };
+    const before = await places();
     release();
     await expect(editor).toBeVisible();
-    expect((await trigger.boundingBox())!.y).toBeGreaterThan(before.y);
-    // The open panel catches up on a rendered frame; no resize or scroll is sent to make it move.
-    await expect(async () => expectPopupBesideButton(panel, trigger)).toPass({ timeout: 3000 });
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(comment.locator(".tiptap")).toBeVisible();
+    const after = await places();
+    for (const [index, place] of after.entries()) expect(Math.abs(place - before[index]!)).toBeLessThanOrEqual(8);
+
+    // What makes the text above higher later on, an image that arrives say, sends no resize and no scroll.
+    const taller = (by: number) =>
+      editor.evaluate((element, height) => {
+        element.style.paddingBottom = `${height}px`;
+      }, by);
+    // the work item's own state, after its sub-work item's
+    const state = peek.getByRole("button", { name: /^State:/ }).last();
+    for (const [at, button] of [trigger, state].entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- one list after another
+      await test.step(at === 0 ? "The display panel" : "The list of states", async () => {
+        await button.focus();
+        await page.keyboard.press("Enter");
+        await expect(button).toHaveAttribute("aria-expanded", "true");
+        const panel = page.locator(`[id="${await button.getAttribute("aria-controls")}"]`);
+        await transitionsEnded(panel);
+        await expectPopupBesideButton(panel, button);
+        const was = (await button.boundingBox())!.y;
+        await taller(120 * (at + 1));
+        expect((await button.boundingBox())!.y).toBeGreaterThan(was + 60);
+        await expect(async () => expectPopupBesideButton(panel, button)).toPass({ timeout: 3000 });
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+        await expect(button).toBeFocused();
+      });
+    }
     expect(watch.apiFailures).toEqual([]);
     expect(watch.oldApiRequests).toEqual([]);
     expect(watch.pageErrors).toEqual([]);
