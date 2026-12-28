@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,7 +64,8 @@ func as(user app.AccountState) context.Context {
 // workspace and the caller's admin membership are written, all with the
 // clock's time (M3 design 3.6, its global order and convention 1): for two
 // callers, each with his own account. The answer is the workspace as stored,
-// the caller its admin and only member; one line is logged.
+// the caller its admin and only member; one line is logged. The creation takes
+// its lock itself, so its calls are compared whole.
 func TestExecuteCreatesTheWorkspaceWithTheCallerAsAdmin(t *testing.T) {
 	for _, user := range []app.AccountState{alice, bob} {
 		uc, f := newCreate(true)
@@ -80,7 +82,9 @@ func TestExecuteCreatesTheWorkspaceWithTheCallerAsAdmin(t *testing.T) {
 			"CreateWorkspace " + got.ID.String() + ` "Acme" acme 11-50 UTC by ` + user.ID.String() + " at " + at,
 			"CreateMember " + user.ID.String() + " in " + got.ID.String() + " as 20 by " + user.ID.String() + " at " + at,
 		}
-		sharedtest.WantWrites(t, f.log.calls, want...)
+		if !slices.Equal(f.log.calls, want) {
+			t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
+		}
 		if got.ID == uuid.Nil() || got.Name != "Acme" || got.Slug != "acme" || *got.OrganizationSize != "11-50" || got.Timezone != "UTC" ||
 			got.Role != shared.RoleAdmin || got.TotalMembers != 1 || !got.CreatedAt.Equal(now) || !got.UpdatedAt.Equal(now) {
 			t.Errorf("%s: Execute() = %+v, want acme as stored, with the caller its admin and only member", user.Email, got)
@@ -225,7 +229,9 @@ func TestExecuteForAdminCreatesForTheAccountOfTheAddress(t *testing.T) {
 			"CreateWorkspace " + got.ID.String() + ` "Acme" acme <nil> UTC by ` + bob.ID.String() + " at " + at,
 			"CreateMember " + bob.ID.String() + " in " + got.ID.String() + " as 20 by " + bob.ID.String() + " at " + at,
 		}
-		sharedtest.WantWrites(t, f.log.calls, want...)
+		if !slices.Equal(f.log.calls, want) {
+			t.Errorf("calls:\n%q\nwant\n%q", f.log.calls, want)
+		}
 		if line, want := logged(f.logs), createdLog(got.ID, bob, "cli"); line != want {
 			t.Errorf("enabled %v: log = %q, want %q", enabled, line, want)
 		}
