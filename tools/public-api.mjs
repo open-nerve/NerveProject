@@ -111,7 +111,7 @@ ${list(ofOperations)}
 ### Of signed file addresses
 
 An instance that keeps the files itself signs addresses of its own, under \`/static/local/\`, for sending and reading a
-file's bytes. They answer errors the same way, with the codes of any request, \`server_busy\` and these.
+file's bytes. They answer errors the same way, with the codes of any request and these.
 
 ${list(ofSignedAddresses)}`;
 

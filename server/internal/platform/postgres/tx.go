@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Querier runs statements: the transaction WithinTx opened, or the pool.
+// Querier runs statements: in the transaction WithinTx opened, or on the pool.
 // sqlc's generated DBTX interface has the same methods, so repositories pass
 // DB(ctx, pool) to their generated queries.
 type Querier interface {
@@ -31,12 +31,13 @@ func Tx(ctx context.Context) (pgx.Tx, bool) {
 }
 
 // DB returns the transaction that TxManager.WithinTx put in ctx, or pool
-// when ctx carries none.
+// when ctx carries none: each statement then waits for a connection of its
+// own, and one that gets none in its time says so (ErrPoolInUse).
 func DB(ctx context.Context, pool *pgxpool.Pool) Querier {
 	if tx, ok := Tx(ctx); ok {
 		return tx
 	}
-	return pool
+	return pooled{pool}
 }
 
 // TxManager runs functions in transactions on one pool. It satisfies
@@ -131,8 +132,9 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 	if _, ok := Tx(ctx); ok {
 		return fn(ctx)
 	}
+	told := watchPool(ctx, m.pool)
 	tx, err := m.pool.BeginTx(ctx, m.begin)
-	if err != nil {
+	if err := told(err); err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	returned := false

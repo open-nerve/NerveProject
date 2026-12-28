@@ -103,6 +103,7 @@ func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) erro
 		Authenticated:    bucket(c.limiter, "authenticated", c.cfg.RateLimit.Authenticated),
 		AuthFailure:      bucket(c.limiter, "auth_failure", c.cfg.RateLimit.AuthFailure),
 		Calls:            m.audit.Calls(),
+		Answer:           poolAnswered,
 	})
 	if err != nil {
 		return err

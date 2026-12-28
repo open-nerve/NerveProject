@@ -70,6 +70,35 @@ var ownStatements = map[string]string{
 	"internal/platform/postgres/lock_wait.go": "SELECT pid FROM pg_locks WHERE pid = ANY($1) AND NOT granted",
 }
 
+// statementPasser is the file whose methods hand the statements they are given
+// to the pool, sqlc's queries among them: what postgres.DB answers outside a
+// transaction.
+const statementPasser = "internal/platform/postgres/pool_wait.go"
+
+// passedOn are the statements that the methods of f hand on as they were given
+// them, each to the method of its own name.
+func passedOn(f *ast.File) map[ast.Expr]bool {
+	passed := map[ast.Expr]bool{}
+	for _, d := range f.Decls {
+		method, ok := d.(*ast.FuncDecl)
+		if !ok || method.Recv == nil || len(method.Type.Params.List) < 2 || len(method.Type.Params.List[1].Names) != 1 {
+			continue
+		}
+		given := method.Type.Params.List[1].Names[0].Name
+		ast.Inspect(method.Body, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok && len(call.Args) >= 2 {
+				to, isMethod := call.Fun.(*ast.SelectorExpr)
+				statement, isName := call.Args[1].(*ast.Ident)
+				if isMethod && isName && to.Sel.Name == method.Name.Name && statement.Name == given {
+					passed[statement] = true
+				}
+			}
+			return true
+		})
+	}
+	return passed
+}
+
 // statementMethods are the pgx methods that run SQL they are given: pgx's
 // Conn, Tx and Batch results, pgxpool's Pool and Conn, and
 // platform/postgres's Querier have the first six, and pgconn's PgConn,
@@ -92,7 +121,7 @@ var sqlText = regexp.MustCompile(`\b(?:SELECT\b[\s\S]*\bFROM|INSERT\s+INTO|UPDAT
 // the gen directory right under adapter/<kind>/, where sqlc and oapi-codegen
 // write), no call of a statementMethods method with two arguments or more,
 // and no string literal that sqlText matches, but for the file's own of
-// ownStatements. A file that does not parse is reported too, so that it
+// ownStatements and what statementPasser hands on. A file that does not parse is reported too, so that it
 // cannot hide either.
 //
 // The rule finds raw SQL written by accident, not an evasion. Out of its
@@ -116,9 +145,13 @@ func rawSQLViolations(files map[string]string) []string {
 			found = append(found, fmt.Sprintf("%s does not parse: %v", path, err))
 			continue
 		}
+		var passed map[ast.Expr]bool
+		if path == statementPasser {
+			passed = passedOn(f)
+		}
 		own := func(e ast.Expr) bool {
 			literal, ok := e.(*ast.BasicLit)
-			return ok && ownStatements[path] != "" && literal.Value == strconv.Quote(ownStatements[path])
+			return passed[e] || ok && ownStatements[path] != "" && literal.Value == strconv.Quote(ownStatements[path])
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

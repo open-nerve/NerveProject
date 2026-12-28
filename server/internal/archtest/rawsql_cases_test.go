@@ -162,3 +162,24 @@ func TestAFilesOwnStatementPassesInItAlone(t *testing.T) {
 		}
 	}
 }
+
+// The methods of statementPasser hand on the statement they are given, each to
+// the method of its own name: a statement of its own there, one handed to
+// another method, and the same method in another file are reported.
+func TestAStatementHandedOnPassesInItsFileAlone(t *testing.T) {
+	for _, tt := range []struct {
+		name, file, body string
+		want             int
+	}{
+		{"handed on", statementPasser, "p.pool.Exec(ctx, sql, args...)", 0},
+		{"in another file", "internal/platform/postgres/pool.go", "p.pool.Exec(ctx, sql, args...)", 1},
+		{"a statement of its own", statementPasser, `p.pool.Exec(ctx, "DELETE FROM users")`, 2},
+		{"another variable", statementPasser, "p.pool.Exec(ctx, other)", 1},
+		{"to another method", statementPasser, "p.pool.Query(ctx, sql)", 1},
+	} {
+		source := "package postgres\n\nfunc (p pooled) Exec(ctx context.Context, sql string, args ...any) { " + tt.body + " }\n"
+		if got := rawSQLViolations(map[string]string{tt.file: source}); len(got) != tt.want {
+			t.Errorf("%s: %q, want %d violations", tt.name, got, tt.want)
+		}
+	}
+}

@@ -69,6 +69,18 @@ type answeredTx struct {
 	tx shared.TxManager
 }
 
+// poolAnswered gives a request's error the answer server_busy when its time
+// was up before it had a connection of the pool (postgres.ErrPoolInUse): too
+// much is going on now. Any request can come to that, in a transaction or
+// not, and first where its credential is read: so it is told where every
+// error is answered (httpserver.APIConfig.Answer).
+func poolAnswered(err error) error {
+	if errors.Is(err, postgres.ErrPoolInUse) {
+		return fmt.Errorf("%w (%w)", shared.ServerBusy(busyRetry), err)
+	}
+	return err
+}
+
 func (a answeredTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	_, inside := postgres.Tx(ctx)
 	err := a.tx.WithinTx(ctx, fn)

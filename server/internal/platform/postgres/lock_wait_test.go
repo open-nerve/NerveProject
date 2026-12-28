@@ -20,11 +20,17 @@ import (
 // the connections pgx cancels a statement on among them, and the sessions.
 type dialer struct {
 	dialled, sessions atomic.Int64
-	most              int64 // 0: as many as are asked for
+	most              int64       // 0: as many as are asked for
+	hangs             atomic.Bool // nothing answers: each dial lasts until its context ends
 }
 
 func (d *dialer) dial(ctx context.Context, network, address string) (net.Conn, error) {
-	if n := d.dialled.Add(1); d.most > 0 && n > d.most {
+	n := d.dialled.Add(1)
+	switch {
+	case d.hangs.Load():
+		<-ctx.Done()
+		return nil, ctx.Err()
+	case d.most > 0 && n > d.most:
 		return nil, errors.New("no more connections")
 	}
 	return (&net.Dialer{}).DialContext(ctx, network, address)

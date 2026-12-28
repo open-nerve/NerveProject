@@ -63,9 +63,10 @@ info:
     operation's description, and every code with its meaning at the end of
     this text.
 
-    An operation that lists `server_busy` answers it, 503, when it would wait
-    too long for its turn: send the same request again after the seconds
-    `Retry-After` gives.
+    Any operation can answer `server_busy`, 503, when the instance has too much
+    to do to begin with the request. One that lists it itself answers it also
+    when it would wait too long for its turn among others that change the same
+    things. Send the same request again after the seconds `Retry-After` gives.
 
     A request that changes something can answer `outcome_unknown`, 503, which
     is no refusal: nerve asked its database to save the change and got no
@@ -12577,6 +12578,7 @@ x-problem-codes:
   - rate_limited
   - internal_error
   - outcome_unknown
+  - server_busy
 x-problem-code-notes:
   bad_request: 'The request cannot be read: a path parameter has the wrong form, a required query parameter is missing, the query or a cursor cannot be decoded, or the body is not JSON of the operation''s shape.'
   unauthorized: There is no token, or it is invalid, expired or revoked.
@@ -12587,7 +12589,7 @@ x-problem-code-notes:
   rate_limited: Too many requests; try again after the seconds `Retry-After` gives.
   internal_error: Something failed inside nerve; the instance's log has the cause.
   outcome_unknown: 'Of a request that changes something: the change may have been saved, or not, for nerve got no answer from its database. Read again what it would have changed before sending it again.'
-  server_busy: The request would wait too long for its turn; send it again after the seconds `Retry-After` gives.
+  server_busy: The instance has too much to do, or the request would wait too long for its turn; send it again after the seconds `Retry-After` gives.
   asset.invalid_range: '`Range` is not one range of bytes inside the file.'
   asset.invalid_signature: The address is not one the instance signed for this method, or it has expired.
   asset.invalid_upload: The file sent does not have the size or the `Content-Type` that the address was signed for.
