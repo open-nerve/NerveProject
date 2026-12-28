@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { autorun } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { WorkItemFilterStore, type IWorkItemFilterInstance } from "@nerve/shared-state";
 import {
   COLLECTION_OPERATOR,
   COMPARISON_OPERATOR,
@@ -16,8 +15,9 @@ import {
   getDateRangePickerConfig,
   getMultiSelectConfig,
 } from "@nerve/utils";
+import { WorkItemFilterStore, type IWorkItemFilterInstance } from "./filter.store";
 
-// The filters of a list of work items (@nerve/shared-state): what each change of their conditions leaves, in the words
+// The filters of a list of work items: what each change of their conditions leaves, in the words
 // the preferences keep them by, and what of it the page is told to save.
 
 const page = [EIssuesStoreType.PROJECT, "p-web"] as const;
@@ -203,6 +203,54 @@ describe("what is saved of it", () => {
       updateViewOptions: { onViewUpdate, hasAdditionalChanges: true, isDisabled: true },
     });
     expect([filter.canSaveView, filter.canUpdateView]).toEqual([false, false]);
+  });
+});
+
+describe("the server's answer to a save", () => {
+  it("is the baseline from then on, told to no one, and shown where it filters otherwise", () => {
+    const filter = filterOf(high);
+    filter.markSaved(todo);
+    expect([conditions(filter), filter.hasChanges, told]).toEqual([
+      [["state_id", "in", ["s-todo", "s-doing"]]],
+      false,
+      [],
+    ]);
+  });
+
+  it("leaves the conditions where it filters alike, so that the control in use in one stays", () => {
+    const filter = filterOf(high);
+    filter.resetExpression({ and: [todo, high] }, false);
+    const before = filter.allConditions.map(({ id }) => id);
+    filter.markSaved({ and: [high, { state_id__in: "s-doing,s-todo" }] });
+    expect(filter.allConditions.map(({ id }) => id)).toEqual(before);
+    expect(filter.hasChanges).toBe(false);
+  });
+});
+
+describe("the filters of several pages", () => {
+  it("keeps each page's own, the same while it is shown, with the options and the callback given last", () => {
+    const filter = filterOf(high);
+    const later: TWorkItemFilterExpression[] = [];
+    const again = store.getOrCreateFilter({
+      entityType: page[0],
+      entityId: page[1],
+      // the page has its conditions already: what it would start from is not read
+      initialExpression: todo,
+      expressionOptions: { saveViewOptions: { onViewSave: vi.fn() } },
+      onExpressionChange: (expression) => later.push(expression),
+    });
+    expect(again).toBe(filter);
+    expect([conditions(again), again.canSaveView]).toEqual([[["priority", "in", "high"]], true]);
+    again.clearFilters();
+    expect([told, later]).toEqual([[], [{}]]);
+    expect(store.getFilter(EIssuesStoreType.CYCLE, page[1])).toBeUndefined();
+  });
+
+  it("forgets a page's once it is left: it starts anew", () => {
+    const filter = filterOf(high);
+    store.deleteFilter(...page);
+    expect(store.getFilter(...page)).toBeUndefined();
+    expect(filterOf(todo)).not.toBe(filter);
   });
 });
 
