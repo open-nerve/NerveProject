@@ -5,6 +5,7 @@ import { tableSize } from "../../fixtures/assert/issue";
 import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
+import { pasteInto } from "../../fixtures/content-files-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
@@ -12,6 +13,7 @@ import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog } from "../../fixtures/locators/issue-dialog";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { VISIT } from "../../fixtures/mounts";
@@ -24,11 +26,32 @@ import { expect, test } from "../../fixtures/test";
 /** Check the actual focus indicator against the viewport and each clipping ancestor (focusOutline). */
 async function visibleFocus(control: Locator) {
   await expect(control).toBeFocused();
-  await expect(control).toHaveCSS("opacity", "1");
+  // Its own, and that of all that it is in: some controls are there for the pointer that is over their block.
+  await expect
+    .poll(() =>
+      control.evaluate((element) => {
+        let opacity = 1;
+        for (let one: Element | null = element; one; one = one.parentElement)
+          opacity *= Number(getComputedStyle(one).opacity);
+        return opacity;
+      })
+    )
+    .toBe(1);
   const focus = await focusOutline(control);
-  expect(focus.width).toBeGreaterThanOrEqual(2);
+  // Chromium says 1px of one that it draws in its own way
+  expect(focus.width).toBeGreaterThanOrEqual(focus.style === "auto" ? 1 : 2);
   expect(focus.style).not.toBe("none");
   expect(focus.clippedBy).toEqual([]);
+}
+
+/** Goes by the keyboard alone from the caret to a control of the block that it is in. */
+async function goToControl(page: Page, control: Locator) {
+  // The editor hears of a caret that a click has just put into the text by an event of its own. No hand is that fast.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.keyboard.press("Alt+F10");
+  for (let others = 0; others < 8 && !(await control.evaluate((one) => one === document.activeElement)); others++)
+    await page.keyboard.press("ArrowRight");
+  await visibleFocus(control);
 }
 
 test("C12 (cleanup): continue writing is in the native Tab order, keeps a visible focus outline and appends after the final table", async ({
@@ -74,6 +97,49 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   await expectListPageQuiet(page, watch);
 });
 
+test("C12 (review): the arrow keys go past a table that is all of a description without writing, and what is typed there is saved", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "A table alone",
+    description_html: "<table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>",
+  });
+  const path = `/api/v0/issues/${issue.id}`;
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  await editor.getByText("Cell", { exact: true }).click();
+  const gap = editor.locator(".ProseMirror-gapcursor");
+  await page.keyboard.press("ArrowUp");
+  await expect(gap).toHaveCount(1);
+  // the text's caret is hidden meanwhile: this line, in the color of the text, is all that says where the user is
+  expect(
+    await gap.evaluate((caret) => {
+      const line = getComputedStyle(caret, "::after");
+      return [line.borderTopWidth, line.borderTopColor === getComputedStyle(caret).color];
+    })
+  ).toEqual(["2px", true]);
+  await page.keyboard.press("ArrowDown");
+  await expect(gap).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(gap).toHaveCount(1);
+  await expect(editor.locator(":scope > p")).toHaveCount(0);
+  await issueTitle(page).click();
+  expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toEqual([]);
+
+  await editor.getByText("Cell", { exact: true }).click();
+  await page.keyboard.press("ArrowDown");
+  const saved = await answerTo(page, "PATCH", path, () => page.keyboard.type("Below"));
+  expect(saved.status()).toBe(200);
+  await expect(editor.locator(":scope > p")).toHaveText(["Below"]);
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
+    { description_stripped: "Cell Below" },
+  ]);
+  await expectListPageQuiet(page, watch);
+});
+
 for (const kind of ["row", "column"] as const) {
   test(`C12 (cleanup): a table ${kind} menu closes before its draft dialog or peek and leaves no stale keyboard guard`, async ({
     api,
@@ -81,6 +147,7 @@ for (const kind of ["row", "column"] as const) {
     browserName,
   }, info) => {
     const seed = await issueListProject(api, info);
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     const description = "<table><tbody><tr><td><p>Nested cell</p></td></tr></tbody></table>";
     const draft = await createDraft(api, seed.member.token, seed.slug, {
       payload: { name: "Nested table", description_html: description },
@@ -100,14 +167,7 @@ for (const kind of ["row", "column"] as const) {
     const first = panel.getByRole("button", { name: kind === "row" ? "Header row" : "Header column", exact: true });
     await editable(form).getByText("Nested cell", { exact: true }).click();
     const formTrigger = form.getByRole("button", { name, exact: true }).first();
-    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-    // Return via the neighbouring control; crossing the editable table uses its own cell-navigation keys.
-    const away = kind === "row" ? `Shift+${tab}` : tab;
-    const back = kind === "row" ? tab : `Shift+${tab}`;
-    await formTrigger.focus();
-    await page.keyboard.press(away);
-    await page.keyboard.press(back);
-    await visibleFocus(formTrigger);
+    await goToControl(page, formTrigger);
     await page.keyboard.press("Enter");
     await expect(first).toBeFocused();
     await expect(first).toHaveCSS("outline-style", /^(auto|solid)$/);
@@ -117,6 +177,11 @@ for (const kind of ["row", "column"] as const) {
     await expect(form.getByRole("heading", { name: "Create a draft", exact: true })).toBeVisible();
     await expect(formTrigger).toBeFocused();
     expect(await pageBehindHidden(page)).toBe(true);
+    // An Escape goes back to the text, which keeps each to itself. Outside of it, one closes the dialog.
+    await page.keyboard.press("Escape");
+    await expect(editable(form)).toBeFocused();
+    await page.keyboard.press(`Shift+${tab}`);
+    await expect(editable(form)).not.toBeFocused();
     await page.keyboard.press("Escape");
     await expect(modalDialog(page)).toHaveCount(0);
     expect(await pageBehindHidden(page)).toBe(false);
@@ -127,16 +192,17 @@ for (const kind of ["row", "column"] as const) {
     const peek = peekView(page);
     await editable(peek).getByText("Nested cell", { exact: true }).click();
     const peekTrigger = peek.getByRole("button", { name, exact: true }).first();
-    await peekTrigger.focus();
-    await page.keyboard.press(away);
-    await page.keyboard.press(back);
-    await visibleFocus(peekTrigger);
+    await goToControl(page, peekTrigger);
     await page.keyboard.press("Enter");
     await expect(first).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(peekTrigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editable(peek).first()).toBeFocused();
     await expect(closePeekButton(peek)).toBeVisible();
+    await page.keyboard.press(`Shift+${tab}`);
+    await expect(editable(peek).first()).not.toBeFocused();
     await page.keyboard.press("Escape");
     await expect(closePeekButton(peek)).toHaveCount(0);
     await expect(row).toBeFocused();
@@ -160,18 +226,13 @@ for (const kind of ["row", "column"] as const) {
     const watch = await openIssueDetail(page, seed, issue);
     const editor = descriptionEditor(page, issue.id);
     await expect(editor.getByText("First", { exact: true })).toBeVisible();
-    // Enter keyboard modality from the title; the initial selection is already in the first table.
-    await issueTitle(page).focus();
-    await page.keyboard.press("Shift+Tab");
     const trigger = editor
       .getByRole("button", { name: kind === "row" ? "Table row options" : "Table column options", exact: true })
       .first();
+    await editor.getByText("First", { exact: true }).click();
     await page.mouse.move(0, 0);
-    await trigger.focus();
+    await goToControl(page, trigger);
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-    await page.keyboard.press(tab);
-    await page.keyboard.press(`Shift+${tab}`);
-    await visibleFocus(trigger);
     await page.keyboard.press("Enter");
     const panel = page.getByRole("dialog", {
       name: kind === "row" ? "Table row options" : "Table column options",
@@ -258,10 +319,7 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
   const checkMenu = async (kind: "row" | "column") => {
     const name = kind === "row" ? "表格行选项" : "表格列选项";
     const trigger = editor.getByRole("button", { name, exact: true }).first();
-    await trigger.focus();
-    await page.keyboard.press(kind === "row" ? `Shift+${tab}` : tab);
-    await page.keyboard.press(kind === "row" ? tab : `Shift+${tab}`);
-    await visibleFocus(trigger);
+    await goToControl(page, trigger);
     await page.keyboard.press("Enter");
     const panel = page.getByRole("dialog", { name, exact: true });
     await expect(panel).toBeVisible();
@@ -270,6 +328,8 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await visibleFocus(trigger);
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeFocused();
   };
   await checkMenu("row");
   await checkMenu("column");
@@ -281,21 +341,10 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
   await expectListPageQuiet(page, watch);
 });
 
-async function tabBackTo(page: Page, control: Locator, browserName: string) {
-  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-  await control.focus();
-  await page.keyboard.press(tab);
-  await page.keyboard.press(`Shift+${tab}`);
-  await expect(control).toBeFocused();
-  await expect(control).toHaveCSS("opacity", "1");
-  await expect(control).toHaveCSS("outline-style", /^(auto|solid)$/);
-}
-
 test("C12 (review): keyboard and pointer block actions target their own block, retain focus and disappear in read-only detail", async ({
   api,
   db,
   page,
-  browserName,
 }, info) => {
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, {
@@ -311,7 +360,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   const menu = page.getByRole("group", { name: "Block actions", exact: true });
   await editor.getByText("Second block", { exact: true }).click();
   await page.mouse.move(0, 0);
-  await tabBackTo(page, handle, browserName);
+  await goToControl(page, handle);
   await page.keyboard.press("Enter");
   await expect(menu).toHaveCount(1);
   const remove = deleteButton(menu);
@@ -394,10 +443,9 @@ test("C12 (review): the icon of a callout between two blocks is chosen in its pa
   await expectListPageQuiet(page, watch);
 });
 
-test("C12 (review): code copy is reachable by native Tab with a named tooltip and copies that code", async ({
+test("C12 (review): code copy is reachable by the keyboard with a named tooltip and copies that code", async ({
   api,
   page,
-  browserName,
 }, info) => {
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, {
@@ -415,8 +463,9 @@ test("C12 (review): code copy is reachable by native Tab with a named tooltip an
     return copied;
   });
   const copy = descriptionBox(page, issue.id).getByRole("button", { name: "Copy code", exact: true });
+  await descriptionEditor(page, issue.id).getByText("const answer = 42;", { exact: true }).click();
   await page.mouse.move(0, 0);
-  await tabBackTo(page, copy, browserName);
+  await goToControl(page, copy);
   const tooltip = page.getByRole("tooltip", { name: "Copy code", exact: true });
   await expect(tooltip).toBeVisible();
   await expect(tooltip).toHaveAttribute("id", /.+/);
@@ -424,5 +473,276 @@ test("C12 (review): code copy is reachable by native Tab with a named tooltip an
   await page.keyboard.press("Enter");
   await expect.poll(() => calls.jsonValue()).toEqual(["const answer = 42;"]);
   await expect(descriptionBox(page, issue.id).locator("code")).toHaveText("const answer = 42;");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): one Tab leaves a long description from its end, whatever buttons its blocks have, and one Shift+Tab goes back", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Many buttons",
+    state_id: seed.states.Done,
+    description_html:
+      "<pre><code>code</code></pre>" +
+      "<table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>" +
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Task</p></li></ul>' +
+      '<div data-block-type="callout-component"><p>Tip</p></div>' +
+      `<p>${"Long text ".repeat(1200)}</p><p>The end</p>` +
+      `<p>By <mention-component entity_name="user_mention" entity_identifier="${seed.member.id}"></mention-component></p>`,
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  /** Whether the code block, at the top of the text, is in sight. */
+  const isAtTop = () => editor.locator("pre").evaluate((code) => code.getBoundingClientRect().bottom > 0);
+  await editor.getByText("The end", { exact: true }).click();
+  // the table gets its handles as the caret is in it
+  await editor.getByText("Cell", { exact: true }).click();
+  await editor.getByText("The end", { exact: true }).click();
+  expect(await isAtTop()).toBe(false);
+  await page.keyboard.press(tab);
+  const behind = page.locator(":focus");
+  await expect(behind).toHaveCount(1);
+  expect(await container.evaluate((box) => box.contains(document.activeElement))).toBe(false);
+  expect(await isAtTop()).toBe(false);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(editor).toBeFocused();
+  expect(await isAtTop()).toBe(false);
+  // The person that the last line names is one of the controls there.
+  await editor
+    .getByText("By", { exact: false })
+    .last()
+    .click({ position: { x: 5, y: 5 } });
+  await goToControl(page, editor.getByRole("link"));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowUp");
+  // The actions of a block that begins above what is in sight are in sight.
+  await page.keyboard.press("ArrowUp");
+  await goToControl(page, container.getByRole("button", { name: "Block actions", exact: true }));
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  expect(await isAtTop()).toBe(false);
+
+  // For a reader there is no text to be in, and each button that he can use is a stop.
+  expect((await issueArchived(api, seed.member.token, issue.id)).status).toBe(200);
+  await page.reload();
+  const copy = container.getByRole("button", { name: "Copy code", exact: true });
+  await expect(editable(container)).toHaveCount(0);
+  await expect(copy).toBeAttached();
+  await copy.focus();
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(copy).not.toBeFocused();
+  await page.keyboard.press(tab);
+  await visibleFocus(copy);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): Alt+F10 goes to the buttons of the block with the caret, the innermost first, and Escape back to it", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "By the keyboard",
+    description_html:
+      "<p>Before</p>" +
+      '<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161">' +
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Task</p></li></ul></div>' +
+      "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>",
+  });
+  const path = `/api/v0/issues/${issue.id}`;
+  const watch = await openIssueDetail(page, seed, issue);
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
+  const button = (name: string) => container.getByRole("button", { name, exact: true });
+  const checkbox = editor.getByRole("checkbox", { name: "Task item checkbox for Task", exact: true });
+  const saves = async (change: () => Promise<void>) =>
+    expect((await answerTo(page, "PATCH", path, change)).status()).toBe(200);
+
+  await editor.getByText("Task", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  const caret = () =>
+    page.evaluate(() => [getSelection()?.focusNode?.textContent, getSelection()?.focusOffset] as const);
+  const before = await caret();
+  expect(before[0]).toBe("Task");
+  // Each has its focus shown, and back in the text the caret is where it was.
+  await goToControl(page, checkbox);
+  for (const name of ["Callout icon", "Color", "Block actions"]) {
+    await page.keyboard.press("ArrowRight");
+    await visibleFocus(button(name));
+  }
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  expect(await caret()).toEqual(before);
+
+  await page.keyboard.press("Alt+F10");
+  await saves(() => page.keyboard.press("Space"));
+  await expect(editor).toBeFocused();
+  await expect(editor.getByRole("checkbox")).toBeChecked();
+
+  await goToControl(page, button("Callout icon"));
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("tab", { name: "Emoji", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("gridcell").first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await saves(() => page.keyboard.press("Enter"));
+  await expect(panel).toHaveCount(0);
+  await expect(button("Callout icon")).toBeFocused();
+  await expect(editor.locator(".editor-callout-component")).not.toContainText("\u{1F4A1}");
+
+  await page.keyboard.press("ArrowRight");
+  await visibleFocus(button("Color"));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await visibleFocus(button("Background color: Gray"));
+  await saves(() => page.keyboard.press("Enter"));
+  await expect(editor).toBeFocused();
+  await expect(button("Background color: Gray")).toHaveCount(0);
+
+  await editor.getByText("d", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  const table = editor.locator("table");
+  await goToControl(page, table.getByRole("button", { name: "Insert columns", exact: true }));
+  await saves(() => page.keyboard.press("Enter"));
+  await expect(table.locator("td")).toHaveCount(6);
+  await visibleFocus(table.getByRole("button", { name: "Insert columns", exact: true }));
+  await page.keyboard.press("ArrowRight");
+  await visibleFocus(table.getByRole("button", { name: "Insert rows", exact: true }));
+  await page.keyboard.press("Escape");
+  await goToControl(page, table.getByRole("button", { name: "Table row options", exact: true }).nth(1));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Header row", exact: true })).toBeFocused();
+  await saves(() => page.keyboard.press("Enter"));
+  await expect(table.locator("th")).toHaveCount(3);
+  await expect(editor).toBeFocused();
+
+  const [stored] = await storedRows(db, "issues", { id: issue.id }, "description_html");
+  expect(stored).toMatchObject({
+    description_html: expect.stringMatching(/data-background="gray".*data-checked="true"/),
+  });
+  // beside the three of the header
+  expect(await tableSize(db, issue.id)).toEqual([{ rows: 2, cells: 3 }]);
+  await expectListPageQuiet(page, watch);
+});
+
+// A paste goes on in the line with the caret, and takes the first block out of what it is in.
+const CALLOUT_AND_TABLE =
+  '<p>Before</p><div data-block-type="callout-component"><p>Tip</p></div>' +
+  "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>";
+
+/** Chooses by Alt+F10 in a text of a callout and a table, and writes on each time: a sign, where the caret was. */
+async function choosesAndWritesOn(page: Page, editor: Locator, tab: string) {
+  const button = (name: string) => editor.getByRole("button", { name, exact: true });
+  const callout = editor.locator(".editor-callout-component p");
+  await callout.click();
+  await page.mouse.move(0, 0);
+  await goToControl(page, button("Color"));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await visibleFocus(button("Background color: Gray"));
+  await page.keyboard.press("Enter");
+  await expect(button("Background color: Gray")).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("+");
+  await expect(callout).toHaveText(/^(?=.*[+])[Tip+]{4}$/);
+
+  const cells = editor.locator("td");
+  const menu = page.getByRole("dialog", { name: "Table row options", exact: true });
+  /** The caret is in the last cell, and stays there. */
+  const chooseForRow = async (name: string) => {
+    await goToControl(page, button("Table row options").last());
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("button", { name: "Header row", exact: true })).toBeFocused();
+    const item = menu.getByRole("button", { name, exact: true });
+    for (let others = 0; others < 20 && !(await item.evaluate((one) => one === document.activeElement)); others++)
+      await page.keyboard.press(tab);
+    await expect(item).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await expect(editor).toBeFocused();
+  };
+  await cells.last().click();
+  await page.mouse.move(0, 0);
+  await chooseForRow("Gray");
+  await page.keyboard.type("+");
+  await expect(cells).toHaveText(["a", "b", "c", /^([+]d|d[+])$/]);
+  await chooseForRow("Duplicate");
+  await page.keyboard.type("-");
+  await expect(cells).toHaveText(["a", "b", "c", /^(?=.*-)[d+-]{3}$/, "c", /^[d+]{2}$/]);
+}
+
+test("C12 (review): in a new work item, a draft and the peek, what is chosen by Alt+F10 leaves the caret where it was, and the dialog open", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const draft = await createDraft(api, seed.member.token, seed.slug, {
+    payload: { name: "A draft", description_html: CALLOUT_AND_TABLE },
+  });
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "In the peek",
+    description_html: "<p>Above</p>".repeat(60) + CALLOUT_AND_TABLE,
+  });
+  const { watch } = await openIssueList(page, seed);
+
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const created = newIssueDialog(page);
+  const text = editable(created);
+  await text.click();
+  await pasteInto(text, { "text/html": CALLOUT_AND_TABLE });
+  await choosesAndWritesOn(page, text, tab);
+  // the text keeps an Escape to itself, and the dialog hears none
+  await page.keyboard.press("Escape");
+  await expect(text).toBeFocused();
+  // where a description is not saved as it is written, no block has actions of its own
+  await expect(created.locator(".editor-drag-handle")).toHaveCount(0);
+  await created.getByRole("button", { name: "Discard", exact: true }).click();
+  const asking = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await asking.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+
+  const drafted = issueRow(page, draft.id);
+  await moveWithinApp(page, `/${seed.slug}/drafts`, drafted);
+  await drafted.locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const form = modalDialog(page);
+  await choosesAndWritesOn(page, editable(form), tab);
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(1);
+  await expect(form.locator(".editor-drag-handle")).toHaveCount(0);
+
+  const row = issueLink(page, issue.id);
+  await page.goto(seed.path);
+  await row.click();
+  const peek = peekView(page);
+  const description = descriptionEditor(peek, issue.id);
+  await choosesAndWritesOn(page, description, tab);
+  // there, each has: their menu opens by the keyboard, and closes alone
+  const actions = descriptionBox(peek, issue.id).getByRole("button", { name: "Block actions", exact: true });
+  // beside its block, which is scrolled to
+  const above = description.getByText("Above", { exact: true });
+  await above.last().click();
+  await page.mouse.move(0, 0);
+  await above.first().scrollIntoViewIfNeeded();
+  await expect(above.last()).not.toBeInViewport();
+  await goToControl(page, actions);
+  await expect(actions).toBeInViewport();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("group", { name: "Block actions", exact: true });
+  await expect(deleteButton(menu)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(description).toBeFocused();
+  await expect(closePeekButton(peek)).toBeVisible();
   await expectListPageQuiet(page, watch);
 });

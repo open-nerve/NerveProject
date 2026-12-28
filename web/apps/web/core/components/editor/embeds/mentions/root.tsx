@@ -21,6 +21,7 @@ export function EditorMentionsRoot(
           workspaceID={props.workspaceID}
           workspaceSlug={props.workspaceSlug}
           projectId={props.projectId}
+          tabIndex={props.tabIndex}
         />
       );
     default:

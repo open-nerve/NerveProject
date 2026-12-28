@@ -6,6 +6,8 @@
 
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
+// extensions
+import { controlTabIndex } from "@/extensions/block-controls";
 // extension config
 import type { TMentionExtensionOptions } from "./extension-config";
 // extension types
@@ -22,6 +24,7 @@ export type MentionNodeViewProps = NodeViewProps & {
 
 export function MentionNodeView(props: MentionNodeViewProps) {
   const {
+    editor,
     extension,
     node: { attrs },
   } = props;
@@ -31,6 +34,7 @@ export function MentionNodeView(props: MentionNodeViewProps) {
       {(extension.options as TMentionExtensionOptions).renderComponent({
         entity_identifier: attrs[EMentionComponentAttributeNames.ENTITY_IDENTIFIER] ?? "",
         entity_name: attrs[EMentionComponentAttributeNames.ENTITY_NAME] ?? "user_mention",
+        tabIndex: controlTabIndex(editor.isEditable),
       })}
     </NodeViewWrapper>
   );

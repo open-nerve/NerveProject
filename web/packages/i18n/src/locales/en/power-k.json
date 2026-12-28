@@ -158,6 +158,9 @@
     "footer": {
       "workspace_level": "Workspace level"
     },
+    "editor_actions": {
+      "go_to_block_controls": "Go to the buttons of the current block"
+    },
     "group_titles": {
       "contextual": "Contextual",
       "navigation": "Navigate",
@@ -167,7 +170,8 @@
       "account": "Account",
       "miscellaneous": "Miscellaneous",
       "preferences": "Preferences",
-      "help": "Help"
+      "help": "Help",
+      "editor": "Editor"
     },
     "then": "then",
     "clear_context": "Clear context (Backspace)"

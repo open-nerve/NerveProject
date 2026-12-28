@@ -7,11 +7,12 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
-import { useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
-import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
+import { useAwaitedFiles, useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
+import type { ContentImages } from "@/hooks/editor/editor-assets";
+import { contentImageIDs, hasUnfinishedImage, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { observer } from "mobx-react";
 // nerve imports
-import type { EditorImages, EditorRefApi, TExtensions } from "@nerve/editor";
+import type { EditorRefApi, TExtensions } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { getDescriptionPlaceholderI18n } from "@nerve/utils";
@@ -23,7 +24,7 @@ import { RichTextEditor } from "../editor";
 export type DescriptionInputHandle = { restore: (confirm: () => Promise<string>) => Promise<void> };
 type Props = {
   autosaveRef?: React.Ref<DescriptionInputHandle>;
-  images?: EditorImages;
+  images?: ContentImages;
   prepareSubmit?: () => Props["onSubmit"];
   /**
    * @description Container class name, this will be used to add custom styles to the editor container
@@ -102,6 +103,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const ownedEditorRef = useRef<EditorRefApi>(null);
   const editorRef = givenEditorRef ?? ownedEditorRef;
   const retention = useIssueDetailText("description");
+  useAwaitedFiles(retention, !!images?.awaits());
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceDetails = getWorkspaceBySlug(workspaceSlug);
   const { t } = useTranslation();
@@ -130,13 +132,13 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     status: setIsSubmitting,
     disabled,
     retention,
-    unsendable: (input) => (contentImageIDs(input).incomplete ? "unfinished" : undefined),
+    unsendable: (input) => (hasUnfinishedImage(input, initialValue ?? "") ? "unfinished" : undefined),
     // Retained image identities are resent only after the current view verifies them (recover below).
-    resumesOnEdit: (input) => contentImageIDs(input).ids.length === 0,
+    resumesOnEdit: (input) => contentImageIDs(input).length === 0,
     // The editor reads initialValue only as it is built. One not built yet has nothing to replace, and will read it.
     view: {
       show: (html) => setValueAfterCommit(editorRef, html),
-      // Read-only, an image without its file is unfinished in the body as it is stored, and nobody is at it.
+      // Turned read-only, the body has nothing under way, whatever the editor that is about to be built anew says.
       replaceable: () => disabled || (editorRef.current?.isEditorReadyToDiscard() ?? true),
     },
   });
@@ -155,7 +157,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       mounted.active = false;
     };
   }, []);
-  const unfinished = contentImageIDs(localDescription).incomplete;
+  const unfinished = hasUnfinishedImage(localDescription, initialValue ?? "");
   const recover = async () => {
     // An image still transferring is reported as unfinished below and verified once it finishes.
     if (verifying || unfinished) return;

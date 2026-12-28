@@ -2,25 +2,29 @@
 import type { EditorImages, EditorImageRead } from "@nerve/editor";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 /** Inert HTML identities only; never create a browser image or retain a signed address. */
-export function contentImageIDs(html: string): { ids: string[]; incomplete: boolean } {
-  if (typeof DOMParser === "undefined") return { ids: [], incomplete: false };
+export function contentImageIDs(html: string): string[] {
+  if (typeof DOMParser === "undefined") return [];
   const document = new DOMParser().parseFromString(html, "text/html");
-  const ids = new Set<string>();
-  let incomplete = false;
-  for (const node of document.querySelectorAll("image-component")) {
-    const id = node.getAttribute("src") ?? "";
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) ids.add(id);
-    else incomplete = true;
-  }
-  return { ids: [...ids], incomplete };
+  const sources = [...document.querySelectorAll("image-component")].map((node) => node.getAttribute("src") ?? "");
+  return [...new Set(sources.filter((id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)))];
 }
 /** The nodes of its images that have no file yet. */
-export function imagesWithoutFile(html: string): string[] {
+function imagesWithoutFile(html: string): string[] {
   if (typeof DOMParser === "undefined") return [];
   const document = new DOMParser().parseFromString(html, "text/html");
   return [...document.querySelectorAll("image-component")].flatMap((node) =>
     node.getAttribute("src") ? [] : [node.id]
   );
+}
+/**
+ * Whether an input has an image that the user is to give a file or to remove. One that `stored`, what he began with, has
+ * without a file already is not: his input is no worse for it. The editor gives an image an id where `stored` has none.
+ */
+export function hasUnfinishedImage(html: string, stored: string): boolean {
+  const lacking = imagesWithoutFile(html);
+  if (!lacking.length) return false;
+  const known = imagesWithoutFile(stored);
+  return lacking.filter((id) => !id || !known.includes(id)).length > known.filter((id) => !id).length;
 }
 /** The description without its images: another host's identities never become references of a new host. */
 export function withoutContentImages(html: string): string {
@@ -41,8 +45,7 @@ function rewriteImages(html: string, change: (node: Element) => void): string {
 }
 /** Explicit input recovery shares the current view's reads, error budget and cancellation. */
 export async function verifyEditorImages(images: EditorImages | undefined, html: string): Promise<void> {
-  const { ids, incomplete } = contentImageIDs(html);
-  if (incomplete) throw new Error("content_files.image.unfinished");
+  const ids = contentImageIDs(html);
   if (!ids.length) return;
   if (!images || images.signal.aborted) throw new SessionChangedError();
   const reads: EditorImageRead[] = [];

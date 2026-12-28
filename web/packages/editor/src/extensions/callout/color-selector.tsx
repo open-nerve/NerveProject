@@ -9,6 +9,8 @@ import { ChevronDownOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+// extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 // constants
 import { COLORS_LIST } from "@/constants/common";
 
@@ -31,7 +33,8 @@ export function CalloutBlockColorSelector(props: Props) {
   return (
     <div
       className={cn("pointer-events-none absolute top-2 right-2 z-10 opacity-0 transition-opacity", {
-        "group-hover/callout-node:pointer-events-auto group-hover/callout-node:opacity-100": !disabled,
+        "group-hover/callout-node:pointer-events-auto group-hover/callout-node:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100":
+          !disabled,
         "pointer-events-auto opacity-100": isOpen,
       })}
       contentEditable={false}
@@ -39,6 +42,8 @@ export function CalloutBlockColorSelector(props: Props) {
       <div className="relative">
         <button
           type="button"
+          tabIndex={CONTROL_TAB_INDEX}
+          aria-expanded={isOpen}
           onClick={(e) => {
             toggleDropdown();
             e.stopPropagation();
@@ -61,6 +66,7 @@ export function CalloutBlockColorSelector(props: Props) {
                 <button
                   key={color.key}
                   type="button"
+                  tabIndex={CONTROL_TAB_INDEX}
                   aria-label={t("editor.color_menu.background_color", { color: t(color.i18n_label) })}
                   className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                   style={{
@@ -71,6 +77,7 @@ export function CalloutBlockColorSelector(props: Props) {
               ))}
               <button
                 type="button"
+                tabIndex={CONTROL_TAB_INDEX}
                 aria-label={t("editor.color_menu.clear_background")}
                 className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1-hover"
                 onClick={() => handleColorSelect(null)}

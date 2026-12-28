@@ -16,6 +16,18 @@ import { CONTEXT_ENTITY_MAP } from "@/components/power-k/ui/pages/context-based"
 // local imports
 import { POWER_K_GROUP_I18N_TITLES, POWER_K_GROUP_PRIORITY } from "./shared";
 
+/** What the list says of a shortcut. */
+type TListed = Pick<TPowerKCommandConfig, "id" | "i18n_title" | "keySequence" | "shortcut" | "modifierShortcut">;
+
+/** The keys that the text editor listens to by itself: they are no commands, and the palette has none of them. */
+const EDITOR_KEYS: TListed[] = [
+  {
+    id: "go_to_block_controls",
+    i18n_title: "power_k.editor_actions.go_to_block_controls",
+    modifierShortcut: "alt+f10",
+  },
+];
+
 type Props = {
   searchQuery: string;
   commands: TPowerKCommandConfig[];
@@ -27,14 +39,15 @@ export function ShortcutRenderer(props: Props) {
   const { t } = useTranslation();
 
   // Apply search filter
-  const filteredCommands = commands.filter((command) => substringMatch(t(command.i18n_title), searchQuery));
+  const isFound = (listed: TListed) => substringMatch(t(listed.i18n_title), searchQuery);
+  const filteredCommands = commands.filter(isFound);
 
   // Group commands - separate contextual by context type, others by group
   type GroupedCommands = {
     key: string;
     title: string;
     priority: number;
-    commands: TPowerKCommandConfig[];
+    commands: TListed[];
   };
 
   const groupedCommands: GroupedCommands[] = [];
@@ -72,6 +85,15 @@ export function ShortcutRenderer(props: Props) {
       group.commands.push(command);
     }
   });
+
+  const editorKeys = EDITOR_KEYS.filter(isFound);
+  if (editorKeys.length > 0)
+    groupedCommands.push({
+      key: "editor",
+      title: t("power_k.group_titles.editor"),
+      priority: Infinity,
+      commands: editorKeys,
+    });
 
   // Sort groups by priority
   groupedCommands.sort((a, b) => a.priority - b.priority);

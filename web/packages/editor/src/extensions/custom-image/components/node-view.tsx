@@ -5,6 +5,7 @@
  */
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "@nerve/i18n";
+import { controlTabIndex } from "@/extensions/block-controls";
 import type { CustomImageExtensionType, TCustomImageAttributes } from "../types";
 import { isImageID } from "../input";
 import { CustomImageBlock } from "./block";
@@ -21,7 +22,7 @@ export type CustomImageNodeViewProps = Omit<NodeViewProps, "extension" | "update
 };
 export function CustomImageNodeView(props: CustomImageNodeViewProps) {
   const { t } = useTranslation();
-  const { extension, node } = props;
+  const { editor, extension, node } = props;
   const images = extension.options.images;
   const { read, snapshot, available } = useImageRead(images, node.attrs.src);
   const transfer = useImageTransfer(props);
@@ -57,7 +58,7 @@ export function CustomImageNodeView(props: CustomImageNodeViewProps) {
                 ? t("editor.image.loading")
                 : t("content_files.image.unavailable")}
             {available && snapshot.phase === "error" && (
-              <button type="button" onClick={read.retry}>
+              <button type="button" tabIndex={controlTabIndex(editor.isEditable)} onClick={read.retry}>
                 {t("common.retry")}
               </button>
             )}

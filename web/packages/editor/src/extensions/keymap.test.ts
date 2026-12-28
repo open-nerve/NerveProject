@@ -60,3 +60,36 @@ describe("Backspace where the browser says that the caret is at the start of the
     expect(editor.getText()).not.toContain("😄");
   });
 });
+
+const press = (editor: Editor, held: KeyboardEventInit) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...held });
+  editor.view.dom.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+const CALLOUT = '<div data-block-type="callout-component"><p>in</p></div>';
+
+describe("to the start of the document", () => {
+  it.each([
+    { by: "Command and up", held: { key: "ArrowUp", metaKey: true } },
+    { by: "Control and Home", held: { key: "Home", ctrlKey: true } },
+  ])("by $by, though a callout is first, and with Shift the selection up to there", async ({ held }) => {
+    const editor = await createEditor({ content: `${CALLOUT}<p>below</p>` });
+    editor.commands.setTextSelection(10);
+    expect(press(editor, { ...held, shiftKey: true })).toBe(true);
+    expect([editor.state.selection.anchor, editor.state.selection.head]).toEqual([10, 2]);
+    editor.commands.setTextSelection(10);
+    expect(press(editor, held)).toBe(true);
+    expect([editor.state.selection.anchor, editor.state.selection.head]).toEqual([2, 2]);
+  });
+
+  it("is where the first text begins, and nowhere if there is none", async () => {
+    const editor = await createEditor({ content: "<hr><p>text</p>" });
+    editor.commands.setTextSelection(4);
+    press(editor, { key: "ArrowUp", metaKey: true });
+    expect(editor.state.selection.from).toBe(2);
+    const without = await createEditor({ content: "<hr>" });
+    const { selection } = without.state;
+    press(without, { key: "ArrowUp", metaKey: true });
+    expect(without.state.selection.eq(selection)).toBe(true);
+  });
+});

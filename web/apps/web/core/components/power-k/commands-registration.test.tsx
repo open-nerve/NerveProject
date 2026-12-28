@@ -82,11 +82,12 @@ it("the open palette follows the caller's permission", async () => {
   expect(palette()).toEqual(["first"]);
 });
 
-it("the open list of shortcuts shows a command that comes late", async () => {
+it("the open list of shortcuts shows a command that comes late, before the keys of the editor", async () => {
+  const ofEditor = "power_k.editor_actions.go_to_block_controls";
   await change(() => powerK.current.toggleShortcutsListModal(true));
-  expect(shortcuts()).toEqual(["first", "guarded"]);
+  expect(shortcuts()).toEqual(["first", "guarded", ofEditor]);
   await change(() => void page.ids.push("late"));
-  expect(shortcuts()).toEqual(["first", "guarded", "late"]);
+  expect(shortcuts()).toEqual(["first", "guarded", "late", ofEditor]);
 });
 
 it("the palette's own changes register no command anew", async () => {

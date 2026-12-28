@@ -10,6 +10,7 @@ import { v4 as uuid } from "uuid";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { imageLink, inItsLink } from "@/extensions/image/image-link";
 import { stringAttribute } from "@/extensions/string-attribute";
 // local imports
 import { ECustomImageAttributeNames } from "./types";
@@ -64,6 +65,7 @@ export const CustomImageExtensionConfig: CustomImageExtensionType = BaseImageExt
       [ECustomImageAttributeNames.SOURCE]: stringAttribute(ECustomImageAttributeNames.SOURCE),
       alt: stringAttribute("alt"),
       title: stringAttribute("title"),
+      href: imageLink,
     };
 
     return attributes;
@@ -77,7 +79,7 @@ export const CustomImageExtensionConfig: CustomImageExtensionType = BaseImageExt
     ];
   },
 
-  renderHTML({ HTMLAttributes }) {
-    return ["image-component", mergeAttributes(HTMLAttributes)];
+  renderHTML({ node, HTMLAttributes }) {
+    return inItsLink(["image-component", mergeAttributes(HTMLAttributes)], node.attrs.href);
   },
 });

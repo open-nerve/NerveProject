@@ -19,13 +19,13 @@ import { LiteTextEditor } from "@/components/editor/lite-text";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "../use-comment-field-error";
-import { useAwaitedFiles, useCommentInput } from "../use-comment-input";
+import { useCommentInput } from "../use-comment-input";
 import { useCommentSubmit } from "../use-comment-submit";
 import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useAwaitedFiles, useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
@@ -43,10 +43,10 @@ type Props = {
 
 export const CommentCardEditForm = observer(function CommentCardEditForm(props: Props) {
   const { activityOperations, comment, isEditing, projectId, setIsEditing, workspaceId, workspaceSlug } = props;
-  const input = useCommentInput(comment.id, comment.comment_html);
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view);
-  useAwaitedFiles(comment.id, !!images?.awaits(input.value.html));
+  const input = useCommentInput(comment.id, comment.comment_html, images?.lacks());
+  useAwaitedFiles(useIssueDetailForm(comment.id), !!images?.awaits());
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -68,7 +68,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
-  const { isSubmitting, imageFailure, isOpen, submit } = useCommentSubmit({
+  const { isSubmitting, imageFailure, isUnfinished, lacksFile, isOpen, submit } = useCommentSubmit({
     capture,
     input,
     view,
@@ -86,7 +86,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   }, [html, getValues, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
-  const isUnfinished = contentImageIDs(input.value.html).incomplete;
   const isDisabled =
     isSubmitting || isEmpty || isUnfinished || input.conflict || input.value.unknown || !view?.canWrite("description");
 
@@ -100,7 +99,8 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     setIsEditing(false);
   };
   const onEnter = async ({ comment_html }: IssueCommentUpdate) => {
-    if (!isOpen() || !view?.canWrite("description")) return;
+    // A file that is not there yet is something of the user's, though the words do not tell.
+    if (!isOpen() || !view?.canWrite("description") || lacksFile(comment_html)) return;
     // Nothing of the user's to send: a write would only put back the comment as this form last read it.
     if (!input.edited()) {
       input.end(comment.comment_html);

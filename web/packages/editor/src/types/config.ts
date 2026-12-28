@@ -27,7 +27,8 @@ export type EditorImages = {
     upload: (nodeID: string, file: File, operation: ImageOperation) => Promise<string>;
     retryUpload: (nodeID: string, operation: ImageOperation) => Promise<string>;
     duplicate: (nodeID: string, sourceID: string, operation: ImageOperation) => Promise<string>;
-    cancel: (nodeID: string) => void;
+    /** The node wants no file any more: it has it, is gone, or the user gave that up. Ends a transfer that runs. */
+    release: (nodeID: string) => void;
     maxBytes: number;
   };
 };

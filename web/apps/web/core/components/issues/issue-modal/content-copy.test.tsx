@@ -353,7 +353,7 @@ const createMore = () => click(document.querySelector<HTMLElement>('[role="switc
 /** What a reader sees of a description: its text, and which images it refers to. */
 const seenIn = (html: string) => ({
   text: new DOMParser().parseFromString(html, "text/html").body.textContent,
-  images: contentImageIDs(html).ids,
+  images: contentImageIDs(html),
 });
 /** The description's editor itself, as TipTap leaves it on its element: its document is what it shows. */
 const tiptap = () =>

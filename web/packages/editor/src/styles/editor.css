@@ -80,9 +80,9 @@
   }
 }
 
-/* Custom gap cursor styles  */
+/* The caret between two blocks, where the arrow keys leave a table or a callout: as plain to see as the one in a text. */
 .ProseMirror-gapcursor::after {
-  @apply border-t! border-strong!;
+  border-top: 2px solid var(--text-color-primary) !important;
 }
 
 /* to-do list */
@@ -107,6 +107,11 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   outline: none;
   border-radius: 2px;
   transform: scale(1.05);
+
+  &:focus-visible {
+    outline: 2px solid var(--border-color-accent-strong);
+    outline-offset: 2px;
+  }
 }
 
 .ProseMirror[contenteditable="true"] input[type="checkbox"]:hover {
