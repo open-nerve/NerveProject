@@ -17,7 +17,7 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { tabKey, tabStops } from "../../fixtures/keys";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   changedModule,
@@ -179,7 +179,7 @@ test("G9 (page): mem turns to Web's modules, off then on, and creates modules by
     await expect(name).toBeFocused();
     await name.fill("docs");
     await dialog.getByPlaceholder("Description", { exact: true }).fill("Checkout");
-    const days = dialog.getByRole("button", { name: "Date range", exact: true });
+    const days = datesButton(dialog);
     await pickDays(page, days, [`${year}-03-01`, `${year}-03-31`]);
     await name.click();
     await expect(calendarOf(page)).toBeHidden();
@@ -373,7 +373,7 @@ test("G9 (page): mem changes a module by its dialog, which sends what changed al
       .toEqual([adminName, shownNameOf(mem.email), niaName].toSorted());
   });
 
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   await test.step("Its days picked again, to end on the 25th", async () => {
     // They show and are busy until nerve has changed them, sent as a pair.
     await dismissToasts(page);
@@ -455,7 +455,7 @@ test("G9 (page): a module of no days is given two on its page by its admin", asy
   const [first, last] = [`${year}-03-01`, `${year}-03-31`];
   const watch = await watchPage(page);
   await page.goto(modulePath(slug, web.id, draft.id));
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   const clear = page.getByRole("button", { name: "Clear date: Date range", exact: true });
   const updated = toast(page, "Module updated successfully.");
   await expect(days).toContainText("Start date");

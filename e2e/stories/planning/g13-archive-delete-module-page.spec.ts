@@ -12,7 +12,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton, deleteButton } from "../../fixtures/locators/controls";
 import {
   archivedModulesPath,
   changedModule,
@@ -175,7 +175,7 @@ test("G13 (page): mem archives a completed module, and restores it from the arch
       .filter({ has: page.locator("dl") })
       .last();
     await expect(preview.getByRole("button", { name: "Completed", exact: true })).toBeDisabled();
-    await expect(preview.getByRole("button", { name: "Date range", exact: true })).toBeDisabled();
+    await expect(datesButton(preview)).toBeDisabled();
   });
 
   await test.step("Done restored from its row while it is previewed", async () => {

@@ -3,7 +3,7 @@
 import { act, type ComponentProps, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ControlLink, ModalCore, ModalTitle } from "@nerve/ui";
-import { draw, host, strike, type } from "@/lib/fake-dom";
+import { button, draw, get, host, strike, type } from "@/lib/fake-dom";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { DateDropdown } from "./date";
 import { DateRangeDropdown } from "./date-range";
@@ -20,7 +20,7 @@ beforeEach(() => {
 const popup = () =>
   document.querySelector('[role="dialog"][aria-label="Due date"]') ?? document.querySelector('[role="listbox"]');
 const trigger = () =>
-  (host.querySelector<HTMLButtonElement>('button[aria-label="Due date"]') ??
+  (host.querySelector<HTMLButtonElement>('button[aria-label^="Due date"]') ??
     host.querySelector<HTMLButtonElement>("button"))!;
 async function render(props: Partial<ComponentProps<typeof DateDropdown>> = {}) {
   await draw(
@@ -37,6 +37,14 @@ async function render(props: Partial<ComponentProps<typeof DateDropdown>> = {}) 
     </>
   );
 }
+
+it("the button says the day picked after what it is of, and its calendar only what it is of", async () => {
+  await render({ defaultOpen: true });
+  expect(button("Due date: Oct 30, 2026").getAttribute("aria-expanded")).toBe("true");
+  expect(get("dialog", "Due date")).toBeDefined();
+  await render({ value: null });
+  expect(button("Due date", host)).toBeDefined();
+});
 
 const day = (n: string) => document.querySelector<HTMLButtonElement>(`[data-day="${n}"] button`)!;
 it.each(["Enter", " "])(
@@ -173,7 +181,7 @@ function InsideModal() {
 it("a calendar inside ModalCore stays usable and does not release the outer background", async () => {
   await draw(<InsideModal />);
   await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
-  const dateTrigger = (document.querySelector<HTMLButtonElement>('button[aria-label="Due date"]') ??
+  const dateTrigger = (document.querySelector<HTMLButtonElement>('button[aria-label^="Due date"]') ??
     document.querySelector<HTMLButtonElement>('[role="dialog"][aria-modal="true"] button'))!;
   await act(async () => dateTrigger.click());
   expect(host.getAttribute("aria-hidden")).toBe("true");
@@ -185,7 +193,7 @@ it("a calendar inside ModalCore stays usable and does not release the outer back
 
 it("the single native trigger has a name and the calendar is not a listbox", async () => {
   await render();
-  expect(trigger().getAttribute("aria-label")).toBe("Due date");
+  expect(trigger().getAttribute("aria-label")).toBe("Due date: Oct 30, 2026");
   await act(async () => {
     trigger().focus();
     trigger().click();

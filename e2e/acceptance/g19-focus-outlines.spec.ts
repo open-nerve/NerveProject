@@ -7,6 +7,7 @@ import { cyclePath, cycleSection, cyclesPath, sectionToggle } from "../fixtures/
 import { dayFromToday } from "../fixtures/days";
 import { addCondition, displayPanel } from "../fixtures/issue-filters-page";
 import { tabKey } from "../fixtures/keys";
+import { datesButton } from "../fixtures/locators/controls";
 import { groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, moduleRow, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink } from "../fixtures/modules";
@@ -79,9 +80,9 @@ async function workItemControls(page: Page, key: string, item: string, filter: s
     button(page, "Add existing work item: All work items"),
     row("Modules"),
     row("Cycle"),
-    page.getByRole("link", { name: /^WEB-1 Plan / }).getByRole("button", { name: "Start date", exact: true }),
-    page.getByRole("link", { name: /^WEB-1 Plan / }).getByRole("button", { name: "Due date", exact: true }),
-    page.getByRole("link", { name: /^WEB-2 Ship / }).getByRole("button", { name: "Date Range", exact: true })
+    datesButton(page.getByRole("link", { name: /^WEB-1 Plan / }), "Start date"),
+    datesButton(page.getByRole("link", { name: /^WEB-1 Plan / }), "Due date"),
+    datesButton(page.getByRole("link", { name: /^WEB-2 Ship / }), "Date Range")
   );
 
   // A condition of filter, its value picked: the condition's property, its value and its removal.
@@ -111,7 +112,7 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
   const toggle = button(page, "Toggle details");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expectOutlinesWhole(page, key, button(page, "Date range"), page.getByRole("tab", { selected: true }), ...more);
+  await expectOutlinesWhole(page, key, datesButton(page), page.getByRole("tab", { selected: true }), ...more);
 }
 
 /**
@@ -231,13 +232,7 @@ test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide
   const alphaRow = moduleRow(page, w.alpha.id, "Alpha");
   const alphaLink = alphaRow.locator(`a[href="${modulePath(w.slug, w.web.id, w.alpha.id)}"]`).first();
   await expect(alphaLink).toBeVisible();
-  await expectOutlinesWhole(
-    page,
-    key,
-    alphaLink,
-    alphaRow.getByRole("button", { name: "Date range", exact: true }),
-    crumb(page, "Modules")
-  );
+  await expectOutlinesWhole(page, key, alphaLink, datesButton(alphaRow), crumb(page, "Modules"));
 
   // Alpha's page, its sidebar closed, then open.
   await alphaLink.click();

@@ -40,7 +40,7 @@ const later = noteOf("One", 1, { snoozed_till: new Date(2026, 10, 21, 9, 0).toIS
 const snoozeButton = () =>
   host.querySelector<HTMLButtonElement>('button[aria-label="notification.card.actions.snooze WEB-1 One"]')!;
 const inDialog = (selector: string) => dialog()?.querySelector<HTMLElement>(selector) ?? null;
-const dateButton = () => inDialog('button[aria-label="notification.snooze_modal.date"]') as HTMLButtonElement;
+const dateButton = () => inDialog('button[aria-label^="notification.snooze_modal.date"]') as HTMLButtonElement;
 const timeButton = () => inDialog('button[aria-haspopup="listbox"]') as HTMLButtonElement;
 /** What the element says to a screen reader by its content: its text but what is hidden from it (aria-hidden). */
 const nameOf = (element: HTMLElement) => {

@@ -9,6 +9,7 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { datesButton } from "../../fixtures/locators/controls";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
@@ -69,8 +70,8 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
   const row = issueBlock(page, seed.row.id);
-  const start = row.getByRole("button", { name: "Start date", exact: true });
-  const due = row.getByRole("button", { name: "Due date", exact: true });
+  const start = datesButton(row, "Start date");
+  const due = datesButton(row, "Due date");
   await start.focus();
   await page.keyboard.press("Enter");
   const startCalendar = page.getByRole("dialog", { name: "Start date", exact: true });
@@ -90,7 +91,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
     row.getByRole("button", { name: "Assignees", exact: true }),
     `${seed.member.email.split("@")[0]} You`
   );
-  const range = issueBlock(page, seed.ranged.id).getByRole("button", { name: "Date Range", exact: true });
+  const range = datesButton(issueBlock(page, seed.ranged.id), "Date Range");
   await range.focus();
   await page.keyboard.press("Enter");
   const rangeCalendar = page.getByRole("dialog", { name: "Date Range", exact: true });
