@@ -10,8 +10,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
-
-	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A list reads the states' names, which it filters by, and the names it is
@@ -60,11 +58,11 @@ func TestListNameDirectories(t *testing.T) {
 				}
 				reads, want := names(f, order)
 				// The names an order needs are read before the rows, and no other names.
-				sharedtest.WantOrder(t, f.calls, append(slices.Clone(reads), "flat")...)
-				for _, directory := range []string{"labels", "assignees", "profiles", "cycles", "modules"} {
-					if !slices.Contains(reads, directory) {
-						sharedtest.WantNone(t, f.calls, directory)
-					}
+				made := slices.DeleteFunc(slices.Clone(f.calls), func(call string) bool {
+					return !slices.Contains([]string{"labels", "assignees", "profiles", "cycles", "modules", "flat"}, call)
+				})
+				if wantMade := append(slices.Clone(reads), "flat"); !slices.Equal(made, wantMade) {
+					t.Fatalf("of the names and the rows, read %q; want %q", made, wantMade)
 				}
 				got := f.reads[0].Directories
 				want.Projects, want.States = in.Projects, got.States

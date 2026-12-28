@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"unicode"
 )
 
 // The assertions below read a log of port calls, as the fakes of a use
@@ -70,10 +69,17 @@ func WantWrites(t testing.TB, calls []string, steps ...string) {
 }
 
 // WantNone checks that calls has none of steps. A step that does not end in
-// OutsideTx is refused wherever it was called, in the transaction or not.
+// OutsideTx is refused wherever it was called, in the transaction or not. A
+// name that could never be among calls is refused as well (logs): a word
+// misspelt, or a port's method that has been renamed since, would hold
+// nothing.
 func WantNone(t testing.TB, calls []string, steps ...string) {
 	t.Helper()
 	for _, step := range steps {
+		if name, _, _ := strings.Cut(step, " "); !logs(t, name) {
+			t.Errorf("no fake of this package logs a port's method as %q, so no call could ever be one", name)
+			continue
+		}
 		if at := indexOf(calls, step); at >= 0 || indexOf(calls, step+OutsideTx) >= 0 {
 			t.Errorf("a call of %q; want none, the calls were%s", step, listed(calls))
 		}
@@ -112,30 +118,14 @@ func Through(steps []string, step string) []string {
 	return steps[:at+1]
 }
 
-// writeVerbs begin the names of the port calls that change something: rows, a
-// project's counter, or, by publishing it, what an event's subscribers write.
-// A fake whose port writes under another verb adds it here.
-var writeVerbs = []string{"Accept", "Create", "Decline", "Delete", "Demote", "Detach", "End", "Enqueue", "Ensure", "Freeze", "Insert", "Mark", "Next",
-	"Publish", "Reactivate", "Record", "Remove", "Restore", "Set", "Transfer", "Triage", "Trim", "Update", "Upsert"}
-
 // mustBeNamed reports whether WantWrites wants call among its steps: a
-// reading of the clock ("Now"), or a write, whose name is one of writeVerbs or
-// begins with one as a word ("DeleteIssue", not the read "DeletedAt"), in
-// either case of its first letter. "End" alone is the end of a transaction, as
-// "Begin" is its beginning.
+// reading of the clock ("Now"), or a write, which is every call that is not one
+// of reads, in either case of its first letter. A fake that stands in for one
+// owner of a port among several logs it under the owner's name ("Answers.Now").
 func mustBeNamed(call string) bool {
 	name, _, _ := strings.Cut(call, " ")
-	if name == "" {
-		return false
-	}
-	name = strings.ToUpper(name[:1]) + name[1:]
-	return name == "Now" || slices.ContainsFunc(writeVerbs, func(verb string) bool {
-		rest, ok := strings.CutPrefix(name, verb)
-		if rest == "" {
-			return ok && verb != "End"
-		}
-		return ok && unicode.IsUpper(rune(rest[0]))
-	})
+	name = name[strings.LastIndexByte(name, '.')+1:]
+	return name != "" && !changesNothing(strings.ToUpper(name[:1])+name[1:])
 }
 
 func named(calls []string) []string {

@@ -20,9 +20,6 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 	order := func(steps ...string) func(testing.TB, []string) {
 		return func(t testing.TB, calls []string) { sharedtest.WantOrder(t, calls, steps...) }
 	}
-	none := func(steps ...string) func(testing.TB, []string) {
-		return func(t testing.TB, calls []string) { sharedtest.WantNone(t, calls, steps...) }
-	}
 	writes := func(steps ...string) func(testing.TB, []string) {
 		return func(t testing.TB, calls []string) { sharedtest.WantWrites(t, calls, steps...) }
 	}
@@ -48,12 +45,6 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 		{"a step once, asked for twice", order("Now", "Now"), written, []string{`no "Now" after Now`}},
 		{"no calls", order("Begin"), nil, []string{"the calls were none"}},
 
-		{"none of these", none("Enter", "Insert", "Update"), written, nil},
-		{"one of these", none("Enter", "Now", "Lock"), written, []string{`"Now"`, `"Lock"`}},
-		{"one outside the transaction", none("Find"), written[:2], []string{`"Find"`}},
-		{"outside the transaction is allowed", none("Lock outside tx"), written, nil},
-		{"outside the transaction is not", none("Find outside tx"), written, []string{`"Find outside tx"`}},
-
 		{"the writes, a read not named", writes("Lock web", "Now", "UpdateIssue", "Publish"), written, nil},
 		{"a write not named", writes("Lock web", "Now", "UpdateIssue"), written, []string{"\n  Publish issue.updated\nwant"}},
 		{"a write once more", writes("Now", "UpdateIssue", "Publish"), slices.Concat(written, []string{"UpdateIssue 7 a name"}),
@@ -61,7 +52,9 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 		{"a write not made", writes("Now", "UpdateIssue", "InsertActivities", "Publish"), written, []string{`no "InsertActivities"`, "readings were"}},
 		{"the clock read before the lock too", writes("Lock", "Now", "UpdateIssue", "Publish"), slices.Concat([]string{"Now"}, written),
 			[]string{"were:\n  Now\n  Now\n"}},
-		{"nothing written", writes("Begin", "Lock"), []string{"Begin", "Lock web", "DeletedAt", "Nowhere", "Settings", "End"}, nil},
+		{"nothing written", writes("Begin", "Lock"), []string{"Begin", "Lock web", "DeletedAt", "GetIssue 7", "End"}, nil},
+		{"a call under a verb no list has", writes("Begin", "Lock"), []string{"Begin", "Lock web", "Obliterate 7", "End"}, []string{"were:\n  Obliterate 7\nwant none"}},
+		{"a clock under its owner's name", writes("Begin"), []string{"Begin", "Answers.Now"}, []string{"were:\n  Answers.Now\nwant none"}},
 		{"something written", writes("Begin"), []string{"Begin", "Next web", "End"}, []string{"were:\n  Next web\nwant none"}},
 		{"written in lower case", writes("begin write", "now"), []string{"begin write", "now", "insert"}, []string{"were:\n  now\n  insert\nwant:\n  now"}},
 
@@ -84,6 +77,41 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 				if !strings.Contains(said, tt.want[i]) {
 					t.Errorf("failed with %q, want it to name %s", said, tt.want[i])
 				}
+			}
+		})
+	}
+}
+
+// WantNone fails a call that was made, and a name under which no fake of the
+// package logs a method that the package calls: one misspelt, one a port's
+// method no longer has, one no fake logs. It would hold nothing.
+func TestWantNone(t *testing.T) {
+	t.Chdir("testdata/usecase")
+	calls := []string{"Enter web outside tx", "Begin", "Answers.Now"}
+	for _, tt := range []struct {
+		step string
+		want string // what the failure says, "" for none
+	}{
+		{"LockMany", ""},
+		{"LockMany web", ""},
+		{"Enter outside tx", `a call of "Enter outside tx"; want none`},
+		{"Enter", `a call of "Enter"; want none`},
+		{"Enter ops", ""},
+		{"Begin", `a call of "Begin"; want none`},
+		{"Answers.Now", `a call of "Answers.Now"; want none`},
+		{"Entr", `as "Entr", so no call`},
+		{"Lock", `as "Lock", so no call`},
+		{"Now", `as "Now", so no call`},
+		{"Renamed", `as "Renamed", so no call`},
+		{"Before", `as "Before", so no call`},
+		{"Silent", `as "Silent", so no call`},
+		{"Forgotten", `as "Forgotten", so no call`},
+	} {
+		t.Run(tt.step, func(t *testing.T) {
+			var got failures
+			sharedtest.WantNone(&got, calls, tt.step)
+			if said := strings.Join(got.said, "\n"); (tt.want == "") != (said == "") || !strings.Contains(said, tt.want) {
+				t.Errorf("failed with %q; want %q", said, tt.want)
 			}
 		})
 	}

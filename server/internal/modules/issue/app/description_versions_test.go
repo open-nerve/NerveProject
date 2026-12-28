@@ -39,6 +39,7 @@ func TestDescriptionVersionPages(t *testing.T) {
 	for _, limit := range []int{1, 50, 100} {
 		t.Run(line("limit", limit), func(t *testing.T) {
 			_, w, id := newUpdate()
+			gated(w, nil)
 			f := &versionReads{log: w.log, rows: []domain.DescriptionVersion{{ID: alice, IssueID: id, LastSavedAt: clockNow}, {ID: bob, IssueID: id, LastSavedAt: clockNow}}}
 			page, err := versionList(w, f).Execute(as(alice), id, &limit, nil)
 			if err != nil {
