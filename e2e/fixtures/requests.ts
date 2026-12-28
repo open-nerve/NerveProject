@@ -226,3 +226,9 @@ export async function wrote(
   const answer = await answerTo(page, method, path, async () => void (await act()));
   return [writes[at]?.body, answer.status()];
 }
+
+/** nerve's answer that refuses a request, a problem of status and code. */
+export function problem(status: number, title: string, code: string) {
+  const body = JSON.stringify({ type: "about:blank", title, status, code });
+  return { status, contentType: "application/problem+json", body };
+}

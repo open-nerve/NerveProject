@@ -6,7 +6,7 @@
 
 // oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { cn, isComposing } from "@nerve/utils";
 // components
 import { ErrorBoundary } from "../error-boundary";
@@ -34,6 +34,17 @@ export function useInsideModal(): boolean {
  * innermost first, and the first owns it (ModalCore's onKeyDown).
  */
 const claimedEscapes = new WeakSet<Event>();
+
+let openDialogs = 0;
+/** Says on the page's root that a dialog is open (data-dialog-open), for what is shown over it: a toast covers none of its buttons. */
+function markOpenDialog() {
+  const mark = (change: 1 | -1) => {
+    openDialogs += change;
+    document.documentElement.toggleAttribute("data-dialog-open", openDialogs > 0);
+  };
+  mark(1);
+  return () => mark(-1);
+}
 
 /** How a dialog closes. Each says how it does once its content has crashed too: it would hold the page behind it. */
 type Closing =
@@ -83,6 +94,7 @@ export function ModalCore(props: Props) {
   // first, a caller's dialog mounted only while open too.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  useLayoutEffect(() => (isOpen ? markOpenDialog() : undefined), [isOpen]);
   // the dialog's element (Headless UI's, focusable from script: tabIndex -1), there while it is open
   const [dialog, setDialog] = useState<HTMLElement | null>(null);
   useEffect(() => (dialog ? keepFocusIn(dialog) : undefined), [dialog]);

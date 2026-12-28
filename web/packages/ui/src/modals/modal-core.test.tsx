@@ -173,3 +173,36 @@ describe("ModalCore, an Escape", () => {
     expect(await escape(search)).toBe(true);
   });
 });
+
+const isMarked = () => document.documentElement.hasAttribute("data-dialog-open");
+it("says on the page's root that a dialog is open for as long as one is, one over another among them", async () => {
+  const draw = (outer: boolean, inner: boolean) =>
+    act(async () =>
+      root.render(
+        <ModalCore isOpen={outer} handleClose={() => undefined}>
+          <ModalTitle>Outer</ModalTitle>
+          <button type="button">one</button>
+          <ModalCore isOpen={inner} handleClose={() => undefined}>
+            <ModalTitle>Inner</ModalTitle>
+            <button type="button">two</button>
+          </ModalCore>
+        </ModalCore>
+      )
+    );
+  const seen = [isMarked()];
+  for (const [outer, inner] of [
+    [false, false],
+    [true, false],
+    [true, true],
+    [true, false],
+    [false, false],
+    [true, false],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await draw(outer, inner);
+    seen.push(isMarked());
+  }
+  expect(seen).toEqual([false, false, true, true, true, false, true]);
+  await act(async () => root.render(null));
+  expect(isMarked()).toBe(false);
+});
