@@ -82,23 +82,38 @@ const workItems = {
   markScopeListsStale: (scope: string) => void refreshed.push(scope),
 } as unknown as RootStore["issue"];
 
-/** A tab whose store holds web's two lists, and S2's own read and progress. */
-async function loadedCycles() {
+/** The two answers of nerve's that hold S2: a cycle's fields show as the one answered last has them. */
+const LAST = ["its project's list", "its own read"] as const;
+
+/**
+ * A tab whose store holds web's two lists, and S2's own read and progress; nerve answered the list or the read last, as
+ * last names it.
+ */
+async function loadedCycles(last: (typeof LAST)[number] = "its own read") {
   refreshed.length = 0;
   const tab = await listTab(CycleStore, { issue: workItems });
-  await loadCycles(tab.nerve, tab.store, [ideasRow, currentRow, endedRow]);
+  const cycles = () => loadCycles(tab.nerve, tab.store, [ideasRow, currentRow, endedRow]);
+  const read = () => loadCycle(tab.nerve, tab.store, current);
   await loadArchivedCycles(tab.nerve, tab.store, [shelvedRow]);
-  await loadCycle(tab.nerve, tab.store, current);
+  if (last === "its own read") {
+    await cycles();
+    await read();
+  } else {
+    await read();
+    await cycles();
+  }
   await loadProgress(tab.nerve, tab.store, current, currentProgress);
   return tab;
 }
 
-/** Every value the store holds of web's cycles: its two lists, and each cycle's own read and progress. */
-const held = (store: CycleStore) => ({
-  unarchived: store.copies.unarchived.get(web.id),
-  archived: store.copies.archived.get(web.id),
-  details: [ideas, current, ended, shelved].map((cycle) => store.copies.details.get(cycle.id)),
-  progress: [ideas, current, ended, shelved].map((cycle) => store.progress.get(cycle.id)),
+/** web's cycles as its page lists them, each row in its order; and those its archive lists. */
+const shownList = (store: CycleStore) => store.getProjectCycleIds(web.id)?.map(store.getCycleRow);
+const shownArchive = (store: CycleStore) => store.getArchivedCycleIds(web.id)?.map(store.getCycleRow);
+/** What the store shows of web's cycles: the two lists, and each cycle and its progress on its own page. */
+const shown = (store: CycleStore) => ({
+  list: shownList(store),
+  archive: shownArchive(store),
+  each: [ideas, current, ended, shelved].map(({ id }) => [store.getCycleById(id), store.getCycleProgress(id)]),
 });
 
 describe("CycleStore, the changes", () => {
@@ -135,22 +150,28 @@ describe("CycleStore, the changes", () => {
     expect(store.getProjectCycleIds(ops.id)).toBeUndefined();
   });
 
-  it("changes a cycle: nerve's answer, its status too, in its row, its read and its progress; the row keeps its counts (R9)", async () => {
-    const { nerve, store } = await loadedCycles();
-    const k = nerve.calls.length;
-    // a week later: nerve answers it upcoming
-    const body = { start_date: "2026-11-16", end_date: "2026-11-22" };
-    const moved: Cycle = { ...current, ...body, status: "upcoming", updated_at: LATER };
-    const changing = await sent(nerve, () => store.update(current.id, body), ["PATCH", at(current)], json(200, moved));
-    expect(nerve.calls[k]?.body).toEqual(body);
-    expect(changing.value).toEqual(moved);
-    expect(store.copies.unarchived.get(web.id)).toEqual([ideasRow, { ...currentRow, ...moved }, endedRow]);
-    expect(store.copies.details.get(current.id)).toEqual(moved);
-    expect(store.getCycleById(current.id)).toEqual(moved);
-    expect(store.getCycleRow(current.id)).toEqual({ ...currentRow, ...moved });
-    expect(store.getCycleProgress(current.id)).toEqual({ ...currentProgress, status: "upcoming" });
-    expect(store.getActiveCycleId(web.id)).toBeNull();
-  });
+  it.each(LAST)(
+    "changes a cycle: it shows as nerve answers it, its status in its progress too, and keeps its row's counts (R9), %s having been answered last",
+    async (last) => {
+      const { nerve, store } = await loadedCycles(last);
+      const k = nerve.calls.length;
+      // a week later: nerve answers it upcoming
+      const body = { start_date: "2026-11-16", end_date: "2026-11-22" };
+      const moved: Cycle = { ...current, ...body, status: "upcoming", updated_at: LATER };
+      const changing = await sent(
+        nerve,
+        () => store.update(current.id, body),
+        ["PATCH", at(current)],
+        json(200, moved)
+      );
+      expect(nerve.calls[k]?.body).toEqual(body);
+      expect(changing.value).toEqual(moved);
+      expect(shownList(store)).toEqual([ideasRow, { ...currentRow, ...moved }, endedRow]);
+      expect(store.getCycleById(current.id)).toMatchObject(moved);
+      expect(store.getCycleProgress(current.id)).toEqual({ ...currentProgress, status: "upcoming" });
+      expect(store.getActiveCycleId(web.id)).toBeNull();
+    }
+  );
 
   it("reads the progress of a cycle whose days change again: nerve reckons its burndown over them; a refusal leaves the change and what the store had", async () => {
     const { nerve, store } = await loadedCycles();
@@ -193,7 +214,7 @@ describe("CycleStore, the changes", () => {
     const rename = () => store.update(current.id, { name: "Sprint two" });
     await sent(nerve, rename, ["PATCH", at(current)], json(200, renamed));
     // the newest copy, the archive's row, shows nerve's answer
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...between, ...renamed }, shelvedRow]);
+    expect(shownArchive(store)).toEqual([{ ...between, ...renamed }, shelvedRow]);
     expect(store.getCycleById(current.id)).toEqual({ ...between, ...renamed });
   });
 
@@ -203,8 +224,7 @@ describe("CycleStore, the changes", () => {
     const archiving = await sent(nerve, () => store.archive(ended.id), ["POST", archive(ended)], json(200, archived));
     expect(archiving.value).toEqual(archived);
     expect(store.getProjectCycleIds(web.id)).toEqual([ideas.id, current.id]);
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...endedRow, ...archived }, shelvedRow]);
-    expect(store.getCycleRow(ended.id)).toEqual({ ...endedRow, ...archived });
+    expect(shownArchive(store)).toEqual([{ ...endedRow, ...archived }, shelvedRow]);
 
     // unarchived: first of the list again, its counts kept; and so one nerve gave in the archive
     const restored: Cycle = { ...ended, updated_at: LATEST };
@@ -213,7 +233,7 @@ describe("CycleStore, the changes", () => {
     expect(unarchiving.value).toEqual(restored);
     const shelvedBack: Cycle = { ...shelved, archived_at: null, updated_at: LATEST };
     await sent(nerve, () => store.unarchive(shelved.id), ["POST", unarchive(shelved)], json(200, shelvedBack));
-    expect(store.copies.unarchived.get(web.id)).toEqual([
+    expect(shownList(store)).toEqual([
       { ...shelvedRow, ...shelvedBack },
       { ...endedRow, ...restored },
       ideasRow,
@@ -222,16 +242,16 @@ describe("CycleStore, the changes", () => {
     expect(store.getArchivedCycleIds(web.id)).toEqual([]);
   });
 
-  it("archives a cycle that ended since its progress was read: its progress then says so, its counts as they were", async () => {
+  it("archives a cycle that ended since it was read: it and its progress then say so, its counts as they were", async () => {
     const { nerve, store } = await loadedCycles();
     const archived: Cycle = { ...current, status: "completed", archived_at: LATER, updated_at: LATER };
     await sent(nerve, () => store.archive(current.id), ["POST", archive(current)], json(200, archived));
+    expect(store.getCycleById(current.id)).toEqual(archived);
     expect(store.getCycleProgress(current.id)).toEqual({ ...currentProgress, status: "completed" });
   });
 
   it("archives again a cycle archived elsewhere, in its place; one of no row the store holds gets none", async () => {
     const { nerve, store } = await loadedCycles();
-    await loadCycle(nerve, store, ended);
     // another tab archived S1, then S-1 after it; this one's list still has S1, its archive, fetched since, has both
     const elsewhere: Cycle = { ...ended, archived_at: LATER, updated_at: LATER };
     const later = cycleOf(web, "S-1", { status: "completed", archived_at: LATEST });
@@ -240,8 +260,7 @@ describe("CycleStore, the changes", () => {
     // nerve writes nothing and answers S1 as it holds it
     await sent(nerve, () => store.archive(ended.id), ["POST", archive(ended)], json(200, elsewhere));
     expect(store.getProjectCycleIds(web.id)).toEqual([ideas.id, current.id]);
-    expect(store.copies.archived.get(web.id)).toEqual(archivedRows);
-    expect(store.copies.details.get(ended.id)).toEqual(elsewhere);
+    expect(shownArchive(store)).toEqual(archivedRows);
 
     // ops's Rollout, of which the store holds its read alone and ops's empty archive: its read shows nerve's answer
     const rollout = cycleOf(ops, "Rollout", { status: "completed" });
@@ -249,7 +268,7 @@ describe("CycleStore, the changes", () => {
     await loadCycle(nerve, store, rollout);
     const rolloutArchived: Cycle = { ...rollout, archived_at: LATER, updated_at: LATER };
     await sent(nerve, () => store.archive(rollout.id), ["POST", archive(rollout)], json(200, rolloutArchived));
-    expect(store.copies.details.get(rollout.id)).toEqual(rolloutArchived);
+    expect(store.getCycleById(rollout.id)).toEqual(rolloutArchived);
     expect(store.getArchivedCycleIds(ops.id)).toEqual([]);
   });
 
@@ -280,7 +299,7 @@ describe("CycleStore, the changes", () => {
     // deleted here, it stays so whatever a change of it is answered
     const rename = () => store.update(current.id, { name: "Late" });
     await sent(nerve, rename, ["PATCH", at(current)], json(200, { ...current, name: "Late" }));
-    expect([store.copies.details.get(current.id), store.getCycleById(current.id)]).toEqual([null, undefined]);
+    expect(store.getCycleById(current.id)).toBeUndefined();
   });
 
   it("transfers an ended cycle's unfinished work items: gives how many moved, then fetches the counts nerve holds now", async () => {
@@ -315,7 +334,7 @@ describe("CycleStore, the changes", () => {
     await until(() => store.getCycleProgress(ended.id)?.live.total_issues === 3, "the source's progress");
     expect(store.getCycleProgress(current.id)).toEqual(currentNow);
     expect(store.getCycleProgress(ended.id)).toEqual(endedNow);
-    expect(store.copies.unarchived.get(web.id)).toEqual(rowsNow);
+    expect(shownList(store)).toEqual(rowsNow);
   });
 });
 
@@ -371,10 +390,12 @@ describe("CycleStore, while a fetch is out", () => {
     nerve.calls[k + 2]?.answer(json(200, current));
     await until(() => [listing, archiving, reading].every((fetch) => fetch.settled), "the fetches");
 
-    expect(store.copies.unarchived.get(web.id)).toEqual([rowOf(made), ideasRow, { ...currentThen, ...renamed }]);
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...endedRow, ...archived }, shelvedRow]);
-    expect(store.copies.details.get(current.id)).toEqual(renamed);
-    expect(listing.value).toEqual(store.copies.unarchived.get(web.id));
+    // each fetch gives what the store shows of its answer
+    expect(listing.value).toEqual([rowOf(made), ideasRow, { ...currentThen, ...renamed }]);
+    expect(archiving.value).toEqual([{ ...endedRow, ...archived }, shelvedRow]);
+    expect(reading.value).toEqual(renamed);
+    expect([shownList(store), shownArchive(store)]).toEqual([listing.value, archiving.value]);
+    expect(store.getCycleById(current.id)).toEqual(renamed);
   });
 
   it("fetches the cycles while a change is out: a fetch does not wait for it, and a refused change leaves its answer", async () => {
@@ -385,76 +406,81 @@ describe("CycleStore, while a fetch is out", () => {
       { send: () => store.archive(ended.id), request: ["POST", archive(ended)] },
       { send: () => store.fetchCycles(web.id), request: ["GET", list(web)], body: { data: relisted } }
     );
-    expect(store.copies.unarchived.get(web.id)).toEqual(relisted);
-    expect(store.copies.archived.get(web.id)).toEqual([shelvedRow]);
+    expect(shownList(store)).toEqual(relisted);
+    expect(shownArchive(store)).toEqual([shelvedRow]);
   });
 });
 
 /** A change of the store: what sends it, its request, and a refusal of nerve's. */
-type Sending = { change: string; send: (store: CycleStore) => Promise<unknown>; request: Endpoint; refusal: Response };
+type Sending = {
+  change: string;
+  send: (store: CycleStore) => Promise<unknown>;
+  request: Endpoint;
+  refusal: () => Response;
+};
 const changes: Sending[] = [
   {
     change: "a creation",
     send: (store) => store.create(web.id, { name: "S4", start_date: "2026-11-12", end_date: "2026-11-14" }),
     request: ["POST", list(web)],
-    refusal: problem(409, "planning.cycle_dates_overlap"),
+    refusal: () => problem(409, "planning.cycle_dates_overlap"),
   },
   {
     change: "a change",
     send: (store) => store.update(current.id, { name: "  " }),
     request: ["PATCH", at(current)],
-    refusal: problem(422, "validation_failed"),
+    refusal: () => problem(422, "validation_failed"),
   },
   {
     change: "a deletion",
     send: (store) => store.remove(current.id),
     request: ["DELETE", at(current)],
-    refusal: problem(403, "forbidden"),
+    refusal: () => problem(403, "forbidden"),
   },
   {
     change: "an archiving",
     send: (store) => store.archive(current.id),
     request: ["POST", archive(current)],
-    refusal: problem(409, "planning.cycle_not_completed"),
+    refusal: () => problem(409, "planning.cycle_not_completed"),
   },
   {
     change: "an unarchiving",
     send: (store) => store.unarchive(shelved.id),
     request: ["POST", unarchive(shelved)],
-    refusal: problem(409, "planning.cycles_disabled"),
+    refusal: () => problem(409, "planning.cycles_disabled"),
   },
   {
     change: "a transfer",
     send: (store) => store.transfer(ended.id, current.id),
     request: ["POST", transfer(ended)],
-    refusal: problem(422, "validation_failed"),
+    refusal: () => problem(422, "validation_failed"),
   },
 ];
 
-describe("CycleStore, a change refused or cut", () => {
+describe.each(LAST)("CycleStore, a change refused or cut, %s having been answered last", (last) => {
   it.each(changes)("fails, changing nothing, when nerve refuses $change", async ({ send, request, refusal }) => {
-    const { nerve, store } = await loadedCycles();
-    const before = held(store);
+    const { nerve, store } = await loadedCycles(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     const refused = track(send(store));
-    await inTurn(nerve, k, request, refusal);
+    await inTurn(nerve, k, request, refusal());
     await until(() => refused.settled, "the refusal");
     await vi.advanceTimersByTimeAsync(1_000);
     expect(refused.error).toBeInstanceOf(ApiError);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
     expect(refreshed).toEqual([]);
     expect(nerve.calls).toHaveLength(k + 1);
   });
 
   it("changes nothing of this generation once the session has changed: each change fails before it is sent", async () => {
-    const { nerve, api, store } = await loadedCycles();
-    const before = held(store);
+    const { nerve, api, store } = await loadedCycles(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     FakeNerve.replaceSession(api);
     const cut = changes.map(({ send }) => track(send(store)));
     await until(() => cut.every((change) => change.settled), "the changes");
     expect(cut.map((change) => change.error)).toEqual(changes.map(() => expect.any(SessionChangedError)));
     expect(nerve.calls).toHaveLength(k);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
   });
 });

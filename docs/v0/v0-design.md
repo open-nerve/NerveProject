@@ -831,8 +831,8 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 怎么写：
 
-- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
-- 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器。
+- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 在组件里用，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。只看它这一次给出什么，用 `core/lib/fake-component.ts` 的 `drawnOnce`；看重画、收起、换了账户之后的，用 `draw` 画一个用它的组件。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
+- 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器：收藏、视图、周期、模块的容器是私有的，读它过不了类型检查。同一样东西 store 有两份（列表里的一行，它自己的读取）时，只显示 nerve 后回答的那一份；一次修改写没写进每一份，就让两份轮流做后回答的那一份，各看一遍。
 - **词汇只有 `fake-dom.tsx` 一套**，每个测试里意思都一样，各文件自己的帮手不用这些名字：
 
   | 词 | 意思 |
@@ -848,7 +848,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - 用例的名字是一句话，说规则是什么，不是函数名。
 - 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
 - 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
+- 早先的写法（逐个替 store 的 hook、`fake-controls`、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 

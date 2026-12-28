@@ -59,19 +59,30 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
 });
 
-/** A tab whose store holds web's views, and Bugs's own read. */
-async function loadedViews() {
+/** The two answers of nerve's that hold Bugs: a view shows as the one answered last has it. */
+const LAST = ["its project's views", "its own read"] as const;
+
+/** A tab whose store holds web's views, and Bugs's own read; nerve answered the one last names last. */
+async function loadedViews(last: (typeof LAST)[number] = "its own read") {
   const tab = await listTab(ViewStore);
   const { nerve, store } = tab;
-  await answered(nerve, () => store.fetchProjectViews(web.id), ["GET", list(web)], { data: webViews }, "the views");
-  await answered(nerve, () => store.fetchView(bugs.id), ["GET", at(bugs)], bugs, "the view");
+  const views = () =>
+    answered(nerve, () => store.fetchProjectViews(web.id), ["GET", list(web)], { data: webViews }, "the views");
+  const read = () => answered(nerve, () => store.fetchView(bugs.id), ["GET", at(bugs)], bugs, "the view");
+  if (last === "its own read") {
+    await views();
+    await read();
+  } else {
+    await read();
+    await views();
+  }
   return tab;
 }
 
-/** Every value the store holds of web's views: its list, and each view's own read. */
-const held = (store: ViewStore) => ({
-  list: store.lists.get(web.id),
-  details: [...webViews, release].map((view) => store.details.get(view.id)),
+/** What the store shows of web's views: their list, and each view on its own page. */
+const shown = (store: ViewStore) => ({
+  list: store.getProjectViews(web.id),
+  each: [...webViews, release].map((view) => store.getViewById(view.id)),
 });
 
 describe("ViewStore, the changes", () => {
@@ -86,7 +97,7 @@ describe("ViewStore, the changes", () => {
     );
     expect(nerve.calls.at(-1)?.body).toEqual(body);
     expect(creating.value).toEqual(release);
-    expect(store.lists.get(web.id)).toEqual([release, ...webViews]);
+    expect(store.getProjectViews(web.id)).toEqual([release, ...webViews]);
     expect(store.getViewById(release.id)).toEqual(release);
 
     // of a project whose views the store has not listed: nothing is written, its fetch brings them
@@ -100,8 +111,8 @@ describe("ViewStore, the changes", () => {
     expect(store.getProjectViews(ops.id)).toBeUndefined();
   });
 
-  it("changes a view: nerve's answer replaces it in its project's views and in its read", async () => {
-    const { nerve, store } = await loadedViews();
+  it.each(LAST)("changes a view: it shows as nerve answers it, %s having been answered last", async (last) => {
+    const { nerve, store } = await loadedViews(last);
     const body: ViewUpdate = { name: "Urgent", filters: { priority: ["urgent"] } };
     const changed: View = { ...bugs, ...body, updated_at: LATER };
     const changing = await sent(
@@ -112,11 +123,10 @@ describe("ViewStore, the changes", () => {
     );
     expect(nerve.calls.at(-1)?.body).toEqual(body);
     expect(changing.value).toEqual(changed);
-    expect(store.lists.get(web.id)).toEqual([changed, mine, triage]);
-    expect(store.details.get(bugs.id)).toEqual(changed);
+    expect(store.getProjectViews(web.id)).toEqual([changed, mine, triage]);
     expect(store.getViewById(bugs.id)).toEqual(changed);
 
-    // a view the store has no read of: its row alone
+    // a view the store has no read of
     const described: View = { ...mine, description: "Mine to do", updated_at: LATER };
     await sent(
       nerve,
@@ -124,8 +134,8 @@ describe("ViewStore, the changes", () => {
       ["PATCH", at(mine)],
       json(200, described)
     );
-    expect(store.lists.get(web.id)).toEqual([changed, described, triage]);
-    expect(store.details.get(mine.id)).toBeUndefined();
+    expect(store.getProjectViews(web.id)).toEqual([changed, described, triage]);
+    expect(store.getViewById(mine.id)).toEqual(described);
   });
 
   it("writes nerve's answer to a change of nothing: the view as nerve holds it, which another tab changed", async () => {
@@ -135,11 +145,11 @@ describe("ViewStore, the changes", () => {
     const unchanged = { name: bugs.name };
     await sent(nerve, () => store.update(bugs.id, () => unchanged), ["PATCH", at(bugs)], json(200, elsewhere));
     expect(nerve.calls.at(-1)?.body).toEqual(unchanged);
-    expect(store.lists.get(web.id)).toEqual([elsewhere, mine, triage]);
-    expect(store.details.get(bugs.id)).toEqual(elsewhere);
+    expect(store.getProjectViews(web.id)).toEqual([elsewhere, mine, triage]);
+    expect(store.getViewById(bugs.id)).toEqual(elsewhere);
   });
 
-  it("deletes a view: out of its project's views, its read null; neither shows, nor once the fetches out meanwhile answer", async () => {
+  it("deletes a view: neither its project's views nor its own page show it, nor once the fetches out meanwhile answer", async () => {
     const { nerve, store } = await loadedViews();
     const k = nerve.calls.length;
     const listing = track(store.fetchProjectViews(web.id));
@@ -149,8 +159,6 @@ describe("ViewStore, the changes", () => {
     const removing = await sent(nerve, () => store.remove(bugs.id), ["DELETE", at(bugs)], noContent());
     expect(removing).toEqual({ settled: true, value: undefined });
     const gone = () => {
-      expect(store.lists.get(web.id)).toEqual([mine, triage]);
-      expect(store.details.get(bugs.id)).toBeNull();
       expect(store.getViewById(bugs.id)).toBeUndefined();
       expect(store.getProjectViews(web.id)).toEqual([mine, triage]);
     };
@@ -162,9 +170,9 @@ describe("ViewStore, the changes", () => {
     gone();
     expect(reading.value).toBeNull();
 
-    // a view the store has no read of: its row goes, and it has no read
+    // a view the store has no read of
     await sent(nerve, () => store.remove(mine.id), ["DELETE", at(mine)], noContent());
-    expect(store.lists.get(web.id)).toEqual([triage]);
+    expect(store.getProjectViews(web.id)).toEqual([triage]);
     expect(store.getViewById(mine.id)).toBeUndefined();
   });
 });
@@ -207,7 +215,7 @@ describe("ViewStore, a change in its turn", () => {
     await inTurn(nerve, k + 1, ["POST", list(web)], json(201, notes));
     await until(() => creating.every((change) => change.settled), "the two creations");
     expect(nerve.calls.slice(k).map((call) => call.body)).toEqual([{ name: "Release" }, { name: "Notes" }]);
-    expect(store.lists.get(web.id)).toEqual([notes, release, ...webViews]);
+    expect(store.getProjectViews(web.id)).toEqual([notes, release, ...webViews]);
   });
 
   it("deletes a view it finds in its turn: of one deleted before it, nerve is asked nothing", async () => {
@@ -256,25 +264,25 @@ const changes: Change[] = [
   },
 ];
 
-describe("ViewStore, a change before nerve confirms it", () => {
+describe.each(LAST)("ViewStore, a change before nerve confirms it, %s having been answered last", (last) => {
   it.each(changes)("changes nothing while nerve has not answered $change", async ({ send, request, answer }) => {
-    const { nerve, store } = await loadedViews();
-    const before = held(store);
+    const { nerve, store } = await loadedViews(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     const changing = track(send(store));
     await until(() => nerve.calls.length === k + 1, "the change");
     expect(nerve.calls[k]).toMatchObject({ method: request[0], path: request[1] });
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
     nerve.calls[k]?.answer(answer());
     await until(() => changing.settled, "the answer");
     expect(changing.error).toBeUndefined();
-    expect(held(store)).not.toEqual(before);
+    expect(shown(store)).not.toEqual(before);
   });
 
   it.each(changes)("fails with nerve's refusal, changing nothing, when nerve refuses $change", async (change) => {
-    const { nerve, store } = await loadedViews();
-    const before = held(store);
+    const { nerve, store } = await loadedViews(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     const refused = track(change.send(store));
     await inTurn(nerve, k, change.request, problem(...change.refusal));
@@ -282,19 +290,19 @@ describe("ViewStore, a change before nerve confirms it", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(refused.error).toBeInstanceOf(ApiError);
     expect(problemCode(refused.error)).toBe(change.refusal[1]);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
     expect(nerve.calls).toHaveLength(k + 1);
   });
 
   it("changes nothing of this generation once the session has changed: each change fails before it is sent", async () => {
-    const { nerve, api, store } = await loadedViews();
-    const before = held(store);
+    const { nerve, api, store } = await loadedViews(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     FakeNerve.replaceSession(api);
     const cut = changes.map(({ send }) => track(send(store)));
     await until(() => cut.every((change) => change.settled), "the changes");
     expect(cut.map((change) => change.error)).toEqual(changes.map(() => expect.any(SessionChangedError)));
     expect(nerve.calls).toHaveLength(k);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
   });
 });
