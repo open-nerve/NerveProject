@@ -57,12 +57,11 @@ test("I18 (API): visible same-sequence issues rank before title hits; hidden hig
   const dotted = fixture.cases.find((row) => row.name === "I and İ stored, İ asked");
   if (!folded || !dotted) throw new Error("the shared Unicode identifier examples are missing");
   const projects: Awaited<ReturnType<typeof createProject>>[] = [];
-  await folded.identifiers.reduce(async (before, identifier) => {
-    await before;
+  for (const identifier of folded.identifiers) {
     const project = await createProject(api, admin.token, slug, { name: identifier, identifier, network: 0 });
     await addProjectMembers(api, admin.token, project.id, [{ member_id: member.id, role: 15 }]);
     projects.push(project);
-  }, Promise.resolve());
+  }
   const [plain, dottedProject] = projects;
   if (!plain || !dottedProject) throw new Error("missing visible projects");
   const a = await createIssue(api, member.token, plain.id, { name: "Orbit release" });
@@ -133,10 +132,9 @@ test("I18 (API): relation selection excludes every live stored type in both dire
   const { admin, member, slug } = await searchWorld(api, info);
   const project = await createProject(api, admin.token, slug, { name: "Relations", identifier: "REL" });
   const other = await createProject(api, admin.token, slug, { name: "Other", identifier: "OTHER" });
-  await [project, other].reduce(async (before, p) => {
-    await before;
+  for (const p of [project, other]) {
     await addProjectMembers(api, admin.token, p.id, [{ member_id: member.id, role: 15 }]);
-  }, Promise.resolve());
+  }
   const source = await createIssue(api, member.token, project.id, { name: "Related" });
   const allowed = await createIssue(api, member.token, other.id, { name: "Related" });
   const relations: {
@@ -146,8 +144,7 @@ test("I18 (API): relation selection excludes every live stored type in both dire
   const directions = (["relates_to", "duplicate", "blocked_by"] as const).flatMap((relation_type) =>
     [false, true].map((reverse) => ({ relation_type, reverse }))
   );
-  await directions.reduce(async (before, { relation_type, reverse }) => {
-    await before;
+  for (const { relation_type, reverse } of directions) {
     const target = await createIssue(api, member.token, other.id, { name: "Related" });
     // blocked_by is stored as requested; unlike blocking it does not swap endpoints.
     const [relation] = await createIssueRelations(api, member.token, reverse ? target.id : source.id, {
@@ -156,7 +153,7 @@ test("I18 (API): relation selection excludes every live stored type in both dire
     });
     if (!relation) throw new Error("the new relation is missing");
     relations.push({ relation, target });
-  }, Promise.resolve());
+  }
   const query = { q: "Related", for: "relation" as const, issue_id: source.id };
   expectIssueList(await searchIssues(api, member.token, slug, query), [allowed.id]);
   expectIssueList(await searchIssues(api, member.token, slug, { ...query, limit: 1 }), [allowed.id]);
@@ -257,13 +254,12 @@ test("I18 (page): native command search keeps relevance order, exact Unicode and
   const ranked = (await searchIssues(api, seed.member.token, seed.slug, { q: numeric })).data;
   expect(ranked.map((issue) => issue.id)).toEqual([b.id, a.id]);
   expect(ranked.every((issue) => !issue.name.includes(numeric))).toBe(true);
-  await [
+  for (const { q, ids } of [
     { q: "中文", ids: [chinese.id] },
     { q: "%_\\", ids: [literal.id] },
     { q: "WEB-1", ids: [a.id] },
     { q: numeric, ids: ranked.map((issue) => issue.id) },
-  ].reduce(async (previous, { q, ids }) => {
-    await previous;
+  ]) {
     await input.fill(q);
     await expect(results).toHaveCount(ids.length);
     await expect
@@ -271,7 +267,7 @@ test("I18 (page): native command search keeps relevance order, exact Unicode and
       .toEqual(ids.map((id) => `issue-${id}`));
     expect(queries.at(-1)?.get("q")).toBe(q);
     expect(queries.at(-1)?.has("project_id")).toBe(false);
-  }, Promise.resolve());
+  }
   await input.fill("cAtAloG");
   const projectResult = page.getByRole("option", { name: "Command Catalog", exact: true });
   await expect(projectResult).toBeVisible();

@@ -293,11 +293,11 @@ test("H17 (API): bob records his visits, and lists the last of each target he ma
     const ns: Issue[] = [];
     for (let n = 1; n <= 19; n++) {
       const body = { name: `N${n}`, parent_id: n === 2 ? ns[0]?.id : undefined };
-      // eslint-disable-next-line no-await-in-loop -- N2 is made under N1, and the work items are numbered in turn.
+      // N2 is made under N1, and the work items are numbered in turn.
       ns.push(await createIssue(api, alice.token, web.id, body));
     }
     for (const n of ns.slice(0, 18)) {
-      // eslint-disable-next-line no-await-in-loop -- Each visit is later than the one before it.
+      // Each visit is later than the one before it.
       await recordVisit(api, as(bob), issueOf(n.id));
     }
     expect(await stored(bob), "bob's visits in acme before his twenty-first").toHaveLength(20);

@@ -138,8 +138,7 @@ for (const reason of ["archive", "guest"] as const) {
     const { watch } = await openIssueList(page, { ...seed, member, path });
     await issueRow(page, issue.id).click();
     const peek = peekView(page);
-    await ["Side Peek", "Modal", "Full Screen"].reduce(async (prior, layout) => {
-      await prior;
+    for (const layout of ["Side Peek", "Modal", "Full Screen"]) {
       await peek.getByRole("button", { name: "Toggle peek view layout", exact: true }).click();
       await page.getByRole("option", { name: layout, exact: true }).click();
       await expect(peek.getByText(issue.name, { exact: true })).toBeVisible();
@@ -153,7 +152,7 @@ for (const reason of ["archive", "guest"] as const) {
       await expect(page.getByRole("menu")).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
       await page.keyboard.press("Escape");
-    }, Promise.resolve());
+    }
     expect(await issueRead(api, seed.member.token, issue.id)).toMatchObject({ issue: { parent_id: parent.id } });
     expect(watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) \/api\/v0\/issues\//.test(request))).toEqual([]);
     await expectListPageQuiet(page, watch);

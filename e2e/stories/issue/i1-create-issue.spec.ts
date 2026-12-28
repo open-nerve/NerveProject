@@ -50,13 +50,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   const save = saveButton(form);
   const path = `/api/v0/projects/${seed.project.id}/issues`;
   const bodies = await bodiesSentTo(page, "POST", path);
-  await (
-    [
-      ["   ", "Title is required"],
-      ["x".repeat(256), "Too long"],
-    ] as const
-  ).reduce(async (previous, [value, description]) => {
-    await previous;
+  for (const [value, description] of [
+    ["   ", "Title is required"],
+    ["x".repeat(256), "Too long"],
+  ] as const) {
     await title.fill(value!);
     const focuses = await recordFocuses(page);
     await save.click();
@@ -64,7 +61,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     expect((await focuses()).at(-1)).toEqual({ id: "name", invalid: "true", description });
     expect(bodies).toEqual([]);
     await expect(title).toBeVisible();
-  }, Promise.resolve());
+  }
   await inputTextIncludingControls(title, "Invalid\u0000title");
   const focuses = await recordFocuses(page);
   expect((await answerTo(page, "POST", path, () => save.click())).status()).toBe(422);
@@ -103,13 +100,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await page.getByRole("option", { name: "Bug", exact: true }).click();
   await page.getByRole("option", { name: "UI", exact: true }).click();
   await title.click();
-  await (
-    [
-      ["Start date", 10],
-      ["Due date", 20],
-    ] as const
-  ).reduce(async (previous, [label, day]) => {
-    await previous;
+  for (const [label, day] of [
+    ["Start date", 10],
+    ["Due date", 20],
+  ] as const) {
     await form.getByRole("button", { name: label, exact: true }).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
     await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
@@ -119,7 +113,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
       await expect(title).toBeVisible();
     }
     await calendar.getByRole("button", { name: new RegExp(`November ${day}th, ${year}`) }).click();
-  }, Promise.resolve());
+  }
   expect(
     await form
       .locator("[tabindex]")

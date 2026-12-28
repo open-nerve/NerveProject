@@ -109,8 +109,7 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
   const seed = await issueListProject(api, info);
   await createIssue(api, seed.member.token, seed.project.id, { name: "Display row" });
   const { watch } = await openIssueList(page, seed);
-  await [1280, 390].reduce(async (previous, width) => {
-    await previous;
+  for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const display = displayButton(page);
     await display.focus();
@@ -138,7 +137,7 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(display).toBeFocused();
-  }, Promise.resolve());
+  }
   const layout = page.getByRole("button", { name: "Layout", exact: true });
   await expect(layout).toHaveCount(1);
   await expect(layout.locator("button")).toHaveCount(0);
@@ -162,11 +161,9 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
   const peek = peekView(page);
   await expect(peek.getByText("Filter child", { exact: true })).toBeVisible();
   const toolbar = displayButton(peek).locator("../..");
-  await [720, 500].reduce(async (sized, height) => {
-    await sized;
+  for (const height of [720, 500]) {
     await page.setViewportSize({ width: 1280, height });
-    await ["Display", "Filters"].reduce(async (previous, name) => {
-      await previous;
+    for (const name of ["Display", "Filters"]) {
       const trigger = toolbar.getByRole("button", { name, exact: true });
       await trigger.focus();
       await page.keyboard.press("Enter");
@@ -209,8 +206,8 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
       await expect(panel).toHaveCount(0);
       await expect(trigger).toBeFocused();
       await expect(peek.getByText("Filter child", { exact: true })).toBeVisible();
-    }, Promise.resolve());
-  }, Promise.resolve());
+    }
+  }
   await expectListPageQuiet(page, watch);
 });
 
@@ -330,8 +327,7 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
       await groupByToggle(page).locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
     },
   ];
-  await actions.reduce(async (prior, action, index) => {
-    await prior;
+  for (const [index, action] of actions.entries()) {
     expect((await answerTo(page, "PATCH", path, action)).status()).toBe(403);
     await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -348,7 +344,7 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
       display_filters: { layout: "list", group_by: null },
       display_properties: prefs.display_properties,
     });
-  }, Promise.resolve());
+  }
   refuse = false;
   expect((await answerTo(page, "PATCH", path, actions[2]!)).status()).toBe(200);
   await page.keyboard.press("Escape");

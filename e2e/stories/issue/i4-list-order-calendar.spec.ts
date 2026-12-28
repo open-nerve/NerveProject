@@ -42,23 +42,21 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
   await createWorkspace(api, admin.token, { name: "Acme", slug });
   const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
   const people: Awaited<ReturnType<typeof newAccount>>[] = [];
-  await ["Alpha", "Beta", "Zebra"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Alpha", "Beta", "Zebra"]) {
     const who = await newAccount(api, info, name);
     await named(api, who.token, { display_name: name });
     await inviteAndAccept(api, admin.token, slug, who, 15);
     await addProjectMembers(api, admin.token, project.id, [{ member_id: who.id, role: 15 }]);
     people.push(who);
-  }, Promise.resolve());
+  }
   const [alpha, beta, zebra] = people;
   if (!alpha || !beta || !zebra) throw new Error("missing named assignees");
   const labels: Awaited<ReturnType<typeof createLabel>>[] = [];
   const states: Awaited<ReturnType<typeof createState>>[] = [];
-  await ["Alpha", "Beta", "Zebra"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Alpha", "Beta", "Zebra"]) {
     labels.push(await createLabel(api, admin.token, project.id, { name }));
     states.push(await createState(api, admin.token, project.id, { name, color: "#123456", group: "unstarted" }));
-  }, Promise.resolve());
+  }
   const [la, lb, lz] = labels,
     [sa, sb, sz] = states;
   if (!la || !lb || !lz || !sa || !sb || !sz) throw new Error("missing sort catalogs");
@@ -93,10 +91,9 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
   const cycleAlpha = await createCycle(api, admin.token, project.id, { name: "Alpha" });
   const cycleBeta = await createCycle(api, admin.token, project.id, { name: "Beta" });
   const modules: Awaited<ReturnType<typeof createModule>>[] = [];
-  await ["Alpha", "Beta", "Zebra"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Alpha", "Beta", "Zebra"]) {
     modules.push(await createModule(api, admin.token, project.id, { name }));
-  }, Promise.resolve());
+  }
   const [ma, mb, mz] = modules;
   if (!ma || !mb || !mz) throw new Error("missing sort modules");
   await updateIssue(api, admin.token, p.id, { cycle_id: cycleBeta.id, module_ids: [mz.id, ma.id] });
@@ -104,10 +101,9 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
   await updateIssue(api, admin.token, p.id, { sort_order: 30 });
   await updateIssue(api, admin.token, q.id, { sort_order: 10 });
   await updateIssue(api, admin.token, r.id, { sort_order: 20 });
-  await [p, p, r].reduce(async (before, parent) => {
-    await before;
+  for (const parent of [p, p, r]) {
     await createIssue(api, admin.token, project.id, { name: "Child", parent_id: parent.id });
-  }, Promise.resolve());
+  }
   const uq = await updateIssue(api, admin.token, q.id, { name: "Q updated" });
   const up = await updateIssue(api, admin.token, p.id, { name: "P updated" });
   const ur = await updateIssue(api, admin.token, r.id, { name: "R updated" });
@@ -147,14 +143,12 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
     "-attachment_count": idOrder.toReversed(),
   } satisfies Record<IssueListOrder, string[]>;
   expect(Object.keys(orders)).toHaveLength(27);
-  await (Object.keys(orders) as IssueListOrder[]).reduce(async (before, order_by) => {
-    await before;
+  for (const order_by of Object.keys(orders) as IssueListOrder[]) {
     await test.step(`${order_by}: second page, terminal page, exact identities`, async () => {
       const wanted = orders[order_by];
       const seen: string[] = [];
       let cursor: string | undefined;
-      await wanted.reduce(async (prior, id, n) => {
-        await prior;
+      for (const [n, id] of wanted.entries()) {
         const page = await listIssues(api, admin.token, project.id, { order_by, limit: 1, sub_issue: false, cursor });
         expectIssuePage(page, [id], 3, n < 2);
         seen.push(...(page.data ?? []).map((row) => row.id));
@@ -164,11 +158,11 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
         expect(page.data?.[0]?.link_count).toBe(0);
         expect(page.data?.[0]?.attachment_count).toBe(0);
         cursor = page.next_cursor ?? undefined;
-      }, Promise.resolve());
+      }
       expect(seen).toEqual(wanted);
       expect(new Set(seen).size).toBe(3);
     });
-  }, Promise.resolve());
+  }
   const range = await listIssues(api, admin.token, project.id, {
     sub_issue: false,
     target_date: ["2026-10-01..2026-10-31"],
@@ -214,19 +208,17 @@ test("I4 (API): link counts 0/1/2/2 traverse two limit-two pages in both directi
   const page = await startLinkPage();
   try {
     const removable = await createIssueLink(api, writer.token, one.id, { url: `${page.url}?one` });
-    await [twoA, twoB].reduce(async (before, issue) => {
-      await before;
+    for (const issue of [twoA, twoB]) {
       await createIssueLink(api, writer.token, issue.id, { url: `${page.url}?first` });
       // Counts include another author and links before or after crawler metadata arrives.
       await createIssueLink(api, admin.token, issue.id, { url: `${page.url}?second` });
-    }, Promise.resolve());
+    }
     const tied = [twoA.id, twoB.id].toSorted();
     const orders = {
       link_count: [zero.id, one.id, ...tied],
       "-link_count": [...tied.toReversed(), one.id, zero.id],
     };
-    await (["link_count", "-link_count"] as const).reduce(async (before, order_by) => {
-      await before;
+    for (const order_by of ["link_count", "-link_count"] as const) {
       await test.step(`${order_by}: two exact pages, no duplicated or missing identity`, async () => {
         const expected = orders[order_by];
         const first = await listIssues(api, writer.token, project.id, { order_by, limit: 2 });
@@ -242,7 +234,7 @@ test("I4 (API): link counts 0/1/2/2 traverse two limit-two pages in both directi
         expect(new Set(rows.map((row) => row.id)).size).toBe(4);
         expect(rows.map((row) => row.link_count)).toEqual(order_by === "link_count" ? [0, 1, 2, 2] : [2, 2, 1, 0]);
       });
-    }, Promise.resolve());
+    }
     const before = await searchIssues(api, writer.token, slug, { q: `LINKS-${one.sequence_id}` });
     expectIssueList(before, [one.id]);
     expect(before.data[0]?.link_count).toBe(1);
@@ -296,12 +288,11 @@ test.describe("calendar in UTC+14", () => {
     const available = await createIssue(api, member.token, project.id, { name: "Available undated" });
     await createIssue(api, member.token, project.id, { name: "Starts too late", start_date: `${year}-12-25` });
     const crowded: Awaited<ReturnType<typeof createIssue>>[] = [];
-    await [0, 1, 2, 3, 4].reduce(async (prior, index) => {
-      await prior;
+    for (const index of [0, 1, 2, 3, 4]) {
       crowded.push(
         await createIssue(api, member.token, project.id, { name: `Crowded ${index}`, target_date: crowdedDate })
       );
-    }, Promise.resolve());
+    }
     const prefs = await readProjectPreferences(api, member.token, project.id);
     await saveListPreferences(api, seed, {
       filters: {},

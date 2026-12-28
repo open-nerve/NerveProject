@@ -46,23 +46,21 @@ async function visit(page: Page, tour: Tour, w: TourWorld, known: string[], afte
   const all = ["Acme", "WEB", "OLD", ...Object.values(NAMES), ...Object.values(w), ...known];
   // the same address in another layout is the list's own step below
   const stops = stopsOf(tour).filter(({ page: name }) => name !== "the work items, as a board");
-  await stops.reduce(async (prior, stop) => {
-    await prior;
+  for (const stop of stops) {
     await test.step(stop.page, async () => {
       await page.goto(addressIn(stop.address ?? stop.route, w));
       if (stop.redirectsTo) await expectArrival(page, addressIn(stop.redirectsTo, w));
       await expectNoEnglish(page, all, stop.page);
       if (stop.page === "the work items, as a list")
-        await ["看板布局", "日历布局", "表格布局"].reduce(async (before, layout) => {
-          await before;
+        for (const layout of ["看板布局", "日历布局", "表格布局"]) {
           const button = page.getByRole("button", { name: layout, exact: true });
           await button.click();
           await expect(button).toHaveAttribute("aria-pressed", "true");
           await expectNoEnglish(page, all, `${stop.page}, then ${layout}`);
-        }, Promise.resolve());
+        }
     });
     await after?.(stop.route);
-  }, Promise.resolve());
+  }
 }
 
 test("S7 (page): the pages of the workspace and of its project, the work items in each layout among them, as an account whose language is Chinese loads them", async ({

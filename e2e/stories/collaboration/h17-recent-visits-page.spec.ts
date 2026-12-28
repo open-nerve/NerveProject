@@ -264,10 +264,9 @@ test("H17 (page): bob's home lists his recents, by filter, each row a peek or a 
   const visits = [visitOf("issue", note), visitOf("project", app), visitOf("issue", gone)];
   const { webLink, fixLink, appLink, noteLink, page, watch, recorded } =
     await test.step("His visits, Note's first, Web's last, recorded through the API one after another; then Gone deleted", async () => {
-      await [...visits, visitOf("issue", fix), visitOf("project", web)].reduce(async (before, body) => {
-        await before;
+      for (const body of [...visits, visitOf("issue", fix), visitOf("project", web)]) {
         await recordVisit(api, bob.token, body);
-      }, Promise.resolve());
+      }
       expect(await issueDeleted(api, alice.token, gone.id)).toEqual({ status: 204 });
       const [webLink, fixLink, appLink, noteLink] = [
         issuesPath(slug, web.id),

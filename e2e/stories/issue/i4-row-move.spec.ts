@@ -29,10 +29,9 @@ for (const layout of ["list", "kanban"] as const) {
     // more than the window shows, so that the ends are out of sight of each other; few enough to be read at once
     const names = Array.from({ length: 28 }, (_, at) => `Item ${String(at + 1).padStart(2, "0")}`);
     const ids = new Map<string, string>();
-    await names.reduce(async (before, name) => {
-      await before;
+    for (const name of names) {
       ids.set(name, (await createIssue(api, token, seed.project.id, { name })).id);
-    }, Promise.resolve());
+    }
     const { display_filters } = await readProjectPreferences(api, token, seed.project.id);
     await saveListPreferences(api, seed, {
       display_filters: { ...display_filters, layout, group_by: "state_id", order_by: "sort_order" },

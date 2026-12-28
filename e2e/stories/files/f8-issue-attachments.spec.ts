@@ -96,15 +96,13 @@ fileStory(
       [a.id, "attachment;"],
       [image.id, "inline;"],
     ]) {
-      // eslint-disable-next-line no-await-in-loop -- Each capability is checked independently.
+      // Each capability is checked independently.
       const content = await fileContent(api, w.other.token, id!);
       expect(Date.parse(content.expires_at) - Date.now()).toBeGreaterThan(290_000);
       expect(Date.parse(content.expires_at) - Date.now()).toBeLessThanOrEqual(65 * 60_000);
-      // eslint-disable-next-line no-await-in-loop
       const response = await fetch(content.url, { credentials: "omit", signal: AbortSignal.timeout(15_000) });
       expect(response.status).toBe(200);
       expect(response.headers.get("content-disposition")).toContain(disposition);
-      // eslint-disable-next-line no-await-in-loop
       expect(Buffer.from(await response.arrayBuffer())).toEqual(id === a.id ? aBytes : filePixel);
     }
     expect(await issueRead(api, w.other.token, w.issue.id)).toMatchObject({

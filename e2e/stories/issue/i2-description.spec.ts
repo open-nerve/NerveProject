@@ -29,7 +29,7 @@ import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList, type ListProject } from "../../fixtures/issue-list-page";
 import { composeSpelled, spellIn } from "../../fixtures/dialogs";
 import { expectDecoded } from "../../fixtures/profile-images-page";
@@ -193,7 +193,7 @@ async function projectWithAuthor(api: Api, info: TestInfo) {
 
 /**
  * Opens the work item issue and, once its description shows what shown checks, clicks into it and out again, and waits
- * twice as long as an edit waits for its save: the page sends none, and the description, its versions and its activity
+ * past an edit's save (pastAutosave): the page sends none, and the description, its versions and its activity
  * are what they were, to the letter. Then ends the paragraph that reads text with more words, and resolves with the
  * description as that edit's save stored it.
  */
@@ -214,7 +214,7 @@ async function readThenEdited(
   await expect(editor).toBeFocused();
   await issueTitle(page).click();
   await expect(editor).not.toBeFocused();
-  await page.waitForTimeout(3_500);
+  await pastAutosave(page);
   expect(saves()).toEqual([]);
   expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
 

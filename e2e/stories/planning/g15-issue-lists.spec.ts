@@ -49,29 +49,26 @@ test("G15 (API): Web's work items filtered and grouped by cycle and by module", 
 
   await test.step("Filtered, in the order they were made", async () => {
     // The values of a field alternatives, different fields intersecting.
-    await (
-      [
-        ["Alpha", { cycle_id: [alpha.id] }, [write]],
-        ["Old, archived", { cycle_id: [old.id] }, [ship]],
-        ["no cycle", { cycle_id: ["none"] }, [idea, left]],
-        ["no cycle or Alpha", { cycle_id: ["none", alpha.id] }, [write, idea, left]],
-        ["Core or Docs", { module_id: [core.id, docs.id] }, [fix, write, plan]],
-        ["Done, archived", { module_id: [done.id] }, [ship]],
-        ["no module", { module_id: ["none"] }, [idea, left]],
-        ["Beta or Old, and Bug", { cycle_id: [beta.id, old.id], label_id: [bug.id] }, [fix, ship]],
-        ["no cycle, and Bug", { cycle_id: ["none"], label_id: [bug.id] }, [idea]],
-        ["Beta and Docs", { cycle_id: [beta.id], module_id: [docs.id] }, [fix]],
-        ["Alpha and Core", { cycle_id: [alpha.id], module_id: [core.id] }, []],
-      ] satisfies [string, IssueQuery, { id: string }[]][]
-    ).reduce(async (before, [name, query, want]) => {
-      await before;
+    for (const [name, query, want] of [
+      ["Alpha", { cycle_id: [alpha.id] }, [write]],
+      ["Old, archived", { cycle_id: [old.id] }, [ship]],
+      ["no cycle", { cycle_id: ["none"] }, [idea, left]],
+      ["no cycle or Alpha", { cycle_id: ["none", alpha.id] }, [write, idea, left]],
+      ["Core or Docs", { module_id: [core.id, docs.id] }, [fix, write, plan]],
+      ["Done, archived", { module_id: [done.id] }, [ship]],
+      ["no module", { module_id: ["none"] }, [idea, left]],
+      ["Beta or Old, and Bug", { cycle_id: [beta.id, old.id], label_id: [bug.id] }, [fix, ship]],
+      ["no cycle, and Bug", { cycle_id: ["none"], label_id: [bug.id] }, [idea]],
+      ["Beta and Docs", { cycle_id: [beta.id], module_id: [docs.id] }, [fix]],
+      ["Alpha and Core", { cycle_id: [alpha.id], module_id: [core.id] }, []],
+    ] satisfies [string, IssueQuery, { id: string }[]][]) {
       await test.step(`filtered by ${name}`, async () => {
         expectIssuePage(
           await listed(query),
           want.map((i) => i.id)
         );
       });
-    }, Promise.resolve());
+    }
   });
 
   await test.step("Grouped, a work item a page: each group's total and first page, none's last", async () => {
@@ -82,17 +79,15 @@ test("G15 (API): Web's work items filtered and grouped by cycle and by module", 
       expect(Object.keys(page).toSorted()).toEqual(["groups", "total"]);
       expect(page.total, "the list's total").toBe(total);
       expect(page.groups?.map(seen), "the groups").toEqual(inKeyOrder(groups).map(([key, items]) => shown(key, items)));
-      await groups.reduce(async (before, [key, items]) => {
-        await before;
+      for (const [key, items] of groups) {
         let cursor = page.groups?.find((g) => g.key === key)?.next_cursor ?? undefined;
-        await items.slice(1).reduce(async (prior, item, n) => {
-          await prior;
+        for (const [n, item] of items.slice(1).entries()) {
           if (!cursor) throw new Error(`the group ${key} has no next page`);
           const next = await listed({ ...query, limit: 1, group_key: key, cursor });
           expectGroupPage(next, [item.id], items.length, total, n < items.length - 2);
           cursor = next.next_cursor ?? undefined;
-        }, Promise.resolve());
-      }, Promise.resolve());
+        }
+      }
     };
     await test.step("grouped by cycle", () =>
       expectGroups(
@@ -159,17 +154,14 @@ test("G15 (API): Web's work items filtered and grouped by cycle and by module", 
           ["none", [2, [["none", [idea, left]]]]],
         ]).map(([key, [total, cells]]) => [key, total, inKeyOrder(cells).map(([cell, items]) => shown(cell, items))])
       );
-      await (
-        [
-          [beta.id, core.id, plan],
-          ["none", "none", left],
-        ] as const
-      ).reduce(async (before, [group, cell, item]) => {
-        await before;
+      for (const [group, cell, item] of [
+        [beta.id, core.id, plan],
+        ["none", "none", left],
+      ] as const) {
         const cursor = lanes.groups?.find((g) => g.key === group)?.subgroups?.find((c) => c.key === cell)?.next_cursor;
         if (!cursor) throw new Error(`the cell ${group}/${cell} has no next page`);
         expectGroupPage(await listed({ ...query, group_key: group, sub_group_key: cell, cursor }), [item.id], 2, 6);
-      }, Promise.resolve());
+      }
     });
   });
 
@@ -237,16 +229,14 @@ test("G15 (API): Web's work items ordered by cycle name and by module name both 
     module_name: [...ids(fix, plan), deploy.id, write.id, ship.id, ...ids(idea, left)],
     "-module_name": [ship.id, write.id, deploy.id, ...idsDown(fix, plan), ...idsDown(idea, left)],
   } satisfies typeof web;
-  await (Object.keys(web) as (keyof typeof web)[]).reduce(async (before, order_by) => {
-    await before;
+  for (const order_by of Object.keys(web) as (keyof typeof web)[]) {
     await test.step(`Web's list by ${order_by}, two a page`, () =>
       expectPages(
         (cursor) => listIssues(api, w.admin.token, w.web.id, { order_by, limit: 2, cursor }),
         web[order_by],
         2
       ));
-    await [w.browser, w.mem.token].reduce(async (prior, token) => {
-      await prior;
+    for (const token of [w.browser, w.mem.token]) {
       await test.step(`mem's work items by ${order_by}, three a page`, () =>
         expectPages(
           (cursor) =>
@@ -254,6 +244,6 @@ test("G15 (API): Web's work items ordered by cycle name and by module name both 
           mine[order_by],
           3
         ));
-    }, Promise.resolve());
-  }, Promise.resolve());
+    }
+  }
 });

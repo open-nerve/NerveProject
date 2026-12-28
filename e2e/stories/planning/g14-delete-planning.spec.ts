@@ -14,10 +14,10 @@ import {
   expectModuleRows,
   expectPlanningActivity,
   lastWrite,
+  type LastWrite,
   moduleJoined,
   moduleLeft,
   wrote,
-  type LastWrite,
 } from "../../fixtures/assert/issue-planning";
 import { byId } from "../../fixtures/assert/issue";
 import { login } from "../../fixtures/auth";

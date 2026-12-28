@@ -47,7 +47,7 @@ async function accounts(
 ) {
   const emails = Array.from({ length: n }, (_, k) => emailFor(info, `${label}-${k + 1}`));
   for (const email of emails) {
-    // eslint-disable-next-line no-await-in-loop -- compose runs one users create at a time, as a person would
+    // compose runs one users create at a time, as a person would
     await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
   }
   return emails;
@@ -139,7 +139,7 @@ test("K16 (drill): the release image, installed as README says, idles under 50×
     reading[at] = { seconds: (performance.now() - end) / 1000, ...(await measure.read()) };
   };
   for (const at of idle) {
-    // eslint-disable-next-line no-await-in-loop -- the reads at 60, 180 and 600 s are the method itself
+    // the reads at 60, 180 and 600 s are the method itself
     await readAt(at);
   }
   const [r60, r180, r600] = idle.map((at) => reading[at]);
@@ -151,9 +151,9 @@ test("K16 (drill): the release image, installed as README says, idles under 50×
   const sampler = (async () => {
     const from = performance.now();
     for (let k = 1; sampling.on; k++) {
-      // eslint-disable-next-line no-await-in-loop -- one read every 200 ms while the logins run
+      // one read every 200 ms while the logins run
       samples.push((await measure.read()).VmRSS);
-      // eslint-disable-next-line no-await-in-loop -- the next 200 ms tick
+      // the next 200 ms tick
       await sleep(Math.max(0, from + k * 200 - performance.now()));
     }
   })();
@@ -174,9 +174,9 @@ test("K16 (drill): the release image, installed as README says, idles under 50×
   const trail: number[] = [];
   let back: number | null = null;
   for (let k = 1; k <= 36 && back === null; k++) {
-    // eslint-disable-next-line no-await-in-loop -- every 5 s: the method
+    // every 5 s: the method
     await sleep(Math.max(0, fell + k * 5000 - performance.now()));
-    // eslint-disable-next-line no-await-in-loop -- the read of this tick
+    // the read of this tick
     const vmRSS = (await measure.read()).VmRSS;
     trail.push(vmRSS);
     if (vmRSS <= target) back = (performance.now() - fell) / 1000;
@@ -262,16 +262,16 @@ test("the M2 handoff's measurements (drill): what argon2, the failure gate and a
     token = (await login(api, email)).access_token;
   };
   for (const email of [...cpu, ...cpu]) {
-    // eslint-disable-next-line no-await-in-loop -- 2 s between logins: the login buckets' refill, not a wait for an event
+    // 2 s between logins: the login buckets' refill, not a wait for an event
     await sleep(Math.max(0, last + 2000 - performance.now()));
     last = performance.now();
-    // eslint-disable-next-line no-await-in-loop -- one login at a time: what each costs
+    // one login at a time: what each costs
     logins.push(await costOf(() => signIn(email)));
   }
   const changes: { ms: number; cpuMs: number }[] = [];
   for (const k of [1, 2, 3]) {
     const body = { current_password: k === 1 ? password : `${password}-${k - 1}`, new_password: `${password}-${k}` };
-    // eslint-disable-next-line no-await-in-loop -- each change starts from the password the one before set
+    // each change starts from the password the one before set
     const cost = await costOf(async () => {
       const { response, error } = await api.POST("/api/v0/me/change-password", { body, headers: bearer(token) });
       expect(response.status, `change the password (${k}): ${JSON.stringify(error)}`).toBe(204);
@@ -292,10 +292,10 @@ test("the M2 handoff's measurements (drill): what argon2, the failure gate and a
   const owner = (await login(api, installed.email)).access_token;
   const rounds: { n: number; answers: { id: string; status: number; code?: string }[] }[] = [];
   for (const n of [30, 60, 90, 120]) {
-    // eslint-disable-next-line no-await-in-loop -- 10 s between rounds: the method (the authenticated bucket refills)
+    // 10 s between rounds: the method (the authenticated bucket refills)
     if (rounds.length > 0) await sleep(10_000);
     const ids = Array.from({ length: n }, (_, k) => `gate-${n}-${k}`);
-    // eslint-disable-next-line no-await-in-loop -- a round at a time, its requests all at once
+    // a round at a time, its requests all at once
     const answers = await Promise.all(
       ids.map(async (id) => {
         const { response, error } = await api.GET("/api/v0/me", { headers: { ...bearer(owner), "X-Request-Id": id } });

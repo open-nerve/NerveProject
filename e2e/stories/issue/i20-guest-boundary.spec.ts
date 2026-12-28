@@ -156,8 +156,7 @@ for (const workspaceAdmin of [false, true]) {
     await page.keyboard.press("Escape");
     const rejected: { body: unknown; contentType: string | undefined; alert: string | null }[] = [];
     const failures: string[] = [];
-    await [other.sequence_id, 999999].reduce(async (previous, sequence) => {
-      await previous;
+    for (const sequence of [other.sequence_id, 999999]) {
       const path = `/api/v0/workspaces/${seed.slug}/issues/WEB-${sequence}`;
       const response = await answerTo(page, "GET", path, () =>
         page.goto(`/${seed.slug}/browse/WEB-${sequence}`).then(() => undefined)
@@ -172,7 +171,7 @@ for (const workspaceAdmin of [false, true]) {
         alert: await alert.textContent(),
       });
       failures.push(`404 GET ${path}`);
-    }, Promise.resolve());
+    }
     expect(rejected[0]).toEqual(rejected[1]);
     expect(
       (await changeProject(api, seed.member.token, seed.project.id, { guest_view_all_features: true })).status

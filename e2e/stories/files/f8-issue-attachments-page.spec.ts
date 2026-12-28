@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
-import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
+import { chooseAttachment, contentFilesPage, putEnded, textFile as text } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
@@ -23,12 +23,11 @@ pageFileStory(
       text(`seed-${String(index).padStart(2, "0")}.txt`, `seeded attachment ${index}`)
     );
     const seeded: Asset[] = [];
-    await seeds.reduce(async (prior, file) => {
-      await prior;
+    for (const file of seeds) {
       seeded.push(
         await storedFile(api, owner.token, "ISSUE_ATTACHMENT", scope, file.bytes, file.type, file.name, uploadStatus)
       );
-    }, Promise.resolve());
+    }
     const one = await createIssue(api, owner.token, project.id, { name: "One attachment" });
     const zero = await createIssue(api, owner.token, project.id, { name: "No attachments" });
     await storedFile(
@@ -99,6 +98,7 @@ pageFileStory(
     const stopped = text("stopped.txt", "bytes whose upload the person stops");
     const putReached = deferred();
     const putReleased = deferred();
+    const ended = putEnded(page);
     let putHeld = false;
     await page.route(
       () => true,
@@ -118,13 +118,7 @@ pageFileStory(
       widget.getByText("Upload stopped. This does not delete any file already received.", { exact: true })
     ).toBeVisible();
     putReleased.resolve();
-    await page.waitForTimeout(1500);
-    const [stoppedRow] = await db.query<{ id: string; uploaded: boolean }>(
-      "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-      [stopped.name]
-    );
-    expect(stoppedRow).toMatchObject({ uploaded: false });
-    expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
+    await ended;
     await expect(trigger(51)).toBeVisible();
 
     // The person had every file listed: those they sent are listed too, the last of them on the server's second page.
@@ -139,6 +133,13 @@ pageFileStory(
     await descriptionEditorMounted(page, issue);
     await openWidget(51);
     await expect(downloads).toHaveCount(50);
+    // The stopped one was not confirmed meanwhile, all these reads answered since its end.
+    const [stoppedRow] = await db.query<{ id: string; uploaded: boolean }>(
+      "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
+      [stopped.name]
+    );
+    expect(stoppedRow).toMatchObject({ uploaded: false });
+    expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
     await more.click();
     await expect(downloads).toHaveCount(51);
     await expect(more).toHaveCount(0);
@@ -235,13 +236,10 @@ pageFileStory(
       ["Most Least", "descending", [issue.id, one.id, zero.id]],
       ["Least Most", "ascending", [zero.id, one.id, issue.id]],
     ] as const) {
-      // eslint-disable-next-line no-await-in-loop -- Each direction is chosen from the actual header in turn.
+      // Each direction is chosen from the actual header in turn.
       await heading.getByRole("button").click();
-      // eslint-disable-next-line no-await-in-loop
       await page.getByRole("menuitem", { name: label, exact: true }).click();
-      // eslint-disable-next-line no-await-in-loop
       await expect(heading).toHaveAttribute("aria-sort", direction);
-      // eslint-disable-next-line no-await-in-loop
       await expect.poll(order).toEqual(ids);
     }
     await expect(table.getByText("49 attachments", { exact: true })).toBeVisible();

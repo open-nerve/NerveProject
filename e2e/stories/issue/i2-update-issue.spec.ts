@@ -57,20 +57,17 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   const titleId = await title.getAttribute("id");
   const state = page.getByRole("button", { name: "State: Backlog", exact: true });
   // Ordinary revalidation keeps focus where the person put it. Only a refused save refocuses its field.
-  await (
-    [
-      ["   ", "Title is required"],
-      ["x".repeat(256), "Too long"],
-    ] as const
-  ).reduce(async (previous, [value, description]) => {
-    await previous;
+  for (const [value, description] of [
+    ["   ", "Title is required"],
+    ["x".repeat(256), "Too long"],
+  ] as const) {
     await title.fill(value);
     await state.focus();
     const focuses = await recordFocuses(page);
     await expect(title).toBeFocused();
     expect((await focuses()).at(-1)).toEqual({ id: titleId, invalid: "true", description });
     expect(bodies).toEqual([]);
-  }, Promise.resolve());
+  }
   const focuses = await recordFocuses(page);
   const refusal = await answerTo(page, "PATCH", path, async () => {
     await inputTextIncludingControls(title, "Invalid\u0000title");
@@ -113,13 +110,10 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   await change({ add_label_ids: [bug.id] }, () => page.getByRole("option", { name: "Bug", exact: true }).click());
   await change({ add_label_ids: [ui.id] }, () => page.getByRole("option", { name: "UI", exact: true }).click());
   await page.keyboard.press("Escape");
-  await (
-    [
-      ["Add start date", 10, { start_date: `${year}-11-10` }],
-      ["Add due date", 20, { target_date: `${year}-11-20` }],
-    ] as const
-  ).reduce(async (previous, [label, day, body]) => {
-    await previous;
+  for (const [label, day, body] of [
+    ["Add start date", 10, { start_date: `${year}-11-10` }],
+    ["Add due date", 20, { target_date: `${year}-11-20` }],
+  ] as const) {
     await page.getByRole("button", { name: label, exact: true }).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
     await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
@@ -127,7 +121,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
     await change(body, () =>
       calendar.getByRole("button", { name: new RegExp(`November ${day}(?:th|st|nd|rd), ${year}`) }).click()
     );
-  }, Promise.resolve());
+  }
   expect(
     await db.query(
       `SELECT i.name, s.name AS state, i.priority, to_char(i.start_date, 'YYYY-MM-DD') AS start_date,

@@ -7,9 +7,9 @@ import {
   expectCycleRows,
   expectPlanningActivity,
   lastWrite,
+  type LastWrite,
   workItemRows,
   wrote,
-  type LastWrite,
 } from "../../fixtures/assert/issue-planning";
 import { expectCountedInDatabase, frozenSnapshot, frozenWrite, snapshotOf } from "../../fixtures/assert/progress";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";

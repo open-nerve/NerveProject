@@ -112,29 +112,26 @@ async function alicesWrites(
     expect(await issueRelationDeleted(api, token, relation?.id ?? "")).toEqual({ status: 204 });
   };
   // one change after another, each its own write
-  await (
-    [
-      { description_html: "<p>Steps</p>" },
-      { cycle_id: cycle.id },
-      { module_ids: [alpha.id] },
-      { name: "Fix the login" },
-      { priority: "high" },
-      { state_id: states.Todo },
-      { start_date: "2026-10-17" },
-      { target_date: "2026-10-20" },
-      { start_date: null },
-      { target_date: null },
-      { label_ids: [bug.id] },
-      { label_ids: [] },
-      { assignee_ids: [bob.id, walt.id] },
-      { assignee_ids: [bob.id] },
-      { parent_id: parent.id },
-      { parent_id: null },
-    ] satisfies Parameters<typeof updateIssue>[3][]
-  ).reduce(async (previous, body) => {
-    await previous;
+  for (const body of [
+    { description_html: "<p>Steps</p>" },
+    { cycle_id: cycle.id },
+    { module_ids: [alpha.id] },
+    { name: "Fix the login" },
+    { priority: "high" },
+    { state_id: states.Todo },
+    { start_date: "2026-10-17" },
+    { target_date: "2026-10-20" },
+    { start_date: null },
+    { target_date: null },
+    { label_ids: [bug.id] },
+    { label_ids: [] },
+    { assignee_ids: [bob.id, walt.id] },
+    { assignee_ids: [bob.id] },
+    { parent_id: parent.id },
+    { parent_id: null },
+  ] satisfies Parameters<typeof updateIssue>[3][]) {
     await change(body);
-  }, Promise.resolve());
+  }
   await relate("relates_to", parent);
   await relate("relates_to", secret);
   await relate("duplicate", docs);

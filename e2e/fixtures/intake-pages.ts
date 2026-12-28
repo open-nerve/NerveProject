@@ -49,10 +49,9 @@ export async function submitInOrder(
   projectId: string,
   bodies: Parameters<typeof submitIntakeIssue>[3][]
 ): Promise<Issue[]> {
-  return bodies.reduce<Promise<Issue[]>>(
-    async (previous, body) => [...(await previous), await submitIntakeIssue(api, token, projectId, body)],
-    Promise.resolve([])
-  );
+  const submitted: Issue[] = [];
+  for (const body of bodies) submitted.push(await submitIntakeIssue(api, token, projectId, body));
+  return submitted;
 }
 
 /**

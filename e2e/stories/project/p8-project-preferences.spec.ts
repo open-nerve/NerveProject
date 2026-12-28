@@ -25,38 +25,10 @@ import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { displayDefaults } from "../../fixtures/views";
 
 // P8, a member's display settings in a project (M3 design 2, 3.18): through the API, and through the project's header
 // and the sidebar (7.6).
-
-const issueDefaults = {
-  filters: {},
-  display_filters: {
-    layout: "list",
-    group_by: null,
-    sub_group_by: null,
-    order_by: "-created_at",
-    sub_issue: true,
-    show_empty_groups: true,
-    calendar: { layout: "month", show_weekends: false },
-  },
-  display_properties: {
-    assignee: true,
-    start_date: true,
-    due_date: true,
-    labels: true,
-    key: true,
-    priority: true,
-    state: true,
-    sub_issue_count: true,
-    link: true,
-    attachment_count: true,
-    created_on: true,
-    updated_on: true,
-    cycle: true,
-    modules: true,
-  },
-} satisfies Pick<ProjectPreferences, "filters" | "display_filters" | "display_properties">;
 
 /** GET /api/v0/me/projects/{project_id}/preferences, which must be 200. */
 async function read(api: Api, token: string, id: string): Promise<unknown> {
@@ -150,13 +122,13 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
         return made;
       });
       const memberSettings: ProjectPreferences = {
-        ...issueDefaults,
+        ...displayDefaults,
         navigation: { default_tab: "work_items", hide_in_more_menu: [] },
         sort_order: 65535,
       };
       expect(await read(api, admin, web.id)).toEqual({ ...memberSettings, sort_order: 55535 });
       const tabs: ProjectPreferences = {
-        ...issueDefaults,
+        ...displayDefaults,
         navigation: { default_tab: "modules", hide_in_more_menu: ["views"] },
         sort_order: 55535,
       };
@@ -213,13 +185,13 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
 
   await test.step("Saved issue-list settings round-trip through the API and the three real JSONB columns", async () => {
     const display: ProjectPreferences["display_filters"] = {
-      ...issueDefaults.display_filters,
+      ...displayDefaults.display_filters,
       layout: "calendar",
       sub_issue: false,
       group_by: "priority",
       calendar: { layout: "week", show_weekends: true },
     };
-    const properties = { ...issueDefaults.display_properties, link: false, assignee: false };
+    const properties = { ...displayDefaults.display_properties, link: false, assignee: false };
     const saved = {
       ...first,
       filters: { priority: ["high"], label_id: [] },

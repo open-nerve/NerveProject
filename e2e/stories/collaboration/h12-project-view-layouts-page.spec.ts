@@ -148,13 +148,9 @@ test("H12 (page): alice's board view pages a column by nerve's cursor, and its r
   const day = weekdayThisMonth();
   const { plain, byState, calendar, page, watch, recorded } =
     await test.step("Item 01 to Item 31, one after another, in Backlog; the newest first", async () => {
-      await Array.from({ length: 31 }, (_, index) => `Item ${String(index + 1).padStart(2, "0")}`).reduce(
-        async (previous, name) => {
-          await previous;
-          await createIssue(api, w.alice.token, w.web.id, { name, state_id: states.Backlog });
-        },
-        Promise.resolve()
-      );
+      for (const name of Array.from({ length: 31 }, (_, index) => `Item ${String(index + 1).padStart(2, "0")}`)) {
+        await createIssue(api, w.alice.token, w.web.id, { name, state_id: states.Backlog });
+      }
       const plain = await createIssue(api, w.alice.token, w.web.id, { name: "Plain", state_id: states.Todo });
       const board = await w.view(w.alice, { name: "Board", ...shown("kanban", "state_id") });
       const byState = await w.view(w.alice, {

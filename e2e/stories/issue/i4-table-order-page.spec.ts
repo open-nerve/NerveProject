@@ -50,8 +50,7 @@ for (const sort of tableOrders)
     );
     const rows: { id: string; label: number | null; assignee: number | null; children: number; date: string | null }[] =
       [];
-    await Array.from({ length: 101 }, (_, index) => index).reduce(async (prior, index) => {
-      await prior;
+    for (const index of Array.from({ length: 101 }, (_, index) => index)) {
       const label = index % 3 === 2 ? null : index % 3;
       const assignee = index % 3 === 0 ? null : (index % 3) - 1;
       const children = index === 0 ? 1 : index === 100 ? 2 : 0;
@@ -68,7 +67,7 @@ for (const sort of tableOrders)
           createIssue(api, member.token, project.id, { name: `Child ${index}-${child}`, parent_id: issue.id })
         )
       );
-    }, Promise.resolve());
+    }
     const prefs = await readProjectPreferences(api, member.token, project.id);
     await saveListPreferences(api, seed, {
       filters: {},
@@ -84,8 +83,7 @@ for (const sort of tableOrders)
     const { watch, queries } = await openIssueList(page, seed);
     const table = page.getByRole("table");
     const tableRows = table.locator("tbody > tr");
-    await (["ascending", "descending"] as const).reduce(async (prior, direction) => {
-      await prior;
+    for (const direction of ["ascending", "descending"] as const) {
       await test.step(`${sort.order} ${direction}: actual header and scroll continuation`, async () => {
         const descending = direction === "descending";
         const wanted = rows
@@ -116,24 +114,20 @@ for (const sort of tableOrders)
         await expect(tableRows).toHaveCount(100);
         await expect(heading).toHaveAttribute("aria-sort", direction);
         const observed = new Map<number, string>();
-        await Array.from({ length: Math.ceil(wanted.length / 10) }, (_, step) => step * 10).reduce(
-          async (previous, index) => {
-            await previous;
-            await tableRows.nth(index).scrollIntoViewIfNeeded();
-            await expect(tableRows.nth(index).locator("td[data-issue-id]")).toHaveAttribute(
-              "data-issue-id",
-              wanted[index]!
-            );
-            const visible = await tableRows.evaluateAll((elements) =>
-              elements.map((row, position) => ({
-                position,
-                id: row.querySelector("td[data-issue-id]")?.getAttribute("data-issue-id"),
-              }))
-            );
-            for (const entry of visible) if (entry.id) observed.set(entry.position, entry.id);
-          },
-          Promise.resolve()
-        );
+        for (const index of Array.from({ length: Math.ceil(wanted.length / 10) }, (_, step) => step * 10)) {
+          await tableRows.nth(index).scrollIntoViewIfNeeded();
+          await expect(tableRows.nth(index).locator("td[data-issue-id]")).toHaveAttribute(
+            "data-issue-id",
+            wanted[index]!
+          );
+          const visible = await tableRows.evaluateAll((elements) =>
+            elements.map((row, position) => ({
+              position,
+              id: row.querySelector("td[data-issue-id]")?.getAttribute("data-issue-id"),
+            }))
+          );
+          for (const entry of visible) if (entry.id) observed.set(entry.position, entry.id);
+        }
         await expect(tableRows).toHaveCount(101);
         expect(wanted.map((_, index) => observed.get(index))).toEqual(wanted);
         const continuation = queries.slice(fromQuery).filter((query) => query.has("cursor"));
@@ -145,6 +139,6 @@ for (const sort of tableOrders)
         });
         await expect(table.getByRole("button", { name: "Load more" })).toHaveCount(0);
       });
-    }, Promise.resolve());
+    }
     await expectListPageQuiet(page, watch);
   });

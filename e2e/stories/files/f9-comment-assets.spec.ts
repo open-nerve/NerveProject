@@ -59,7 +59,6 @@ fileStory(
       });
     const missing = await content(randomUUID());
     for (const id of ids) {
-      // eslint-disable-next-line no-await-in-loop
       const hidden = await content(id);
       expect(hidden.response.status).toBe(404);
       expect(hidden.error).toEqual(missing.error);

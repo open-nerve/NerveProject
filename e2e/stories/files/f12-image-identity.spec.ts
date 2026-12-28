@@ -39,21 +39,17 @@ fileStory(
       // Alternate real authors so M4's legitimate version/activity merge window
       // cannot hide whether this image-only save produced both persisted facts.
       const actor = index % 2 === 0 ? w.other : w.owner;
-      // eslint-disable-next-line no-await-in-loop -- Every transition changes only image identity, not plain text.
+      // Every transition changes only image identity, not plain text.
       const saved = await updateIssue(api, actor.token, w.issue.id, { description_html: html });
       expect(saved.description_html).toBe(html);
-      // eslint-disable-next-line no-await-in-loop
       const page = await versions();
       expect(page.data).toHaveLength(++versionCount);
-      // eslint-disable-next-line no-await-in-loop
       expect(await activities()).toHaveLength(++activityCount);
-      // eslint-disable-next-line no-await-in-loop
       expect(await assetRows(db, [a.id, b.id])).toEqual(bound);
     }
     const histories = await versions();
     let sawBoth = false;
     for (const row of histories.data) {
-      // eslint-disable-next-line no-await-in-loop
       const saved = await descriptionVersion(api, w.other.token, row.id);
       if (saved.description_html.includes(a.id) && saved.description_html.includes(b.id)) sawBoth = true;
     }

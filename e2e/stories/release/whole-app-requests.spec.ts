@@ -37,8 +37,7 @@ function thrown(page: Page, watch: PageWatch, where: string): string {
  * it does; then nothing elsewhere, and no control without a name. after runs once a stop is judged, with its route.
  */
 async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, after?: (route: string) => Promise<void>) {
-  await stopsOf(tour).reduce(async (prior, stop) => {
-    await prior;
+  for (const stop of stopsOf(tour)) {
     await test.step(stop.page, async () => {
       await page.goto(addressIn(stop.address ?? stop.route, w));
       if (stop.redirectsTo) await expectArrival(page, addressIn(stop.redirectsTo, w), `${stop.page}: where it sends`);
@@ -50,7 +49,7 @@ async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, aft
         expect.soft(await unnamedControls(page), `${stop.page}: the controls without a name`).toEqual([]);
     });
     await after?.(stop.route);
-  }, Promise.resolve());
+  }
 }
 
 test("whole app: every page route of the build is in the tour's table", async () => {

@@ -16,10 +16,9 @@ export type Recorded = ReturnType<typeof recordApi>;
 /** Makes count things one after another, so that they stand in the order of their numbers, from 1. */
 export async function inTurn<T>(count: number, make: (n: number) => Promise<T>): Promise<T[]> {
   const made: T[] = [];
-  await Array.from({ length: count }, (_, index) => index + 1).reduce(async (previous, n) => {
-    await previous;
+  for (const n of Array.from({ length: count }, (_, index) => index + 1)) {
     made.push(await make(n));
-  }, Promise.resolve());
+  }
   return made;
 }
 

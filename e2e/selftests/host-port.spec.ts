@@ -58,7 +58,7 @@ function recordWarnings(): string[] {
 async function freshPorts(n: number): Promise<number[]> {
   const ports: number[] = [];
   for (let port = hostPortBand.first; port <= hostPortBand.last && ports.length < n; port++) {
-    // eslint-disable-next-line no-await-in-loop -- one bind check at a time, in the order of the band.
+    // one bind check at a time, in the order of the band.
     if (seen.has(port) || !(await bindsNow(port))) continue;
     seen.add(port);
     ports.push(port);

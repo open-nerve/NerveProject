@@ -247,17 +247,15 @@ test("G19 (page): the card of the cycle in progress lists its urgent and high wo
   const w = await cycleListWorld(api, testInfo);
   const now = await w.cycle("Now", { start_date: dayFromToday(-3), end_date: dayFromToday(3) });
   // Hot 01 to Hot 30, high; Hot 31, urgent, mem's; Calm, low, the admin's; made in that order
-  const made = await Array.from({ length: 31 }, (_, n) => `Hot ${String(n + 1).padStart(2, "0")}`).reduce(
-    async (before, name, n) => [
-      ...(await before),
-      await w.item(name, {
+  const made: Issue[] = [];
+  for (let n = 1; n <= 31; n++)
+    made.push(
+      await w.item(`Hot ${String(n).padStart(2, "0")}`, {
         cycle_id: now.id,
-        priority: n === 30 ? "urgent" : "high",
-        assignee_ids: n === 30 ? [w.mem.id] : [],
-      }),
-    ],
-    Promise.resolve([] as Issue[])
-  );
+        priority: n === 31 ? "urgent" : "high",
+        assignee_ids: n === 31 ? [w.mem.id] : [],
+      })
+    );
   await w.item("Calm", { cycle_id: now.id, priority: "low", assignee_ids: [w.admin.id] });
   const token = w.mem.tokens.access_token;
   // mem's own filters of Now's page, which the card's read does not take, and its row replaces

@@ -354,7 +354,7 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
     "<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>c</p></td><td><p>d</p><p>e</p></td></tr></tbody></table>",
     "<p>picture</p>",
   ])
-    // eslint-disable-next-line no-await-in-loop -- they are shown in the order they are made in
+    // they are shown in the order they are made in
     comments.push((await createIssueComment(api, seed.member.token, issue.id, html)).id);
   const kinds = comments.slice(10);
   const pictured = kinds.at(-1)!;
@@ -409,9 +409,8 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
   await expect(editor(kinds[2]!)).toHaveCount(1);
 
   for (const id of kinds) {
-    // eslint-disable-next-line no-await-in-loop -- one page scrolls to them, one after another
+    // one page scrolls to them, one after another
     await frame(id).scrollIntoViewIfNeeded();
-    // eslint-disable-next-line no-await-in-loop -- as above
     await expect(editor(id)).toBeVisible();
   }
   await expect(editorImages(frame(pictured))).toHaveJSProperty("complete", true);
@@ -506,13 +505,12 @@ for (const language of ["en", "zh-CN"] as const) {
     const comment = await createIssueComment(api, seed.member.token, issue.id, "<p>Comment reaction</p>");
     await createIssueReaction(api, seed.member.token, issue.id);
     await createCommentReaction(api, seed.member.token, comment.id);
-    await [0, 1, 2, 3, 4].reduce(async (prior, index) => {
-      await prior;
+    for (const index of [0, 1, 2, 3, 4]) {
       const person = await newAccount(api, info, `reaction-${index}`);
       await inviteAndAccept(api, seed.member.token, seed.slug, person, 15);
       await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: person.id, role: 15 }]);
       await createIssueReaction(api, person.token, issue.id);
-    }, Promise.resolve());
+    }
     // The ordinary sign-in helper's title lookup is translated; use the read-only text argument to select the value host.
     const watch =
       language === "en" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;

@@ -62,11 +62,10 @@ fileStory(
     expect(await draftRead(api, w.owner.token, w.draft.id)).toMatchObject({ status: 200, draft: { payload } });
     // A->B->A exercises both UUID directions regardless of their creation order.
     for (const project of [second.id, w.project.id, null, w.project.id]) {
-      // eslint-disable-next-line no-await-in-loop -- Each move depends on the preceding persisted scope.
+      // Each move depends on the preceding persisted scope.
       expect(await draftUpdated(api, w.owner.token, w.draft.id, { project_id: project })).toMatchObject({
         status: 200,
       });
-      // eslint-disable-next-line no-await-in-loop
       const rows = await assetRows(db, ids);
       for (const row of rows)
         expect(row).toMatchObject({ draft_issue_id: w.draft.id, project_id: project, issue_id: null });
@@ -110,7 +109,6 @@ fileStory(
     }
     const publicIds = [history.id, current.id, attachment.id, pending.asset.id];
     for (const id of publicIds) {
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.other.token, id)).toEqual(
         id === attachment.id ? bytes : id === pending.asset.id ? Buffer.from("later") : filePixel
       );

@@ -155,8 +155,7 @@ export async function sendInvitations(
   await expect(modalDialog(page)).toHaveAccessibleName("Invite people to collaborate");
   const form = page.getByRole("dialog");
   // the rows one after another: the form adds a row once the one before it is typed
-  await rows.reduce(async (before, { email, role }, index) => {
-    await before;
+  for (const [index, { email, role }] of rows.entries()) {
     if (index > 0) await form.getByRole("button", { name: "Add more" }).click();
     await form.locator(`[id="invitations.${index}.email"]`).fill(email);
     // a row holds Member as it is added; its role's select is its first button (its removal's comes after it)
@@ -168,7 +167,7 @@ export async function sendInvitations(
       expect(await pageBehindHidden(page), "the page behind hidden while the role list is open").toBe(true);
       await page.getByRole("option", { name: role, exact: true }).click();
     }
-  }, Promise.resolve());
+  }
   return sentTo(page, "POST", path, () => form.getByRole("button", { name: "Send invitations" }).click());
 }
 

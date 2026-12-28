@@ -28,7 +28,6 @@ fileStory(
       [w.issue, otherIssue],
       [otherIssue, w.issue],
     ]) {
-      // eslint-disable-next-line no-await-in-loop
       const original = await storedFile(
         api,
         w.owner.token,
@@ -39,31 +38,23 @@ fileStory(
         "source.png",
         uploadStatus
       );
-      // eslint-disable-next-line no-await-in-loop
       await updateIssue(api, w.owner.token, source!.id, { description_html: imageHTML(original.id) });
-      // eslint-disable-next-line no-await-in-loop
       const before = await assetRows(db, [original.id]);
-      // eslint-disable-next-line no-await-in-loop
       const copy = await duplicateFile(api, w.owner.token, original.id, {
         purpose: "ISSUE_DESCRIPTION",
         scope: { kind: "issue", id: target!.id },
       });
       expect(copy.id).not.toBe(original.id);
       expect(copy.is_bound).toBe(false);
-      // eslint-disable-next-line no-await-in-loop
       const rows = await assetRows(db, [copy.id]);
       const copiedMetadata = rows[0]?.storage_metadata as { origin: string; final: { key: string; sha256: string } };
       const sourceMetadata = before[0]?.storage_metadata as { final: { key: string; sha256: string } };
       expect(copiedMetadata.origin).toBe("copy");
       expect(copiedMetadata.final.key).not.toBe(sourceMetadata.final.key);
       expect(copiedMetadata.final.sha256).toBe(sourceMetadata.final.sha256);
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.owner.token, copy.id)).toEqual(filePixel);
-      // eslint-disable-next-line no-await-in-loop
       await updateIssue(api, w.owner.token, target!.id, { description_html: imageHTML(copy.id) });
-      // eslint-disable-next-line no-await-in-loop
       expect(await readFile(api, w.other.token, copy.id)).toEqual(filePixel);
-      // eslint-disable-next-line no-await-in-loop
       expect(await assetRows(db, [original.id])).toEqual(before);
     }
     const source = await storedFile(

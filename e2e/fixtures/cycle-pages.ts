@@ -167,13 +167,12 @@ export async function pickDays(page: Page, button: Locator, days: readonly strin
   await button.click();
   const calendar = calendarOf(page);
   await expect(calendar).toBeVisible();
-  await days.reduce(async (previous, day) => {
-    await previous;
+  for (const day of days) {
     const [year = "", month = ""] = day.split("-");
     await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(year);
     await calendar.getByRole("combobox", { name: "Choose the Month" }).selectOption(String(Number(month) - 1));
     await calendar.locator(`[data-day="${day}"] button`).click();
-  }, Promise.resolve());
+  }
 }
 
 /** A month's short name, by its number. */

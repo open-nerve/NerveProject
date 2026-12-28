@@ -71,8 +71,7 @@ for (const layout of ["list", "spreadsheet"] as const) {
       exact: true,
     });
     const address = `/${seed.slug}/browse/WEB-${parent.sequence_id}`;
-    await (["click", "keyboard"] as const).reduce(async (previous, method) => {
-      await previous;
+    for (const method of ["click", "keyboard"] as const) {
       await expect(count).toBeVisible();
       await expect(count).toHaveAttribute("href", address);
       if (method === "click") await count.click();
@@ -88,7 +87,7 @@ for (const layout of ["list", "spreadsheet"] as const) {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.goBack();
       await expectArrival(page, seed.path);
-    }, Promise.resolve());
+    }
     await expectListPageQuiet(page, watch);
   });
 }

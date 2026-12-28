@@ -114,8 +114,7 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     ["Created", { created_by_id: "me" }, ["Typo"]],
     ["Subscribed", { subscriber_id: "me" }, ["Crash", "Deploy", "Typo"]],
   ] as const;
-  await views.reduce(async (before, [name, own, rows]) => {
-    await before;
+  for (const [name, own, rows] of views) {
     await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
     await expectArrival(page, workspaceViewsPath(w.slug));
     const entered = recordApi(page);
@@ -125,7 +124,7 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     expect(workspaceListReads(entered().requests, w.slug).map((query) => Object.fromEntries(query))).toEqual([
       defaultQuery(own),
     ]);
-  }, Promise.resolve());
+  }
 
   // On Subscribed, High: nothing, and Clear all filters, which gives the three back.
   await addCondition(page, "Priority");
@@ -343,14 +342,10 @@ test("H13 (page): bob's All work items pages past a hundred work items across pr
   if (!web || !ops) throw new Error("missing projects");
   // One after the other in each project: fifty at once queue at its write gate, which lets none wait past two seconds.
   await Promise.all(
-    [web, ops].map((project, first) =>
-      Array.from({ length: 101 }, (_, index) => index)
-        .filter((index) => index % 2 === first)
-        .reduce(async (before, index) => {
-          await before;
-          await createIssue(api, bob.token, project.id, { name: `Item ${String(index).padStart(3, "0")}` });
-        }, Promise.resolve())
-    )
+    [web, ops].map(async (project, first) => {
+      for (let index = first; index < 101; index += 2)
+        await createIssue(api, bob.token, project.id, { name: `Item ${String(index).padStart(3, "0")}` });
+    })
   );
   const issues = `/api/v0/workspaces/${slug}/issues`;
 

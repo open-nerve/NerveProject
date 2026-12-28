@@ -92,7 +92,6 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
   expect(uploaded.status, await uploaded.text()).toBe(204);
   expect(await db.query("SELECT id FROM file_assets WHERE id=$1", [old.id])).toEqual([{ id: old.id }]);
   for (const row of originalKeys) {
-    // eslint-disable-next-line no-await-in-loop
     expect((await readPhysicalFile(path.join(root, "objects", row.key, "data"))).length).toBeGreaterThan(0);
   }
   await expect

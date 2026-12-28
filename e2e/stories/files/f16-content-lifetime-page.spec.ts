@@ -19,14 +19,15 @@ import { submitSignIn } from "../../fixtures/auth-pages";
 import {
   attachmentsRead,
   chooseAttachment,
-  contentFilesPage,
-  textFile,
   type ContentFile,
+  contentFilesPage,
+  putEnded,
+  textFile,
 } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
-import { expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { expandBelowDescription, pastAutosave } from "../../fixtures/issue-detail-page";
 import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtures/issues";
 import { retryButton, saveButton } from "../../fixtures/locators/controls";
 import { editorImages } from "../../fixtures/locators/editor";
@@ -42,6 +43,7 @@ import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
 import { expectDecoded } from "../../fixtures/profile-images-page";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -269,7 +271,7 @@ for (const kind of ["detail", "peek"] as const)
       await expect(c.edit).toHaveText("Edited comment whose answer is lost");
       await expect(c.card.getByText(/^The comment may have been saved\./)).toBeVisible();
       await expect(c.title).toHaveValue(issue.name);
-      await page.waitForTimeout(2500);
+      await pastAutosave(page);
       expect(bodies.saves).toHaveLength(1);
       expect(commentEdits).toHaveLength(1);
       expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
@@ -372,7 +374,7 @@ for (const [status, kind] of [
     if (kind === "detail") await retryButton(host.getByRole("alert")).click();
     await expect(c.title).toHaveValue(issue.name);
     await expectNoOldInput(c);
-    await page.waitForTimeout(2500);
+    await pastAutosave(page);
     expect(bodies.saves).toHaveLength(1);
     expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
     await files.finish(
@@ -418,7 +420,7 @@ test("F16 (page): a canonical re-read refused once with 401 is renewed and sent 
   expect(tokens).toHaveLength(2);
   expect(tokens[1]).toMatch(/^Bearer /);
   expect(tokens[1]).not.toBe(tokens[0]);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   // It is the same body all along, with nothing to ask about input that was never put away.
   expect(await body!.evaluate((node) => node.isConnected)).toBe(true);
@@ -473,7 +475,7 @@ test("F16 (page): a canonical 401 after another session changed the password end
       expect(c.title).toHaveValue(issue.name)
     );
   await expectNoOldInput(c);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
   await files.finish((failure) => failure === `422 PATCH /api/v0/issues/${issue.id}` || failure.startsWith("401 "));
@@ -490,6 +492,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   // The raw upload waits here until the story lets it go on.
   const putReached = deferred();
   const putReleased = deferred();
+  const ended = putEnded(page);
   let held = false;
   await page.route(
     () => true,
@@ -526,14 +529,8 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await openFiles(detail);
   await expect(detail.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   putReleased.resolve();
-  await page.waitForTimeout(1500);
-  // The left transfer is confirmed nowhere and shows nowhere: no file, no confirmation, the count unchanged.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
-  expect(row).toMatchObject({ uploaded: false });
-  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
+  await ended;
+  // The left transfer shows nowhere: no file, no confirmation, the count unchanged.
   expect(await told()).not.toContain("File uploaded.");
   await expect(detail.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
@@ -542,6 +539,13 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(away.title).toHaveValue(next.name);
   await openFiles(away);
   await expect(away.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
+  // Nor was it confirmed, all these reads answered since its end.
+  const [row] = await db.query<{ id: string; uploaded: boolean }>(
+    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
+    [file.name]
+  );
+  expect(row).toMatchObject({ uploaded: false });
+  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
@@ -564,6 +568,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   // The raw upload waits here until the story lets it go on.
   const putReached = deferred();
   const putReleased = deferred();
+  const ended = putEnded(page);
   let held = false;
   await page.route(
     () => true,
@@ -596,14 +601,8 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   );
   await awayFiles;
   putReleased.resolve();
-  await page.waitForTimeout(1500);
-  // The left transfer is confirmed nowhere and shows nowhere.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
-  expect(row).toMatchObject({ uploaded: false });
-  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
+  await ended;
+  // The left transfer shows nowhere.
   await openFiles(thereControls);
   await expect(thereControls.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   await expect(thereControls.widget.getByRole("button", { name: /^Download / })).toHaveCount(0);
@@ -617,6 +616,13 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   );
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
+  // The left transfer was confirmed nowhere, all these reads answered since its end.
+  const [row] = await db.query<{ id: string; uploaded: boolean }>(
+    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
+    [file.name]
+  );
+  expect(row).toMatchObject({ uploaded: false });
+  expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
@@ -638,11 +644,13 @@ test("F16 (page): a reconnect does not read the proven browse route again, so it
   const title = await c.title.elementHandle();
   const lookups = files.calls("GET", route).length;
 
-  // The network goes away and comes back: the browser announces it to the page.
+  // The network goes away and comes back: the browser announces it to the page, which reads again what it keeps fresh.
+  const recorded = recordApi(page);
   await page.context().setOffline(true);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await page.context().setOffline(false);
-  await page.waitForTimeout(1500);
+  await expect.poll(() => recorded().requests.length, { message: "what the page reads as it reconnects" }).not.toBe(0);
+  await readsSettled(recorded);
   // The route is not read again and its detail stays the same mount, with what it keeps.
   expect(files.calls("GET", route)).toHaveLength(lookups);
   expect(await title!.evaluate((node) => node.isConnected)).toBe(true);
@@ -792,7 +800,7 @@ test("F16 (page): a project role that changes and changes back retires the membe
     await expect(c.title).toHaveValue(issue.name);
     await expect(c.body).toBeVisible();
     await expectNoOldInput(c);
-    await page.waitForTimeout(2500);
+    await pastAutosave(page);
     expect(bodies.saves).toHaveLength(1);
     expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
     await files.finish(
@@ -827,7 +835,7 @@ test("F16 (page): archived during the confirmation's re-read, the fresh owner is
   await expect(c.document).toContainText("Stored body");
   await expect(c.document).not.toContainText("refused edit");
   await expect(c.body).toHaveCount(0);
-  await page.waitForTimeout(2500);
+  await pastAutosave(page);
   expect(bodies.saves).toHaveLength(1);
   const stored = await issueRead(api, owner.token, issue.id);
   expect("issue" in stored && stored.issue.description_html).not.toContain("refused edit");

@@ -217,8 +217,7 @@ export async function focusOutline(control: Locator): Promise<FocusOutline> {
  * overflows it cuts it (focusOutline; M3 handoff 3, the shared controls on the cycle and module pages).
  */
 export async function expectOutlinesWhole(page: Page, key: string, ...controls: Locator[]): Promise<void> {
-  await controls.reduce(async (previous, control) => {
-    await previous;
+  for (const control of controls) {
     await control.focus();
     await page.keyboard.press(`Shift+${key}`);
     await page.keyboard.press(key);
@@ -227,7 +226,7 @@ export async function expectOutlinesWhole(page: Page, key: string, ...controls: 
     expect(outline.style, `the focus outline of ${control}`).not.toBe("none");
     expect(outline.width, `the width of the focus outline of ${control}`).toBeGreaterThanOrEqual(1);
     expect(outline.clippedBy, `what cuts the focus outline of ${control}`).toEqual([]);
-  }, Promise.resolve());
+  }
 }
 
 /** Run in a page: its navigator.clipboard.writeText rejects with a NotAllowedError, as a browser's refusal does. */

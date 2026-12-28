@@ -20,6 +20,7 @@ import { test } from "../../fixtures/profile-image-wire";
 import { deferred } from "../../fixtures/deferred";
 import { createDraft, draftRead, draftUpdated, updateIssue } from "../../fixtures/issues";
 import { expectDecoded } from "../../fixtures/profile-images-page";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { filePixel, prepareFile, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
@@ -36,7 +37,7 @@ async function openDraft(page: Page, baseURL: string, slug: string, draftID: str
   const shown = editorImages(modal);
   await expect(shown).toHaveCount(images);
   for (const index of Array.from({ length: images }, (_, i) => i))
-    // eslint-disable-next-line no-await-in-loop -- Each image decodes before the form can be submitted.
+    // Each image decodes before the form can be submitted.
     await expectDecoded(shown.nth(index));
   // A copy has no files of its own yet, and its modal no attachments.
   if (action !== "Make a copy") await attachmentsRead(filesOf(modal));
@@ -187,6 +188,7 @@ pageFileStory(
         { timeout: 15_000 }
       );
     const [mine, theirs] = [outcome(page), outcome(other)];
+    const recorded = [recordApi(page), recordApi(other)];
     await Promise.all([
       modal.getByRole("button", { name: "Add to project", exact: true }).click(),
       otherModal.getByRole("button", { name: "Add to project", exact: true }).click(),
@@ -210,7 +212,7 @@ pageFileStory(
         (r) => ["PATCH", "POST"].includes(r.method()) && new URL(r.url()).pathname.startsWith(draftPath)
       ).length;
     const settledWrites = writes();
-    await page.waitForTimeout(1000);
+    await Promise.all(recorded.map((one) => readsSettled(one)));
     expect(writes()).toBe(settledWrites);
     await other.close();
     // The refused publication, and whichever of this tab's reads met the consumed draft.

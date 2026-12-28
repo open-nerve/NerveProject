@@ -26,7 +26,7 @@ import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requ
 import { stateIds } from "../../fixtures/states";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
-import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
 
@@ -110,12 +110,11 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     description_html: original,
   });
   // Different authors create real independent versions without waiting or changing database time.
-  await Array.from({ length: 2 }, (_, index) => index).reduce(async (previous, index) => {
-    await previous;
+  for (const index of Array.from({ length: 2 }, (_, index) => index)) {
     await updateIssue(api, index % 2 === 0 ? other.token : seed.member.token, issue.id, {
       description_html: `<p>Revision ${index + 1}</p>`,
     });
-  }, Promise.resolve());
+  }
   const versions = await descriptionPage(api, seed.member.token, issue.id, undefined, 100);
   expect(versions.data).toHaveLength(3);
   // Warm the actual detail/editor before interception: WebKit refetches module preloads
@@ -222,7 +221,7 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     versions.data.map((row) => row.id)
   );
   // The two explicit restorations alone: the editor saves nothing of what they put in it.
-  await page.waitForTimeout(1_800);
+  await pastAutosave(page);
   expect(writes).toEqual([{ description_html: original }, { description_html: original }]);
   await expectListPageQuiet(page, watch, {
     failures: [`403 PATCH ${path}`],

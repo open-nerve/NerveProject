@@ -413,8 +413,7 @@ for (const account of ACCOUNTS) {
           ["Calendar Layout", `order_by=-created_at&sub_issue=true&group_by=target_date&limit=4&target_date=${range}`],
           ["List Layout", "order_by=-created_at&sub_issue=true&group_by=state_id&limit=50"],
         ];
-        await layouts.reduce(async (prior, [button, query]) => {
-          await prior;
+        for (const [button, query] of layouts) {
           const from = requests.next();
           await page.getByRole("button", { name: button, exact: true }).click();
           const expected = [
@@ -423,7 +422,7 @@ for (const account of ACCOUNTS) {
           ].toSorted();
           await expect.poll(() => requests.between(from)).toEqual({ pending: 0, requests: expected });
           load.expected.push(...expected);
-        }, Promise.resolve());
+        }
         load.expected.sort();
       }
       // API completion precedes font layout. Finish this page's fonts before the next hard navigation,

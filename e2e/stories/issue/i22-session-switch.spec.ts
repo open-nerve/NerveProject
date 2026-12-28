@@ -158,8 +158,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
     },
     { kind: "link", previous: `/${seed.slug}/browse/OPS-${other.sequence_id}`, previousItem: other, current: detail },
   ] as const;
-  await cases.reduce(async (previousCase, entry) => {
-    await previousCase;
+  for (const entry of cases) {
     // Each destination's own page, Back's and Forward's too, so that an action cannot open a host of the page left.
     const expectPreviousPage = async () => {
       await expectArrival(page, entry.previous);
@@ -196,7 +195,7 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
     await expectCurrentPage();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(closePeekButton(page)).toHaveCount(0);
-  }, Promise.resolve());
+  }
   expect(
     watch.apiRequests.filter((request) =>
       /^(POST|PATCH|DELETE) \/api\/v0\/(issues|projects\/[^/]+\/issues)/.test(request)

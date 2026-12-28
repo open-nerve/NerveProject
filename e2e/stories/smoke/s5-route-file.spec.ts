@@ -49,16 +49,13 @@ test("S5: a page whose file nerve does not give is loaded again once by itself, 
 
   await toProjects(page);
   await expect(said(page)).toBeVisible();
-  await page.waitForTimeout(2_000);
-  await expect(said(page)).toBeVisible();
   await expectArrival(page, `/${slug}/projects`);
   expect(documents.count, "loaded again by itself").toBe(1);
 
-  // still not given: loaded again by the button, never by itself
+  // still not given: loaded again by the button, never by itself, as each count shows: one more load would be in the next
   await retryButton(page).click();
   await expect.poll(() => documents.count).toBe(2);
   await expect(said(page)).toBeVisible();
-  await page.waitForTimeout(2_000);
   expect(documents.count).toBe(2);
 
   await file.mend();

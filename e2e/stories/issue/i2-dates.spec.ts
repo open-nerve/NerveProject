@@ -1,6 +1,6 @@
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
-import { createIssue } from "../../fixtures/issues";
+import { type Issue, createIssue } from "../../fixtures/issues";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
@@ -18,20 +18,15 @@ test.describe("New York date boundaries", () => {
     await page.clock.setFixedTime(new Date("2026-10-30T12:00:00-04:00"));
     const seed = await issueListProject(api, info);
     const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Local date parent" });
-    const children = await ["2026-11-05", "2026-11-06", "2026-11-07", "2026-12-15", "2026-12-16"].reduce(
-      async (prior, date) => {
-        const rows = await prior;
-        return [
-          ...rows,
-          await createIssue(api, seed.member.token, seed.project.id, {
-            name: `Due ${date}`,
-            parent_id: parent.id,
-            target_date: date,
-          }),
-        ];
-      },
-      Promise.resolve([] as Awaited<ReturnType<typeof createIssue>>[])
-    );
+    const children: Issue[] = [];
+    for (const date of ["2026-11-05", "2026-11-06", "2026-11-07", "2026-12-15", "2026-12-16"])
+      children.push(
+        await createIssue(api, seed.member.token, seed.project.id, {
+          name: `Due ${date}`,
+          parent_id: parent.id,
+          target_date: date,
+        })
+      );
     const watch = await openIssueDetail(page, seed, parent);
     const filters = page.getByRole("button", { name: "Filters", exact: true }).first();
     await expect(issueRow(page, children[0]!.id)).toBeVisible();

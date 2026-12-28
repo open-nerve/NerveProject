@@ -155,11 +155,9 @@ pageFileStory(
       [commentB, second],
     ] as const) {
       const row = commentOf(page, comment.id);
-      // eslint-disable-next-line no-await-in-loop -- Each comment's section is opened and read in turn.
+      // Each comment's section is opened and read in turn.
       await expandBelowDescription(description, row.getByRole("button", { name: "Attachments", exact: true }));
-      // eslint-disable-next-line no-await-in-loop
       await expect(row.getByRole("button", { name: /^Download / })).toHaveCount(1);
-      // eslint-disable-next-line no-await-in-loop
       await files.downloaded(row.getByRole("button", { name: `Download ${file.name}`, exact: true }), file);
     }
     // An existing comment's own section binds a file on completion, with no comment write, and keeps the focus.
@@ -174,11 +172,16 @@ pageFileStory(
     await expectBoundToComment(db, laterID, commentA.id);
     expect(files.calls("PATCH", `/api/v0/issue-comments/${commentA.id}`)).toHaveLength(0);
     // Its author deletes it after one explicit confirmation: exactly one DELETE, and only the comment's list is read.
+    const listedAgain = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/api/v0/issue-comments/${commentA.id}/attachments`
+    );
     await section.getByRole("button", { name: `Delete file ${later.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(section.getByRole("button", { name: `Download ${later.name}`, exact: true })).toHaveCount(0);
     await expect(toast(page, "File deleted.")).toBeVisible();
-    await page.waitForTimeout(1000);
+    await listedAgain;
     expect(files.calls("DELETE", `/api/v0/assets/${laterID}`)).toHaveLength(1);
     expect(await assetRows(db, [laterID])).toMatchObject([{ is_deleted: true }]);
     expect(files.calls("PATCH", `/api/v0/issue-comments/${commentA.id}`)).toHaveLength(0);

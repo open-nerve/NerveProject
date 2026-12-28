@@ -77,15 +77,12 @@ test("G15 (page): a module's page lists its own work items in each layout, saved
       Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
       Table: page.getByRole("table"),
     };
-    await (
-      [
-        ["List", "list"],
-        ["Board", "kanban"],
-        ["Calendar", "calendar"],
-        ["Table", "spreadsheet"],
-      ] as const
-    ).reduce(async (before, [layout, key]) => {
-      await before;
+    for (const [layout, key] of [
+      ["List", "list"],
+      ["Board", "kanban"],
+      ["Calendar", "calendar"],
+      ["Table", "spreadsheet"],
+    ] as const) {
       await test.step(`the ${layout.toLowerCase()} layout`, async () => {
         if ((await workItemLayoutButton(page, layout).getAttribute("aria-pressed")) !== "true")
           await workItemLayoutButton(page, layout).click();
@@ -97,7 +94,7 @@ test("G15 (page): a module's page lists its own work items in each layout, saved
         await expect.poll(async () => (await saved()).layout).toBe(key);
         await quiet();
       });
-    }, Promise.resolve());
+    }
   });
 
   await test.step("The list grouped by priority, without the work items' IDs", async () => {
@@ -173,10 +170,9 @@ test("G15 (page): a module's 51 work items page by attachments both ways in the 
   const w = await moduleListWorld(api, testInfo);
   const [now, other] = [await w.module("Now"), await w.module("Other")];
   const todo = w.states.Todo ?? "";
-  const made = await Array.from({ length: 51 }, (_, n) => `W${String(n + 1).padStart(2, "0")}`).reduce(
-    async (before, name) => [...(await before), await w.item(name, { module_ids: [now.id], state_id: todo })],
-    Promise.resolve([] as Issue[])
-  );
+  const made: Issue[] = [];
+  for (let n = 1; n <= 51; n++)
+    made.push(await w.item(`W${String(n).padStart(2, "0")}`, { module_ids: [now.id], state_id: todo }));
   await w.item("Loose", { state_id: todo });
   await w.item("Elsewhere", { module_ids: [other.id], state_id: todo });
   const [one, three] = [made[6]!, made[22]!];

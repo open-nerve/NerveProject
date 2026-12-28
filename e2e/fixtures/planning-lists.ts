@@ -49,12 +49,11 @@ export function seen(g: { key: string; total: number; data?: { id: string }[]; n
 export async function expectPages(read: (cursor?: string) => Promise<IssuePage>, want: string[], limit: number) {
   const starts = want.flatMap((_, n) => (n % limit === 0 ? [n] : []));
   let cursor: string | undefined;
-  await starts.reduce(async (before, start, n) => {
-    await before;
+  for (const [n, start] of starts.entries()) {
     const page = await read(cursor);
     expectIssuePage(page, want.slice(start, start + limit), want.length, n < starts.length - 1);
     cursor = page.next_cursor ?? undefined;
-  }, Promise.resolve());
+  }
 }
 
 /**

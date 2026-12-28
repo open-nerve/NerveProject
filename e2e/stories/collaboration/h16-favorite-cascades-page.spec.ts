@@ -91,11 +91,10 @@ async function cardSettings(page: Page, project: { id: string; name: string }): 
 }
 
 /** The caller of token's favorites of bodies' targets, made in order through the API: the last made shown first. */
-function favorAll(api: Api, token: string, slug: string, bodies: FavoriteCreate[]): Promise<Favorite[]> {
-  return bodies.reduce<Promise<Favorite[]>>(
-    async (made, body) => [...(await made), await favor(api, token, slug, body)],
-    Promise.resolve([])
-  );
+async function favorAll(api: Api, token: string, slug: string, bodies: FavoriteCreate[]): Promise<Favorite[]> {
+  const made: Favorite[] = [];
+  for (const body of bodies) made.push(await favor(api, token, slug, body));
+  return made;
 }
 
 test("H16 (page): alice's archiving and deleting of cycles and modules take their favorites off her sidebar", async ({

@@ -64,7 +64,6 @@ async function issueIDs(db: Database, root: string) {
     grew = false;
     for (const key of keys) {
       // Each edge consumes IDs discovered by earlier edges; repeat until the FK closure stops growing.
-      // eslint-disable-next-line no-await-in-loop
       const rows = await db.query<{ id: string }>(
         `SELECT id FROM ${escapeIdentifier(key.child)} WHERE ${escapeIdentifier(key.column)}=ANY($1::uuid[])`,
         [[...(ids.get(key.parent) ?? [])]]

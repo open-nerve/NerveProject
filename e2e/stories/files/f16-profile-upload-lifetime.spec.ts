@@ -72,11 +72,10 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
   });
   await page.goto(`/${image.workspace.slug}/projects`);
   const current = `/${image.workspace.slug}/settings/projects/${image.project.id}`;
-  await [
+  for (const entry of [
     { path: `/${beta.slug}/settings/projects/${betaProject.id}`, name: betaProject.name },
     { path: `/${image.workspace.slug}/settings/projects/${neighbor.id}`, name: neighbor.name },
-  ].reduce(async (previous, entry) => {
-    await previous;
+  ]) {
     await moveWithinApp(page, entry.path, () => expect(page.locator("#name")).toHaveValue(entry.name));
     await moveWithinApp(page, current, () => expect(page.locator("#name")).toHaveValue(image.project.name));
     await page.getByRole("button", { name: "Change cover", exact: true }).click();
@@ -101,7 +100,7 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
     } finally {
       await held.release();
     }
-  }, Promise.resolve());
+  }
   expect(image.calls("PATCH", `/api/v0/projects/${image.project.id}`)).toHaveLength(0);
   expect(await db.query("SELECT bound_at FROM file_assets WHERE project_id=$1", [image.project.id])).toEqual([
     { bound_at: null },

@@ -50,13 +50,11 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
     c = await newAccount(api, info, "c");
   const slug = slugFor(info);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await [a, b, c].reduce(async (before, who) => {
-    await before;
+  for (const who of [a, b, c]) {
     await inviteAndAccept(api, admin.token, slug, who, 15);
-  }, Promise.resolve());
+  }
   const projects: Awaited<ReturnType<typeof createProject>>[] = [];
-  await ["Visible", "Second", "Hidden", "Exited", "Archived", "Own"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Visible", "Second", "Hidden", "Exited", "Archived", "Own"]) {
     const p = await createProject(api, admin.token, slug, { name, identifier: name.toUpperCase(), network: 0 });
     await addProjectMembers(
       api,
@@ -65,7 +63,7 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
       [b, c, ...(name === "Hidden" ? [] : [a])].map((who) => ({ member_id: who.id, role: 15 as const }))
     );
     projects.push(p);
-  }, Promise.resolve());
+  }
   const [visible, second, hidden, exited, archived, own] = projects;
   if (!visible || !second || !hidden || !exited || !archived || !own) throw new Error("missing projects");
   const assigned = await createIssue(api, c.token, visible.id, { name: "B assigned", assignee_ids: [b.id] });
@@ -76,23 +74,19 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
   const aOnly = await createIssue(api, a.token, visible.id, { name: "A only", assignee_ids: [a.id] });
   const cOnly = await createIssue(api, c.token, visible.id, { name: "C only", assignee_ids: [c.id] });
   const across = await createIssue(api, b.token, second.id, { name: "B across", assignee_ids: [b.id] });
-  await [hidden, exited, archived].reduce(async (before, p) => {
-    await before;
+  for (const p of [hidden, exited, archived]) {
     await createIssue(api, b.token, p.id, { name: "Not in caller scope", assignee_ids: [b.id] });
-  }, Promise.resolve());
+  }
   expect(await projectMemberWrites(api, exited.id).leave(a.token)).toEqual({ status: 204 });
   await archiveProject(api, admin.token, archived.id);
   // The automatic subscriptions are intentional, not a fabricated disjoint three-way relation.
-  await (
-    [
-      [assigned, [b.id, c.id]],
-      [created, [b.id, c.id]],
-      [subscribed, [b.id, c.id]],
-      [aOnly, [a.id]],
-      [cOnly, [c.id]],
-    ] as const
-  ).reduce(async (before, [item, subscribers]) => {
-    await before;
+  for (const [item, subscribers] of [
+    [assigned, [b.id, c.id]],
+    [created, [b.id, c.id]],
+    [subscribed, [b.id, c.id]],
+    [aOnly, [a.id]],
+    [cOnly, [c.id]],
+  ] as const) {
     expect(
       (
         await db.query<{ subscriber_id: string }>(
@@ -101,7 +95,7 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
         )
       ).map((row) => row.subscriber_id)
     ).toEqual([...subscribers].toSorted());
-  }, Promise.resolve());
+  }
   const expected = {
     assigned: { [a.id]: [aOnly.id], [b.id]: [assigned.id, across.id], [c.id]: [created.id, cOnly.id] },
     created: { [a.id]: [aOnly.id], [b.id]: [created.id, across.id], [c.id]: [assigned.id, subscribed.id, cOnly.id] },
@@ -111,15 +105,13 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
       [c.id]: [assigned.id, created.id, subscribed.id, cOnly.id],
     },
   };
-  await (["assigned", "created", "subscribed"] as const).reduce(async (before, relation) => {
-    await before;
-    await [a, b, c].reduce(async (previous, target) => {
-      await previous;
+  for (const relation of ["assigned", "created", "subscribed"] as const) {
+    for (const target of [a, b, c]) {
       const page = await listMemberIssues(api, a.token, slug, target.id, { relation });
       expect(page.total).toBe(expected[relation][target.id]!.length);
       expect(page.next_cursor).toBeNull();
       expect(page.data?.map((i) => i.id).toSorted()).toEqual(expected[relation][target.id]!.toSorted());
-    }, Promise.resolve());
+    }
     const grouped = await listMemberIssues(api, a.token, slug, b.id, { relation, group_by: "project_id" });
     expect(grouped.total).toBe(expected[relation][b.id]!.length);
     expect(grouped.groups?.map((g) => g.key)).toEqual([visible.id, second.id].toSorted());
@@ -133,7 +125,7 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
       await listMemberIssues(api, a.token, slug, b.id, { relation, project_id: [hidden.id, exited.id, archived.id] }),
       []
     );
-  }, Promise.resolve());
+  }
   const ownItem = await createIssue(api, a.token, own.id, { name: "A own, B assigned", assignee_ids: [b.id] });
   const notOwn = await createIssue(api, c.token, own.id, { name: "C own, B assigned", assignee_ids: [b.id] });
   expect(
@@ -143,20 +135,18 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
       5
     )
   ).toEqual({ status: 200 });
-  await (["assigned", "subscribed"] as const).reduce(async (before, relation) => {
-    await before;
+  for (const relation of ["assigned", "subscribed"] as const) {
     const query: MemberIssueQuery = { relation, project_id: [own.id] };
     expectIssuePage(await listMemberIssues(api, a.token, slug, b.id, query), [ownItem.id]);
     expectIssuePage(await listMemberIssues(api, b.token, slug, b.id, query), [notOwn.id, ownItem.id]);
-  }, Promise.resolve());
+  }
   await changeRole(api, admin.token, slug, a.id, 5);
-  await (["assigned", "created", "subscribed"] as const).reduce(async (before, relation) => {
-    await before;
+  for (const relation of ["assigned", "created", "subscribed"] as const) {
     expect(await memberIssuesListed(api, a.token, slug, b.id, { relation })).toEqual({
       status: 403,
       code: "forbidden",
     });
-  }, Promise.resolve());
+  }
 });
 
 async function profileProject(api: Api, info: TestInfo) {
@@ -177,15 +167,14 @@ async function profileProject(api: Api, info: TestInfo) {
     { member_id: c.id, role: 20 },
   ]);
   const projects: Awaited<ReturnType<typeof createProject>>[] = [];
-  await ["Second", "Hidden", "Exited", "Archived", "Own"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Second", "Hidden", "Exited", "Archived", "Own"]) {
     const project = await createProject(api, c.token, seed.slug, { name, identifier: name.toUpperCase(), network: 0 });
     await addProjectMembers(api, c.token, project.id, [
       { member_id: b.id, role: 15 },
       ...(name === "Hidden" ? [] : [{ member_id: a.id, role: 20 as const }]),
     ]);
     projects.push(project);
-  }, Promise.resolve());
+  }
   const [second, hidden, exited, archived, own] = projects;
   if (!second || !hidden || !exited || !archived || !own) throw new Error("missing profile scope projects");
   const label = await createLabel(api, a.token, seed.project.id, { name: "Visible label" });
@@ -223,10 +212,9 @@ async function profileProject(api: Api, info: TestInfo) {
     assignee_ids: [b.id],
     priority: "medium",
   });
-  await [hidden, exited, archived].reduce(async (before, project) => {
-    await before;
+  for (const project of [hidden, exited, archived]) {
     await createIssue(api, b.token, project.id, { name: `Hidden scope ${project.name}`, assignee_ids: [b.id] });
-  }, Promise.resolve());
+  }
   expect(await projectMemberWrites(api, exited.id).leave(a.token)).toEqual({ status: 204 });
   await archiveProject(api, c.token, archived.id);
   const ownItem = await createIssue(api, a.token, own.id, {
@@ -313,33 +301,30 @@ test("I19 (page): three real relation tabs and both layouts group only the calle
       [seed.assigned.id, seed.created.id, seed.subscribed.id, seed.across.id, seed.ownItem.id],
     ],
   ] as const;
-  await relations.reduce(async (before, [title, relation, ids]) => {
-    await before;
+  for (const [title, relation, ids] of relations) {
     if (relation !== "assigned") await page.getByRole("link", { name: title, exact: true }).click();
     await expectArrival(page, `/${slug}/profile/${b.id}/${relation}`);
     await profileRows(page, ids);
-    await (["List Layout", "Board Layout"] as const).reduce(async (prior, layout) => {
-      await prior;
+    for (const layout of ["List Layout", "Board Layout"] as const) {
       const button = page.getByRole("button", { name: layout, exact: true });
       if ((await button.getAttribute("aria-pressed")) !== "true") {
         expect((await answerTo(page, "GET", path, () => button.click())).status()).toBe(200);
       }
-      await [
+      for (const [name, group] of [
         ["Project", "project_id"],
         ["State groups", "state_group"],
         ["Priority", "priority"],
         ["Labels", "label_id"],
-      ].reduce(async (previous, [name, group]) => {
-        await previous;
+      ]) {
         const answer = await profileGroup(page, name!, path);
         expect(await answer.json()).toMatchObject({ total: ids.length });
         await profileRows(page, ids);
         expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ relation, group_by: group });
         await expect(page.getByText(seed.notOwn.name, { exact: true })).toHaveCount(0);
         await expect(page.getByText(/^Hidden scope /)).toHaveCount(0);
-      }, Promise.resolve());
-    }, Promise.resolve());
-  }, Promise.resolve());
+      }
+    }
+  }
   expect(
     watch.apiRequests.filter((request) => request.startsWith("PATCH ") && request.endsWith("/preferences"))
   ).toEqual([]);
@@ -354,8 +339,7 @@ test("I19 (page): a created group keeps its relation and project restriction on 
   const seed = await profileProject(api, info);
   const { slug, b, c, member, project } = seed;
   const rows: string[] = [];
-  await Array.from({ length: 51 }, (_, index) => index).reduce(async (before, index) => {
-    await before;
+  for (const index of Array.from({ length: 51 }, (_, index) => index)) {
     rows.push(
       (
         await createIssue(api, b.token, project.id, {
@@ -365,7 +349,7 @@ test("I19 (page): a created group keeps its relation and project restriction on 
         })
       ).id
     );
-  }, Promise.resolve());
+  }
   const path = memberPath(slug, b.id);
   const queries = profileReads(page, path);
   const url = `/${slug}/profile/${b.id}/created`;
@@ -517,11 +501,10 @@ test("I19 (page): a workspace guest has neither toolbar nor member issue read on
   );
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
-  await [
+  for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
-  ].reduce(async (before, viewport) => {
-    await before;
+  ]) {
     await page.setViewportSize(viewport);
     await page.goto(`/${seed.slug}/profile/${seed.b.id}/assigned`);
     await expect(page.getByText("You do not have the permission to access this page.", { exact: true })).toBeVisible();
@@ -529,7 +512,7 @@ test("I19 (page): a workspace guest has neither toolbar nor member issue read on
     await expect(addFilterButton(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(List|Board) Layout$/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^(Assigned|Created|Subscribed)$/ })).toHaveCount(0);
-  }, Promise.resolve());
+  }
   expect(watch.apiRequests.filter((request) => /GET .*\/members\/[^/]+\/issues$/.test(request))).toEqual([]);
   await expectListPageQuiet(page, watch);
 });

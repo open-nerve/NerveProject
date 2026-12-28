@@ -167,7 +167,7 @@ test("H16 (API): archiving or deleting a target removes each account's favorite 
       },
     ] as const;
     for (const step of steps) {
-      // eslint-disable-next-line no-await-in-loop -- Each step lists what the steps before it left.
+      // Each step lists what the steps before it left.
       await test.step(step.name, async () => {
         const target = await step.make();
         const favored = await bothFavor({ entity_type: step.kind, entity_id: target });

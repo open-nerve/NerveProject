@@ -1,15 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeRole,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-} from "../../fixtures/api";
+import { acmeWorld } from "../../fixtures/acme-world";
+import { changeRole, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectStates, statesOfANewProject, type StateRow } from "../../fixtures/assert/project";
-import { accountId, bearer, emailFor, login } from "../../fixtures/auth";
+import { type AuthTokens, bearer, emailFor, login } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   announced,
@@ -22,7 +16,7 @@ import {
 } from "../../fixtures/dialogs";
 import { tabCycle } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
-import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { anotherBrowser, person, registerOnboarded } from "../../fixtures/people";
 import { dragOnto } from "../../fixtures/project-pages";
 import { sentHeld, sentTo } from "../../fixtures/requests";
 import { createState, stateIds } from "../../fixtures/states";
@@ -68,33 +62,19 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
   db,
   signedInPage,
 }, testInfo) => {
-  const adminEmail = emailFor(testInfo, "admin");
-  const memEmail = emailFor(testInfo, "mem");
-  const wandaEmail = emailFor(testInfo, "wanda");
-  const [admin, mem, wanda] = await Promise.all([
-    registerOnboarded(api, adminEmail),
-    registerOnboarded(api, memEmail),
-    registerOnboarded(api, wandaEmail),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.access_token, { name: "Acme", slug });
   // mem and wanda members of acme and of Web; wanda then acme's admin, Web's member still
-  await inviteAndAccept(api, admin.access_token, slug, { email: memEmail, token: mem.access_token }, 15);
-  await inviteAndAccept(api, admin.access_token, slug, { email: wandaEmail, token: wanda.access_token }, 15);
-  const web = await createProject(api, admin.access_token, slug, { name: "Web", identifier: "WEB" });
-  const wandaId = await accountId(api, wanda.access_token);
-  await addProjectMembers(api, admin.access_token, web.id, [
-    { member_id: await accountId(api, mem.access_token), role: 15 },
-    { member_id: wandaId, role: 15 },
-  ]);
-  await changeRole(api, admin.access_token, slug, wandaId, 20);
+  const { admin, mem, wanda, slug, web } = await acmeWorld(api, testInfo, person, "admin", {
+    mem: [15, 15],
+    wanda: [15, 15],
+  });
+  await changeRole(api, admin.token, slug, wanda.id, 20);
   const listed = `/api/v0/projects/${web.id}/states`;
   const statesPage = `/${slug}/settings/projects/${web.id}/states`;
-  const inProgressId = (await stateIds(api, admin.access_token, web.id))["In Progress"];
+  const inProgressId = (await stateIds(api, admin.token, web.id))["In Progress"];
   if (!inProgressId) throw new Error("Web was made without In Progress");
-  let rows: StateRow[] = statesOfANewProject(adminEmail);
+  let rows: StateRow[] = statesOfANewProject(admin.email);
 
-  const page = await signedInPage(admin);
+  const page = await signedInPage(admin.tokens);
   const watch = await watchPage(page);
   await page.goto(statesPage);
   await expect(stateRow(page, "In Progress")).toBeVisible();
@@ -117,7 +97,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
     expect(await enabledWithin(stateForm(page).getByRole("button", { name: "Creating" }))).toBe(false);
     expect(await enabledWithin(cancelButton(stateForm(page)))).toBe(false);
     expect((await creation.release()).status()).toBe(201);
-    const reviewId = (await stateIds(api, admin.access_token, web.id)).Review;
+    const reviewId = (await stateIds(api, admin.token, web.id)).Review;
     if (!reviewId) throw new Error("nerve made no Review");
     await expect(stateRow(page, "Review")).toBeVisible();
     await expect(stateForm(page)).toHaveCount(0);
@@ -130,7 +110,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
         sequence: 70000,
         default: false,
         deleted: false,
-        by: adminEmail,
+        by: admin.email,
       },
     ];
     await expectStates(db, web.id, rows);
@@ -192,7 +172,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
     // In Progress dragged onto Review's top on his page sends nothing, and the order stays. He signs in anew, each
     // browser a session of its own: nerve rotates a session's refresh token, so a second browser given the same
     // tokens would be signed out once the first had refreshed.
-    const member = await anotherBrowser(browser, baseURL ?? "", await login(api, memEmail));
+    const member = await anotherBrowser(browser, baseURL ?? "", await login(api, mem.email));
     await member.page.goto(statesPage);
     const memberInProgress = stateRow(member.page, "In Progress");
     expect(
@@ -228,7 +208,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
     // its two buttons and the page behind it hidden; Cancel closes it, and the page and the focus are back.
     const elsewhere = await api.POST("/api/v0/states/{state_id}/mark-default", {
       params: { path: { state_id: inProgressId } },
-      headers: bearer(admin.access_token),
+      headers: bearer(admin.token),
     });
     expect(elsewhere.response.status).toBe(204);
     const inProgress = stateRow(page, "In Progress");
@@ -280,9 +260,9 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
   await test.step("A name nerve took through its API, longer than the page let one type (nerve takes up to 255 characters)", async () => {
     // One character deleted, then Enter and Tab, it is not read invalid. Its rules are the form's and nerve's
     // alone: an input's own maximum, which Base UI takes on Enter, would read it invalid with no message.
-    const docs = await createProject(api, admin.access_token, slug, { name: "Docs", identifier: "DOCS" });
+    const docs = await createProject(api, admin.token, slug, { name: "Docs", identifier: "DOCS" });
     const longName = `Review ${"x".repeat(113)}`;
-    await createState(api, admin.access_token, docs.id, { name: longName, color: "#f59e0b", group: "started" });
+    await createState(api, admin.token, docs.id, { name: longName, color: "#f59e0b", group: "started" });
     await page.goto(`/${slug}/settings/projects/${docs.id}/states`);
     await page.getByRole("button", { name: `Edit ${longName}`, exact: true }).click();
     const nameField = page.locator("#name");
@@ -296,7 +276,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
 
   await test.step("Its member sees the states and no control that changes them", async () => {
     // A workspace admin who is its member has them all.
-    const seenBy = async (who: string, tokens: typeof mem, controls: boolean) => {
+    const seenBy = async (who: string, tokens: AuthTokens, controls: boolean) => {
       const other = await anotherBrowser(browser, baseURL ?? "", tokens);
       const otherWatch = await watchPage(other.page);
       await other.page.goto(statesPage);
@@ -308,8 +288,8 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
       await expectQuietConsole(other.page, otherWatch);
       await other.close();
     };
-    await seenBy("its member", mem, false);
-    await seenBy("the workspace admin who is its member", wanda, true);
+    await seenBy("its member", mem.tokens, false);
+    await seenBy("the workspace admin who is its member", wanda.tokens, true);
   });
 });
 

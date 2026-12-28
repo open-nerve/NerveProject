@@ -40,10 +40,9 @@ test("I5 (API): two members retain different complete list settings; me follows 
     b = await newAccount(api, info, "b");
   const slug = slugFor(info);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await [a, b].reduce(async (before, who) => {
-    await before;
+  for (const who of [a, b]) {
     await inviteAndAccept(api, admin.token, slug, who, 15);
-  }, Promise.resolve());
+  }
   const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
   await addProjectMembers(
     api,
@@ -144,13 +143,10 @@ test("I5 (API): two members retain different complete list settings; me follows 
   // Deliberately write B last: a missing actor condition must not pass by returning A's defaults.
   expect(await readProjectPreferences(api, a.token, project.id)).toEqual(savedA);
   expect(await readProjectPreferences(api, b.token, project.id)).toEqual(savedB);
-  await (
-    [
-      [a, savedA],
-      [b, savedB],
-    ] as const
-  ).reduce(async (before, [who, saved]) => {
-    await before;
+  for (const [who, saved] of [
+    [a, savedA],
+    [b, savedB],
+  ] as const) {
     expect(
       await db.query(
         `SELECT filters, display_filters, display_properties, updated_by_id::text AS actor
@@ -165,7 +161,7 @@ test("I5 (API): two members retain different complete list settings; me follows 
         actor: who.id,
       },
     ]);
-  }, Promise.resolve());
+  }
   const loaded = await readProjectPreferences(api, a.token, project.id);
   // Settings intentionally use broad string vocabularies; narrow the two requested values by assertion.
   expect(loaded.display_filters.group_by).toBe("state_id");
@@ -397,8 +393,7 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
   ];
   const expected = { ...initial.display_properties };
   const propertyGroup = panel.getByRole("button", { name: "Display Properties", exact: true }).locator("../..");
-  await properties.reduce(async (before, [key, name]) => {
-    await before;
+  for (const [key, name] of properties) {
     const button = propertyGroup.getByRole("button", { name, exact: true });
     await expect(button).toHaveAttribute("aria-pressed", String(expected[key]));
     expected[key] = !expected[key];
@@ -406,7 +401,7 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     expect(sent.answer.status()).toBe(200);
     expect(sent.body).toEqual({ display_properties: expected });
     await expect(button).toHaveAttribute("aria-pressed", String(expected[key]));
-  }, Promise.resolve());
+  }
   await page.keyboard.press("Escape");
   const board = await sentTo(page, "PATCH", path, () =>
     page.getByRole("button", { name: "Board Layout", exact: true }).click()
@@ -447,13 +442,12 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
       url.searchParams.get("order_by") === "-updated_at"
     );
   });
-  await ["Show empty groups", "Show sub-work items"].reduce(async (before, name) => {
-    await before;
+  for (const name of ["Show empty groups", "Show sub-work items"]) {
     const button = panel.getByRole("button", { name, exact: true });
     if ((await button.getAttribute("aria-pressed")) !== "false")
       expect((await answerTo(page, "PATCH", path, () => button.click())).status()).toBe(200);
     await expect(button).toHaveAttribute("aria-pressed", "false");
-  }, Promise.resolve());
+  }
   const saved = await readProjectPreferences(api, member.token, project.id);
   expect(saved).toEqual({
     ...initial,

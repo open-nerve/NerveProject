@@ -44,3 +44,11 @@ export async function expandBelowDescription(description: Locator, trigger: Loca
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
+
+/**
+ * Waits past the pause in typing after which the page saves a description by itself (1.5 s), so that a story which finds
+ * no save then knows that none is to come: what it checks is the pause itself, which no event ends.
+ */
+export async function pastAutosave(page: Page): Promise<void> {
+  await page.waitForTimeout(2_500);
+}

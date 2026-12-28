@@ -78,20 +78,15 @@ async function walkRows(page: Page, opensSelected: boolean): Promise<void> {
   };
   const indexes = Array.from({ length: count }, (_, index) => index);
   // down: each row, then the arrow to the next
-  await indexes.reduce(async (previous, index) => {
-    await previous;
+  for (const index of indexes) {
     await at(index);
     if (index < count - 1) await search.press("ArrowDown");
-  }, Promise.resolve());
+  }
   // back up: from the row before the last to the first
-  await indexes
-    .slice(0, -1)
-    .toReversed()
-    .reduce(async (previous, index) => {
-      await previous;
-      await search.press("ArrowUp");
-      await at(index);
-    }, Promise.resolve());
+  for (const index of indexes.slice(0, -1).toReversed()) {
+    await search.press("ArrowUp");
+    await at(index);
+  }
   // and down again by one, past the group's heading the list scrolled to for the first row
   await search.press("ArrowDown");
   await at(1);
@@ -104,13 +99,9 @@ test("G19 (acceptance): the palette's rows on a cycle's page", async ({ api, sig
   const w = await cycleListWorld(api, testInfo);
   // Web's cycles: Sprint in progress, with Plan, and fourteen drafts, more than the list shows at once.
   const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-3), end_date: dayFromToday(10) });
-  await Array.from({ length: 14 }, (_, index) => `Draft ${String(index + 1).padStart(2, "0")}`).reduce(
-    async (previous, name) => {
-      await previous;
-      await w.cycle(name);
-    },
-    Promise.resolve()
-  );
+  for (const name of Array.from({ length: 14 }, (_, index) => `Draft ${String(index + 1).padStart(2, "0")}`)) {
+    await w.cycle(name);
+  }
   await w.item("Plan", { cycle_id: sprint.id });
 
   const { page } = await openListPage(signedInPage, w.mem, w.path(sprint.id));

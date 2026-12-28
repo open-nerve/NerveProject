@@ -22,15 +22,9 @@ export async function chooseByKeyboard(page: Page, button: Locator, item: string
   await expect(choice).toBeVisible();
   await expectActive(items.first());
   const id = (await choice.getAttribute("id")) ?? "";
-  // a press after another, as many as items come before item
-  const down = async (presses: number): Promise<void> => {
-    if (presses === 0) return;
-    await page.keyboard.press("ArrowDown");
-    return down(presses - 1);
-  };
   const index = await items.evaluateAll((all, wanted) => all.findIndex((each) => each.id === wanted), id);
   expect(index, `${item} is an item of the menu`).toBeGreaterThanOrEqual(0);
-  await down(index);
+  for (let presses = 0; presses < index; presses++) await page.keyboard.press("ArrowDown");
   await expectActive(choice);
   await page.keyboard.press("Enter");
 }

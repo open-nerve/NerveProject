@@ -44,11 +44,10 @@ test("I12 (API): comments and activities traverse multiple pages then incrementa
   const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
   const issue = await createIssue(api, admin.token, project.id, { name: "Timeline" });
   // Each title write follows its comment so both independent resources have distinguishable pages.
-  await [0, 1, 2, 3].reduce(async (before, n) => {
-    await before;
+  for (const n of [0, 1, 2, 3]) {
     await createIssueComment(api, admin.token, issue.id, `<p>Comment ${n}</p>`);
     await updateIssue(api, admin.token, issue.id, { name: `Timeline ${n}` });
-  }, Promise.resolve());
+  }
   await updateIssue(api, admin.token, issue.id, { description_html: "<p>Draft</p>" });
   const comments = await exhaust((cursor) => commentPage(api, admin.token, issue.id, cursor));
   const activities = await exhaust((cursor) => activityPage(api, admin.token, issue.id, cursor));
@@ -120,11 +119,10 @@ test("I12 (page): three real pages merge into one timeline, a confirmed descript
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Timeline" });
   const comments: Comment[] = [];
   // The public default is fifty rows. Neither the API pages nor their cursors are intercepted.
-  await Array.from({ length: 101 }, (_, n) => n).reduce(async (previous, n) => {
-    await previous;
+  for (const n of Array.from({ length: 101 }, (_, n) => n)) {
     comments.push(await createIssueComment(api, seed.member.token, issue.id, `<p>Comment ${n}</p>`));
     await updateIssue(api, seed.member.token, issue.id, { name: `Timeline ${n}` });
-  }, Promise.resolve());
+  }
   await updateIssue(api, seed.member.token, issue.id, { description_html: "<p>First</p>" });
   const between = await createIssueComment(api, seed.member.token, issue.id, "<p>Between saves</p>");
   const activities = (await exhaust((cursor) => activityPage(api, seed.member.token, issue.id, cursor, 50))).rows;

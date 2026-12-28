@@ -188,8 +188,7 @@ test("H13 (API): walt lists the work items of his projects across them, a guest'
         [a6, a4, left, shelved, w1],
       ],
     ] satisfies [string, WorkspaceIssueQuery, (item: Judged) => boolean, Issue[], Issue[]][];
-    await views.reduce(async (before, [view, query, of, want, unseen]) => {
-      await before;
+    for (const [view, query, of, want, unseen] of views) {
       await test.step(`the view ${view}`, async () => {
         const should = judged.filter((i) => of(i) && shown(i));
         expect(names(should), `${view}: what the database says he sees`).toEqual(names(want));
@@ -203,7 +202,7 @@ test("H13 (API): walt lists the work items of his projects across them, a guest'
         );
         expect(await listWorkspaceIssues(api, session, slug, query), `${view}, with his browser session`).toEqual(page);
       });
-    }, Promise.resolve());
+    }
   });
 
   await test.step("By project: Alpha's, of which he is a member, bob's and alice's too", async () => {

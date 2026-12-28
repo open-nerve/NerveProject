@@ -7,6 +7,7 @@ import { assetRows, imageHTML } from "../../fixtures/assert/storage";
 import { contentFilesPage, dropFiles, pngFile } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { pageFileStory } from "../../fixtures/file-story";
+import { pastAutosave } from "../../fixtures/issue-detail-page";
 import { descriptionPage, issueRead, updateIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { editorImages } from "../../fixtures/locators/editor";
@@ -63,7 +64,7 @@ pageFileStory(
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     const editor = descriptionEditor(page, issue.id);
     await expectDecoded(editorImages(editor));
-    await page.waitForTimeout(3000);
+    await pastAutosave(page);
     expect(sent).toEqual([]);
     expect(await versions()).toBe(versionsBefore);
 
@@ -154,8 +155,8 @@ pageFileStory(
     await (await chooser).setFiles({ name: second.name, mimeType: second.type, buffer: second.bytes });
     await expect.poll(() => held.length).toBe(2);
     await expect(placeholder.getByText("Uploading image", { exact: true })).toBeVisible();
-    // The first transfer ended with its own generation: its end reaches nothing the second one shows.
-    await page.waitForTimeout(1000);
+    // The first transfer ended with its own generation, as the second one was prepared and sent: its end reaches nothing
+    // the second one shows.
     await expect(placeholder.getByRole("alert")).toHaveCount(0);
     await expect(retryButton(placeholder)).toHaveCount(0);
     const prepares = files.calls("POST", "/api/v0/assets");

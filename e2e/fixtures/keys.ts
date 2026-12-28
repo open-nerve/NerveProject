@@ -15,7 +15,8 @@ export function tabKey(browserName: string): string {
 export async function tabStops(page: Page, within: Locator, key: string, presses = 12): Promise<string[]> {
   const box = await within.elementHandle();
   const start = await page.evaluateHandle(() => document.activeElement);
-  const from = async (stops: string[]): Promise<string[]> => {
+  const stops: string[] = [];
+  while (stops.length < presses) {
     await page.keyboard.press(key);
     const { stop, back } = await page.evaluate(
       ({ inside, first }) => {
@@ -30,9 +31,10 @@ export async function tabStops(page: Page, within: Locator, key: string, presses
       },
       { inside: box, first: start }
     );
-    return back || stops.length === presses - 1 ? [...stops, stop] : from([...stops, stop]);
-  };
-  return from([]);
+    stops.push(stop);
+    if (back) break;
+  }
+  return stops;
 }
 
 /**
@@ -42,8 +44,8 @@ export async function tabStops(page: Page, within: Locator, key: string, presses
 export async function tabCycle(page: Page, within: Locator, presses = 40): Promise<string[]> {
   const box = await within.elementHandle();
   const start = await page.evaluateHandle(() => document.activeElement);
-  // each press waits for the one before it: a stop after another
-  const from = async (stops: string[]): Promise<string[]> => {
+  const stops: string[] = [];
+  while (stops.length < presses) {
     await page.keyboard.press("Tab");
     const { stop, back } = await page.evaluate(
       ({ inside, first }) => {
@@ -54,9 +56,10 @@ export async function tabCycle(page: Page, within: Locator, presses = 40): Promi
       },
       { inside: box, first: start }
     );
-    return back || stops.length === presses - 1 ? [...stops, stop] : from([...stops, stop]);
-  };
-  return from([]);
+    stops.push(stop);
+    if (back) break;
+  }
+  return stops;
 }
 
 /**

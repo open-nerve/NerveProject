@@ -1,18 +1,17 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { acmeWorld } from "../../fixtures/acme-world";
 import {
-  addProjectMembers,
   changeRole,
   createLabel,
   createProject,
   createWorkspace,
-  inviteAndAccept,
   slugFor,
   type Api,
   type Label,
 } from "../../fixtures/api";
 import { expectLabels } from "../../fixtures/assert/project";
-import { accountId, bearer, emailFor } from "../../fixtures/auth";
+import { type AuthTokens, bearer, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   announced,
@@ -25,7 +24,7 @@ import {
 import { tabCycle } from "../../fixtures/keys";
 import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
-import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { anotherBrowser, person, registerOnboarded } from "../../fixtures/people";
 import { dragOnto, labelRow } from "../../fixtures/project-pages";
 import { sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -74,32 +73,18 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
   db,
   signedInPage,
 }, testInfo) => {
-  const adminEmail = emailFor(testInfo, "admin");
-  const memEmail = emailFor(testInfo, "mem");
-  const wandaEmail = emailFor(testInfo, "wanda");
-  const [admin, mem, wanda] = await Promise.all([
-    registerOnboarded(api, adminEmail),
-    registerOnboarded(api, memEmail),
-    registerOnboarded(api, wandaEmail),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.access_token, { name: "Acme", slug });
   // mem and wanda members of acme and of Web; wanda then acme's admin, Web's member still
-  await inviteAndAccept(api, admin.access_token, slug, { email: memEmail, token: mem.access_token }, 15);
-  await inviteAndAccept(api, admin.access_token, slug, { email: wandaEmail, token: wanda.access_token }, 15);
-  const web = await createProject(api, admin.access_token, slug, { name: "Web", identifier: "WEB" });
-  const wandaId = await accountId(api, wanda.access_token);
-  await addProjectMembers(api, admin.access_token, web.id, [
-    { member_id: await accountId(api, mem.access_token), role: 15 },
-    { member_id: wandaId, role: 15 },
-  ]);
-  await changeRole(api, admin.access_token, slug, wandaId, 20);
+  const { admin, mem, wanda, slug, web } = await acmeWorld(api, testInfo, person, "admin", {
+    mem: [15, 15],
+    wanda: [15, 15],
+  });
+  await changeRole(api, admin.token, slug, wanda.id, 20);
   const listed = `/api/v0/projects/${web.id}/labels`;
   const { ui, docs, page, watch } =
     await test.step("UI and Docs at the top, at 65535 and 75535, without a colour", async () => {
-      const ui = await createLabel(api, admin.access_token, web.id, { name: "UI" });
-      const docs = await createLabel(api, admin.access_token, web.id, { name: "Docs" });
-      const page = await signedInPage(admin);
+      const ui = await createLabel(api, admin.token, web.id, { name: "UI" });
+      const docs = await createLabel(api, admin.token, web.id, { name: "Docs" });
+      const page = await signedInPage(admin.tokens);
       const watch = await watchPage(page);
       await page.goto(`/${slug}/settings/projects/${web.id}/labels`);
       await expect(page.locator("h6")).toHaveText(["UI", "Docs"]);
@@ -143,7 +128,7 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
       await expect(page.locator("#labelName")).toBeFocused();
       await expect(page.locator("#labelName")).toHaveAccessibleDescription(message);
       await cancelButton(labelForm(page)).click();
-      const named = await labelsOf(api, admin.access_token, web.id);
+      const named = await labelsOf(api, admin.token, web.id);
       const [bug, feature] = [named("Bug"), named("Feature")];
       return { bug, feature };
     });
@@ -182,7 +167,7 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
     const elsewhere = await api.PATCH("/api/v0/labels/{label_id}", {
       params: { path: { label_id: feature.id } },
       body: { parent_id: bug.id },
-      headers: bearer(admin.access_token),
+      headers: bearer(admin.token),
     });
     expect(elsewhere.response.status).toBe(200);
     const third = await sentTo(page, "PATCH", `/api/v0/labels/${docs.id}`, () => dragLabel(page, "Docs", "Feature"));
@@ -201,7 +186,7 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
     // No label to drag; a workspace admin who is its member has them all: a grip, a menu and a drag each, a delete
     // button each but the group.
     const shown = ["Docs", "Defect", "UI", "Feature"];
-    const seenBy = async (who: string, tokens: typeof mem, controls: boolean) => {
+    const seenBy = async (who: string, tokens: AuthTokens, controls: boolean) => {
       const other = await anotherBrowser(browser, baseURL ?? "", tokens);
       const otherWatch = await watchPage(other.page);
       await other.page.goto(`/${slug}/settings/projects/${web.id}/labels`);
@@ -215,8 +200,8 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
       await expectQuietConsole(other.page, otherWatch);
       await other.close();
     };
-    await seenBy("its member", mem, false);
-    await seenBy("the workspace admin who is its member", wanda, true);
+    await seenBy("its member", mem.tokens, false);
+    await seenBy("the workspace admin who is its member", wanda.tokens, true);
   });
 
   const dialog = page.getByRole("dialog");
@@ -225,7 +210,7 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
     // round its two buttons and the page behind it hidden; Cancel closes it, and the page and the focus are back.
     const gone = await api.DELETE("/api/v0/labels/{label_id}", {
       params: { path: { label_id: docs.id } },
-      headers: bearer(admin.access_token),
+      headers: bearer(admin.token),
     });
     expect(gone.response.status).toBe(204);
     await docsDelete.click();
@@ -272,10 +257,10 @@ test("P7 (page): the admin creates, groups, orders and deletes the project's lab
     expect(await closedWithin(page)).toBe(true);
     await expect(page.locator("h6")).toHaveText(["UI"]);
     await expectLabels(db, web.id, [
-      { name: "Feature", color: feature.color, parent: "Defect", sort_order: 65535, deleted: true, by: adminEmail },
-      { name: "UI", color: "", parent: null, sort_order: 65535, deleted: false, by: adminEmail },
-      { name: "Docs", color: "", parent: null, sort_order: 75535, deleted: true, by: adminEmail },
-      { name: "Defect", color: bug.color, parent: null, sort_order: 85535, deleted: true, by: adminEmail },
+      { name: "Feature", color: feature.color, parent: "Defect", sort_order: 65535, deleted: true, by: admin.email },
+      { name: "UI", color: "", parent: null, sort_order: 65535, deleted: false, by: admin.email },
+      { name: "Docs", color: "", parent: null, sort_order: 75535, deleted: true, by: admin.email },
+      { name: "Defect", color: bug.color, parent: null, sort_order: 85535, deleted: true, by: admin.email },
     ]);
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
       [`409 POST ${listed}`, `422 PATCH /api/v0/labels/${docs.id}`, `404 DELETE /api/v0/labels/${docs.id}`],

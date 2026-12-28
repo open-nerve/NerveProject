@@ -110,10 +110,9 @@ test("G4 (page): a cycle's empty page adds existing work items in its dialog", a
     // Each chosen by Enter and its remove button named by it.
     await field.focus();
     const keys = ["ArrowDown", "ArrowDown", "Enter", "ArrowDown", "Enter", "ArrowDown", "Enter"];
-    await keys.reduce(async (previous, key) => {
-      await previous;
+    for (const key of keys) {
       await page.keyboard.press(key);
-    }, Promise.resolve());
+    }
     await expect.poll(() => removeButtons(dialog)).toEqual(["Remove Z", "Remove Y", "Remove X"]);
   });
 

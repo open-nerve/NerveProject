@@ -175,30 +175,31 @@ async function waitUntilReady(
   deadline: number,
   spawnError: () => Error | undefined
 ): Promise<string> {
-  const failure = spawnError();
-  if (failure) {
-    throw failure;
-  }
-  if (child.exitCode !== null) {
-    throw new Error(`nerve exited with code ${child.exitCode}`);
-  }
-  const timeLeft = deadline - Date.now();
-  if (timeLeft <= 0) {
-    throw new Error(`nerve did not answer /readyz with 200 within ${readyTimeoutMs} ms`);
-  }
-  const addr = readAddr(addrFile);
-  if (addr !== undefined) {
-    const baseURL = `http://${addr}`;
-    const ready = await fetch(`${baseURL}/readyz`, { signal: AbortSignal.timeout(timeLeft) }).then(
-      (res) => res.ok,
-      () => false // no answer before the deadline
-    );
-    if (ready) {
-      return baseURL;
+  for (;;) {
+    const failure = spawnError();
+    if (failure) {
+      throw failure;
     }
+    if (child.exitCode !== null) {
+      throw new Error(`nerve exited with code ${child.exitCode}`);
+    }
+    const timeLeft = deadline - Date.now();
+    if (timeLeft <= 0) {
+      throw new Error(`nerve did not answer /readyz with 200 within ${readyTimeoutMs} ms`);
+    }
+    const addr = readAddr(addrFile);
+    if (addr !== undefined) {
+      const baseURL = `http://${addr}`;
+      const ready = await fetch(`${baseURL}/readyz`, { signal: AbortSignal.timeout(timeLeft) }).then(
+        (res) => res.ok,
+        () => false // no answer before the deadline
+      );
+      if (ready) {
+        return baseURL;
+      }
+    }
+    await sleep(pollIntervalMs);
   }
-  await sleep(pollIntervalMs);
-  return waitUntilReady(child, addrFile, deadline, spawnError);
 }
 
 /** Kills a nerve that never became ready and waits until it is gone. */
