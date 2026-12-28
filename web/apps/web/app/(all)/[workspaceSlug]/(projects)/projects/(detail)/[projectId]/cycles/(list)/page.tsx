@@ -15,7 +15,7 @@ import { PageHead } from "@/components/core/page-title";
 import { CycleAppliedFiltersList } from "@/components/cycles/applied-filters/root";
 import { CyclesView } from "@/components/cycles/cycles-view";
 import { FeatureOff } from "@/components/empty-state/feature-off";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -66,43 +66,43 @@ function ProjectCyclesPage({ params }: Route.ComponentProps) {
 
   if (!listed) return null;
 
-  if (cycles.error !== undefined) return <ReadFailure error={cycles.error} onRetry={() => void cycles.mutate()} />;
-
-  if (cycleIds === undefined) return <CycleModuleListLayoutLoader />;
-
   const canWrite = canWriteCycles(workspaceSlug, projectId);
   return (
-    <>
-      {pageHead}
-      <div className="h-full w-full">
-        {cycleIds.length === 0 ? (
-          <div className="h-full place-items-center">
-            <EmptyStateDetailed
-              assetKey="cycle"
-              title={t("project_empty_state.cycles.title")}
-              description={t("project_empty_state.cycles.description")}
-              actions={[
-                {
-                  label: t("project_empty_state.cycles.cta_primary"),
-                  onClick: () => toggleCreateCycleModal(true),
-                  variant: "primary",
-                  disabled: !canWrite,
-                },
-              ]}
-            />
-          </div>
-        ) : (
-          <>
-            {calculateTotalFilters(getFilters(projectId, "default")) !== 0 && (
-              <Header variant={EHeaderVariant.TERNARY}>
-                <CycleAppliedFiltersList projectId={projectId} list="default" />
-              </Header>
+    <ReadGate reads={[cycles]} held={cycleIds} loader={<CycleModuleListLayoutLoader />}>
+      {(held) => (
+        <>
+          {pageHead}
+          <div className="h-full w-full">
+            {held.length === 0 ? (
+              <div className="h-full place-items-center">
+                <EmptyStateDetailed
+                  assetKey="cycle"
+                  title={t("project_empty_state.cycles.title")}
+                  description={t("project_empty_state.cycles.description")}
+                  actions={[
+                    {
+                      label: t("project_empty_state.cycles.cta_primary"),
+                      onClick: () => toggleCreateCycleModal(true),
+                      variant: "primary",
+                      disabled: !canWrite,
+                    },
+                  ]}
+                />
+              </div>
+            ) : (
+              <>
+                {calculateTotalFilters(getFilters(projectId, "default")) !== 0 && (
+                  <Header variant={EHeaderVariant.TERNARY}>
+                    <CycleAppliedFiltersList projectId={projectId} list="default" />
+                  </Header>
+                )}
+                <CyclesView workspaceSlug={workspaceSlug} projectId={projectId} />
+              </>
             )}
-            <CyclesView workspaceSlug={workspaceSlug} projectId={projectId} />
-          </>
-        )}
-      </div>
-    </>
+          </div>
+        </>
+      )}
+    </ReadGate>
   );
 }
 

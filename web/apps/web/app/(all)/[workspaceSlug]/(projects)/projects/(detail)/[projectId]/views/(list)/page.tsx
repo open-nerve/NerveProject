@@ -10,7 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
 import { PageHead } from "@/components/core/page-title";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
 import { ViewAppliedFiltersList } from "@/components/views/applied-filters/root";
 import { useViewsPageState } from "@/components/views/page-state";
@@ -30,7 +30,7 @@ import type { Route } from "./+types/page";
  * A project's views list (P6a spec 2.2, 2.3, R4, R20), of the route's project. Its views turned off, it says so and reads
  * none (FeatureOff). Else, for those the ways into its views are offered
  * to (viewEntryOn), it reads nerve's list of them (the one read of a project's views, ["PROJECT_VIEWS", projectId],
- * which the views store keeps): it waits for nerve's first answer, says why nerve could not give it, with a retry; else
+ * which the views store keeps): it waits for nerve's first answer, or says why nerve could not give it (ReadGate); else
  * the filters applied to the list (the page's, useViewsPageState), while it is filtered (viewFiltersApplied: the
  * favorites filter alone too, M7/P7 spec 2.6), and the views (ProjectViewsList).
  */
@@ -64,23 +64,23 @@ function ProjectViewsPage({ params }: Route.ComponentProps) {
 
   if (!entry) return null;
 
-  if (views.error !== undefined) return <ReadFailure error={views.error} onRetry={() => void views.mutate()} />;
-
-  if (listed === undefined) return <ViewListLoader />;
-
   return (
-    <>
-      {pageHead}
-      {listed.length > 0 && viewFiltersApplied(choices.filters) && (
-        <Header variant={EHeaderVariant.TERNARY}>
-          <ViewAppliedFiltersList
-            filters={choices.filters}
-            onChange={(filters) => setChoices((current) => ({ ...current, filters }))}
-          />
-        </Header>
+    <ReadGate reads={[views]} held={listed} loader={<ViewListLoader />}>
+      {(held) => (
+        <>
+          {pageHead}
+          {held.length > 0 && viewFiltersApplied(choices.filters) && (
+            <Header variant={EHeaderVariant.TERNARY}>
+              <ViewAppliedFiltersList
+                filters={choices.filters}
+                onChange={(filters) => setChoices((current) => ({ ...current, filters }))}
+              />
+            </Header>
+          )}
+          <ProjectViewsList workspaceSlug={workspaceSlug} projectId={projectId} views={held} />
+        </>
       )}
-      <ProjectViewsList workspaceSlug={workspaceSlug} projectId={projectId} views={listed} />
-    </>
+    </ReadGate>
   );
 }
 

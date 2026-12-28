@@ -31,6 +31,11 @@ beforeEach(() => {
   stores.workspaces = [acme];
 });
 
+/** The directories' reads, which the pages inside say failed (the test below has what is in them). */
+const READS = expect.any(Object);
+
+const unreachable = new Error("nerve cannot be reached");
+
 describe("useWorkspaceFetch", () => {
   it("fetches the caller's workspaces and, in one of his, its members, his settings, its projects, their states", async () => {
     useWorkspaceFetch("acme");
@@ -51,12 +56,19 @@ describe("useWorkspaceFetch", () => {
     ]);
   });
 
+  it("gives the pages inside each directory's read, for them to say one failed: none is dropped", () => {
+    response.current = { error: unreachable, mutate: () => Promise.resolve() };
+    const access = useWorkspaceFetch("acme");
+    const reads = access.kind === "ready" ? Object.values(access.reads) : [];
+    // each fetch but the workspaces', which decides the access
+    expect(reads).toHaveLength(handed.length - 1);
+    for (const read of reads) expect(read).toEqual({ error: unreachable, mutate: expect.any(Function) });
+  });
+
   it("fetches only the caller's workspaces where the address names none of his", () => {
     useWorkspaceFetch("elsewhere");
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACES"], null, null, null, null]);
   });
-
-  const unreachable = new Error("nerve cannot be reached");
 
   it.each<{ when: string; workspaces: Workspace[] | undefined; error?: Error; shows: object }>([
     {
@@ -69,7 +81,7 @@ describe("useWorkspaceFetch", () => {
       when: "nerve cannot give the list again, and the one held has the address's",
       workspaces: [acme],
       error: unreachable,
-      shows: { kind: "ready", workspace: acme },
+      shows: { kind: "ready", workspace: acme, reads: READS },
     },
     {
       when: "nerve cannot give the list again, and the one held has not the address's, which the next may",
@@ -90,7 +102,7 @@ describe("useWorkspaceFetch", () => {
       shows: { kind: "not-found", hasWorkspaces: true },
     },
     { when: "the list has none", workspaces: [], shows: { kind: "not-found", hasWorkspaces: false } },
-    { when: "the list has the address's", workspaces: [acme], shows: { kind: "ready", workspace: acme } },
+    { when: "the list has the address's", workspaces: [acme], shows: { kind: "ready", workspace: acme, reads: READS } },
   ])("shows the wrapper what to render when $when", ({ workspaces, error, shows }) => {
     stores.workspaces = workspaces;
     response.current = { error };

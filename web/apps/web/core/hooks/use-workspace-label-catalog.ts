@@ -7,6 +7,7 @@
 import { useLabel } from "@/hooks/store/use-label";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
+import type { PageRead } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -16,11 +17,11 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * list work items across the projects, each behind its gate: the workspace's view page, the profile's work items and
  * the drafts page; the workspace's shell does not read it.
  */
-export function useWorkspaceLabelCatalog(workspaceSlug: string, enabled: boolean): void {
+export function useWorkspaceLabelCatalog(workspaceSlug: string, enabled: boolean): PageRead {
   const { getWorkspaceBySlug } = useWorkspace();
   const { fetchWorkspaceLabels } = useLabel();
   const workspace = getWorkspaceBySlug(workspaceSlug);
-  useSessionSWR(enabled && workspace ? ["WORKSPACE_LABELS", workspace.id, workspace.slug] : null, (id, slug) =>
+  return useSessionSWR(enabled && workspace ? ["WORKSPACE_LABELS", workspace.id, workspace.slug] : null, (id, slug) =>
     fetchWorkspaceLabels({ id, slug })
   );
 }

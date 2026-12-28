@@ -24,6 +24,7 @@ import { PageHead } from "@/components/core/page-title";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 import { useSignOut } from "@/components/common/use-sign-out";
 // local imports
 import { useWorkspaceFetch } from "./use-workspace-fetch";
@@ -116,5 +117,5 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
     );
   }
 
-  return <>{children}</>;
+  return <ShellReadsProvider reads={access.reads}>{children}</ShellReadsProvider>;
 });

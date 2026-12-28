@@ -10,6 +10,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useWorkspaceMembersFetch } from "@/hooks/use-workspace-members-fetch";
 // lib
 import { rereadOvertaken, type Reread } from "@/lib/overtaken-read";
+import { pageRead, type PageRead } from "@/lib/page-read";
 
 /**
  * What a profile page shows of its user: a wait for the members, with their read again when another overtook the page's,
@@ -17,7 +18,7 @@ import { rereadOvertaken, type Reread } from "@/lib/overtaken-read";
  */
 type ProfileMember =
   | { kind: "loading"; member: undefined; reread?: Reread }
-  | { kind: "load-failed"; member: undefined }
+  | { kind: "load-failed"; member: undefined; read: PageRead }
   | { kind: "not-a-member"; member: undefined }
   | { kind: "member"; member: MemberUser; joinedAt: string };
 
@@ -38,7 +39,7 @@ export const useProfileMember = (workspace: Workspace | null, userId: string): P
   const membership = memberDetails?.is_active === false ? undefined : memberDetails;
 
   if (membership) return { kind: "member", member: membership.member, joinedAt: membership.created_at };
-  if (members.error) return { kind: "load-failed", member: undefined };
+  if (members.error) return { kind: "load-failed", member: undefined, read: pageRead(members) };
   if (members.data === undefined) return { kind: "loading", member: undefined, reread: rereadOvertaken(members) };
   return { kind: "not-a-member", member: undefined };
 };

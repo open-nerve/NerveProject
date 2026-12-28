@@ -7,6 +7,7 @@
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
+import type { PageRead } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -16,11 +17,11 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * lists are there (filteredProjectIds). The home's Recents make the same fetch while they want it (wanted; M8 P5 spec
  * §2.9): a caller calls the hook on every render, and none is fetched while it is false.
  */
-export function useArchivedProjectsFetch(workspaceSlug: string | undefined, wanted = true): void {
+export function useArchivedProjectsFetch(workspaceSlug: string | undefined, wanted = true): PageRead {
   const { getWorkspaceBySlug } = useWorkspace();
   const { fetchArchivedProjects } = useProject();
   const workspace = workspaceSlug === undefined ? null : getWorkspaceBySlug(workspaceSlug);
-  useSessionSWR(wanted && workspace ? ["ARCHIVED_PROJECTS", workspace.id, workspace.slug] : null, (id, slug) =>
+  return useSessionSWR(wanted && workspace ? ["ARCHIVED_PROJECTS", workspace.id, workspace.slug] : null, (id, slug) =>
     fetchArchivedProjects({ id, slug })
   );
 }

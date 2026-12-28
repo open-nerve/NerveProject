@@ -82,7 +82,6 @@
     "work": "Work",
     "details": {
       "joined_on": "Joined on",
-      "load_failed": "Could not load this workspace's members.",
       "not_a_member": "This user is not a member of this workspace."
     },
     "actions": {

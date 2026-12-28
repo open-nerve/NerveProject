@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import { ListLayout } from "@/components/core/list";
 import { PageHead } from "@/components/core/page-title";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
 import { ViewListItem } from "@/components/views/view-list-item";
 import { DefaultViewRow } from "@/components/workspace/views/default-view-row";
@@ -59,8 +59,8 @@ function WorkspaceViewsPage({ params }: Route.ComponentProps) {
   /** Whether a row's name holds the search, whatever its case, its spaces around aside. */
   const holds = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase());
   const defaults = DEFAULT_GLOBAL_VIEWS_LIST.filter((view) => holds(t(view.i18n_label)));
-  const failed = entry && views.error !== undefined;
-  const saved = entry && !failed ? listed?.filter((view) => holds(view.name)) : [];
+  // its guests read none, and hold none
+  const saved = entry ? listed?.filter((view) => holds(view.name)) : [];
 
   return (
     <>
@@ -82,19 +82,22 @@ function WorkspaceViewsPage({ params }: Route.ComponentProps) {
           {defaults.map((view) => (
             <DefaultViewRow key={view.key} workspaceSlug={workspaceSlug} view={view} />
           ))}
-          {saved?.map((view) => (
-            <ViewListItem
-              key={view.id}
-              view={view}
-              workspaceSlug={workspaceSlug}
-              container={{ kind: "workspace", workspaceId: workspace.id, workspaceSlug }}
-            />
-          ))}
-          {failed && <ReadFailure error={views.error} onRetry={() => void views.mutate()} />}
-          {saved === undefined && <ViewListLoader />}
-          {defaults.length === 0 && saved?.length === 0 && !failed && (
-            <p className="px-5 py-4 text-13 text-tertiary">{t("common.search.no_matches_found")}</p>
-          )}
+          <ReadGate reads={[views]} held={saved} loader={<ViewListLoader />}>
+            {(rows) =>
+              rows.length === 0 && defaults.length === 0 ? (
+                <p className="px-5 py-4 text-13 text-tertiary">{t("common.search.no_matches_found")}</p>
+              ) : (
+                rows.map((view) => (
+                  <ViewListItem
+                    key={view.id}
+                    view={view}
+                    workspaceSlug={workspaceSlug}
+                    container={{ kind: "workspace", workspaceId: workspace.id, workspaceSlug }}
+                  />
+                ))
+              )
+            }
+          </ReadGate>
         </ListLayout>
       </div>
     </>

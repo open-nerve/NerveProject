@@ -12,6 +12,8 @@ import { useParams } from "react-router";
 import { SessionUnavailable } from "@/components/account/session-unavailable";
 import { ProjectAccessRestriction } from "@/components/auth-screens/project/project-access-restriction";
 import { useJoinProject } from "@/components/project/use-join-project";
+// hooks
+import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 // lib
 import { useReread } from "@/lib/overtaken-read";
 // local imports
@@ -64,5 +66,5 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
   // an archived project, or one not found to him
   if (access.kind !== "member") return <ProjectAccessRestriction kind={access.kind} />;
 
-  return <>{children}</>;
+  return <ShellReadsProvider reads={access.reads}>{children}</ShellReadsProvider>;
 });

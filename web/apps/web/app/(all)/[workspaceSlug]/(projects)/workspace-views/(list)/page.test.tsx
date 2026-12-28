@@ -11,7 +11,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Workspace, WorkspaceRole } from "@nerve/api-client";
 import { where } from "@/components/common/fake-quick-actions";
-import { problem } from "@/lib/auth/fake-nerve";
+import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import {
@@ -95,6 +95,24 @@ it("says why nerve could not read the workspace's views, under the default rows,
   expect(names()).toEqual([...DEFAULTS, "First"]);
   expect([loading(), alert()]).toEqual([false, null]);
   expect(tab.viewLists()).toHaveLength(2);
+});
+
+it("keeps the workspace's views when nerve fails to give them again, and says so, with a retry", async () => {
+  await opened(15);
+  await answerViews(tab);
+  // back online: SWR reads again what the page shows, past its deduplication of the read before
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await until(() => tab.viewLists().length === 2, "the workspace's views again");
+  await act(async () => tab.viewLists()[1]!.answer(problem(503, "server_busy")));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(names()).toEqual([...DEFAULTS, "First", "Second"]);
+  expect(alert()?.textContent).toBe("common.reread_failederrors.server_busycommon.retry");
+  await act(async () => alert()?.querySelector("button")?.click());
+  await until(() => tab.viewLists().length === 3, "the retry");
+  await act(async () => tab.viewLists()[2]!.answer(json(200, { data: [tab.first] })));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect([names(), alert()]).toEqual([[...DEFAULTS, "First"], null]);
 });
 
 it("shows the four default rows alone when the workspace has no views of its own, no empty state", async () => {

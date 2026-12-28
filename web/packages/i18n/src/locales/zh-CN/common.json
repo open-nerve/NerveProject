@@ -584,6 +584,7 @@
       "copy_markdown": "复制Markdown"
     },
     "retry": "重试",
+    "reread_failed": "这里有一部分没能读到，看到的可能不全，也可能不是最新的。",
     "projects": "项目",
     "workspace": "工作区",
     "members": "成员",

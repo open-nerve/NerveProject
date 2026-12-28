@@ -122,7 +122,7 @@ describe("ProjectAuthWrapper", () => {
   });
 
   it("renders the project's pages to its member", () => {
-    expect(render({ kind: "member", project: member })).toBe("<p>the pages of the project</p>");
+    expect(render({ kind: "member", project: member, reads: {} })).toBe("<p>the pages of the project</p>");
     expect([shown.unavailable, shown.screens]).toEqual([[], []]);
   });
 });

@@ -12,7 +12,7 @@ import { Collapsible } from "@makeplane/propel/components/collapsible";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { CountChip } from "@/components/common/count-chip";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { MembersSettingsLoader } from "@/components/ui/loader/settings/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -35,17 +35,15 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
     workspace: { getMemberships, getSearchedWorkspaceMemberIds, getSearchedWorkspaceInvitationIds },
   } = useMember();
   const { t } = useTranslation();
-  const read = useMembersSettingsFetch(workspaceSlug);
+  const reads = useMembersSettingsFetch(workspaceSlug);
+  if (!workspaceSlug) return null;
 
   // the route's workspace's own, not the router store's, which follows the route one commit late
-  const memberships = workspaceSlug ? getMemberships(workspaceSlug) : undefined;
-  if (!workspaceSlug || !memberships) {
-    if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
-    return <MembersSettingsLoader />;
-  }
-
+  const memberships = getMemberships(workspaceSlug);
   // derived values
-  const searchedMembers = getSearchedWorkspaceMemberIds(workspaceSlug, searchQuery).map((id) => memberships[id]);
+  const searchedMembers = memberships
+    ? getSearchedWorkspaceMemberIds(workspaceSlug, searchQuery).map((id) => memberships[id])
+    : [];
   const searchedInvitationsIds = getSearchedWorkspaceInvitationIds(workspaceSlug, searchQuery);
   // the active members first, then those whose membership ended, each in the order the filters give
   const memberDetails = [
@@ -54,39 +52,43 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
   ];
 
   return (
-    <>
-      <div className="divide-y-[0.5px] divide-subtle overflow-scroll">
-        {memberDetails.length > 0 && (
-          <WorkspaceMembersListItem workspaceSlug={workspaceSlug} memberDetails={memberDetails} />
-        )}
-        {searchedInvitationsIds?.length === 0 && memberDetails.length === 0 && (
-          <h4 className="mt-16 text-center text-body-xs-regular text-placeholder">{t("no_matching_members")}</h4>
-        )}
-      </div>
-      {isAdmin && searchedInvitationsIds && searchedInvitationsIds.length > 0 && (
-        <div className="pt-4">
-          <Collapsible
-            open={showPendingInvites}
-            onOpenChange={setShowPendingInvites}
-            trigger={
-              <span className="inline-flex items-center gap-2 py-2">
-                <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
-                <CountChip count={searchedInvitationsIds.length} className="h-5" />
-              </span>
-            }
-          >
-            <div className="ml-auto items-center gap-1.5 rounded-md bg-surface-1 py-1.5">
-              {searchedInvitationsIds.map((invitationId) => (
-                <WorkspaceInvitationsListItem
-                  key={invitationId}
-                  workspaceSlug={workspaceSlug}
-                  invitationId={invitationId}
-                />
-              ))}
+    <ReadGate reads={reads} held={memberships} loader={<MembersSettingsLoader />}>
+      {() => (
+        <>
+          <div className="divide-y-[0.5px] divide-subtle overflow-scroll">
+            {memberDetails.length > 0 && (
+              <WorkspaceMembersListItem workspaceSlug={workspaceSlug} memberDetails={memberDetails} />
+            )}
+            {searchedInvitationsIds?.length === 0 && memberDetails.length === 0 && (
+              <h4 className="mt-16 text-center text-body-xs-regular text-placeholder">{t("no_matching_members")}</h4>
+            )}
+          </div>
+          {isAdmin && searchedInvitationsIds && searchedInvitationsIds.length > 0 && (
+            <div className="pt-4">
+              <Collapsible
+                open={showPendingInvites}
+                onOpenChange={setShowPendingInvites}
+                trigger={
+                  <span className="inline-flex items-center gap-2 py-2">
+                    <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
+                    <CountChip count={searchedInvitationsIds.length} className="h-5" />
+                  </span>
+                }
+              >
+                <div className="ml-auto items-center gap-1.5 rounded-md bg-surface-1 py-1.5">
+                  {searchedInvitationsIds.map((invitationId) => (
+                    <WorkspaceInvitationsListItem
+                      key={invitationId}
+                      workspaceSlug={workspaceSlug}
+                      invitationId={invitationId}
+                    />
+                  ))}
+                </div>
+              </Collapsible>
             </div>
-          </Collapsible>
-        </div>
+          )}
+        </>
       )}
-    </>
+    </ReadGate>
   );
 });

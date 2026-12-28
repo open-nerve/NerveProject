@@ -52,11 +52,14 @@ beforeEach(() => {
   stores.address = "acme";
 });
 
+/** The member's own reads, which the pages inside say failed (the test below has what is in them). */
+const READS = expect.any(Object);
+
 describe("useProjectFetch", () => {
   it("fetches the project and, for a member, his tab bar in it, its labels, its members, its states, its cycles and its modules", async () => {
     stores.projects = [member];
     response.current = { data: member };
-    expect(useProjectFetch("acme", member.id)).toEqual({ kind: "member", project: member });
+    expect(useProjectFetch("acme", member.id)).toEqual({ kind: "member", project: member, reads: READS });
     expect(handed.map(([fetch]) => fetch)).toEqual([
       ["PROJECT", "p-web"],
       ["PROJECT_PREFERENCES", "p-web"],
@@ -76,6 +79,16 @@ describe("useProjectFetch", () => {
       "the cycles of p-web",
       "the modules of p-web",
     ]);
+  });
+
+  it("gives the pages inside each of a member's own reads, for them to say one failed: none is dropped", () => {
+    stores.projects = [member];
+    response.current = { data: member, error: unreachable, mutate: () => Promise.resolve() };
+    const access = useProjectFetch("acme", member.id);
+    const reads = access.kind === "member" ? Object.values(access.reads) : [];
+    // each fetch but the project's, which decides the access
+    expect(reads).toHaveLength(handed.length - 1);
+    for (const read of reads) expect(read).toEqual({ error: unreachable, mutate: expect.any(Function) });
   });
 
   it.each<{ when: string; projects: Project[]; data?: Project; error?: ApiError }>([
@@ -159,7 +172,7 @@ describe("useProjectFetch", () => {
       projects: [member],
       data: member,
       error: unreachable,
-      shows: { kind: "member", project: member },
+      shows: { kind: "member", project: member, reads: READS },
     },
     {
       when: "nerve cannot read it again and the store has it no more",
@@ -202,7 +215,7 @@ describe("useProjectFetch", () => {
       when: "he has just joined: the store's role, nerve's answer to the join, wins over SWR's read from before it",
       projects: [member],
       data: seen,
-      shows: { kind: "member", project: member },
+      shows: { kind: "member", project: member, reads: READS },
     },
     {
       when: "the store no longer gives it: the store wins over nerve's answer having it",
@@ -248,8 +261,18 @@ describe("useProjectFetch", () => {
       shows: { kind: "loading" },
     },
     { when: "he sees it, no member", projects: [seen], data: seen, shows: { kind: "not-member", project: seen } },
-    { when: "he is its guest", projects: [guest], data: guest, shows: { kind: "member", project: guest } },
-    { when: "he is its member", projects: [member], data: member, shows: { kind: "member", project: member } },
+    {
+      when: "he is its guest",
+      projects: [guest],
+      data: guest,
+      shows: { kind: "member", project: guest, reads: READS },
+    },
+    {
+      when: "he is its member",
+      projects: [member],
+      data: member,
+      shows: { kind: "member", project: member, reads: READS },
+    },
   ])("shows the wrapper what to render when $when", ({ projects, data, error, shows }) => {
     stores.projects = projects;
     response.current = { data, error };

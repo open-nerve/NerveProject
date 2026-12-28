@@ -82,7 +82,6 @@
     "work": "工作",
     "details": {
       "joined_on": "加入时间",
-      "load_failed": "无法加载该工作区的成员。",
       "not_a_member": "该用户不是这个工作区的成员。"
     },
     "actions": {

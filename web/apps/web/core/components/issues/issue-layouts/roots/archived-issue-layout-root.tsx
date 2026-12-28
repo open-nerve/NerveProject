@@ -8,12 +8,11 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useTranslation } from "@nerve/i18n";
-import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
 import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 // components
+import { FirstRead } from "@/components/common/read-gate";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 // hooks
 import { FiltersRow } from "@/components/rich-filters/filters-row";
@@ -36,15 +35,12 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId, workspaceSlug) : undefined;
 
   const allowed = mayReadList(EIssuesStoreType.ARCHIVED, useUserPermissions(), { workspaceSlug, projectId });
-  const { t } = useTranslation();
-  const { error } = useSessionSWR(
+  const preferences = useSessionSWR(
     allowed ? ["ARCHIVED_ISSUE_FILTERS", workspaceSlug, projectId] : null,
     (slug, project) => issuesFilter.fetchFilters(slug, project)
   );
-  if (error) return <div role="alert">{t(errorMessageKey(error))}</div>;
-  if (!allowed) return null;
-
-  if (!workspaceSlug || !projectId || !workItemFilters) return <></>;
+  if (!allowed || !workspaceSlug || !projectId) return null;
+  if (!workItemFilters) return <FirstRead reads={[preferences]} />;
   return (
     <IssuesStoreContext.Provider value={EIssuesStoreType.ARCHIVED}>
       <ProjectLevelWorkItemFiltersHOC
@@ -59,7 +55,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
         {({ filter: archivedWorkItemsFilter }) => (
           <>
             {archivedWorkItemsFilter && <FiltersRow filter={archivedWorkItemsFilter} />}
-            <IssueListFrame>
+            <IssueListFrame reads={[preferences]}>
               <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify(["archives", workspaceSlug, projectId])} />

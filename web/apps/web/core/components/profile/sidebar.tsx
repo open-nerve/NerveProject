@@ -13,6 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import { IconButton } from "@nerve/propel/icon-button";
 import { EditOutline } from "@makeplane/propel/icons";
 import { ProfileImage, ProfileImageRetry } from "@/components/assets/profile-image";
+import { FirstRead } from "@/components/common/read-gate";
 import { Loader } from "@nerve/ui";
 import { renderFormattedDate } from "@nerve/utils";
 // hooks
@@ -76,8 +77,7 @@ export const ProfileSidebar = observer(function ProfileSidebar() {
           </div>
         </Loader>
       );
-    if (profileMember.kind === "load-failed")
-      return <div className="px-5 py-6 text-13 text-secondary">{t("profile.details.load_failed")}</div>;
+    if (profileMember.kind === "load-failed") return <FirstRead reads={[profileMember.read]} />;
     if (profileMember.kind === "not-a-member")
       return <div className="px-5 py-6 text-13 text-secondary">{t("profile.details.not_a_member")}</div>;
     const userData = profileMember.member;

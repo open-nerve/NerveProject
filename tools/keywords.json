@@ -2576,8 +2576,39 @@
         "flags": ""
       },
       "samples": {
-        "hit": ["        <main className=\"relative h-full w-full overflow-hidden\">", "    <div role=\"main\">", "    <main>"],
+        "hit": [
+          "        <main className=\"relative h-full w-full overflow-hidden\">",
+          "    <div role=\"main\">",
+          "    <main>"
+        ],
         "miss": ["    <PageMain className=\"size-full\">", "<maintenance-view>", "    <div role=\"menu\">"]
+      }
+    },
+    {
+      "id": "read-result-dropped",
+      "phase": "M8/P7",
+      "why": "一次读的结果不能丢下不管：没读到时，页面要说出原因并能重试，否则骨架不会停，选项与名字少了也没人知道（总体设计 7.7）。外壳替每一页读的目录由 useShellReads 交给里面的页面，列表页的一行（IssueListFrame）与 ReadGate 据它说；新加一个读，取它的结果交进去。确实不必说的，在例外里写明为什么。useListRead 的失败在列表自己的仓库里，不算",
+      "files": "app",
+      "but": ["web/apps/web/core/lib/"],
+      "content": {
+        "source": "(?<=^[ \\t]+(?:void )?)use(?:SessionSWR|(?!ListRead\\b)\\w+(?:Fetch|Read|Catalog))\\(|const \\{(?![^}]*\\berror\\b)[^}]*\\} = useSessionSWR\\(",
+        "flags": "m"
+      },
+      "samples": {
+        "hit": [
+          "  useSessionSWR(member ? [\"PROJECT_STATES\", member] : null, (id) => fetchProjectStates(id));",
+          "  useProjectLabelsRead(member);",
+          "  void useWorkspacesFetch();",
+          "  useWorkspaceLabelCatalog(ws, true);",
+          "  const { data, isLoading } = useSessionSWR([\"FAVORITES\", id], (id) => fetchFavorites(id));"
+        ],
+        "miss": [
+          "  const states = useSessionSWR(member ? [\"PROJECT_STATES\", member] : null, (id) => fetchProjectStates(id));",
+          "  return useSessionSWR(wanted ? [\"WORKSPACES\"] : null, () => fetchWorkspaces());",
+          "  const { error, mutate } = useSessionSWR([\"FAVORITES\", id], (id) => fetchFavorites(id));",
+          "  useListRead(root, key, () => selectIssues(options, viewId));",
+          "  useReread(rereadOvertaken(read));"
+        ]
       }
     }
   ],
@@ -2851,6 +2882,102 @@
       "path": "web/apps/web/core/components/comments/files.test.tsx",
       "match": "/api/",
       "reason": "测试断言没有请求过 Plane 的资源地址，不是请求它",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(detail)/[viewId]/header.tsx",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "切换器打开时才读项目的视图；没读到时它只列当前这个视图，与没读完时一样，页面本身不缺什么",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/header.tsx",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "切换器打开时才读工作区的视图；没读到时它只列四个默认视图与当前这个，页面本身不缺什么",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/archived-project-states.tsx",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "首页“最近”里归档项目的行多一个状态图标；没读到就没有图标，行照常",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/use-archived-member-projects.ts",
+      "match": "useArchivedProjectsFetch(",
+      "count": 1,
+      "reason": "同上：没读到归档的项目，那几行没有状态图标，行照常",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/home-peek.tsx",
+      "match": "useProjectLabelsRead(",
+      "count": 1,
+      "reason": "预览里工作项的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/workspace-notifications/root.tsx",
+      "match": "useProjectLabelsRead(",
+      "count": 1,
+      "reason": "预览里工作项的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/issues/workspace-draft/root.tsx",
+      "match": "useWorkspaceLabelCatalog(",
+      "count": 1,
+      "reason": "草稿行上的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/power-k/ui/modal/use-planning-search.ts",
+      "match": "useSessionSWR(",
+      "count": 2,
+      "reason": "命令面板按字搜周期、模块时补读的目录；没读到时少这两组结果，面板自己的那几页会说读不到",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/power-k/ui/modal/use-view-search.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "命令面板按字搜视图时补读的目录；没读到时少这一组结果，面板自己的那一页会说读不到",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-planning-names.ts",
+      "match": "useSessionSWR(",
+      "count": 2,
+      "reason": "行上周期、模块的名字按需补读；没读到时不写名字，下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-intake-counts.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "侧栏收集箱旁的数；没读到就没有数，回到标签页时再读",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-unread-notification-count.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "顶栏铃铛上的数；没读到就没有数，回到标签页时再读",
       "until": "never"
     }
   ]

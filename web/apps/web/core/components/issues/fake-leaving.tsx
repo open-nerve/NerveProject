@@ -18,7 +18,7 @@ import {
   useNotificationPageState,
 } from "@/components/workspace-notifications/page-state";
 import { useSignOut } from "@/components/common/use-sign-out";
-import type { Call } from "@/lib/auth/fake-nerve";
+import { json, type Call } from "@/lib/auth/fake-nerve";
 import { notificationOf } from "@/store/notification/fake-notifications";
 import { bodyImagesTab } from "./fake-body-images";
 import { useOpenIssuePeek } from "./peek-overview/selection";
@@ -30,6 +30,11 @@ let router: ReturnType<typeof createMemoryRouter> | undefined;
 export async function leavingTab() {
   editorDOM();
   tab = await bodyImagesTab();
+  const { workspace, nerve } = tab;
+  const respond = nerve.respond;
+  // the menu of the workspaces reads them as it opens
+  nerve.respond = (call) =>
+    call.path === "/api/v0/workspaces" ? call.answer(json(200, { data: [workspace] })) : respond?.(call);
   return tab;
 }
 export async function closeTab() {
