@@ -6,6 +6,7 @@
 // ../common/use-sign-out.test.tsx.
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { button, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { usePowerKAccountCommands } from "@/components/power-k/config/account-commands";
 import type { TPowerKContext } from "@/lib/power-k/types";
@@ -15,7 +16,6 @@ import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu
 import { problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import {
   ACCOUNT,
   asked,
@@ -34,21 +34,16 @@ import {
   leavingTab,
   open,
   peeked,
-  settled,
   stay,
-  type,
+  write,
   untilComments,
   ways,
   type LeavingTab,
 } from "./fake-leaving";
-const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
+vi.mock("@/lib/auth/api-client", async () =>
+  (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
+);
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -68,7 +63,6 @@ vi.mock("@/components/modals/global", () => ({ GlobalModals: () => <Palette /> }
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -111,19 +105,14 @@ function Palette() {
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   session.signOut.mockReset().mockResolvedValue(undefined);
-  toasts.length = 0;
   tab = await leavingTab();
   // The page's route reads the activities; the peek reads them itself.
   await act(async () => void (await tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id)));
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const entry = () => [...document.querySelectorAll("button")].find(({ textContent }) => textContent === "sign_out");
@@ -135,19 +124,19 @@ async function choose(control: HTMLButtonElement) {
   });
   await waitForPickerDOM(() => !!entry(), "the sign-out");
   await act(async () => entry()!.click());
-  await settled();
+  await settle(400);
 }
 const menus = () => [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')];
 const places = {
   "the workspace's menu": () => menus()[0]!,
   "the caller's menu": () => menus()[1]!,
-  "the command palette": () => tab.button("palette"),
+  "the command palette": () => button("palette"),
 };
 /** By the caller's menu, or elsewhere than in a workspace by what the page has for it. */
 const signOut = async () => {
   if (!entry()) return choose(places["the caller's menu"]());
   await act(async () => entry()!.click());
-  await settled();
+  await settle(400);
 };
 const outs = () => session.signOut.mock.calls.length;
 const openDetail = async (kind: "detail" | "peek" = "detail") => {
@@ -158,7 +147,7 @@ const openDetail = async (kind: "detail" | "peek" = "detail") => {
 describe.each(Object.entries(places))("signing out by %s", (_place, control) => {
   it("asks first about a comment half written: it stays, the focus where it was, or is let go", async () => {
     await openDetail();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await choose(control());
     expect([asked(), outs()]).toEqual([true, 0]);
     await stay();
@@ -193,18 +182,18 @@ describe("signing out with a work item open", () => {
         await tab.debounce();
       },
     ],
-    ["blanks in the comment", () => type(composer()!, "   ")],
+    ["blanks in the comment", () => write(composer()!, "   ")],
     [
       "a comment erased again",
       async () => {
-        await type(composer()!, "Mine");
+        await write(composer()!, "Mine");
         await erase(composer()!, 4);
       },
     ],
     ["an edit of a comment, untouched", edit],
-  ])("signs out at once with %s written", async (_what, write) => {
+  ])("signs out at once with %s written", async (_what, change) => {
     await openDetail();
-    await write();
+    await change();
     await signOut();
     expect([asked(), outs()]).toEqual([false, 1]);
   });
@@ -223,7 +212,7 @@ describe("signing out with a work item open", () => {
       "a comment that was refused",
       async () => {
         tab.control.comment = (call) => call.answer(problem(422, "validation_failed"));
-        await type(composer()!, "Mine");
+        await write(composer()!, "Mine");
         await enter(composer()!);
       },
     ],
@@ -231,12 +220,12 @@ describe("signing out with a work item open", () => {
       "an edit of a comment",
       async () => {
         await edit();
-        await type(editing()!, "Mine ");
+        await write(editing()!, "Mine ");
       },
     ],
-  ])("asks first about %s", async (_what, write) => {
+  ])("asks first about %s", async (_what, change) => {
     await openDetail();
-    await write();
+    await change();
     await signOut();
     expect([asked(), outs()]).toEqual([true, 0]);
     await discard();
@@ -252,7 +241,7 @@ describe("signing out with a work item open", () => {
     await tab.debounce();
     expect([held.map((call) => call.body), outs()]).toEqual([[{ name: "Mine" }], 0]);
     await answer(held[0]!);
-    await settled();
+    await settle(400);
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);
   });
 
@@ -272,7 +261,7 @@ describe("signing out with a work item open", () => {
     await tab.debounce();
     expect([held.map((call) => call.body), outs()]).toEqual([[{ name: "ni hao" }], 0]);
     await answer(held[0]!);
-    await settled();
+    await settle(400);
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "ni hao"]);
   });
 
@@ -285,7 +274,7 @@ describe("signing out with a work item open", () => {
     await closings["a press outside"]();
     expect([held.length, asked(), outs()]).toEqual([1, false, 0]);
     await answer(held[0]!);
-    await settled();
+    await settle(400);
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);
   });
 
@@ -296,7 +285,7 @@ describe("signing out with a work item open", () => {
     await signOut();
     await tab.debounce();
     await act(async () => held[0]!.answer(problem(500, "internal")));
-    await settled();
+    await settle(400);
     expect([asked(), outs()]).toEqual([true, 0]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
@@ -314,7 +303,7 @@ describe("signing out with a work item open", () => {
     await way();
     expect([asked(), at(), held.length]).toEqual([false, there, 1]);
     await answer(held[0]!);
-    await settled();
+    await settle(400);
     expect([outs(), tab.canonical().name]).toEqual([0, "Mine"]);
     await signOut();
     expect(outs(), "asked for there").toBe(1);
@@ -323,9 +312,9 @@ describe("signing out with a work item open", () => {
   /** The user sends a comment, which nerve does not answer before the test does. */
   const sendComment = async () => {
     const comments = heldComments();
-    await type(composer()!, "Mine");
+    await write(composer()!, "Mine");
     await enter(composer()!);
-    await settled();
+    await settle(400);
     return comments;
   };
   it("waits until nerve has the comment sent just before, and asks nothing", async () => {
@@ -334,7 +323,7 @@ describe("signing out with a work item open", () => {
     await signOut();
     expect([held.length, asked(), outs()]).toEqual([1, false, 0]);
     await answer(held[0]!);
-    await settled();
+    await settle(400);
     expect([asked(), outs()]).toEqual([false, 1]);
   });
 
@@ -343,7 +332,7 @@ describe("signing out with a work item open", () => {
     const { held } = await sendComment();
     await signOut();
     await act(async () => held[0]!.answer(problem(500, "internal")));
-    await settled();
+    await settle(400);
     expect([asked(), outs()]).toEqual([true, 0]);
     await stay();
     expect(composer()!.textContent).toBe("Mine");
@@ -370,13 +359,13 @@ describe("signing out with a work item open", () => {
     it("waits until nerve has it, and asks nothing", async () => {
       const { held, answer } = await signingOut();
       await answer(held[0]!);
-      await settled();
+      await settle(400);
       expect([asked(), outs(), toasts]).toEqual([false, 1, []]);
     });
     it("says that nerve refuses it, and signs out: staying would not bring it back", async () => {
       const { held } = await signingOut();
       await act(async () => held[0]!.answer(problem(500, "internal_error")));
-      await settled();
+      await settle(400);
       expect([asked(), outs(), toasts.map(({ title }) => title)]).toEqual([
         false,
         1,

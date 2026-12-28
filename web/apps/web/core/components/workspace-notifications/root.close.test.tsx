@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, press, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
@@ -34,11 +34,7 @@ const fixture = vi.hoisted(() => ({
     },
   },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 // the caller is a member of p-web, and holds no role in p-old (an archived project's)
 vi.mock("@/hooks/store/user", () => ({
@@ -86,44 +82,27 @@ function List() {
   );
 }
 
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.projectReads = [];
   fixture.issueReads = [];
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <NotificationPageStateProvider>
-          <List />
-          <NotificationsRoot />
-        </NotificationPageStateProvider>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <NotificationPageStateProvider>
+        <List />
+        <NotificationsRoot />
+      </NotificationPageStateProvider>
+    </SWRConfig>
   );
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
-});
 
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const cardOf = (notificationId: string) =>
   host.querySelector<HTMLElement>(`[data-notification-id="${notificationId}"] button`);
 const preview = () => host.querySelector<HTMLElement>('section[aria-label="notification.a11y.preview"]');
 /** The preview's buttons named Close (fake-i18n gives the key). */
 const closes = () => [...(preview()?.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]') ?? [])];
 /** The keyboard's press of the close: it has the focus first, as Tab gives it, then Enter clicks it. */
-const pressClose = () =>
-  act(async () => {
-    closes()[0]!.focus();
-    closes()[0]!.click();
-  });
+const pressClose = () => press(closes()[0]);
 
 describe("the preview's close while it reads (T11 m1)", () => {
   it("is drawn while it reads the work item to judge how to show it: pressed, the notification is left through the page's landing", async () => {
@@ -132,12 +111,12 @@ describe("the preview's close while it reads (T11 m1)", () => {
     expect(preview()?.querySelector('[role="status"]')).toBeTruthy();
     expect(closes()).toHaveLength(1);
     await pressClose();
-    await settled();
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-web"));
     // its read answering later shows nothing: nothing is selected
     await act(async () => fixture.issueReads[0]!());
-    await settled();
+    await settle();
     expect(host.querySelector("[data-peek], [data-triage]")).toBeNull();
     expect(preview()?.querySelector("[data-empty-state]")).toBeTruthy();
   });
@@ -149,7 +128,7 @@ describe("the preview's close while it reads (T11 m1)", () => {
     expect(preview()?.querySelector('[role="status"]')).toBeTruthy();
     expect(closes()).toHaveLength(1);
     await pressClose();
-    await settled();
+    await settle();
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf("n-old"));
   });

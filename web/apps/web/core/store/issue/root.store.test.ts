@@ -6,8 +6,8 @@ import { settle } from "@/lib/auth/fake-time";
 import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
-
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+import { loadProjects } from "@/store/project/fake-projects";
+import { issueStoreTab } from "./fake-issue-tab";
 
 it("computedScopeClearsEmptyCatalogs and the signed-out user", async () => {
   vi.useFakeTimers();
@@ -48,8 +48,6 @@ it("rootConstructionMakesNoStrictModeWarning", () => {
 });
 
 it("retire releases permission observation and does not advance old identities", async () => {
-  const { issueStoreTab } = await import("./fake-issues");
-  const { loadProjects } = await import("@/store/project/fake-projects");
   vi.useFakeTimers();
   const tab = await issueStoreTab();
   try {

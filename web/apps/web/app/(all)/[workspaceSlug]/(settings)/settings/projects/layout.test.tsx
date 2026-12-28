@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -15,15 +13,9 @@ import ProjectSettingsLayout from "./layout";
 // workspace, not of the one the router store still names, which follows the route one commit late. The layout, the
 // router and the stores are real, over a fake nerve.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-
 const [acme, beta] = [workspaceOf("acme"), workspaceOf("beta")];
 
-let app: RootStore, host: HTMLDivElement, root: Root, address: string;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let app: RootStore, address: string;
 beforeEach(async () => {
   vi.useFakeTimers();
   const nerve = new FakeNerve();
@@ -36,15 +28,10 @@ beforeEach(async () => {
     projectOf("FIRST", beta.id, { sort_order: 1000 }),
   ]);
   app.router.setQuery({ workspaceSlug: acme.slug });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
-  vi.useRealTimers();
 });
 
 function Page() {
@@ -62,12 +49,6 @@ it.each([
       children: [{ path: "/:workspaceSlug/settings/projects/:projectId?", Component: Page }],
     },
   ]);
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <Routes initialEntries={[path]} />
-      </StoreContext.Provider>
-    )
-  );
+  await draw(<Routes initialEntries={[path]} />, app);
   expect(address).toBe(opened);
 });

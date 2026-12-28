@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { UnansweredError } from "@/lib/api-error";
 
+vi.unmock("./api-client");
 const sent = vi.fn<(request: Request, init?: RequestInit) => Promise<Response>>();
 beforeEach(() => {
   sent.mockReset().mockImplementation(async () => new Response("{}", { status: 200 }));
@@ -20,7 +21,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.dispatchEvent(new Event("pageshow"));
-  vi.unstubAllGlobals();
 });
 
 it("sends a write with keepalive as the page goes away, and says that one brought no answer", async () => {

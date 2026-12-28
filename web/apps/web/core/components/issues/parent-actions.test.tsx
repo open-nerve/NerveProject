@@ -5,7 +5,6 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorRefApi } from "@nerve/editor";
-import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -16,15 +15,6 @@ import { PeekOverviewIssueDetails } from "./peek-overview/issue-detail";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDetailHost } from "./detail-host";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "parents" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "parents" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Keep the real content owners, breadcrumb, sibling menu, stores and native request path; unrelated editors are leaves.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
 vi.mock("./title-input", () => ({ IssueTitleInput: () => null }));

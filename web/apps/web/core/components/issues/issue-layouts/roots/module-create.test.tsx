@@ -6,20 +6,19 @@
 // new work item (the sidebar's, the command palette's, of no page) joins the module only while the page shows it taking
 // work items; once the module is archived or the project's modules are off it creates as the project's page does. A
 // refusal is said, never a success. The header, the app's modals, the form, the list, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { button, find } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import {
   M1,
-  buttonOf,
   creates,
   form,
   globalCreate,
@@ -34,26 +33,10 @@ import {
   type Layout,
 } from "./fake-planning-page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form's own fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
@@ -73,11 +56,9 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 /** A tab at the module's page of project A, as planningPageTab, whose stores the page uses. */
 async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
   page = await planningPageTab(EIssuesStoreType.MODULE, fields);
-  bound.app = page.app;
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 
@@ -112,7 +93,7 @@ const entries: Record<string, { layout: Layout; rows: boolean; send: (name: stri
   "the empty state's new work item": {
     layout: "list",
     rows: false,
-    send: (name) => fromLocked(() => buttonOf("project_empty_state.module_work_items.cta_primary"), name),
+    send: (name) => fromLocked(() => find("button", "project_empty_state.module_work_items.cta_primary"), name),
   },
   "a list group's +": { layout: "list", rows: true, send: (name) => fromLocked(groupPlus, name) },
   "a kanban column's +": { layout: "kanban", rows: true, send: (name) => fromLocked(groupPlus, name) },
@@ -120,7 +101,7 @@ const entries: Record<string, { layout: Layout; rows: boolean; send: (name: stri
     layout: "list",
     rows: true,
     send: async (name) => {
-      await act(async () => buttonOf("issue.new")?.click());
+      await act(async () => button("issue.new").click());
       await send('input[name="name"]', name, quickAddForm);
     },
   },

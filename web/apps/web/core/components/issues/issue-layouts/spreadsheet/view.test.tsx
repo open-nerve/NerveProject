@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode, createElement } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
@@ -8,33 +8,21 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage, ProjectPreferences } from "@nerve/api-client";
 import { SPREADSHEET_PROPERTY_LIST } from "@nerve/constants";
+import { button, find } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { ProjectLayoutRoot } from "../roots/project-layout-root";
 import { SpreadsheetSubIssueColumn } from "./columns/sub-issue-column";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, projectId: "A" }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ projectId: "A" }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: bound.projectId }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as: string }) => createElement(as, null, children),
 }));
 const intersections = new Map<Element, IntersectionObserverCallback>();
 class VisibleObserver {
@@ -52,28 +40,16 @@ let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const writes = () => tab.nerve.to("/api/v0/me/projects/A/preferences").filter((call) => call.method === "PATCH");
-const button = (name: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name);
 const first = listIssue("first", 10, { sub_issues_count: 2, sequence_id: 9 });
 const second = listIssue("second", 20, { sequence_id: 10 });
 const rows = () =>
   [...host.querySelectorAll("tbody > tr > td:first-child .line-clamp-1 .truncate")].map((node) => node.textContent);
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   bound.projectId = "A";
   intersections.clear();
-  toasts.length = 0;
   tab = await issueStoreTab();
-  bound.app = tab.app;
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -82,8 +58,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(children: ReactNode) {
   await act(async () =>
@@ -115,7 +89,7 @@ async function mount(
 }
 it("real table continuation retains order and cursor, deduplicates, detaches on refusal and stops at the last page", async () => {
   await mount({ total: 2, data: [second], next_cursor: "count:more" });
-  const more = button("common.load_more");
+  const more = find("button", "common.load_more");
   expect(more).toBeDefined();
   await act(async () => {
     more!.focus();
@@ -136,14 +110,14 @@ it("real table continuation retains order and cursor, deduplicates, detaches on 
   expect(toasts).toHaveLength(1);
   expect(host.textContent).toContain("second");
   await act(async () => {
-    button("common.retry")!.click();
-    button("common.retry")!.click();
+    button("common.retry").click();
+    button("common.retry").click();
   });
   await until(() => lists().length === 3, "retry");
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [second, first], next_cursor: null })));
   expect(rows()).toEqual(["second", "first"]);
-  expect(button("common.load_more")).toBeUndefined();
+  expect(find("button", "common.load_more")).toBeUndefined();
   expect(intersections.size).toBe(0);
 });
 it("the real sorting menu keeps confirmed preference, arrow and rows on refusal; only confirmation refreshes", async () => {
@@ -197,13 +171,13 @@ it.each([{ project_id: "cold" }, { sequence_id: 0 }, { sub_issues_count: 0 }])(
 
 it("a failed initial read offers retry and an empty confirmed page has no continuation", async () => {
   await mount(problem(503, "internal_error"));
-  expect(button("common.retry")).toBeDefined();
-  await act(async () => button("common.retry")!.click());
+  expect(find("button", "common.retry")).toBeDefined();
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 2, "initial retry");
   expect(lists()[1]!.query).toEqual(lists()[0]!.query);
   await act(async () => lists()[1]!.answer(json(200, { total: 0, data: [], next_cursor: null })));
-  expect(button("common.retry")).toBeUndefined();
-  expect(button("common.load_more")).toBeUndefined();
+  expect(find("button", "common.retry")).toBeUndefined();
+  expect(find("button", "common.load_more")).toBeUndefined();
 });
 
 it("another project in the same session and its preference reload drive their own sorting arrow", async () => {
@@ -254,7 +228,7 @@ it.each([{ cycle_view: false }, { module_view: false }])(
     const columns = host.querySelectorAll("thead th").length;
     expect(columns).toBe(SPREADSHEET_PROPERTY_LIST.length);
     expect(host.querySelector<HTMLTableCellElement>("tfoot td")?.colSpan).toBe(columns);
-    await act(async () => button("common.load_more")!.click());
+    await act(async () => button("common.load_more").click());
     await until(() => lists().length === 2, "continuation");
     const loading = [...host.querySelectorAll("tfoot tr")].slice(1);
     expect(loading.map((row) => row.children.length)).toEqual([columns, columns, columns]);

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getFilteredWorkItems } from "./sub-work-item-lists";
 import { issueOf } from "../fake-issues";
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 describe.each([

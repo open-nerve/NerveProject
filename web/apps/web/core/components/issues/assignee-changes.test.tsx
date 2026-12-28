@@ -6,13 +6,14 @@
 // the preview's, the detail's sidebar, a list row's, the spreadsheet's column, a sub-work item's and a relation's.
 import { act } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { IntakeIssueContentProperties } from "@/components/intake/content/issue-properties";
 import { gate } from "@/lib/auth/fake-browser";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssueDetailsSidebar } from "./issue-detail/sidebar";
 import { SubIssuesListItemProperties } from "./issue-detail-widgets/sub-issues/issues-list/properties";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
@@ -20,20 +21,13 @@ import { SpreadsheetAssigneeColumn } from "./issue-layouts/spreadsheet/columns/a
 import { PeekOverviewProperties } from "./peek-overview/properties";
 import { RelationIssueProperty } from "./relations/properties";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "q34" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "q34" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   Link: ({ children }: PropsWithChildren) => children,
 }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({ Tooltip: ({ children }: PropsWithChildren) => children }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // A list row's change runs as the detail's command does, its refusal its own.
 vi.mock("./issue-detail/use-issue-operations", () => ({
   useDetailCommand: () => (command: () => Promise<void>) => command(),
@@ -61,11 +55,8 @@ vi.mock("@/components/intake/content/duplicate-of", () => ({ IntakeDuplicateOf: 
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let drawn: { value: string[]; changing: ReadonlySet<string>; onChange: (ids: string[]) => void } | undefined;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   drawn = undefined;
   tab = await issueStoreTab();
@@ -75,15 +66,10 @@ beforeEach(async () => {
     { ...detail, intake: { status: "pending", snoozed_till: null, duplicate_to_id: null } },
     tab.app.issue.captureRead()
   );
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The work item x as held: the snapshot each caller draws. */
@@ -97,10 +83,10 @@ const operations = (handed: Mock) => {
   return { fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} };
 };
 
-const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
+const callers: { name: string; part: (handed: Mock) => ReactNode }[] = [
   {
     name: "the intake detail's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <IntakeIssueContentProperties
         workspaceSlug="ws"
         projectId="A"
@@ -112,7 +98,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the preview's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <PeekOverviewProperties
         workspaceSlug="ws"
         projectId="A"
@@ -124,7 +110,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the detail's sidebar",
-    draw: (handed) => (
+    part: (handed) => (
       <IssueDetailsSidebar
         workspaceSlug="ws"
         projectId="A"
@@ -136,7 +122,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a list row's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <IssueProperties
         issue={held()}
         updateIssue={async (_project, _id, change) => void handed(change)}
@@ -148,7 +134,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "the spreadsheet's assignee column",
-    draw: (handed) => (
+    part: (handed) => (
       <SpreadsheetAssigneeColumn
         issue={held()}
         onChange={(_, change) => handed(change)}
@@ -159,7 +145,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a sub-work item's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <SubIssuesListItemProperties
         workspaceSlug="ws"
         parentIssueId="p"
@@ -173,7 +159,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
   {
     name: "a relation's properties",
-    draw: (handed) => (
+    part: (handed) => (
       <RelationIssueProperty
         workspaceSlug="ws"
         issueId="x"
@@ -188,10 +174,10 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   },
 ];
 
-describe.each(callers)("$name", ({ draw }) => {
+describe.each(callers)("$name", ({ part }) => {
   /** Draws the caller, and checks that its dropdown shows the set held. */
   async function shown(handed: Mock) {
-    await act(async () => renderer.render(draw(handed)));
+    await draw(part(handed), tab.app);
     expect(drawn?.value, "the set the dropdown shows").toEqual(["A", "Z"]);
   }
 

@@ -3,25 +3,19 @@
 import { act } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
 import type { Problem } from "@nerve/api-client";
+import { button, type } from "@/lib/fake-dom";
 import { ApiError } from "@/lib/api-error";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { json, problem as refusal } from "@/lib/auth/fake-nerve";
 import { issueDetailOf } from "@/store/issue/fake-issues";
-import { issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
+import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { toasts } from "@/lib/fake-toast";
 import { IssueDetailHost } from "../../detail-host";
 import { IssueLinkCreateUpdateModal } from "./create-update-link-modal";
 import type { TLinkOperations } from "./types";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "links" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let sent: ReturnType<typeof heldChange<void>>;
 const close = vi.fn();
@@ -35,7 +29,6 @@ beforeEach(async () => {
   create.mockReset().mockImplementation(() => sent.sent);
   update.mockReset();
   close.mockReset();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 const render = (open = true) =>
@@ -52,12 +45,7 @@ const render = (open = true) =>
     </IssueDetailHost>
   );
 const input = (id = "url") => document.querySelector<HTMLInputElement>(`#${id}`)!;
-async function fill(value: string, id = "url") {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(id), value);
-    input(id).dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const fill = (value: string, id = "url") => type(input(id), value);
 const submit = () =>
   act(async () =>
     document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
@@ -95,7 +83,7 @@ it("trims a bare URL for server normalization, names the modal and excludes Esca
   await submit();
   expect(create).toHaveBeenCalledExactlyOnceWith({ url: "example.test/release", title: null });
   await act(async () => {
-    selectionButton("common.cancel").click();
+    button("common.cancel").click();
     input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
   expect(close).not.toHaveBeenCalled();

@@ -4,7 +4,7 @@ import { act, useEffect, useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { type } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
@@ -15,19 +15,9 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/lay
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's body, so that one committed with an earlier visit's answer shows even when it is replaced
 // before a later check.
 const bodies = vi.hoisted(() => ({ mounted: [] as string[] }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "detail-route" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "detail-route" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/core/app-header", () => ({
@@ -101,7 +91,6 @@ const headerInput = () => document.querySelector<HTMLInputElement>('input[aria-l
 const lookupReads = () => tab.nerve.calls.filter((call) => call.path.startsWith("/api/v0/workspaces/ws/issues/"));
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 20 }]);
   holdIdentifier = false;
   holdCore = false;
@@ -429,10 +418,7 @@ it("ends the real header delete dialog when a warm target replaces the route", a
 it("retires all header-local state at the common route boundary", async () => {
   await mount();
   await ready();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(headerInput(), "previous item");
-    headerInput().dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(headerInput(), "previous item");
   expect(headerInput().value).toBe("previous item");
   await act(async () => router.navigate("/ws/browse/A-2"));
   await ready("two");

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { saidIn } from "@/lib/fake-languages";
 import { AvatarGroupOverflow } from "./avatar-group-overflow";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 it.each([
   { language: "en", says: "3 more members" },

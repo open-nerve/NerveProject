@@ -3,7 +3,8 @@
 // that uses it mocks @/lib/auth/api-client, as the stores' own tests do.
 import { runInAction } from "mobx";
 import { json } from "@/lib/auth/fake-nerve";
-import { issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { listIssue, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
 

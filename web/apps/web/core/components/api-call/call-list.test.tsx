@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiCall, ApiClient, ApiToken } from "@nerve/api-client";
+import { draw, find, host, press, settle } from "@/lib/fake-dom";
 import { ApiCallsProfileSettings } from "@/components/settings/profile/content/pages/api-calls";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { toasts } from "@/lib/fake-toast";
 import { ApiCallStore } from "@/store/user/api-call.store";
 import { ApiTokenStore } from "@/store/user/api-token.store";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // The account's API call log in the profile settings (M8 P4 spec 2.8, R6, R7; M8 design 3.8, 15 H): what it records,
 // the web app's own writes among them, what it does not, and for how long; each write under its column's name, its
@@ -20,15 +20,11 @@ import { ApiTokenStore } from "@/store/user/api-token.store";
 // retry. The real stores and SWR, against a fake nerve.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   calls: undefined as unknown,
   tokens: undefined as unknown,
 }));
 const copied = vi.hoisted(() => [] as string[]);
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/user", () => ({ useApiCalls: () => held.calls, useApiTokens: () => held.tokens }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
 vi.mock("@nerve/utils", async (original) => ({
@@ -70,32 +66,22 @@ const callOf = (n: number, tokenId: string | null = null, fields: Partial<ApiCal
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.calls = new ApiCallStore(api);
   held.tokens = new ApiTokenStore(api);
-  toasts.length = 0;
   copied.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
+afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 async function render() {
-  await act(async () => root.render(<ApiCallsProfileSettings />));
+  await draw(<ApiCallsProfileSettings />);
   await settle();
 }
 const logReads = () => nerve.calls.filter((call) => call.path === LOG);
@@ -113,11 +99,6 @@ async function shown(page: { data: ApiCall[]; next_cursor: string | null }, toke
   await answer(logReads, json(200, page));
 }
 const text = () => host.textContent ?? "";
-const button = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name);
-const press = async (control: HTMLElement) => {
-  await act(async () => control.click());
-  await settle();
-};
 /** Each row's cells, as they read. */
 const rows = () =>
   [...host.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
@@ -174,11 +155,11 @@ it("filters by a token of the caller's: nerve is asked by api_token_id, its call
 
 it("reads the older records after the first page, by the cursor nerve answered last; once nerve gives none, none", async () => {
   await shown({ data: [callOf(3)], next_cursor: "c-1" });
-  await press(button(`${AC}.older`)!);
+  await press(`${AC}.older`);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }]);
   await answer(logReads, json(200, { data: [callOf(2), callOf(1)], next_cursor: null }), 1);
   expect(rows().map((cells) => cells[7])).toEqual(["req-3", "req-2", "req-1"]);
-  expect(button(`${AC}.older`)).toBeUndefined();
+  expect(find("button", `${AC}.older`)).toBeUndefined();
 });
 
 it.each([
@@ -190,7 +171,11 @@ it.each([
     await choose(chosen);
     await answer(logReads, json(200, { data: [], next_cursor: null }), 1);
   }
-  expect([text().includes(line), host.querySelector("table"), button(`${AC}.older`)]).toEqual([true, null, undefined]);
+  expect([text().includes(line), host.querySelector("table"), find("button", `${AC}.older`)]).toEqual([
+    true,
+    null,
+    undefined,
+  ]);
 });
 
 it("says why nerve could not read the log, with a retry that reads it again", async () => {
@@ -198,7 +183,7 @@ it("says why nerve could not read the log, with a retry that reads it again", as
   await choose(deploy.id);
   await answer(logReads, problem(503, "server_busy"), 1);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
-  await press(button("common.retry")!);
+  await press("common.retry");
   await answer(logReads, json(200, { data: [callOf(1, deploy.id)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
 });
@@ -241,7 +226,7 @@ it("lists each write under its column's name; a 499 is a client that went away; 
   ]);
   // the client cut to its column, the whole of it its tooltip
   expect(host.querySelector("tbody tr td:nth-child(7) [title]")?.getAttribute("title")).toBe(agent);
-  await press(button("req-2")!);
+  await press("req-2");
   expect([copied, toasts.map((toast) => toast.message)]).toEqual([["req-2"], [`${AC}.request_id_copied`]]);
 });
 

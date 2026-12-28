@@ -3,13 +3,12 @@
 // A project's page while nerve is asked again about one of its work items, or for its list: what is on the page stays
 // where it is, as far as the user has read on, and nerve is asked for no more than may have changed. The page, its
 // loading gate, its rows and the stores are real; nerve's list is FakeIssueLists, whose pages follow from what it holds.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, ProjectPreferences } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -19,28 +18,10 @@ import { withheld } from "@/lib/fake-screen-reader";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// The test environment has no viewport: every row is drawn, nothing scrolls by itself, and only the button asks for
-// the next page.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as === "tr" ? createElement(as, null, children) : children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 const LIST = "/api/v0/projects/A/issues";
 const DAY = "2026-10-15";
@@ -69,15 +50,6 @@ let hold: boolean;
 beforeEach(async () => {
   tab = await issueSelectionTab();
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(`${DAY}T12:00:00`) });
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  bound.app = tab.app;
   lists = new FakeIssueLists(issues, 3);
   held = [];
   hold = false;
@@ -90,7 +62,7 @@ const rows = () =>
     /^i-\d$/.test(dataset.issueId!)
   );
 const shown = () => rows().map((row) => row.dataset.issueId!);
-const button = (name: string) =>
+const startingWith = (name: string) =>
   [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name));
 /** What opens and closes the group, or the lane, of that name. */
 const header = (name: string) =>
@@ -155,7 +127,7 @@ function standing() {
 async function openedToItsEnd(layout: string, order_by: IssueListOrder) {
   await open(layout, order_by);
   await act(async () => {
-    button("common.load_more")!.click();
+    startingWith("common.load_more")!.click();
     await until(() => rows().length === issues.length, "the second page");
   });
   standing().container.scrollTop = 90;
@@ -280,11 +252,11 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(rows()).toHaveLength(3);
     expect([saysReading(), withheld()]).toEqual([true, []]);
     expect(placeholders()).toBe(before.placeholders);
-    const more = button("common.load_more")!;
+    const more = startingWith("common.load_more")!;
     expect(more.disabled).toBe(false);
     // asked for now, the next page is read once that read is in
     await act(async () => more.click());
-    expect(button("common.load_more")?.disabled ?? "in the place of the button, a row being read").toBeTruthy();
+    expect(startingWith("common.load_more")?.disabled ?? "in the place of the button, a row being read").toBeTruthy();
     hold = false;
     await act(async () => {
       lists.answer(again);
@@ -306,7 +278,7 @@ it.each(Object.keys(LAYOUTS))(
       lists.answer(first);
       await until(() => rows().length > 0, "the first page");
     });
-    await act(async () => button("common.load_more")!.click());
+    await act(async () => startingWith("common.load_more")!.click());
     const next = await request(2);
     expect([rows().length, saysReading(), withheld()]).toEqual([3, false, []]);
     await act(async () => {

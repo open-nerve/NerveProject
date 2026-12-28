@@ -7,9 +7,6 @@ import { ShortcutRenderer } from "./shortcut";
 // within the sentence. A text is its key, then the values it was given.
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-// The palette's contextual pages, whose titles the help reads, import the session's client and stores.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "help" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 
 it("says by its key that no shortcut matches the search, the search its value", () => {
   const markup = renderToStaticMarkup(<ShortcutRenderer searchQuery="zzz" commands={[]} />);

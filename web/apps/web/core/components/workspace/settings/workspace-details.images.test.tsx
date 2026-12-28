@@ -4,28 +4,15 @@ import { act } from "react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Workspace, WorkspaceUpdate } from "@nerve/api-client";
+import { click, allNamed, type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import type { RootStore } from "@/store/root.store";
 import { WorkspaceDetails } from "./workspace-details";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "workspace-images" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 let rows: Workspace[];
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -60,32 +47,23 @@ const render = (slug = tab.workspace.slug) =>
 const editName = async (name: string) => {
   const input = tab.container.querySelector<HTMLInputElement>('input[name="name"]');
   if (!input) throw new Error("name field absent");
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, name);
   expect(input.value).toBe(name);
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
   rows = [tab.workspace];
   tab.nerve.respond = answer;
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("admin uploads/removes only the logo field and neither operation resets unsaved name text", async () => {
   await render();
   await editName("Not saved yet");
-  await tab.click("workspace_settings.settings.general.upload_logo");
+  await click(allNamed("button", "workspace_settings.settings.general.upload_logo")[0]);
   await tab.uploaded();
   await tab.closed();
   expect(writes().map((call) => call.body)).toEqual([{ logo_asset_id: "asset-1" }]);
@@ -94,8 +72,8 @@ it("admin uploads/removes only the logo field and neither operation resets unsav
     scope: { kind: "workspace", id: tab.workspace.id },
   });
   expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Not saved yet");
-  await tab.click("workspace_settings.settings.general.edit_logo");
-  await tab.click("image_upload.remove");
+  await click(allNamed("button", "workspace_settings.settings.general.edit_logo")[0]);
+  await click("image_upload.remove");
   await tab.closed();
   expect(writes().at(-1)?.body).toEqual({ logo_asset_id: null });
   expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Not saved yet");
@@ -151,14 +129,14 @@ it("a refused logo bind keeps the old image and selected file, and a retry only 
   tab.nerve.respond = (call) =>
     call.method === "PATCH" && refuse ? call.answer(problem(403, "forbidden")) : answer(call);
   await render();
-  await tab.click("workspace_settings.settings.general.edit_logo");
+  await click(allNamed("button", "workspace_settings.settings.general.edit_logo")[0]);
   await tab.uploaded();
   await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "binding refusal");
   expect(tab.app.workspaceRoot.getWorkspaceBySlug(old.slug)?.logo_asset_id).toBe("existing");
   expect(tab.container.querySelector('img[src="/static/existing"]')).not.toBeNull();
   expect(document.querySelector('img[src="blob:selection-1"]')).not.toBeNull();
   refuse = false;
-  await tab.click("image_upload.save");
+  await click("image_upload.save");
   await tab.closed();
   expect(tab.puts).toHaveLength(1);
   expect(writes().map((call) => call.body)).toEqual([{ logo_asset_id: "asset-1" }, { logo_asset_id: "asset-1" }]);
@@ -170,7 +148,7 @@ it.each(["role-aba", "same-slug-new-id", "different-workspace"])(
     let held: Call | undefined;
     tab.nerve.respond = (call) => (call.method === "PATCH" ? (held = call) : answer(call));
     await render();
-    await tab.click("workspace_settings.settings.general.upload_logo");
+    await click(allNamed("button", "workspace_settings.settings.general.upload_logo")[0]);
     await tab.uploaded();
     await act(async () => until(() => !!held, "held owner binding"));
     const next = { ...tab.workspace, id: "new-workspace", name: "Replacement" };

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { PreparedAsset } from "@nerve/api-client";
 import { track } from "@/lib/auth/fake-time";
 import { putAsset, UploadFailure } from "./asset-upload";
@@ -17,11 +17,6 @@ const parent = () => new AbortController();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 function wire() {

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -13,42 +11,22 @@ import { until } from "@/lib/auth/fake-time";
 import { accountOf, userOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
-import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { issueCommentOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { observer } from "mobx-react";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
 import { IssueDetailHost } from "../issues/detail-host";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { state: { status: "signed-in", loginId: "one" }, start: async () => {}, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: undefined,
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({ t: (key: string, args?: { name: string }) => (args ? `${key}: ${args.name}` : key) }),
 }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => binding.tab!.app.workspaceRoot }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: binding.tab!.app.memberRoot.workspace, getUserDetails: () => userOf("Ann") }),
-}));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => binding.tab!.app.user,
-  useUserPermissions: () => binding.tab!.app.user.permission,
 }));
 // The actual menu, permission store, comment commands and HTTP client remain in this consumer test. A placeholder is
 // enough for the comment's body: nothing is written in it here.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
-let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");
 const Card = observer(function Card({ disabled = false }: { disabled?: boolean }) {
   const operations = useWorkItemCommentOperations("ws", "A", "x");
@@ -65,29 +43,13 @@ const Card = observer(function Card({ disabled = false }: { disabled?: boolean }
   );
 });
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   binding.tab!.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 async function setup(projectRole: ProjectRole, workspaceRole: WorkspaceRole, author = false) {
   const tab = binding.tab!;
@@ -109,16 +71,13 @@ async function setup(projectRole: ProjectRole, workspaceRole: WorkspaceRole, aut
   tab.nerve.calls.length = 0;
 }
 const render = (disabled = false) =>
-  act(async () =>
-    root.render(
-      <StoreContext.Provider value={binding.tab!.app}>
-        <MemoryRouter>
-          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
-            <Card disabled={disabled} />
-          </IssueDetailHost>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  draw(
+    <MemoryRouter>
+      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+        <Card disabled={disabled} />
+      </IssueDetailHost>
+    </MemoryRouter>,
+    binding.tab!.app
   );
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 const inDialog = (name: string) =>

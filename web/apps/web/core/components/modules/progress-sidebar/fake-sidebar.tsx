@@ -4,6 +4,7 @@ import { observable, runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import type { Module, ModuleLink, ModuleLinkCreate, ModuleLinkUpdate, ModuleUpdate, Progress } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import type { IModuleStore } from "@/store/planning/module.store";
 import { ModuleDetailsSidebar } from "./root";
@@ -87,4 +88,10 @@ export async function unmount() {
 
 /** Renders the sidebar of the module of moduleId, of a project in acme; close is its handleClose. */
 export const renderSidebar = (props: Omit<ComponentProps<typeof ModuleDetailsSidebar>, "workspaceSlug">) =>
-  act(async () => page.root?.render(<ModuleDetailsSidebar workspaceSlug="acme" {...props} />));
+  act(async () =>
+    page.root?.render(
+      <EmptyStores>
+        <ModuleDetailsSidebar workspaceSlug="acme" {...props} />
+      </EmptyStores>
+    )
+  );

@@ -5,10 +5,10 @@
  */
 
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { click, dialog, draw, takeDown } from "@/lib/fake-dom";
 import { noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -16,51 +16,35 @@ import { listTab, loadLabels, webLabels } from "@/store/fake-project-lists";
 import { LabelStore } from "@/store/label.store";
 import { DeleteLabelModal } from "./delete-label-modal";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // What the deletion of a label says it deletes (M3 design 3.16: the labels under a label go with it), in the texts of
 // both languages (the real @nerve/i18n), the labels under it counted in the actual label store.
 
 const held = vi.hoisted(() => ({ store: undefined as LabelStore | undefined }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => held.store }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 const { bug, feature, frontend, backend } = webLabels;
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement, root: Root;
 let tab: Awaited<ReturnType<typeof listTab<LabelStore>>>;
 beforeAll(async () => {
   await initPromise;
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await listTab(LabelStore);
   held.store = tab.store;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   held.store = undefined;
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const body = () => document.querySelector('[role="dialog"] p')?.textContent;
 async function ask(label: Label, labels: Label[]) {
   await loadLabels(tab.nerve, tab.store, labels);
-  await act(async () => root.render(<DeleteLabelModal isOpen onClose={() => undefined} data={label} />));
+  await draw(<DeleteLabelModal isOpen onClose={() => undefined} data={label} />);
 }
 
 it.each([
@@ -121,16 +105,10 @@ function Page() {
   const [label, setLabel] = useState<Label | null>(feature);
   return <DeleteLabelModal isOpen={!!label} onClose={() => setLabel(null)} data={label} />;
 }
-const press = (name: string) =>
-  act(async () =>
-    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
-      .find((button) => button.textContent === name)!
-      .click()
-  );
 it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is gone", async (how) => {
   await setLanguage("en");
   await loadLabels(tab.nerve, tab.store, [feature, frontend, backend]);
-  await act(async () => root.render(<Page />));
+  await draw(<Page />);
   const asked = body();
   expect(asked).toContain("delete feature? 2 labels under it");
   const said = new Set<ReturnType<typeof body>>();
@@ -138,7 +116,7 @@ it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is 
     if (document.querySelector('[role="dialog"]')) said.add(body());
   });
   watch.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
-  await press(how);
+  await click(how, dialog());
   if (how === "Delete") {
     const deletions = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
     await act(async () => until(() => deletions().length === 1, "the deletion"));

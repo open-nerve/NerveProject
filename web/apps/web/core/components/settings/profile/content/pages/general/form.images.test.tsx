@@ -2,40 +2,21 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { button, click, allNamed } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { problem, json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { ProfileSetupStep } from "@/components/onboarding/steps/profile/root";
-import type { RootStore } from "@/store/root.store";
 import { GeneralProfileSettingsForm } from "./form";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: {
-    start: async () => {},
-    state: { status: "signed-in", loginId: "profile-page" },
-    subscribe: () => () => {},
-  },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const settings = () => tab.render(<GeneralProfileSettingsForm user={tab.account()} />);
 
@@ -46,7 +27,7 @@ it("independently uploads and removes avatar and cover; neither write contains t
     field: "avatar_asset_id" | "cover_image_asset_id",
     purpose: string
   ) => {
-    await tab.click(`image_upload.change_${kind}`);
+    await click(`image_upload.change_${kind}`);
     await tab.uploaded();
     await tab.closed();
     const id = `asset-${tab.puts.length}`;
@@ -58,8 +39,8 @@ it("independently uploads and removes avatar and cover; neither write contains t
   await upload("avatar", "avatar_asset_id", "USER_AVATAR");
   await upload("cover", "cover_image_asset_id", "USER_COVER");
   const remove = async (kind: "avatar" | "cover", field: "avatar_asset_id" | "cover_image_asset_id") => {
-    await tab.click(`image_upload.change_${kind}`);
-    await tab.click("image_upload.remove");
+    await click(`image_upload.change_${kind}`);
+    await click("image_upload.remove");
     await tab.closed();
     expect(tab.writes().at(-1)?.body).toEqual({ [field]: null });
     expect(tab.app.user.data?.[field]).toBeNull();
@@ -78,11 +59,11 @@ it("a refused owner write retains the completed asset and retries only PATCH, wi
     else tab.answer(call);
   };
   await settings();
-  await tab.click("image_upload.change_avatar");
+  await click(allNamed("button", "image_upload.change_avatar")[0]);
   await tab.uploaded();
   await act(async () => until(() => !!document.querySelector('[role="alert"]'), "bind refusal"));
   expect(tab.app.user.data?.avatar_asset_id).toBeNull();
-  await tab.click("image_upload.save");
+  await click("image_upload.save");
   await tab.closed();
   expect(tab.writes().map((call) => call.body)).toEqual([
     { avatar_asset_id: "asset-1" },
@@ -96,7 +77,7 @@ it("a refused owner write retains the completed asset and retries only PATCH, wi
 it("onboarding image upload never submits the names or advances the step", async () => {
   const done = vi.fn();
   await tab.render(<ProfileSetupStep onDone={done} />);
-  await tab.click("image_upload.change_avatar");
+  await click(allNamed("button", "image_upload.change_avatar")[0]);
   await tab.uploaded();
   await tab.closed();
   expect(tab.writes().map((call) => call.body)).toEqual([{ avatar_asset_id: "asset-1" }]);
@@ -114,7 +95,7 @@ it("onboarding image upload never submits the names or advances the step", async
 
 it("explicit picture retry after a failed refresh is only a current-user read, never another upload or bind", async () => {
   await settings();
-  await tab.click("image_upload.change_avatar");
+  await click(allNamed("button", "image_upload.change_avatar")[0]);
   await tab.uploaded();
   await tab.closed();
   let refuse = true;
@@ -128,7 +109,7 @@ it("explicit picture retry after a failed refresh is only a current-user read, n
   expect(tab.container.querySelector('img[src="/static/asset-1"]')).toBeNull();
   const before = tab.nerve.to("/api/v0/me").length;
   refuse = false;
-  await tab.click("image_upload.retry_image");
+  await click(allNamed("button", "image_upload.retry_image")[0]);
   await act(async () => until(() => !!tab.container.querySelector('img[src="/static/asset-1"]'), "retried picture"));
   expect(tab.nerve.to("/api/v0/me")).toHaveLength(before + 1);
   expect(tab.puts).toHaveLength(1);
@@ -145,12 +126,12 @@ it.each([false, true])(
       else tab.answer(call);
     };
     await tab.render(<ProfileSetupStep onDone={done} />);
-    await tab.click("image_upload.change_avatar");
+    await click(allNamed("button", "image_upload.change_avatar")[0]);
     await tab.uploaded();
     await act(async () => until(() => !!held, "binding"));
     await act(async () => tab.app.dispose());
     await tab.render(<button type="button">New account</button>);
-    const next = tab.button("New account");
+    const next = button("New account");
     next.focus();
     await act(async () =>
       held!.answer(

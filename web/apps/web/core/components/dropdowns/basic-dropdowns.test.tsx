@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { beforeEach, it, expect, vi } from "vitest";
 import { CustomSelect, ModalCore, ModalTitle } from "@nerve/ui";
+import { draw, host, settle, strike, type } from "@/lib/fake-dom";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { PriorityDropdown } from "./priority";
 import { ProjectDropdownBase } from "./project/base";
 import { WorkItemStateDropdownBase } from "./state/base";
 import { MemberDropdownBase } from "./member/base";
 import { DateRangeDropdown } from "./date-range";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
   useUser: () => ({ data: { id: "me" } }),
@@ -20,8 +19,6 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: { isUserSuspended: () => false }, getUserDetails: () => undefined }),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn(),
   closed = vi.fn(),
   opened = vi.fn();
@@ -66,57 +63,12 @@ const factories = {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   changed.mockClear();
   closed.mockClear();
   opened.mockClear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(content: ReactNode) {
-  await act(async () => root.render(content));
-}
-async function tick() {
-  await act(async () => vi.advanceTimersByTimeAsync(50));
-}
-async function press(element: Element, key: string, composing = false) {
-  await act(async () => {
-    const down = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(down);
-    const up = new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, isComposing: composing });
-    element.dispatchEvent(up);
-    if (
-      !composing &&
-      !down.defaultPrevented &&
-      !up.defaultPrevented &&
-      ["Enter", " "].includes(key) &&
-      element instanceof HTMLButtonElement
-    )
-      element.click();
-  });
-  await tick();
-}
-async function type(input: HTMLInputElement, value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await draw(<EmptyStores>{content}</EmptyStores>);
 }
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;
 const list = () => document.querySelector<HTMLElement>('[role="listbox"]');
@@ -127,7 +79,7 @@ for (const [kind, control] of Object.entries(factories)) {
     const button = host.querySelector<HTMLButtonElement>("button")!;
     expect(button.tabIndex).toBe(0);
     await act(async () => button.focus());
-    await press(button, "Enter");
+    await strike(button, "Enter");
     const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     expect(input).not.toBeNull();
     expect(document.activeElement).toBe(input);
@@ -139,16 +91,16 @@ for (const [kind, control] of Object.entries(factories)) {
     expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
     await type(input, "");
     expect(document.querySelectorAll('[role="option"]')).toHaveLength(kind === "priority" ? 5 : 1);
-    await press(input, "Escape", true);
+    await strike(input, "Escape", { isComposing: true });
     expect(list()).not.toBeNull();
-    await press(input, "Escape");
+    await strike(input, "Escape");
     expect(list()).toBeNull();
     expect(document.activeElement).toBe(button);
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    await press(button, " ");
+    await strike(button, " ");
     expect(list()).not.toBeNull();
-    await press(document.querySelector('input[role="combobox"]')!, "ArrowDown");
-    await press(document.querySelector('input[role="combobox"]')!, "Enter");
+    await strike(document.querySelector('input[role="combobox"]')!, "ArrowDown");
+    await strike(document.querySelector('input[role="combobox"]')!, "Enter");
     expect(changed).toHaveBeenCalledTimes(1);
     expect(list()).toBeNull();
     if (kind === "state") expect(opened).toHaveBeenCalledTimes(2);
@@ -166,13 +118,13 @@ for (const [kind, control] of Object.entries(factories)) {
       button.focus();
       button.click();
     });
-    await tick();
+    await settle();
     expect(list()).not.toBeNull();
     expect(host.getAttribute("aria-hidden")).toBe("true");
     await type(document.querySelector<HTMLInputElement>('input[role="combobox"]')!, "e");
     expect(host.getAttribute("aria-hidden")).toBe("true");
     expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-hidden")).not.toBe("true");
-    await press(document.querySelector('input[role="combobox"]')!, "Escape");
+    await strike(document.querySelector('input[role="combobox"]')!, "Escape");
     expect(list()).toBeNull();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(host.getAttribute("aria-hidden")).toBe("true");
@@ -203,7 +155,7 @@ it("date range uses one calendar panel and keeps the confirmed display after rej
   const button = host.querySelector<HTMLButtonElement>("button")!;
   const confirmedText = button.textContent;
   await act(async () => button.focus());
-  await press(button, "Enter");
+  await strike(button, "Enter");
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
@@ -215,7 +167,7 @@ it("date range uses one calendar panel and keeps the confirmed display after rej
     [{ from: new Date(2026, 9, 28), to: new Date(2026, 9, 30) }],
   ]);
   expect(button.textContent).toBe(confirmedText);
-  await press(day("2026-10-28"), "Escape");
+  await strike(day("2026-10-28"), "Escape");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(document.activeElement).toBe(button);
   const clear = host.querySelector<HTMLButtonElement>(
@@ -241,7 +193,7 @@ it("project multiple selection preserves its array, skips missing or filtered di
   );
   const trigger = host.querySelector<HTMLButtonElement>("button")!;
   await act(async () => trigger.click());
-  await tick();
+  await settle();
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
     item.textContent?.includes("API")
@@ -266,12 +218,12 @@ it.each([false, true])("date range defaultOpen and disabled preserve the %s port
     />
   );
   await render(control(false));
-  await tick();
+  await settle();
   const panel = document.querySelector('[role="dialog"]')!;
   expect(panel).not.toBeNull();
   expect(host.contains(panel)).toBe(!portal);
   await render(control(true));
-  await tick();
+  await settle();
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(host.querySelector<HTMLButtonElement>("button")?.disabled).toBe(true);
 });
@@ -284,15 +236,15 @@ it("a CustomSelect trigger does not open or submit on either IME Enter ordering"
   );
   const button = host.querySelector<HTMLButtonElement>("button")!;
   await act(async () => button.focus());
-  await press(button, "Enter", true);
+  await strike(button, "Enter", { isComposing: true });
   expect(list()).toBeNull();
   await act(async () => {
     button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true }));
   });
-  await tick();
+  await settle();
   expect(list()).toBeNull();
   expect(changed).not.toHaveBeenCalled();
-  await press(button, "Enter");
+  await strike(button, "Enter");
   expect(list()).not.toBeNull();
 });
 
@@ -311,11 +263,11 @@ it("a deferred icon-only member control stays named and preserves its native tri
   const trigger = host.querySelector<HTMLButtonElement>("button")!;
   expect(trigger.textContent).toContain("Assignees");
   await act(async () => trigger.focus());
-  await press(trigger, "Enter");
+  await strike(trigger, "Enter");
   expect(host.querySelector("button")).toBe(trigger);
   const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
   expect(document.activeElement).toBe(input);
-  await press(input, "Escape");
+  await strike(input, "Escape");
   expect(document.activeElement).toBe(trigger);
 });
 it("a state directory refresh preserves its selected button label while the spinner is present", async () => {

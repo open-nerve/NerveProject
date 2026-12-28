@@ -6,13 +6,14 @@
 // is sidebar.test.tsx's: the two are one component (../issue-detail/properties.tsx).
 import { act } from "react";
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Module } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
@@ -20,19 +21,7 @@ import { IssueDetailsSidebar } from "../issue-detail/sidebar";
 import { useIssueOperations } from "../issue-detail/use-issue-operations";
 import { PeekOverviewProperties } from "./properties";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "preview" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "preview" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // The preview's other properties have their own tests; here they are absent.
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
@@ -43,8 +32,6 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("../issue-detail/label", () => ({ IssueLabel: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let now: Cycle, next: Cycle, shelved: Cycle;
 let alpha: Module, beta: Module, gamma: Module;
 const workItem = (
@@ -59,7 +46,6 @@ const workItem = (
 });
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   now = cycleOf(tab.project, "Now", { status: "current" });
@@ -68,15 +54,10 @@ beforeEach(async () => {
   alpha = moduleOf(tab.project, "Alpha", { status: "in-progress" });
   beta = moduleOf(tab.project, "Beta");
   gamma = moduleOf(tab.project, "Gamma", { status: "completed", archived_at: "2026-10-20T00:00:00Z" });
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 function Preview({ disabled = false }: { disabled?: boolean }) {
@@ -97,8 +78,7 @@ function Sidebar() {
     <IssueDetailsSidebar workspaceSlug="ws" projectId="A" issueId="x" issueOperations={issueOperations} isEditable />
   );
 }
-const render = (node: ReactNode) =>
-  act(async () => renderer.render(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>));
+const render = (node: ReactNode) => draw(<SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>, tab.app);
 /** The work item in Now, of the project whose cycles the store has listed, in its preview. */
 async function show(disabled = false) {
   await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(now), rowOf(next)], tab.project);

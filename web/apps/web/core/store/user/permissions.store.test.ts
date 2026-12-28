@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
@@ -111,9 +111,6 @@ function inProjects() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("UserPermissionStore, in a workspace", () => {

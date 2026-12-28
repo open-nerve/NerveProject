@@ -67,7 +67,6 @@ const bob = userOf("bob");
 const bug = labelOf(web, "Bug", 1, { color: "#EF4444" });
 const ui = labelOf(web, "UI", 2, { color: "#3B82F6" });
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   localStorage.clear();
   held.burndowns = [];

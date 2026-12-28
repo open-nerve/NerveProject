@@ -6,14 +6,13 @@ import {
   buttonNamed,
   mount,
   newTab,
-  press,
   reads,
-  settle,
   shown,
   shownNames,
   toggle,
   unmount,
 } from "@/components/workspace/sidebar/favorites/fake-favorites-sidebar";
+import { click, settle } from "@/lib/fake-dom";
 import { problem } from "@/lib/auth/fake-nerve";
 import { AppSidebar } from "./sidebar";
 import { favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
@@ -51,28 +50,13 @@ vi.mock(
   "@/components/workspace/sidebar/quick-actions",
   () => import("@/components/workspace/sidebar/favorites/fake-favorites-sidebar")
 );
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
 });
 afterEach(async () => {
   await unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;
@@ -99,7 +83,7 @@ describe.each([
     await mount(AppSidebar);
     await answerRead(0, [later, web]);
     expect(toggle()).toBeDefined();
-    await press(toggle());
+    await click(toggle());
     expect(shownNames()).toEqual(["Later", "Web"]);
   });
 });
@@ -118,9 +102,9 @@ it("says a read that failed with nothing held under the section's toggle, with a
   await answerRead(0, problem(500, "internal"));
   expect(toggle()).toBeDefined();
   expect(buttonNamed(create)).toBeUndefined();
-  await press(toggle());
+  await click(toggle());
   expect(shown().textContent).toContain("favorite_list.load_failed");
-  await press(buttonNamed("common.retry"));
+  await click(buttonNamed("common.retry"));
   await answerRead(1, [later, web]);
   expect(shown().textContent).not.toContain("favorite_list.load_failed");
   expect(shownNames()).toEqual(["Later", "Web"]);
@@ -131,7 +115,7 @@ it("keeps the rows of the list it holds when a later read fails", async () => {
   newTab(MEMBER);
   await mount(AppSidebar);
   await answerRead(0, [later, web]);
-  await press(toggle());
+  await click(toggle());
   await unmount();
   // past SWR's two seconds of deduplication: the sidebar mounted again reads again
   await settle();

@@ -1,40 +1,22 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
+import { draw, host } from "@/lib/fake-dom";
 import { Tooltip } from "@nerve/propel/tooltip";
 
-let root: Root;
-let host: HTMLElement;
+// the texts and the toasts are the app's own
+vi.unmock("@nerve/i18n");
+vi.unmock("@nerve/propel/toast");
+
 beforeAll(() => initPromise);
-beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
 
 it.each(["Close", "关闭"])("names the toast close button as %s and lets it dismiss the message", async (closeLabel) => {
   const props = { theme: "light" as const, label: "Notifications", closeLabel };
-  await act(async () => root.render(<Toast {...props} />));
+  await draw(<Toast {...props} />);
   await act(async () => {
     setToast({ type: TOAST_TYPE.SUCCESS, title: "Saved feedback" });
   });
@@ -48,7 +30,7 @@ it.each(["Close", "关闭"])("names the toast close button as %s and lets it dis
 const shown = () => ["Going on", "Done"].filter((title) => document.body.textContent!.includes(title));
 it("keeps the toast of what is going on until it is dismissed, while any other goes by itself", async () => {
   vi.useFakeTimers();
-  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
   let going = "";
   await act(async () => {
     going = setToast({ type: TOAST_TYPE.LOADING, title: "Going on" });
@@ -57,6 +39,8 @@ it("keeps the toast of what is going on until it is dismissed, while any other g
   const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   expect(shown()).toEqual(["Going on", "Done"]);
   await pass(60_000);
+  // its way out comes with the frames after it is told to go
+  await pass(1_000);
   expect(shown()).toEqual(["Going on"]);
   await act(async () => dismissToast(going));
   await pass(1_000);
@@ -65,7 +49,7 @@ it("keeps the toast of what is going on until it is dismissed, while any other g
 
 it("has the toast of what is going on say another thing where it is, and stay as before", async () => {
   vi.useFakeTimers();
-  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
   let going = "";
   await act(async () => {
     going = setToast({ type: TOAST_TYPE.LOADING, title: "Going on" });
@@ -82,7 +66,7 @@ const says = () =>
   [...document.querySelectorAll('[role="dialog"]:not([data-ending-style])')].map((toast) => toast.textContent);
 it("says the same thing once at a time: at once, or again as the one before still says it", async () => {
   vi.useFakeTimers();
-  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
   const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   const busy = { type: TOAST_TYPE.ERROR, title: "Error", message: "Busy" } as const;
   await act(async () => {
@@ -106,7 +90,7 @@ it("says the same thing once at a time: at once, or again as the one before stil
 });
 
 it("keeps two that say the same thing, and lead to different places", async () => {
-  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
   await act(async () => {
     for (const to of ["one", "other"])
       setToast({ type: TOAST_TYPE.SUCCESS, title: "Created", actionItems: <a href={to}>{to}</a> });
@@ -119,15 +103,13 @@ it.each([
   ["zh-CN", "Ada, Bo 和另外 4 人"],
 ] as const)("a reaction reports users beyond the display limit, in %s", async (language, said) => {
   await setLanguage(language);
-  await act(async () =>
-    root.render(
-      <EmojiReactionGroup
-        reactions={[{ emoji: "👍", count: 6, reacted: true, users: ["Ada", "Bo", "Cal", "Di", "Eve", "Fay"] }]}
-        maxDisplayUsers={2}
-        addReactionLabel="Add reaction"
-        showAddButton={false}
-      />
-    )
+  await draw(
+    <EmojiReactionGroup
+      reactions={[{ emoji: "👍", count: 6, reacted: true, users: ["Ada", "Bo", "Cal", "Di", "Eve", "Fay"] }]}
+      maxDisplayUsers={2}
+      addReactionLabel="Add reaction"
+      showAddButton={false}
+    />
   );
   const button = host.querySelector("button")!;
   expect(button).not.toBeNull();
@@ -141,27 +123,23 @@ it.each([
 });
 
 it.each([false, true])("a reaction exposes reacted=%s as its selected state", async (reacted) => {
-  await act(async () =>
-    root.render(
-      <EmojiReactionGroup
-        reactions={[{ emoji: "👍", count: 1, reacted }]}
-        addReactionLabel="Add reaction"
-        showAddButton={false}
-      />
-    )
+  await draw(
+    <EmojiReactionGroup
+      reactions={[{ emoji: "👍", count: 1, reacted }]}
+      addReactionLabel="Add reaction"
+      showAddButton={false}
+    />
   );
   expect(host.querySelector("button")?.getAttribute("aria-pressed")).toBe(String(reacted));
 });
 
 it("keeps the tooltip popup role separate from its positioner and accepts block content", async () => {
-  await act(async () =>
-    root.render(
-      <Tooltip tooltipContent={<div>Reaction people</div>}>
-        <button type="button" aria-describedby="existing-description">
-          Reaction
-        </button>
-      </Tooltip>
-    )
+  await draw(
+    <Tooltip tooltipContent={<div>Reaction people</div>}>
+      <button type="button" aria-describedby="existing-description">
+        Reaction
+      </button>
+    </Tooltip>
   );
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));

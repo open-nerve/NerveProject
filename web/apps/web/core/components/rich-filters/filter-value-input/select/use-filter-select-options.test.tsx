@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import type { IFilterOption, TMultiSelectFilterFieldConfig } from "@nerve/types";
 import { EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";
+import { draw, host } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { useFilterSelectOptions } from "./use-filter-select-options";
 
@@ -15,7 +15,6 @@ const configOf = (getOptions: Config["getOptions"]): Config => ({
   getOptions,
   singleValueOperator: EQUALITY_OPERATOR.EXACT,
 });
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const rendered: string[] = [];
 function Probe({ config }: { config: Config }) {
   const { options: directory, loading, error, retry } = useFilterSelectOptions(config);
@@ -29,15 +28,9 @@ function Probe({ config }: { config: Config }) {
   );
 }
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.createElement("div");
-  root = createRoot(host);
   rendered.length = 0;
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-});
-const render = (config: Config) => act(async () => root.render(<Probe config={config} />));
+const render = (config: Config) => draw(<Probe config={config} />);
 
 it.each(["success", "error"] as const)("ignores old %s after a new directory has already arrived", async (settling) => {
   const old = heldChange<IFilterOption<string>[]>();
@@ -81,7 +74,7 @@ it("hides a previous array immediately and captures synchronous throws as retrya
 it.each(["success", "error"] as const)("does not publish a late %s after the owner unmounts", async (settling) => {
   const old = heldChange<IFilterOption<string>[]>();
   await render(configOf(() => old.sent));
-  await act(async () => root.render(null));
+  await draw(null);
   await render(configOf(options("New owner")));
   rendered.length = 0;
   await act(async () => (settling === "success" ? old.answer(options("Old")) : old.refuse(new Error("Old"))));

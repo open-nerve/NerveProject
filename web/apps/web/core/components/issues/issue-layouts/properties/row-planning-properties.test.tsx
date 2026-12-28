@@ -6,14 +6,14 @@
 // its name and its caption, the project's lists read once for all its rows (on the member view, once a project); a
 // module picked is one addition, applied to the set the row then holds. The display panel hides the cycle from the
 // rows once nerve confirms the project's preferences. Layouts, rows, dropdowns, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, ProjectPreferences } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
+import { settle } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -28,27 +28,10 @@ import { seedAccount } from "@/store/user/fake-account";
 import { HeaderFilters } from "../../filters";
 import { ProjectLayoutRoot } from "../roots/project-layout-root";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "rows" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "rows" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-// jsdom has no viewport geometry.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
@@ -58,7 +41,6 @@ let directory: Record<string, Record<"cycles" | "modules", { listed: unknown[]; 
 let projectB: Project;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   projectB = projectOf("B", tab.workspace.id, { id: "B" });
   directory = { A: directoryOf(tab.project), B: directoryOf(projectB) };
@@ -72,7 +54,6 @@ beforeEach(async () => {
   };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 
@@ -104,7 +85,6 @@ const readsOf = (project: string, domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/${project}/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 
 type Layout = "list" | "kanban";

@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ComponentProps } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
-import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { acme, detailOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { IntakeDetail } from "./detail";
@@ -23,13 +22,6 @@ const fixture = vi.hoisted(() => ({
   answered: [] as unknown[],
   drawn: undefined as unknown,
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/editor/use-issue-images", async (original) => {
   const real = await original<typeof import("@/hooks/editor/use-issue-images")>();
   return {
@@ -55,8 +47,6 @@ vi.mock("./issue-properties", () => ({ IntakeIssueContentProperties: () => null 
 vi.mock("./widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.answered = [];
@@ -74,15 +64,10 @@ beforeEach(async () => {
       file_size_limit: 10,
     };
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;
@@ -103,18 +88,15 @@ async function shown(role: Project["member_role"], status: IssueIntake["status"]
     detailOf("x", { intake: intakeOf(status), created_by_id: creator }),
     tab.app.issue.captureRead()
   );
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={tab.app}>
-        <IntakeDetail
-          workspaceSlug="acme"
-          projectId="p-web"
-          issueId="i-x"
-          setTitleStatus={() => {}}
-          setDescriptionStatus={() => {}}
-        />
-      </StoreContext.Provider>
-    )
+  await draw(
+    <IntakeDetail
+      workspaceSlug="acme"
+      projectId="p-web"
+      issueId="i-x"
+      setTitleStatus={() => {}}
+      setDescriptionStatus={() => {}}
+    />,
+    tab.app
   );
 }
 const description = () => host.querySelector<HTMLElement>("[data-description]")!.dataset;

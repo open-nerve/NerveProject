@@ -17,8 +17,6 @@ vi.mock("@/lib/auth/api-client", async () => ({
     fetch: (request: Request) => nerve().fetch(request),
   }),
 }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let renderer: Root, host: HTMLDivElement, cache: Cache<InvitationPreview>;
 const preview = (url = "/static/public.png", expires = Date.now() + 60_000): InvitationPreview => ({
   id: "invitation",
@@ -58,8 +56,14 @@ function picture() {
   if (!found) throw new Error("Missing invitation picture");
   return found;
 }
+function retryButton() {
+  const found = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "image_upload.retry_image"
+  );
+  if (!found) throw new Error("Missing image retry");
+  return found;
+}
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   wire.nerve = new FakeNerve();
   cache = new Map();
@@ -70,8 +74,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("keys only by invitation and token, never sends session authorization, and skips incomplete links", async () => {
   await render(null, "token");
@@ -126,15 +128,49 @@ it("already invalid refreshed expiry stops automatically and offers explicit ret
   await act(async () => vi.advanceTimersByTimeAsync(120_000));
   expect(image()).toBeNull();
   expect(nerve().calls).toHaveLength(2);
-  const retry = [...host.querySelectorAll("button")].find(
-    (button) => button.textContent === "image_upload.retry_image"
-  );
-  expect(retry).toBeDefined();
-  if (!retry) throw new Error("Missing image retry");
-  await act(async () => retry.click());
+  await act(async () => retryButton().click());
   await count(3);
   await answer(2, preview("/static/retried.png"));
   expect(image()?.getAttribute("src")).toBe("/static/retried.png");
+});
+it("a person's retry asks once however often it is pressed; refused, its button stays and asks again", async () => {
+  await render();
+  await count(1);
+  await answer(0, preview());
+  await act(async () => picture().dispatchEvent(new Event("error")));
+  await count(2);
+  expect(retryButton().disabled).toBe(true);
+  await act(async () => requiredCall(1).answer(problem(503, "server_busy")));
+  expect(retryButton().disabled).toBe(false);
+  await act(async () => {
+    retryButton().click();
+    retryButton().click();
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(1_000));
+  expect(nerve().calls).toHaveLength(3);
+  await act(async () => requiredCall(2).answer(problem(503, "server_busy")));
+  await act(async () => retryButton().click());
+  await count(4);
+  await answer(3, preview("/static/back.png"));
+  expect(image()?.getAttribute("src")).toBe("/static/back.png");
+  expect(host.querySelector("button")).toBeNull();
+});
+it("a person's retry stands for the automatic one: a picture that fails after it is not read again by itself", async () => {
+  await render();
+  await count(1);
+  await answer(0, preview());
+  // the page is left and come back to: the picture is kept, its read again refused
+  await render(null);
+  await render();
+  await count(2);
+  await act(async () => requiredCall(1).answer(problem(503, "server_busy")));
+  await act(async () => retryButton().click());
+  await count(3);
+  await answer(2, preview("/static/again.png"));
+  await act(async () => picture().dispatchEvent(new Event("error")));
+  await act(async () => vi.advanceTimersByTimeAsync(120_000));
+  expect(nerve().calls).toHaveLength(3);
+  expect(retryButton().disabled).toBe(false);
 });
 it("image failures have one automatic retry; an old node cannot spoil the newer picture", async () => {
   await render();

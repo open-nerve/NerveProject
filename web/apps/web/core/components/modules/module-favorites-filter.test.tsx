@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Favorite, Workspace } from "@nerve/api-client";
+import { button, draw, host, settle, type } from "@/lib/fake-dom";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
@@ -57,38 +57,13 @@ vi.mock("./module-card-item", () => ({
 }));
 vi.mock("./module-peek-overview", () => ({ ModulePeekOverview: () => null, usePeekModule: () => [null, () => null] }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   localStorage.clear();
   held.filters = new ModuleFilterStore();
   held.modules = listedModules();
   held.favorites = favoritesTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 /**
  * The caller of a role in acme and in web, his favorites in acme held as favorites (none: not read), and what is
@@ -98,12 +73,10 @@ async function rendered(caller: Caller, node: (projectId: string) => ReactNode, 
   const { permissions, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, workspace: acme });
   if (favorites) await loadFavorites(held.favorites.nerve, held.favorites.store, favorites);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules`]}>{node(web.id)}</MemoryRouter>
+    </SWRConfig>
   );
   return web;
 }
@@ -116,7 +89,7 @@ describe("the favorites option of the filters' menu", () => {
       (projectId) => <ModuleViewHeader workspaceSlug="acme" projectId={projectId} list={list} />,
       listHeld ? [] : undefined
     );
-    await act(async () => button("common.filters")?.click());
+    await act(async () => button("common.filters").click());
     await settle();
     return web;
   }
@@ -154,17 +127,14 @@ describe("the favorites option of the filters' menu", () => {
 
   it("turns the list's favorites filter on and off, says whether it is on, and stays as the menu's search finds", async () => {
     const web = await menu(its.member, "default");
-    await act(async () => button("favorites")?.click());
+    await act(async () => button("favorites").click());
     expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(true);
     expect(held.filters.getFavoritesOnly(web.id, "archived")).toBe(false);
-    expect(button("favorites")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("favorites").getAttribute("aria-pressed")).toBe("true");
     const search = host.querySelector<HTMLInputElement>('input[aria-label="common.filter_options.search"]');
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "zzz");
-      search?.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(search, "zzz");
     expect(options()).toEqual(["favorites"]);
-    await act(async () => button("favorites")?.click());
+    await act(async () => button("favorites").click());
     expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(false);
   });
 });
@@ -177,14 +147,14 @@ describe("the favorites filter applied", () => {
     expect(host.innerHTML).toBe("");
     await act(async () => held.filters.setFavoritesOnly(web.id, "default", true));
     expect(host.textContent).toContain("favorites");
-    await act(async () => button("common.remove_item favorites")?.click());
+    await act(async () => button("common.remove_item favorites").click());
     expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(false);
     expect(host.innerHTML).toBe("");
     await act(async () => {
       held.filters.setFavoritesOnly(web.id, "default", true);
       held.filters.updateFilters(web.id, "default", { status: ["planned"] });
     });
-    await act(async () => button("common.clear_all")?.click());
+    await act(async () => button("common.clear_all").click());
     expect(held.filters.getFavoritesOnly(web.id, "default")).toBe(false);
     expect(held.filters.getFilters(web.id, "default")).toEqual({});
     expect(host.innerHTML).toBe("");

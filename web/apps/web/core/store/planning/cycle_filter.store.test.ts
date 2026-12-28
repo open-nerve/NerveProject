@@ -9,7 +9,7 @@ import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
 
 // What each project's cycles list and archive are filtered and searched by (P5a spec 2.3, R4), kept by the project's
 // id: every reader and change takes it from its caller (the route's). The store is built without the RootStore, so it
-// follows no address; that a retired session's filters do not follow the page's RouterStore is store-context.test.ts.
+// follows no address; that a retired session's filters do not follow the page's RouterStore is store-provider.test.ts.
 
 const WEB = "p-web";
 const OPS = "p-ops";

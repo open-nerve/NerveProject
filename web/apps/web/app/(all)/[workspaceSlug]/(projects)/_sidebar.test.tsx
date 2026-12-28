@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import {
   MemoryRouter,
   Outlet,
@@ -13,13 +12,13 @@ import {
   type NavigateFunction,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { allNamed, button, click, draw, escape, find, host, settle, takeDown, type } from "@/lib/fake-dom";
 import { HeaderWithSidebarToggle } from "@/components/common/header-with-sidebar-toggle";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/hooks/store/store-context";
 import StoreWrapper from "@/layouts/wrappers/store-wrapper";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -27,6 +26,7 @@ import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import SettingsLayout from "../(settings)/layout";
 import WorkspaceLayout from "./layout";
+import { look } from "@/lib/fake-look";
 
 // The app's sidebar by the window's width, whatever the device. On a wide window it stands beside the page, as the user
 // has it, which the storage keeps. On a narrow one it lies over the page, a scrim between them: it is closed until opened
@@ -36,13 +36,6 @@ import WorkspaceLayout from "./layout";
 // its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
 // test's. What lies over what is the browser's to say, not this file's, but what raises the top navigation is read here.
 
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the real one reads the browser's name once, as the app loads: here each test has its own browser
 vi.mock("@/hooks/use-platform-os", () => ({
   usePlatformOS: () => ({ isMobile: /Android/.test(navigator.userAgent), platform: "" }),
@@ -63,8 +56,7 @@ const [WIDE, NARROW] = [1280, 700];
 const KEPT = "app_sidebar_collapsed";
 const PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36";
 
-let app: RootStore, host: HTMLDivElement, root: Root, navigate: NavigateFunction, address: string;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let app: RootStore, navigate: NavigateFunction, address: string;
 /** Sets the window's size, and says so as a browser does. */
 function size(width: number, height = 800) {
   Object.assign(window, { innerWidth: width, innerHeight: height });
@@ -72,30 +64,14 @@ function size(width: number, height = 800) {
 }
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // jsdom scrolls nothing: the palette's list asks for it
   Object.assign(Element.prototype, { scrollIntoView: () => {} });
   localStorage.clear();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   app.dispose();
   size(1024, 768);
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 function App() {
@@ -150,68 +126,62 @@ async function open(
     { navigation_control_preference: tabs ? "TABBED" : "ACCORDION", navigation_project_limit: more ? 1 : 10 },
     "the caller's settings"
   );
-  await act(async () =>
-    root.render(
-      <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/:workspaceSlug" element={<App />}>
-              <Route element={<SettingsLayout />}>
-                <Route
-                  path="settings"
-                  element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
-                />
-              </Route>
-              <Route element={<WorkspaceLayout />}>
-                <Route index element={null} />
-                <Route
-                  path="*"
-                  element={
-                    <>
-                      <HeaderWithSidebarToggle header="Drafts" />
-                      <button type="button">On the page</button>
-                      <Peek />
-                    </>
-                  }
-                />
-              </Route>
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/:workspaceSlug" element={<App />}>
+          <Route element={<SettingsLayout />}>
+            <Route
+              path="settings"
+              element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
+            />
+          </Route>
+          <Route element={<WorkspaceLayout />}>
+            <Route index element={null} />
+            <Route
+              path="*"
+              element={
+                <>
+                  <HeaderWithSidebarToggle header="Drafts" />
+                  <button type="button">On the page</button>
+                  <Peek />
+                </>
+              }
+            />
+          </Route>
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    app
   );
 }
 const resize = (width: number, height?: number) => act(async () => size(width, height));
 /** Presses a key on the page. */
-const key = (name: string, held: KeyboardEventInit = {}) =>
+const combined = (name: string, held: KeyboardEventInit = {}) =>
   act(async () => {
     const event = { key: name, code: `Key${name.toUpperCase()}`, bubbles: true, cancelable: true, ...held };
     document.body.dispatchEvent(new KeyboardEvent("keydown", event));
   });
 /** Presses the shortcut that opens and closes the sidebar. */
-const toggle = () => key("b", { ctrlKey: true });
+const toggle = () => combined("b", { ctrlKey: true });
 /** Which of the two sidebars are open. */
 const shown = () => ({
   sidebar: !host.querySelector("#main-sidebar")!.hasAttribute("inert"),
   extended: app.theme.isExtendedProjectSidebarOpened === true,
 });
-const buttonNamed = (name: string) => host.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!;
 /** The first of the sidebar's controls of a kind that says text. */
 const saying = (text: string, kind = "button, a") =>
   [...host.querySelectorAll<HTMLElement>(`#main-sidebar :is(${kind})`)].find(
     (control) => control.textContent === text
   )!;
 const linkTo = (path: string) => host.querySelector<HTMLElement>(`#main-sidebar a[href="${path}"]`)!;
-const press = (target: Element) =>
+const pointAt = (target: Element) =>
   act(async () => void target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
-/** Clicks a control with no press before, as Enter on it does. */
-const click = (control: HTMLElement) => act(async () => control.click());
-/** The button between the open sidebar and the page. */
-const scrim = () => buttonNamed("aria_labels.app_sidebar.close");
+/** The button between the open sidebar and the page; out of everyone's reach (inert) while a menu is open over it. */
+const scrim = () => host.querySelector<HTMLElement>('button[aria-label="aria_labels.app_sidebar.close"]');
 /** Presses the scrim as a pointer does. */
 async function pressScrim() {
-  await press(scrim());
+  await pointAt(scrim()!);
   await click(scrim());
 }
 const onThePage = () =>
@@ -221,32 +191,33 @@ const peek = () => host.querySelector("[data-peek]");
 const headersToggle = () => host.querySelector<HTMLElement>("main [data-sidebar-toggle]");
 const namingFolder = () => host.querySelector("#main-sidebar form input");
 const extendedSearch = () => host.querySelector<HTMLInputElement>('input[placeholder="search"]')!;
-/** Lets the focus go where it does as something opens or closes. */
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
-/** Presses Escape where the focus is. */
-async function escape(init: KeyboardEventInit = {}) {
-  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init });
-  await act(async () => void document.activeElement!.dispatchEvent(event));
-  await settled();
-}
 /** Opens the top navigation's search, as a press on its field does. */
 async function openSearch() {
   const search = host.querySelector<HTMLElement>('input[aria-label="power_k.search_commands"]')!;
-  await press(search);
+  await pointAt(search);
   await act(async () => search.focus());
 }
-const topNavigation = () => host.querySelector('[class*="z-[27]"]')!;
+/** The top navigation: what holds the search and the three menus. */
+function topNavigation() {
+  let at = host.querySelector('input[aria-label="power_k.search_commands"]')!;
+  while (at.querySelectorAll("button[aria-haspopup=menu]").length < 3) at = at.parentElement!;
+  return at;
+}
 /** Opens the top navigation's menu at a place among its three. */
 const openTopMenu = (at: number) =>
-  click(topNavigation().querySelectorAll<HTMLElement>("button[aria-haspopup=menu]")[at]!);
-/** What raises the top navigation above the scrim: the first in it of what its class looks for. */
-function raisedBy() {
-  const [, mark] = /(?:^| )has-\[(\S+)\]:z-\[29\]/.exec(topNavigation().className)!;
-  return topNavigation().querySelector(mark!);
+  click(topNavigation().querySelectorAll<HTMLElement>("button[aria-haspopup=menu]")[at]);
+/** Which lies over which, the lowest first: of two as high, the later on the page. */
+function layers() {
+  // by a mark of the top navigation's own, not by one the search's list happens to make inside
+  const bar = topNavigation().cloneNode(true) as Element;
+  bar.querySelector("[cmdk-root]")?.remove();
+  const at = { bar, scrim: scrim()!, sidebar: host.querySelector("#main-sidebar")! };
+  const height = (name: keyof typeof at) => Number(look(at[name], "z-index", { width: NARROW }));
+  return (["bar", "scrim", "sidebar"] as const).toSorted((one, other) => height(one) - height(other));
 }
 /** The other workspace's entry in the top navigation's menu, which it opens. */
 async function betaInTheMenu() {
-  await click(buttonNamed("aria_labels.projects_sidebar.open_workspace_switcher"));
+  await click("aria_labels.projects_sidebar.open_workspace_switcher");
   return document.getElementById(beta.id)!;
 }
 
@@ -275,7 +246,7 @@ const WAYS: { to: string; at: string; tabs?: true; link: () => HTMLElement | Pro
     to: "a project's archives, from its menu",
     at: `${pagesOfWeb}/archives/issues`,
     link: async () => {
-      await click(buttonNamed("aria_labels.projects_sidebar.project_quick_actions"));
+      await click(allNamed("button", "aria_labels.projects_sidebar.project_quick_actions")[0]);
       return saying("archives", "[role=menuitem]");
     },
   },
@@ -336,8 +307,8 @@ it("is as wide as it is dragged, and kept so once it is let go of, not at every 
   await open(WIDE);
   const written = vi.spyOn(Storage.prototype, "setItem");
   const handle = host.querySelector("#main-sidebar [role=separator]")!;
-  const point = (on: EventTarget, type: string, clientX: number) =>
-    act(async () => void on.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX })));
+  const point = (on: EventTarget, kind: string, clientX: number) =>
+    act(async () => void on.dispatchEvent(new MouseEvent(kind, { bubbles: true, clientX })));
   const sidebar = host.querySelector<HTMLElement>("#main-sidebar")!;
   const from = Number.parseInt(sidebar.style.width, 10);
   await point(handle, "mousedown", 100);
@@ -391,32 +362,32 @@ it("closes on a narrow window, the extended one with it, at a press on the scrim
   await open(NARROW);
   await toggle();
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
-  await press(buttonNamed("aria_labels.projects_sidebar.project_navigation"));
-  await press(extendedSearch());
+  await pointAt(button("aria_labels.projects_sidebar.project_navigation"));
+  await pointAt(extendedSearch());
   expect(shown()).toEqual({ sidebar: true, extended: true });
   // no stop of Tab's, and drawn under both sidebars, which come after it
-  expect(scrim().tabIndex).toBe(-1);
+  expect(scrim()!.tabIndex).toBe(-1);
   for (const over of ["#main-sidebar", "#extended-project-sidebar"])
-    expect(scrim().compareDocumentPosition(host.querySelector(over)!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(scrim()!.compareDocumentPosition(host.querySelector(over)!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await pressScrim();
   expect(shown()).toEqual({ sidebar: false, extended: false });
   expect(scrim()).toBeNull();
-  await settled();
+  await settle(1_000);
   expect(document.activeElement).toBe(headersToggle());
   expect(headersToggle()).not.toBeNull();
 });
 
 it("opens the extended one by a button that closes it too, each with an id of its own", async () => {
   await open(WIDE, { more: true });
-  const button = saying("sidebar.more_projects", "button");
-  await press(button);
-  await click(button);
+  const control = saying("sidebar.more_projects", "button");
+  await pointAt(control);
+  await click(control);
   expect(shown()).toEqual({ sidebar: true, extended: true });
   const ids = [...host.querySelectorAll("[id]")].map(({ id }) => id);
   expect(ids).toEqual([...new Set(ids)]);
   // the press is the button's, not one outside that closes it for the click to open again
-  await press(button);
-  await click(button);
+  await pointAt(control);
+  await click(control);
   expect(shown()).toEqual({ sidebar: true, extended: false });
 });
 
@@ -430,10 +401,7 @@ it.each([
   await open(WIDE, { more: true });
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
   const search = extendedSearch();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, row.query);
-    search.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(search, row.query);
   const controls = [...search.closest("[id]")!.querySelectorAll("a, button")];
   const names = new Set(controls.map((control) => control.textContent));
   expect([web, docs].filter(({ name }) => names.has(name))).toEqual(row.found);
@@ -471,9 +439,10 @@ it("has a scrim behind it on a narrow window alone, while it shows", async () =>
 it("stays open on a wide window at Escape and at a press on the page", async () => {
   await open(WIDE);
   await escape();
+  await settle(1_000);
   // it is the page's own
   expect(peek()).toBeNull();
-  await press(onThePage());
+  await pointAt(onThePage());
   expect(shown()).toMatchObject({ sidebar: true });
   expect(localStorage.getItem(KEPT)).toBeNull();
 });
@@ -481,7 +450,7 @@ it("stays open on a wide window at Escape and at a press on the page", async () 
 it.each([
   {
     from: "the sidebar",
-    focused: () => buttonNamed("aria_labels.projects_sidebar.project_navigation"),
+    focused: () => button("aria_labels.projects_sidebar.project_navigation"),
     to: headersToggle,
   },
   { from: "the extended one's search", focused: extendedSearch, to: headersToggle },
@@ -492,8 +461,10 @@ it.each([
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
   await act(async () => focused().focus());
   await escape({ isComposing: true });
+  await settle(1_000);
   expect(shown()).toEqual({ sidebar: true, extended: true });
   await escape();
+  await settle(1_000);
   expect(shown()).toEqual({ sidebar: false, extended: false });
   expect(to()).not.toBeNull();
   expect(document.activeElement).toBe(to());
@@ -509,13 +480,14 @@ it.each([
   expect(shown()).toMatchObject({ sidebar: false });
   expect(peek()).not.toBeNull();
   await escape();
+  await settle(1_000);
   expect(peek()).toBeNull();
 });
 
 it("cancels the line that names a new folder in it at a press on the scrim, its only way out by touch", async () => {
   await open(NARROW);
   await toggle();
-  await click(buttonNamed("aria_labels.projects_sidebar.create_favorites_folder"));
+  await click("aria_labels.projects_sidebar.create_favorites_folder");
   expect(namingFolder()).not.toBeNull();
   await pressScrim();
   expect(shown()).toMatchObject({ sidebar: false });
@@ -525,12 +497,12 @@ it("cancels the line that names a new folder in it at a press on the scrim, its 
 it.each([
   {
     what: "a menu of its own",
-    show: () => click(buttonNamed("aria_labels.projects_sidebar.project_quick_actions")),
+    show: () => click(allNamed("button", "aria_labels.projects_sidebar.project_quick_actions")[0]),
     opened: () => document.querySelector("[role=menu]"),
   },
   {
     what: "a dialog opened from it",
-    show: () => click(buttonNamed("aria_labels.projects_sidebar.project_navigation")),
+    show: () => click("aria_labels.projects_sidebar.project_navigation"),
     opened: () => document.querySelector("[role=dialog]"),
   },
   {
@@ -540,7 +512,7 @@ it.each([
   },
   {
     what: "the line that names a new folder in it",
-    show: () => click(buttonNamed("aria_labels.projects_sidebar.create_favorites_folder")),
+    show: () => click("aria_labels.projects_sidebar.create_favorites_folder"),
     opened: namingFolder,
   },
 ])(
@@ -549,14 +521,16 @@ it.each([
     await open(NARROW);
     await toggle();
     await show();
-    await settled();
+    await settle(1_000);
     expect(opened()).not.toBeNull();
     await escape();
+    await settle(1_000);
     expect(opened()).toBeNull();
     expect(shown()).toMatchObject({ sidebar: true });
     // from a control with no tooltip: one that shows, as on the button the focus is back on, takes an Escape too
     await act(async () => linkTo("/acme/projects").focus());
     await escape();
+    await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: false });
   }
 );
@@ -571,15 +545,14 @@ it.each([
   async ({ show }) => {
     await open(NARROW);
     await toggle();
-    expect(raisedBy()).toBeNull();
+    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
     await show();
-    await settled();
-    expect(raisedBy()).not.toBeNull();
-    // by a mark of the top navigation's own, not by one the search's list happens to make inside
-    expect(raisedBy()!.closest("[cmdk-root]")).toBeNull();
+    await settle(1_000);
+    expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
     await escape();
+    await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: true });
-    expect(raisedBy()).toBeNull();
+    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
   }
 );
 
@@ -646,7 +619,7 @@ async function everShownAt(go: () => unknown) {
   const observer = new MutationObserver((records) => records.forEach(({ target }) => changed.add(target)));
   observer.observe(document, { subtree: true, attributeFilter: ["inert", "class"] });
   await act(async () => go());
-  await settled();
+  await settle(1_000);
   observer.disconnect();
   const { sidebar, extended } = shown();
   return {
@@ -677,7 +650,7 @@ describe.each([
     { from: "this one", at: path, offered: false },
   ])("the palette opened from $from offers to open and close it: $offered", async ({ at, offered }) => {
     await open(NARROW, { path: at });
-    await key("k", { ctrlKey: true });
+    await combined("k", { ctrlKey: true });
     const palette = document.querySelector("[role=dialog] [cmdk-list]")!;
     expect(palette.textContent!.includes("power_k.miscellaneous_actions.toggle_app_sidebar")).toBe(offered);
   });
@@ -698,16 +671,16 @@ it.each([
 ] as const)("has no button in the header of the settings, which do not show it: on $on", async ({ width, kept }) => {
   await open(width, { path: "/acme/settings", kept });
   expect(host.textContent).toContain("General");
-  expect(buttonNamed("aria_labels.app_sidebar.toggle")).toBeNull();
+  expect(find("button", "aria_labels.app_sidebar.toggle")).toBeUndefined();
 });
 
 it("is closed from the first in another workspace, opened from the palette with both open on a narrow window", async () => {
   await open(NARROW);
   await toggle();
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
-  await key("o");
-  await key("w");
-  await settled();
+  await combined("o");
+  await combined("w");
+  await settle(1_000);
   const item = [...document.querySelectorAll<HTMLElement>("[cmdk-item]")].find(({ textContent }) =>
     textContent!.includes(beta.name)
   )!;

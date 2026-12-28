@@ -1,38 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
-import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
+import { button, draw, find, host, takeDown } from "@/lib/fake-dom";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { labelOf, preferencesOf } from "@/store/project/fake-projects";
 import { ProjectLayoutRoot } from "../roots/project-layout-root";
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry. Keep real rows, properties, headers, pagination and HTTP.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 const intersections = new Map<Element, IntersectionObserverCallback>();
 class VisibleObserver {
@@ -46,12 +29,9 @@ class VisibleObserver {
   disconnect() {}
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const c = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
-const button = (name: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name);
 const first = listIssue("first", 10, { label_ids: [a, c], sequence_id: 9 });
 const second = listIssue("second", 20, { label_ids: [a, c], sequence_id: 10000 });
 const other = listIssue("other-group", 30, { label_ids: [a] });
@@ -64,13 +44,10 @@ const grouped = (): IssueListPage => ({
   ],
 });
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   intersections.clear();
-  toasts.length = 0;
   tab = await issueStoreTab();
-  bound.app = tab.app;
   await answered(
     tab.nerve,
     () => tab.app.label.fetchProjectLabels("A"),
@@ -84,32 +61,23 @@ beforeEach(async () => {
     "labels"
   );
   tab.nerve.calls.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function mount(page: IssueListPage, groupedView = true, empty = false) {
   const prefs = preferencesOf({ filters: { label_id: [a] } });
   prefs.display_filters.group_by = groupedView ? "label_id" : null;
   prefs.display_filters.order_by = "sort_order";
   prefs.display_filters.show_empty_groups = empty;
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter>
-            <ProjectLayoutRoot />
-          </MemoryRouter>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>
+        <ProjectLayoutRoot />
+      </MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
   await until(() => tab.nerve.calls.length === 1, "preferences");
   await act(async () => tab.nerve.calls[0]!.answer(json(200, prefs)));
@@ -151,7 +119,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(toasts).toHaveLength(1);
   expect(section("Label A").textContent).toContain("other-group");
-  const retry = button("common.retry")!;
+  const retry = button("common.retry");
   expect(retry).toBeDefined();
   await act(async () => {
     retry.click();
@@ -161,7 +129,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
   expect(lists()).toHaveLength(3);
   expect(lists()[2]!.query).toEqual(lists()[1]!.query);
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [first, second], next_cursor: null })));
-  expect(button("common.retry")).toBeUndefined();
+  expect(find("button", "common.retry")).toBeUndefined();
   expect(section("Label C").textContent).toContain("second");
   expect([...section("Label C").querySelectorAll("p")].filter((node) => node.textContent === "first")).toHaveLength(1);
   expect(section("Label C").textContent).toContain("Label C2");
@@ -173,7 +141,7 @@ it("real list continuation keeps A intersection C, retries only C, preserves oth
 });
 it("ungrouped failed continuation stays quiet until explicit retry and ends at a null cursor", async () => {
   await mount({ total: 2, data: [first], next_cursor: "flat:more" }, false);
-  expect(button("common.load_more ↓")).toBeDefined();
+  expect(find("button", "common.load_more ↓")).toBeDefined();
   const [target, callback] = [...intersections][0]!;
   // This is the actual sentinel observer callback; jsdom cannot calculate intersections.
   await act(async () =>
@@ -183,11 +151,11 @@ it("ungrouped failed continuation stays quiet until explicit retry and ends at a
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(intersections.size, "a refusal detaches automatic continuation").toBe(0);
   expect(lists()).toHaveLength(2);
-  await act(async () => button("common.retry")!.click());
+  await act(async () => button("common.retry").click());
   await until(() => lists().length === 3, "flat retry");
   await act(async () => lists()[2]!.answer(json(200, { total: 2, data: [first, second], next_cursor: null })));
   expect(intersections.size).toBe(0);
-  expect(button("common.load_more ↓")).toBeUndefined();
+  expect(find("button", "common.load_more ↓")).toBeUndefined();
   expect(host.textContent).toContain("second");
   expect(lists()).toHaveLength(3);
 });

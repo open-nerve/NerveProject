@@ -6,9 +6,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TOOLBAR_ITEMS } from "@nerve/editor";
 import { IssueCommentToolbar } from "./toolbar";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 afterEach(async () => {
   await act(async () => root.unmount());

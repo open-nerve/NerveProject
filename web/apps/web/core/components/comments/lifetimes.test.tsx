@@ -2,20 +2,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { commentFilesTab } from "./fake-comment-files";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
@@ -23,23 +17,10 @@ vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null 
 let tab: Awaited<ReturnType<typeof commentFilesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await commentFilesTab();
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function openFiles(card: HTMLElement) {
   const trigger = [...card.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -68,7 +49,7 @@ async function issueUpload() {
   await waitForPickerDOM(() => document.querySelectorAll('input[type="file"]').length === 2, "issue picker");
   const picker = document.querySelectorAll('input[type="file"]')[1]!.parentElement!.parentElement!;
   await tab.select([new File(["body"], "issue.txt", { type: "text/plain" })], picker);
-  await tab.click("content_files.upload", picker);
+  await click("content_files.upload", picker);
   await act(async () => until(() => tab.puts.length === 1, "issue upload"));
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
 }
@@ -81,18 +62,12 @@ it("a failed comment edit and an independent new comment survive another attachm
   await tab.enter(edited);
   const path = `/api/v0/issue-comments/${tab.comment.id}`;
   await act(async () => until(() => tab.nerve.to(path).length === 1, "edit"));
-  await act(async () =>
-    tab.nerve
-      .to(path)[0]!
-      .answer(
-        json(422, { status: 422, code: "validation_failed", errors: [{ field: "comment_html", code: "required" }] })
-      )
-  );
+  await act(async () => tab.nerve.to(path)[0]!.answer(refusedField("comment_html", "required")));
   tab.control.core = (call) => call.answer(problem(503, "server_busy"));
   await issueUpload();
   await waitForPickerDOM(() => !tab.text(), "body withdrawn");
   tab.control.core = (call) => call.answer(json(200, tab.issue));
-  await tab.click("read owner");
+  await click("read owner");
   await waitForPickerDOM(() => !!tab.text(), "restored body");
   const fresh = document.getElementById(`comment-${tab.comment.id}`)!.querySelector<HTMLTextAreaElement>("textarea")!;
   expect(fresh.value).toBe("<p>keep failed edit</p>");
@@ -121,7 +96,7 @@ it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
       );
       expect(editing()?.value).toBe(ended === "saved" ? undefined : "<p>my first edit</p>");
     }
-    if (ended !== "saved") await tab.click("common.cancel", commentCard());
+    if (ended !== "saved") await click("common.cancel", commentCard());
     await waitForPickerDOM(() => !!commentCard() && !editing(), "the edit ended");
     tab.nerve.calls.length = 0;
     // Its author changes it in another tab, and this page reads the comments again.
@@ -154,7 +129,7 @@ it("choosing Edit again during an edit keeps its input, also through a re-read, 
   });
   expect(commentCard(), "withdrawn").toBeNull();
   tab.control.core = core;
-  await tab.click("read owner");
+  await click("read owner");
   await waitForPickerDOM(() => !!editing(), "remounted form");
   expect(editing()!.value).toBe("<p>under way</p>");
 });

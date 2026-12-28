@@ -4,10 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import { siteStorage } from "@nerve/hooks";
 import { accountOf } from "@/store/member/fake-users";
-import { issueStoreTab, issuePageOf, requestedIssue } from "../fake-issues";
+import { issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "profile" } }, publicClient: {} }));
 const data = new Map<string, string>();
 const localStorage = {
   getItem: (key: string) => data.get(key) ?? null,
@@ -31,9 +31,6 @@ afterEach(() => {
   for (const tab of tabs.splice(0)) tab.app.dispose();
   // What a test's browser refused to keep is held in the page's memory, which the tests of a file share.
   siteStorage.removeItem("issue_local_filters");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("profileViewsKeepIndependentSettings across target users and accounts", async () => {
   const store = (await profileTab()).app.issue.profileIssuesFilter;

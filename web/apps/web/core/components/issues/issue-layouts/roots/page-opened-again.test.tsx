@@ -3,37 +3,19 @@
 // A project's page opened again after another project's: it shows its own list at once, as it was left, and asks nerve
 // for it once. The pages, their loading gate, their rows, SWR (one cache for the tab, as the app's) and the stores are
 // real; nerve's lists are FakeIssueLists, one for each project.
-import { act, createElement, useEffect, type ReactNode } from "react";
+import { act, useEffect } from "react";
 import { MemoryRouter, Route, Routes, useMatch, useNavigate, type NavigateFunction } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectPreferences } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
-import { changedElsewhere, issueOf } from "@/store/issue/fake-issues";
+import { issueOf } from "@/store/issue/fake-issues";
+import { changedElsewhere } from "@/store/issue/fake-issue-tab";
 import { loadProjects, preferencesOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
-
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// The test environment has no viewport: every row is drawn, and only the button asks for the next page.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as === "tr" ? createElement(as, null, children) : children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 const DAY = "2026-10-15";
 const PROJECTS = ["A", "B", "C", "D"];
@@ -62,16 +44,7 @@ let hold: boolean;
 let navigate: NavigateFunction;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(`${DAY}T12:00:00`) });
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   await loadProjects(
     tab.nerve,
     tab.app.projectRoot.project,

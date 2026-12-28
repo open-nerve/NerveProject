@@ -4,16 +4,14 @@
 // is checked against nerve, and goes once a check has failed, until one has not. The layout's command host holds the
 // dialog, so it stays open with what it was opened with while the row goes and comes back, on the project's page and in
 // each layout of a cycle's page. The pages, layouts, rows, menus, the dialog, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   C1,
   choose,
@@ -28,41 +26,20 @@ import {
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** Shows the cycle's page in layout, its one work item answered. */
 async function cyclePage(layout: Layout) {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.show(cyclePreferencesOf(layouts[layout].display), layouts[layout].page());
   return layouts[layout].page();
 }
@@ -70,7 +47,6 @@ async function cyclePage(layout: Layout) {
 async function projectPage() {
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   page = await planningPageTab(EIssuesStoreType.CYCLE);
-  bound.app = page.app;
   await page.render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>

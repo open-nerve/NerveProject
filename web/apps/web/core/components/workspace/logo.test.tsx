@@ -5,28 +5,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import type { RootStore } from "@/store/root.store";
 import { WorkspaceLogo } from "./logo";
 
-vi.mock("@/lib/auth/api-client", () => ({
-  tokenManager: { start: async () => {}, state: { status: "signed-in", loginId: "logos" }, subscribe: () => () => {} },
-  publicClient: {},
-}));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("multiple workspace identities share one directory read and one expiry refresh, each retaining its own proof", async () => {

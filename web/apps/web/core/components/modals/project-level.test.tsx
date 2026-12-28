@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { CommandPaletteStore } from "@/store/command-palette.store";
 import { ProjectLevelModals } from "./project-level";
 
@@ -11,7 +11,6 @@ import { ProjectLevelModals } from "./project-level";
 const palette = vi.hoisted(() => ({ store: undefined as CommandPaletteStore | undefined }));
 type Dialog = { isOpen: boolean; projectId: string };
 const shown = ({ isOpen, projectId }: Dialog, what: string) => (isOpen ? <p>{`${what} of ${projectId}`}</p> : null);
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => palette.store }));
 vi.mock("@/components/cycles/modal", () => ({ CycleCreateUpdateModal: (props: Dialog) => shown(props, "cycle") }));
 vi.mock("@/components/modules/modal", () => ({ CreateUpdateModuleModal: (props: Dialog) => shown(props, "module") }));
@@ -20,22 +19,11 @@ vi.mock("@/components/views/modal", () => ({
     shown({ isOpen, projectId: container.projectId }, "view"),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   palette.store = new CommandPaletteStore();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 const render = (projectId: string | null) =>
-  act(async () =>
-    root.render(projectId && <ProjectLevelModals key={projectId} workspaceSlug="ws" projectId={projectId} />)
-  );
+  draw(projectId && <ProjectLevelModals key={projectId} workspaceSlug="ws" projectId={projectId} />);
 const openAll = () =>
   act(async () => {
     palette.store!.toggleCreateCycleModal(true);

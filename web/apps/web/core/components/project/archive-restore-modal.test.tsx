@@ -1,129 +1,125 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import type { Dispatch, SetStateAction } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, shown } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { heldChange, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
+import { draw, get, key, names, press, settle, takeDown } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf } from "@/store/project/fake-projects";
+import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
+import { RootStore } from "@/store/root.store";
+import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { ArchiveRestoreProjectModal } from "./archive-restore-modal";
 
-// What archiving and restoring a project send and do on the page (M3 design 7.1): the modal renders on the server,
-// with stand-ins for its buttons (fake-controls.ts), which keep the props they were given; the test presses its
-// second, as a person would. Its session is fake-tab.ts's. A render on the server shows no later state: React's
-// useState, as the test gives it, keeps each value the modal gives its one state, busy, as it gives it.
+// What archiving and restoring a project send and do on the page (M3 design 7.1), the dialog, its buttons and the
+// stores real over a fake nerve.
 
-const web = projectOf("WEB", "w-acme", { name: "Web" });
-const store = vi.hoisted(() => ({ archiveProject: vi.fn(), restoreProject: vi.fn() }));
-const navigate = vi.hoisted(() => vi.fn());
-const busy = vi.hoisted((): unknown[] => []);
-vi.mock("react", async (importOriginal) => {
-  const react = await importOriginal<typeof import("react")>();
-  function useState<S>(initial: S): [S, Dispatch<SetStateAction<S>>] {
-    const [state, setState] = react.useState(initial);
-    return [
-      state,
-      (next) => {
-        busy.push(next);
-        setState(next);
-      },
-    ];
-  }
-  return { ...react, useState };
+const acme = workspaceOf("acme");
+const web = projectOf("WEB", acme.id, { name: "Web" });
+const archived_at = "2026-12-01T00:00:00Z";
+const onClose = vi.fn();
+/** The projects' page, which the page gives way to once this is answered. */
+let landing: HeldChange<null>;
+let router: ReturnType<typeof createMemoryRouter>;
+let nerve: FakeNerve, app: RootStore;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  onClose.mockClear();
+  landing = heldChange();
+  nerve = new FakeNerve();
+  app = new RootStore(nerve.client());
+  await loadWorkspaces(nerve, app.workspaceRoot, [acme]);
 });
-vi.mock("@/hooks/store/use-project", () => ({
-  useProject: () => ({
-    getProjectById: () => web,
-    archiveProject: store.archiveProject,
-    restoreProject: store.restoreProject,
-  }),
-}));
-vi.mock("react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
+});
 
-/** Renders the modal of Web, to archive it or to restore it, and presses Archive or Restore; gives onClose. */
-function press(archive: boolean) {
-  const onClose = vi.fn();
-  renderToStaticMarkup(
+const address = () => router.state.location.pathname;
+/** Draws the dialog of Web, to archive it or to restore it, over the page of its settings. */
+async function open(archive: boolean) {
+  const store = app.projectRoot.project;
+  if (archive) await loadProjects(nerve, store, acme, [web]);
+  else await loadArchivedProjects(nerve, store, acme, [{ ...web, archived_at }]);
+  nerve.calls.length = 0;
+  const dialog = (
     <ArchiveRestoreProjectModal workspaceSlug="acme" projectId={web.id} isOpen onClose={onClose} archive={archive} />
   );
-  shown.buttons[1]?.onClick?.({ preventDefault: () => {} });
-  return onClose;
-}
-
-beforeEach(() => {
-  signedIn();
-  store.archiveProject.mockReset();
-  store.archiveProject.mockResolvedValue(web);
-  store.restoreProject.mockReset();
-  store.restoreProject.mockResolvedValue(web);
-  navigate.mockReset();
-  toasts.length = 0;
-  busy.length = 0;
-  emptyShown();
-});
-
-describe("ArchiveRestoreProjectModal", () => {
-  it.each([
-    {
-      change: "archives",
-      archive: true,
-      sent: () => store.archiveProject,
-      said: { title: "project_dialogs.archive.done_title", message: "project_dialogs.archive.done" },
-    },
-    {
-      change: "restores",
-      archive: false,
-      sent: () => store.restoreProject,
-      said: { title: "project_dialogs.restore.done_title", message: "project_dialogs.restore.done" },
-    },
-  ])("$change the project, says so and gives way to the projects", async ({ archive, sent, said }) => {
-    const onClose = press(archive);
-    await pageSettled();
-    expect(sent().mock.calls).toEqual([[web.id]]);
-    expect(toasts).toEqual([{ type: "success", ...said }]);
-    expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, [["/acme/projects"]]]);
-  });
-
-  it("stays busy until it has given way to the projects", async () => {
-    const landing = heldChange<undefined>();
-    navigate.mockReturnValueOnce(landing.sent);
-    press(true);
-    await pageSettled();
-    expect([navigate.mock.calls.length, busy]).toEqual([1, [true]]);
-    landing.answer(undefined);
-    await pageSettled();
-    expect(busy).toEqual([true, false]);
-  });
-
-  it("shows nerve's reason when it refuses, and stays", async () => {
-    store.archiveProject.mockRejectedValueOnce(refusal(403, "forbidden"));
-    const onClose = press(true);
-    await pageSettled();
-    expect([onClose.mock.calls, navigate.mock.calls]).toEqual([[], []]);
-    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
-  });
-
-  it.each(lateSettlingsAnswering(web))(
-    "neither moves nor speaks when the archiving $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const archiving = heldChange<Project>();
-      store.archiveProject.mockReturnValueOnce(archiving.sent);
-      const onClose = press(true);
-      switchAccount();
-      settle(archiving);
-      await pageSettled();
-      expect([onClose.mock.calls, navigate.mock.calls, toasts]).toEqual([[], [], []]);
-    }
+  router = createMemoryRouter(
+    [
+      { path: "/acme/settings/projects/web", element: dialog },
+      { path: "/acme/projects", loader: () => landing.sent, element: <h1>Projects</h1> },
+    ],
+    { initialEntries: ["/acme/settings/projects/web"] }
   );
+  await draw(<RouterProvider router={router} />, app);
+  await settle();
+}
+const answer = async (response: Response) => {
+  await act(async () => nerve.calls[0]!.answer(response));
+  await settle();
+};
+
+it.each([
+  { archive: true, choice: "archive", path: "archive", busy: "common.archiving", said: "project_dialogs.archive" },
+  {
+    archive: false,
+    choice: "restore",
+    path: "unarchive",
+    busy: "project_dialogs.restore.restoring",
+    said: "project_dialogs.restore",
+  },
+])(
+  "has nerve $path the project, says so and gives way to the projects",
+  async ({ archive, choice, path, busy, said }) => {
+    await open(archive);
+    await press(choice);
+    expect(nerve.calls).toMatchObject([{ method: "POST", path: `/api/v0/projects/${web.id}/${path}` }]);
+    expect([onClose.mock.calls.length, address(), toasts]).toEqual([0, "/acme/settings/projects/web", []]);
+    await answer(json(200, { ...web, archived_at: archive ? archived_at : null }));
+    expect(toasts).toEqual([{ type: "success", title: `${said}.done_title`, message: `${said}.done` }]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // busy still, until the projects are there
+    expect(names("button")).toEqual(["cancel", busy]);
+    await act(async () => landing.answer(null));
+    await settle();
+    expect([address(), names("heading")]).toEqual(["/acme/projects", ["Projects"]]);
+  }
+);
+
+it("is busy, and cannot be dismissed, until nerve has answered", async () => {
+  await open(true);
+  await press("archive");
+  expect(names("button")).toEqual(["cancel", "common.archiving"]);
+  expect((get("button", "cancel") as HTMLButtonElement).disabled).toBe(true);
+  expect((get("button", "common.archiving") as HTMLButtonElement).disabled).toBe(true);
+  await key("Escape");
+  expect(onClose).not.toHaveBeenCalled();
+  await answer(problem(403, "forbidden"));
+  expect(names("button")).toEqual(["cancel", "archive"]);
+  await key("Escape");
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it("shows nerve's reason when it refuses, and stays", async () => {
+  await open(true);
+  await press("archive");
+  await answer(problem(403, "forbidden"));
+  expect([onClose.mock.calls, address()]).toEqual([[], "/acme/settings/projects/web"]);
+  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
+});
+
+it.each([
+  { settles: "is answered", response: () => json(200, { ...web, archived_at }) },
+  { settles: "is refused", response: () => problem(403, "forbidden") },
+])(
+  "neither moves nor speaks when the archiving $settles after another tab moved this one to another account",
+  async ({ response }) => {
+    await open(true);
+    await press("archive");
+    await act(async () => switchAccount());
+    await answer(response());
+    expect([onClose.mock.calls, address(), toasts]).toEqual([[], "/acme/settings/projects/web", []]);
+  }
+);

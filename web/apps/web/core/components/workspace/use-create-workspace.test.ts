@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
-import { heldChange, lateSettlings, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -27,22 +27,17 @@ const page = vi.hoisted(() => ({ checkWorkspaceSlug: vi.fn(), createWorkspace: v
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ checkWorkspaceSlug: page.checkWorkspaceSlug, createWorkspace: page.createWorkspace }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const form: CreationForm = { name: "Acme", slug: "acme", organization_size: "2-10" };
 const acme = workspaceOf("acme", { name: "Acme", role: 20 });
 const create = (values = form) => drawnOnce(useCreateWorkspace)(values, page.setError);
 
 beforeEach(() => {
-  signedIn();
   page.checkWorkspaceSlug.mockReset();
   page.checkWorkspaceSlug.mockResolvedValue({ available: true });
   page.createWorkspace.mockReset();
   page.createWorkspace.mockResolvedValue(acme);
   page.setError.mockReset();
-  toasts.length = 0;
 });
 
 describe("useCreateWorkspace", () => {

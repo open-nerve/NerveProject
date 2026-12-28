@@ -7,7 +7,6 @@ import { assetTab } from "@/store/asset/fake-assets";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "./fake-workspaces";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof assetTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -16,8 +15,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const patches = () => tab.nerve.to(`/api/v0/workspaces/${tab.workspace.slug}`).filter((c) => c.method === "PATCH");
 const firstPatch = () => {

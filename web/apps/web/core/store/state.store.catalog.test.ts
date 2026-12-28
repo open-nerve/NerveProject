@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "@nerve/api-client";
 import { answered } from "@/lib/auth/fake-nerve";
 import type { FakeNerve } from "@/lib/auth/fake-nerve";
@@ -31,9 +31,6 @@ const renamed = changed(todo, { name: "Next" });
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A state store on a tab whose project store gives acme's web, ops and open, its archived shelf, and beta's lab. */

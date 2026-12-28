@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderFormattedDate } from "@nerve/utils";
+import { button, dialog, key, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { IntakeIssueSnoozeModal } from "./snooze-issue-modal";
 
@@ -14,26 +15,15 @@ import { IntakeIssueSnoozeModal } from "./snooze-issue-modal";
 // the focus, and any other is the action model's to say. The dialog is real (Headless UI); its submission is the
 // test's. @nerve/i18n's text is its key.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 type Submit = (snoozedTill: string, underField: (error: unknown) => boolean) => Promise<void>;
 const submit = vi.fn<Submit>();
 const close = vi.fn();
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   // 25 November 2026, 15:10 in the browser's zone
   vi.useFakeTimers({ now: new Date(2026, 10, 25, 15, 10) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   submit.mockReset().mockResolvedValue(undefined);
   close.mockReset();
   host = document.createElement("div");
@@ -43,37 +33,24 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 const render = async (value: string | null = null) => {
   await act(async () => root.render(<IntakeIssueSnoozeModal value={value} onClose={close} onSubmit={submit} />));
-  await settled();
+  await settle(400);
 };
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const dateButton = () =>
   dialog()?.querySelector<HTMLButtonElement>('button[aria-label="intake_issue.modals.snooze.day"]') ?? null;
-const buttonSaying = (text: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((button) => button.textContent === text);
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`);
 const describedBy = (control: HTMLElement) =>
   document.getElementById(control.getAttribute("aria-describedby") ?? "")?.textContent;
-const escape = () =>
-  act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
 async function snooze() {
-  await act(async () => buttonSaying("intake_issue.actions.snooze")!.click());
-  await settled();
+  await act(async () => button("intake_issue.actions.snooze", dialog()).click());
+  await settle(400);
 }
 async function openCalendar() {
   await act(async () => dateButton()!.click());
-  await settled();
+  await settle(400);
 }
 
 describe("the snooze modal (R13)", () => {
@@ -95,7 +72,7 @@ describe("the snooze modal (R13)", () => {
     submit.mockClear();
     await openCalendar();
     await act(async () => day("2026-11-28")!.click());
-    await settled();
+    await settle(400);
     await snooze();
     expect(submit).toHaveBeenCalledExactlyOnceWith(new Date(2026, 10, 28).toISOString(), expect.any(Function));
   });
@@ -144,12 +121,12 @@ describe("the snooze modal (R13)", () => {
     submit.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
     await render();
     await snooze();
-    await escape();
-    expect(buttonSaying("common.cancel")?.disabled).toBe(true);
+    await key("Escape");
+    expect(button("common.cancel", dialog()).disabled).toBe(true);
     expect(close).not.toHaveBeenCalled();
     await act(async () => refuse!(refusal(503, "server_busy")));
-    await settled();
-    await act(async () => buttonSaying("common.cancel")!.click());
+    await settle(400);
+    await act(async () => button("common.cancel", dialog()).click());
     expect(close).toHaveBeenCalledOnce();
   });
 });

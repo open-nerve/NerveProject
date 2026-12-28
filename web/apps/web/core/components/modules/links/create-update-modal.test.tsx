@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
-import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { button, dialog, draw, escape, host, settle, type } from "@/lib/fake-dom";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleLinkOf } from "@/store/planning/fake-modules";
@@ -19,9 +19,6 @@ import { ModuleLinkModal } from "./create-update-modal";
 // says (fake-tab.ts).
 
 const ui = vi.hoisted(() => ({ addLink: vi.fn(), changeLink: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ addLink: ui.addLink, changeLink: ui.changeLink }),
 }));
@@ -30,26 +27,12 @@ const auth = moduleOf(projectOf("WEB", "id-acme"), "Auth");
 const docs = moduleLinkOf(auth, "https://docs.example.com", { title: "Docs", metadata: { title: "Docs" } });
 const close = vi.fn();
 let sent: HeldChange<ModuleLink>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   sent = heldChange<ModuleLink>();
   ui.addLink.mockReset().mockImplementation(() => sent.sent);
   ui.changeLink.mockReset().mockImplementation(() => sent.sent);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** A sidebar with the control that opens the dialog: a new link's, or the change of link. */
@@ -72,19 +55,15 @@ function Sidebar({ link }: { link?: ModuleLink }) {
     </>
   );
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const opener = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "opener")!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const opener = () => [...host.querySelectorAll("button")].find((control) => control.textContent === "opener")!;
 const input = (id: "url" | "title") => document.querySelector<HTMLInputElement>(`#${id}`)!;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === name)!;
 const title = () => document.getElementById(dialog()!.getAttribute("aria-labelledby") ?? "")?.textContent;
 const described = (id: "url" | "title") =>
   (input(id).getAttribute("aria-describedby")?.split(/\s+/) ?? [])
     .map((one) => document.getElementById(one)?.textContent ?? "")
     .join(" ");
 async function open(link?: ModuleLink) {
-  await act(async () => root.render(<Sidebar link={link} />));
+  await draw(<Sidebar link={link} />);
   await act(async () => {
     opener().focus();
     opener().click();
@@ -93,10 +72,7 @@ async function open(link?: ModuleLink) {
   expect(dialog()).not.toBeNull();
 }
 async function fill(id: "url" | "title", value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(id), value);
-    input(id).dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input(id), value);
 }
 async function submit() {
   await act(async () =>
@@ -112,14 +88,6 @@ const answer = async (link: ModuleLink) => {
 };
 const refuse = async (error: unknown) => {
   await act(async () => sent.refuse(error));
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
   await settle();
 };
 
@@ -211,7 +179,7 @@ it.each([
   expect(ui.addLink).toHaveBeenCalledTimes(2);
   await answer(moduleLinkOf(auth, "http://docs.example.com"));
   expect(close).toHaveBeenCalledOnce();
-  expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
+  expect(toasts.map(({ type: kind }) => kind)).toEqual(["error", "success"]);
 });
 
 it("keeps the change of a link the store no longer holds open, saying so", async () => {
@@ -235,7 +203,7 @@ it("closes on Escape and Cancel, giving the focus back; neither while what it se
   expect(close).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(opener());
   await open();
-  await act(async () => button("common.cancel").click());
+  await act(async () => button("common.cancel", dialog()).click());
   await settle();
   expect(close).toHaveBeenCalledTimes(2);
   close.mockReset();
@@ -243,7 +211,7 @@ it("closes on Escape and Cancel, giving the focus back; neither while what it se
   await fill("url", "docs.example.com");
   await submit();
   await escape();
-  expect(button("common.cancel").disabled).toBe(true);
+  expect(button("common.cancel", dialog()).disabled).toBe(true);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
 });
@@ -255,7 +223,7 @@ it.each([
   await open();
   await fill("url", "docs.example.com");
   await submit();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => settleIt(sent));
   await settle();
   expect(close).not.toHaveBeenCalled();

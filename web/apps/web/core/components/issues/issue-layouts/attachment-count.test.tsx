@@ -1,31 +1,23 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { act, type ReactNode } from "react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, IssueListPage, ProjectPreferences } from "@nerve/api-client";
-import { StoreContext } from "@/hooks/store/store-context";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import type { RootStore } from "@/store/root.store";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" }),
@@ -35,12 +27,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as = "div" }: { children: ReactNode; as?: string }) => createElement(as, null, children),
-}));
 // Continuation sentinels never fire on their own here: a later page stays unloaded until a test asks for it.
 class QuietObserver {
   observe() {}
@@ -49,8 +35,6 @@ class QuietObserver {
 }
 type Layout = "list" | "kanban" | "spreadsheet";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const row = (id: string, attachment_count: number, changes: Partial<Issue> = {}) =>
   listIssue(id, 10, { attachment_count, priority: "high", ...changes });
 const many = row("many", 51);
@@ -72,34 +56,23 @@ function pageOf(layout: Layout, data: Issue[], next: string | null = null, total
     : { total, data, next_cursor: next };
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", QuietObserver);
   vi.stubGlobal("ResizeObserver", QuietObserver);
-  toasts.length = 0;
   tab = await issueStoreTab();
   bound.app = tab.app;
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(children: ReactNode) {
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter>{children}</MemoryRouter>
-        </SWRConfig>
-      </StoreContext.Provider>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
 }
 async function mount(

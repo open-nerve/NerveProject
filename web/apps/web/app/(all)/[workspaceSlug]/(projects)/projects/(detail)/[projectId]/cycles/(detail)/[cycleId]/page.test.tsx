@@ -2,12 +2,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState, type ComponentType } from "react";
 import { observable, runInAction } from "mobx";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
-import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { button, draw, host, settle } from "@/lib/fake-dom";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -40,10 +40,6 @@ const held = vi.hoisted(() => ({
   sidebars: [] as string[],
   edit: undefined as { isOpen: boolean; cycleId?: string } | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -156,39 +152,14 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={params} />;
 }
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
   Object.assign(held, { archivedProject: false, switcher: undefined, sidebars: [], edit: undefined });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const text = () => host.textContent ?? "";
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
-const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === name);
 
 /**
  * The caller of a role in acme and in web, at the page of web's cycle of name: the cycles listed are web's Alpha and
@@ -201,22 +172,20 @@ async function opened(caller: Caller, name: string, fields: Partial<Cycle> = {},
   const beta = cycleOf(web, "Beta", { status: "current" });
   const cycle = name === "Alpha" ? alpha : name === "Beta" ? beta : cycleOf(web, name, fields);
   held.cycles = pageCycles(unlisted ? [alpha, beta] : [...new Set([alpha, beta, cycle])]);
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles/${cycle.id}`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
-              element={<RouteOf Component={routeOf(Layout)} />}
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/projects/:projectId/cycles" element={<p>the list</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles/${cycle.id}`]}>
+        <Routes>
+          <Route
+            path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
+            element={<RouteOf Component={routeOf(Layout)} />}
+          >
+            <Route index element={<RouteOf Component={routeOf(Page)} />} />
+          </Route>
+          <Route path=":workspaceSlug/projects/:projectId/cycles" element={<p>the list</p>} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>
   );
   await settle();
   return { cycle, alpha, beta, web };
@@ -265,7 +234,7 @@ it("says a cycle nerve does not find does not exist, with the way back to the li
   await settle();
   expect(text()).toContain("project_cycles.not_found.title");
   expect(sidebar()).toBeUndefined();
-  await act(async () => button("project_cycles.not_found.action")?.click());
+  await act(async () => button("project_cycles.not_found.action").click());
   expect(text()).toContain("the list");
 });
 
@@ -281,7 +250,7 @@ it.each([
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(says);
   expect(sidebar()).toBeUndefined();
   const before = held.cycles.asked().length;
-  await act(async () => button("common.retry")?.click());
+  await act(async () => button("common.retry").click());
   await settle();
   expect(held.cycles.asked().slice(before)).toEqual([`${what} of ${what === "list" ? cycle.project_id : cycle.id}`]);
   await held.cycles.answer(what, what === "cycle" ? cycle : {});
@@ -347,11 +316,11 @@ it("shows in its body the banner of the cycle's transfer, which says itself whet
 it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBeUndefined();
   expect(localStorage.getItem("cycle_sidebar_collapsed")).toBe("true");
-  await act(async () => button("aria_labels.toggle_details")?.click());
+  await act(async () => button("aria_labels.toggle_details").click());
   expect(sidebar()).toBe(alpha.id);
-  await act(async () => button("close")?.click());
+  await act(async () => button("close").click());
   expect(sidebar()).toBeUndefined();
 });

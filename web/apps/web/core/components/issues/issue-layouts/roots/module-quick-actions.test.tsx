@@ -9,17 +9,17 @@
 // module's or another session's. The edit dialog changes what its form changes, never the work item's modules; the
 // copy joins those of its source's modules it may join, the page's with them (P7a spec 2.7, R15). The layouts, the
 // menus, the dialog's form, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
 import { loadModule, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { moduleOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
 import {
   M1,
   answeringPlanningLists,
@@ -31,33 +31,17 @@ import {
   planningPageTab,
   type Layout,
 } from "./fake-planning-page";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
-  session: { loginId: "one" },
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: bound.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; rows, cards, days, the form's own fields
+// jsdom has no dialog transitions, editor or font loading; rows, cards, days, the form's own fields
 // and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -79,8 +63,7 @@ const held: Issue = listIssue("first", 1000, { module_ids: [M1, M2, M3], ...show
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
-  bound.session.loginId = "one";
-  toasts.length = 0;
+  signedIn("one");
 });
 afterEach(async () => page.close());
 
@@ -90,7 +73,6 @@ afterEach(async () => page.close());
  */
 async function shown(pageFields: Parameters<typeof planningPageTab>[1] = {}, layout: Layout = "list") {
   page = await planningPageTab(EIssuesStoreType.MODULE, { role: 15, ...pageFields });
-  bound.app = page.app;
   await loadModule(page.nerve, page.app.planning.modules, moduleOf(page.project, "Other", { id: M2 }));
   const old = { id: M3, status: "completed" as const, archived_at: "2026-12-01T09:00:00Z" };
   await loadModule(page.nerve, page.app.planning.modules, moduleOf(page.project, "Old", old));
@@ -212,7 +194,7 @@ it.each(["another module", "another session"])(
     if (ending === "another module") {
       bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M2 };
       await page.mount();
-    } else bound.session.loginId = "two";
+    } else signedIn("two");
     await act(async () => change.answer(json(200, first({ module_ids: [M2, M3] }))));
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(toasts).toEqual([]);
@@ -239,12 +221,7 @@ function answerDialogReads(list: unknown) {
 /** Sends the open dialog's form once it has read its work item, its name typed as name when given. */
 async function sendDialog(name?: string) {
   await until(() => form()?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled === false, "the form");
-  if (name !== undefined)
-    await act(async () => {
-      const input = form()!.querySelector<HTMLInputElement>('input[name="name"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+  if (name !== undefined) await type(form()!.querySelector<HTMLInputElement>('input[name="name"]'), name);
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 }
 

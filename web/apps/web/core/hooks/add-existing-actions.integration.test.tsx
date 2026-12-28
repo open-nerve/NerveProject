@@ -14,7 +14,8 @@ import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf, issueOf, issuePageOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadCycle } from "@/store/planning/fake-cycles";
 import { loadModule, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
@@ -30,28 +31,14 @@ const DELTA = "019a0000-0000-7000-8000-0000000000d4";
 const LATER = "2026-10-29T00:00:00Z";
 const LATEST = "2026-10-30T00:00:00Z";
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
   params: {} as Record<string, string>,
   storeType: undefined as EIssuesStoreType | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => {
-  const { createContext } = await import("react");
-  return {
-    StoreContext: createContext(undefined),
-    get rootStore() {
-      return fixture.app;
-    },
-  };
-});
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -82,12 +69,10 @@ async function opened(storeType: EIssuesStoreType, params: Record<string, string
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
 });
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");

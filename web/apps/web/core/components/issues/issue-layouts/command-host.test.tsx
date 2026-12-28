@@ -6,7 +6,7 @@
 import { act } from "react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RootStore } from "@/store/root.store";
+import { dialog } from "@/lib/fake-dom";
 import { issueOf } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { toasts } from "@/lib/fake-toast";
@@ -14,19 +14,10 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { IssueListCommandHost, useArchiveRequest, useRemovalFromViewRequest, useRestoreRequest } from "./command-host";
 
 const page = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   language: "en",
   /** Whoever shows a text, to be told of another language. */
   readers: new Set<() => void>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return page.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -42,7 +33,6 @@ vi.mock("@nerve/i18n", async () => {
   const texts: Record<string, ReturnType<typeof of>> = { en: of(), "zh-CN": of() };
   return { useTranslation: () => ({ t: texts[useSyncExternalStore(read, () => page.language)] }) };
 });
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("../archive-issue-modal", () => ({ ArchiveIssueModal: () => <div role="dialog" /> }));
 
 /** What the row has been given, as it was last drawn. */
@@ -59,7 +49,7 @@ function Row() {
 }
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 /** The page, or the page drawn again. */
-const draw = () =>
+const drawRow = () =>
   tab.render(
     <MemoryRouter>
       <IssueListCommandHost>
@@ -69,19 +59,16 @@ const draw = () =>
   );
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  page.app = tab.app;
   page.language = "en";
-  toasts.length = 0;
-  await draw();
+  await drawRow();
 });
 afterEach(async () => tab.close());
 const issue = issueOf("x");
 const go = (to: string) => act(async () => row.go(to));
-const dialog = () => document.querySelector('[role="dialog"]');
 
 it("gives the same commands as it is drawn again with nothing changed", async () => {
   const { restore, removeFromView, archive } = row;
-  await draw();
+  await drawRow();
   expect([row.restore, row.removeFromView, row.archive]).toEqual([restore, removeFromView, archive]);
   expect(row.restore).toBe(restore);
   expect(row.removeFromView).toBe(removeFromView);

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { click, draw, host, settle, strike, takeDown } from "@/lib/fake-dom";
 import type { DateFilterModal } from "@/components/core/filters/date-filter-modal";
-import { press } from "@/components/workspace-notifications/sidebar/fake-header-menus";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageStateProvider, useIntakePageState } from "../page-state";
 import { useIntakeList } from "../use-intake-list";
@@ -29,14 +29,8 @@ const held = vi.hoisted(() => ({
   dialog: undefined as undefined | ComponentProps<typeof DateFilterModal>,
   memberIdsOf: [] as unknown[][],
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/use-label", () => ({
   useLabel: () => ({
@@ -86,13 +80,11 @@ const Page = observer(function Page() {
 });
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let cache: Map<string, unknown>;
 beforeEach(async () => {
   // half an hour before the caller's midnight, west of UTC: nerve's UTC day is already the next
   vi.useFakeTimers({ now: new Date("2026-11-24T07:30:00Z") });
   vi.stubEnv("TZ", "America/Los_Angeles");
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   held.dialog = undefined;
   held.memberIdsOf = [];
   tab = await intakeTab();
@@ -101,39 +93,31 @@ beforeEach(async () => {
   ]);
   tab.nerve.calls.length = 0;
   cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 const render = (search = "?currentTab=open") =>
-  act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => cache as never }}>
+      <MemoryRouter initialEntries={[`/acme/projects/p-web/intake${search}`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/intake"
+            element={
+              <IntakePageStateProvider>
+                <Page />
+              </IntakePageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>,
+    tab.app
   );
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const reads = () => tab.nerve.to(listPath("p-web"));
 /**
  * The query of the list's read nerve receives after the `before` reads it received so far, each parameter in turn;
@@ -143,7 +127,7 @@ async function sent(before: number): Promise<[string, string][]> {
   await act(async () => until(() => reads().length > before, `list read ${before + 1}`));
   const read = reads()[before]!;
   read.answer(json(200, pageOf([])));
-  await settled();
+  await settle();
   return read.queryEntries;
 }
 const filtersButton = () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
@@ -168,9 +152,9 @@ const shown = (title: string) => options(title).map(({ label, pressed }) => [lab
 async function opened(search?: string) {
   await render(search);
   await sent(0);
-  await press(filtersButton(), "Enter");
+  await strike(filtersButton(), "Enter");
 }
-const pick = (title: string, label: string) => act(async () => option(title, label).click());
+const toggle = (title: string, label: string) => click(option(title, label));
 const first = (status = "pending"): [string, string] => ["status", status];
 const newest: [string, string][] = [
   ["order_by", "-created_at"],
@@ -185,9 +169,9 @@ describe("IntakeFiltersMenu's button", () => {
     await render();
     expect(filtersButton().getAttribute("aria-label")).toBe("common.filters");
     expect(filtersButton().getAttribute("aria-expanded")).toBe("false");
-    await press(filtersButton(), "Enter");
+    await strike(filtersButton(), "Enter");
     expect(filtersButton().getAttribute("aria-expanded")).toBe("true");
-    await press(host.querySelector<HTMLInputElement>('input[aria-label="common.filter_options.search"]')!, "Escape");
+    await strike(host.querySelector<HTMLInputElement>('input[aria-label="common.filter_options.search"]')!, "Escape");
     expect(filtersButton().getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(filtersButton());
   });
@@ -214,7 +198,7 @@ describe("IntakeFiltersMenu's filters", () => {
     "asks nerve for exactly the list a value of $title names, each parameter once",
     async ({ title, label, query }) => {
       await opened();
-      await pick(title, label);
+      await toggle(title, label);
       expect(await sent(1)).toEqual(query);
       expect(shown(title).find(([shownLabel]) => shownLabel === label)).toEqual([label, "true"]);
     }
@@ -222,12 +206,12 @@ describe("IntakeFiltersMenu's filters", () => {
 
   it("sends two values of a filter as one parameter, never repeated (C2)", async () => {
     await opened();
-    await pick("common.assignees", "Ann");
+    await toggle("common.assignees", "Ann");
     await sent(1);
-    await pick("common.assignees", "Cat");
+    await toggle("common.assignees", "Cat");
     expect(await sent(2)).toEqual([first(), ["assignee_id", "u-ann,u-cat"], ...newest]);
-    await pick("common.priority", "high");
-    await pick("common.priority", "low");
+    await toggle("common.priority", "high");
+    await toggle("common.priority", "low");
     expect(await sent(4)).toEqual([first(), ["priority", "high,low"], ["assignee_id", "u-ann,u-cat"], ...newest]);
   });
 });
@@ -239,8 +223,8 @@ describe("IntakeFiltersMenu's statuses", () => {
       ["intake_issue.status.pending.title", "true"],
       ["intake_issue.status.snoozed.title", "false"],
     ]);
-    await pick(STATUS, "intake_issue.status.pending.title");
-    await settled();
+    await toggle(STATUS, "intake_issue.status.pending.title");
+    await settle();
     expect(reads()).toHaveLength(1);
     expect(shown(STATUS)[0]).toEqual(["intake_issue.status.pending.title", "true"]);
   });
@@ -252,12 +236,12 @@ describe("IntakeFiltersMenu's statuses", () => {
       ["intake_issue.status.declined.title", "true"],
       ["intake_issue.status.duplicate.title", "true"],
     ]);
-    await pick(STATUS, "intake_issue.status.declined.title");
+    await toggle(STATUS, "intake_issue.status.declined.title");
     expect(await sent(1)).toEqual([first("accepted,duplicate"), ...newest]);
-    await pick(STATUS, "intake_issue.status.accepted.title");
+    await toggle(STATUS, "intake_issue.status.accepted.title");
     expect(await sent(2)).toEqual([first("duplicate"), ...newest]);
-    await pick(STATUS, "intake_issue.status.duplicate.title");
-    await settled();
+    await toggle(STATUS, "intake_issue.status.duplicate.title");
+    await settle();
     expect(reads()).toHaveLength(3);
   });
 });
@@ -284,23 +268,23 @@ describe("IntakeFiltersMenu's members", () => {
 describe("IntakeFiltersMenu's days", () => {
   it("names a preset's days of the caller's calendar as it is chosen, one range a field (R10, C3)", async () => {
     await opened();
-    await pick(CREATED, "intake_issue.filters.presets.last_7_days");
+    await toggle(CREATED, "intake_issue.filters.presets.last_7_days");
     expect(await sent(1)).toEqual([first(), ["created_at", "2026-11-17..2026-11-23"], ...newest]);
     // another preset takes its place: one range
-    await pick(CREATED, "intake_issue.filters.presets.last_30_days");
+    await toggle(CREATED, "intake_issue.filters.presets.last_30_days");
     expect(await sent(2)).toEqual([first(), ["created_at", "2026-10-25..2026-11-23"], ...newest]);
     expect(shown(CREATED).filter(([, pressed]) => pressed === "true")).toEqual([
       ["intake_issue.filters.presets.last_30_days", "true"],
     ]);
     // chosen again, it turns off
-    await pick(CREATED, "intake_issue.filters.presets.last_30_days");
+    await toggle(CREATED, "intake_issue.filters.presets.last_30_days");
     expect(await sent(3)).toEqual([first(), ...newest]);
   });
 
   it("takes the custom dates' dialog's after, before and between as a.., ..b and a..b, the field's one range", async () => {
     await opened();
     const custom = async (values: string[]) => {
-      await pick(UPDATED, "common.filter_options.custom");
+      await toggle(UPDATED, "common.filter_options.custom");
       expect(held.dialog?.title).toBe(UPDATED);
       await act(async () => {
         held.dialog!.onSelect(values);
@@ -312,11 +296,11 @@ describe("IntakeFiltersMenu's days", () => {
     expect(await sent(1)).toEqual([first(), ["updated_at", "2026-11-01.."], ...newest]);
     expect(shown(UPDATED).at(-1)).toEqual(["common.filter_options.custom", "true"]);
     // chosen again, the custom days turn off
-    await pick(UPDATED, "common.filter_options.custom");
+    await toggle(UPDATED, "common.filter_options.custom");
     expect(await sent(2)).toEqual([first(), ...newest]);
     await custom(["2026-11-20;before"]);
     expect(await sent(3)).toEqual([first(), ["updated_at", "..2026-11-20"], ...newest]);
-    await pick(UPDATED, "intake_issue.filters.presets.today");
+    await toggle(UPDATED, "intake_issue.filters.presets.today");
     expect(await sent(4)).toEqual([first(), ["updated_at", "2026-11-23"], ...newest]);
     await custom(["2026-11-01;after", "2026-11-20;before"]);
     expect(await sent(5)).toEqual([first(), ["updated_at", "2026-11-01..2026-11-20"], ...newest]);

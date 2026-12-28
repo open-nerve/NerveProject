@@ -6,19 +6,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import { json } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { issueStoreTab, requestedIssue } from "../fake-issues";
+import { requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const path = "/api/v0/me/projects/A/preferences";

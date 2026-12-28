@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { DATE_BEFORE_FILTER_OPTIONS, PROJECT_CREATED_AT_FILTER_OPTIONS } from "@nerve/constants";
+import { click, draw, host } from "@/lib/fake-dom";
 import { FilterDate } from "@/components/common/filters/date";
 import { FilterMembers } from "@/components/common/filters/members";
 import { FilterStatus as CycleStatus } from "@/components/cycles/dropdowns/filters/status";
@@ -24,8 +24,6 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 // shows them; each option pressed is told; the search narrows them by name; five of a long list until the person asks
 // for all; and of the days, one of his own, which a dialog picks and a press takes off.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-5" } }) }));
@@ -59,17 +57,8 @@ vi.mock("@/components/core/filters/date-filter-modal", () => ({
 }));
 
 const told = vi.fn();
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   told.mockReset();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
 });
 
 /** What the menu gives each of its filters; some type their values narrower than text. */
@@ -79,8 +68,8 @@ interface Given {
   searchQuery: string;
 }
 type Draw = (given: Given) => ReactNode;
-const show = (draw: Draw, applied: string[] = [], searchQuery = "") =>
-  act(async () => root.render(draw({ appliedFilters: applied as never[], handleUpdate: told, searchQuery })));
+const show = (part: Draw, applied: string[] = [], searchQuery = "") =>
+  draw(part({ appliedFilters: applied as never[], handleUpdate: told, searchQuery }));
 /** Its options, each by its name, whether it is on, and whether it is marked by a box or, one at a time, a circle. */
 const options = () =>
   [...host.querySelectorAll("button[aria-pressed]")].map((button) =>
@@ -92,8 +81,6 @@ const options = () =>
   );
 const names = () => options().map((option) => option.split(", ")[0]);
 const heading = () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-const press = (name: string) =>
-  act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === name)!.click());
 /** What was told, one value and a list of one alike. */
 const values = () => told.mock.calls.map(([value]) => [value].flat());
 const NONE = "common.search.no_matches_found";
@@ -104,7 +91,7 @@ const members = [...seven, "u-gone"];
 interface Short {
   of: string;
   title: string;
-  draw: Draw;
+  part: Draw;
   /** The options in order, each its value and its name. */
   all: [string, string][];
 }
@@ -112,7 +99,7 @@ const short: Short[] = [
   {
     of: "a cycle's status",
     title: "project_cycles.filters.status",
-    draw: (given) => <CycleStatus {...given} />,
+    part: (given) => <CycleStatus {...given} />,
     all: [
       ["current", "project_cycles.status.in_progress"],
       ["upcoming", "project_cycles.status.yet_to_start"],
@@ -123,7 +110,7 @@ const short: Short[] = [
   {
     of: "a module's status",
     title: "project_module.status",
-    draw: (given) => <ModuleStatus {...given} />,
+    part: (given) => <ModuleStatus {...given} />,
     all: ["backlog", "planned", "in-progress", "paused", "completed", "cancelled"].map((value) => [
       value,
       `project_modules.status.${value.replace("-", "_")}`,
@@ -132,7 +119,7 @@ const short: Short[] = [
   {
     of: "a project's access",
     title: "workspace_projects.network.label",
-    draw: (given) => <FilterAccess {...given} />,
+    part: (given) => <FilterAccess {...given} />,
     all: [
       ["0", "workspace_projects.network.private.title"],
       ["2", "workspace_projects.network.public.title"],
@@ -141,13 +128,13 @@ const short: Short[] = [
   {
     of: "a work item's priority",
     title: "common.priority",
-    draw: (given) => <FilterPriority {...given} />,
+    part: (given) => <FilterPriority {...given} />,
     all: ["urgent", "high", "medium", "low", "none"].map((value) => [value, value]),
   },
   {
     of: "a state's group",
     title: "common.state_group",
-    draw: (given) => <FilterStateGroup {...given} />,
+    part: (given) => <FilterStateGroup {...given} />,
     all: ["backlog", "unstarted", "started", "completed", "cancelled"].map((value) => [
       value,
       `project_settings.states.groups.${value}`,
@@ -155,15 +142,15 @@ const short: Short[] = [
   },
 ];
 
-it.each(short)("$of: its name and options, each told as it is pressed", async ({ title, draw, all }) => {
-  await show(draw);
+it.each(short)("$of: its name and options, each told as it is pressed", async ({ title, part, all }) => {
+  await show(part);
   expect(heading().getAttribute("aria-label")).toBe(title);
   const [first, second] = all as [[string, string], [string, string]];
-  await show(draw, [second[0]]);
+  await show(part, [second[0]]);
   expect(heading().getAttribute("aria-label")).toBe(`${title} (1)`);
   expect(options()).toEqual(all.map(([value, name]) => `${name}, ${value === second[0] ? "on" : "off"}, box`));
-  await press(first[1]);
-  await press(second[1]);
+  await click(first[1]);
+  await click(second[1]);
   expect(values()).toEqual([[first[0]], [second[0]]]);
 
   await act(async () => heading().click());
@@ -171,16 +158,16 @@ it.each(short)("$of: its name and options, each told as it is pressed", async ({
   await act(async () => heading().click());
   expect(names()).toHaveLength(all.length);
 
-  await show(draw, [], second[1].toUpperCase());
+  await show(part, [], second[1].toUpperCase());
   expect(names()).toEqual([second[1]]);
-  await show(draw, [], "zzz");
+  await show(part, [], "zzz");
   expect([names(), host.textContent]).toEqual([[], `${title}${NONE}`]);
 });
 
 interface Long {
   of: string;
   title: string;
-  draw: Draw;
+  part: Draw;
   /** Its seven options' names in order while u-2 is on. */
   order: string[];
 }
@@ -190,53 +177,53 @@ const long: Long[] = [
   {
     of: "the projects",
     title: "common.project",
-    draw: (given) => <FilterProjects {...given} />,
+    part: (given) => <FilterProjects {...given} />,
     order: byName,
   },
   {
     of: "the states, in the project's order",
     title: "common.state",
-    draw: (given) => <FilterState {...given} states={states} />,
+    part: (given) => <FilterState {...given} states={states} />,
     order: ["Name 7", "Name 8", "Name 6", "Name 5", "Name 4", "Name 3", "Name 2"],
   },
   {
     of: "the assignees",
     title: "common.assignee",
-    draw: (given) => <FilterAssignees {...given} memberIds={members} />,
+    part: (given) => <FilterAssignees {...given} memberIds={members} />,
     order: callerNext,
   },
   {
     of: "a project's members",
     title: "Members",
-    draw: (given) => <FilterMembers {...given} title="Members" memberIds={members} />,
+    part: (given) => <FilterMembers {...given} title="Members" memberIds={members} />,
     order: callerNext,
   },
   {
     of: "a module's members, in the order given",
     title: "Lead",
-    draw: (given) => <FilterMembers {...given} title="Lead" memberIds={members} inOrderGiven />,
+    part: (given) => <FilterMembers {...given} title="Lead" memberIds={members} inOrderGiven />,
     order: ["Name 8", "Name 7", "Name 6", "Name 5", "you", "Name 3", "Name 2"],
   },
 ];
 
-it.each(long)("$of: five of them until all are asked for", async ({ title, draw, order }) => {
-  await show(draw, ["u-2"]);
+it.each(long)("$of: five of them until all are asked for", async ({ title, part, order }) => {
+  await show(part, ["u-2"]);
   expect(heading().getAttribute("aria-label")).toBe(`${title} (1)`);
   expect(options()).toEqual(order.slice(0, 5).map((name) => `${name}, ${name === "Name 7" ? "on" : "off"}, box`));
-  await press("common.view_all");
+  await click("common.view_all");
   expect(names()).toEqual(order);
-  await press("Name 8");
+  await click("Name 8");
   expect(values()).toEqual([["u-1"]]);
-  await press("common.view_less");
+  await click("common.view_less");
   expect(names()).toEqual(order.slice(0, 5));
 
   // found by its name, the caller too, and with five or fewer nothing more to ask for
-  await show(draw, ["u-2"], "name 4");
+  await show(part, ["u-2"], "name 4");
   expect([names(), host.textContent!.includes("common.view_")]).toEqual([
     [order.includes("you") ? "you" : "Name 4"],
     false,
   ]);
-  await show(draw, [], "zzz");
+  await show(part, [], "zzz");
   expect(host.textContent).toBe(`${title}${NONE}`);
 });
 
@@ -245,7 +232,7 @@ const ago = ["one_week", "two_weeks", "one_month"].map((name) => `date_filter.${
 interface Days {
   of: string;
   title: string;
-  draw: Draw;
+  part: Draw;
   presets: string[];
   first: string;
   mark?: string;
@@ -254,28 +241,28 @@ const days: Days[] = [
   {
     of: "when a work item starts",
     title: "start_date",
-    draw: (given) => <FilterStartDate {...given} />,
+    part: (given) => <FilterStartDate {...given} />,
     presets: fromNow,
     first: "1_weeks;after;fromnow",
   },
   {
     of: "when a work item is due",
     title: "due_date",
-    draw: (given) => <FilterDueDate {...given} />,
+    part: (given) => <FilterDueDate {...given} />,
     presets: fromNow,
     first: "1_weeks;after;fromnow",
   },
   {
     of: "when a view was made",
     title: "Made",
-    draw: (given) => <FilterDate {...given} title="Made" presets={DATE_BEFORE_FILTER_OPTIONS} />,
+    part: (given) => <FilterDate {...given} title="Made" presets={DATE_BEFORE_FILTER_OPTIONS} />,
     presets: ago,
     first: "1_weeks;before;fromnow",
   },
   {
     of: "when a project was made",
     title: "Created",
-    draw: (given) => (
+    part: (given) => (
       <FilterDate {...given} title="Created" presets={PROJECT_CREATED_AT_FILTER_OPTIONS} multiple={false} />
     ),
     presets: [
@@ -287,33 +274,33 @@ const days: Days[] = [
   },
 ];
 
-it.each(days)("$of: the presets, and days of one's own", async ({ title, draw, presets, first, mark = "box" }) => {
+it.each(days)("$of: the presets, and days of one's own", async ({ title, part, presets, first, mark = "box" }) => {
   const custom = "common.filter_options.custom";
-  await show(draw, [first]);
+  await show(part, [first]);
   expect(heading().getAttribute("aria-label")).toBe(`${title} (1)`);
   expect(options()).toEqual([
     `${presets[0]}, on, ${mark}`,
     ...presets.slice(1).map((name) => `${name}, off, ${mark}`),
     `${custom}, off, ${mark}`,
   ]);
-  await press(presets[0]!);
+  await click(presets[0]!);
   expect(values()).toEqual([[first]]);
 
-  await press(custom);
+  await click(custom);
   const dialog = host.querySelector<HTMLButtonElement>("[data-dialog]")!;
   expect([dialog.dataset.dialog, told.mock.calls.length]).toEqual([title, 1]);
   await act(async () => dialog.click());
   expect([values().at(-1), host.querySelector("[data-dialog]")]).toEqual([picked, null]);
 
   // on, a press takes the days off, whatever preset is on beside them, and asks for none
-  await show(draw, [first, ...picked]);
+  await show(part, [first, ...picked]);
   expect(options().at(-1)).toBe(`${custom}, on, ${mark}`);
-  await press(custom);
+  await click(custom);
   expect([values().at(-1), host.querySelector("[data-dialog]")]).toEqual([picked, null]);
 
   // the search is of the presets; one's own days stay beside those it finds
-  await show(draw, [], presets[1]!);
+  await show(part, [], presets[1]!);
   expect(names()).toEqual([presets[1], custom]);
-  await show(draw, [], "zzz");
+  await show(part, [], "zzz");
   expect(host.textContent).toBe(`${title}${NONE}`);
 });

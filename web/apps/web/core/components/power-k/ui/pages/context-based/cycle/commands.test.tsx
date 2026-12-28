@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { draw } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKCycleContextBasedActions } from "./commands";
 
@@ -17,9 +16,6 @@ const held = vi.hoisted(() => ({
   params: { workspaceSlug: "acme", projectId: "p-web", cycleId: "c-sprint" },
   copy: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
 vi.mock("../use-favorite-command", () => ({
   useFavoriteCommand: (kind: string) => ({
@@ -33,26 +29,15 @@ vi.mock("@nerve/utils", async (original) => ({
   copyUrlToClipboard: held.copy,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let commands: TPowerKCommandConfig[];
 const ctx = contextOf({ params: held.params, activeContext: "cycle" });
 function Commands() {
   commands = usePowerKCycleContextBasedActions();
   return null;
 }
 beforeEach(async () => {
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () => root.render(<Commands />));
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
+  await draw(<Commands />);
 });
 
 /** The palette runs the command of id, as it does once chosen. */

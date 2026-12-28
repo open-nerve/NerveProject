@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { dialog, settle } from "@/components/common/fake-quick-actions";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { beforeEach, expect, it, vi } from "vitest";
+import { dialog, draw, escape, host, press, settle, type } from "@/lib/fake-dom";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -23,8 +22,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -32,31 +29,8 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("./modal", () => ({ CycleCreateUpdateModal: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /**
@@ -69,7 +43,7 @@ async function at(page: string, caller: Caller = its.admin, names?: string[]) {
   const rows = cyclesOf(web).filter((row) => names?.includes(row.name) ?? true);
   held.cycles = transferCycles(rows);
   const path = page.replace(/<(\w+)>/, (_, name: string) => rows.find((row) => row.name === name)?.id ?? name);
-  await act(async () => root.render(<TransferPages path={`/${acme.slug}/projects/${web.id}/${path}`} />));
+  await draw(<TransferPages path={`/${acme.slug}/projects/${web.id}/${path}`} />);
   await settle();
   return Object.fromEntries(rows.map((row) => [row.name, row.id]));
 }
@@ -82,11 +56,7 @@ const entries = () =>
   });
 const bannerButton = () =>
   [...host.querySelectorAll("button")].find((button) => button.textContent === "project_cycles.transfer.title");
-const click = async (button: HTMLElement | null | undefined) => {
-  await act(async () => button?.click());
-  await settle();
-};
-const openFromRow = (name: string) => click(host.querySelector<HTMLElement>(`[data-row="${name}"] button`));
+const openFromRow = (name: string) => press(host.querySelector<HTMLElement>(`[data-row="${name}"] button`));
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const closeButton = () => dialog()?.querySelector<HTMLButtonElement>('button[aria-label="close"]');
 const targetButtons = () => [...(dialog()?.querySelectorAll<HTMLButtonElement>("li button") ?? [])];
@@ -94,22 +64,11 @@ const targetButtons = () => [...(dialog()?.querySelectorAll<HTMLButtonElement>("
 const targets = () =>
   targetButtons().map((button) => [...button.querySelectorAll("span")].map((span) => span.textContent).join(" "));
 const chooseTarget = (name: string) =>
-  click(targetButtons().find((button) => button.querySelector("span")?.textContent === name));
+  press(targetButtons().find((button) => button.querySelector("span")?.textContent === name));
 async function search(query: string) {
   const input = dialog()?.querySelector<HTMLInputElement>('input[aria-label="project_cycles.transfer.search"]');
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, query);
-    input?.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(input, query);
 }
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 const said = (count: number, target: string) => ({
   type: "success",
   title: "project_cycles.action.transfer.success.title",
@@ -280,7 +239,7 @@ it("transfers again what is unfinished after a transfer", async () => {
 it("transfers from the banner of a frozen cycle's page, whose banner goes once none is left", async () => {
   const ids = await at("cycles/<Frozen>");
   expect(host.textContent).toContain("project_cycles.transfer.completed");
-  await click(bannerButton());
+  await press(bannerButton());
   expect(title()).toBe("project_cycles.transfer.title");
   await chooseTarget("Idea");
   expect(held.cycles.transfer.mock.calls).toEqual([[ids.Frozen, ids.Idea]]);

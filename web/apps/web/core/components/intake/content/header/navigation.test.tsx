@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { acme, intakeIssueOf, intakeTab, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
+import { click, draw, host, key, takeDown } from "@/lib/fake-dom";
+import { acme, intakeIssueOf, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { IntakePageStateProvider } from "../../page-state";
 import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 
@@ -16,8 +17,6 @@ import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 // intake store's own, as nerve gave it. @nerve/i18n's text is its key.
 
 const held = vi.hoisted(() => ({ where: undefined as { search: string; type: string } | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 
 function Page() {
@@ -42,53 +41,36 @@ function Page() {
 }
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
-let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
   const rows = ["One", "Two", "Three"].map((name, at) => intakeIssueOf(name, { sequence_id: at + 1 }));
   await loadList(tab.nerve, tab.store, "p-web", open, pageOf(rows));
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const render = (selected = "i-Two") =>
-  act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/p-web/intake?currentTab=open&inboxIssueId=${selected}`]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/projects/:projectId/intake"
-            element={
-              <IntakePageStateProvider>
-                <Page />
-              </IntakePageStateProvider>
-            }
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  draw(
+    <MemoryRouter initialEntries={[`/${acme.slug}/projects/p-web/intake?currentTab=open&inboxIssueId=${selected}`]}>
+      <Routes>
+        <Route
+          path="/:workspaceSlug/projects/:projectId/intake"
+          element={
+            <IntakePageStateProvider>
+              <Page />
+            </IntakePageStateProvider>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
 const selected = () => new URLSearchParams(held.where!.search).get("inboxIssueId");
 const named = (name: string) => host.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
-const press = (name: string) => act(async () => named(name).click());
 /** A control's own handling of a key, which says the key is taken. */
 const handled = (event: Event) => event.preventDefault();
-/** A key pressed where the focus is (the page's body unless at says), as the browser sends it. */
-function key(name: string, at: Element = document.body, init: KeyboardEventInit = {}) {
-  return act(async () => {
-    if (at instanceof HTMLElement) at.focus();
-    at.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
-  });
-}
 
 describe("IntakeNavigation", () => {
   it("is two buttons, named the previous and the next work item in the page's language", async () => {
@@ -102,13 +84,13 @@ describe("IntakeNavigation", () => {
 
   it("selects the next row and the previous one in the list shown, round its ends, each a push", async () => {
     await render();
-    await press("intake_issue.a11y.next");
+    await click(named("intake_issue.a11y.next"));
     expect(held.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-Three", type: "PUSH" });
-    await press("intake_issue.a11y.next");
+    await click(named("intake_issue.a11y.next"));
     expect(selected()).toBe("i-One");
-    await press("intake_issue.a11y.previous");
+    await click(named("intake_issue.a11y.previous"));
     expect(selected()).toBe("i-Three");
-    await press("intake_issue.a11y.previous");
+    await click(named("intake_issue.a11y.previous"));
     expect(held.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-Two", type: "PUSH" });
   });
 
@@ -117,7 +99,7 @@ describe("IntakeNavigation", () => {
     ["previous", "i-Three"],
   ])("selects, as the %s of a work item the list does not show, its row at that end", async (direction, row) => {
     await render("i-Gone");
-    await press(`intake_issue.a11y.${direction}`);
+    await click(named(`intake_issue.a11y.${direction}`));
     expect(selected()).toBe(row);
   });
 });
@@ -134,9 +116,9 @@ describe("useIntakeArrowKeys", () => {
 
   it.each(["a field", "a name", "an editor"])("steps nothing while the focus is in %s", async (where) => {
     await render();
-    await key("ArrowDown", named(where));
+    await key("ArrowDown", {}, named(where));
     expect(selected()).toBe("i-Two");
-    await key("ArrowUp", named(where).querySelector("p") ?? named(where));
+    await key("ArrowUp", {}, named(where).querySelector("p") ?? named(where));
     expect(selected()).toBe("i-Two");
   });
 
@@ -145,9 +127,9 @@ describe("useIntakeArrowKeys", () => {
     document.body.addEventListener("keydown", handled, { capture: true });
     await key("ArrowDown");
     document.body.removeEventListener("keydown", handled, { capture: true });
-    await key("ArrowDown", document.body, { shiftKey: true });
-    await key("ArrowDown", document.body, { metaKey: true });
-    await key("ArrowDown", host.querySelector('[role="dialog"] button')!);
+    await key("ArrowDown", { shiftKey: true }, document.body);
+    await key("ArrowDown", { metaKey: true }, document.body);
+    await key("ArrowDown", {}, host.querySelector('[role="dialog"] button')!);
     expect(selected()).toBe("i-Two");
   });
 
@@ -165,21 +147,19 @@ describe("useIntakeArrowKeys", () => {
   });
 
   it("steps nothing with nothing selected", async () => {
-    await act(async () =>
-      root.render(
-        <MemoryRouter initialEntries={["/acme/projects/p-web/intake?currentTab=open"]}>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      )
+    await draw(
+      <MemoryRouter initialEntries={["/acme/projects/p-web/intake?currentTab=open"]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/projects/:projectId/intake"
+            element={
+              <IntakePageStateProvider>
+                <Page />
+              </IntakePageStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
     );
     await key("ArrowDown");
     expect(selected()).toBeNull();

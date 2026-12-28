@@ -9,27 +9,11 @@ import { act, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { settle } from "@/components/common/fake-quick-actions";
+import { settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
-import type { RootStore } from "@/store/root.store";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { updateButton, viewSavingTab } from "./fake-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
 vi.mock("@/components/core/app-header", () => ({
@@ -47,7 +31,6 @@ afterEach(async () => page.close());
 /** Opens First's page as opened says. */
 async function opened(opening: Parameters<typeof viewSavingTab>[0] = {}) {
   page = await viewSavingTab(opening);
-  bound.app = page.app;
   await page.open();
 }
 

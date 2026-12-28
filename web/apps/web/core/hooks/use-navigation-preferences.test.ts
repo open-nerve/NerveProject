@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspacePreferences } from "@nerve/api-client";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -25,19 +25,14 @@ vi.mock("./store/use-workspace", () => ({
     },
   }),
 }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** The caller's settings in acme: a limit of 3, in tabs. */
 const tabbed: WorkspacePreferences = { navigation_control_preference: "TABBED", navigation_project_limit: 3 };
 
 beforeEach(() => {
-  signedIn();
   page.settings.clear();
   page.updatePreferences.mockReset();
   page.updatePreferences.mockResolvedValue(tabbed);
-  toasts.length = 0;
 });
 
 describe("useProjectNavigationPreferences", () => {

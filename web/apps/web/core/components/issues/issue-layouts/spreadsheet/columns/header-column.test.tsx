@@ -1,57 +1,35 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, TIssueOrderByOptions } from "@nerve/types";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let view: ReturnType<typeof createRoot>;
-let host: HTMLDivElement;
 let changes: Partial<IIssueDisplayFilterOptions>[];
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   changes = [];
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  await takeDown();
   localStorage.clear();
 });
 async function render(property: SpreadsheetProperty, order: TIssueOrderByOptions) {
-  await act(async () =>
-    view.render(
-      <table>
-        <thead>
-          <tr>
-            <SpreadsheetHeaderColumn
-              property={property}
-              displayProperties={{ [property]: true }}
-              displayFilters={{ order_by: order }}
-              handleDisplayFilterUpdate={(change) => changes.push(change)}
-            />
-          </tr>
-        </thead>
-      </table>
-    )
+  await draw(
+    <table>
+      <thead>
+        <tr>
+          <SpreadsheetHeaderColumn
+            property={property}
+            displayProperties={{ [property]: true }}
+            displayFilters={{ order_by: order }}
+            handleDisplayFilterUpdate={(change) => changes.push(change)}
+          />
+        </tr>
+      </thead>
+    </table>
   );
 }
 async function choose(index: number) {

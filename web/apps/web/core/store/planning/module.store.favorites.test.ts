@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
@@ -44,9 +44,6 @@ const ids = (favorites: { id: string }[]) => favorites.map(({ id }) => id);
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A tab whose module store holds web's modules, and whose favorites store holds the caller's in acme. */

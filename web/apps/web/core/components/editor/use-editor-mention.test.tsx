@@ -2,24 +2,18 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 import { act, isValidElement } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import type { WorkspaceMember } from "@nerve/api-client";
 import { useEditorMention } from "./use-editor-mention";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let result: ReturnType<typeof useEditorMention>;
 let props = { workspaceSlug: "ws", projectId: undefined as string | undefined, editable: true };
 const Probe = observer(function Probe({ options }: { options: typeof props }) {
@@ -30,17 +24,12 @@ beforeEach(async () => {
   vi.useFakeTimers();
   state.tab = await issueStoreTab();
   props = { workspaceSlug: "ws", projectId: undefined, editable: true };
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
-const render = () => act(async () => root.render(<Probe options={{ ...props }} />));
+const render = () => draw(<Probe options={{ ...props }} />, state.tab!.app);
 const member = (name: string, fields: Partial<WorkspaceMember> = {}) => membershipOf(name, fields, "ws");
 /** Opens a list, and asks it for what the query finds. */
 async function start(query: string, project = props.projectId) {
@@ -171,7 +160,7 @@ it.each(["permission", "retirement", "unmount"])("does not return an in-flight s
     await loadWorkspaces(state.tab!.nerve, state.tab!.app.workspaceRoot, [{ ...state.tab!.workspace, role: 5 }]);
     await loadWorkspaces(state.tab!.nerve, state.tab!.app.workspaceRoot, [state.tab!.workspace]);
   } else if (change === "retirement") state.tab!.app.dispose();
-  else await act(async () => root.render(null));
+  else await draw(null);
   await answer(read, [member("alice")]);
   expect(read.outcome.error).toBeInstanceOf(SessionChangedError);
 });

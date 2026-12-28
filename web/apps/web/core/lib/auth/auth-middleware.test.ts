@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authMiddleware } from "./auth-middleware";
 import { RecordingLock, SharedStorage } from "./fake-browser";
 import { FakeNerve, json, problem } from "./fake-nerve";
@@ -67,9 +67,6 @@ async function setUp(record = true) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("authMiddleware", () => {

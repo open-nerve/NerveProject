@@ -5,33 +5,22 @@
 // operations, one PATCH a pick; the modules as one addition or removal each, worked out in the work item's turn from
 // the set it then holds; an archived module named, with its caption, and taken out through the list.
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Module } from "@nerve/api-client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { IssueDetailsSidebar } from "./sidebar";
 import { useIssueOperations } from "./use-issue-operations";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "sidebar" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "sidebar" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
-vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 // The sidebar's other properties have their own tests; here they are absent.
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
@@ -42,8 +31,6 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("./label", () => ({ IssueLabel: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let renderer: ReturnType<typeof createRoot>;
 let now: Cycle, next: Cycle;
 let alpha: Module, beta: Module, delta: Module, gamma: Module;
 const workItem = (
@@ -58,7 +45,6 @@ const workItem = (
 });
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   now = cycleOf(tab.project, "Now", { status: "current" });
@@ -70,16 +56,10 @@ beforeEach(async () => {
   await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(now), rowOf(next)], tab.project);
   tab.app.issue.issues.acceptRead(workItem(now.id), tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  renderer = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 function Sidebar({ isEditable }: { isEditable: boolean }) {
@@ -95,12 +75,11 @@ function Sidebar({ isEditable }: { isEditable: boolean }) {
   );
 }
 const show = (isEditable = true) =>
-  act(async () =>
-    renderer.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <Sidebar isEditable={isEditable} />
-      </SWRConfig>
-    )
+  draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <Sidebar isEditable={isEditable} />
+    </SWRConfig>,
+    tab.app
   );
 const labels = () => [...host.querySelectorAll(".text-tertiary > span")].map((label) => label.textContent);
 const cycleButton = () =>
@@ -109,7 +88,7 @@ const cycleButton = () =>
   );
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 /** Opens the cycle's list, answers its read of the project's cycles, and picks the option. */
-async function pick(text: string) {
+async function pickCycle(text: string) {
   const at = tab.nerve.calls.length;
   await act(async () => {
     cycleButton()!.click();
@@ -164,7 +143,7 @@ it("is read-only while the work item cannot be edited", async () => {
 
 it("sends a pick as one PATCH of the cycle alone, and shows the cycle once nerve has it", async () => {
   await show();
-  await pick("Next");
+  await pickCycle("Next");
   expect(patches().map((call) => [call.path, call.body])).toEqual([["/api/v0/issues/x", { cycle_id: next.id }]]);
   expect(cycleButton()?.textContent, "nerve's value until it answers").toBe("common.cycle: Now");
   await act(async () => {
@@ -178,7 +157,7 @@ it("sends a pick as one PATCH of the cycle alone, and shows the cycle once nerve
 
 it("says why nerve refused a pick and keeps showing nerve's cycle", async () => {
   await show();
-  await pick("Next");
+  await pickCycle("Next");
   await act(async () => {
     patches()[0]!.answer(problem(409, "planning.cycle_completed"));
     await vi.advanceTimersByTimeAsync(20);
@@ -190,8 +169,8 @@ it("says why nerve refused a pick and keeps showing nerve's cycle", async () => 
 
 it("sends two picks in a row as two PATCHes, each of the cycle picked", async () => {
   await show();
-  await pick("Next");
-  await pick("cycle.no_cycle");
+  await pickCycle("Next");
+  await pickCycle("cycle.no_cycle");
   expect(patches(), "the second waits for the first").toHaveLength(1);
   await act(async () => {
     patches()[0]!.answer(json(200, workItem(next.id, "2026-10-30T00:00:00Z")));

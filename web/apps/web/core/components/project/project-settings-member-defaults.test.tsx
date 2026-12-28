@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectUpdate } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -53,9 +53,6 @@ vi.mock("./member-select", () => ({
   },
 }));
 vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** The page's controls, as render gives them. */
 type Shown = ReturnType<typeof render>;
@@ -72,11 +69,9 @@ function render() {
 }
 
 beforeEach(async () => {
-  signedIn();
   caller.permissions = (await callerInWeb(15, 20)).permissions;
   page.updateProject.mockClear();
   page.toggleProject.mockClear();
-  toasts.length = 0;
 });
 
 describe("the project's member defaults", () => {

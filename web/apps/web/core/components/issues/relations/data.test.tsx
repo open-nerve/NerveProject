@@ -2,14 +2,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { IssueDetailHost } from "../detail-host";
 import React, { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LoadingOutline } from "@makeplane/propel/icons";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { configure } from "mobx";
 import type { Issue } from "@nerve/api-client";
 import type { IssuesModalProps } from "../issue-modal/modal";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { track, until } from "@/lib/auth/fake-time";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -20,20 +21,10 @@ import { SubIssuesCollapsibleContent } from "../issue-detail-widgets/sub-issues/
 import { SubIssuesListItem } from "../issue-detail-widgets/sub-issues/issues-list/list-item";
 import { useSubIssueOperations } from "../issue-detail-widgets/sub-issues/helper";
 import { IssueDetailRoot } from "../issue-detail/root";
+import { StoreContext } from "@/hooks/store/store-context";
 
 configure({ safeDescriptors: false });
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../issue-detail/main-content", () => ({ IssueMainContent: () => <div data-detail>Detail content</div> }));
 vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
@@ -41,7 +32,6 @@ vi.mock("../peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/empty-state/not-found-state", () => ({
   NotFoundState: () => <div data-empty>Missing issue</div>,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: () => {} }),
 }));
@@ -105,10 +95,15 @@ vi.mock("../issue-modal/modal", () => ({
     );
   },
 }));
-let renderer: Root;
-let container: HTMLElement;
+/** Draws a part of the work item source's page, or none, in its host. */
+const render = (part: React.ReactNode) =>
+  draw(
+    <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
+      {part}
+    </IssueDetailHost>,
+    binding.tab!.app
+  );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
   const { app, nerve } = binding.tab;
@@ -131,29 +126,14 @@ beforeEach(async () => {
   };
   await app.issue.issueDetail.relation.fetchRelations("ws", "A", "source");
   nerve.calls.length = 0;
-  container = document.createElement("div");
-  document.body.append(container);
-  renderer = createRoot(container);
-  const renderLeaf = renderer.render.bind(renderer);
-  renderer.render = (children) =>
-    renderLeaf(
-      <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
-        {children}
-      </IssueDetailHost>
-    );
-  await act(async () =>
-    renderer.render(<RelationsCollapsibleContent workspaceSlug="ws" issueId="source" disabled={false} />)
-  );
-  await act(async () => (container.querySelector("button") as HTMLButtonElement).click());
+  await render(<RelationsCollapsibleContent workspaceSlug="ws" issueId="source" disabled={false} />);
+  await act(async () => (host.querySelector("button") as HTMLButtonElement).click());
 });
 afterEach(async () => {
-  await act(async () => renderer?.unmount());
-  container?.remove();
+  await takeDown();
   binding.tab?.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
-const save = () => [...container.querySelectorAll("button")].find((button) => button.textContent === "Save")!.click();
+const save = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Save")!.click();
 it("submitsOneMutationFromTheRelationEditor", async () => {
   const { nerve } = binding.tab!;
   await act(async () => save());
@@ -166,14 +146,14 @@ it("submitsOneMutationFromTheRelationEditor", async () => {
     )
   );
   expect(nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.querySelector('[role="dialog"]')).toBeNull();
 });
 it("keeps the editor's input on a refused mutation", async () => {
   const { nerve } = binding.tab!;
   await act(async () => save());
   await act(async () => nerve.calls[0]!.answer(problem(403, "forbidden")));
-  expect(container.querySelector<HTMLInputElement>("input")?.value).toBe("Edited title");
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe("refused");
+  expect(host.querySelector<HTMLInputElement>("input")?.value).toBe("Edited title");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("refused");
   expect(nerve.calls).toHaveLength(1);
 });
 it("offers a working read-only retry when confirmed relations make endpoint details uncertain", async () => {
@@ -203,8 +183,8 @@ it("offers a working read-only retry when confirmed relations make endpoint deta
     await saving;
   });
   expect(app.issue.issues.getIssueById("source")).toBeUndefined();
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
   await act(async () => retry.click());
   expect(nerve.to("/api/v0/issues/source")).toHaveLength(2);
   await act(async () => {
@@ -212,7 +192,7 @@ it("offers a working read-only retry when confirmed relations make endpoint deta
     nerve.to("/api/v0/issues/target")[1]!.answer(json(200, issueDetailOf("target")));
   });
   expect(nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
-  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 it("the actual cross-project row removes its relation in the source project's scope", async () => {
   const { app, nerve, project, workspace } = binding.tab!;
@@ -238,19 +218,17 @@ it("the actual cross-project row removes its relation in the source project's sc
   };
   await act(async () => app.issue.issueDetail.relation.fetchRelations("ws", "A", "source"));
   nerve.calls.length = 0;
-  await act(async () =>
-    renderer.render(
-      <RelationIssueListItem
-        workspaceSlug="ws"
-        issueId="source"
-        relationKey="blocking"
-        relationIssueId="cross"
-        disabled={false}
-        openRowDialog={() => {}}
-      />
-    )
+  await render(
+    <RelationIssueListItem
+      workspaceSlug="ws"
+      issueId="source"
+      relationKey="blocking"
+      relationIssueId="cross"
+      disabled={false}
+      openRowDialog={() => {}}
+    />
   );
-  const button = [...container.querySelectorAll("button")].find(
+  const button = [...host.querySelectorAll("button")].find(
     (item) => item.textContent === "common.actions.remove_relation"
   )!;
   await act(async () => button.click());
@@ -286,32 +264,30 @@ it("a failed child read offers retry and displays the children after that read s
   // The page's real detail loader owns initial resource reads; the widget owns display and retry.
   const initial = await loadDetailChildren();
   const rejected = expect(initial.promise).rejects.toMatchObject({ status: 500 });
-  await act(async () =>
-    renderer.render(
-      <SubIssuesCollapsibleContent workspaceSlug="ws" projectId="A" parentIssueId="source" disabled={false} />
-    )
+  await render(
+    <SubIssuesCollapsibleContent workspaceSlug="ws" projectId="A" parentIssueId="source" disabled={false} />
   );
   expect(nerve.to("/api/v0/issues/source/sub-issues")).toHaveLength(1);
   await act(async () => nerve.to("/api/v0/issues/source/sub-issues")[0]!.answer(problem(500, "unavailable")));
   await rejected;
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  expect(container.querySelector("[data-subitems]")).toBeNull();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(host.querySelector("[data-subitems]")).toBeNull();
   await act(async () =>
-    [...container.querySelectorAll("button")].find((item) => item.textContent === "common.retry")!.click()
+    [...host.querySelectorAll("button")].find((item) => item.textContent === "common.retry")!.click()
   );
   await act(async () =>
     nerve
       .to("/api/v0/issues/source/sub-issues")[1]!
       .answer(json(200, { data: [{ ...issueDetailOf("target"), parent_id: "source" }] }))
   );
-  expect(container.querySelector('[role="alert"]')).toBeNull();
-  expect(container.querySelector("[data-subitems]")).not.toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector("[data-subitems]")).not.toBeNull();
   expect(nerve.to("/api/v0/issues/source/sub-issues")).toHaveLength(2);
 });
 it("the real detail host still offers resource retry while its canonical issue is awaiting verification", async () => {
   const { app, nerve } = binding.tab!;
   nerve.respond = undefined;
-  await act(async () => renderer.render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="source" />));
+  await render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="source" />);
   let saving!: Promise<void>;
   await act(async () => {
     saving = app.issue.issueDetail.relation.createRelation("ws", "A", "source", "blocking", ["target"]);
@@ -335,16 +311,16 @@ it("the real detail host still offers resource retry while its canonical issue i
     nerve.to("/api/v0/issues/target")[0]!.answer(problem(500, "unavailable"));
     await saving;
   });
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  expect(container.querySelector("[data-empty]")).toBeNull();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(host.querySelector("[data-empty]")).toBeNull();
   await act(async () =>
-    [...container.querySelectorAll("button")].find((item) => item.textContent === "common.retry")!.click()
+    [...host.querySelectorAll("button")].find((item) => item.textContent === "common.retry")!.click()
   );
   await act(async () => {
     nerve.to("/api/v0/issues/source")[1]!.answer(json(200, issueDetailOf("source")));
     nerve.to("/api/v0/issues/target")[1]!.answer(json(200, issueDetailOf("target")));
   });
-  expect(container.querySelector("[data-detail]")).not.toBeNull();
+  expect(host.querySelector("[data-detail]")).not.toBeNull();
   expect(nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
 });
 
@@ -358,17 +334,17 @@ it.each(["old-first", "new-first"])(
     const view = (
       <SubIssuesCollapsibleContent workspaceSlug="ws" projectId="A" parentIssueId="source" disabled={false} />
     );
-    await act(async () => renderer.render(view));
+    await render(view);
     const path = "/api/v0/issues/source/sub-issues";
     expect(nerve.to(path)).toHaveLength(1);
-    await act(async () => renderer.render(null));
+    await render(null);
     const current = await loadDetailChildren();
-    await act(async () => renderer.render(view));
+    await render(view);
     expect(nerve.to(path)).toHaveLength(2);
     const answer = (index: number) => act(async () => nerve.to(path)[index]!.answer(json(200, { data: [] })));
     if (order === "old-first") {
       await answer(0);
-      expect(container.querySelector("[data-subitems]")).toBeNull();
+      expect(host.querySelector("[data-subitems]")).toBeNull();
       await answer(1);
     } else {
       await answer(1);
@@ -376,7 +352,7 @@ it.each(["old-first", "new-first"])(
     }
     await stale;
     await current.promise;
-    expect(container.querySelector("[data-subitems]")).not.toBeNull();
+    expect(host.querySelector("[data-subitems]")).not.toBeNull();
     expect(nerve.to(path)).toHaveLength(2);
   }
 );
@@ -406,18 +382,24 @@ it("a reopened child row has its own loader and an older read cannot release the
     if (call.path === "/api/v0/issues/target")
       call.answer(json(200, { ...issueDetailOf("target"), sub_issues_count: 1 }));
   };
-  const chevron = () => container.querySelector<HTMLButtonElement>('button[aria-label="common.sub_work_items"]');
-  await act(async () => renderer.render(<ChildRow />));
+  const chevron = () => host.querySelector<HTMLButtonElement>('button[aria-label="common.sub_work_items"]');
+  await render(<ChildRow />);
   await act(async () => chevron()!.click());
   const path = "/api/v0/issues/target/sub-issues";
   expect(nerve.to(path)).toHaveLength(1);
-  await act(async () => renderer.render(null));
-  await act(async () => renderer.render(<ChildRow />));
+  await render(null);
+  await render(<ChildRow />);
   expect(chevron()).not.toBeNull();
   await act(async () => chevron()!.click());
   expect(nerve.to(path)).toHaveLength(2);
   const turning = chevron()!.querySelector(".animate-spin");
-  expect(turning?.innerHTML).toBe(renderToStaticMarkup(<LoadingOutline />).replace(/^<svg[^>]*>|<\/svg>$/g, ""));
+  expect(turning?.innerHTML).toBe(
+    renderToStaticMarkup(
+      <StoreContext.Provider value={binding.tab!.app}>
+        <LoadingOutline />
+      </StoreContext.Provider>
+    ).replace(/^<svg[^>]*>|<\/svg>$/g, "")
+  );
   await act(async () => nerve.to(path)[0]!.answer(json(200, { data: [] })));
   expect([chevron()!.getAttribute("aria-busy"), chevron()!.getAttribute("aria-expanded")]).toEqual(["true", "false"]);
   await act(async () => nerve.to(path)[1]!.answer(json(200, { data: [] })));

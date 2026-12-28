@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
+import { button, dialog, draw, escape, find, host, press, settle } from "@/lib/fake-dom";
+import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import type { CreatedWebhook } from "@/store/workspace/webhooks.store";
@@ -16,9 +16,6 @@ import { RegenerateSecretModal } from "./regenerate-secret-modal";
 // nerve settles when the test says (fake-tab.ts, whose session the dialog follows its answer in); the clipboard too.
 
 const ui = vi.hoisted(() => ({ regenerate: vi.fn(), clipboard: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ regenerateSecret: ui.regenerate }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ workspace: { getMemberships: () => undefined } }) }));
@@ -49,31 +46,17 @@ const hook: Webhook = {
 };
 const close = vi.fn();
 let sent: HeldChange<CreatedWebhook>;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 /** What Headless UI waits for before a closed dialog's content goes: nothing, unless a test holds its leaving. */
 let leaving: { finished: Promise<void> }[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   leaving = [];
   vi.stubGlobal("CSSTransition", Object);
   vi.spyOn(Element.prototype, "getAnimations").mockImplementation(() => leaving as unknown as Animation[]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   sent = heldChange<CreatedWebhook>();
   ui.regenerate.mockReset().mockImplementation(() => sent.sent);
   ui.clipboard.mockReset().mockResolvedValue(undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The webhook's page as far as the dialog goes: its control that opens it, and its leaving the dialog (away). */
@@ -99,37 +82,20 @@ function Page({ webhook }: { webhook: Webhook }) {
   );
 }
 const R = "workspace_settings.settings.webhooks.regenerate";
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-const pageButton = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name)!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
-const button = (name: string) =>
-  [...(dialog()?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim() === name)!;
-async function press(control: HTMLElement) {
-  await act(async () => control.click());
-  await settle();
-}
 async function open(webhook = hook) {
-  await act(async () => root.render(<Page webhook={webhook} />));
-  await press(pageButton("opener"));
+  await draw(<Page webhook={webhook} />);
+  await press("opener");
   expect(dialog()).not.toBeNull();
 }
 /** The dialog opened and confirmed: the new secret is asked for. */
 async function confirmed(webhook = hook) {
   await open(webhook);
-  await press(button(`${R}.confirm`));
+  await press(`${R}.confirm`, dialog());
   expect(ui.regenerate.mock.calls).toEqual([[webhook.id]]);
 }
 const answer = async (webhook = hook) => {
   await act(async () => sent.answer({ webhook, secret: SECRET }));
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
   await settle();
 };
 const backdropClick = async () => {
@@ -152,7 +118,7 @@ it("sends nothing until it is confirmed: named, it says the old secret stops at 
   expect(title()).toBe(`${R}.title`);
   expect(dialog()!.textContent).toContain(`${R}.body`);
   expect(dialog()!.textContent).not.toContain("workspace_settings.settings.webhooks.takeover.note");
-  await press(button("cancel"));
+  await press("cancel", dialog());
   expect([close.mock.calls.length, dialog(), ui.regenerate.mock.calls]).toEqual([1, null, []]);
 });
 
@@ -161,7 +127,7 @@ it("shows the new secret once nerve gave it: named, focused, copied with a toast
   expect(anywhere()).toBe(false);
   await answer();
   expect(title()).toBe(`${R}.done`);
-  const shown = button(`${SECRET}workspace_settings.settings.webhooks.created.copy`);
+  const shown = button(`${SECRET}workspace_settings.settings.webhooks.created.copy`, dialog());
   expect(document.activeElement).toBe(shown);
   await press(shown);
   expect(ui.clipboard.mock.calls).toEqual([[SECRET]]);
@@ -169,9 +135,9 @@ it("shows the new secret once nerve gave it: named, focused, copied with a toast
   await escape();
   await backdropClick();
   expect([close.mock.calls.length, dialog()!.textContent?.includes(SECRET)]).toEqual([0, true]);
-  await press(button("close"));
+  await press("close", dialog());
   expect([close.mock.calls.length, dialog(), anywhere()]).toEqual([1, null, false]);
-  expect(document.activeElement).toBe(pageButton("opener"));
+  expect(document.activeElement).toBe(find("button", "opener"));
 });
 
 it("tells a caller who is not the webhook's owner that he takes it over, and once more when nerve made him so", async () => {
@@ -188,9 +154,9 @@ it("asks again, with no secret, while what the last opening showed is still on i
   await confirmed();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
-  await press(pageButton("opener"));
+  await press("opener");
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect([title(), anywhere()]).toEqual([`${R}.title`, false]);
 });
@@ -199,7 +165,7 @@ it("takes the secret away a moment after its dialog closes, though the closing n
   await confirmed();
   await answer();
   leaving = [{ finished: new Promise(() => undefined) }];
-  await press(button("close"));
+  await press("close", dialog());
   expect(anywhere()).toBe(true);
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(anywhere()).toBe(false);
@@ -219,15 +185,16 @@ it("is not closed by an Escape that comes with the secret, before the page has s
 
 it("says why nerve refused a new secret after its page was left", async () => {
   await confirmed();
-  await act(async () => root.render(null));
+  await draw(null);
   await act(async () => sent.refuse(refusal(404, "webhook.not_found")));
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.webhook_not_found" }]);
 });
 
 it("draws no secret of a new secret given after its dialog was closed and opened again", async () => {
   await confirmed();
-  await press(pageButton("away"));
-  await press(pageButton("opener"));
+  // the page behind the dialog, which nobody reaches by hand, is left
+  await press([...host.querySelectorAll("button")].find((one) => one.textContent === "away"));
+  await press("opener");
   await answer();
   expect(title()).toBe(`${R}.title`);
   expect(anywhere()).toBe(false);
@@ -249,9 +216,9 @@ it.each(lateSettlingsAnswering({ webhook: { ...hook, owner_id: "u-me" }, secret:
 it("says nerve's refusal in a toast, the dialog kept to try again; nothing closes it while the change is out", async () => {
   await confirmed();
   await escape();
-  expect([close.mock.calls.length, button("cancel").disabled]).toEqual([0, true]);
+  expect([close.mock.calls.length, button("cancel", dialog()).disabled]).toEqual([0, true]);
   await act(async () => sent.refuse(refusal(404, "webhook.not_found")));
   await settle();
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.webhook_not_found" }]);
-  expect([title(), button("cancel").disabled]).toEqual([`${R}.title`, false]);
+  expect([title(), button("cancel", dialog()).disabled]).toEqual([`${R}.title`, false]);
 });

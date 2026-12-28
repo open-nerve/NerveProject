@@ -6,54 +6,36 @@
 // options; the layouts take the view page's filters, its collapsed groups with them; a drop goes through the view
 // page's commands. The session's stores, hooks, SWR and HTTP are real.
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueFilters } from "@nerve/types";
+import { draw, takeDown } from "@/lib/fake-dom";
 import { usePageDisplay } from "@/components/issues/use-page-display";
-import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
-import type { RootStore } from "@/store/root.store";
+import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { viewOf } from "@/store/views/fake-views";
 import { usePageIssueFilters } from "./store/use-page-issue-filters";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueListMount } from "./use-issue-list-mount";
 import { useIssuesActions } from "./use-issues-actions";
 
-const fixture = vi.hoisted(() => ({ params: {} as Record<string, string>, app: undefined as RootStore | undefined }));
+const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-  get rootStore() {
-    return fixture.app;
-  },
-}));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let renderer: ReturnType<typeof createRoot>;
 let cache = new Map();
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  fixture.app = tab.app;
-  renderer = createRoot(document.createElement("div"));
   cache = new Map();
 });
 afterEach(async () => {
-  await act(async () => renderer.unmount());
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
@@ -74,13 +56,7 @@ async function onViewPage(view: View) {
   await read.promise;
 }
 const render = (children: ReactNode) =>
-  act(async () =>
-    renderer.render(
-      <StoreContext.Provider value={tab.app}>
-        <SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>
-      </StoreContext.Provider>
-    )
-  );
+  draw(<SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>, tab.app);
 
 /** A layout of the view page: it reads its list as the layouts do. */
 function ViewLayout() {

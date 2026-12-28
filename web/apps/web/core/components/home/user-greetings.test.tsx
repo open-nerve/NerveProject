@@ -4,7 +4,7 @@
  */
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@nerve/api-client";
 import { UserGreetingsView } from "./user-greetings";
 
@@ -14,7 +14,6 @@ import { UserGreetingsView } from "./user-greetings";
 
 const clock = vi.hoisted(() => ({ now: new Date("2026-10-14T23:50:00Z") }));
 vi.mock("@/hooks/use-current-time", () => ({ useCurrentTime: () => ({ currentTime: clock.now }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const ada: User = {
   id: "u-ada",
@@ -51,9 +50,6 @@ afterAll(() => {
 
 beforeEach(() => {
   clock.now = new Date("2026-10-14T23:50:00Z");
-});
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe("UserGreetingsView", () => {

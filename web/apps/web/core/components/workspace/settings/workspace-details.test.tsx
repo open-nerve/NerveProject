@@ -6,8 +6,8 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, pick, shown } from "@/lib/fake-controls";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
+import { emptyShown, chooseIn, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -39,15 +39,12 @@ vi.mock("@/components/global/timezone-select", () => ({
   },
 }));
 vi.mock("@/components/workspace/delete-workspace-section", () => ({ DeleteWorkspaceSection: () => null }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/components/workspace/logo", () => ({ WorkspaceLogo: () => null }));
 vi.mock("@/components/assets/image-upload-modal", () => ({ ImageUploadModal: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileImageRetry: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /**
  * Renders the page, has edit change its fields (the size by the label the select shows), and clicks the update;
@@ -63,18 +60,16 @@ async function update(edit: (form: { name: string; size?: string; zone?: string 
   const form: { name: string; size?: string; zone?: string } = { name: acme.name };
   edit(form);
   name.onChange({ target: { value: form.name } });
-  if (form.size) pick(size, form.size);
+  if (form.size) chooseIn(size, form.size);
   if (form.zone) zone.onChange(form.zone);
   button.onClick({ preventDefault: () => {} });
   await pageSettled();
 }
 
 beforeEach(() => {
-  signedIn();
   page.updateWorkspace.mockReset();
   page.updateWorkspace.mockResolvedValue(acme);
   page.zones.length = 0;
-  toasts.length = 0;
   emptyShown();
 });
 

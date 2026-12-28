@@ -6,10 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import { issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -21,7 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** nerve's list of a project grouped by state: total work items in all, of which it sends the first page's one. */

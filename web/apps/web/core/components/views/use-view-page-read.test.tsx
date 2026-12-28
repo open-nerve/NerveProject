@@ -16,20 +16,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { useViewPageRead } from "./use-view-page-read";
-
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 let page: Awaited<ReturnType<typeof viewReadTab>>;
 let view: View;
@@ -37,11 +24,9 @@ let view: View;
 let cache = new Map();
 beforeEach(async () => {
   page = await viewReadTab();
-  bound.app = page.app;
   view = page.view("First", { filters: { priority: ["high"] } });
   cache = new Map();
   rendered = [];
-  toasts.length = 0;
   vi.spyOn(console, "error");
 });
 afterEach(async () => page.close());

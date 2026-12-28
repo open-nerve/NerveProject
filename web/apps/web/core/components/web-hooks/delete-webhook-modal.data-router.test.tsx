@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -16,11 +15,11 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
+import { draw, press, settle, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, noContent, type Call } from "@/lib/auth/fake-nerve";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { sessionIs } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { toasts } from "@/lib/fake-toast";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
@@ -37,17 +36,12 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // is its key.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   store: undefined as unknown,
   where: undefined as { path: string; type: string } | undefined,
   navigate: undefined as unknown as (to: string) => unknown,
   /** The members page's module, which the router loads (lazy) until the test gives it. */
   module: undefined as Promise<{ Component: ComponentType }> | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -98,32 +92,21 @@ const CONFIGS = [
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
   held.where = undefined;
   held.module = undefined;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** Where the router is, as it draws it, and how it came there; the user's way to move (a link's navigate). */
@@ -152,7 +135,6 @@ const routes = (): RouteObject[] => [
   },
   { path: ":workspaceSlug/settings/members", lazy: () => held.module! },
 ];
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 async function answered(call: Call | undefined, response: Response) {
   await act(async () => call?.answer(response));
   await settle();
@@ -160,7 +142,7 @@ async function answered(call: Call | undefined, response: Response) {
 /** The webhook's page on the router made, which shows it once nerve has answered its read. */
 async function shown(made: ReturnType<typeof createBrowserRouter>) {
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
   await settle();
   await answered(nerve.to(`/api/v0/webhooks/${webhook.id}`)[0], json(200, webhook));
 }
@@ -170,10 +152,6 @@ function onTheBrowsers(dataStrategy: DataStrategyFunction | undefined) {
   window.history.pushState(null, "", PAGE);
   return createBrowserRouter(routes(), { dataStrategy });
 }
-const press = async (name: string) => {
-  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
-  await settle();
-};
 /** The deletion confirmed in its dialog: nerve's DELETE, which it answers when the test says. */
 async function confirmed(): Promise<Call> {
   await press(`${W}.delete.action`);

@@ -11,19 +11,16 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
-import { issueStoreTab, requestedIssue } from "../fake-issues";
+import { requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** A cycle page's preferences as nerve answers them; its defaults are the project page's list defaults. */

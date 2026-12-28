@@ -13,7 +13,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftCreate, DraftUpdate, IssueCreate, IssueDraftPayload, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RootStore } from "@/store/root.store";
+import { button, click, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -31,7 +31,7 @@ import {
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { draftInput } from "@/lib/draft-input";
-import { cycleField, form, moduleField, pick } from "../issue-layouts/roots/fake-planning-page";
+import { cycleField, form, moduleField, pickFrom } from "../issue-layouts/roots/fake-planning-page";
 import { editor } from "../fake-body-images";
 import { CreateUpdateIssueModalBase } from "./base";
 import { draftPayloadFields } from "./draft-form";
@@ -42,19 +42,12 @@ import type { IssueModalMode } from "./mode";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-planning" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-planning" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
@@ -88,22 +81,12 @@ let tab: Tab;
 let projectB: Project;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
     getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
     getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
   });
-  toasts.length = 0;
   tab = await draftFilesTab();
   m.tab = tab;
   projectB = projectOf("B", tab.workspace.id, { id: "B", member_role: 20 });
@@ -118,9 +101,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** Project A's cycles Now (under way) and Old (ended), its modules Core and Edge, and its archived module Gone. */
@@ -225,7 +205,7 @@ it("leaves no cycle in the draft for No cycle: its save drops the key, its modul
   const { now, core, gone } = planning();
   const draft = await stored({ cycle_id: now.id, module_ids: [core.id, gone.id] });
   await opened(draft);
-  await pick(cycleField, "cycle.no_cycle");
+  await pickFrom(cycleField, "cycle.no_cycle");
   const body = await saved(draft);
   expect(body.payload).not.toHaveProperty("cycle_id");
   expect(body.payload?.module_ids).toEqual([core.id, gone.id]);
@@ -237,7 +217,7 @@ it("takes all its modules out of the draft as an empty set, which nerve keeps; l
   const { core, gone } = planning();
   const draft = await stored({ module_ids: [core.id, gone.id] });
   await opened(draft);
-  await pick(moduleField, "Core");
+  await pickFrom(moduleField, "Core");
   await also("Gone, common.archived");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
   const body = await saved(draft);
@@ -258,15 +238,11 @@ it.each([
   if (draft) await tab.chooseProject(tab.project.id);
   await tab.waitFor(() => cycleField() !== undefined, "its project's fields");
   await tab.waitFor(() => cycleField()?.querySelector('[role="status"]') == null, "the form's lists");
-  await pick(cycleField, "Now");
-  await pick(cycleField, "cycle.no_cycle");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await pickFrom(cycleField, "Now");
+  await pickFrom(cycleField, "cycle.no_cycle");
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "New");
   if (draft) await tab.submit();
-  else await tab.click("save_to_drafts");
+  else await click("save_to_drafts");
   const creates = () => tab.calls("POST", "/api/v0/workspaces/ws/drafts");
   await tab.waitFor(() => creates().length === 1, "the new draft");
   const body = creates()[0]!.body as DraftCreate;
@@ -297,7 +273,7 @@ it("publishes a draft of A's label in the project the form moved it to", async (
   const publish = tab.control.publish;
   tab.control.publish = (call, row) =>
     row.payload.label_ids?.length ? call.answer(fieldRefused("label_ids[0]")) : publish(call, row);
-  await tab.click("add_to_project");
+  await click("add_to_project");
   await tab.waitFor(() => tab.calls("POST", `/api/v0/drafts/${draft.id}/publish`).length === 1, "the publish");
   await act(async () => vi.advanceTimersByTimeAsync(50));
   expect(saves(draft).map((call) => (call.body as DraftUpdate).payload?.label_ids)).toEqual([[]]);
@@ -316,11 +292,7 @@ it("keeps all the draft holds once the form moves it to another project and back
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: Now", "A's form again");
   expect(moduleField()?.textContent).toBe("common.modules: module.count 2: Core; Gone, common.archived");
   expect(labelsShown()).toBe("common.label_count 1");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Renamed");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "Renamed");
   const body = await saved(draft);
   expect(body.project_id ?? tab.project.id).toBe(tab.project.id);
   expect(body.payload).toMatchObject({ name: "Renamed", ...own });
@@ -387,20 +359,16 @@ it("keeps those of the first project picked, of the assignees and labels picked 
   await shown({ kind: "draft-create", isOpen: true, onClose: tab.close });
   await tab.waitFor(() => !!editor(), "the new draft's form");
   // a member's option is the initial of his picture, then his name
-  await pick(assigneeField, "AAnn");
+  await pickFrom(assigneeField, "AAnn");
   await also("BBob");
   await also("CCat");
   await also("GGus");
-  await pick(labelField, "Bug");
+  await pickFrom(labelField, "Bug");
   await also("Idea");
   expect(peopleAndLabels()).toEqual(["AB+2", "common.label_count 2"]);
   await tab.chooseProject(tab.project.id);
   await tab.waitFor(() => peopleAndLabels().join() === "AC,common.label_count 1", "A's own");
-  await act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(form()!.querySelector<HTMLInputElement>("#name"), "New");
   await tab.submit();
   const creates = () => tab.calls("POST", "/api/v0/workspaces/ws/drafts");
   await tab.waitFor(() => creates().length === 1, "the new draft");
@@ -408,7 +376,7 @@ it("keeps those of the first project picked, of the assignees and labels picked 
 });
 
 /** Whether the form's save and its publish may be pressed. */
-const sends = () => ["update", "add_to_project"].map((name) => !tab.button(name).disabled);
+const sends = () => ["update", "add_to_project"].map((name) => !button(name).disabled);
 
 // The two lists answer one after the other: neither alone is what the form waits for.
 it.each([
@@ -473,12 +441,7 @@ it.each([
 });
 
 /** Types name in the form's title. */
-const typeName = (name: string) =>
-  act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const typeName = (name: string) => type(form()!.querySelector<HTMLInputElement>("#name"), name);
 
 // nerve stores the save that comes before a publish it refuses, and the form stays open: from then on the draft is not
 // what the form was opened with, though the form may show that again.
@@ -503,7 +466,7 @@ it.each([
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(peopleAndLabels()).toEqual(first);
     tab.control.publish = publish;
-    await tab.click(again);
+    await click(again);
     await tab.waitFor(() => saves(draft).length === 2, "the save back there");
     expect(saves(draft)[1]!.body).toMatchObject({ project_id: project, payload: own() });
   }
@@ -516,7 +479,7 @@ it("typed back after a refused publish stored another, the draft's name goes as 
   await refusedPublish(draft, () => problem(409, "planning.archived"));
   expect(held(draft)?.payload.name).toBe("Renamed");
   await typeName("Draft");
-  await tab.click("update");
+  await click("update");
   await tab.waitFor(() => saves(draft).length === 2, "the save of the name typed back");
   expect((saves(draft)[1]!.body as DraftUpdate).payload?.name).toBe("Draft");
 });
@@ -536,7 +499,7 @@ it("saved again after a refused publish, a draft keeps what was written since of
   await act(async () =>
     tab.app.issue.workspaceDraftIssues.updateIssue("ws", draft.id, (row) => draftInput(written, row.payload))
   );
-  await tab.click("update");
+  await click("update");
   await tab.waitFor(() => saves(draft).length === 3, "the form's next save");
   expect((saves(draft)[2]!.body as DraftUpdate).payload).toMatchObject({ name: "Renamed", ...written });
 });
@@ -547,7 +510,7 @@ it("keeps those of the next project picked, of the assignees picked once the for
   await opened(draft);
   await tab.chooseProject(null);
   expect(peopleAndLabels()).toEqual(["", "labels"]);
-  await pick(assigneeField, "AAnn");
+  await pickFrom(assigneeField, "AAnn");
   await also("CCat");
   await tab.chooseProject(projectB.id);
   await tab.waitFor(() => peopleAndLabels()[0] === "A", "B's own");
@@ -634,7 +597,7 @@ it("with Create more on, closes the next copy at once while nobody touched it, t
   await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
   await copiedToB("draft", ofAny(), null);
   expect(peopleAndLabels()).toEqual(["AB", "common.label_count 1"]);
-  await tab.click("discard");
+  await click("discard");
   expect(document.body.textContent).not.toContain("issue.draft.save_prompt.title");
   expect(tab.close).toHaveBeenCalledOnce();
 });
@@ -642,7 +605,7 @@ it("with Create more on, closes the next copy at once while nobody touched it, t
 /** Publishes the open form's draft; nerve saves it, then refuses to publish it as answer says. */
 async function refusedPublish(draft: Draft, answer: () => Response) {
   tab.control.publish = (call: Call) => call.answer(answer());
-  await tab.click("add_to_project");
+  await click("add_to_project");
   await tab.waitFor(() => tab.calls("POST", `/api/v0/drafts/${draft.id}/publish`).length === 1, "the publish");
   await act(async () => vi.advanceTimersByTimeAsync(50));
 }

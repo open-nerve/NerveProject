@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cycle, Favorite, Module, Workspace } from "@nerve/api-client";
+import { draw } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { json, noContent } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { at, favoriteOfTarget, favoritesTab, listOf, loadFavorites } from "@/store/favorites/fake-favorites";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -38,9 +37,6 @@ const held = vi.hoisted(() => ({
   command: undefined as TPowerKCommandConfig | undefined,
 }));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({
@@ -51,26 +47,14 @@ vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => held.tab.sto
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const ctx = contextOf({ activeContext: "cycle" });
 
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
-  toasts.length = 0;
   window.localStorage.clear();
   held.tab = favoritesTab();
   held.cycles = listedCycles();
   held.modules = listedModules();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 type Kind = "cycle" | "module";
@@ -98,7 +82,7 @@ async function onPage(
   if (kind === "cycle") held.cycles.show(target.archived_at ? "archive" : "cycles", web.id, [rowOf(target as Cycle)]);
   else held.modules.show(target.archived_at ? "archive" : "modules", web.id, [moduleRowOf(target as Module)]);
   held.params = { workspaceSlug: acme.slug, projectId: web.id, [`${kind}Id`]: target.id };
-  await act(async () => root.render(<Command kind={kind} entityId={target.id} />));
+  await draw(<Command kind={kind} entityId={target.id} />);
   return target;
 }
 
@@ -148,9 +132,9 @@ describe.each<Kind>(["cycle", "module"])("the palette's favorite command of a %s
 
   it("is offered on no other page, of no target the store gives", async () => {
     await onPage(kind, its.admin);
-    await act(async () => root.render(<Command kind={kind} entityId={undefined} />));
+    await draw(<Command kind={kind} entityId={undefined} />);
     expect(offered()).toEqual([false, false]);
-    await act(async () => root.render(<Command kind={kind} entityId="gone" />));
+    await draw(<Command kind={kind} entityId="gone" />);
     expect(offered()).toEqual([false, false]);
   });
 

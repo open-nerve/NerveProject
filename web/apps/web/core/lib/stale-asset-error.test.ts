@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 let kept: Map<string, string>;
 let reload: ReturnType<typeof vi.fn>;
@@ -20,10 +20,6 @@ const tab = async (version: string, { onLine = true, closed = false } = {}) => {
 beforeEach(() => {
   kept = new Map();
   reload = vi.fn();
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("loads the tab again once for a build, however long the file took to fail again", async () => {

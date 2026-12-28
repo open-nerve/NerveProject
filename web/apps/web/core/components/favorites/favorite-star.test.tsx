@@ -6,10 +6,11 @@ import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Favorite, WorkspaceRole } from "@nerve/api-client";
 import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
+import { click, settle } from "@/lib/fake-dom";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { acme, at, favoriteOfTarget, favoritesTab, listOf, loadFavorites } from "@/store/favorites/fake-favorites";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -34,11 +35,8 @@ vi.mock("@/hooks/store/user", async () => {
     }),
   };
 });
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;
 const web = favoriteOfTarget("project", "p-web", "p-web", { name: "Web" });
 const rowPressed = vi.fn();
@@ -46,9 +44,7 @@ let host: HTMLDivElement | undefined, root: Root | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   emptyStores();
-  toasts.length = 0;
   rowPressed.mockClear();
   window.localStorage.clear();
   tab.current = favoritesTab();
@@ -56,11 +52,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   host?.remove();
-  vi.useRealTimers();
 });
-
-/** Lets the page's timers and promises run. */
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(50));
 
 /**
  * The caller of role in acme, whose list nerve answered as held (none: not read), at acme's projects page: the star of
@@ -104,7 +96,6 @@ const shown = () => {
   const button = star();
   return button && [button.getAttribute("aria-label"), button.getAttribute("aria-pressed"), outOfUse(button)];
 };
-const press = () => act(async () => star()?.click());
 const opened = () => JSON.parse(window.localStorage.getItem(IS_FAVORITE_MENU_OPEN) ?? "null") as boolean | null;
 /** The k-th request, once the star sent it: its method, its path and its body. */
 async function request(k: number) {
@@ -149,7 +140,7 @@ it("is a button of its own, named by its row, pressed while the row is favored",
 
 it("favors its target when pressed, aria-disabled until nerve answers; then says so and opens the sidebar's favorites", async () => {
   await mounted(MEMBER, []);
-  await press();
+  await click(star());
   expect(await request(1)).toEqual(["POST", listOf(acme), { entity_type: "project", entity_id: "p-web" }]);
   await settle();
   expect([shown(), toasts, opened()]).toEqual([["favorite_star.add Web", "false", true], [], null]);
@@ -161,7 +152,7 @@ it("favors its target when pressed, aria-disabled until nerve answers; then says
 
 it("removes its target's favorite when pressed while favored, aria-disabled until nerve answers; then says so", async () => {
   await mounted(MEMBER, [web]);
-  await press();
+  await click(star());
   expect(await request(1)).toEqual(["DELETE", at(web), undefined]);
   await settle();
   expect(shown()).toEqual(["favorite_star.remove Web", "true", true]);
@@ -179,7 +170,7 @@ it.each<[string, Favorite[], string]>([
 ])("says why nerve refused %s, its row as it was and the sidebar's favorites too", async (_change, held, name) => {
   await mounted(MEMBER, held);
   const before = shown();
-  await press();
+  await click(star());
   await request(1);
   await answer(1, problem(403, "forbidden"));
   expect(shown()).toEqual(before);
@@ -203,12 +194,12 @@ it("waits, aria-disabled, while the sidebar removes its row's favorite", async (
 it("takes no press while its change is out, by the pointer or by Enter, and keeps the focus: one request, said once", async () => {
   await mounted(MEMBER, []);
   star()?.focus();
-  await press();
+  await click(star());
   expect(await request(1)).toEqual(["POST", listOf(acme), { entity_type: "project", entity_id: "p-web" }]);
   await settle();
   expect(shown()).toEqual(["favorite_star.add Web", "false", true]);
   // pressed again while nerve has not answered: a click, and Enter (a button's keyboard activation is its click)
-  await press();
+  await click(star());
   await act(async () => {
     star()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     star()?.click();
@@ -224,7 +215,7 @@ it("takes no press while its change is out, by the pointer or by Enter, and keep
 
 it("is pressed alone: its row's link is not followed, nor the row reached", async () => {
   await mounted(MEMBER, []);
-  await press();
+  await click(star());
   await request(1);
   await answer(1, json(201, web));
   expect(host?.textContent).not.toContain("web's work items");
@@ -234,7 +225,7 @@ it("is pressed alone: its row's link is not followed, nor the row reached", asyn
 
 it("says nothing and opens nothing once the tab is another account's", async () => {
   await mounted(MEMBER, []);
-  await press();
+  await click(star());
   await request(1);
   switchAccount();
   await answer(1, json(201, web));

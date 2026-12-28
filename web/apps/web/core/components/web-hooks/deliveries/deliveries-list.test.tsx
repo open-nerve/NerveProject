@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, WebhookDelivery } from "@nerve/api-client";
+import { button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
 import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // A webhook's delivery log (M8 P4 spec 2.6, R7, R10; M8 design 3.7) as its route gives it: of the route's workspace's
 // webhook alone (use-route-webhook.ts), whose log is not asked for until nerve has answered that it is, so that one of
@@ -22,11 +22,8 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // page, and back. The real store and SWR, against a fake nerve; the router a data router in memory (the webhook's page
 // draws its deletion dialog, which reads the router's state, M8 P5 spec §2.11), disposed of after each test.
 
-const held = vi.hoisted(() => ({ session: { status: "signed-out" } as SessionState, store: undefined as unknown }));
+const held = vi.hoisted(() => ({ store: undefined as unknown }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -87,29 +84,20 @@ const LOG = `/api/v0/webhooks/${hook.id}/deliveries`;
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
-  vi.restoreAllMocks();
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -133,10 +121,9 @@ async function render(path = `/acme/settings/webhooks/${hook.id}/deliveries`) {
     { initialEntries: [path] }
   );
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const reads = () => nerve.calls.filter((call) => call.path === `/api/v0/webhooks/${hook.id}`);
 const logReads = () => nerve.calls.filter((call) => call.path === LOG);
 /** nerve answers the k-th request of those requests gives with response. */
@@ -151,11 +138,6 @@ async function shown(page: { data: WebhookDelivery[]; next_cursor: string | null
   await answer(reads, json(200, webhook));
   await answer(logReads, json(200, page));
 }
-const button = (name: string) => [...host.querySelectorAll("button")].find((one) => one.textContent === name);
-const press = async (control: HTMLElement) => {
-  await act(async () => control.click());
-  await settle();
-};
 const toggles = () => [...host.querySelectorAll<HTMLButtonElement>("li > button[aria-expanded]")];
 /** What each row says before it is opened: when, the event, the attempt, how it ended, how long it took. */
 const rows = () => toggles().map((toggle) => [...toggle.querySelectorAll("span")].map((span) => span.textContent));
@@ -185,11 +167,11 @@ it("lists the first page, the newest first, and the older records after it; once
     [at(2), `${D}.ping`, `${D}.attempt 2`, "200", `${D}.duration 12`],
     [at(1), "issue.updated", `${D}.attempt 1`, "200", `${D}.duration 11`],
   ]);
-  await press(button(`${D}.older`)!);
+  await press(`${D}.older`);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }]);
   await answer(logReads, json(200, { data: [deliveryOf(0)], next_cursor: null }), 1);
   expect(rows().map((row) => row[2])).toEqual([`${D}.attempt 2`, `${D}.attempt 1`, `${D}.attempt 0`]);
-  expect(button(`${D}.older`)).toBeUndefined();
+  expect(find("button", `${D}.older`)).toBeUndefined();
 });
 
 it.each([
@@ -203,7 +185,7 @@ it.each([
 
 it("never reads a page twice: pressed again while a page is out, it asks once that is in, with the cursor it brought", async () => {
   await shown({ data: [deliveryOf(3)], next_cursor: "c-1" });
-  const older = button(`${D}.older`)!;
+  const older = button(`${D}.older`);
   await act(async () => {
     older.click();
     older.click();
@@ -213,7 +195,7 @@ it("never reads a page twice: pressed again while a page is out, it asks once th
   await answer(logReads, json(200, { data: [deliveryOf(2)], next_cursor: "c-2" }), 1);
   await answer(logReads, json(200, { data: [deliveryOf(1)], next_cursor: null }), 2);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }, { cursor: "c-2" }]);
-  expect([rows().length, button(`${D}.older`)]).toEqual([3, undefined]);
+  expect([rows().length, find("button", `${D}.older`)]).toEqual([3, undefined]);
 });
 
 it.each([
@@ -244,13 +226,13 @@ it("opens a row by its button to the request and the answer: URL, five headers, 
   const [toggle] = toggles();
   const region = () => document.getElementById(toggle!.getAttribute("aria-controls")!)!;
   expect([toggle!.type, toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["button", "false", true]);
-  await press(toggle!);
+  await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["true", false]);
   const headers = deliveryOf(1).request_headers;
   for (const text of [hook.url, ...Object.entries(headers).flat(), body, `${D}.truncated`, "<i>fine</i>"])
     expect(region().textContent).toContain(text);
   expect(region().querySelector("b, i")).toBeNull();
-  await press(toggle!);
+  await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["false", true]);
 });
 
@@ -264,17 +246,17 @@ it.each([
     next_cursor: null,
   });
   expect(rows()[0]?.[3]).toBe(text);
-  await press(toggles()[0]!);
+  await press(toggles()[0]);
   expect(host.textContent).toContain(`${D}.no_response`);
 });
 
 it("reads the first page again on Refresh; why nerve could not read the log, with a retry", async () => {
   await shown({ data: [deliveryOf(1)], next_cursor: "c-1" });
-  await press(button(`${D}.refresh`)!);
+  await press(`${D}.refresh`);
   await answer(logReads, problem(503, "server_busy"), 1);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
   expect(logReads().map((call) => call.query)).toEqual([{}, {}]);
-  await press(button("common.retry")!);
+  await press("common.retry");
   await answer(logReads, json(200, { data: [deliveryOf(2), deliveryOf(1)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), rows().length]).toEqual([null, 2]);
 });

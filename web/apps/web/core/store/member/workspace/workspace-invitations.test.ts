@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceInvitation, WorkspaceInvitationsCreate } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -16,9 +16,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // A workspace's invitations, as its admins manage them (M3 design 7.3), against a fake nerve that answers each
 // request when the test says. Who may fetch them is use-members-settings-fetch.test.ts; that a workspace's invitations
 // are kept by its id is root.store.test.ts.
-
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const INVITATIONS = "/api/v0/workspaces/acme/invitations";
 
@@ -45,9 +42,6 @@ async function loaded() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("WorkspaceMemberStore, the invitations", () => {

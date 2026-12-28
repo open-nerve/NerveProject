@@ -6,7 +6,7 @@
 // (so that Update view has a change to save): the page's own view, of a member, offers Save view and Update view
 // (R10's T8 half, P6a spec 2.7). A condition on something nerve no longer has is sent as the view holds it. The stores,
 // the layouts, SWR and HTTP are real (fake-view-page.tsx); the preview a stand-in that says its host and its store type.
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -16,32 +16,16 @@ import { viewPageTab } from "@/components/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { accountOf } from "@/store/member/fake-users";
-import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { ProjectViewLayoutRoot } from "./project-view-layout-root";
 
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("../../peek-overview", async () => {
   const { useContext } = await import("react");
@@ -59,7 +43,6 @@ let page: Awaited<ReturnType<typeof viewPageTab>>;
 let view: View;
 beforeEach(async () => {
   page = await viewPageTab();
-  bound.app = page.app;
   // the caller, u-me, the view's owner
   await seedAccount(page.nerve, page.app.user, accountOf("me"));
   // the view's conditions: a priority, and a label nerve no longer has

@@ -6,7 +6,7 @@
 // gone, the condition goes. Each row says whether its value is chosen. The rows are plain while the page has no filters
 // to show (before it has read them), in the list page's preview, and for none (no assignee, no labels). The stores,
 // routes and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -15,23 +15,6 @@ import type { ProjectIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { C1, LIST, PAGE, answerPreferences, cycleRoutesTab } from "../fake-cycle-routes";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return fixture.app;
-  },
-  StoreContext: (await import("react")).createContext(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 // What the rows do not reach: the cycle's list row, the chart, the sidebar's head and details, a work item's preview.
 vi.mock("@/components/cycles/list/cycles-list-item", () => ({ CyclesListItem: () => null }));
 vi.mock("@/components/core/sidebar/burndown-chart", () => ({ BurndownChart: () => null }));
@@ -42,9 +25,7 @@ vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => n
 let tab: Awaited<ReturnType<typeof cycleRoutesTab>>;
 beforeEach(async () => {
   localStorage.clear();
-  toasts.length = 0;
   tab = await cycleRoutesTab();
-  fixture.app = tab.app;
 });
 afterEach(async () => tab.close());
 

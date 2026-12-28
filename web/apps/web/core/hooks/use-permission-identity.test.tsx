@@ -2,9 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { observer } from "mobx-react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, takeDown } from "@/lib/fake-dom";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePermissionIdentity } from "./use-permission-identity";
@@ -13,9 +13,6 @@ import { usePermissionIdentity } from "./use-permission-identity";
 // one, and in the workspace itself for a member's alone. The stores and what nerve answers them are real.
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
-let root: Root;
 let names: string[];
 const Page = observer(function Page() {
   names = [
@@ -27,14 +24,11 @@ const Page = observer(function Page() {
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   state.tab = await issueStoreTab();
-  root = createRoot(document.createElement("div"));
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
+  await takeDown();
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
 
 it("names the permission anew as what it covers changes, and not as anything else does", async () => {
@@ -51,7 +45,7 @@ it("names the permission anew as what it covers changes, and not as anything els
     return names.map((name, at) => name !== before[at]);
   };
   await list([own, peer]);
-  await act(async () => root.render(<Page />));
+  await draw(<Page />, state.tab!.app);
 
   expect(await renamed(() => list([{ ...own, name: "Renamed" }, peer]))).toEqual([false, false, false]);
   expect(await renamed(() => list([own]))).toEqual([false, true, false]);

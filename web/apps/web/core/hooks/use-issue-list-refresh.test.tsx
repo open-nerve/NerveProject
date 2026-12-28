@@ -1,34 +1,24 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draw, host, takeDown } from "@/lib/fake-dom";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import {
-  changedElsewhere,
-  deletedIssue,
-  issueDetailOf,
-  issueStoreTab,
-  listIssue,
-  requestedIssue,
-} from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListRefresh } from "./use-issue-list-refresh";
+import { signedIn } from "@/lib/auth/fake-tab";
 const binding = vi.hoisted(() => ({
   toast: vi.fn(),
-  session: { loginId: "A" },
+
   retry: undefined as undefined | (() => Promise<void>),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: binding.session }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: binding.toast, TOAST_TYPE: { ERROR: "error" } }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let container: HTMLDivElement;
-let view: ReturnType<typeof createRoot>;
 const page = {
   total: 2,
   groups: [
@@ -52,7 +42,7 @@ const Mounted = observer(function Mounted({ list, shown }: { list: IssueListBind
   return <button onClick={() => void retry()}>retry</button>;
 });
 const mount = async (list: IssueListBinding, shown = ["A"]) => {
-  await act(async () => view.render(<Mounted list={list} shown={shown} />));
+  await draw(<Mounted list={list} shown={shown} />);
 };
 const requestCount = async (count: number) => {
   await act(async () => until(() => tab.nerve.calls.length >= count, "visible stale HTTP"));
@@ -71,7 +61,7 @@ beforeEach(async () => {
   nerve = new FakeIssueLists(page.groups.flatMap(({ data }) => data));
   tab = await issueStoreTab();
   binding.toast.mockClear();
-  binding.session.loginId = "A";
+  signedIn("A");
   await answered(
     tab.nerve,
     () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10, query: { group_by: "state_id" } }),
@@ -79,15 +69,10 @@ beforeEach(async () => {
     page,
     "initial page"
   );
-  container = document.createElement("div");
-  document.body.append(container);
-  view = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
+  await takeDown();
   tab.app.dispose();
-  container.remove();
-  vi.useRealTimers();
 });
 
 it("visible stale is fetched once and hidden group waits until expansion", async () => {
@@ -191,7 +176,7 @@ it("verification refusal waits through rerenders and a new mount opens one retry
   await refusal;
   await mount(list);
   await requestCount(2);
-  await act(async () => view.render(null));
+  await draw(null);
   await mount(list);
   await requestCount(3);
   expect(tab.nerve.calls[2]).toMatchObject({ method: "GET", path: "/api/v0/issues/a" });
@@ -211,7 +196,7 @@ it("a retry that finds the work item gone has the group it was in read again, an
   await requestCount(2);
   await answer(1, 503);
   expect(list.error).toMatchObject({ status: 503 });
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await requestCount(3);
   nerve.remove("a");
   await answer(2, 404);
@@ -229,7 +214,7 @@ it("a retry has the group shown read again that went stale beside a work item ne
   await answer(1, 503);
   await act(async () => changedElsewhere(tab, moved("b", "A")));
   await requestCount(2);
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await requestCount(3);
   await answer(2, 503);
   await requestCount(4);
@@ -259,7 +244,7 @@ it("remountRetriesRefusedVerificationWhileAnotherWholeIsStillPending", async () 
   await refusal;
   await mount(list);
   await requestCount(3);
-  await act(async () => view.render(null));
+  await draw(null);
   await mount(list);
   await act(async () => vi.advanceTimersByTimeAsync(1));
   expect(tab.nerve.calls).toHaveLength(4);
@@ -290,7 +275,7 @@ it("refusal stays stale without render loops and explicit retry starts one new r
     await vi.advanceTimersByTimeAsync(100);
   });
   expect(tab.nerve.calls).toHaveLength(2);
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await requestCount(3);
   await answer(2);
   expect(list.group("A")?.stale).toBe(false);
@@ -307,7 +292,7 @@ it("a refusal does not consume the first refresh of a group expanded before expl
   });
   // A must not loop; the binding may defer B until the explicit recovery succeeds.
   expect(tab.nerve.calls.filter((call) => call.query.group_key === "A")).toHaveLength(1);
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   await requestCount(3);
   expect(tab.nerve.calls[2]!.query.group_key).toBe("A");
   await answer(2);
@@ -345,7 +330,7 @@ it("switching binding or retiring its root suppresses old followers and new requ
   await requestCount(4);
   tab.app.dispose();
   await answer(3);
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   expect(tab.nerve.calls).toHaveLength(4);
   expect(binding.toast).not.toHaveBeenCalled();
 });
@@ -378,7 +363,7 @@ it.each(["first", "next"])(
       await vi.advanceTimersByTimeAsync(100);
     });
     expect(tab.nerve.calls).toHaveLength(2);
-    await act(async () => container.querySelector("button")!.click());
+    await act(async () => host.querySelector("button")!.click());
     await requestCount(3);
     expect(tab.nerve.calls[2]!.query).toEqual(request.call.query);
     await act(async () => {

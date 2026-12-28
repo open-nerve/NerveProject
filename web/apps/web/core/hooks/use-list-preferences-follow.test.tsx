@@ -4,13 +4,13 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
+import { StoreContext } from "@/hooks/store/store-context";
 
 const state = vi.hoisted(() => ({
-  session: { loginId: "login" },
   route: { workspaceSlug: "ws", projectId: "A" },
   root: { active: true },
   priority: "high",
@@ -21,8 +21,6 @@ const state = vi.hoisted(() => ({
   readError: undefined as unknown,
 }));
 vi.mock("react-router", () => ({ useParams: () => state.route }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: state.session }, publicClient: {} }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => state.failures.push(e) }));
 vi.mock("@/hooks/store/use-issues", () => {
   const issues = {
@@ -39,12 +37,11 @@ vi.mock("@/hooks/store/use-issues", () => {
   };
   return { useIssues: () => ({ issues, issuesFilter }) };
 });
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  state.session.loginId = "login";
+  signedIn("login");
   state.route = { workspaceSlug: "ws", projectId: "A" };
   state.root.active = true;
   state.priority = "high";
@@ -56,7 +53,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function mounted() {
   const root = createRoot(document.createElement("div"));
@@ -65,10 +61,23 @@ async function mounted() {
     follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
     return null;
   }
-  await act(async () => root.render(<Probe />));
+  await act(async () =>
+    root.render(
+      <StoreContext.Provider value={tab.app}>
+        <Probe />
+      </StoreContext.Provider>
+    )
+  );
   return {
     follow,
-    render: () => act(async () => root.render(<Probe />)),
+    render: () =>
+      act(async () =>
+        root.render(
+          <StoreContext.Provider value={tab.app}>
+            <Probe />
+          </StoreContext.Provider>
+        )
+      ),
     close: () => act(async () => root.unmount()),
   };
 }
@@ -124,9 +133,9 @@ for (const ending of ["permission ABA", "route ABA", "session ABA", "unmount"] a
       state.route = { workspaceSlug: "ws", projectId: "A" };
       await host.render();
     } else if (ending === "session ABA") {
-      state.session.loginId = "other-login";
+      signedIn("other-login");
       tab.app.dispose();
-      state.session.loginId = "login";
+      signedIn("login");
     } else await host.close();
     state.priority = "low";
     if (outcome === "success") held.answer(undefined);

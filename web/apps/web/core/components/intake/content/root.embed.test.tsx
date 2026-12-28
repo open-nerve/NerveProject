@@ -6,27 +6,17 @@ import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { button, click, find, root, settle } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { StoreContext } from "@/hooks/store/store-context";
-import type { RootStore } from "@/store/root.store";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 import type { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
-import {
-  answer,
-  buttonSaying,
-  callTo,
-  chooseFromMenu,
-  detailRegion,
-  dialogNamed,
-  page,
-  settled,
-  shown,
-  useIntakePageFixture,
-} from "../fake-intake-page";
+import { answer, callTo, chooseFromMenu, detailRegion, page, shown, useIntakePageFixture } from "../fake-intake-page";
 import { IntakeContentRoot } from "./root";
 import type { IntakeSelectionPort } from "./selection-port";
+import { isSeen } from "@/lib/fake-look";
 
 // The detail region of a work item of a project's intake embedded in the notifications page's preview (P5b spec 2.5,
 // R17, R30): its port the embed's, no intake page around it. Its headers draw no navigation (no previous, next or list
@@ -39,14 +29,6 @@ import type { IntakeSelectionPort } from "./selection-port";
 // the modals are real (the accept modal's form a stand-in), nerve a fake; the session is fake-intake-page.tsx's.
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), where: "", fails: [] as ((error: unknown) => void)[] }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p>{props.title}</p>,
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p>{props.title}</p>,
@@ -129,7 +111,7 @@ function Where() {
 /** Draws the detail region of i-x of p-web (its project WEB) in the notifications page, given selection. */
 const drawn = (selection: IntakeSelectionPort = port) =>
   act(async () =>
-    page.root.render(
+    root.render(
       <StoreContext.Provider value={page.tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
           <MemoryRouter initialEntries={["/acme/notifications"]}>
@@ -150,7 +132,7 @@ async function embedded(intake: IssueIntake = intakeOf("pending")) {
 async function confirm(intake: IssueIntake) {
   await answer(callTo("POST", TRIAGE), json(200, detailOf("x", { intake, sequence_id: 7 })));
   await answer(callTo("GET", ISSUE), json(200, detailOf("x", { intake, sequence_id: 7 })));
-  await settled();
+  await settle();
 }
 const named = (label: string) => [...detailRegion()!.querySelectorAll<HTMLElement>(`[aria-label="${label}"]`)];
 /** The wide header's link that opens the work item. */
@@ -166,7 +148,12 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
     expect(named("intake_issue.a11y.next")).toEqual([]);
     expect(named("intake_issue.a11y.list_toggle")).toEqual([]);
     const closes = [...detailRegion()!.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]')];
-    expect(closes.map((button) => !!button.closest(".lg\\:hidden"))).toEqual([false, true]);
+    // one on a wide screen, the other on a narrow one
+    const seenAt = (width: number) => closes.map((control) => isSeen(control, { width }));
+    expect([seenAt(1280), seenAt(800)]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
     await act(async () => closes[0]!.click());
     expect(port.close).toHaveBeenCalledOnce();
     expect(port.leave).not.toHaveBeenCalled();
@@ -174,12 +161,12 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
 
   it("stays on a work item an admin declined, the focus on the embed's region (no primary action)", async () => {
     await embedded();
-    await act(async () => buttonSaying("intake_issue.actions.decline", detailRegion()!)!.click());
-    await act(async () => buttonSaying("decline", dialogNamed("intake_issue.modals.decline.title"))!.click());
+    await click("intake_issue.actions.decline", detailRegion());
+    await click("decline", find("dialog", "intake_issue.modals.decline.title"));
     await confirm(intakeOf("declined"));
     expect(port.leave).not.toHaveBeenCalled();
     expect(port.close).not.toHaveBeenCalled();
-    expect(dialogNamed("intake_issue.modals.decline.title")).toBeUndefined();
+    expect(find("dialog", "intake_issue.modals.decline.title")).toBeUndefined();
     expect(document.activeElement).toBe(detailRegion());
     expect(port.region.current).toBe(detailRegion());
   });
@@ -187,34 +174,32 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
   it("stays on a work item an admin snoozed, the focus on the new header's primary action (accepting)", async () => {
     await embedded();
     await chooseFromMenu("wide", "intake_issue.actions.snooze");
-    await act(async () =>
-      buttonSaying("intake_issue.actions.snooze", dialogNamed("intake_issue.modals.snooze.title"))!.click()
-    );
+    await click("intake_issue.actions.snooze", find("dialog", "intake_issue.modals.snooze.title"));
     await confirm(intakeOf("snoozed", new Date(2026, 10, 26).toISOString()));
     expect(port.leave).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(buttonSaying("intake_issue.actions.accept", detailRegion()!));
+    expect(document.activeElement).toBe(button("intake_issue.actions.accept", detailRegion()));
   });
 
   it("stays on a work item an admin accepted, once the accept modal closes, the focus on the embed's region", async () => {
     await embedded();
-    await act(async () => buttonSaying("intake_issue.actions.accept", detailRegion()!)!.click());
-    await act(async () => buttonSaying("confirm accept", document.querySelector('[aria-label="accept"]')!)!.click());
+    await click("intake_issue.actions.accept", detailRegion());
+    await click("confirm accept", document.querySelector('[aria-label="accept"]'));
     await confirm(intakeOf("accepted"));
     expect(document.querySelector('[aria-label="accept"]')).toBeNull();
     expect(port.leave).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(detailRegion());
     // accepted, it is read-only, and it opens in the browse page
-    expect(buttonSaying("intake_issue.actions.accept", detailRegion()!)).toBeUndefined();
+    expect(find("button", "intake_issue.actions.accept", detailRegion())).toBeUndefined();
     expect(openLink()?.getAttribute("href")).toBe(BROWSE);
   });
 
   it("leaves a work item the caller deleted: the port's leave, for none", async () => {
     await embedded();
     await chooseFromMenu("wide", "intake_issue.actions.delete");
-    await act(async () => buttonSaying("delete", dialogNamed("intake_issue.modals.delete.title"))!.click());
+    await click("delete", find("dialog", "intake_issue.modals.delete.title"));
     await answer(callTo("DELETE", "/api/v0/intake-issues/i-x"), noContent());
     await answer(callTo("GET", ISSUE), problem(404, "issue.not_found"));
-    await settled();
+    await settle();
     expect(port.leave).toHaveBeenCalledExactlyOnceWith("i-x", undefined);
   });
 });
@@ -248,8 +233,8 @@ describe("opening and copying from the embed (R30)", () => {
 
   it("copies the browse page's address of a pending one, not the intake page's", async () => {
     await embedded();
-    await act(async () => buttonSaying("intake_issue.actions.copy", detailRegion()!)!.click());
-    await settled();
+    await click("intake_issue.actions.copy", detailRegion());
+    await settle();
     expect(held.copy).toHaveBeenCalledExactlyOnceWith(BROWSE);
   });
 });
@@ -261,7 +246,7 @@ describe("the embed's close before its detail shows (T11 m1)", () => {
   const failed = async () => {
     await act(async () => until(() => held.fails.length === 1, "the region's read"));
     await act(async () => held.fails[0]!(refusal(503, "service.unavailable")));
-    await settled();
+    await settle();
     expect(detailRegion()!.querySelector('[role="alert"]')).toBeTruthy();
   };
 
@@ -278,7 +263,7 @@ describe("the embed's close before its detail shows (T11 m1)", () => {
   it("is drawn above the read's failure and its retry: pressed, the port's close", async () => {
     await drawn();
     await failed();
-    expect(buttonSaying("common.retry", detailRegion()!)).toBeTruthy();
+    expect(find("button", "common.retry", detailRegion())).toBeTruthy();
     expect(closes()).toHaveLength(1);
     await act(async () => closes()[0]!.click());
     expect(port.close).toHaveBeenCalledOnce();

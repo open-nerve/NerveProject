@@ -44,8 +44,8 @@ type Alert = {
   primaryButtonText?: { default: string; loading: string };
   secondaryButtonText?: string;
 };
-/** A context menu: its items, each by its key, with whether it shows. */
-type ContextItems = { items: { key: string; shouldRender?: boolean }[] };
+/** A context menu: its items, each by its key, with its name and whether it shows. */
+type ContextItems = { items: { key: string; title?: string; shouldRender?: boolean }[] };
 /** An item of a menu: the link it is, if one, its title, and what a click on it does. */
 type MenuEntry = { children?: ReactNode; render?: ReactElement; title?: string; onClick?: () => void };
 
@@ -162,7 +162,7 @@ export const EModalPosition = { CENTER: "center" };
 export const EModalWidth = { XXL: "xxl" };
 
 /** Picks the option of a select whose label is label: the select gives the page that option's value, as a click would. */
-export function pick(select: Select, label: string) {
+export function chooseIn(select: Select, label: string) {
   const options = Children.toArray(select.children).filter(isValidElement<{ value: unknown; children?: ReactNode }>);
   const option = options.find((element) => element.props.children === label);
   if (!option) throw new Error(`the select offers no ${label}`);

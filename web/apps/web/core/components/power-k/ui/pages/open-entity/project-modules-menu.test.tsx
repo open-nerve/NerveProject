@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { refusal } from "@/lib/fake-refusal";
@@ -29,8 +29,6 @@ const held = vi.hoisted(() => ({
   project: {} as Partial<Project>,
   select: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-project", () => ({
@@ -42,40 +40,22 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   held.select.mockReset();
   held.modules = listedModules();
   held.project = {};
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   // oxlint-disable-next-line no-extend-native -- restores jsdom's own after the stand-in.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const options = () => [...host.querySelectorAll('[role="option"]')];
 
 /** The read of the project's modules its wrapper makes on its pages (use-project-fetch.ts), by its key. */
@@ -92,17 +72,15 @@ async function opened(caller: Caller, project: Partial<Project> = {}, wrapped = 
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects, project });
   const context = contextOf({ params: { workspaceSlug: acme.slug, projectId: web.id } });
-  await act(async () =>
-    root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        {wrapped && <WrapperRead projectId={web.id} />}
-        <Command shouldFilter={false}>
-          <Command.List>
-            <PowerKOpenProjectModulesMenu context={context} handleSelect={held.select} />
-          </Command.List>
-        </Command>
-      </SWRConfig>
-    )
+  await draw(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      {wrapped && <WrapperRead projectId={web.id} />}
+      <Command shouldFilter={false}>
+        <Command.List>
+          <PowerKOpenProjectModulesMenu context={context} handleSelect={held.select} />
+        </Command.List>
+      </Command>
+    </SWRConfig>
   );
   await settle();
   return web;

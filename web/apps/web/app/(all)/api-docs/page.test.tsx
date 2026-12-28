@@ -23,11 +23,9 @@ vi.mock("rapidoc", () => {
   customElements.define("rapi-doc", RapiDoc);
   return { default: { RapiDoc } };
 });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const apiDocument = { openapi: "3.1.0", info: { title: "Nerve API", version: "0.1.0" }, paths: {} };
 const caught: unknown[] = [];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;
 beforeAll(async () => {
   // the page's lazy renderer, loaded before the page asks for it
@@ -43,8 +41,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 /** Nerve's answer to the document's request, the request recorded. */

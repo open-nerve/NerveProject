@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authMiddleware } from "./auth-middleware";
 import { RecordingLock, SharedStorage } from "./fake-browser";
 import { FakeNerve, json } from "./fake-nerve";
@@ -25,7 +25,7 @@ const Z = "abababababababababababababababab";
 
 /**
  * A tab in the session X, or signed out, and the client of its stores, built as the app builds it: for the
- * session the tab is in as it loads, before the first refresh has decided it (store-context.tsx).
+ * session the tab is in as it loads, before the first refresh has decided it (store-provider.tsx).
  */
 async function setUp(record = true) {
   const storage = new SharedStorage();
@@ -56,9 +56,6 @@ async function setUp(record = true) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("a client bound to a session", () => {

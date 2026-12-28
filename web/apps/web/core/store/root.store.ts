@@ -73,7 +73,7 @@ export class RootStore {
   observeProfileRead: ObserveProfileRead = (owner, read) => this.asset.images.observe(owner, read);
 
   /**
-   * The stores of one session, the one api is bound to: store-context.tsx builds a RootStore for each session
+   * The stores of one session, the one api is bound to: store-provider.tsx builds a RootStore for each session
    * of the tab. The services the stores build on nerve's API send through api, and a store reaches the others
    * through its own RootStore, so the stores act for that session only, even after the tab has moved on to
    * another (M2 design 7.1). The instance's information, the address's parameters and the sidebars are the
@@ -109,7 +109,7 @@ export class RootStore {
 
   /**
    * Releases the project filters' reaction to the address's workspace: it is registered on the page's RouterStore,
-   * which goes on with the next session (v0 design 7.7, M3 design 7.1). store-context.tsx calls it as the next
+   * which goes on with the next session (v0 design 7.7, M3 design 7.1). store-provider.tsx calls it as the next
    * session's RootStore takes over, so that a retired session's project filters no longer follow the address. It also
    * retires the issue root and its permission observation. The cycle and module filters of planning keep each
    * project's by its id and follow no address: there is nothing of theirs to release (P5a spec R4, P6a spec R4).

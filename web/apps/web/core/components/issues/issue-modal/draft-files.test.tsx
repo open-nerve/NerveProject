@@ -4,24 +4,16 @@ import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { click } from "@/lib/fake-dom";
 import { problem } from "@/lib/auth/fake-nerve";
-import type { RootStore } from "@/store/root.store";
 import { imageFile, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { toasts } from "@/lib/fake-toast";
 import { editor, paste } from "../fake-body-images";
 import { draftFilesTab } from "./fake-draft-files";
 
 const m = vi.hoisted(() => ({ projects: [] as string[] }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "drafts" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "drafts" }) }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({}) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
@@ -53,15 +45,6 @@ let tab: Awaited<ReturnType<typeof draftFilesTab>>;
 let legacy: ReturnType<typeof watchLegacyFileTraffic>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {
@@ -74,7 +57,6 @@ beforeEach(async () => {
     getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
     getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
   });
-  toasts.length = 0;
   tab = await draftFilesTab();
   legacy = watchLegacyFileTraffic(tab);
   m.projects = [tab.project.id];
@@ -82,9 +64,6 @@ beforeEach(async () => {
 afterEach(async () => {
   const leaks = legacy.leaks();
   await tab.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
 const image = (id: string) => `<image-component src="${id}"></image-component>`;
@@ -181,7 +160,7 @@ it.each(["attachment", "image"] as const)(
     await tab.waitFor(() => tab.puts.length === 1, "pending PUT");
     await tab.chooseProject(tab.project.id);
     await tab.submit();
-    await tab.click("add_to_project");
+    await click("add_to_project");
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(tab.calls("PATCH", /\/drafts\//)).toEqual([]);
     expect(tab.calls("POST", /\/publish$/)).toEqual([]);
@@ -189,8 +168,8 @@ it.each(["attachment", "image"] as const)(
       kind === "attachment" ? "content_files.draft.transfer_busy" : "editor_is_not_ready_to_discard_changes"
     );
     expect(tab.files()).not.toBeNull();
-    if (kind === "attachment") await tab.click("content_files.cancel_upload", tab.files()!);
-    else await tab.click("common.cancel");
+    if (kind === "attachment") await click("content_files.cancel_upload", tab.files()!);
+    else await click("common.cancel");
     expect(tab.puts[0]!.signal?.aborted).toBe(true);
     // A cancelled image leaves its empty placeholder, which the user removes before the draft can be saved.
     if (kind === "image") await removePlaceholder();
@@ -262,18 +241,18 @@ it("a lost prepare answer is found and explicitly discarded before the saved dra
   expect(tab.calls("DELETE", /\/api\/v0\/assets\//)).toEqual([]);
   const attachmentsRead = () => tab.calls("GET", `/api/v0/drafts/${draft.id}/attachments`).length;
   const before = attachmentsRead();
-  await tab.click("add_to_project");
+  await click("add_to_project");
   await tab.waitFor(() => tab.calls("POST", `/api/v0/drafts/${draft.id}/publish`).length === 1, "refused publish");
   expect(tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)).toHaveLength(1);
   // The refusal keeps the form; the draft's files come back under a fresh lifetime and point to the review.
   await tab.waitFor(() => attachmentsRead() === before + 1, "fresh attachment read");
   expect(document.body.textContent).toContain("content_files.draft.publish_blocked");
-  await tab.click("content_files.preparations.open", tab.files()!);
+  await click("content_files.preparations.open", tab.files()!);
   await tab.waitFor(() => tab.files()!.textContent!.includes("notes.txt"), "unknown pending file");
-  await tab.click("content_files.discard notes.txt");
-  await tab.click("content_files.confirm_discard");
+  await click("content_files.discard notes.txt");
+  await click("content_files.confirm_discard");
   await tab.waitFor(() => tab.calls("DELETE", /\/api\/v0\/assets\//).length === 1, "explicit discard");
-  await tab.click("add_to_project");
+  await click("add_to_project");
   await tab.waitFor(() => tab.issues.length === 1, "published");
   expect(tab.calls("POST", `/api/v0/drafts/${draft.id}/publish`)).toHaveLength(2);
   expect(tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)).toHaveLength(2);
@@ -300,7 +279,7 @@ it.each(["publish", "move"] as const)(
     await paste("<p>Typed</p>");
     const { publish, update } = tab.control;
     tab.control.publish = tab.control.update = (call) => call.answer(problem(503, "server_busy"));
-    if (command === "publish") await tab.click("add_to_project");
+    if (command === "publish") await click("add_to_project");
     else {
       await tab.chooseProject(tab.project.id);
       await tab.submit();

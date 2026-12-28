@@ -1,46 +1,29 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
-import type { RootStore } from "@/store/root.store";
+import { button, press } from "@/lib/fake-dom";
+import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { CalendarMonthsDropdown, CalendarOptionsDropdown } from ".";
 
 // The names of the calendar's month picker and options, for one who does not see their icons, and the weekends' switch.
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(2026, 11, 1) });
 });
 afterEach(async () => tab.close());
 
 const named = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
-const press = (element: HTMLElement) =>
-  act(async () => {
-    element.click();
-    await vi.advanceTimersByTimeAsync(300);
-  });
 
 it("names the arrows of the month picker by the years they go to", async () => {
   await tab.render(<CalendarMonthsDropdown calendarLayout="month" />);
-  await press(selectionButton("December 2026"));
-  await press(named("issue.calendar.previous_year")!);
-  expect(selectionButton("December 2025")).toBeDefined();
-  await press(named("issue.calendar.next_year")!);
-  await press(named("issue.calendar.next_year")!);
-  expect(selectionButton("December 2027")).toBeDefined();
+  await press("December 2026");
+  await press(named("issue.calendar.previous_year"));
+  expect(button("December 2025")).toBeDefined();
+  await press(named("issue.calendar.next_year"));
+  await press(named("issue.calendar.next_year"));
+  expect(button("December 2027")).toBeDefined();
 });
 
 it("names each layout, and a week it holds no days of, in the page's language", async () => {
@@ -54,10 +37,10 @@ it("names each layout, and a week it holds no days of, in the page's language", 
       <CalendarOptionsDropdown calendarLayout="week" showWeekends={false} updateCalendar={() => {}} />
     </>
   );
-  expect(selectionButton("issue.calendar.week_view")).toBeDefined();
-  await press(named("common.options")!);
-  expect(selectionButton("issue.calendar.month_layout").querySelector("svg")).toBeNull();
-  expect(selectionButton("issue.calendar.week_layout").querySelector("svg")).not.toBeNull();
+  expect(button("issue.calendar.week_view")).toBeDefined();
+  await press(named("common.options"));
+  expect(button("issue.calendar.month_layout").querySelector("svg")).toBeNull();
+  expect(button("issue.calendar.week_layout").querySelector("svg")).not.toBeNull();
 });
 
 /** The weekends' switch and the text it stands with, its label. */
@@ -79,12 +62,12 @@ it.each(
       <CalendarOptionsDropdown calendarLayout="month" showWeekends={false} updateCalendar={(c) => changes.push(c)} />
     );
     // by its name, not by its text, which a narrow window hides
-    await press(named("common.options")!);
+    await press(named("common.options"));
     expect(weekends.switch()!.getAttribute("aria-label")).toBe("common.actions.show_weekends");
     expect(weekends.switch()!.closest("button")).toBeNull();
     expect(weekends.text()!.textContent).toBe("common.actions.show_weekends");
 
-    await press(weekends[pressed]()!);
+    await press(weekends[pressed]());
     expect(changes).toEqual([{ show_weekends: true }]);
     expect(weekends.switch() !== null).toBe(open);
   }

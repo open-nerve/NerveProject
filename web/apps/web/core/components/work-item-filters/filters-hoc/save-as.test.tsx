@@ -11,6 +11,7 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import type { IssueListDisplayFilters, ProjectPreferences } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { find, settle } from "@/lib/fake-dom";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "@/components/issues/issue-layouts/roots/project-layout-root";
 import {
@@ -21,32 +22,16 @@ import {
   modulePreferencesOf,
   planningPageTab,
 } from "@/components/issues/issue-layouts/roots/fake-planning-page";
-import { settle } from "@/components/common/fake-quick-actions";
 import { field, fill, submit } from "@/components/views/fake-view-dialog";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
-import type { RootStore } from "@/store/root.store";
-import { buttonOf, viewSavingTab } from "./fake-view-saving";
+import { viewSavingTab } from "./fake-view-saving";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
@@ -71,7 +56,7 @@ afterEach(async () => {
 /** Saves the page's view as "Mine" from its filters row: the dialog starts with no name; gives what was sent. */
 async function saveAs() {
   await settle();
-  const save = buttonOf("common.filter_options.save_view");
+  const save = find("button", "common.filter_options.save_view");
   expect(save, "Save view").toBeDefined();
   await act(async () => save!.click());
   await settle();
@@ -84,7 +69,6 @@ async function saveAs() {
 
 it("saves the project's page as a view of its conditions and of the display its preferences hold", async () => {
   const tab = await issueSelectionTab();
-  bound.app = tab.app;
   close = tab.close;
   bound.params = { workspaceSlug: "ws", projectId: "A" };
   creations = () => tab.nerve.to("/api/v0/projects/A/views").filter((call) => call.method === "POST");
@@ -124,7 +108,6 @@ it.each([
   ["a module's", EIssuesStoreType.MODULE, { module_id: [M1] }],
 ] as const)("saves %s page as a view of its conditions and its own term, with its display", async (_, type, term) => {
   const page = await planningPageTab(type, ADMIN);
-  bound.app = page.app;
   close = page.close;
   const cycle = type === EIssuesStoreType.CYCLE;
   bound.params = { workspaceSlug: "ws", projectId: "A", ...(cycle ? { cycleId: C1 } : { moduleId: M1 }) };
@@ -147,7 +130,6 @@ it("saves a view's page as a new view of its draft: its conditions and its displ
     role: 20,
     view: { display_filters: { ...preferencesOf().display_filters, ...GROUPED } },
   });
-  bound.app = page.app;
   close = page.close;
   bound.params = { workspaceSlug: "ws", projectId: "A", viewId: page.view.id };
   creations = () => page.nerve.to("/api/v0/projects/A/views").filter((call) => call.method === "POST");

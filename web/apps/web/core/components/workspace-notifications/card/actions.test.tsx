@@ -1,16 +1,27 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
+import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
 import type { Notification } from "@nerve/api-client";
-import { answer, cardOf, cards, changeState, listRead, noteOf, pageState, renderList } from "../fake-notification-list";
-import { press } from "../sidebar/fake-header-menus";
+import {
+  answer,
+  cardOf,
+  cards,
+  changeState,
+  listRead,
+  noteOf,
+  pageState,
+  renderList,
+  tab,
+} from "../fake-notification-list";
+import { signedIn } from "@/lib/auth/fake-tab";
+import { isSeen, look, takesPointer, type Seen } from "@/lib/fake-look";
+import { click, host, settle, strike } from "@/lib/fake-dom";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
@@ -22,57 +33,9 @@ import { press } from "../sidebar/fake-header-menus";
 // session it was sent in. The store and HTTP are real; SWR is, with the test's cache. @nerve/i18n's text is its key,
 // then the values it was given.
 
-const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// the card's custom snooze dialog reads the profile (DateDropdown); it is never opened here
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z") });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  // Headless UI's menu watches its button's place as it closes, which jsdom cannot measure
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  toasts.length = 0;
-  fixture.session.loginId = "one";
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-const nerve = () => fixture.tab.nerve;
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(50));
+const nerve = () => tab.nerve;
 const one = noteOf("One", 1);
 const read = noteOf("Two", 2, { read_at: "2026-11-19T09:00:00Z" });
 const snoozed = noteOf("Later", 3, { snoozed_till: "2026-11-21T08:30:00Z" });
@@ -91,12 +54,11 @@ async function patched(n: Notification, before = 0): Promise<Call> {
   await act(async () => until(() => patches(n).length > before, "the change"));
   return patches(n)[before]!;
 }
-const click = (button: HTMLButtonElement | undefined) => act(async () => button?.click());
 const success = (key: string) => ({ type: "success", title: "toast.success", message: `notification.toasts.${key}` });
 
 /** The list at acme's address shows the notifications nerve gives in the view change makes, if any. */
 async function listed(notifications: Notification[], change?: Parameters<typeof changeState>[0]) {
-  await renderList(root, cache);
+  await renderList();
   if (change === undefined) return answer(await listRead(nerve(), 0), pageOf(notifications));
   await answer(await listRead(nerve(), 0), pageOf([]));
   await changeState(change);
@@ -119,12 +81,15 @@ describe("NotificationActions", () => {
       expect(button.tabIndex).toBe(0);
       // shown, and pressed by a pointer, as the card is hovered, as it holds the focus, and where nothing hovers;
       // nothing hides it from the keyboard until then (Tab reaches it)
-      const classes: string[] = [];
-      for (let at: Element | null = button; at && at !== card; at = at.parentElement) classes.push(...at.classList);
-      expect(classes).not.toContain("hidden");
-      expect(classes).toEqual(expect.arrayContaining(["opacity-0", "pointer-events-none"]));
-      for (const when of ["group-hover", "group-focus-within", "[@media(hover:none)]"])
-        expect(classes).toEqual(expect.arrayContaining([`${when}:opacity-100`, `${when}:pointer-events-auto`]));
+      const offered = (seen?: Seen) => [isSeen(button, seen), takesPointer(button, seen)];
+      expect(offered()).toEqual([false, false]);
+      const around = [button, button.parentElement!, button.parentElement!.parentElement!];
+      expect(around.flatMap((each) => [look(each, "display"), look(each, "visibility")])).not.toContain("none");
+      expect(offered({ over: card.querySelector("button")! })).toEqual([true, true]);
+      expect(offered({ pointer: false })).toEqual([true, true]);
+      act(() => button.focus());
+      expect(offered()).toEqual([true, true]);
+      act(() => button.blur());
     }
   });
 
@@ -144,7 +109,7 @@ describe("NotificationActions", () => {
       "notification.card.actions.mark_read WEB-3 Later",
       "notification.card.actions.snooze WEB-3 Later",
     ]);
-    await press(action("WEB-3 Later", "snooze")!, "Enter");
+    await strike(action("WEB-3 Later", "snooze")!, "Enter");
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
     expect(items[0]).toBe("notification.options.mark_unsnooze");
   });
@@ -195,7 +160,7 @@ describe("NotificationActions", () => {
     await listed([one]);
     await click(action("WEB-1 One", "archive"));
     (await patched(one)).answer(problem(503, "server_busy"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(cards(host)).toEqual(["WEB-1 One"]);
   });
@@ -206,7 +171,7 @@ describe("NotificationActions", () => {
     expect(pageState.current.selected?.notificationId).toBe(read.id);
     await click(action("WEB-2 Two", "archive"));
     (await patched(read)).answer(problem(404, "notification.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.notification_not_found" }]);
     expect(cards(host)).toEqual(["WEB-1 One"]);
     expect(pageState.current.selected).toBeUndefined();
@@ -220,7 +185,7 @@ describe("NotificationActions", () => {
     await click(action("WEB-1 One", "mark_read"));
     await click(action("WEB-1 One", "archive"));
     await answer(marked, { ...one, read_at: "2026-11-20T12:00:00Z" });
-    await settled();
+    await settle();
     expect(patches(one)).toHaveLength(1);
     expect(actionsOf("WEB-1 One").map((button) => button.disabled)).toEqual([false, false, false]);
   });
@@ -232,9 +197,9 @@ describe("NotificationActions", () => {
     await listed([one]);
     await click(action("WEB-1 One", "mark_read"));
     const marked = await patched(one);
-    fixture.session.loginId = "two";
+    signedIn("two");
     marked.answer(reply());
-    await settled();
+    await settle();
     expect(toasts).toEqual([]);
   });
 });

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
+import { dialog, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { SessionState } from "@/lib/auth/token-manager";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { WebhooksStore } from "@/store/workspace/webhooks.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
+import { sessionIs } from "@/lib/auth/fake-tab";
 
 // A webhook's page (M8 P4 spec 2.5, R10) as its route gives it: its content keyed by the webhook's id; the webhook the
 // route's workspace has alone (use-route-webhook.ts), so that one nerve finds not, will not show the caller, or shows
@@ -22,14 +22,10 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // after each test.
 
 const held = vi.hoisted(() => ({
-  session: { status: "signed-out" } as SessionState,
   store: undefined as unknown,
   navigate: undefined as unknown,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -68,29 +64,20 @@ const W = "workspace_settings.settings.webhooks";
 /** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
 let logins = 0;
 let nerve: FakeNerve;
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.stubEnv("TZ", "America/Los_Angeles");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
-  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   router?.dispose();
   router = undefined;
-  vi.restoreAllMocks();
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -111,10 +98,9 @@ async function render(webhookId: string) {
     { initialEntries: [`/acme/settings/webhooks/${webhookId}`] }
   );
   router = made;
-  await act(async () => root.render(<RouterProvider router={made} />));
+  await draw(<RouterProvider router={made} />);
   await settle();
 }
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const reads = (webhookId: string) => nerve.calls.filter((call) => call.path === `/api/v0/webhooks/${webhookId}`);
 /** nerve answers the k-th read of the webhook with response. */
 async function answer(webhookId: string, response: Response, k = 0) {
@@ -129,12 +115,7 @@ async function shown(webhook: Webhook) {
 }
 const buttons = () => [...document.querySelectorAll("button")].map((button) => button.textContent);
 const actions = () => [buttons(), document.querySelectorAll('[role="switch"], form, [role="dialog"]').length];
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const url = () => host.querySelector<HTMLInputElement>("input[inputmode='url']");
-const press = async (name: string) => {
-  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
-  await settle();
-};
 /** What the page says of a webhook it cannot show: the same for every reason, which it does not tell. */
 const NOT_FOUND = { text: `${W}.detail.not_found${W}.detail.back`, back: "/acme/settings/webhooks" };
 const notFound = () => ({ text: host.textContent, back: host.querySelector("a")?.getAttribute("href") });

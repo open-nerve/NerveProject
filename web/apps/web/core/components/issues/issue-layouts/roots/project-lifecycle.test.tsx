@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, StrictMode, type ReactNode } from "react";
+import { act, StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import type { RootStore } from "@/store/root.store";
+import { dialog } from "@/lib/fake-dom";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -15,48 +15,20 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
+import { cardOf, deleteZone } from "../fake-issue-drag";
+import { dragBy } from "@/lib/fake-drag";
 
-type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
-type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
 const bound = vi.hoisted(() => ({
-  app: undefined as RootStore | undefined,
-  drops: new Map<Element, Drop>(),
-  drags: new Map<Element, Drag>(),
   scrolls: new Set<Element>(),
 }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// Only browser viewport/drag transport are replaced; root, loading gate, rows, modal and stores are real.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) => (as === "tr" ? <tr>{children}</tr> : children),
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
   autoScrollForElements: ({ element }: { element: Element }) => {
     bound.scrolls.add(element);
     return () => bound.scrolls.delete(element);
-  },
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  dropTargetForElements: (options: Drop) => {
-    bound.drops.set(options.element, options);
-    return () => bound.drops.delete(options.element);
-  },
-  draggable: (options: Drag) => {
-    bound.drags.set(options.element, options);
-    return () => bound.drags.delete(options.element);
   },
 }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
@@ -69,14 +41,10 @@ const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const deletes = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: 20 }));
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  bound.drops.clear();
-  bound.drags.clear();
   bound.scrolls.clear();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 async function mount(
@@ -123,18 +91,12 @@ async function mount(
   if (answer) await act(async () => lists()[0]!.answer(json(200, list(layout, grouped))));
   return prefs;
 }
-async function requestDelete(id = "parent") {
-  const source = [...bound.drags.values()].find((drag) => drag.getInitialData!({} as never).id === id)!;
-  expect(source).toBeDefined();
-  const target = [...bound.drops.values()].find((drop) => drop.getData!({} as never).type === "DELETE")!;
-  await act(async () =>
-    target.onDrop!({
-      source: { element: source.element, data: source.getInitialData!({} as never) },
-      location: { initial: { dropTargets: [{ data: { type: "COLUMN", groupId: "state" } }] } },
-    } as never)
-  );
+/** Drags the parent's card to where the board has it deleted, and drops it. */
+async function requestDelete() {
+  const drag = await dragBy(cardOf("parent"));
+  expect(await drag!.over(deleteZone().zone)).toBe(true);
+  await drag!.drop();
 }
-const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
 it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, follows it to the next one, and releases it on host end", async () => {

@@ -4,7 +4,7 @@
  */
 import { seedAccount } from "@/store/user/fake-account";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -27,9 +27,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // The members of a project (M3 design 7.3), against a fake nerve that answers each request when the test says. The
 // caller is ann, the admin of acme and of web, whose address the tab has; ops is acme's other project, and his other
 // workspace, beta, has lab.
-
-// The account's store reads the tab's session as it fetches the account, which no test here does.
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 const acme = workspaceOf("acme", { role: 20 });
 const beta = workspaceOf("beta");
@@ -80,9 +77,6 @@ async function loaded() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("ProjectMemberStore, the members", () => {

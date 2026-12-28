@@ -1,22 +1,19 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
+import { button, dialog, draw, escape, press, settle } from "@/lib/fake-dom";
 import {
   choose,
-  dialog,
-  dialogButton,
   itemOf,
   offered,
   openMenu,
   openRightClickMenu,
   row,
-  settle,
   where,
 } from "@/components/common/fake-quick-actions";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -35,8 +32,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -44,31 +39,8 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("./modal", () => ({ CycleCreateUpdateModal: () => null }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ARCHIVED = "2026-11-01T09:00:00Z";
@@ -84,7 +56,7 @@ async function at(page: string, fields: Partial<Cycle>) {
   const retro = cycleOf(web, "Retro", { status: "upcoming" });
   held.cycles = standInCycles([sprint, retro]);
   const project = `/${acme.slug}/projects/${web.id}`;
-  await act(async () => root.render(<CyclePages path={`${project}/${page.replace("<id>", sprint.id)}`} />));
+  await draw(<CyclePages path={`${project}/${page.replace("<id>", sprint.id)}`} />);
   await settle();
   return { sprint, retro, project };
 }
@@ -92,18 +64,6 @@ const address = () => `${where.location?.pathname}${where.location?.search}`;
 const title = () => document.getElementById(dialog()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const positive = () =>
   [...(dialog()?.querySelectorAll<HTMLElement>("[tabindex]") ?? [])].filter((el) => el.tabIndex > 0);
-const press = async (text: string) => {
-  await act(async () => dialogButton(text)?.click());
-  await settle();
-};
-const escape = async () => {
-  await act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
-  await settle();
-};
 /** Leaves the page as a Back would, for a page of another project's. */
 const leave = async () => {
   await act(async () => where.navigate?.("/acme/projects/elsewhere/issues"));
@@ -142,7 +102,7 @@ it.each([
     expect(title()).toBe("project_cycles.delete.title");
     expect(dialog()?.textContent).toContain("project_cycles.delete.body Sprint");
     expect(positive()).toEqual([]);
-    await press("delete");
+    await press("delete", dialog());
     expect(held.cycles.remove.mock.calls).toEqual([[sprint.id]]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await held.cycles.answer();
@@ -159,10 +119,10 @@ it.each([
 ] as const)("lets nothing close the dialog while its $what is out", async ({ page, fields, item, sent }) => {
   const { sprint } = await at(page, fields);
   await choose(sprint.id, `common.actions.${item}`);
-  await press(item);
+  await press(item, dialog());
   expect(held.cycles[sent]).toHaveBeenCalledOnce();
   await escape();
-  expect(dialogButton("cancel")?.disabled).toBe(true);
+  expect(button("cancel", dialog()).disabled).toBe(true);
   expect(dialog()).not.toBeNull();
 });
 
@@ -185,14 +145,14 @@ it.each([
 ] as const)("keeps the dialog when nerve refuses its $what, saying why, never success", async (refused) => {
   const { sprint, project } = await at("cycles/<id>", refused.fields);
   await choose(sprint.id, `common.actions.${refused.item}`);
-  await press(refused.item);
+  await press(refused.item, dialog());
   await held.cycles.refuse(refused.error);
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: refused.why }]);
   expect(dialog()).not.toBeNull();
   expect(row(sprint.id)).not.toBeNull();
   expect(address()).toBe(`${project}/cycles/${sprint.id}`);
   // sent again, made: it closes then, and only then says so
-  await press(refused.item);
+  await press(refused.item, dialog());
   await held.cycles.answer();
   expect(toasts.map(({ type }) => type)).toEqual(["error", "success"]);
   expect(dialog()).toBeNull();
@@ -206,7 +166,7 @@ it.each(["cycles?peekCycle=c-WEB-Retro", "cycles/<id>"])(
     expect(title()).toBe("project_cycles.archive.title Sprint");
     expect(dialog()?.textContent).toContain("project_cycles.archive.body");
     expect(positive()).toEqual([]);
-    await press("archive");
+    await press("archive", dialog());
     expect(held.cycles.archive.mock.calls).toEqual([[sprint.id]]);
     expect([dialog() === null, toasts]).toEqual([false, []]);
     await held.cycles.answer();
@@ -334,7 +294,7 @@ it.each(lateSettlings)(
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { sprint } = await at("cycles/<id>", fields);
     await choose(sprint.id, `common.actions.${item}`);
-    if (confirm) await press(item);
+    if (confirm) await press(item, dialog());
     expect(held.cycles[sent]).toHaveBeenCalledOnce();
     await leave();
     const left = address();
@@ -349,7 +309,7 @@ it.each(lateSettlings)(
   async ({ fields, item, confirm, sent, settle: settleIt }) => {
     const { sprint, project } = await at("cycles/<id>", fields);
     await choose(sprint.id, `common.actions.${item}`);
-    if (confirm) await press(item);
+    if (confirm) await press(item, dialog());
     expect(held.cycles[sent]).toHaveBeenCalledOnce();
     switchAccount();
     await settleIt();

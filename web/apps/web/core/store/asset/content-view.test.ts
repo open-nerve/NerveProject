@@ -6,14 +6,10 @@ import { loadProject, loadProjects, projectOf } from "@/store/project/fake-proje
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { contentAssetTab } from "./fake-assets";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   close.splice(0).forEach((dispose) => dispose());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function fixture() {
   const tab = await contentAssetTab();

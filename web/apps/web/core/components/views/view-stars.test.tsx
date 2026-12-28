@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, View, Workspace } from "@nerve/api-client";
-import { signedIn } from "@/lib/auth/fake-tab";
+import { draw, host } from "@/lib/fake-dom";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -25,8 +23,6 @@ const held = vi.hoisted(() => ({
   favorites: undefined as unknown as ReturnType<typeof import("@/store/favorites/fake-favorites").favoritesTab>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({
@@ -41,20 +37,9 @@ vi.mock("@/components/views/quick-actions", () => ({
   ViewQuickActions: (props: { viewId: string }) => <button type="button" aria-label={`options of ${props.viewId}`} />,
 }));
 
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   held.favorites = favoritesTab();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.useRealTimers();
 });
 
 /** The two lists a view's row is in: web's views (a project's view), acme's own (a workspace's view). */
@@ -88,17 +73,15 @@ async function shown(list: (typeof lists)[number], caller: Caller, { listHeld = 
   Object.assign(held, { permissions, workspace: acme });
   if (listHeld) await loadFavorites(held.favorites.nerve, held.favorites.store, []);
   const [view, container] = list.rowOf(acme, web);
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[list.path(acme, web)]}>
-        <Routes>
-          <Route
-            path={list.route}
-            element={<ViewListItem view={view} workspaceSlug={acme.slug} container={container} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  await draw(
+    <MemoryRouter initialEntries={[list.path(acme, web)]}>
+      <Routes>
+        <Route
+          path={list.route}
+          element={<ViewListItem view={view} workspaceSlug={acme.slug} container={container} />}
+        />
+      </Routes>
+    </MemoryRouter>
   );
   return view;
 }

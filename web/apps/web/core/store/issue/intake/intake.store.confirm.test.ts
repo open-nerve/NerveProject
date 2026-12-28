@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import { FakeNerve, answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -15,7 +15,6 @@ import {
   countsPath,
   detailOf,
   intakeIssueOf,
-  intakeTab,
   listPath,
   loadCounts,
   loadList,
@@ -23,10 +22,9 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
-
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // The confirmations of the intake store (P5a spec 2.3, 2.4, R8, R31; the contract's trap C7), which the write seam
 // makes once nerve answers a write of a work item of an intake. nerve's answer is written into every list the store
@@ -43,9 +41,6 @@ const ME = "u-me";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const snoozed: IssueIntake = { status: "snoozed", snoozed_till: TOMORROW, duplicate_to_id: null };

@@ -9,21 +9,18 @@ import type { ProjectIssueFilters, View } from "@nerve/api-client";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { viewOf } from "@/store/views/fake-views";
-import { issueStoreTab, requestedIssue } from "../fake-issues";
+import { requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { ProjectViewIssuesFilter } from "./filter.store";
 import { ViewDraftService } from "../helpers/view-draft.service";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const urgent = { and: [{ priority__in: "urgent" }] };

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json } from "@/lib/auth/fake-nerve";
-import { heldChange } from "@/lib/auth/fake-tab";
+import { heldChange, signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { IssueDetailHost } from "./detail-host";
 import { IdentifierText } from "./issue-detail/identifier-text";
@@ -20,23 +21,11 @@ import { IssuePeekOverviewHeader } from "./peek-overview/header";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
   peek: vi.fn(),
-  session: { loginId: "copy" },
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: binding.session }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => binding.tab!.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: binding.tab!.app.issue.archivedIssues }) }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: binding.peek }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
 }));
@@ -48,28 +37,15 @@ vi.mock("./issue-detail-widgets/sub-issues/issues-list/properties", () => ({
 }));
 
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 let pending: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  binding.session.loginId = "copy";
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+  signedIn("copy");
   pending = heldChange<void>();
   write = vi.fn(() => pending.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
   binding.peek.mockReset();
-  toasts.length = 0;
   binding.tab = await issueStoreTab();
   const { app, nerve } = binding.tab;
   app.issue.issues.acceptRead({ ...issueDetailOf("source"), sequence_id: 7 }, app.issue.captureRead());
@@ -81,20 +57,13 @@ beforeEach(async () => {
       );
   };
   await app.issue.issueDetail.link.fetchLinks("ws", "A", "source");
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
   pending.answer();
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   binding.tab!.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 function SubItem() {
   const operations = useSubIssueOperations("ws", "A", "source");
@@ -191,14 +160,13 @@ for (const kind of consumers) {
           app.issue.captureRead()
         );
       }
-      await act(async () =>
-        root.render(
-          <MemoryRouter>
-            <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
-              {consumer(kind)}
-            </IssueDetailHost>
-          </MemoryRouter>
-        )
+      await draw(
+        <MemoryRouter>
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
+            {consumer(kind)}
+          </IssueDetailHost>
+        </MemoryRouter>,
+        binding.tab!.app
       );
       await clickCopy(kind);
       const copied =
@@ -209,7 +177,7 @@ for (const kind of consumers) {
             : `${window.location.origin}/ws/browse/A-${kind === "relation" || kind === "sub-item" ? 8 : 7}`;
       expect.soft(write.mock.calls).toEqual([[copied]]);
       expect.soft(toasts).toHaveLength(0);
-      if (switched) binding.session.loginId = "other-account";
+      if (switched) signedIn("other-account");
       await act(async () => {
         if (accepted) pending.answer();
         else pending.refuse(new DOMException("Permission denied", "NotAllowedError"));

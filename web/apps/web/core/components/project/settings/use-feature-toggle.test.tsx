@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectUpdate } from "@nerve/api-client";
 import { ProjectSettingsFeatureControlItem } from "@/components/settings/project/content/feature-control-item";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
@@ -36,15 +36,10 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls"));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 beforeEach(() => {
-  signedIn();
   store.toggleProject.mockClear();
   store.updateProject.mockClear();
-  toasts.length = 0;
   emptyShown();
 });
 

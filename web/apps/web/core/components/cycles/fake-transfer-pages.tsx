@@ -5,7 +5,7 @@ import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { vi } from "vitest";
 import type { CycleListItem, CycleTransferResult, FrozenCounts, Project } from "@nerve/api-client";
-import { settle } from "@/components/common/fake-quick-actions";
+import { settle } from "@/lib/fake-dom";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { rowOf } from "@/store/planning/fake-cycles";

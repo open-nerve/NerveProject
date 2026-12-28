@@ -10,12 +10,11 @@ import type { Role } from "@/lib/permissions";
 import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { IssueListBinding } from "./issue-list-binding";
 import { allowsRole, type IssueListScope } from "./issue-list-read";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -27,7 +26,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const at = { workspaceSlug: "ws", workspaceID: "id-ws" };

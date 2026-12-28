@@ -4,7 +4,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { favoritesOn } from "@/lib/favorites/favorites-gate";
 import { intakeEntryOn } from "@/lib/intake/intake-entry";
@@ -20,8 +20,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
 import { callerInWeb } from "@/store/user/fake-permissions";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
-
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 
 // What the page offers by the caller's role it asks of nerve's rules by the action's name: the web has a table of its
 // own of those it asks of (lib/permissions.ts), and components and hooks name no roles themselves (the keyword rule
@@ -53,9 +51,6 @@ const allowedIn = <Caller>(section: Record<string, Caller[]>, action: string): C
 
 beforeEach(() => {
   vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A caller of these roles in acme and in its project web, everything of which is turned on. */

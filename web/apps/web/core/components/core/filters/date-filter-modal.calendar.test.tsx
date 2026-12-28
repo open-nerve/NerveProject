@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { button, draw } from "@/lib/fake-dom";
 import { DateFilterModal } from "./date-filter-modal";
 
 vi.hoisted(() => {
@@ -14,39 +14,15 @@ vi.mock("@nerve/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key
 vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: page.startOfWeek } }),
 }));
-let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   selected.mockClear();
   closed.mockClear();
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-const render = () =>
-  act(async () => root.render(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />));
-const button = (text: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent === text)!;
+const render = () => draw(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />);
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;
 async function mode(value: "before" | "after") {
   await act(async () => {

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cardOf, cards, changeState, listRead, noteOf, renderList } from "../fake-notification-list";
-import { press } from "../sidebar/fake-header-menus";
+import { notificationRequests, pageOf } from "@/store/notification/fake-notifications";
+import { answer, cardOf, cards, changeState, listRead, noteOf, renderList, tab } from "../fake-notification-list";
+import { signedIn } from "@/lib/auth/fake-tab";
+import { button, dialog, host, key, press, settle, strike } from "@/lib/fake-dom";
 
 // The custom snooze dialog (P4 spec 2.7, R15), which a card's snooze menu opens and the card holds: named by its title;
 // a day, today at the earliest, and one of its half hours, today's after now alone, each said in the page's language,
@@ -22,65 +22,23 @@ import { press } from "../sidebar/fake-header-menus";
 // are real; SWR is, with the test's cache. @nerve/i18n's text is its key, then the values it was given; the page's
 // language is English.
 
-const fixture = vi.hoisted(() => ({
-  session: { loginId: "one" },
-  tab: undefined as unknown as Awaited<
-    ReturnType<typeof import("@/store/notification/fake-notifications").notificationTab>
-  >,
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: fixture.session }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
-}));
 vi.mock("@nerve/i18n", async () => {
   const { useTranslation } = await import("@/lib/fake-i18n-values");
   return { useTranslation: () => ({ ...useTranslation(), language: "en" }) };
 });
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
-vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
-vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
-let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-beforeEach(async () => {
+beforeEach(() => {
   // 20 November 2026, 15:10 in the browser's zone
-  vi.useFakeTimers({ now: new Date(2026, 10, 20, 15, 10) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  toasts.length = 0;
-  fixture.session.loginId = "one";
-  fixture.tab = await notificationTab();
-  cache = new Map();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  vi.setSystemTime(new Date(2026, 10, 20, 15, 10));
 });
 
-const nerve = () => fixture.tab.nerve;
-const settled = () => act(async () => vi.advanceTimersByTimeAsync(400));
+const nerve = () => tab.nerve;
 const one = noteOf("One", 1);
 /** One snoozed till 21 November, 09:00: the snoozed view lists it, and lists it still snoozed till another time. */
 const later = noteOf("One", 1, { snoozed_till: new Date(2026, 10, 21, 9, 0).toISOString() });
 const snoozeButton = () =>
   host.querySelector<HTMLButtonElement>('button[aria-label="notification.card.actions.snooze WEB-1 One"]')!;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const inDialog = (selector: string) => dialog()?.querySelector<HTMLElement>(selector) ?? null;
 const dateButton = () => inDialog('button[aria-label="notification.snooze_modal.date"]') as HTMLButtonElement;
 const timeButton = () => inDialog('button[aria-haspopup="listbox"]') as HTMLButtonElement;
@@ -97,8 +55,7 @@ const shownOf = (element: HTMLElement) => {
   return seen.textContent?.replace(/\s/g, " ");
 };
 const buttonIn = (within: Element | null | undefined, text: string) =>
-  [...(within?.querySelectorAll("button") ?? [])].find((button) => button.textContent === text);
-const buttonSaying = (text: string) => buttonIn(dialog(), text);
+  [...(within?.querySelectorAll("button") ?? [])].find((control) => control.textContent === text);
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`)!;
 const options = () =>
   [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((option) =>
@@ -110,13 +67,6 @@ const option = (label: string) =>
   );
 const describedBy = (control: HTMLElement) =>
   document.getElementById(control.getAttribute("aria-describedby") ?? "")?.textContent;
-/** Escape, on what has the focus, as a browser gives it. */
-const escape = () =>
-  act(async () =>
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
-    )
-  );
 /** A click on the backdrop, outside the dialog, as a pointer makes it. */
 async function clickOutside() {
   const backdrop = document.querySelector<HTMLElement>('[class*="bg-backdrop"]');
@@ -148,7 +98,7 @@ async function patched(): Promise<Call> {
  * the dialog.
  */
 async function opened(view: "default" | "snoozed" = "default") {
-  await renderList(root, cache);
+  await renderList();
   if (view === "default") await answer(await listRead(nerve(), 0), pageOf([one]));
   else {
     await answer(await listRead(nerve(), 0), pageOf([]));
@@ -160,12 +110,12 @@ async function opened(view: "default" | "snoozed" = "default") {
 
 /** The row's snooze menu's last item, custom, chosen by the keyboard, opens the dialog. */
 async function openCustom() {
-  await press(snoozeButton(), "Enter");
+  await strike(snoozeButton(), "Enter");
   const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
   expect(items.at(-1)).toBe("notification.snooze.custom");
-  await press(document.querySelector<HTMLElement>('[role="menu"]')!, "End");
-  await press(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
-  await settled();
+  await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "End");
+  await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
+  await settle(400);
   expect(dialog()).not.toBeNull();
 }
 
@@ -173,20 +123,14 @@ async function openCustom() {
 async function picked(date: string, label?: string) {
   await act(async () => dateButton().click());
   await act(async () => day(date).click());
-  await settled();
+  await settle(400);
   if (label === undefined) return;
-  await press(timeButton(), "Enter");
+  await strike(timeButton(), "Enter");
   await act(async () => option(label)?.click());
-  await settled();
+  await settle(400);
 }
 
-/** The submit button pressed by the pointer, which gives it the focus first. */
-const submit = () =>
-  act(async () => {
-    const button = buttonSaying("notification.snooze_modal.submit");
-    button?.focus();
-    button?.click();
-  });
+const submit = () => press("notification.snooze_modal.submit", dialog());
 
 describe("NotificationSnoozeModal", () => {
   it("opens from the snooze menu's last item, named by its title", async () => {
@@ -198,7 +142,7 @@ describe("NotificationSnoozeModal", () => {
   it("says each field it needs under it, the day taking the focus first, and sends nothing", async () => {
     await opened();
     await submit();
-    await settled();
+    await settle(400);
     for (const control of [dateButton(), timeButton()]) {
       expect(control.getAttribute("aria-invalid")).toBe("true");
       expect(describedBy(control)).toBe("common.errors.required");
@@ -210,14 +154,14 @@ describe("NotificationSnoozeModal", () => {
   it("offers today's half hours after now alone, any other day's all of them, each in the page's language", async () => {
     await opened();
     await picked("2026-11-20");
-    await press(timeButton(), "Enter");
+    await strike(timeButton(), "Enter");
     expect(options()).toHaveLength(17);
     expect(options()[0]).toBe("3:30 PM");
-    await escape();
-    await settled();
+    await key("Escape");
+    await settle(400);
     expect(dialog()).not.toBeNull();
     await picked("2026-11-21");
-    await press(timeButton(), "Enter");
+    await strike(timeButton(), "Enter");
     expect(options()).toHaveLength(48);
     expect(options().slice(0, 2)).toEqual(["12:00 AM", "12:30 AM"]);
     expect(options()[24]).toBe("12:00 PM");
@@ -246,7 +190,7 @@ describe("NotificationSnoozeModal", () => {
     vi.setSystemTime(new Date(2026, 10, 20, 23, 45));
     await opened();
     await picked("2026-11-20");
-    await press(timeButton(), "Enter");
+    await strike(timeButton(), "Enter");
     expect(options()).toEqual([]);
     expect(document.body.textContent).toContain("notification.snooze_modal.no_time");
   });
@@ -258,13 +202,13 @@ describe("NotificationSnoozeModal", () => {
     const snoozing = await patched();
     expect(snoozing.body).toEqual({ snoozed_till: new Date(2026, 10, 21, 0, 30).toISOString() });
     await answer(snoozing, { ...one, snoozed_till: new Date(2026, 10, 21, 0, 30).toISOString() });
-    await settled();
+    await settle(400);
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.snoozed" }]);
     expect(cards(host)).toEqual([]);
   });
 
   it("gives the focus to the next card once its snooze takes the card from the view, not back to where it was", async () => {
-    await renderList(root, cache, <button type="button">elsewhere</button>);
+    await renderList(<button type="button">elsewhere</button>);
     await answer(await listRead(nerve(), 0), pageOf([one, noteOf("Two", 2)]));
     // the focus was elsewhere before the dialog opened, where the dialog gives it back as it unmounts with its card
     await act(async () => buttonIn(host, "elsewhere")?.focus());
@@ -272,7 +216,7 @@ describe("NotificationSnoozeModal", () => {
     await picked("2026-11-21", "12:30 AM");
     await submit();
     await answer(await patched(), { ...one, snoozed_till: new Date(2026, 10, 21, 0, 30).toISOString() });
-    await settled();
+    await settle(400);
     expect(dialog()).toBeNull();
     expect(cards(host)).toEqual(["WEB-2 Two"]);
     expect(document.activeElement).toBe(cardOf(host, "WEB-2 Two")?.querySelector("button"));
@@ -286,7 +230,7 @@ describe("NotificationSnoozeModal", () => {
     const snoozing = await patched();
     expect(snoozing.body).toEqual({ snoozed_till: till });
     await answer(snoozing, { ...later, snoozed_till: till });
-    await settled();
+    await settle(400);
     expect(dialog()).toBeNull();
     expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "notification.toasts.snoozed" }]);
     // still listed, snoozed till the new time
@@ -307,7 +251,7 @@ describe("NotificationSnoozeModal", () => {
         errors: [{ field: "snoozed_till", code: "must_be_future" }],
       })
     );
-    await settled();
+    await settle(400);
     expect(timeButton().getAttribute("aria-invalid")).toBe("true");
     expect(describedBy(timeButton())).toBe("errors.field.must_be_future");
     expect(document.activeElement).toBe(timeButton());
@@ -320,7 +264,7 @@ describe("NotificationSnoozeModal", () => {
     await picked("2026-11-21", "12:30 AM");
     await submit();
     (await patched()).answer(problem(503, "server_busy"));
-    await settled();
+    await settle(400);
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
     expect(dialog()).not.toBeNull();
   });
@@ -330,24 +274,24 @@ describe("NotificationSnoozeModal", () => {
     await picked("2026-11-21", "12:30 AM");
     await submit();
     const snoozing = await patched();
-    await escape();
+    await key("Escape");
     await clickOutside();
-    await act(async () => buttonSaying("common.cancel")?.click());
-    await settled();
+    await act(async () => button("common.cancel", dialog()).click());
+    await settle(400);
     expect(dialog()).not.toBeNull();
-    expect(buttonSaying("common.cancel")?.disabled).toBe(true);
+    expect(button("common.cancel", dialog()).disabled).toBe(true);
     await answer(snoozing, { ...one, snoozed_till: new Date(2026, 10, 21, 0, 30).toISOString() });
-    await settled();
+    await settle(400);
     expect(dialog()).toBeNull();
   });
 
   it.each([
-    ["Escape", escape],
-    ["Cancel", () => act(async () => buttonSaying("common.cancel")?.click())],
+    ["Escape", () => key("Escape")],
+    ["Cancel", () => act(async () => button("common.cancel", dialog()).click())],
   ])("closes by %s, the focus back on the row's snooze button", async (_, close) => {
     await opened();
     await close();
-    await settled();
+    await settle(400);
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(snoozeButton());
   });
@@ -360,9 +304,9 @@ describe("NotificationSnoozeModal", () => {
     await picked("2026-11-22", "12:30 AM");
     await submit();
     const snoozing = await patched();
-    fixture.session.loginId = "two";
+    signedIn("two");
     snoozing.answer(reply());
-    await settled();
+    await settle(400);
     expect(toasts).toEqual([]);
     expect(dialog()).not.toBeNull();
   });

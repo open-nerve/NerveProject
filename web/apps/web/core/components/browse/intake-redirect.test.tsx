@@ -10,7 +10,6 @@ import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IntakeStatus, IssueDetail } from "@nerve/api-client";
-import type { RootStore } from "@/store/root.store";
 import type { IssueDetailRoot } from "@/components/issues/issue-detail";
 import type { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -22,18 +21,8 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/lay
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's header actions and of its body, by the work item each mounted for.
 const mounts = vi.hoisted(() => ({ seen: [] as string[] }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "redirect" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "redirect" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -99,7 +88,6 @@ async function given(intakeView = true) {
 }
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  bound.app = tab.app;
   await given();
   holdLookup = false;
   mounts.seen.length = 0;
@@ -138,7 +126,7 @@ async function visit(path: string) {
   );
 }
 /** Waits for the visit's read to have been judged: the intake page reached, or the detail shown. */
-const settled = () =>
+const arrived = () =>
   act(async () =>
     until(
       () =>
@@ -166,7 +154,7 @@ it.each([
   async (cell) => {
     answer = one(cell.status, "till" in cell ? cell.till : null);
     await visit("/ws/browse/A-1");
-    await settled();
+    await arrived();
     expect(where()).toBe(intakeOf(cell.tab));
     expect(router.state.historyAction).toBe("REPLACE");
     expect(lookups()).toHaveLength(1);
@@ -180,7 +168,7 @@ it("sends it while the project's intake is off, to the page that says so", async
   await given(false);
   answer = one("pending");
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("open"));
   expect(mounts.seen).toEqual([]);
 });
@@ -191,7 +179,7 @@ it.each([
 ] as const)("shows the detail of a work item $what, where it is", async ({ status }) => {
   answer = one(status);
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe("/ws/browse/A-1");
   expect(mounts.seen.toSorted()).toEqual(["body one", "header one"]);
 });
@@ -199,7 +187,7 @@ it.each([
 it("judges by the visit's own read, not by an answer an earlier visit left", async () => {
   answer = one("pending");
   await visit("/ws/browse/A-1");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("open"));
   // accepted since: SWR still holds the earlier visit's answer, in the intake, for the route
   answer = { ...one("accepted"), updated_at: "2026-10-29T00:00:00Z" };
@@ -212,14 +200,14 @@ it("judges by the visit's own read, not by an answer an earlier visit left", asy
   expect(where()).toBe("/ws/browse/A-1");
   expect(mounts.seen).toEqual([]);
   await act(async () => lookups()[1]!.answer(json(200, answer)));
-  await settled();
+  await arrived();
   expect(where()).toBe("/ws/browse/A-1");
 });
 
 it("sends a work item reached by its id, its two entries replaced", async () => {
   answer = one("declined");
   await visit("/ws/projects/A/issues/one");
-  await settled();
+  await arrived();
   expect(where()).toBe(intakeOf("closed"));
   expect(router.state.historyAction).toBe("REPLACE");
   expect(mounts.seen).toEqual([]);

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState, type ReactNode, type ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draw, host, takeDown } from "@/lib/fake-dom";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until, track } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -15,19 +16,12 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import type { IssueParentSelect } from "./issue-detail/parent-select";
 import { IssuePeekOverview } from "./peek-overview/root";
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "commands" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "commands" }) }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
   useIssueDetailModals: () => ({ toggleParentIssueModal: closed }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 vi.mock("./issue-detail/main-content", () => ({ IssueMainContent: (props: ProbeProps) => <Probe {...props} /> }));
@@ -76,12 +70,9 @@ function Probe({ issueId, issueOperations }: ProbeProps) {
   );
 }
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let host: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 const cache = () => new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   for (const id of ["x", "next"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
   tab.nerve.respond = (call) => {
@@ -91,19 +82,12 @@ beforeEach(async () => {
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
   operations.clear();
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
-  vi.useRealTimers();
 });
-const render = async (view: ReactNode) =>
-  act(async () => root.render(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>));
+const render = async (view: ReactNode) => draw(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>, tab.app);
 async function mount(kind: "detail" | "peek") {
   if (kind === "detail") await render(<IssueDetailRoot workspaceSlug="ws" projectId="A" issueId="x" />);
   else {

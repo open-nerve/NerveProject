@@ -9,12 +9,12 @@
 // unique: the keys reach and pick each row (re-77 M1). The table of the commands' bodies is commands.test.tsx's; the
 // stores and HTTP here are real (issueStoreTab), the page under the palette's host as wrapper.tsx runs one.
 import { act, createContext, useContext, useMemo } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Project } from "@nerve/api-client";
+import { draw, host, key, pick, settle, takeDown } from "@/lib/fake-dom";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf, pageOfCommand, pickOn } from "@/lib/power-k/fake-power-k";
@@ -24,29 +24,20 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { accountOf } from "@/store/member/fake-users";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf, loadProjects } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
+import { signedIn } from "@/lib/auth/fake-tab";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-const auth = vi.hoisted(() => ({ state: { loginId: "cycle-login" } }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({
-  useSession: () => ({ status: "signed-in", loginId: auth.state.loginId }),
-}));
-vi.mock("@/hooks/store/store-context", async () => {
-  const react = await import("react");
-  return { StoreContext: react.createContext(undefined), rootStore: undefined };
-});
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 
-let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, view: Root;
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 /** One SWR cache for the test, as the app keeps one across its pages. */
 let cache: Map<string, unknown>;
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
@@ -82,8 +73,7 @@ function View({ page, workItem, search }: Address) {
   );
 }
 const render = (page = true, workItem = "A-1", search = "") =>
-  act(async () => view.render(<View page={page} workItem={workItem} search={search} />));
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
+  draw(<View page={page} workItem={workItem} search={search} />);
 const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const lists = (archived = false) =>
   tab.nerve.to(cycleRequests.list(tab.project)).filter((call) => (call.query.archived === "true") === archived);
@@ -95,17 +85,8 @@ const rows = () =>
     current: option.lastElementChild?.querySelector("svg") != null,
     offered: option.getAttribute("aria-disabled") !== "true",
   }));
-const press = (init: KeyboardEventInit) =>
+const struck = (init: KeyboardEventInit) =>
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-/** A key pressed in the palette's search, as its list hears it. */
-const key = (name: string) =>
-  act(async () => {
-    host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-  });
-const pick = (text: string) => {
-  const option = options().find((item) => item.textContent === text)!;
-  return act(async () => option.click());
-};
 /** Project A's cycles: ended, in progress, upcoming, a draft, and an ended one archived. */
 const cyclesOfA = () => ({
   done: cycleOf(tab.project, "Done", { status: "completed" }),
@@ -132,36 +113,19 @@ async function setup(cycleId: string | null = null, projectRole: 5 | 15 = 15, pr
   tab.nerve.calls.length = 0;
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  auth.state.loginId = "cycle-login";
+  signedIn("cycle-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   cache = new Map();
   opened.length = 0;
-  toasts.length = 0;
-  host = document.createElement("div");
-  document.body.append(host);
-  view = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => view.unmount());
-  host.remove();
+  await takeDown();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it.each([
@@ -201,10 +165,10 @@ it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shif
   );
   document.addEventListener("keydown", handler.handleKeyDown);
   try {
-    press({ key: "c" });
-    press({ key: "C", shiftKey: true, metaKey: true });
+    struck({ key: "c" });
+    struck({ key: "C", shiftKey: true, metaKey: true });
     expect(opened).toEqual([]);
-    press({ key: "C", shiftKey: true });
+    struck({ key: "C", shiftKey: true });
     expect(opened).toEqual(["add_work_item_to_cycle"]);
     expect(palettes).toBe(1);
   } finally {
@@ -310,8 +274,8 @@ it.each([
   await render(true, "A-1", search);
   await settle();
   expect(rows().map((row) => row.text)).toEqual([names[0], names[0]]);
-  if (down) await key("ArrowDown");
-  await key("Enter");
+  if (down) await key("ArrowDown", {}, host.querySelector("input"));
+  await key("Enter", {}, host.querySelector("input"));
   await act(async () => until(() => patches().length === 1, "the pick"));
   expect(patches()[0]!.body).toEqual({ cycle_id: id });
 });

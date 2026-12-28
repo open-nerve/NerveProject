@@ -4,24 +4,21 @@ import { act, type ComponentProps } from "react";
 import { observer } from "mobx-react";
 import { describe, expect, it, vi } from "vitest";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
+import { click, find, settle, type } from "@/lib/fake-dom";
 import { useCommentInput } from "@/components/comments/use-comment-input";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import type { RootStore } from "@/store/root.store";
 import { detailOf, intakeIssueOf, listPath, pageOf } from "@/store/issue/intake/fake-intake";
 import {
   answer,
-  buttonSaying,
   callTo,
   callsTo,
   chooseFromMenu,
   detailRegion,
-  dialogNamed,
   listRegion,
   opened,
   page,
   selected,
-  settled,
   useIntakePageFixture,
 } from "../fake-intake-page";
 
@@ -33,14 +30,6 @@ import {
 // delete modal gone with it. The page is the fixture's (fake-intake-page.tsx); the detail's body is a comment's box,
 // its text kept by the host.
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  rootStore: {},
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p>{props.title}</p>,
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p>{props.title}</p>,
@@ -83,12 +72,7 @@ const INTAKE = "/api/v0/intake-issues/i-x";
 const gone = { type: "error", title: "toast.error", message: "errors.issue_intake_not_found" };
 const comment = () => detailRegion()?.querySelector("textarea") ?? null;
 /** Writes text into the comment's box, as the browser's input does. */
-const write = (text: string) =>
-  act(async () => {
-    const box = comment()!;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, text);
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const write = (text: string) => type(comment(), text);
 
 describe("the detail region once its read has answered", () => {
   it("reads the work item not again as the browser reconnects: the host stays, with the comment being written", async () => {
@@ -99,7 +83,7 @@ describe("the detail region once its read has answered", () => {
     // past SWR's deduping of the read made as the selection began, the browser is back online
     await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
     await act(async () => void window.dispatchEvent(new Event("online")));
-    await settled();
+    await settle();
     // the list reads again, its reconnect read its own (spec 2.5); the work item does not
     await answer(callTo("GET", listPath("p-web"), 2), json(200, pageOf([x, y])));
     expect(page.reads.map((read) => read.id)).toEqual(["i-x"]);
@@ -117,7 +101,7 @@ describe("the detail region once its read has answered", () => {
     await answer(callTo("PATCH", INTAKE), problem(404, "issue.intake_not_found"));
     await answer(callTo("GET", ISSUE), json(200, detailOf("x", { intake: null })));
     expect(await renamed).toMatchObject({ problem: { code: "issue.intake_not_found" } });
-    await settled();
+    await settle();
     expect(toasts).toEqual([gone]);
     expect(page.where?.type).toBe("REPLACE");
     expect(selected()).not.toBe("i-x");
@@ -126,11 +110,11 @@ describe("the detail region once its read has answered", () => {
   it("closes the delete modal once nerve says the work item is gone from the intake, said once, the selection cleared", async () => {
     await opened([x, y], detailOf("x"));
     await chooseFromMenu("wide", "intake_issue.actions.delete");
-    await act(async () => buttonSaying("delete", dialogNamed("intake_issue.modals.delete.title"))!.click());
+    await click("delete", find("dialog", "intake_issue.modals.delete.title"));
     await answer(callTo("DELETE", INTAKE), problem(404, "issue.intake_not_found"));
     await answer(callTo("GET", ISSUE), problem(404, "issue.not_found"));
-    await settled();
-    expect(dialogNamed("intake_issue.modals.delete.title")).toBeUndefined();
+    await settle();
+    expect(find("dialog", "intake_issue.modals.delete.title")).toBeUndefined();
     expect(toasts).toEqual([gone]);
     expect(page.where?.type).toBe("REPLACE");
     expect(selected()).not.toBe("i-x");
@@ -140,11 +124,11 @@ describe("the detail region once its read has answered", () => {
   it("says nothing it cannot show of a work item deleted whose read again finds it out of the intake (accepted meanwhile)", async () => {
     await opened([x, y], detailOf("x"));
     await chooseFromMenu("wide", "intake_issue.actions.delete");
-    await act(async () => buttonSaying("delete", dialogNamed("intake_issue.modals.delete.title"))!.click());
+    await click("delete", find("dialog", "intake_issue.modals.delete.title"));
     // nerve deletes the intake row alone of a work item accepted meanwhile: the work item stays, out of the intake
     await answer(callTo("DELETE", INTAKE), noContent());
     await answer(callTo("GET", ISSUE), json(200, detailOf("x", { intake: null })));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "success", title: "success", message: "intake_issue.modals.delete.success" }]);
     expect(page.where?.type).toBe("REPLACE");
     expect(selected()).not.toBe("i-x");

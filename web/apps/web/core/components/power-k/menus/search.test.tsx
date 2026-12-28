@@ -7,11 +7,11 @@
 // picked. A row renamed while its list is open, its id the same, is found by its new name, no longer by its old one.
 // The builder gives a row the keywords its getKeywords says; given none, a row has none and is found by its value, as
 // before.
-import { act, type ReactElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ReactElement } from "react";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MemberUser, View } from "@nerve/api-client";
+import { draw, host, key, takeDown } from "@/lib/fake-dom";
 import { userOf } from "@/store/member/fake-users";
 import { cycleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -22,7 +22,6 @@ import { PowerKMembersMenu } from "./members";
 import { PowerKViewsMenu } from "./views";
 import { PowerKWorkspacesMenu } from "./workspaces";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // A workspace's logo and a member's avatar load the session's stores as they are imported; the rows here are told by
 // their text.
 vi.mock("@/components/workspace/logo", () => ({ WorkspaceLogo: () => null }));
@@ -87,44 +86,22 @@ const menus: [string, Menu][] = [
   ],
 ];
 
-let host: HTMLDivElement, root: Root;
 /** The menu under the search, filtered once there is one as the palette's hosts filter it. */
 const render = (menu: ReactElement, search: string) =>
-  act(async () =>
-    root.render(
-      <Command shouldFilter={search !== ""} filter={powerKFilter}>
-        <Command.Input value={search} />
-        <Command.List>{menu}</Command.List>
-      </Command>
-    )
+  draw(
+    <Command shouldFilter={search !== ""} filter={powerKFilter}>
+      <Command.Input value={search} />
+      <Command.List>{menu}</Command.List>
+    </Command>
   );
 const found = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent);
-/** A key pressed in the palette's search, as its list hears it. */
-const key = (name: string) =>
-  act(async () => {
-    host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-  });
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
+  await takeDown();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
 });
 
 it.each(menus)(
@@ -142,9 +119,9 @@ it.each(menus)(
       "spr"
     );
     expect(found()).toEqual(["Sprint", "Sprint"]);
-    await key("Enter");
-    await key("ArrowDown");
-    await key("Enter");
+    await key("Enter", {}, host.querySelector("input"));
+    await key("ArrowDown", {}, host.querySelector("input"));
+    await key("Enter", {}, host.querySelector("input"));
     expect(pick.mock.calls).toEqual([["x-1"], ["x-2"]]);
   }
 );

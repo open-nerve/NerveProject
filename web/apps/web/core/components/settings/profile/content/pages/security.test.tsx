@@ -1,100 +1,175 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
-import type { Mock } from "vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import type { KeptForm } from "@/lib/fake-form";
-import { refusal, underFields } from "@/lib/fake-refusal";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host, settle, takeDown, type } from "@/lib/fake-dom";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
+import { RootStore } from "@/store/root.store";
 import { SecurityProfileSettings } from "./security";
 
-// What the security page says of how nerve settled the change of the password (M2 design 7.3, M3 design 7.1): the
-// page renders on the server with a stand-in for its form (react-hook-form's useForm, fake-form.ts), which keeps the
-// form's submit, what it says under its fields and its emptying; the test submits the passwords as the form would, and
-// nerve answers them when the test says. Its session is fake-tab.ts's.
+// The security page's change of the password (M2 design 7.3, M3 design 7.1): when its button takes a press, what is
+// sent, and what the page shows of nerve's answer. The form, its fields and the account's store are real, over a fake
+// nerve; the tab's session is fake-tab.ts's.
 
-/** What the form's fields hold, as it gives its submit. */
-type Passwords = { old_password: string; new_password: string; confirm_password: string };
-
-const form = vi.hoisted((): KeptForm<Passwords> & { reset: Mock; changePassword: Mock } => ({
-  submit: undefined,
-  setError: vi.fn(),
-  reset: vi.fn(),
-  changePassword: vi.fn(),
-}));
-vi.mock("react-hook-form", async () => (await import("@/lib/fake-form")).fakeForm(form));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ changePassword: form.changePassword }) }));
+// the page's other section, with reads of its own
 vi.mock("@/components/api-token/token-list", () => ({ ApiTokenList: () => null }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@nerve/ui", () => ({ PasswordStrengthIndicator: () => null }));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
-/** Renders the page, and submits the passwords as its form would; settles once the page has. */
-async function changed() {
-  renderToStaticMarkup(<SecurityProfileSettings />);
-  if (!form.submit) throw new Error("the page showed no form");
-  await form.submit({ old_password: "old secret", new_password: "new secret", confirm_password: "new secret" });
-}
+const [OLD, NEW] = ["0ld-Secret!", "N3w-Secret!"];
+const SAME = "new_password_must_be_different_from_old_password";
+const MISMATCH = "auth.common.password.errors.match";
 
-beforeEach(() => {
-  signedIn();
-  form.submit = undefined;
-  form.setError.mockReset();
-  form.reset.mockReset();
-  form.changePassword.mockReset();
-  form.changePassword.mockResolvedValue(undefined);
-  toasts.length = 0;
+let nerve: FakeNerve, app: RootStore;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  nerve = new FakeNerve();
+  app = new RootStore(nerve.client());
+  await draw(<SecurityProfileSettings />, app);
+});
+afterEach(async () => {
+  await takeDown();
+  app.dispose();
 });
 
-describe("SecurityProfileSettings", () => {
+type Name = "old_password" | "new_password" | "confirm_password";
+const field = (name: Name) => host.querySelector<HTMLInputElement>(`#${name}`)!;
+const passwords = () =>
+  (["old_password", "new_password", "confirm_password"] as const).map((name) => field(name).value);
+const submit = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+/** Fills the form, and leaves its last field. */
+async function filled(old: string, next: string, confirmed: string) {
+  await type(field("old_password"), old);
+  await type(field("new_password"), next);
+  await type(field("confirm_password"), confirmed);
+  await act(async () => field("confirm_password").blur());
+}
+
+/** What a field says of its value to a screen reader: the messages that describe it, once it is invalid. */
+function refused(name: Name) {
+  const input = field(name);
+  if (input.getAttribute("aria-invalid") !== "true") return undefined;
+  const ids = (input.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+  return ids.map((id) => document.getElementById(id)?.textContent).join(" ");
+}
+
+/** Sends the change of the password: its one request. */
+async function sent() {
+  await filled(OLD, NEW, NEW);
+  await act(async () => submit().click());
+  await settle();
+  expect(nerve.calls.map(({ method, path }) => [method, path])).toEqual([["POST", "/api/v0/me/change-password"]]);
+  return nerve.calls[0]!;
+}
+
+describe("the button that changes the password", () => {
+  it.each([
+    { when: "nothing is typed", typed: ["", "", ""] },
+    { when: "the current password is missing", typed: ["", NEW, NEW] },
+    { when: "the current password is all white space", typed: ["  ", NEW, NEW] },
+    { when: "the new one is not typed again", typed: [OLD, NEW, ""] },
+    { when: "the two do not match", typed: [OLD, NEW, "N3w-Secret?"], under: { confirm_password: MISMATCH } },
+    { when: "the new one is too short", typed: [OLD, "N3w-S!", "N3w-S!"] },
+    { when: "the new one is weak", typed: [OLD, "new-secret", "new-secret"] },
+    { when: "the new one is the current one", typed: [NEW, NEW, NEW], under: { new_password: SAME } },
+  ] as { when: string; typed: [string, string, string]; under?: Partial<Record<Name, string>> }[])(
+    "takes no press while $when, and says so under the field where it can",
+    async ({ typed, under = {} }) => {
+      await filled(...typed);
+      expect(submit().disabled).toBe(true);
+      expect({ new_password: refused("new_password"), confirm_password: refused("confirm_password") }).toEqual({
+        new_password: undefined,
+        confirm_password: undefined,
+        ...under,
+      });
+      await act(async () => submit().click());
+      expect(nerve.calls).toEqual([]);
+    }
+  );
+
+  it("takes one press, once the new password is strong, another than the current one, and typed twice", async () => {
+    await filled(OLD, NEW, NEW);
+    expect(submit().disabled).toBe(false);
+    await act(async () => submit().click());
+    // the change is out: a second press sends nothing
+    await act(async () => submit().click());
+    await settle();
+    expect(nerve.calls).toHaveLength(1);
+  });
+});
+
+describe("the change of the password", () => {
   it("sends the passwords; once nerve has changed it, empties the form and says so", async () => {
-    await changed();
-    expect(form.changePassword.mock.calls).toEqual([[{ current_password: "old secret", new_password: "new secret" }]]);
-    expect([form.reset.mock.calls.length, toasts.map((toast) => toast.message)]).toEqual([
-      1,
-      ["auth.common.password.toast.change_password.success.message"],
+    const call = await sent();
+    expect(call.body).toEqual({ current_password: OLD, new_password: NEW });
+    expect(passwords()).toEqual([OLD, NEW, NEW]);
+    await act(async () => call.answer(noContent()));
+    await settle();
+    expect(passwords()).toEqual(["", "", ""]);
+    expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([
+      ["success", "auth.common.password.toast.change_password.success.message"],
     ]);
   });
 
   it.each([
     {
-      refused: "the current password, wrong",
-      error: refusal(403, "identity.current_password_incorrect"),
-      under: [["old_password", "errors.current_password_incorrect"]],
+      what: "the current password, wrong",
+      answer: () => problem(403, "identity.current_password_incorrect"),
+      under: "old_password",
+      says: "errors.current_password_incorrect",
     },
     {
-      refused: "the new password",
-      error: refusal(422, "validation_failed", [{ field: "new_password", code: "weak_password" }]),
-      under: [["new_password", "errors.field.weak_password"]],
+      what: "the new password",
+      answer: () =>
+        json(422, {
+          status: 422,
+          code: "validation_failed",
+          title: "",
+          errors: [{ field: "new_password", code: "weak_password", message: "" }],
+        }),
+      under: "new_password",
+      says: "errors.field.weak_password",
     },
-  ])("says nerve's refusal of $refused under its field, the form as it was", async ({ error, under }) => {
-    form.changePassword.mockRejectedValueOnce(error);
-    await changed();
-    expect([underFields(form.setError), form.reset.mock.calls, toasts]).toEqual([under, [], []]);
+  ] as const)(
+    "refused for $what, says so under that field, which takes the focus, and keeps what was typed",
+    async ({ answer, under, says }) => {
+      const call = await sent();
+      await act(async () => call.answer(answer()));
+      await settle();
+      expect(refused(under)).toBe(says);
+      expect(document.activeElement).toBe(field(under));
+      expect([passwords(), toasts]).toEqual([[OLD, NEW, NEW], []]);
+    }
+  );
+
+  it("refused for neither password, says so in a toast and keeps what was typed", async () => {
+    const call = await sent();
+    await act(async () => call.answer(problem(403, "forbidden")));
+    await settle();
+    expect(toasts.map((toast) => toast.type)).toEqual(["error"]);
+    expect([refused("old_password"), refused("new_password"), passwords()]).toEqual([
+      undefined,
+      undefined,
+      [OLD, NEW, NEW],
+    ]);
   });
 
-  it("says in a toast a refusal of neither password", async () => {
-    form.changePassword.mockRejectedValueOnce(refusal(403, "forbidden"));
-    await changed();
-    expect([underFields(form.setError), toasts.map((toast) => toast.type)]).toEqual([[], ["error"]]);
-  });
-
-  it.each(lateSettlings)(
-    "says nothing, nor empties the form, when the change $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const change = heldChange<undefined>();
-      form.changePassword.mockReturnValueOnce(change.sent);
-      const submitted = changed();
+  it.each([
+    { settles: "made", answer: noContent },
+    { settles: "refused", answer: () => problem(403, "identity.current_password_incorrect") },
+  ])(
+    "says nothing, nor empties the form, once $settles after another tab moved this one to another account",
+    async ({ answer }) => {
+      const call = await sent();
       switchAccount();
-      settle(change);
-      await submitted;
-      expect([form.setError.mock.calls, form.reset.mock.calls, toasts]).toEqual([[], [], []]);
+      await act(async () => call.answer(answer()));
+      await settle();
+      expect([refused("old_password"), passwords(), toasts]).toEqual([undefined, [OLD, NEW, NEW], []]);
     }
   );
 });

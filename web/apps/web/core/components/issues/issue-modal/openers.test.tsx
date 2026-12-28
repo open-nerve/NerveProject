@@ -11,6 +11,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { type } from "@/lib/fake-dom";
 import { IntakeAcceptModal } from "@/components/intake/modals/accept";
 import { IssueDetailWidgetModals } from "@/components/issues/issue-detail-widgets/issue-detail-widget-modals";
 import { RelationsCollapsibleContent } from "@/components/issues/issue-detail-widgets/relations/content";
@@ -32,20 +33,10 @@ import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects"
 import { WorkspaceDraftHeader } from "../../../../app/(all)/[workspaceSlug]/(projects)/drafts/header";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/hooks/store/store-context", async () => ({
-  get rootStore() {
-    return bound.app;
-  },
-  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
-}));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -82,7 +73,6 @@ beforeEach(async () => {
   openWidget.mockReset();
   modals = new IssueDetailModals(openWidget);
   modals.activate();
-  toasts.length = 0;
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
     projectOf("B", tab.workspace.id, { id: "B" }),
@@ -118,7 +108,7 @@ const render = (children: ReactNode) =>
 const form = () => document.querySelector<HTMLFormElement>('[role="dialog"] form');
 const buttons = () => [...form()!.querySelectorAll<HTMLButtonElement>("button")];
 /** Presses the button of the page, or the item of a row's menu, whose text is text. */
-const press = (text: string) =>
+const choose = (text: string) =>
   act(async () =>
     [...document.querySelectorAll<HTMLElement>('button, [data-context-menu="true"] [role="menuitem"]')]
       .find((node) => node.textContent?.trim() === text)!
@@ -145,12 +135,7 @@ async function opened() {
     description: form()!.querySelector<HTMLTextAreaElement>('textarea[aria-label="description"]')!.value,
   };
 }
-const name = (value: string) =>
-  act(async () => {
-    const input = form()!.querySelector<HTMLInputElement>("#name")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const name = (value: string) => type(form()!.querySelector<HTMLInputElement>("#name"), value);
 const writes = () => tab.nerve.calls.filter((call) => call.method !== "GET");
 /** What the button that submits says. */
 const submits = () => buttons().find((button) => button.type === "submit")!.textContent;
@@ -254,7 +239,7 @@ it.each([
   });
   await render(<IssueDetailModalContext.Provider value={modals}>{list}</IssueDetailModalContext.Provider>);
   tab.nerve.calls.length = 0;
-  await press("edit the row");
+  await choose("edit the row");
   expect(await opened()).toEqual(EDIT);
   expect(tab.nerve.to("/api/v0/issues/row").map((call) => call.method)).toEqual(["GET"]);
   await name("Renamed");
@@ -281,7 +266,7 @@ it("a work item's own menu opens it for a copy, of its project alone, made as th
     />
   );
   tab.nerve.calls.length = 0;
-  await press("common.actions.make_a_copy");
+  await choose("common.actions.make_a_copy");
   expect(await opened()).toEqual({
     ...NEW,
     title: "create_new_issue",
@@ -317,7 +302,7 @@ it.each([
 ])("$place opens it for a new draft, of no project", async ({ page, button }) => {
   bound.params = { workspaceSlug: "ws" };
   await render(page);
-  await press(button);
+  await choose(button);
   expect(await opened()).toMatchObject({ ...NEW_DRAFT, project: [expect.any(String), "may change"] });
   const create = await sent();
   expect([create.method, create.path, create.body]).toMatchObject(["POST", DRAFTS, { project_id: null }]);
@@ -356,7 +341,7 @@ const STORED = {
 
 it("a draft's row opens it for the draft, which its submit saves", async () => {
   const draft = await draftRow();
-  await press("common.actions.edit");
+  await choose("common.actions.edit");
   expect(await opened()).toEqual({ ...STORED, buttons: ["[update]"], main: "update" });
   await name("Again");
   const save = await sent();
@@ -369,9 +354,9 @@ it("a draft's row opens it for the draft, which its submit saves", async () => {
 
 it("a draft's row opens it to publish the draft too, which its button saves and publishes", async () => {
   const draft = await draftRow();
-  await press("move_to_project");
+  await choose("move_to_project");
   expect(await opened()).toEqual({ ...STORED, buttons: ["[update]", "add_to_project"], main: "add_to_project" });
-  await press("add_to_project");
+  await choose("add_to_project");
   await until(() => writes().length === 1, "the save");
   expect([writes()[0]!.method, writes()[0]!.path]).toEqual(["PATCH", "/api/v0/drafts/d"]);
   await answer(writes()[0]!, json(200, draft));
@@ -384,7 +369,7 @@ it("a draft's row opens it to publish the draft too, which its button saves and 
 
 it("a draft's row opens it for a copy of the draft, with all it holds, in its project", async () => {
   const draft = await draftRow();
-  await press("common.actions.make_a_copy");
+  await choose("common.actions.make_a_copy");
   expect(await opened()).toEqual({ ...STORED, ...NEW_DRAFT });
   const create = await sent();
   expect([create.path, create.body]).toEqual([

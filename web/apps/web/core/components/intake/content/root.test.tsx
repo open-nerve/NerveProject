@@ -2,6 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { click, settle } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
@@ -10,8 +11,8 @@ import { acme, detailOf, intakeIssueOf, loadList, open, pageOf } from "@/store/i
 import type { DeclineIssueModal } from "../modals/decline-issue-modal";
 import type { DeleteIntakeIssueModal } from "../modals/delete-issue-modal";
 import type { IntakeDetail } from "./detail";
-import { alert, body, click, fixture, held, host, modal, readOf, type Read, region } from "./fake-detail-region";
-import { select, selected, settled, shown, status, tab } from "./fake-detail-region";
+import { alert, body, fixture, held, host, modal, readOf, type Read, region } from "./fake-detail-region";
+import { select, selected, shown, status, tab } from "./fake-detail-region";
 import type { IntakeMobileHeader } from "./header/mobile";
 import type { IntakeHeader } from "./header/root";
 
@@ -22,11 +23,6 @@ import type { IntakeHeader } from "./header/root";
 // work item's read (useIssueOperations' fetch) is held until a test answers it. The router is the browser's (jsdom's).
 // The page and its stand-ins are the fixture's (fake-detail-region.tsx).
 
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
@@ -116,7 +112,7 @@ describe("IntakeContentRoot, the detail region", () => {
 
   it("clears the selection (replace) and says why once its own read is refused, never by a refusal SWR keeps (re-94 m4)", async () => {
     (await readOf("i-x")).fail(refusal(404, "issue.not_found"));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
     expect(host.querySelector("[data-nothing]")).not.toBeNull();
@@ -124,7 +120,7 @@ describe("IntakeContentRoot, the detail region", () => {
     // selected again: SWR keeps the refusal, the selection waits for its own read, which gives the work item
     await select("i-x");
     await readOf("i-x", 2);
-    await settled();
+    await settle();
     expect(selected()).toBe("i-x");
     expect(status()?.textContent).toBe("common.loading");
     expect(toasts).toHaveLength(1);
@@ -138,13 +134,13 @@ describe("IntakeContentRoot, the detail region", () => {
     ["answers it out of the intake", (read) => read.answer(detailOf("x", { intake: null }))],
   ])(
     "takes the work item out of the intake's lists once its read %s, so that the page selects another row",
-    async (_, settle) => {
+    async (_, control) => {
       await act(
         async () =>
           void (await loadList(tab.nerve, tab.store, "p-web", open, pageOf([intakeIssueOf("x"), intakeIssueOf("y")])))
       );
-      settle(await readOf("i-x"));
-      await settled();
+      control(await readOf("i-x"));
+      await settle();
       expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
       expect(tab.store.getList("p-web", open)).toEqual(pageOf([intakeIssueOf("y")], null, 1));
     }
@@ -152,14 +148,14 @@ describe("IntakeContentRoot, the detail region", () => {
 
   it("clears the selection (replace) and says why once its read answers a work item not in the intake", async () => {
     (await readOf("i-x")).answer(detailOf("x", { intake: null }));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_intake_not_found" }]);
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
   });
 
   it("shows any other failure with its retry, keeping the selection; the retry reads again", async () => {
     (await readOf("i-x")).fail(refusal(503, "service.unavailable"));
-    await settled();
+    await settle();
     expect(region()?.contains(alert())).toBe(true);
     expect(selected()).toBe("i-x");
     expect(toasts).toEqual([]);
@@ -215,7 +211,7 @@ describe("IntakeContentRoot, the detail region", () => {
     await act(async () => until(() => tab.nerve.to("/api/v0/issues/i-x").length === 1, "the read again"));
     tab.nerve.to("/api/v0/issues/i-x")[0]!.answer(problem(404, "issue.not_found"));
     await act(async () => void (await again));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
   });
@@ -226,7 +222,7 @@ describe("IntakeContentRoot, the detail region", () => {
     await act(async () => until(() => tab.nerve.to("/api/v0/issues/i-x").length === 1, "the read again"));
     tab.nerve.to("/api/v0/issues/i-x")[0]!.answer(problem(403, "forbidden"));
     await act(async () => void (await again));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
   });
@@ -240,7 +236,7 @@ describe("IntakeContentRoot, the detail region", () => {
     expect(tab.nerve.calls[0]).toMatchObject({ method: "DELETE", path: "/api/v0/issues/i-x" });
     tab.nerve.calls[0]!.answer(noContent());
     await act(async () => void (await deleted));
-    await settled();
+    await settle();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
   });
@@ -255,7 +251,7 @@ describe("IntakeContentRoot, the detail region", () => {
     await act(async () => until(() => tab.nerve.calls.length === 2, "the read again"));
     expect(tab.nerve.calls[1]).toMatchObject({ method: "GET", path: "/api/v0/issues/i-x" });
     tab.nerve.calls[1]!.answer(problem(404, "issue.not_found"));
-    await settled();
+    await settle();
     expect(held.where).toEqual({ search: "?currentTab=open", type: "REPLACE" });
     expect(toasts).toEqual([]);
   });

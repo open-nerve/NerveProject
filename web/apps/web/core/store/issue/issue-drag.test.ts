@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueChange } from "@nerve/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -12,8 +13,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 import { runInAction } from "mobx";
 import { toJS } from "mobx";
 import { issuePageOf } from "./fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -22,7 +21,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each([false, true])("secondDropUsesFirstConfirmedNeighbors; predecessor rejection=%s", async (reject) => {
   const root = tab.app.issue;

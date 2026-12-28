@@ -6,16 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
-import {
-  acme,
-  intakeIssueOf,
-  intakeTab,
-  listPath,
-  loadList,
-  open,
-  pageOf,
-  snoozedToo,
-} from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, listPath, loadList, open, pageOf, snoozedToo } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { filterKey } from "@/lib/intake/filters";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 
@@ -28,7 +20,6 @@ import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/f
 // session's own, as nerve lists acme and its projects to u-me in fake time; the route's workspace is a stand-in.
 
 const held = vi.hoisted(() => ({ workspace: null as Workspace | null }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.workspace }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
@@ -47,7 +38,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;
