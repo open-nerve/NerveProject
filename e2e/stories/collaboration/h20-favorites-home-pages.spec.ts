@@ -400,6 +400,10 @@ test("H20 (page): bob's home by the keyboard and as it is read aloud", async ({
   expect((await byEnter()).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([webLink]);
   await expect(recents(page).getByRole("alert")).toHaveCount(0);
+  // The focus is on what was read, which a screen reader then reads: the next Tab is its first row.
+  await expect(recents(page).locator(":focus")).toContainText("Web");
+  await noteFocus(page, testInfo, "what the retry read");
+  await tabTo(page, key, recentLink(page, webLink), 1);
 
   // Work items, its read held: nothing held of it. Projects again, answered; Work items' answer, late, its own alone.
   const projects = recentsFilter(page, "Projects");

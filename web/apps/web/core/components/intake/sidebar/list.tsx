@@ -10,8 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { Loader } from "@nerve/ui";
 // components
-import { ReadFailure } from "@/components/common/read-failure";
-import { ReadGate } from "@/components/common/read-gate";
+import { FirstRead, ReadGate } from "@/components/common/read-gate";
 import { IntakeSidebarLoader } from "@/components/ui/loader/layouts/project-intake/intake-sidebar-loader";
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
@@ -60,11 +59,11 @@ type Props = {
 /**
  * The list of the intake page's tab (P5a spec 2.5, 2.7, R6): the project's work items its filters select, as nerve
  * gives them 50 at a time. Until nerve answers, a wait (IntakeSidebarLoader); why nerve could not read it, with a retry
- * (ReadGate: never a wait that does not end, and never in place of the rows held); with no work item, the tab's own empty state, or that none matches filters of the
- * tab's own; else a row for each (IntakeListItem). As its end comes into view, it reads the next page by nerve's
- * cursor, while nerve gives one and no read of it is out (fetchMore, which adds the page only if the list still ends
- * there); why nerve could not, there with a retry, and it reads again too as the end comes back into view. A page of no
- * rows with a cursor reads on, its end in view still.
+ * (ReadGate: never a wait that does not end, and never in place of the rows held); with no work item, the tab's own
+ * empty state, or that none matches filters of the tab's own; else a row for each (IntakeListItem). As its end comes
+ * into view, it reads the next page by nerve's cursor, while nerve gives one and no read of it is out (fetchMore, which
+ * adds the page only if the list still ends there); why nerve could not, there with a retry (FirstRead), and it reads
+ * again too as the end comes back into view. A page of no rows with a cursor reads on, its end in view still.
  */
 export const IntakeList = observer(function IntakeList(props: Props) {
   const { workspaceSlug, projectId, list, selectedId, onOpen } = props;
@@ -124,14 +123,12 @@ export const IntakeList = observer(function IntakeList(props: Props) {
                 </li>
               ))}
             </ul>
-            <div ref={setEnd}>
+            <div ref={setEnd} className={cursor ? "px-2 py-4" : undefined}>
               {cursor &&
                 (failure?.page === held ? (
-                  <div className="px-2 py-4">
-                    <ReadFailure error={failure.error} onRetry={readMore} />
-                  </div>
+                  <FirstRead reads={[{ error: failure.error, mutate: readMore }]} />
                 ) : (
-                  <Loader className="mx-auto w-full space-y-4 px-2 py-4">
+                  <Loader className="mx-auto w-full space-y-4">
                     <Loader.Item height="64px" width="w-100" />
                     <Loader.Item height="64px" width="w-100" />
                   </Loader>

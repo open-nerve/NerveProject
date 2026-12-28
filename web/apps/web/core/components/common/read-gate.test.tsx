@@ -9,9 +9,9 @@ import { ReadGate } from "./read-gate";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
-// The one rule of a read that fails (v0 design 7.7): nothing held, why and a retry in its place, never a loader that does
-// not end; something held, that stays, under a line that says so; refused what is held, why alone, in its place. Either
-// retry says that it is out, and how many came to nothing.
+// The one rule of a read that fails (v0 design 7.7): nothing held, why and a retry in its place, never a loader that
+// does not end; something held, that stays, under a line that says so; refused what is held, why alone, in its place.
+// Either retry says that it is out, and how many came to nothing.
 
 const done = () => ({ error: undefined, mutate: vi.fn(async () => {}) });
 const refused = (code = "server_busy", status = 503) => ({
@@ -123,3 +123,70 @@ it.each([
     await retried(2);
   }
 );
+
+/** The page of a list under its heading, by the reads as they now are: refused then read, as the retry has it. */
+const page = (held: string[] | undefined, read: Gate["reads"][number]) =>
+  draw(
+    <main>
+      <h1>the rows</h1>
+      <ReadGate reads={[read]} held={held}>
+        {(listed) => (
+          <ul>
+            {listed.map((row) => (
+              <li key={row}>{row}</li>
+            ))}
+          </ul>
+        )}
+      </ReadGate>
+    </main>
+  );
+/** Tabs to the retry, which has the focus as it is pressed. */
+const onRetry = () => act(async () => button("common.retry").focus());
+
+it("hands the focus from the retry to what was read, which the rest of the page follows from", async () => {
+  await page(undefined, refused());
+  await onRetry();
+  // the stores hold it before the read says that it no longer fails
+  await page(["one"], refused());
+  expect(document.activeElement).toBe(button("common.retry"));
+  await page(["one"], done());
+  const list = host.querySelector("ul");
+  expect(document.activeElement).toBe(list);
+  // a place to go on from, not one more to stop at
+  expect(list?.tabIndex).toBe(-1);
+  await act(async () => list?.blur());
+  expect(list?.hasAttribute("tabindex")).toBe(false);
+});
+
+it("hands the focus to the reason once nerve refuses what the retry asked for", async () => {
+  await page(undefined, refused());
+  await onRetry();
+  await page(undefined, refused("forbidden", 403));
+  expect(document.activeElement).toBe(all("alert")[0]);
+});
+
+it("leaves the focus where it is while the retry has not got it, as the page goes, and where what was read takes it", async () => {
+  await page(["one"], refused());
+  await page(["one"], done());
+  expect(document.activeElement).toBe(document.body);
+  await page(["one"], refused());
+  await onRetry();
+  await draw(<p>elsewhere</p>);
+  expect(document.activeElement).toBe(document.body);
+  // what was read may take it itself
+  const search = (held: string | undefined, read: Gate["reads"][number]) =>
+    draw(
+      <ReadGate reads={[read]} held={held}>
+        {(text) => (
+          <form>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- What is read with a field of its own to begin at. */}
+            <input autoFocus defaultValue={text} />
+          </form>
+        )}
+      </ReadGate>
+    );
+  await search(undefined, refused());
+  await onRetry();
+  await search("one", done());
+  expect(document.activeElement).toBe(host.querySelector("input"));
+});

@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { button, draw, host, settle, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -303,13 +303,25 @@ describe("IntakeSidebar's list", () => {
     expect([placeholder(), toasts]).toEqual([null, []]);
     expect(rowNames()).toEqual(["WEB-1 One"]);
     // the end has been in view all along: the browser says nothing of it
-    await act(async () => button("common.retry").click());
+    await press("common.retry");
     const again = await listRead(2);
     expect(again.query).toMatchObject({ cursor: "c-1" });
     expect(failure()?.textContent).toContain("common.reading_again");
     await answer(again, pageOf([two], null, 2));
     expect(failure()).toBeNull();
+    // the keyboard goes on from the list's end, not from the page's start
+    expect(document.activeElement?.previousElementSibling).toBe(rows()[0]!.closest("ul"));
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+  });
+
+  it("says at its end why nerve refuses the next page, with no retry", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([one], "c-1", 2));
+    await scrolledToEnd();
+    (await listRead(1)).answer(problem(403, "forbidden"));
+    await settle();
+    expect(failure()?.textContent).toBe("errors.forbidden");
+    expect(rowNames()).toEqual(["WEB-1 One"]);
   });
 
   it("reads the next page again too as its end comes back into view after nerve could not", async () => {
