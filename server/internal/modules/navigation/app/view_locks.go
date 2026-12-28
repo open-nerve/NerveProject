@@ -7,7 +7,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// Locks is the one way a write of a view takes its locks and its decision
+// ViewLocks is the one way a write of a view takes its locks and its decision
 // (P3b spec 2.5, 2.6). Before any lock and outside the write's
 // transaction, the check: what the write names, read without a lock, and
 // the decision on it, which answers every 404 and 403 the locks would, so
@@ -23,37 +23,37 @@ import (
 // archiving and a deletion lock the project's or the workspace's row FOR
 // NO KEY UPDATE, so they and a write of a view run one after the other,
 // and what the write decides under its locks stays so until it commits.
-type Locks struct {
+type ViewLocks struct {
 	containers
 	locker ViewLocker
 	auth   shared.Authorizer
 	tx     shared.TxManager
 }
 
-// NewLocks returns the locks over the workspace module's directory, the
+// NewViewLocks returns the locks over the workspace module's directory, the
 // project's facts and lock, the views' reads and lock, the Authorizer and
 // the writes' transactions.
-func NewLocks(workspaces Workspaces, projects Projects, views ViewReader, locker ViewLocker, auth shared.Authorizer, tx shared.TxManager) Locks {
-	return Locks{containers: containers{workspaces: workspaces, projects: projects, views: views}, locker: locker, auth: auth, tx: tx}
+func NewViewLocks(workspaces Workspaces, projects Projects, views ViewReader, locker ViewLocker, auth shared.Authorizer, tx shared.TxManager) ViewLocks {
+	return ViewLocks{containers: containers{workspaces: workspaces, projects: projects, views: views}, locker: locker, auth: auth, tx: tx}
 }
 
-// write is a write of a view as Locks takes it: what it names; what it
+// viewWrite is a write of a view as ViewLocks takes it: what it names; what it
 // does, whose action the kind of the views chooses (domain.ActionOf); and
 // check, when not nil, the check of its body against what its check holds
 // once decided, before any lock: an update's, whose words are its view's
 // kind's (spec 2.5).
-type write struct {
-	named
+type viewWrite struct {
+	viewsNamed
 	verb  domain.Verb
-	check func(h held) error
+	check func(h viewHeld) error
 }
 
 // run takes w's check, then in one transaction its locks and decision, and
 // runs fn in it with what they hold: w's whole write. A refusal of the
 // check, of the locks or of the decision, and a project's views turned
 // off, is its answer, and fn does not run.
-func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx context.Context, h held) error) error {
-	pre, err := l.find(ctx, w.named)
+func (l ViewLocks) run(ctx context.Context, actor shared.Actor, w viewWrite, fn func(ctx context.Context, h viewHeld) error) error {
+	pre, err := l.find(ctx, w.viewsNamed)
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 		}
 	}
 	return l.tx.WithinTx(ctx, func(ctx context.Context) error {
-		h, err := l.share(ctx, w.named, pre)
+		h, err := l.share(ctx, w.viewsNamed, pre)
 		if err != nil {
 			return err
 		}
@@ -89,32 +89,32 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 // last, its row FOR UPDATE, read again. A view never moves, so its check's
 // read names its workspace and its project. A project, a workspace or a
 // view deleted while its lock waited is n's 404.
-func (l Locks) share(ctx context.Context, n named, pre held) (held, error) {
+func (l ViewLocks) share(ctx context.Context, n viewsNamed, pre viewHeld) (viewHeld, error) {
 	if n.project == nil && n.view == nil {
 		id, found, err := l.workspaces.ShareWorkspaceBySlug(ctx, n.slug)
 		switch {
 		case err != nil:
-			return held{}, err
+			return viewHeld{}, err
 		case !found:
-			return held{}, n.notFound()
+			return viewHeld{}, n.notFound()
 		}
-		return held{workspaceID: id}, nil
+		return viewHeld{workspaceID: id}, nil
 	}
 	found, err := l.workspaces.ShareWorkspaceByID(ctx, pre.workspaceID)
 	switch {
 	case err != nil:
-		return held{}, err
+		return viewHeld{}, err
 	case !found:
-		return held{}, n.notFound()
+		return viewHeld{}, n.notFound()
 	}
-	h := held{workspaceID: pre.workspaceID, projectID: pre.projectID}
+	h := viewHeld{workspaceID: pre.workspaceID, projectID: pre.projectID}
 	if h.projectID != nil {
 		f, found, err := l.projects.Share(ctx, *h.projectID)
 		switch {
 		case err != nil:
-			return held{}, err
+			return viewHeld{}, err
 		case !found:
-			return held{}, n.notFound()
+			return viewHeld{}, n.notFound()
 		}
 		h.project = f
 	}
@@ -124,9 +124,9 @@ func (l Locks) share(ctx context.Context, n named, pre held) (held, error) {
 	v, found, err := l.locker.LockView(ctx, *n.view)
 	switch {
 	case err != nil:
-		return held{}, err
+		return viewHeld{}, err
 	case !found:
-		return held{}, n.notFound()
+		return viewHeld{}, n.notFound()
 	}
 	h.view = &v
 	return h, nil

@@ -247,11 +247,11 @@ func as(t *testing.T) context.Context {
 }
 
 // reads are the world's reads, in its "read" transactions.
-func (w *world) reads() app.Reads { return app.NewReads(w, w, w, w, tx{w, "read"}) }
+func (w *world) reads() app.ViewReads { return app.NewViewReads(w, w, w, w, tx{w, "read"}) }
 
 // writes are the world's writes of a view, in its "write" transactions, with the kinds' words.
-func (w *world) writes(project, workspace *words) app.WriteDeps {
-	return app.WriteDeps{Locks: app.NewLocks(w, w, w, w, w, tx{w, "write"}), Words: app.Words{Project: project, Workspace: workspace}, Views: w,
+func (w *world) writes(project, workspace *words) app.ViewWriteDeps {
+	return app.ViewWriteDeps{Locks: app.NewViewLocks(w, w, w, w, w, tx{w, "write"}), Words: app.ViewWords{Project: project, Workspace: workspace}, Views: w,
 		Favorites: w, Clock: w}
 }
 

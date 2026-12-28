@@ -10,11 +10,11 @@ import (
 
 // create creates the view n of the kind of the views of what named names
 // (spec 2.4, 2.5, DP-22): its body checked first, before any read
-// (Words.checkNewView); then its locks and decision (Locks.run); then, at
+// (ViewWords.checkNewView); then its locks and decision (ViewLocks.run); then, at
 // the moment read after its last lock, the view of the workspace and the
 // project as the locks read them, owned, created and last changed by the
 // caller.
-func (d WriteDeps) create(ctx context.Context, where named, n domain.NewView) (domain.View, error) {
+func (d ViewWriteDeps) create(ctx context.Context, where viewsNamed, n domain.NewView) (domain.View, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.View{}, err
@@ -24,7 +24,7 @@ func (d WriteDeps) create(ctx context.Context, where named, n domain.NewView) (d
 		return domain.View{}, err
 	}
 	var out domain.View
-	err = d.Locks.run(ctx, actor, write{named: where, verb: domain.Create}, func(ctx context.Context, h held) error {
+	err = d.Locks.run(ctx, actor, viewWrite{viewsNamed: where, verb: domain.Create}, func(ctx context.Context, h viewHeld) error {
 		now := d.Clock.Now()
 		v := domain.View{ID: uuid.NewV7(), WorkspaceID: h.workspaceID, ProjectID: h.projectID, Content: content, OwnedByID: actor.UserID,
 			CreatedAt: now, UpdatedAt: now}
@@ -41,27 +41,27 @@ func (d WriteDeps) create(ctx context.Context, where named, n domain.NewView) (d
 }
 
 // CreateProjectView creates a project's view (createProjectView).
-type CreateProjectView struct{ d WriteDeps }
+type CreateProjectView struct{ d ViewWriteDeps }
 
 // NewCreateProjectView returns the use case over d.
-func NewCreateProjectView(d WriteDeps) *CreateProjectView { return &CreateProjectView{d: d} }
+func NewCreateProjectView(d ViewWriteDeps) *CreateProjectView { return &CreateProjectView{d: d} }
 
 // Execute creates the view n of the project projectID
 // (WriteDeps.create), refused 409 navigation.views_disabled while the
 // project's views are turned off.
 func (u *CreateProjectView) Execute(ctx context.Context, projectID uuid.UUID, n domain.NewView) (domain.View, error) {
-	return u.d.create(ctx, named{project: &projectID}, n)
+	return u.d.create(ctx, viewsNamed{project: &projectID}, n)
 }
 
 // CreateWorkspaceView creates a workspace's own view, one without a project
 // (createWorkspaceView).
-type CreateWorkspaceView struct{ d WriteDeps }
+type CreateWorkspaceView struct{ d ViewWriteDeps }
 
 // NewCreateWorkspaceView returns the use case over d.
-func NewCreateWorkspaceView(d WriteDeps) *CreateWorkspaceView { return &CreateWorkspaceView{d: d} }
+func NewCreateWorkspaceView(d ViewWriteDeps) *CreateWorkspaceView { return &CreateWorkspaceView{d: d} }
 
 // Execute creates the view n of the workspace slug names
 // (WriteDeps.create).
 func (u *CreateWorkspaceView) Execute(ctx context.Context, slug string, n domain.NewView) (domain.View, error) {
-	return u.d.create(ctx, named{slug: slug}, n)
+	return u.d.create(ctx, viewsNamed{slug: slug}, n)
 }

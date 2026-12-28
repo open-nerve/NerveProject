@@ -8,22 +8,22 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// Reads is the one way a read of the views takes its decision (P3b spec
+// ViewReads is the one way a read of the views takes its decision (P3b spec
 // 2.2, 2.5): in one read-only snapshot transaction of its own, what it
 // names read without a lock and the decision on it. No lock: a read waits
 // for no write. A project's views turned off are read as ever (M7 design
 // 3.7).
-type Reads struct {
+type ViewReads struct {
 	containers
 	auth shared.Authorizer
 	tx   shared.TxManager
 }
 
-// NewReads returns the reads over the workspace module's directory, the
+// NewViewReads returns the reads over the workspace module's directory, the
 // project's facts, the views, the Authorizer and read-only snapshot
 // transactions.
-func NewReads(workspaces Workspaces, projects Projects, views ViewReader, auth shared.Authorizer, tx shared.TxManager) Reads {
-	return Reads{containers: containers{workspaces: workspaces, projects: projects, views: views}, auth: auth, tx: tx}
+func NewViewReads(workspaces Workspaces, projects Projects, views ViewReader, auth shared.Authorizer, tx shared.TxManager) ViewReads {
+	return ViewReads{containers: containers{workspaces: workspaces, projects: projects, views: views}, auth: auth, tx: tx}
 }
 
 // list lists the views of what n names (listProjectViews,
@@ -32,7 +32,7 @@ func NewReads(workspaces Workspaces, projects Projects, views ViewReader, auth s
 // for a grant that sees only his own (held.ownedBy). What n names that is
 // not there, or that the caller does not see, is its 404; a role refused is
 // the Authorizer's shared.Forbidden.
-func (r Reads) list(ctx context.Context, n named) ([]domain.View, error) {
+func (r ViewReads) list(ctx context.Context, n viewsNamed) ([]domain.View, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
@@ -60,33 +60,33 @@ func (r Reads) list(ctx context.Context, n named) ([]domain.View, error) {
 }
 
 // ListProjectViews lists a project's views (listProjectViews).
-type ListProjectViews struct{ r Reads }
+type ListProjectViews struct{ r ViewReads }
 
 // NewListProjectViews returns the use case over r.
-func NewListProjectViews(r Reads) *ListProjectViews { return &ListProjectViews{r: r} }
+func NewListProjectViews(r ViewReads) *ListProjectViews { return &ListProjectViews{r: r} }
 
-// Execute lists the views of the project projectID (Reads.list).
+// Execute lists the views of the project projectID (ViewReads.list).
 func (u *ListProjectViews) Execute(ctx context.Context, projectID uuid.UUID) ([]domain.View, error) {
-	return u.r.list(ctx, named{project: &projectID})
+	return u.r.list(ctx, viewsNamed{project: &projectID})
 }
 
 // ListWorkspaceViews lists a workspace's own views, those without a project
 // (listWorkspaceViews).
-type ListWorkspaceViews struct{ r Reads }
+type ListWorkspaceViews struct{ r ViewReads }
 
 // NewListWorkspaceViews returns the use case over r.
-func NewListWorkspaceViews(r Reads) *ListWorkspaceViews { return &ListWorkspaceViews{r: r} }
+func NewListWorkspaceViews(r ViewReads) *ListWorkspaceViews { return &ListWorkspaceViews{r: r} }
 
-// Execute lists the own views of the workspace slug names (Reads.list).
+// Execute lists the own views of the workspace slug names (ViewReads.list).
 func (u *ListWorkspaceViews) Execute(ctx context.Context, slug string) ([]domain.View, error) {
-	return u.r.list(ctx, named{slug: slug})
+	return u.r.list(ctx, viewsNamed{slug: slug})
 }
 
 // GetView reads a view of either kind by its id (getView).
-type GetView struct{ r Reads }
+type GetView struct{ r ViewReads }
 
 // NewGetView returns the use case over r.
-func NewGetView(r Reads) *GetView { return &GetView{r: r} }
+func NewGetView(r ViewReads) *GetView { return &GetView{r: r} }
 
 // Execute reads the view id, in one read-only snapshot transaction, and
 // decides its kind's read on it (spec 2.5): on its project, a project's
@@ -101,7 +101,7 @@ func (u *GetView) Execute(ctx context.Context, id uuid.UUID) (domain.View, error
 	if err != nil {
 		return domain.View{}, err
 	}
-	n := named{view: &id}
+	n := viewsNamed{view: &id}
 	var out domain.View
 	err = u.r.tx.WithinTx(ctx, func(ctx context.Context) error {
 		h, err := u.r.find(ctx, n)
