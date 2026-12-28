@@ -89,9 +89,9 @@ func TestDeletingAView(t *testing.T) {
 		calls []string
 	}{
 		{"project", webView, append(decided("view.delete", "acme/web"),
-			"now", "delete webView by alice", "delete favorites of view webView by alice", "end write")},
+			"Now", "DeleteView webView by alice", "DeleteFavoritesOfTarget view webView by alice", "Commit write")},
 		{"workspace", acmeView, append(decided("workspace_view.delete", "acme/-"),
-			"now", "delete acmeView by alice", "delete favorites of view acmeView by alice", "end write")},
+			"Now", "DeleteView acmeView by alice", "DeleteFavoritesOfTarget view acmeView by alice", "Commit write")},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()

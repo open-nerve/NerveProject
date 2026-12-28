@@ -59,9 +59,9 @@ func TestListRecentVisitsSheSees(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("listed\n %+v\nwant\n %+v", got, want)
 			}
-			wantRead(t, r.world, "recent_visit.read", "acme/-", "visits alice acme any",
-				"readable alice acme", "issue summaries "+r.idsOf([]uuid.UUID{task, chore, triaged, relic, toil, gone}),
-				"project targets "+r.idsOf([]uuid.UUID{web, attic, ops, lobby, gone}))
+			wantRead(t, r.world, "recent_visit.read", "acme/-", "RecentVisits alice acme any",
+				"Readable alice acme", "IssueSummaries "+r.idsOf([]uuid.UUID{task, chore, triaged, relic, toil, gone}),
+				"ProjectTargets "+r.idsOf([]uuid.UUID{web, attic, ops, lobby, gone}))
 			wroteNoVisit(t, r)
 		})
 	}
@@ -102,7 +102,7 @@ func TestListRecentVisitsOfOneKind(t *testing.T) {
 			if got, err := r.listVisits().Execute(as(t), "acme", &kind); err != nil || len(got) != 0 {
 				t.Errorf("listed %+v, %v; want none", got, err)
 			}
-			wantRead(t, r.world, "recent_visit.read", "acme/-", "visits alice acme "+string(kind))
+			wantRead(t, r.world, "recent_visit.read", "acme/-", "RecentVisits alice acme "+string(kind))
 		})
 	}
 }
@@ -129,10 +129,10 @@ func TestTheRefusalsOfAListOfRecentVisits(t *testing.T) {
 		decide     func(shared.Action, shared.Target, bool) (shared.Grant, error)
 		at         string // where it stopped
 	}{
-		{"a slug of none", "nowhere", nil, "slug nowhere"},
+		{"a slug of none", "nowhere", nil, "WorkspaceBySlug nowhere"},
 		{"a workspace she is no member of", "acme", func(shared.Action, shared.Target, bool) (shared.Grant, error) {
 			return shared.Grant{}, shared.ErrNotVisible
-		}, "authorize alice recent_visit.read acme/-"},
+		}, "Authorize alice recent_visit.read acme/-"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRecents()
@@ -144,7 +144,7 @@ func TestTheRefusalsOfAListOfRecentVisits(t *testing.T) {
 				t.Errorf("listed %+v; want none", got)
 			}
 			wantSame(t, err, domain.ErrWorkspaceNotFound)
-			wantStoppedAt(t, r.world, "begin read", tt.at)
+			wantStoppedAt(t, r.world, "Begin read", tt.at)
 		})
 	}
 	r := newRecents()

@@ -30,7 +30,7 @@ func TestEachPortMethodIsAReadOrAWrite(t *testing.T) {
 		t.Fatalf("%d methods of ports found; the scan is broken", len(methods))
 	}
 	used := map[string]bool{}
-	for _, own := range []string{"Authorize", "Begin", "End", "Leave", "Project", "Words"} { // the fakes' own names
+	for _, own := range []string{"Authorize", "Begin", "Commit", "End", "Leave", "Rollback"} { // the fakes' own names
 		used[own] = true
 	}
 	entry := func(list []string, name string) (string, bool) {

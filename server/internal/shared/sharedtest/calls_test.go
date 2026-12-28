@@ -56,7 +56,7 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 		{"a call under a verb no list has", writes("Begin", "Lock"), []string{"Begin", "Lock web", "Obliterate 7", "End"}, []string{"were:\n  Obliterate 7\nwant none"}},
 		{"a clock under its owner's name", writes("Begin"), []string{"Begin", "Answers.Now"}, []string{"were:\n  Answers.Now\nwant none"}},
 		{"something written", writes("Begin"), []string{"Begin", "Next web", "End"}, []string{"were:\n  Next web\nwant none"}},
-		{"written in lower case", writes("begin write", "now"), []string{"begin write", "now", "insert"}, []string{"were:\n  now\n  insert\nwant:\n  now"}},
+		{"rolled back instead", writes("Begin write", "Commit write"), []string{"Begin write", "Rollback write"}, []string{`no "Commit write"`}},
 
 		{"stopped at its last call", stopped("Publish"), written, nil},
 		{"stopped outside the transaction", stopped("Authorize outside tx"), written[:2], nil},

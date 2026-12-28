@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The locks the module's writes take (P3b spec 2.6, P3c spec 2.8) are pinned here and in the _locks_test.go files, call
@@ -19,8 +20,10 @@ func wantPath(t *testing.T, w *world, err error, path []string) {
 		t.Fatalf("the write = %v, calls\n%q\nwant them to begin\n%q", err, w.calls, path)
 	}
 	for _, call := range w.calls[len(path):] {
-		if port, _, _ := strings.Cut(call, " "); slices.Contains([]string{"share", "lock", "authorize", "begin"}, port) {
-			t.Errorf("%q after the last lock and decision, the calls were\n%q", call, w.calls)
+		for _, holds := range []string{"Share", "Lock", "Authorize", "Begin"} {
+			if strings.HasPrefix(call, holds) {
+				t.Errorf("%q after the last lock and decision, the calls were\n%q", call, w.calls)
+			}
 		}
 	}
 }
@@ -40,7 +43,7 @@ func TestAViewsWriteTakesItsLocksInOrder(t *testing.T) {
 		return func(t *testing.T, w *world) error { return c.run(t, w, own(w, view(w)).ID) }
 	}
 	on := func(verb string) (project, workspace string) {
-		return "authorize alice view." + verb + " acme/web", "authorize alice workspace_view." + verb + " acme/-"
+		return "Authorize alice view." + verb + " acme/web", "Authorize alice workspace_view." + verb + " acme/-"
 	}
 	created, createdInAcme := on("create")
 	updated, updatedInAcme := on("update")
@@ -51,18 +54,18 @@ func TestAViewsWriteTakesItsLocksInOrder(t *testing.T) {
 		write func(*testing.T, *world) error
 		path  []string
 	}{
-		{"a project's view created", create(onWeb), []string{"words project", "facts web", created,
-			"begin write", "share workspace acme", "share project web", created}},
-		{"a workspace's view created", create(onAcme), []string{"words workspace", "slug acme", createdInAcme,
-			"begin write", "share slug acme", createdInAcme}},
-		{"a project's view changed", changing(update, webView), []string{"view webView", updated, "words project",
-			"begin write", "share workspace acme", "share project web", "lock view webView", updated}},
-		{"a workspace's view changed", changing(update, acmeView), []string{"view acmeView", updatedInAcme, "words workspace",
-			"begin write", "share workspace acme", "lock view acmeView", updatedInAcme}},
-		{"a project's view deleted", changing(remove, webView), []string{"view webView", deleted,
-			"begin write", "share workspace acme", "share project web", "lock view webView", deleted}},
-		{"a workspace's view deleted", changing(remove, acmeView), []string{"view acmeView", deletedInAcme,
-			"begin write", "share workspace acme", "lock view acmeView", deletedInAcme}},
+		{"a project's view created", create(onWeb), []string{"Validate project", "Facts web outside tx", created + sharedtest.OutsideTx,
+			"Begin write", "ShareWorkspaceByID acme", "Share web", created}},
+		{"a workspace's view created", create(onAcme), []string{"Validate workspace", "WorkspaceBySlug acme outside tx", createdInAcme + sharedtest.OutsideTx,
+			"Begin write", "ShareWorkspaceBySlug acme", createdInAcme}},
+		{"a project's view changed", changing(update, webView), []string{"View webView outside tx", updated + sharedtest.OutsideTx, "Validate project",
+			"Begin write", "ShareWorkspaceByID acme", "Share web", "LockView webView", updated}},
+		{"a workspace's view changed", changing(update, acmeView), []string{"View acmeView outside tx", updatedInAcme + sharedtest.OutsideTx, "Validate workspace",
+			"Begin write", "ShareWorkspaceByID acme", "LockView acmeView", updatedInAcme}},
+		{"a project's view deleted", changing(remove, webView), []string{"View webView outside tx", deleted + sharedtest.OutsideTx,
+			"Begin write", "ShareWorkspaceByID acme", "Share web", "LockView webView", deleted}},
+		{"a workspace's view deleted", changing(remove, acmeView), []string{"View acmeView outside tx", deletedInAcme + sharedtest.OutsideTx,
+			"Begin write", "ShareWorkspaceByID acme", "LockView acmeView", deletedInAcme}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld()

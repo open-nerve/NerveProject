@@ -109,5 +109,5 @@ func TestGettingAViewNotSeen(t *testing.T) {
 	none := uuid.NewV7()
 	_, err := get(t, w, none)
 	wantSame(t, err, domain.ErrViewNotFound)
-	wantStoppedAt(t, w, "begin read", "view "+none.String())
+	wantStoppedAt(t, w, "Begin read", "View "+none.String())
 }

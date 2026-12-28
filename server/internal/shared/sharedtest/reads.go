@@ -31,10 +31,8 @@ var reads = []string{
 	// The locks and the write gate.
 	"Enter", "Lock*", "Share*",
 	// What fakes log under a name that is no method of these ports: the
-	// transaction's beginning and end, the gate's leaving, the decision, and,
-	// in navigation's words, a project's targets and views and the check of a
-	// list's settings.
-	"Authorize", "Begin", "End", "Leave", "Project", "Words",
+	// transaction's beginning and end, the gate's leaving and the decision.
+	"Authorize", "Begin", "Commit", "End", "Leave", "Rollback",
 }
 
 // changesNothing reports whether the port call name is one of reads.

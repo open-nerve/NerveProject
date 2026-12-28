@@ -60,7 +60,7 @@ func TestCreatingAView(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sharedtest.WantWrites(t, w.calls, slices.Concat([]string{"words " + tt.route.kind}, tt.decided, []string{"now", "insert", "end write"})...)
+			sharedtest.WantWrites(t, w.calls, slices.Concat([]string{"Validate " + tt.route.kind}, tt.decided, []string{"Now", "InsertView", "Commit write"})...)
 			want := domain.View{ID: got.ID, WorkspaceID: acme, ProjectID: tt.project, OwnedByID: alice, CreatedAt: moment, UpdatedAt: moment,
 				Content: domain.Content{Name: "Mine", DisplayFilters: shared.DefaultListDisplayFilters(),
 					DisplayProperties: shared.DefaultListDisplayProperties()}}
@@ -150,11 +150,7 @@ func TestTheRefusalsOfACreation(t *testing.T) {
 			if len(w.inserted) != 0 {
 				t.Errorf("inserted %+v; want nothing", w.inserted)
 			}
-			for _, call := range w.calls {
-				if call == "now" {
-					t.Error("the clock was read")
-				}
-			}
+			sharedtest.WantNone(t, w.calls, "Now")
 		})
 	}
 }
@@ -170,7 +166,7 @@ func TestABadBodyReadsNothing(t *testing.T) {
 			project, workspace := noWords(w)
 			_, err := route.create(t, w, project, workspace, domain.NewView{Name: " "})
 			want422(t, err)
-			wantStoppedAt(t, w, "words "+route.kind)
+			wantStoppedAt(t, w, "Validate "+route.kind)
 		})
 	}
 }
@@ -240,7 +236,7 @@ func TestEveryProblemOfABodyInOneRefusal(t *testing.T) {
 			if other.filters != nil {
 				t.Errorf("the other kind's words were asked: %v", other.filters)
 			}
-			wantStoppedAt(t, w, "words "+route.kind)
+			wantStoppedAt(t, w, "Validate "+route.kind)
 		})
 	}
 }

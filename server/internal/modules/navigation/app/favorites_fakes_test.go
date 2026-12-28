@@ -112,40 +112,40 @@ func (s *shelf) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, err
 	return s.world.ShareWorkspaceByID(ctx, id)
 }
 
-func (s *shelf) Readable(_ context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error) {
-	s.log("readable %s %s", s.name(actor.UserID), s.name(workspaceID))
+func (s *shelf) Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error) {
+	s.note(ctx, "Readable %s %s", s.name(actor.UserID), s.name(workspaceID))
 	return slices.Clone(s.grants[workspaceID]), nil
 }
 
-func (s *shelf) ProjectTargets(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]app.ProjectTarget, error) {
-	s.log("project targets %s", s.idsOf(ids))
+func (s *shelf) ProjectTargets(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]app.ProjectTarget, error) {
+	s.note(ctx, "ProjectTargets %s", s.idsOf(ids))
 	return of(s.projectTargets, ids), nil
 }
 
-func (s *shelf) Cycles(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]app.PlanningTarget, error) {
-	s.log("cycles %s", s.idsOf(ids))
+func (s *shelf) Cycles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]app.PlanningTarget, error) {
+	s.note(ctx, "Cycles %s", s.idsOf(ids))
 	return of(s.cycles, ids), nil
 }
 
-func (s *shelf) Modules(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]app.PlanningTarget, error) {
-	s.log("modules %s", s.idsOf(ids))
+func (s *shelf) Modules(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]app.PlanningTarget, error) {
+	s.note(ctx, "Modules %s", s.idsOf(ids))
 	return of(s.modules, ids), nil
 }
 
-func (s *shelf) ViewTargets(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.View, error) {
-	s.log("view targets %s", s.idsOf(ids))
+func (s *shelf) ViewTargets(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.View, error) {
+	s.note(ctx, "ViewTargets %s", s.idsOf(ids))
 	return of(s.viewTargets, ids), nil
 }
 
-func (s *shelf) ShareView(_ context.Context, id uuid.UUID) error {
-	s.log("share view %s", s.name(id))
+func (s *shelf) ShareView(ctx context.Context, id uuid.UUID) error {
+	s.note(ctx, "ShareView %s", s.name(id))
 	return nil
 }
 
 // ShareFolder mirrors the store's rule (favorites.sql ShareFolder): the parent is user's own undeleted folder in
 // workspace.
-func (s *shelf) ShareFolder(_ context.Context, user, workspace, id uuid.UUID) (bool, error) {
-	s.log("share folder %s", s.name(id))
+func (s *shelf) ShareFolder(ctx context.Context, user, workspace, id uuid.UUID) (bool, error) {
+	s.note(ctx, "ShareFolder %s", s.name(id))
 	for _, f := range s.stored {
 		if f.ID == id {
 			return f.UserID == user && f.WorkspaceID == workspace && f.Kind == domain.FavoriteFolder && !s.deleted[id], nil
@@ -154,8 +154,8 @@ func (s *shelf) ShareFolder(_ context.Context, user, workspace, id uuid.UUID) (b
 	return false, nil
 }
 
-func (s *shelf) Favorites(_ context.Context, user, workspace uuid.UUID) ([]domain.Favorite, error) {
-	s.log("favorites %s %s", s.name(user), s.name(workspace))
+func (s *shelf) Favorites(ctx context.Context, user, workspace uuid.UUID) ([]domain.Favorite, error) {
+	s.note(ctx, "Favorites %s %s", s.name(user), s.name(workspace))
 	return s.listed, nil
 }
 
@@ -170,8 +170,8 @@ func (s *shelf) live(user, workspace uuid.UUID) []domain.Favorite {
 	return out
 }
 
-func (s *shelf) GreatestFavoriteSequence(_ context.Context, user, workspace uuid.UUID) (*float64, error) {
-	s.log("greatest %s %s", s.name(user), s.name(workspace))
+func (s *shelf) GreatestFavoriteSequence(ctx context.Context, user, workspace uuid.UUID) (*float64, error) {
+	s.note(ctx, "GreatestFavoriteSequence %s %s", s.name(user), s.name(workspace))
 	var greatest *float64
 	for _, f := range s.live(user, workspace) {
 		if greatest == nil || f.Sequence > *greatest {
@@ -184,8 +184,8 @@ func (s *shelf) GreatestFavoriteSequence(_ context.Context, user, workspace uuid
 // InsertFavorite mirrors the store's two insertions (favorites.sql): a favorite of a target its owner has an undeleted
 // favorite of answers that one, not created; a folder's name, in any case, of another of his undeleted folders in the
 // workspace is taken.
-func (s *shelf) InsertFavorite(_ context.Context, f domain.Favorite, by uuid.UUID) (domain.Favorite, bool, error) {
-	s.log("insert %s by %s", f.Kind, s.name(by))
+func (s *shelf) InsertFavorite(ctx context.Context, f domain.Favorite, by uuid.UUID) (domain.Favorite, bool, error) {
+	s.note(ctx, "InsertFavorite %s by %s", f.Kind, s.name(by))
 	for _, o := range s.stored {
 		if s.deleted[o.ID] || o.UserID != f.UserID {
 			continue
@@ -209,12 +209,12 @@ func (s *shelf) targets() app.Targets {
 
 // listFavorites is the shelf's list, in its "read" transactions.
 func (s *shelf) listFavorites() *app.ListFavorites {
-	return app.NewListFavorites(app.ListFavoritesDeps{Workspaces: s, Authorizer: s, Favorites: s, Targets: s.targets(), Tx: tx{s.world, "read"}})
+	return app.NewListFavorites(app.ListFavoritesDeps{Workspaces: s, Authorizer: s, Favorites: s, Targets: s.targets(), Tx: s.tx("read")})
 }
 
 // writeDeps are the shelf's writes of a favorite, in its "write" transactions.
 func (s *shelf) writeDeps() app.FavoriteWriteDeps {
-	return app.FavoriteWriteDeps{Locks: app.NewFavoriteLocks(s, s, s, s, s.targets(), s, tx{s.world, "write"}), Favorites: s, Clock: s}
+	return app.FavoriteWriteDeps{Locks: app.NewFavoriteLocks(s, s, s, s, s.targets(), s, s.tx("write")), Favorites: s, Clock: s.clock()}
 }
 
 // createFavorite, updateFavorite and deleteFavorite are the shelf's creation, change and deletion.
@@ -240,13 +240,13 @@ func favored(id uuid.UUID, workspace uuid.UUID, kind domain.FavoriteKind, entity
 
 // Favorite and LockFavorite mirror the store's reads of one favorite (favorites.sql GetFavorite, LockFavorite): user's
 // undeleted favorite id; another's, a deleted one and an id of none are not found.
-func (s *shelf) Favorite(_ context.Context, user, id uuid.UUID) (domain.Favorite, bool, error) {
-	s.log("favorite %s", s.name(id))
+func (s *shelf) Favorite(ctx context.Context, user, id uuid.UUID) (domain.Favorite, bool, error) {
+	s.note(ctx, "Favorite %s", s.name(id))
 	return s.own(user, id)
 }
 
-func (s *shelf) LockFavorite(_ context.Context, user, id uuid.UUID) (domain.Favorite, bool, error) {
-	s.log("lock favorite %s", s.name(id))
+func (s *shelf) LockFavorite(ctx context.Context, user, id uuid.UUID) (domain.Favorite, bool, error) {
+	s.note(ctx, "LockFavorite %s", s.name(id))
 	return s.own(user, id)
 }
 
@@ -261,8 +261,8 @@ func (s *shelf) own(user, id uuid.UUID) (domain.Favorite, bool, error) {
 
 // ShareFavoriteOfTarget mirrors the store's lock of a creation (favorites.sql ShareFavoriteOfTarget): user's undeleted
 // favorite of the target of kind with id; another's and a deleted one are not found.
-func (s *shelf) ShareFavoriteOfTarget(_ context.Context, user uuid.UUID, kind domain.FavoriteKind, id uuid.UUID) (domain.Favorite, bool, error) {
-	s.log("share favorite of %s %s", kind, s.name(id))
+func (s *shelf) ShareFavoriteOfTarget(ctx context.Context, user uuid.UUID, kind domain.FavoriteKind, id uuid.UUID) (domain.Favorite, bool, error) {
+	s.note(ctx, "ShareFavoriteOfTarget %s %s", kind, s.name(id))
 	for _, f := range s.stored {
 		if f.UserID == user && f.Kind == kind && f.EntityID != nil && *f.EntityID == id && !s.deleted[f.ID] {
 			return f, true, nil
@@ -271,16 +271,16 @@ func (s *shelf) ShareFavoriteOfTarget(_ context.Context, user uuid.UUID, kind do
 	return domain.Favorite{}, false, nil
 }
 
-func (s *shelf) LockFolderChildren(_ context.Context, folder uuid.UUID) error {
-	s.log("lock children %s", s.name(folder))
+func (s *shelf) LockFolderChildren(ctx context.Context, folder uuid.UUID) error {
+	s.note(ctx, "LockFolderChildren %s", s.name(folder))
 	return nil
 }
 
 // UpdateFavorite mirrors the store's change (favorites.sql UpdateFavorite): the undeleted favorite f.ID as f has it; a
 // folder's name, in any case, of another of its owner's undeleted folders in the workspace is taken, its own is not
 // (the partial unique index), and nothing is written.
-func (s *shelf) UpdateFavorite(_ context.Context, f domain.Favorite, by uuid.UUID) error {
-	s.log("update favorite %s by %s", s.name(f.ID), s.name(by))
+func (s *shelf) UpdateFavorite(ctx context.Context, f domain.Favorite, by uuid.UUID) error {
+	s.note(ctx, "UpdateFavorite %s by %s", s.name(f.ID), s.name(by))
 	for _, o := range s.stored {
 		if f.Kind == domain.FavoriteFolder && o.Kind == f.Kind && o.ID != f.ID && !s.deleted[o.ID] && o.UserID == f.UserID &&
 			o.WorkspaceID == f.WorkspaceID && strings.EqualFold(o.Name, f.Name) {
@@ -294,8 +294,8 @@ func (s *shelf) UpdateFavorite(_ context.Context, f domain.Favorite, by uuid.UUI
 
 // DeleteFavorite mirrors the store's deletion (favorites.sql DeleteFavorite), one statement: the undeleted favorite id
 // and the undeleted favorites it holds, each at at by by; one deleted already keeps its deletion.
-func (s *shelf) DeleteFavorite(_ context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	s.log("delete favorite %s by %s", s.name(id), s.name(by))
+func (s *shelf) DeleteFavorite(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.note(ctx, "DeleteFavorite %s by %s", s.name(id), s.name(by))
 	for _, f := range s.stored {
 		if (f.ID == id || f.ParentID != nil && *f.ParentID == id) && !s.deleted[f.ID] {
 			s.deleted[f.ID] = true

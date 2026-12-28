@@ -21,9 +21,8 @@ type ticking struct {
 }
 
 func (c *ticking) Now() time.Time {
-	c.w.log("now")
 	c.reads++
-	return moment.Add(time.Duration(c.reads) * time.Second)
+	return c.w.clock().Now().Add(time.Duration(c.reads) * time.Second)
 }
 
 // failing is the world's FavoriteCascades answering err.
@@ -50,9 +49,9 @@ func TestDeletingAViewDeletesItsFavorites(t *testing.T) {
 		calls []string
 	}{
 		{"project", webView, projectAdmin, append(decided("view.delete", "acme/web"),
-			"now", "delete webView by alice", "delete favorites of view webView by alice", "end write")},
+			"Now", "DeleteView webView by alice", "DeleteFavoritesOfTarget view webView by alice", "Commit write")},
 		{"workspace", acmeView, workspaceAdmin, append(decided("workspace_view.delete", "acme/-"),
-			"now", "delete acmeView by alice", "delete favorites of view acmeView by alice", "end write")},
+			"Now", "DeleteView acmeView by alice", "DeleteFavoritesOfTarget view acmeView by alice", "Commit write")},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
 			w := newWorld()

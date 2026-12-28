@@ -69,7 +69,7 @@ func (s *shelf) storedOf(id uuid.UUID) domain.Favorite {
 // rowSteps are the steps of a change or a deletion of alice's favorite name: decided, before the locks and under them;
 // the locks before its own (before: a parent's), its own FOR UPDATE; and then.
 func rowSteps(name string, before []string, then ...string) []string {
-	return slices.Concat(decidedFavorite, before, []string{"lock favorite " + name}, then, []string{"end write"})
+	return slices.Concat(decidedFavorite, before, []string{"LockFavorite " + name}, then)
 }
 
 // badItem is a change no favorite of a target may have: a sequence that is no finite number and a name.
@@ -134,25 +134,25 @@ var refusals = []struct {
 	want   error
 	at     string
 }{
-	{"an id of none", func(alices) uuid.UUID { return nowhere }, nil, domain.ErrFavoriteNotFound, "favorite nowhere"},
-	{"her deleted folder", func(a alices) uuid.UUID { return a.gone.ID }, nil, domain.ErrFavoriteNotFound, "favorite gone"},
-	{"another's folder", func(a alices) uuid.UUID { return a.bobs.ID }, nil, domain.ErrFavoriteNotFound, "favorite bobs"},
+	{"an id of none", func(alices) uuid.UUID { return nowhere }, nil, domain.ErrFavoriteNotFound, "Favorite nowhere"},
+	{"her deleted folder", func(a alices) uuid.UUID { return a.gone.ID }, nil, domain.ErrFavoriteNotFound, "Favorite gone"},
+	{"another's folder", func(a alices) uuid.UUID { return a.bobs.ID }, nil, domain.ErrFavoriteNotFound, "Favorite bobs"},
 	{"a favorite of a workspace she no longer sees", func(a alices) uuid.UUID { return a.proj.ID },
-		func(s *shelf) { s.decide = refuse(shared.ErrNotVisible) }, domain.ErrFavoriteNotFound, "authorize alice favorite.write acme/-"},
+		func(s *shelf) { s.decide = refuse(shared.ErrNotVisible) }, domain.ErrFavoriteNotFound, "Authorize alice favorite.write acme/-"},
 	{"a guest's folder", func(a alices) uuid.UUID { return a.work.ID }, func(s *shelf) { s.decide = refuse(shared.Forbidden()) }, errForbidden,
-		"authorize alice favorite.write acme/-"},
+		"Authorize alice favorite.write acme/-"},
 	{"a favorite of an archived project", func(a alices) uuid.UUID { return a.proj.ID }, func(s *shelf) { archive(s.projectTargets, web) },
-		domain.ErrFavoriteNotFound, "readable alice acme"},
+		domain.ErrFavoriteNotFound, "Readable alice acme"},
 	{"a favorite of a project she left", func(a alices) uuid.UUID { return a.proj.ID }, func(s *shelf) { s.grants[acme] = s.grants[acme][1:] },
-		domain.ErrFavoriteNotFound, "readable alice acme"},
+		domain.ErrFavoriteNotFound, "Readable alice acme"},
 	{"a favorite of an archived cycle", func(a alices) uuid.UUID { return a.cyc.ID }, func(s *shelf) { archive(s.cycles, sprint) },
-		domain.ErrFavoriteNotFound, "readable alice acme"},
+		domain.ErrFavoriteNotFound, "Readable alice acme"},
 	{"a favorite of a deleted module", func(a alices) uuid.UUID { return a.mod.ID }, func(s *shelf) { delete(s.modules, docs) },
-		domain.ErrFavoriteNotFound, "modules docs"},
+		domain.ErrFavoriteNotFound, "Modules docs"},
 	{"a favorite of another's view while she sees her own alone", func(a alices) uuid.UUID { return a.view.ID }, ownOnly,
-		domain.ErrFavoriteNotFound, "readable alice acme"},
+		domain.ErrFavoriteNotFound, "Readable alice acme"},
 	{"a favorite of a deleted workspace's view", func(a alices) uuid.UUID { return a.wsview.ID }, func(s *shelf) { delete(s.viewTargets, board) },
-		domain.ErrFavoriteNotFound, "view targets board"},
+		domain.ErrFavoriteNotFound, "ViewTargets board"},
 }
 
 // nowhere is an id of no favorite, named for the log.

@@ -13,14 +13,14 @@ import (
 // SHARE and the decision again, the target's project's and view's (locks), the parent's, her favorite of the target,
 // and the target read again under them (again).
 func createCalls(kind domain.FavoriteKind, target, parent string, reads, locks, again []string) []string {
-	calls := append([]string{"slug acme", "authorize alice favorite.write acme/-"}, reads...)
-	calls = append(calls, "begin write", "share workspace acme", "authorize alice favorite.write acme/-")
+	calls := outside(append([]string{"WorkspaceBySlug acme", "Authorize alice favorite.write acme/-"}, reads...)...)
+	calls = append(calls, "Begin write", "ShareWorkspaceByID acme", "Authorize alice favorite.write acme/-")
 	calls = append(calls, locks...)
 	if parent != "" {
-		calls = append(calls, "share folder "+parent)
+		calls = append(calls, "ShareFolder "+parent)
 	}
 	if target != "" {
-		calls = append(calls, "share favorite of "+string(kind)+" "+target)
+		calls = append(calls, "ShareFavoriteOfTarget "+string(kind)+" "+target)
 	}
 	return append(calls, again...)
 }
@@ -34,11 +34,11 @@ func TestAFavoritesCreationTakesItsLocksInOrder(t *testing.T) {
 		id                  uuid.UUID
 		reads, locks, again []string
 	}{
-		{"a project", "web", domain.FavoriteProject, web, []string{"project targets web"}, targetLocks["proj"], targetReads["proj"]},
-		{"a cycle", "sprint", domain.FavoriteCycle, sprint, []string{"cycles sprint", "project targets web"}, targetLocks["cyc"], targetReads["cyc"]},
-		{"a module", "docs", domain.FavoriteModule, docs, []string{"modules docs", "project targets web"}, targetLocks["mod"], targetReads["mod"]},
-		{"a project's view", "theirs", domain.FavoriteView, theirs, []string{"view targets theirs", "project targets web"}, targetLocks["view"], targetReads["view"]},
-		{"a workspace's view", "board", domain.FavoriteView, board, []string{"view targets board"}, targetLocks["wsview"], targetReads["wsview"]},
+		{"a project", "web", domain.FavoriteProject, web, []string{"ProjectTargets web"}, targetLocks["proj"], targetReads["proj"]},
+		{"a cycle", "sprint", domain.FavoriteCycle, sprint, []string{"Cycles sprint", "ProjectTargets web"}, targetLocks["cyc"], targetReads["cyc"]},
+		{"a module", "docs", domain.FavoriteModule, docs, []string{"Modules docs", "ProjectTargets web"}, targetLocks["mod"], targetReads["mod"]},
+		{"a project's view", "theirs", domain.FavoriteView, theirs, []string{"ViewTargets theirs", "ProjectTargets web"}, targetLocks["view"], targetReads["view"]},
+		{"a workspace's view", "board", domain.FavoriteView, board, []string{"ViewTargets board"}, targetLocks["wsview"], targetReads["wsview"]},
 		{"a folder", "", domain.FavoriteFolder, uuid.UUID{}, nil, nil, nil},
 	} {
 		n := domain.NewFavorite{Kind: kc.kind, Name: ptr("Pinned")}
@@ -67,17 +67,17 @@ func TestAFavoritesCreationTakesItsLocksInOrder(t *testing.T) {
 // targetReads are the reads of each of alices' targets, before the locks and again under them (Targets.sight): the
 // target, its project, and the projects she reads; none of a folder's.
 var targetReads = map[string][]string{
-	"cyc":    {"cycles sprint", "project targets web", "readable alice acme"},
-	"mod":    {"modules docs", "project targets web", "readable alice acme"},
-	"proj":   {"project targets web", "readable alice acme"},
-	"view":   {"view targets theirs", "project targets web", "readable alice acme"},
-	"wsview": {"view targets board"},
+	"cyc":    {"Cycles sprint", "ProjectTargets web", "Readable alice acme"},
+	"mod":    {"Modules docs", "ProjectTargets web", "Readable alice acme"},
+	"proj":   {"ProjectTargets web", "Readable alice acme"},
+	"view":   {"ViewTargets theirs", "ProjectTargets web", "Readable alice acme"},
+	"wsview": {"ViewTargets board"},
 }
 
 // targetLocks are the locks each of alices' targets names (spec 2.8): its project's FOR SHARE, and a view's.
 var targetLocks = map[string][]string{
-	"cyc": {"share project web"}, "mod": {"share project web"}, "proj": {"share project web"},
-	"view": {"share project web", "share view theirs"}, "wsview": {"share view board"},
+	"cyc": {"Share web"}, "mod": {"Share web"}, "proj": {"Share web"},
+	"view": {"Share web", "ShareView theirs"}, "wsview": {"ShareView board"},
 }
 
 // rowCalls are the calls of a change or a deletion of alice's favorite name (spec 2.7, 2.8): her favorite read without
@@ -85,11 +85,11 @@ var targetLocks = map[string][]string{
 // workspace's FOR SHARE and the decision again, its target's locks, the locks before its own (before: a parent's),
 // its own FOR UPDATE, those after it (after: a folder's favorites'), and its target's reads again.
 func rowCalls(name string, before, after []string) []string {
-	calls := append([]string{"favorite " + name, "authorize alice favorite.write acme/-"}, targetReads[name]...)
-	calls = append(calls, "begin write", "share workspace acme", "authorize alice favorite.write acme/-")
+	calls := outside(append([]string{"Favorite " + name, "Authorize alice favorite.write acme/-"}, targetReads[name]...)...)
+	calls = append(calls, "Begin write", "ShareWorkspaceByID acme", "Authorize alice favorite.write acme/-")
 	calls = append(calls, targetLocks[name]...)
 	calls = append(calls, before...)
-	calls = append(calls, "lock favorite "+name)
+	calls = append(calls, "LockFavorite "+name)
 	calls = append(calls, after...)
 	return append(calls, targetReads[name]...)
 }
@@ -101,9 +101,9 @@ func TestAFavoritesChangeTakesItsLocksInOrder(t *testing.T) {
 	for _, row := range []string{"proj", "cyc", "mod", "view", "wsview", "work"} {
 		var parent, children []string
 		if row == "work" {
-			children = []string{"lock children work"}
+			children = []string{"LockFolderChildren work"}
 		} else {
-			parent = []string{"share folder home"}
+			parent = []string{"ShareFolder home"}
 		}
 		t.Run(row+" changed", func(t *testing.T) {
 			s, a := stocked()

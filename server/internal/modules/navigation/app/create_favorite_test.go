@@ -88,9 +88,9 @@ func TestCreateAFavoriteOfEachKind(t *testing.T) {
 				}
 				steps := slices.Clone(decidedFavorite)
 				if inFolder {
-					steps = append(steps, "share folder work")
+					steps = append(steps, "ShareFolder work")
 				}
-				sharedtest.WantWrites(t, s.calls, append(steps, "now", "greatest alice acme", "insert "+string(n.Kind)+" by alice", "end write")...)
+				sharedtest.WantWrites(t, s.calls, append(steps, "Now", "GreatestFavoriteSequence alice acme", "InsertFavorite "+string(n.Kind)+" by alice", "Commit write")...)
 			})
 		}
 	}
@@ -138,13 +138,13 @@ func TestCreateAFavoriteRefusals(t *testing.T) {
 		{"a bad body on a slug of none", "nowhere", bad, nil, false, nil, nil},
 		{"a bad body on a workspace she does not see", "acme", bad, refuse(shared.ErrNotVisible), false, nil, nil},
 		{"a bad body as a guest", "acme", bad, refuse(shared.Forbidden()), false, nil, nil},
-		{"a slug of none", "nowhere", favor(domain.FavoriteProject, web), nil, false, domain.ErrWorkspaceNotFound, []string{"slug nowhere"}},
+		{"a slug of none", "nowhere", favor(domain.FavoriteProject, web), nil, false, domain.ErrWorkspaceNotFound, outside("WorkspaceBySlug nowhere")},
 		{"a workspace she does not see", "acme", favor(domain.FavoriteProject, web), refuse(shared.ErrNotVisible), false, domain.ErrWorkspaceNotFound,
 			decidedFavorite[:1]},
 		{"a guest", "acme", favor(domain.FavoriteProject, web), refuse(shared.Forbidden()), false, errForbidden,
 			decidedFavorite[:1]},
 		{"a workspace deleted while the lock waited", "acme", favor(domain.FavoriteProject, web), nil, true, domain.ErrWorkspaceNotFound,
-			[]string{"begin write", "share workspace acme"}},
+			[]string{"Begin write", "ShareWorkspaceByID acme"}},
 		{"removed from the workspace meanwhile", "acme", favor(domain.FavoriteProject, web), underLock(shared.ErrNotVisible), false, domain.ErrWorkspaceNotFound,
 			decidedFavorite},
 		{"made a guest meanwhile", "acme", favor(domain.FavoriteProject, web), underLock(shared.Forbidden()), false, errForbidden,
@@ -223,11 +223,7 @@ func TestCreateAFavoriteOfATargetSheMayNot(t *testing.T) {
 			if len(s.inserted) != 0 {
 				t.Errorf("inserted %+v", s.inserted)
 			}
-			for _, call := range s.calls {
-				if call == "now" || call == "share project site" || call == "share view elsewhere" {
-					t.Errorf("called %q", call)
-				}
-			}
+			sharedtest.WantNone(t, s.calls, "Now", "Share site", "ShareView elsewhere")
 		})
 	}
 }
@@ -288,7 +284,7 @@ func TestCreateAFavoriteSheHas(t *testing.T) {
 		t.Errorf("answered %+v\nwant %+v", got, want)
 	}
 	wroteNoFavorite(t, s)
-	sharedtest.WantOrder(t, s.calls, append(slices.Clone(decidedFavorite), "share favorite of project web", "end write")...)
+	sharedtest.WantOrder(t, s.calls, append(slices.Clone(decidedFavorite), "ShareFavoriteOfTarget project web", "Commit write")...)
 	for _, tt := range []struct {
 		name      string
 		before    []domain.Favorite
