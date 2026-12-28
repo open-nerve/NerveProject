@@ -73,8 +73,11 @@ const PLACES = [
     },
   },
 ];
+// Two labels picked in a row on a work item, nerve's answer to the first held, have the browser ask before the tab is
+// closed, and a sign-out say that it is saving and stay; once the answer comes, the second goes, and the sign-out after
+// it.
 for (const { where, leave, signOut } of PLACES)
-  test(`C12 (leaving): two labels picked in a row on a work item, nerve's answer to the first held, have the browser ask before the tab is closed, and a sign-out say that it is saving and stay, ${where}; once the answer comes, the second goes, and the sign-out after it`, async ({
+  test(`C12 (leaving): labels still being saved have the browser ask before the tab is closed, and a sign-out stay until they are, ${where}`, async ({
     api,
     browserName,
     db,

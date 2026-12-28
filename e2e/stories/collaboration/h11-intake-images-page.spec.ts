@@ -41,8 +41,12 @@ async function expectReadsAlone(who: PersonPage, issue: Issue, images: number) {
   await expect(description.locator(".image-upload-component")).toHaveCount(0);
 }
 
+// gus, a guest of Web, pastes an image into the description of the work item he submitted to its intake: prepared for
+// it, sent to the storage, confirmed and bound by the intake's change, its bytes stored; bob, a member who did not
+// submit it, sees it in a description he reads alone and uploads nothing; gus's next image, prepared before alice
+// declines the work item, is refused at its confirmation (issue.intake_closed), which the image says.
 pageFileStory(
-  "H11 (page): gus, a guest of Web, pastes an image into the description of the work item he submitted to its intake: prepared for it, sent to the storage, confirmed and bound by the intake's change, its bytes stored; bob, a member who did not submit it, sees it in a description he reads alone and uploads nothing; gus's next image, prepared before alice declines the work item, is refused at its confirmation (issue.intake_closed), which the image says",
+  "H11 (page): a guest pastes an image into the work item he submitted to intake, and a member only sees it; once declined, it is refused",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db } = world;
@@ -130,8 +134,11 @@ pageFileStory(
   }
 );
 
+// Accepted, the work item gus submitted to Web's intake takes images by issue.update on its own page (/browse/…): gus,
+// its guest, reads its description alone and uploads nothing; bob, a member, pastes an image into it, prepared, sent to
+// the storage, confirmed and bound by the work item's change, its bytes stored.
 pageFileStory(
-  "H11 (page): accepted, the work item gus submitted to Web's intake takes images by issue.update on its own page (/browse/…): gus, its guest, reads its description alone and uploads nothing; bob, a member, pastes an image into it, prepared, sent to the storage, confirmed and bound by the work item's change, its bytes stored",
+  "H11 (page): an accepted work item takes images on its own page from a member, and none from the guest who submitted it",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, baseURL, db } = world;

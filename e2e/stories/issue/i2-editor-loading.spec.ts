@@ -3,7 +3,7 @@ import type { Locator } from "@playwright/test";
 import { storedRows } from "../../fixtures/assert/stored";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
-import { descriptionBox, descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
@@ -40,7 +40,7 @@ test("C10 (page): an open peek display panel follows its button when the editor 
     await transitionsEnded(panel);
     await expectPopupBesideButton(panel, trigger);
     await expect.poll(() => held.length).toBeGreaterThan(0);
-    const editor = descriptionBox(peek, parent.id).locator("[contenteditable]");
+    const editor = descriptionOf(peek, parent.id);
     await expect(editor).toHaveCount(0);
     const before = (await trigger.boundingBox())!;
     release();

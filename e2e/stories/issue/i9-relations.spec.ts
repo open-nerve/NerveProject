@@ -22,7 +22,7 @@ import {
   listIssueRelations,
   issueUpdated,
 } from "../../fixtures/issues";
-import { descriptionBox, descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
+import { descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount, newBrowser, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
@@ -61,7 +61,7 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   });
   const watch = await openIssueDetail(page, seed, source);
   // These relation actions start on the loaded detail; C10 separately exercises the pending editor layout.
-  await expect(descriptionBox(page, source.id).locator("[contenteditable]")).toBeVisible();
+  await expect(descriptionOf(page, source.id)).toBeVisible();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const modal = page.getByRole("dialog", { name: "Add existing work item", exact: true });
   const firstSearch = await answerTo(page, "GET", searchPath, async () => {

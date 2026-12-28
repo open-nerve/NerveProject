@@ -199,7 +199,7 @@ function condition(table: keyof Tables, where: Record<string, unknown>) {
   return { sql: all.length > 0 ? ` WHERE ${all.join(" AND ")}` : "", values: Object.values(where) };
 }
 
-/** What the rows of table that where names have of names, in the order of the first of them. */
+/** What the rows of table that where names have of names, in the order of the first of them, then of the rows' ids. */
 export function storedRows<T extends keyof Tables, N extends Name<T>>(
   db: Reader,
   table: T,
@@ -208,7 +208,8 @@ export function storedRows<T extends keyof Tables, N extends Name<T>>(
 ): Promise<{ [K in N]: Read<Tables[T][K]> }[]> {
   const { sql, values } = condition(table, where);
   const columns = names.map((name) => `${columnOf(table, name)} AS ${escapeIdentifier(name)}`).join(", ");
-  return db.query(`SELECT ${columns} FROM ${table}${sql} ORDER BY 1`, values);
+  // the table's id: a name read as id may be another column (tables)
+  return db.query(`SELECT ${columns} FROM ${table}${sql} ORDER BY 1, ${table}.id`, values);
 }
 
 /** How many rows of table where names. */

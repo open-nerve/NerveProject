@@ -529,6 +529,8 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(detail.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   putReleased.resolve();
   await ended;
+  // The page dropped the transfer as it was left, so no event tells when a late end would have shown: it has 1.5 s to.
+  await page.waitForTimeout(1_500);
   // The left transfer shows nowhere: no file, no confirmation, the count unchanged.
   expect(await told()).not.toContain("File uploaded.");
   await expect(detail.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toHaveCount(0);
@@ -598,6 +600,8 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await awayFiles;
   putReleased.resolve();
   await ended;
+  // The page dropped the transfer as it was left, so no event tells when a late end would have shown: it has 1.5 s to.
+  await page.waitForTimeout(1_500);
   // The left transfer shows nowhere.
   await openFiles(thereControls);
   await expect(thereControls.widget.getByText("Choose a file.", { exact: true })).toBeVisible();

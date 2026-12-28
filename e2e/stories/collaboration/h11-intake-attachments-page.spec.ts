@@ -30,8 +30,12 @@ import { recordToasts, toast } from "../../fixtures/toasts";
 // files/f15-cleanup.spec.ts covers it on a clock world. The API version is h11-intake-assets.spec.ts; the attachments'
 // paging, drops and lost answers are M5's F8 (R12).
 
+// gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the
+// storage and confirmed, which a toast says (File uploaded.), and downloaded byte for byte; bob, a member who did not
+// submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns
+// the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says.
 pageFileStory(
-  "H11 (page): gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the storage and confirmed, which a toast says (File uploaded.), and downloaded byte for byte; bob, a member who did not submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says",
+  "H11 (page): a guest attaches a file to the work item he submitted to intake, and a member only reads it; with the intake off, it is refused",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db } = world;
@@ -131,8 +135,12 @@ pageFileStory(
   }
 );
 
+// alice, Web's admin, stops a file's transfer to a work item of its intake on its way, and nothing is confirmed; she
+// selects another work item while a transfer is on its way, and its late end confirms nothing, the attachments of
+// either as they were; she deletes an attachment of that one, gone from its list and from nerve's reads, its object
+// kept for the cleanup job.
 pageFileStory(
-  "H11 (page): alice, Web's admin, stops a file's transfer to a work item of its intake on its way, and nothing is confirmed; she selects another work item while a transfer is on its way, and its late end confirms nothing, the attachments of either as they were; she deletes an attachment of that one, gone from its list and from nerve's reads, its object kept for the cleanup job",
+  "H11 (page): a transfer to an intake work item, stopped or left on its way, confirms nothing, and a deleted attachment is gone",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db, uploadStatus } = world;

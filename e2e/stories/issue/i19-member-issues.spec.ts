@@ -18,7 +18,7 @@ import { accountId, emailFor, named, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import type { Page, TestInfo } from "@playwright/test";
 import { watchPage } from "../../fixtures/browser";
-import { descriptionBox } from "../../fixtures/locators/issue-detail";
+import { descriptionOf } from "../../fixtures/locators/issue-detail";
 import { groupHeaders, issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
@@ -459,7 +459,7 @@ test("I19 (page): a label selected still restricts a member's work items after a
   await issueRow(page, seed.assigned.id).getByText(seed.assigned.name, { exact: true }).click();
   const peek = peekView(page);
   // This story seeds the label directory after detail loading; C10 owns interactions during editor loading.
-  await expect(descriptionBox(peek, seed.assigned.id).locator("[contenteditable]")).toBeVisible();
+  await expect(descriptionOf(peek, seed.assigned.id)).toBeVisible();
   const labels = peek.getByRole("button", { name: `Labels: ${seed.assigned.name}`, exact: true });
   await labels.click();
   await expect(page.getByRole("option", { name: seed.label.name, exact: true })).toBeVisible();

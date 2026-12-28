@@ -14,6 +14,7 @@ import { ascendingIds } from "../../fixtures/issue-planning";
 import { updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { editable } from "../../fixtures/locators/editor";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expectListBesideButton } from "../../fixtures/menus";
@@ -77,7 +78,7 @@ test("G11 (page): mem changes a work item's modules on Web's list, Gamma, archiv
       // picked, and Gamma, archived, after them, picked.
       await issueRow(page, item.id).click();
       const peek = peekView(page);
-      await expect(peek.locator(`#editor-container-${item.id} [contenteditable="true"]`)).toBeVisible();
+      await expect(descriptionEditor(peek, item.id)).toBeVisible();
       await expect(peek.getByRole("button", { name: /^Last edited by/ })).toBeVisible();
       await expect(peek.getByText("Created by", { exact: true })).toBeVisible();
       await transitionsEnded(peek);
