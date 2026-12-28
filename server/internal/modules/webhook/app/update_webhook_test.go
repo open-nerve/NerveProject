@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // update runs alice's change p of the webhook id, in w.
@@ -55,8 +56,8 @@ func TestChangingAWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "find hook", "authorize alice webhook.write acme", "ascii Example.ORG", "admit https://example.org/new",
-		"begin write", "share workspace acme", "lock hook", "authorize alice webhook.write acme", "now", "update hook", "end write")
+	wantCalls(t, w, "FindWebhook hook outside tx", "Authorize alice webhook.write acme outside tx", "ASCII Example.ORG", "Admit https://example.org/new outside tx",
+		"Begin write", "ShareWorkspaceByID acme", "LockWebhook hook", "Authorize alice webhook.write acme", "Now", "UpdateWebhook hook", "Commit write")
 	want := bobsHook()
 	want.URL, want.Cycle = "https://example.org/new", true
 	want = changedByAlice(want)
@@ -135,10 +136,11 @@ func TestAChangeThatChangesNothingWritesNothing(t *testing.T) {
 			if !reflect.DeepEqual(got, app.View{Webhook: bobsHook(), SecretAvailable: true}) {
 				t.Errorf("answered %+v; want hook as it is, bob's", got)
 			}
-			if called(w, "update ") || len(w.changes) != 0 || !reflect.DeepEqual(w.rows[hook].webhook, bobsHook()) {
-				t.Errorf("wrote %+v (calls %q); want nothing", w.changes, w.calls)
+			sharedtest.WantNone(t, w.calls, "UpdateWebhook")
+			if len(w.changes) != 0 || !reflect.DeepEqual(w.rows[hook].webhook, bobsHook()) {
+				t.Errorf("wrote %+v; want nothing", w.changes)
 			}
-			if called(w, "admit ") != (tt.admitted != "") || (tt.admitted != "" && !called(w, "admit "+tt.admitted)) {
+			if called(w, "Admit ") != (tt.admitted != "") || (tt.admitted != "" && !called(w, "Admit "+tt.admitted)) {
 				t.Errorf("calls %q; want %q admitted", w.calls, tt.admitted)
 			}
 			keptSecret(t, w)
@@ -255,10 +257,8 @@ func TestTheRefusalOrderOfAChange(t *testing.T) {
 				t.Errorf("answered %+v", got)
 			}
 			wroteNothing(t, w)
-			if called(w, "begin ") {
-				t.Errorf("a transaction began: %q", w.calls)
-			}
-			if called(w, "ascii ") != tt.hosts || called(w, "admit ") != tt.admitted {
+			sharedtest.WantNone(t, w.calls, "Begin")
+			if called(w, "ASCII ") != tt.hosts || called(w, "Admit ") != tt.admitted {
 				t.Errorf("calls %q; want HostNames asked %v, Addresses %v", w.calls, tt.hosts, tt.admitted)
 			}
 		})
@@ -273,9 +273,7 @@ func TestAChangeWithoutAURLResolvesNothing(t *testing.T) {
 	if err != nil || !got.Module || got.OwnerID != alice {
 		t.Fatalf("answered %+v, %v; want the module kind on, alice's", got, err)
 	}
-	if called(w, "ascii ") || called(w, "admit ") {
-		t.Errorf("calls %q; want no host asked, nothing admitted", w.calls)
-	}
+	sharedtest.WantNone(t, w.calls, "ASCII", "Admit")
 }
 
 // Under its locks, a change decides again on the webhook as its lock reads it (M8 P2b spec §2.8 step 4): one
@@ -299,7 +297,7 @@ func TestAChangeDecidesAgainUnderItsLocks(t *testing.T) {
 			_, err := update(t, w, hook, domain.Patch{URL: new("https://example.com/new")})
 			tt.want(t, err)
 			wroteNothing(t, w)
-			if !called(w, "admit https://example.com/new") || !called(w, "share workspace acme") {
+			if !called(w, "Admit https://example.com/new") || !called(w, "ShareWorkspaceByID acme") {
 				t.Errorf("calls %q; want the URL admitted and the locks taken", w.calls)
 			}
 			keptSecret(t, w)

@@ -121,12 +121,11 @@ func Through(steps []string, step string) []string {
 
 // mustBeNamed reports whether WantWrites wants call among its steps: a
 // reading of the clock ("Now"), or a write, which is every call that is not one
-// of reads, in either case of its first letter. A fake that stands in for one
-// owner of a port among several logs it under the owner's name ("Answers.Now").
+// of reads. A fake that stands in for one owner of a port among several logs it
+// under the owner's name ("Answers.Now").
 func mustBeNamed(call string) bool {
 	name, _, _ := strings.Cut(call, " ")
-	name = name[strings.LastIndexByte(name, '.')+1:]
-	return name != "" && !changesNothing(strings.ToUpper(name[:1])+name[1:])
+	return !changesNothing(name[strings.LastIndexByte(name, '.')+1:])
 }
 
 func named(calls []string) []string {

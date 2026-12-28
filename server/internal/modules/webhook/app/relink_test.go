@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // relinkStart is the runtime clock's moment a relink starts at; its lease is three minutes, not the module's two, so
@@ -19,12 +19,9 @@ var relinkStart = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 
 const relinkLease = 3 * time.Minute
 
-// inRelinkTx marks the context of the relink's fake transaction.
-type inRelinkTx struct{}
-
-// relinkWorld is the relink's ports: its chains, the drains, the
-// transaction manager and the runtime clock. It logs each call, where it ran (in the transaction or on the pool), the
-// moments as offsets from relinkStart. Each drop answers the next of dropped, the last again, and moves the clock tick.
+// relinkWorld is the relink's ports: its chains, the drains and the runtime clock. It logs each call, as
+// sharedtest.Note does, the moments as offsets from relinkStart. Each drop answers the next of dropped, the last again,
+// and moves the clock tick.
 type relinkWorld struct {
 	now               time.Time
 	calls             []string
@@ -36,35 +33,24 @@ type relinkWorld struct {
 	enqueueErr, txErr error
 }
 
-func (w *relinkWorld) log(ctx context.Context, format string, a ...any) {
-	where := "pool"
-	if ctx.Value(inRelinkTx{}) != nil {
-		where = "tx"
-	}
-	w.calls = append(w.calls, fmt.Sprintf(format, a...)+" "+where)
+func (w *relinkWorld) note(ctx context.Context, format string, a ...any) {
+	sharedtest.Note(ctx, &w.calls, format, a...)
 }
 
 func relinkSince(t time.Time) string { return t.Sub(relinkStart).String() }
 
-func (w *relinkWorld) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	w.calls = append(w.calls, "begin")
-	err := fn(context.WithValue(ctx, inRelinkTx{}, true))
-	w.calls = append(w.calls, "end")
-	return errors.Join(err, w.txErr)
-}
-
 func (w *relinkWorld) ReclaimChains(ctx context.Context, now, cutoff time.Time, batch int) ([]app.Chain, error) {
-	w.log(ctx, "reclaim now=%s cutoff=%s batch=%d", relinkSince(now), relinkSince(cutoff), batch)
+	w.note(ctx, "ReclaimChains now=%s cutoff=%s batch=%d", relinkSince(now), relinkSince(cutoff), batch)
 	return w.reclaimed, w.reclaimErr
 }
 
 func (w *relinkWorld) WakeChains(ctx context.Context, now time.Time, batch int) ([]app.Chain, error) {
-	w.log(ctx, "wake now=%s batch=%d", relinkSince(now), batch)
+	w.note(ctx, "WakeChains now=%s batch=%d", relinkSince(now), batch)
 	return w.woken, w.wakeErr
 }
 
 func (w *relinkWorld) DropDeliveries(ctx context.Context, batch int) (int, error) {
-	w.log(ctx, "drop batch=%d", batch)
+	w.note(ctx, "DropDeliveries batch=%d", batch)
 	n := w.dropped[0]
 	if len(w.dropped) > 1 {
 		w.dropped = w.dropped[1:]
@@ -74,13 +60,13 @@ func (w *relinkWorld) DropDeliveries(ctx context.Context, batch int) (int, error
 }
 
 func (w *relinkWorld) Enqueue(ctx context.Context, chains []app.Chain) error {
-	w.log(ctx, "enqueue [%s]", relinkNames(chains))
+	w.note(ctx, "Enqueue [%s]", relinkNames(chains))
 	return w.enqueueErr
 }
 
 func (w *relinkWorld) relink(enabled bool) *app.Relink {
-	return app.NewRelink(app.RelinkDeps{Chains: w, Drains: w, Tx: w, RuntimeNow: func() time.Time { return w.now }, Lease: relinkLease,
-		Enabled: enabled})
+	return app.NewRelink(app.RelinkDeps{Chains: w, Drains: w, Tx: &sharedtest.Tx{Log: &w.calls, CommitErr: w.txErr},
+		RuntimeNow: func() time.Time { return w.now }, Lease: relinkLease, Enabled: enabled})
 }
 
 func newRelinkWorld() *relinkWorld {
@@ -101,7 +87,7 @@ func relinkNames(chains []app.Chain) string {
 }
 
 // relinkEnqueued is the log of the drains of chains enqueued in the transaction.
-func relinkEnqueued(chains ...app.Chain) string { return "enqueue [" + relinkNames(chains) + "] tx" }
+func relinkEnqueued(chains ...app.Chain) string { return "Enqueue [" + relinkNames(chains) + "]" }
 
 // With deliveries on, one run of the relink (M8 P2d spec §2.6, R11, R12), in one transaction, first reclaims at most
 // 1000 of the chains whose beat is older than the lease, now on the runtime clock less RelinkDeps.Lease, then opens at
@@ -113,8 +99,8 @@ func TestARelinkReclaimsThenWakesAndEnqueuesWhatTheyAnswered(t *testing.T) {
 	if err := w.relink(true).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "wake now=0s batch=1000 tx",
-		relinkEnqueued(w.reclaimed[0], w.woken[0], w.woken[1]), "end"}
+	want := []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", "WakeChains now=0s batch=1000",
+		relinkEnqueued(w.reclaimed[0], w.woken[0], w.woken[1])}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}
@@ -129,8 +115,8 @@ func TestARelinkWithDeliveriesOffReclaimsAndDropsTheRowsButWakesNone(t *testing.
 	if err := w.relink(false).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", relinkEnqueued(w.reclaimed[0]), "end",
-		"drop batch=1000 pool", "drop batch=1000 pool", "drop batch=1000 pool"}
+	want := []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", relinkEnqueued(w.reclaimed[0]),
+		"DropDeliveries batch=1000 outside tx", "DropDeliveries batch=1000 outside tx", "DropDeliveries batch=1000 outside tx"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}
@@ -146,7 +132,7 @@ func TestARelinksDropStopsAtItsBudget(t *testing.T) {
 	}
 	drops := 0
 	for _, c := range w.calls {
-		if c == "drop batch=1000 pool" {
+		if c == "DropDeliveries batch=1000 outside tx" {
 			drops++
 		}
 	}
@@ -161,7 +147,7 @@ func TestARelinkWithNothingDueDoesNothing(t *testing.T) {
 	if err := w.relink(true).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "wake now=0s batch=1000 tx", "end"}
+	want := []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", "WakeChains now=0s batch=1000"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}
@@ -178,15 +164,15 @@ func TestARelinksErrorsAreItsOwn(t *testing.T) {
 		set     func(*relinkWorld)
 		want    []string
 	}{
-		{"reclaim", true, func(w *relinkWorld) { w.reclaimErr = boom }, []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "end"}},
-		{"reclaim off", false, func(w *relinkWorld) { w.reclaimErr = boom }, []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "end"}},
+		{"reclaim", true, func(w *relinkWorld) { w.reclaimErr = boom }, []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000"}},
+		{"reclaim off", false, func(w *relinkWorld) { w.reclaimErr = boom }, []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000"}},
 		{"wake", true, func(w *relinkWorld) { w.wakeErr = boom },
-			[]string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "wake now=0s batch=1000 tx", "end"}},
+			[]string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", "WakeChains now=0s batch=1000"}},
 		{"enqueue off", false, func(w *relinkWorld) { w.reclaimed, w.enqueueErr = []app.Chain{expired}, boom },
-			[]string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", relinkEnqueued(expired), "end"}},
-		{"commit off", false, func(w *relinkWorld) { w.txErr = boom }, []string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "end"}},
+			[]string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", relinkEnqueued(expired)}},
+		{"commit off", false, func(w *relinkWorld) { w.txErr = boom }, []string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000"}},
 		{"drop", false, func(w *relinkWorld) { w.dropped, w.dropErr = []int{1000}, boom },
-			[]string{"begin", "reclaim now=0s cutoff=-3m0s batch=1000 tx", "end", "drop batch=1000 pool"}},
+			[]string{"Begin", "ReclaimChains now=0s cutoff=-3m0s batch=1000", "DropDeliveries batch=1000 outside tx"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newRelinkWorld()

@@ -3,12 +3,12 @@ package app
 import (
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (f *files) delete(t *testing.T) error {
@@ -45,30 +45,35 @@ func TestAFileIsDeleted(t *testing.T) {
 				t.Errorf("events %+v, want %d, of the attachment deleted", f.events, tt.events)
 			}
 			f.log = nil
-			if err := f.delete(t); err != nil || !reflect.DeepEqual(f.rows[want.ID], want) || len(f.events) != tt.events || slices.Contains(f.log, "save pending") || slices.Contains(f.log, "save uploaded") {
-				t.Errorf("deleted again: %v by %q, leaving %+v and %d events; want nothing done", err, f.log, f.rows[want.ID], len(f.events))
+			if err := f.delete(t); err != nil || !reflect.DeepEqual(f.rows[want.ID], want) || len(f.events) != tt.events {
+				t.Errorf("deleted again: %v, leaving %+v and %d events; want nothing done", err, f.rows[want.ID], len(f.events))
 			}
+			sharedtest.WantWrites(t, f.log, "Begin", "CredentialClock.Now", "Clock.Now")
 		})
 	}
 }
 
+// A deletion that is refused has written nothing by then, and one that fails
+// is rolled back.
 func TestADeletionIsRefused(t *testing.T) {
+	deleting := []string{"Begin", "CredentialClock.Now", "Clock.Now", "SaveAsset uploaded", "Publish"}
 	for _, tt := range []struct {
 		name string
 		make func(*files)
 		want error
+		at   string // the last of deleting that it came to; none of them is ""
 	}{
-		{"nobody", func(f *files) { f.actor = shared.Actor{} }, shared.Unauthenticated()},
-		{"no such file", func(f *files) { clear(f.rows) }, domain.ErrAssetNotFound},
+		{"nobody", func(f *files) { f.actor = shared.Actor{} }, shared.Unauthenticated(), ""},
+		{"no such file", func(f *files) { clear(f.rows) }, domain.ErrAssetNotFound, ""},
 		{"another's that is bound to nothing", func(f *files) {
 			f.edit(accessID(30), func(a *domain.Asset) { a.BoundAt, a.Placement.UserID = nil, accessID(21) })
-		}, domain.ErrAssetNotFound},
-		{"an image in use", func(f *files) { f.edit(accessID(30), func(a *domain.Asset) { a.Purpose = domain.IssueDescription }) }, domain.ErrAssetBound},
-		{"on another work item than its host", func(f *files) { f.edit(accessID(30), func(a *domain.Asset) { a.Placement.IssueID = accessID(41) }) }, domain.ErrAssetScopeChanged},
-		{"bound meanwhile", (*files).boundMeanwhile, domain.ErrAssetScopeChanged},
-		{"the host may not be written", func(f *files) { f.fail = "check:" + f.source.ID.String() }, nil},
-		{"the write fails", func(f *files) { f.fail = "save uploaded" }, nil},
-		{"the event fails", func(f *files) { f.fail = "publish" }, nil},
+		}, domain.ErrAssetNotFound, ""},
+		{"an image in use", func(f *files) { f.edit(accessID(30), func(a *domain.Asset) { a.Purpose = domain.IssueDescription }) }, domain.ErrAssetBound, "Clock.Now"},
+		{"on another work item than its host", func(f *files) { f.edit(accessID(30), func(a *domain.Asset) { a.Placement.IssueID = accessID(41) }) }, domain.ErrAssetScopeChanged, "CredentialClock.Now"},
+		{"bound meanwhile", (*files).boundMeanwhile, domain.ErrAssetScopeChanged, "Clock.Now"},
+		{"the host may not be written", func(f *files) { f.fail = "Check " + f.source.ID.String() }, nil, "CredentialClock.Now"},
+		{"the write fails", func(f *files) { f.fail = "SaveAsset uploaded" }, nil, "SaveAsset uploaded"},
+		{"the event fails", func(f *files) { f.fail = "Publish" }, nil, "Publish"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()
@@ -78,9 +83,11 @@ func TestADeletionIsRefused(t *testing.T) {
 			if want == nil {
 				want = f.failure
 			}
-			if err := f.delete(t); !errors.Is(err, want) || f.rows[accessID(30)].DeletedAt != nil || len(f.events) != 0 {
-				t.Errorf("deleted: %v, leaving %+v and events %+v; want %v and nothing done", err, f.rows[accessID(30)], f.events, want)
+			err := f.delete(t)
+			if !errors.Is(err, want) {
+				t.Errorf("deleted: %v; want %v", err, want)
 			}
+			f.wantRolledBack(t, err, throughOr(deleting, tt.at)...)
 		})
 	}
 }

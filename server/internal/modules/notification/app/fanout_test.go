@@ -300,7 +300,7 @@ func TestFanoutFailsAtAPortsFailure(t *testing.T) {
 	}
 	f := newFanoutPorts()
 	ports := &unreadIssue{f}
-	err := app.NewFanout(app.FanoutDeps{Lock: f, Issues: ports, Projects: f, Readers: f, GuestRule: f, Rows: f, Tx: fanoutTx{}}).Execute(t.Context(), commented())
+	err := app.NewFanout(app.FanoutDeps{Lock: f, Issues: ports, Projects: f, Readers: f, GuestRule: f, Rows: f, Tx: &sharedtest.Tx{}}).Execute(t.Context(), commented())
 	if err == nil || !strings.Contains(err.Error(), workItem.String()) || len(f.inserted) != 0 {
 		t.Fatalf("a locked work item not read: %v; want a failure naming it", err)
 	}

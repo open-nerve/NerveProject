@@ -119,12 +119,18 @@ func TestEveryDeclaredCodeIsAnsweredByTheApp(t *testing.T) {
 }
 
 // answersMissed are the lines of answered whose test ran and had the app
-// answer something else, and the reasons that the answers disprove.
+// answer something else, each with the tests that had it answer the code in
+// this run, which could take the line, and the reasons that the answers
+// disprove.
 func answersMissed(answered, unanswered map[declaredCode]string, ran func(test string) bool, answers map[apitest.Answer]bool) []string {
 	var found []string
 	for d, test := range answered {
 		if ran(test) && !answers[apitest.Answer{Operation: d.operation, Code: d.code, Test: test}] {
-			found = append(found, fmt.Sprintf("%s says that %s has %s answer %s, and in this run it did not", answeredCodesFile, test, d.operation, d.code))
+			others := "nor did another test"
+			if answering := answeredBy(d, answers); len(answering) > 0 {
+				others = strings.Join(answering, ", ") + " did"
+			}
+			found = append(found, fmt.Sprintf("%s says that %s has %s answer %s, and in this run it did not; %s", answeredCodesFile, test, d.operation, d.code, others))
 		}
 	}
 	for a := range answers {
@@ -135,6 +141,18 @@ func answersMissed(answered, unanswered map[declaredCode]string, ran func(test s
 	}
 	slices.Sort(found)
 	return found
+}
+
+// answeredBy are the tests that had the app answer d, in order.
+func answeredBy(d declaredCode, answers map[apitest.Answer]bool) []string {
+	var tests []string
+	for a := range answers {
+		if a.Operation == d.operation && a.Code == d.code {
+			tests = append(tests, a.Test)
+		}
+	}
+	slices.Sort(tests)
+	return tests
 }
 
 // checkAnsweredCodes is the exit code of the run whose own is code: 1 when a
@@ -215,23 +233,26 @@ func TestTheChecksOfTheAnsweredCodesCatchEachGap(t *testing.T) {
 	}
 	all, no := func(string) bool { return true }, func(string) bool { return false }
 	answer := map[apitest.Answer]bool{{Operation: "getThing", Code: "thing.not_found", Test: "TestGet"}: true}
-	others := map[apitest.Answer]bool{{Operation: "getThing", Code: "thing.not_found", Test: "TestOther"}: true}
+	others := map[apitest.Answer]bool{{Operation: "getThing", Code: "thing.not_found", Test: "TestOther"}: true,
+		{Operation: "getThing", Code: "thing.not_found", Test: "TestAnother"}: true, {Operation: "getThing", Code: "thing.gone", Test: "TestGone"}: true,
+		{Operation: "putThing", Code: "thing.not_found", Test: "TestPut"}: true}
 	for _, tt := range []struct {
 		name                 string
 		answered, unanswered map[declaredCode]string
 		ran                  func(string) bool
 		answers              map[apitest.Answer]bool
-		want                 int
+		want                 string // how the one line found ends, "" for none
 	}{
-		{"answered", line, none, all, answer, 0},
-		{"not answered", line, none, all, nil, 1},
-		{"answered in another test", line, none, all, others, 1},
-		{"not run", line, none, no, nil, 0},
-		{"answered against a reason", none, line, all, answer, 1},
+		{"answered", line, none, all, answer, ""},
+		{"not answered", line, none, all, nil, "in this run it did not; nor did another test"},
+		{"answered in other tests", line, none, all, others, "in this run it did not; TestAnother, TestOther did"},
+		{"not run", line, none, no, nil, ""},
+		{"answered against a reason", none, line, all, answer, "which unansweredCodes says no test does: give it a line of " + answeredCodesFile},
 	} {
 		t.Run("run: "+tt.name, func(t *testing.T) {
-			if got := answersMissed(tt.answered, tt.unanswered, tt.ran, tt.answers); len(got) != tt.want {
-				t.Errorf("found %q, want %d", got, tt.want)
+			got := answersMissed(tt.answered, tt.unanswered, tt.ran, tt.answers)
+			if tt.want == "" && len(got) != 0 || tt.want != "" && (len(got) != 1 || !strings.HasSuffix(got[0], tt.want)) {
+				t.Errorf("found %q, want one ending in %q", got, tt.want)
 			}
 		})
 	}

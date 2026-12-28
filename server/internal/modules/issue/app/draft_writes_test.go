@@ -23,7 +23,7 @@ func TestDraftCRUD(t *testing.T) {
 		if err != nil || d.ID == (uuid.UUID{}) || d.WorkspaceID != acme || d.CreatedByID != alice || !d.CreatedAt.Equal(clockNow) || d.ProjectID != nil || string(d.Payload) != "{}" {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
-		want := []string{line("Workspace", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
+		want := []string{line("WorkspaceBySlug", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
 		sharedtest.WantWrites(t, w.log.calls, want...)
 		sharedtest.WantNone(t, w.log.calls, "ShareMany", "LockDraft")
 	})

@@ -25,8 +25,8 @@ func TestDeletingAWebhook(t *testing.T) {
 	if err := remove(t, w, hook); err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "find hook", "authorize alice webhook.write acme", "begin write", "share workspace acme", "lock hook",
-		"authorize alice webhook.write acme", "now", "delete hook by alice", "end write")
+	wantCalls(t, w, "FindWebhook hook outside tx", "Authorize alice webhook.write acme outside tx", "Begin write", "ShareWorkspaceByID acme", "LockWebhook hook",
+		"Authorize alice webhook.write acme", "Now", "DeleteWebhook hook by alice", "Commit write")
 	if !reflect.DeepEqual(w.deletions, []deletion{{id: hook, by: alice, at: moment}}) {
 		t.Errorf("deleted %+v; want hook by alice at the moment", w.deletions)
 	}
@@ -60,7 +60,7 @@ func TestTheRefusalsOfADeletion(t *testing.T) {
 			tt.world(w)
 			tt.want(t, remove(t, w, hook))
 			wroteNothing(t, w)
-			if called(w, "begin ") != tt.locked {
+			if called(w, "Begin ") != tt.locked {
 				t.Errorf("calls %q; want a transaction begun %v", w.calls, tt.locked)
 			}
 		})

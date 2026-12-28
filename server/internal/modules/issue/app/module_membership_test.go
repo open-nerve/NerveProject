@@ -76,7 +76,7 @@ func TestCreateIssueJoinsModules(t *testing.T) {
 		id := w.issues.issue.ID
 		calls := slices.Concat(creating(), []string{targets, line("States", web), line("Next", web), line("GreatestSortOrder", web, backlog.ID), "Now"},
 			ended, []string{line("InsertIssue", id)}, inCycle, []string{line("InsertModules", asked), line("InsertSubscribers", []uuid.UUID{alice}),
-				line("InsertActivities", rows), line("GetIssue", id)})
+				line("InsertActivities", rows), line("InsertDescriptionVersion", id), line("GetIssue", id)})
 		sharedtest.WantWrites(t, w.log.calls, calls...)
 		wantActivity(t, w, id, append(domain.CreationActivity(nil), domain.CreationJoins(joined, namedModules(moduleAuth, moduleBilling)...)...))
 		if len(events.rows) != 1 {

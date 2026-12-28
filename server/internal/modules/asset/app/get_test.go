@@ -36,7 +36,7 @@ func TestAFileIsRead(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, f.rows[accessID(30)]) {
 				t.Errorf("read %+v, %v; want %+v", got, err, f.rows[accessID(30)])
 			}
-			if want := []string{"begin", "find", "inspect:" + f.source.ID.String(), "end"}; !slices.Equal(f.log, want) {
+			if want := []string{"Begin", "FindAsset", "Inspect " + f.source.ID.String(), "End"}; !slices.Equal(f.log, want) {
 				t.Errorf("read by %q, want %q", f.log, want)
 			}
 		})
@@ -58,7 +58,7 @@ func TestAReadIsRefused(t *testing.T) {
 			f.edit(accessID(30), func(a *domain.Asset) { a.BoundAt, a.Placement.UserID = nil, accessID(21) })
 		}, domain.ErrAssetNotFound},
 		{"on another work item than its host", func(f *files) { f.edit(accessID(30), func(a *domain.Asset) { a.Placement.IssueID = accessID(41) }) }, domain.ErrAssetScopeChanged},
-		{"the host may not be read", func(f *files) { f.fail = "inspect:" + f.source.ID.String() }, nil},
+		{"the host may not be read", func(f *files) { f.fail = "Inspect " + f.source.ID.String() }, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()

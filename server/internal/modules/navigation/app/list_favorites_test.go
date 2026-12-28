@@ -40,8 +40,8 @@ func TestListFavoritesNamedByTheirTargets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("listed:\n got %+v\nwant %+v", got, want)
 	}
-	wantRead(t, s.world, "favorite.read", "acme/-", "favorites alice acme", "cycles sprint", "modules docs",
-		"view targets "+s.idsOf([]uuid.UUID{theirs, board}), "project targets "+s.idsOf([]uuid.UUID{web, ops}), "readable alice acme")
+	wantRead(t, s.world, "favorite.read", "acme/-", "Favorites alice acme", "Cycles sprint", "Modules docs",
+		"ViewTargets "+s.idsOf([]uuid.UUID{theirs, board}), "ProjectTargets "+s.idsOf([]uuid.UUID{web, ops}), "Readable alice acme")
 	wroteNothing(t, s.world)
 }
 
@@ -57,7 +57,7 @@ func TestListFavoritesOfFoldersAlone(t *testing.T) {
 	if got, err := s.listFavorites().Execute(as(t), "acme"); err != nil || len(got) != 1 || got[0].Name != "Pinned" {
 		t.Fatalf("listed %+v, %v; want the folder", got, err)
 	}
-	wantRead(t, s.world, "favorite.read", "acme/-", "favorites alice acme")
+	wantRead(t, s.world, "favorite.read", "acme/-", "Favorites alice acme")
 }
 
 // visibleRows are spec 2.5's table, row by row: a favorite of each target as alice sees it (listed) or not, alike for
@@ -161,9 +161,9 @@ func TestListFavoritesRefusals(t *testing.T) {
 		want   func(*testing.T, error)
 		at     string // where it stopped
 	}{
-		{"no workspace", "nowhere", nil, notFound, "slug nowhere"},
-		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, "authorize alice favorite.read acme/-"},
-		{"a guest", "acme", refuse(shared.Forbidden()), want403, "authorize alice favorite.read acme/-"},
+		{"no workspace", "nowhere", nil, notFound, "WorkspaceBySlug nowhere"},
+		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, "Authorize alice favorite.read acme/-"},
+		{"a guest", "acme", refuse(shared.Forbidden()), want403, "Authorize alice favorite.read acme/-"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newShelf()
@@ -172,7 +172,7 @@ func TestListFavoritesRefusals(t *testing.T) {
 			}
 			_, err := s.listFavorites().Execute(as(t), tt.slug)
 			tt.want(t, err)
-			wantStoppedAt(t, s.world, "begin read", tt.at)
+			wantStoppedAt(t, s.world, "Begin read", tt.at)
 		})
 	}
 }

@@ -20,7 +20,7 @@ func markAllRead(f *inboxPorts) *app.MarkAllRead {
 
 // batchCalls are the calls of a batch from after: its own transaction, the batch alone in it.
 func batchCalls(after uuid.UUID, end string) []string {
-	return []string{"begin write", callIn("write", "MarkReadBatch", after, markBatch), end}
+	return []string{"Begin write", callLine("MarkReadBatch", after, markBatch), end}
 }
 
 // Mark-all-read opens the inbox once, its clock and the projects she reads read once at the start, before any
@@ -49,10 +49,10 @@ func TestMarkAllReadMarksBatchAfterBatchTillAShortOne(t *testing.T) {
 			if err != nil || marked != c.sum {
 				t.Fatalf("Execute = %d, %v; want %d", marked, err, c.sum)
 			}
-			want := append(inboxOpened(domain.ActionNotificationWrite), "end read")
+			want := append(inboxOpened(domain.ActionNotificationWrite), "Commit read")
 			var batches []app.ReadBatch
 			for _, after := range c.afters {
-				want = append(want, batchCalls(after, "end write")...)
+				want = append(want, batchCalls(after, "Commit write")...)
 				batches = append(batches, app.ReadBatch{Inbox: alicesInbox(f), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabMentions), Snoozed: true},
 					After: after, Limit: markBatch})
 			}
@@ -73,8 +73,8 @@ func TestMarkAllReadAnswersTheFailedBatchsError(t *testing.T) {
 	if _, err := markAllRead(f).Execute(readerOf(alice), "acme", domain.FilterValues{}); !errors.Is(err, errInboxPort) {
 		t.Fatalf("Execute = %v, want the batch's error", err)
 	}
-	want := append(append(inboxOpened(domain.ActionNotificationWrite), "end read"), batchCalls(uuid.UUID{}, "end write")...)
-	sameCalls(t, f.calls, append(want, batchCalls(first, "end write failed")...))
+	want := append(append(inboxOpened(domain.ActionNotificationWrite), "Commit read"), batchCalls(uuid.UUID{}, "Commit write")...)
+	sameCalls(t, f.calls, append(want, batchCalls(first, "Rollback write")...))
 }
 
 // The filter is checked before anything is read: a 422 of the body's own values, whatever the workspace.

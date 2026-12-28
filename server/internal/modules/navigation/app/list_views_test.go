@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // listing is a list of the views of a route's kind: a project's by its id, or a workspace's own by its slug.
@@ -30,13 +31,13 @@ func TestListingTheViews(t *testing.T) {
 		world func(*world)
 		own   string // its one read, once decided
 	}{
-		{"a project's", onWeb, nil, "project views web owned any"},
+		{"a project's", onWeb, nil, "ProjectViews web owned any"},
 		{"a project's, own only", onWeb, func(w *world) {
 			w.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return ownOnly, nil }
-		}, "project views web owned alice"},
+		}, "ProjectViews web owned alice"},
 		{"a project's, views off", onWeb, func(w *world) { w.projects[web] = app.ProjectFacts{WorkspaceID: acme} },
-			"project views web owned any"},
-		{"a workspace's", onAcme, nil, "workspace views acme owned any"},
+			"ProjectViews web owned any"},
+		{"a workspace's", onAcme, nil, "WorkspaceViews acme owned any"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld()
@@ -88,11 +89,7 @@ func TestTheRefusalsOfAList(t *testing.T) {
 			if got != nil {
 				t.Errorf("listed %+v; want nothing", got)
 			}
-			for _, call := range w.calls {
-				if call == "project views web owned any" || call == "workspace views acme owned any" {
-					t.Errorf("listed: %s", call)
-				}
-			}
+			sharedtest.WantNone(t, w.calls, "ProjectViews", "WorkspaceViews")
 		})
 	}
 }

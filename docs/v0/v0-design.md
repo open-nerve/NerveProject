@@ -456,7 +456,7 @@ modules/issue/
    - 禁止 `utils`、`common`、`helpers` 这类大杂烩包。
 6. **强制手段**：
    - Go 编译器本身禁止包之间的循环依赖。
-   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用；只给测试用的 `containertest` 也除外）；只有组合根能导入各个模块，而且只经模块根，不碰它的内层（存储驱动除外：它们先于任何模块打开）；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
+   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用；只给测试用的 `containertest` 也除外）；只有组合根能导入各个模块，而且只经模块根，不碰它的内层（组合根自己建的适配器除外：存储驱动，按配置选的那个先于任何模块打开；还有文件内容的检查）；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
    - **sqlc 按模块限定**：`server/sqlc.yaml` 中每个模块的 `schema` 只列这个模块的迁移，一个模块的查询只能碰本模块的表（跨模块的读取在 `app` 层声明端口）；给别的模块的表加列、加约束的迁移归被改表的模块。架构测试 `TestSQLCSchemaScope` 核对这份配置（M2 设计 3.14）。
    - golangci-lint 的 depguard 只负责禁止使用某些库（比如第三方 uuid 库、viper、标准库 `log`）。
    - 以上都作为持续集成的门禁。
@@ -789,7 +789,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **读的用例**断言读的先后（`WantOrder`），多读一次不红。一页读几次不能随行数涨的，把判定之后自己的那一段整条比（`After`）：导航与规划的读是这样。
 - **没有发生**（`WantNone`）的名字必须是被测的代码真的在调、替身也用它记日志的方法，写错或改了名会红。
 - 互不相干的读彼此的先后、互不相干的写彼此的先后，不是规格，没有必要专门断言。
-- 事务、时钟、授权的替身用 `sharedtest` 的 `Tx`、`Clock`、`Authorizer`，与模块自己的替身记进同一份日志；模块的替身用 `Note` 记，在不在事务里由它标。只有要多做一件事的（回滚写过的行、每读一次走一秒、按次序答不同的授权）才自己写。
+- 事务、时钟、授权的替身用 `sharedtest` 的 `Tx`、`Clock`、`Authorizer`，与模块自己的替身记进同一份日志；模块的替身用 `Note` 记，每一行以端口的方法名开头，在不在事务里由它按收到的 ctx 标：不另记开关，不把 ctx 丢掉，否则事务的闭包里误用了请求的 ctx，测试看不出来。一个用例开几次事务、或既有读的又有写的，给 `Tx` 起名，提交还是回滚也就记了下来。只有要多做一件事的（回滚写过的行、每读一次走一秒、按次序答不同的授权）才自己写；替身自己回滚的，被拒的用例比调用，不比回滚之后的行，那样分不出先写后拒。
 
 **整程序测试的夹具**放在按职责命名的 `internal/bootstrap/*_fixture_test.go` 里；好几个文件要用的帮手不留在某条测试的文件里。通用的有 `app`（配置、起应用）、`http`、`db`、`locks`（持住行与表）、`jobs`、`interleaving`（两个写的交错）、`catalog`（从数据库的目录读表与外键）、`rows`（没有应用、或没有请求写得出那种行时直接写表，一张表一个函数）；各领域的有 `issue`、`collaboration`（评论、反应、关系、链接、描述）、`draft`、`intake`、`planning`、`notification`、`navigation`、`webhook`、`asset`、`project`，`issueWorld` 的方法跟着它的领域。只起一个模块的测试从 `composedOn` 取生产装配好的依赖，只换掉它要替换或要观察的端口，不另抄一份接线。
 

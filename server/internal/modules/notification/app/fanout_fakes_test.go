@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The accounts, the work item, its state and its comment the fan-out tests' events name; the workspace and the project
@@ -54,21 +55,12 @@ func commented() shared.Event {
 		shared.Change{Field: "issue", NewID: idOf(workItem)})
 }
 
-// txKey marks the context of the fake transaction.
-type txKey struct{}
-
-// fanoutTx runs fn in a context the ports can tell is the transaction's.
-type fanoutTx struct{}
-
-func (fanoutTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	return fn(context.WithValue(ctx, txKey{}, true))
-}
-
 // fanoutPorts are every port of a fan-out, as fakes over the work item: its row (none unless exists), its columns,
 // its subscribers, its comment's text (nil for none), its state's name (nil for none), its project's identifier (nil
 // for none), the recheck's decisions and the guest rule, which hides the work item from the accounts hidden names.
-// Each call is recorded, in order, as its name and arguments, marked when it is made outside the transaction; the
-// call named fail fails. Each question of the guest rule, which reads nothing, is recorded apart, in asked.
+// Each call is recorded, in order, as its name and arguments, marked when it is made outside the transaction
+// (sharedtest.Note); the call named fail fails. Each question of the guest rule, which reads nothing, is recorded
+// apart, in asked.
 type fanoutPorts struct {
 	exists      bool
 	locked      app.LockedIssue
@@ -105,11 +97,7 @@ func callLine(name string, args ...any) string {
 }
 
 func (f *fanoutPorts) call(ctx context.Context, name string, args ...any) error {
-	line := callLine(name, args...)
-	if ctx.Value(txKey{}) == nil {
-		line += " outside the transaction"
-	}
-	f.calls = append(f.calls, line)
+	sharedtest.Note(ctx, &f.calls, "%s", callLine(name, args...))
 	if name == f.fail {
 		return f.failure
 	}
@@ -186,7 +174,7 @@ func (f *fanoutPorts) InsertNotifications(ctx context.Context, n app.Notificatio
 
 // fanout is the use case over the ports, logging into logs.
 func fanout(f *fanoutPorts, logs *bytes.Buffer) *app.Fanout {
-	return app.NewFanout(app.FanoutDeps{Lock: f, Issues: f, Projects: f, Readers: f, GuestRule: f, Rows: f, Tx: fanoutTx{},
+	return app.NewFanout(app.FanoutDeps{Lock: f, Issues: f, Projects: f, Readers: f, GuestRule: f, Rows: f, Tx: &sharedtest.Tx{},
 		Logger: slog.New(slog.NewTextHandler(logs, nil))})
 }
 

@@ -61,7 +61,7 @@ type draftWorkspace struct {
 }
 
 func (w draftWorkspace) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	return acme, w.found, w.log.add(ctx, "Workspace", slug)
+	return acme, w.found, w.log.add(ctx, "WorkspaceBySlug", slug)
 }
 func (w draftWorkspace) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
 	if w.waited != nil {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // drainRow is a pending row as the fake keeps it: what Head reads of it, and when it is due.
@@ -114,18 +115,18 @@ func (s *drainStore) head(now time.Time) *drainRow {
 	return head
 }
 
-func (s *drainStore) Beat(_ context.Context, _, chain uuid.UUID, _ time.Time) (bool, error) {
-	s.log("beat")
+func (s *drainStore) Beat(ctx context.Context, _, chain uuid.UUID, _ time.Time) (bool, error) {
+	s.note(ctx, "Beat")
 	return chain == s.token || s.beatHeld, nil
 }
 
-func (s *drainStore) HoldsChain(_ context.Context, _, chain uuid.UUID) (bool, error) {
-	s.log("holds")
+func (s *drainStore) HoldsChain(ctx context.Context, _, chain uuid.UUID) (bool, error) {
+	s.note(ctx, "HoldsChain")
 	return chain == s.token, nil
 }
 
-func (s *drainStore) Head(_ context.Context, _, chain uuid.UUID, now time.Time) (app.HeadRow, app.HeadState, error) {
-	s.log("head")
+func (s *drainStore) Head(ctx context.Context, _, chain uuid.UUID, now time.Time) (app.HeadRow, app.HeadState, error) {
+	s.note(ctx, "Head")
 	if chain != s.token {
 		return app.HeadRow{}, app.HeadStale, nil
 	}
@@ -135,10 +136,10 @@ func (s *drainStore) Head(_ context.Context, _, chain uuid.UUID, now time.Time) 
 	return app.HeadRow{}, app.HeadNone, nil
 }
 
-// EndIfIdle refuses to run outside a write transaction, as the store does.
+// EndIfIdle refuses to run outside a transaction, as the store does.
 func (s *drainStore) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now func() time.Time) (bool, bool, error) {
-	s.log("end-if-idle")
-	if ctx.Value(inDrainTx{}) != "write" {
+	s.note(ctx, "EndIfIdle")
+	if !sharedtest.InTx(ctx) {
 		return false, false, errors.New("ending a chain requires a transaction")
 	}
 	if s.atFence != nil {
@@ -159,14 +160,14 @@ func (s *drainStore) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now func
 	return false, false, nil
 }
 
-func (s *drainStore) Finish(_ context.Context, id uuid.UUID) error {
-	s.log("finish %s", s.names[id])
+func (s *drainStore) Finish(ctx context.Context, id uuid.UUID) error {
+	s.note(ctx, "Finish %s", s.names[id])
 	s.rows = slices.DeleteFunc(s.rows, func(r *drainRow) bool { return r.ID == id })
 	return nil
 }
 
-func (s *drainStore) Reschedule(_ context.Context, id uuid.UUID, at time.Time) error {
-	s.log("reschedule %s", s.names[id])
+func (s *drainStore) Reschedule(ctx context.Context, id uuid.UUID, at time.Time) error {
+	s.note(ctx, "Reschedule %s", s.names[id])
 	s.rescheduled = append(s.rescheduled, at.Sub(s.runtime))
 	if r := s.row(id); r != nil {
 		r.Attempts, r.due = r.Attempts+1, at
@@ -174,8 +175,8 @@ func (s *drainStore) Reschedule(_ context.Context, id uuid.UUID, at time.Time) e
 	return nil
 }
 
-func (s *drainStore) RecordStepError(_ context.Context, id uuid.UUID, at time.Time) (int, error) {
-	s.log("step-error %s", s.names[id])
+func (s *drainStore) RecordStepError(ctx context.Context, id uuid.UUID, at time.Time) (int, error) {
+	s.note(ctx, "RecordStepError %s", s.names[id])
 	r := s.row(id)
 	if s.stepErr != nil || r == nil {
 		return 0, s.stepErr
@@ -185,8 +186,8 @@ func (s *drainStore) RecordStepError(_ context.Context, id uuid.UUID, at time.Ti
 	return r.Errors, nil
 }
 
-func (s *drainStore) EndDeliveries(_ context.Context, _ uuid.UUID, withPing bool, batch int) (int, error) {
-	s.log("end rows ping=%t batch=%d", withPing, batch)
+func (s *drainStore) EndDeliveries(ctx context.Context, _ uuid.UUID, withPing bool, batch int) (int, error) {
+	s.note(ctx, "EndDeliveries ping=%t batch=%d", withPing, batch)
 	n := 0
 	s.rows = slices.DeleteFunc(s.rows, func(r *drainRow) bool {
 		ends := n < batch && (withPing || !r.Ping)
@@ -198,8 +199,8 @@ func (s *drainStore) EndDeliveries(_ context.Context, _ uuid.UUID, withPing bool
 	return n, nil
 }
 
-func (s *drainStore) DisableForBacklog(context.Context, uuid.UUID) error {
-	s.log("backlog")
+func (s *drainStore) DisableForBacklog(ctx context.Context, _ uuid.UUID) error {
+	s.note(ctx, "DisableForBacklog")
 	if s.hook.Active && s.hook.DeletedAt == nil {
 		s.hook.Active, s.hook.DisabledReason = false, domain.DisabledBacklog
 		s.disabled = append(s.disabled, domain.DisabledBacklog)
@@ -207,22 +208,23 @@ func (s *drainStore) DisableForBacklog(context.Context, uuid.UUID) error {
 	return nil
 }
 
-func (s *drainStore) HookForDelivery(context.Context, uuid.UUID) (app.DeliveryHook, bool, error) {
-	s.log("hook")
+func (s *drainStore) HookForDelivery(ctx context.Context, _ uuid.UUID) (app.DeliveryHook, bool, error) {
+	s.note(ctx, "HookForDelivery")
 	return s.hook, s.found, s.hookErr
 }
 
-func (s *drainStore) DisableForOwner(_ context.Context, _, owner uuid.UUID) (bool, error) {
+func (s *drainStore) DisableForOwner(ctx context.Context, _, owner uuid.UUID) (bool, error) {
+	s.note(ctx, "DisableForOwner")
 	return s.disable(domain.DisabledOwnerNotAdmin, func() bool { return owner == s.hook.OwnerID })
 }
 
-func (s *drainStore) DisableForSecret(_ context.Context, _ uuid.UUID, keyID [16]byte) (bool, error) {
+func (s *drainStore) DisableForSecret(ctx context.Context, _ uuid.UUID, keyID [16]byte) (bool, error) {
+	s.note(ctx, "DisableForSecret")
 	return s.disable(domain.DisabledSecretUnavailable, func() bool { return keyID == s.hook.SecretKeyID })
 }
 
 // disable writes while the webhook is on, undeleted and the fact it was judged on stands, as the store does.
 func (s *drainStore) disable(reason domain.DisabledReason, stands func() bool) (bool, error) {
-	s.log("disable %s", reason)
 	if s.onDisable != nil {
 		s.onDisable()
 	}
@@ -234,19 +236,19 @@ func (s *drainStore) disable(reason domain.DisabledReason, stands func() bool) (
 	return written, nil
 }
 
-func (s *drainStore) RecordFailure(_ context.Context, _ uuid.UUID, at time.Time, after time.Duration, final bool) error {
-	s.log("fail final=%t", final)
+func (s *drainStore) RecordFailure(ctx context.Context, _ uuid.UUID, at time.Time, after time.Duration, final bool) error {
+	s.note(ctx, "RecordFailure final=%t", final)
 	s.failures = append(s.failures, drainFailure{at, after, final})
 	return nil
 }
 
-func (s *drainStore) ClearFailures(context.Context, uuid.UUID) error {
-	s.log("clear")
+func (s *drainStore) ClearFailures(ctx context.Context, _ uuid.UUID) error {
+	s.note(ctx, "ClearFailures")
 	return nil
 }
 
-func (s *drainStore) InsertLog(_ context.Context, l app.DeliveryLog) error {
-	s.log("log %s", s.names[l.OwnerID])
+func (s *drainStore) InsertLog(ctx context.Context, l app.DeliveryLog) error {
+	s.note(ctx, "InsertLog %s", s.names[l.OwnerID])
 	s.logs = append(s.logs, l)
 	return s.logErr
 }

@@ -34,7 +34,7 @@ func TestGettingAWebhook(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantCalls(t, w, "begin read", "find hook", "authorize alice webhook.read acme", "end read")
+			wantCalls(t, w, "Begin read", "FindWebhook hook", "Authorize alice webhook.read acme", "Commit read")
 			if !reflect.DeepEqual(got, app.View{Webhook: bobsHook(), SecretAvailable: tt.available}) {
 				t.Errorf("got %+v; want hook, its secret available %v", got, tt.available)
 			}

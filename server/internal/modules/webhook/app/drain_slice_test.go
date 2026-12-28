@@ -98,7 +98,7 @@ func TestARefusedSlotReadsNothing(t *testing.T) {
 			if outcome, err := w.work(t); outcome != tt.want || err != nil || len(w.released) != 0 {
 				t.Errorf("refused %v: Work = %v, %v, released %v; want %v, nil, nothing to give back", tt.refusal, outcome, err, w.released, tt.want)
 			}
-			wantDrainCalls(t, w, "beat", "take acme hook")
+			wantDrainCalls(t, w, "Beat outside tx", "Take acme hook")
 		})
 	}
 }

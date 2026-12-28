@@ -3,6 +3,7 @@ package sharedtest
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -38,9 +39,14 @@ func TxContext(ctx context.Context) context.Context { return context.WithValue(c
 func InTx(ctx context.Context) bool { return ctx.Value(inTx{}) != nil }
 
 // Tx is a transaction manager that notes the beginning of each transaction
-// as "Begin". CommitErr is the commit's failure, fn having succeeded.
+// as "Begin". One with a Name, for a use case that opens several, or a read's
+// and a write's, notes which it is and how it ended as well, "Begin write" and
+// "Commit write" or "Rollback write", so that a test sees each one's end, and
+// none begun within another. CommitErr is the commit's failure, fn having
+// succeeded.
 type Tx struct {
 	Log       *[]string
+	Name      string
 	CommitErr error
 	// Calls counts the transactions; Returned is what the last one's fn
 	// returned: the error it rolled back on, nil when it went on to commit.
@@ -50,13 +56,25 @@ type Tx struct {
 
 func (x *Tx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	x.Calls++
-	if x.Log != nil {
-		*x.Log = append(*x.Log, "Begin")
+	x.note("Begin")
+	x.Returned = fn(TxContext(ctx))
+	end := "Commit"
+	if x.Returned != nil {
+		end = "Rollback"
 	}
-	if x.Returned = fn(TxContext(ctx)); x.Returned != nil {
+	if x.Name != "" {
+		x.note(end)
+	}
+	if x.Returned != nil {
 		return x.Returned
 	}
 	return x.CommitErr
+}
+
+func (x *Tx) note(what string) {
+	if x.Log != nil {
+		*x.Log = append(*x.Log, strings.TrimSpace(what+" "+x.Name))
+	}
 }
 
 // Answered reports whether err, a use case's answer, came out of the

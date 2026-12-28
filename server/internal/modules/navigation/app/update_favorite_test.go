@@ -71,9 +71,9 @@ func TestChangeAFavorite(t *testing.T) {
 			}
 			var before []string
 			if tt.parent != "" {
-				before = []string{"share folder " + tt.parent}
+				before = []string{"ShareFolder " + tt.parent}
 			}
-			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before, "now", "update favorite "+tt.row+" by alice")...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before, "Now", "UpdateFavorite "+tt.row+" by alice", "Commit write")...)
 		})
 	}
 }
@@ -113,9 +113,9 @@ func TestChangeAFavoriteLeavingItAsItIs(t *testing.T) {
 			wroteNoFavorite(t, s)
 			var before []string
 			if tt.parent != "" {
-				before = []string{"share folder " + tt.parent}
+				before = []string{"ShareFolder " + tt.parent}
 			}
-			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before)...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(tt.row, before, "Commit write")...)
 		})
 	}
 }
@@ -129,7 +129,7 @@ func TestChangeAFolderToATakenName(t *testing.T) {
 	if len(s.changed) != 0 || !reflect.DeepEqual(s.storedOf(a.home.ID), a.home) {
 		t.Errorf("changed %+v; want nothing", s.changed)
 	}
-	sharedtest.WantWrites(t, s.calls, rowSteps("home", nil, "now", "update favorite home by alice")...)
+	sharedtest.WantWrites(t, s.calls, rowSteps("home", nil, "Now", "UpdateFavorite home by alice", "Rollback write")...)
 }
 
 // The parent a change names is one of her own undeleted folders in the workspace (spec 2.5), as its lock under the
@@ -157,7 +157,7 @@ func TestChangeAFavoriteIntoAParentSheMayNot(t *testing.T) {
 				t.Errorf("fields %+v; want %+v", fields, parentNotAllowed)
 			}
 			wroteNoFavorite(t, s)
-			sharedtest.WantWrites(t, s.calls, rowSteps("mod", []string{"share folder " + s.name(tt.parent(a))})...)
+			sharedtest.WantWrites(t, s.calls, rowSteps("mod", []string{"ShareFolder " + s.name(tt.parent(a))}, "Rollback write")...)
 		})
 	}
 	t.Run("a folder", func(t *testing.T) {
@@ -168,7 +168,7 @@ func TestChangeAFavoriteIntoAParentSheMayNot(t *testing.T) {
 			t.Errorf("fields %+v; want %+v", fields, want)
 		}
 		wroteNoFavorite(t, s)
-		wantStoppedAt(t, s.world, "authorize alice favorite.write acme/-")
+		wantStoppedAt(t, s.world, "Authorize alice favorite.write acme/- outside tx")
 	})
 }
 
@@ -187,7 +187,7 @@ func TestChangeAFavoriteRefusals(t *testing.T) {
 				_, err := s.updateFavorite().Execute(as(t), tt.row(a), p)
 				wantRefused(t, err, tt.want)
 				wroteNoFavorite(t, s)
-				wantStoppedAt(t, s.world, tt.at)
+				wantStoppedAt(t, s.world, tt.at+sharedtest.OutsideTx)
 			})
 		}
 	}
@@ -199,7 +199,7 @@ func TestChangeAFavoriteRefusals(t *testing.T) {
 			t.Errorf("fields %+v; want sequence and name", fields)
 		}
 		wroteNoFavorite(t, s)
-		wantStoppedAt(t, s.world, "readable alice acme")
+		wantStoppedAt(t, s.world, "Readable alice acme outside tx")
 	})
 }
 

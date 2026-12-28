@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -25,12 +24,11 @@ var (
 )
 
 // world is the fakes of the ports of a call on the views, one value for all of them but the transactions and the
-// words: Workspaces, Projects, ViewReader, ViewLocker, ViewWriter, FavoriteCascades, the Authorizer and the Clock.
-// calls logs each call, in order, with the transaction it is in (begin and end).
+// words: Workspaces, Projects, ViewReader, ViewLocker, ViewWriter, FavoriteCascades and the Authorizer. calls logs each
+// call, in order, as sharedtest.Note does, between its transaction's beginning and end.
 type world struct {
 	calls []string
 	names map[uuid.UUID]string
-	inTx  bool
 	// slugs are the undeleted workspaces by slug as read without a lock; slugsLocked, when not nil, as read under the
 	// lock; workspaceGone, the workspaces deleted while the lock waited.
 	slugs, slugsLocked map[string]uuid.UUID
@@ -92,18 +90,22 @@ func (w *world) name(id uuid.UUID) string {
 	return id.String()
 }
 
-func (w *world) log(format string, args ...any) {
-	w.calls = append(w.calls, fmt.Sprintf(format, args...))
+func (w *world) note(ctx context.Context, format string, args ...any) {
+	sharedtest.Note(ctx, &w.calls, format, args...)
 }
 
-func (w *world) WorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
-	w.log("slug %s", slug)
+// tx is a transaction manager of the world, "read" or "write"; clock, its clock.
+func (w *world) tx(name string) *sharedtest.Tx { return &sharedtest.Tx{Log: &w.calls, Name: name} }
+func (w *world) clock() sharedtest.Clock       { return sharedtest.Clock{At: moment, Log: &w.calls} }
+
+func (w *world) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w.note(ctx, "WorkspaceBySlug %s", slug)
 	id, found := w.slugs[slug]
 	return id, found, nil
 }
 
-func (w *world) ShareWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
-	w.log("share slug %s", slug)
+func (w *world) ShareWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w.note(ctx, "ShareWorkspaceBySlug %s", slug)
 	slugs := w.slugs
 	if w.slugsLocked != nil {
 		slugs = w.slugsLocked
@@ -112,19 +114,19 @@ func (w *world) ShareWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID,
 	return id, found, nil
 }
 
-func (w *world) ShareWorkspaceByID(_ context.Context, id uuid.UUID) (bool, error) {
-	w.log("share workspace %s", w.name(id))
+func (w *world) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
+	w.note(ctx, "ShareWorkspaceByID %s", w.name(id))
 	return !w.workspaceGone[id], nil
 }
 
-func (w *world) Facts(_ context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
-	w.log("facts %s", w.name(id))
+func (w *world) Facts(ctx context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
+	w.note(ctx, "Facts %s", w.name(id))
 	f, found := w.projects[id]
 	return f, found, nil
 }
 
-func (w *world) Share(_ context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
-	w.log("share project %s", w.name(id))
+func (w *world) Share(ctx context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
+	w.note(ctx, "Share %s", w.name(id))
 	if f, differs := w.underLock[id]; differs {
 		if f == nil {
 			return app.ProjectFacts{}, false, nil
@@ -135,23 +137,18 @@ func (w *world) Share(_ context.Context, id uuid.UUID) (app.ProjectFacts, bool, 
 	return f, found, nil
 }
 
-func (w *world) Authorize(_ context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
-	w.log("authorize %s %s %s/%s", w.name(actor.UserID), action, w.name(t.WorkspaceID), w.name(t.ProjectID))
-	return w.decide(action, t, w.inTx)
+func (w *world) Authorize(ctx context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
+	w.note(ctx, "Authorize %s %s %s/%s", w.name(actor.UserID), action, w.name(t.WorkspaceID), w.name(t.ProjectID))
+	return w.decide(action, t, sharedtest.InTx(ctx))
 }
 
-func (w *world) Now() time.Time {
-	w.log("now")
-	return moment
-}
-
-func (w *world) ProjectViews(_ context.Context, project uuid.UUID, ownedBy *uuid.UUID) ([]domain.View, error) {
-	w.log("project views %s owned %s", w.name(project), w.owner(ownedBy))
+func (w *world) ProjectViews(ctx context.Context, project uuid.UUID, ownedBy *uuid.UUID) ([]domain.View, error) {
+	w.note(ctx, "ProjectViews %s owned %s", w.name(project), w.owner(ownedBy))
 	return w.listed, nil
 }
 
-func (w *world) WorkspaceViews(_ context.Context, workspace uuid.UUID, ownedBy *uuid.UUID) ([]domain.View, error) {
-	w.log("workspace views %s owned %s", w.name(workspace), w.owner(ownedBy))
+func (w *world) WorkspaceViews(ctx context.Context, workspace uuid.UUID, ownedBy *uuid.UUID) ([]domain.View, error) {
+	w.note(ctx, "WorkspaceViews %s owned %s", w.name(workspace), w.owner(ownedBy))
 	return w.listed, nil
 }
 
@@ -162,14 +159,14 @@ func (w *world) owner(ownedBy *uuid.UUID) string {
 	return w.name(*ownedBy)
 }
 
-func (w *world) View(_ context.Context, id uuid.UUID) (domain.View, bool, error) {
-	w.log("view %s", w.name(id))
+func (w *world) View(ctx context.Context, id uuid.UUID) (domain.View, bool, error) {
+	w.note(ctx, "View %s", w.name(id))
 	v, found := w.views[id]
 	return v, found, nil
 }
 
-func (w *world) LockView(_ context.Context, id uuid.UUID) (domain.View, bool, error) {
-	w.log("lock view %s", w.name(id))
+func (w *world) LockView(ctx context.Context, id uuid.UUID) (domain.View, bool, error) {
+	w.note(ctx, "LockView %s", w.name(id))
 	if v, differs := w.viewsLocked[id]; differs {
 		if v == nil {
 			return domain.View{}, false, nil
@@ -180,50 +177,34 @@ func (w *world) LockView(_ context.Context, id uuid.UUID) (domain.View, bool, er
 	return v, found, nil
 }
 
-func (w *world) InsertView(_ context.Context, v domain.View, by uuid.UUID) error {
-	w.log("insert")
+func (w *world) InsertView(ctx context.Context, v domain.View, by uuid.UUID) error {
+	w.note(ctx, "InsertView")
 	w.inserted = append(w.inserted, insertion{v, by})
 	return nil
 }
 
-func (w *world) UpdateView(_ context.Context, v domain.View, by uuid.UUID) error {
-	w.log("update %s by %s", w.name(v.ID), w.name(by))
+func (w *world) UpdateView(ctx context.Context, v domain.View, by uuid.UUID) error {
+	w.note(ctx, "UpdateView %s by %s", w.name(v.ID), w.name(by))
 	w.updated = append(w.updated, insertion{v, by})
 	return nil
 }
 
-func (w *world) DeleteView(_ context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log("delete %s by %s", w.name(id), w.name(by))
+func (w *world) DeleteView(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	w.note(ctx, "DeleteView %s by %s", w.name(id), w.name(by))
 	w.deleted = append(w.deleted, deletion{id: id, by: by, at: at})
 	return nil
 }
 
-func (w *world) DeleteFavoritesOfTarget(_ context.Context, kind domain.FavoriteKind, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log("delete favorites of %s %s by %s", kind, w.name(id), w.name(by))
+func (w *world) DeleteFavoritesOfTarget(ctx context.Context, kind domain.FavoriteKind, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	w.note(ctx, "DeleteFavoritesOfTarget %s %s by %s", kind, w.name(id), w.name(by))
 	w.cascaded = append(w.cascaded, cascadeCall{kind, id, at, by})
 	return nil
 }
 
-func (w *world) DeleteFavoritesOfProject(_ context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log("delete favorites of project %s by %s", w.name(project), w.name(by))
+func (w *world) DeleteFavoritesOfProject(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error {
+	w.note(ctx, "DeleteFavoritesOfProject %s by %s", w.name(project), w.name(by))
 	w.cascaded = append(w.cascaded, cascadeCall{"", project, at, by})
 	return nil
-}
-
-// tx is a fake transaction manager of the world: it logs where its transaction begins and ends, named, and marks
-// the calls in it.
-type tx struct {
-	w    *world
-	name string
-}
-
-func (t tx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	t.w.log("begin %s", t.name)
-	t.w.inTx = true
-	err := fn(ctx)
-	t.w.inTx = false
-	t.w.log("end %s", t.name)
-	return err
 }
 
 // words are a kind's fake words: they log that they were asked, keep what they were given and refuse with problems.
@@ -236,7 +217,7 @@ type words struct {
 }
 
 func (s *words) Validate(filters map[string][]string, display *shared.ListDisplayFilters) []shared.FieldError {
-	s.w.log("words %s", s.kind)
+	s.w.calls = append(s.w.calls, "Validate "+s.kind)
 	s.filters, s.display = filters, display
 	return s.problems
 }
@@ -247,12 +228,12 @@ func as(t *testing.T) context.Context {
 }
 
 // reads are the world's reads, in its "read" transactions.
-func (w *world) reads() app.ViewReads { return app.NewViewReads(w, w, w, w, tx{w, "read"}) }
+func (w *world) reads() app.ViewReads { return app.NewViewReads(w, w, w, w, w.tx("read")) }
 
 // writes are the world's writes of a view, in its "write" transactions, with the kinds' words.
 func (w *world) writes(project, workspace *words) app.ViewWriteDeps {
-	return app.ViewWriteDeps{Locks: app.NewViewLocks(w, w, w, w, w, tx{w, "write"}), Words: app.ViewWords{Project: project, Workspace: workspace}, Views: w,
-		Favorites: w, Clock: w}
+	return app.ViewWriteDeps{Locks: app.NewViewLocks(w, w, w, w, w, w.tx("write")), Words: app.ViewWords{Project: project, Workspace: workspace}, Views: w,
+		Favorites: w, Clock: w.clock()}
 }
 
 // wroteNothing fails t unless the world stored, changed and deleted no view and read no clock.
@@ -261,39 +242,45 @@ func wroteNothing(t *testing.T, w *world) {
 	if len(w.inserted)+len(w.updated)+len(w.deleted) != 0 {
 		t.Errorf("wrote: inserted %+v, updated %+v, deleted %+v; want nothing", w.inserted, w.updated, w.deleted)
 	}
-	for _, call := range w.calls {
-		if call == "now" {
-			t.Error("the clock was read")
-		}
-	}
+	sharedtest.WantNone(t, w.calls, "Now")
 }
 
 // decided are alice's decision on action and target before her write's transaction, and in it again: the steps of the
 // lock paths a test of a write names, whatever is read and locked around them, which locks_test.go and
 // favorite_locks_test.go pin.
 func decided(action, target string) []string {
-	decision := "authorize alice " + action + " " + target
-	return []string{decision, "begin write", decision}
+	decision := "Authorize alice " + action + " " + target
+	return []string{decision + sharedtest.OutsideTx, "Begin write", decision}
+}
+
+// outside are steps made outside the transaction.
+func outside(steps ...string) []string {
+	out := make([]string, len(steps))
+	for i, step := range steps {
+		out[i] = step + sharedtest.OutsideTx
+	}
+	return out
 }
 
 // wantRead fails t unless alice's read was one transaction, in which action was decided on target and, after it, own
 // was read, call for call: each read once, whatever the rows.
 func wantRead(t *testing.T, w *world, action, target string, own ...string) {
 	t.Helper()
-	if slices.Index(w.calls, "begin read") != 0 {
+	outOfIt := func(call string) bool { return strings.HasSuffix(call, sharedtest.OutsideTx) }
+	if slices.Index(w.calls, "Begin read") != 0 || slices.ContainsFunc(w.calls, outOfIt) {
 		t.Errorf("calls %q; want them all in the read's transaction", w.calls)
 	}
-	if got, want := sharedtest.After(t, w.calls, "authorize alice "+action+" "+target), append(own, "end read"); !slices.Equal(got, want) {
+	if got, want := sharedtest.After(t, w.calls, "Authorize alice "+action+" "+target), append(own, "Commit read"); !slices.Equal(got, want) {
 		t.Errorf("after its decision, calls\n%q\nwant\n%q", got, want)
 	}
 }
 
-// wantStoppedAt fails t unless w's calls have steps in order and the last of them is the last call of all, the end of
-// its transaction apart, with no write and no reading of the clock but those among them.
+// wantStoppedAt fails t unless w's calls have steps in order and the last of them is the last call of all, its
+// transaction's rollback apart, with no write and no reading of the clock but those among them.
 func wantStoppedAt(t *testing.T, w *world, steps ...string) {
 	t.Helper()
 	calls := w.calls
-	if n := len(calls); n > 0 && strings.HasPrefix(calls[n-1], "end ") {
+	if n := len(calls); n > 0 && strings.HasPrefix(calls[n-1], "Rollback ") {
 		calls = calls[:n-1]
 	}
 	sharedtest.WantWrites(t, calls, steps...)

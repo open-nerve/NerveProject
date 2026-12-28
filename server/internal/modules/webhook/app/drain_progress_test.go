@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A test delivery that cannot go ends in a few steps, sending nothing (M8 P2d spec §2.7 step 4 a, R10): its owner no
@@ -53,9 +54,9 @@ func TestADisableThatDidNotWriteReadsAgain(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.disabled) != 0 || len(w.logs) != 1 || w.logs[0].OwnerID != alice {
 		t.Fatalf("Work = %v, %v, disabled %v, logged %+v; want DrainDone, on, the test delivery logged as alice's", outcome, err, w.disabled, w.logs)
 	}
-	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainRecheck, []string{"authorize bob webhook.write acme",
-		"disable owner_not_admin", "end write"}, drainRecheck, []string{"authorize alice webhook.write acme", "open", "end write", "post",
-		"begin write", "holds", "log alice", "finish ping", "end write"}, drainIdle, []string{"release slow=false"})...)
+	wantDrainCalls(t, w, slices.Concat([]string{"Beat outside tx", "Take acme hook"}, drainRecheck, []string{"Authorize bob webhook.write acme",
+		"DisableForOwner", "Commit write"}, drainRecheck, []string{"Authorize alice webhook.write acme", "Open", "Commit write", "Post outside tx",
+		"Begin write", "HoldsChain", "InsertLog alice", "Finish ping", "Commit write"}, drainIdle, []string{"Release slow=false"})...)
 }
 
 // Every step makes progress (M8 P2d spec §2.7, R12): stepping a chain again and again, a minute apart, whatever its
@@ -156,6 +157,7 @@ func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 0 || len(w.logs) != 0 {
 		t.Errorf("Work = %v, %v, rows %d, logged %d; want DrainMore, the row ended, no log row", outcome, err, len(w.rows), len(w.logs))
 	}
+	sharedtest.WantOrder(t, w.calls, "Rollback read", "Begin write", "RecordStepError r1", "Finish r1", "Commit write")
 	if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) || !strings.Contains(lines[0], hook.String()) ||
 		!strings.Contains(lines[0], "failed") {
 		t.Errorf("ERROR lines %q; want one naming the webhook, the delivery and the error", lines)
@@ -205,11 +207,11 @@ func TestARowThatDoesNotReadEndsAtOnce(t *testing.T) {
 			w := newDrainWorld(2)
 			tt.set(w.rows[0])
 			id := w.rows[0].ID.String()
-			if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 ||
-				slices.Contains(w.calls, "step-error r1") {
-				t.Errorf("Work = %v, %v, rows %d, sent %d, calls %q; want r1 ended, no step error, r2 sent", outcome, err, len(w.rows),
-					len(w.sent), w.calls)
+			if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 {
+				t.Errorf("Work = %v, %v, rows %d, sent %d, backoffs %v; want r1 ended, no step error, r2 sent", outcome, err, len(w.rows),
+					len(w.sent), w.backoffs)
 			}
+			sharedtest.WantNone(t, w.calls, "RecordStepError")
 			if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) {
 				t.Errorf("ERROR lines %q; want one naming r1", lines)
 			}

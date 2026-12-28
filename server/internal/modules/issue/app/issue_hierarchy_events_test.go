@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
 	"testing"
@@ -15,7 +16,7 @@ import (
 // before the complete batch/activity write must all fail this fixture.
 func TestHierarchyEvents(t *testing.T) {
 	for _, fail := range []string{"", "SetParents", "InsertActivities", "publisher"} {
-		t.Run(fail, func(t *testing.T) {
+		t.Run(cmp.Or(fail, "none fails"), func(t *testing.T) {
 			_, w, id := newUpdate()
 			k := withKin(w)
 			putUnder(w, k.top, k.up.ID)

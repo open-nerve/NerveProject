@@ -25,7 +25,7 @@ func TestDeleteAFavorite(t *testing.T) {
 			if want := []deletion{{id: id, by: alice, at: moment}}; !reflect.DeepEqual(s.removals, want) {
 				t.Errorf("deleted %+v; want %+v", s.removals, want)
 			}
-			sharedtest.WantWrites(t, s.calls, rowSteps(row, nil, "now", "delete favorite "+row+" by alice")...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(row, nil, "Now", "DeleteFavorite "+row+" by alice", "Commit write")...)
 		})
 	}
 }
@@ -53,7 +53,7 @@ func TestDeleteAFolderWithItsFavorites(t *testing.T) {
 	if slices.Sort(deleted); !slices.Equal(deleted, []string{"cyc", "mod", "work"}) {
 		t.Errorf("deleted %v; want work with cyc and mod", deleted)
 	}
-	sharedtest.WantWrites(t, s.calls, rowSteps("work", nil, "lock children work", "now", "delete favorite work by alice")...)
+	sharedtest.WantWrites(t, s.calls, rowSteps("work", nil, "LockFolderChildren work", "Now", "DeleteFavorite work by alice", "Commit write")...)
 }
 
 // Every favorite she may not delete is refused before its locks as a change of it is (spec 2.7): one 404, the value an
@@ -67,7 +67,7 @@ func TestDeleteAFavoriteRefusals(t *testing.T) {
 			}
 			wantRefused(t, s.deleteFavorite().Execute(as(t), tt.row(a)), tt.want)
 			wroteNoFavorite(t, s)
-			wantStoppedAt(t, s.world, tt.at)
+			wantStoppedAt(t, s.world, tt.at+sharedtest.OutsideTx)
 		})
 	}
 }
@@ -94,7 +94,7 @@ func TestDeleteAFavoriteDecidesUnderItsLocks(t *testing.T) {
 func TestTheWritesOfAFavoriteLockAFolderFirst(t *testing.T) {
 	locks := func(calls []string) []string {
 		return slices.DeleteFunc(slices.Clone(calls), func(c string) bool {
-			return !strings.HasPrefix(c, "share folder ") && !strings.HasPrefix(c, "lock ")
+			return !strings.HasPrefix(c, "ShareFolder ") && !strings.HasPrefix(c, "Lock")
 		})
 	}
 	s, a := stocked()
@@ -106,14 +106,14 @@ func TestTheWritesOfAFavoriteLockAFolderFirst(t *testing.T) {
 	if _, err := s.updateFavorite().Execute(as(t), a.cyc.ID, p); err != nil {
 		t.Fatal(err)
 	}
-	if got := locks(s.calls); !slices.Equal(got, []string{"share folder work", "lock favorite cyc"}) {
+	if got := locks(s.calls); !slices.Equal(got, []string{"ShareFolder work", "LockFavorite cyc"}) {
 		t.Errorf("the change locks %q; want the folder, then the favorite", got)
 	}
 	s.calls = nil
 	if err := s.deleteFavorite().Execute(as(t), a.work.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := locks(s.calls); !slices.Equal(got, []string{"lock favorite work", "lock children work"}) {
+	if got := locks(s.calls); !slices.Equal(got, []string{"LockFavorite work", "LockFolderChildren work"}) {
 		t.Errorf("the deletion locks %q; want the folder, then its favorites", got)
 	}
 }

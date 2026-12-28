@@ -40,7 +40,7 @@ func TestRecordARecentVisitOfEachKind(t *testing.T) {
 				t.Errorf("trimmed %+v; want alice's in acme past 20", r.trims)
 			}
 			sharedtest.WantWrites(t, r.calls, append(decided("recent_visit.write", "acme/-"),
-				"lock visits alice acme", "now", "record "+string(tt.kind)+" "+r.name(tt.id)+" by alice", "trim alice acme 20", "end write")...)
+				"LockRecentVisits alice acme", "Now", "RecordRecentVisit "+string(tt.kind)+" "+r.name(tt.id)+" by alice", "TrimRecentVisits alice acme 20", "Commit write")...)
 		})
 	}
 }
@@ -124,11 +124,7 @@ func TestRecordingARecentVisitSheSees(t *testing.T) {
 				return
 			}
 			wroteNoVisit(t, r)
-			for _, call := range r.calls {
-				if call == "begin write" {
-					t.Errorf("began the recording's transaction; want its check to refuse before any lock")
-				}
-			}
+			sharedtest.WantNone(t, r.calls, "Begin") // its check refuses before any lock
 		})
 	}
 }

@@ -16,7 +16,7 @@ import (
 // at due, which the world logs.
 func ping(t *testing.T, w *world, p *pings, on bool, id uuid.UUID) (uuid.UUID, error) {
 	runtimeNow := func() time.Time {
-		w.log("runtime now")
+		w.log("RuntimeNow")
 		return due
 	}
 	return app.NewPing(w.deps(), p, p, on, runtimeNow).Execute(as(t), id)
@@ -47,12 +47,12 @@ func TestATestDeliveryEnqueuesOneOfItsOwn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			drains := "enqueue drains [hook]"
+			drains := "Enqueue [hook]"
 			if tt.chained {
-				drains = "enqueue drains []"
+				drains = "Enqueue []"
 			}
-			wantCalls(t, w, "find hook", "authorize alice webhook.write acme", "begin write", "share workspace acme", "lock hook",
-				"authorize alice webhook.write acme", "now", "runtime now", "enqueue ping hook", "start chains [hook]", drains, "end write")
+			wantCalls(t, w, "FindWebhook hook outside tx", "Authorize alice webhook.write acme outside tx", "Begin write", "ShareWorkspaceByID acme", "LockWebhook hook",
+				"Authorize alice webhook.write acme", "Now", "RuntimeNow", "EnqueuePing hook", "StartChains [hook]", drains, "Commit write")
 			if len(p.enqueued) != 1 {
 				t.Fatalf("enqueued %+v; want one test delivery", p.enqueued)
 			}
@@ -116,7 +116,7 @@ func TestTheRefusalOrderOfATestDelivery(t *testing.T) {
 			p := &pings{w: w, fail: tt.fail, err: failed}
 			got, err := ping(t, w, p, tt.on, tt.id)
 			tt.want(t, err)
-			if got != (uuid.UUID{}) || (tt.fail == "" && len(p.enqueued) != 0) || called(w, "begin ") != tt.locked {
+			if got != (uuid.UUID{}) || (tt.fail == "" && len(p.enqueued) != 0) || called(w, "Begin ") != tt.locked {
 				t.Errorf("answered %s, enqueued %+v, calls %q; want nothing, locked %v", got, p.enqueued, w.calls, tt.locked)
 			}
 			wroteNothing(t, w)

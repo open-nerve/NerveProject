@@ -37,8 +37,8 @@ func TestANewSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "find hook", "authorize alice webhook.write acme", "begin write", "share workspace acme", "lock hook",
-		"authorize alice webhook.write acme", "now", "seal hook", "regenerate hook", "end write")
+	wantCalls(t, w, "FindWebhook hook outside tx", "Authorize alice webhook.write acme outside tx", "Begin write", "ShareWorkspaceByID acme", "LockWebhook hook",
+		"Authorize alice webhook.write acme", "Now", "Seal hook", "RegenerateSecret hook", "Commit write")
 	want := changedByAlice(bobsHook())
 	if !reflect.DeepEqual(got.View, app.View{Webhook: want, SecretAvailable: true}) {
 		t.Errorf("answered %+v\nwant %+v", got.View, want)
@@ -152,7 +152,7 @@ func TestTheRefusalsOfANewSecret(t *testing.T) {
 				t.Errorf("answered %+v", got)
 			}
 			wroteNothing(t, w)
-			if called(w, "begin ") != tt.locked {
+			if called(w, "Begin ") != tt.locked {
 				t.Errorf("calls %q; want a transaction begun %v", w.calls, tt.locked)
 			}
 			if r := w.rows[hook]; r != nil && (!bytes.Equal(r.sealed, bobsSealed) || r.webhook.OwnerID != bob) {

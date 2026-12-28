@@ -40,6 +40,7 @@ func TestSearchSourceReadFailure(t *testing.T) {
 	w.log.fail = "GetIssue"
 	_, err := u.Execute(as(alice), "acme", map[string][]string{"for": {"parent"}, "issue_id": {w.issues.issue.ID.String()}})
 	wantStoppedAt(t, w, err, "GetIssue")
+	sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", w.issues.issue.ID))
 }
 
 func TestSearchPreflightAndFailures(t *testing.T) {

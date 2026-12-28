@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -16,15 +17,24 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
+// commentBindingProbe is the module that owns a comment's assets: lock and
+// bind answer it, in a transaction. Outside of one it refuses either, as the
+// store does.
 type commentBindingProbe struct {
 	lock func(app.ContentBindRequest) (time.Time, error)
 	bind func(app.ContentBindRequest, time.Time) error
 }
 
-func (p commentBindingProbe) LockContent(_ context.Context, q app.ContentBindRequest) (time.Time, error) {
+func (p commentBindingProbe) LockContent(ctx context.Context, q app.ContentBindRequest) (time.Time, error) {
+	if !sharedtest.InTx(ctx) {
+		return time.Time{}, errors.New("LockContent outside a transaction")
+	}
 	return p.lock(q)
 }
-func (p commentBindingProbe) BindContent(_ context.Context, q app.ContentBindRequest, at time.Time) error {
+func (p commentBindingProbe) BindContent(ctx context.Context, q app.ContentBindRequest, at time.Time) error {
+	if !sharedtest.InTx(ctx) {
+		return errors.New("BindContent outside a transaction")
+	}
 	return p.bind(q, at)
 }
 

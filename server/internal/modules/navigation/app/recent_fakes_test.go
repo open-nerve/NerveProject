@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The projects and the work items of the recent visits' tests (P3d spec 2.5), beside the favorites' web, ops and
@@ -94,8 +94,8 @@ func newRecents() *recents {
 	return r
 }
 
-func (r *recents) IssuePlaces(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]app.IssuePlace, error) {
-	r.log("issue places %s", r.idsOf(ids))
+func (r *recents) IssuePlaces(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]app.IssuePlace, error) {
+	r.note(ctx, "IssuePlaces %s", r.idsOf(ids))
 	out := map[uuid.UUID]app.IssuePlace{}
 	for _, id := range ids {
 		if i, found := r.issues[id]; found {
@@ -107,8 +107,8 @@ func (r *recents) IssuePlaces(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 
 // IssueSummaries mirrors issue's NavigationIssues: the undeleted work items among ids in a project among grants that the
 // guest rule, by the grant there, does not hide from reader.
-func (r *recents) IssueSummaries(_ context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]app.IssueSummary, error) {
-	r.log("issue summaries %s", r.idsOf(ids))
+func (r *recents) IssueSummaries(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]app.IssueSummary, error) {
+	r.note(ctx, "IssueSummaries %s", r.idsOf(ids))
 	out := map[uuid.UUID]app.IssueSummary{}
 	for _, id := range ids {
 		i, found := r.issues[id]
@@ -120,28 +120,28 @@ func (r *recents) IssueSummaries(_ context.Context, reader uuid.UUID, grants []s
 	return out, nil
 }
 
-func (r *recents) RecentVisits(_ context.Context, user, workspace uuid.UUID, kind *domain.RecentVisitKind) ([]domain.RecentVisit, error) {
+func (r *recents) RecentVisits(ctx context.Context, user, workspace uuid.UUID, kind *domain.RecentVisitKind) ([]domain.RecentVisit, error) {
 	of := "any"
 	if kind != nil {
 		of = string(*kind)
 	}
-	r.log("visits %s %s %s", r.name(user), r.name(workspace), of)
+	r.note(ctx, "RecentVisits %s %s %s", r.name(user), r.name(workspace), of)
 	return r.visits, nil
 }
 
-func (r *recents) LockRecentVisits(_ context.Context, user, workspace uuid.UUID) error {
-	r.log("lock visits %s %s", r.name(user), r.name(workspace))
+func (r *recents) LockRecentVisits(ctx context.Context, user, workspace uuid.UUID) error {
+	r.note(ctx, "LockRecentVisits %s %s", r.name(user), r.name(workspace))
 	return nil
 }
 
-func (r *recents) RecordRecentVisit(_ context.Context, v domain.RecentVisit, by uuid.UUID) error {
-	r.log("record %s %s by %s", v.Kind, r.name(v.EntityID), r.name(by))
+func (r *recents) RecordRecentVisit(ctx context.Context, v domain.RecentVisit, by uuid.UUID) error {
+	r.note(ctx, "RecordRecentVisit %s %s by %s", v.Kind, r.name(v.EntityID), r.name(by))
 	r.recorded = append(r.recorded, recordedVisit{v, by})
 	return r.recordErr
 }
 
-func (r *recents) TrimRecentVisits(_ context.Context, user, workspace uuid.UUID, keep int) error {
-	r.log("trim %s %s %d", r.name(user), r.name(workspace), keep)
+func (r *recents) TrimRecentVisits(ctx context.Context, user, workspace uuid.UUID, keep int) error {
+	r.note(ctx, "TrimRecentVisits %s %s %d", r.name(user), r.name(workspace), keep)
 	r.trims = append(r.trims, trimmed{user, workspace, keep})
 	return r.trimErr
 }
@@ -153,12 +153,12 @@ func (r *recents) targets() app.RecentTargets {
 
 // recordVisit is the recents' recording, in its "write" transactions; listVisits, its list, in its "read" ones.
 func (r *recents) recordVisit() *app.RecordRecentVisit {
-	return app.NewRecordRecentVisit(app.RecordRecentVisitDeps{Locks: app.NewRecentVisitLocks(r, r, r.targets(), r, r, tx{r.world, "write"}),
-		Visits: r, Clock: r})
+	return app.NewRecordRecentVisit(app.RecordRecentVisitDeps{Locks: app.NewRecentVisitLocks(r, r, r.targets(), r, r, r.tx("write")),
+		Visits: r, Clock: r.clock()})
 }
 
 func (r *recents) listVisits() *app.ListRecentVisits {
-	return app.NewListRecentVisits(app.ListRecentVisitsDeps{Workspaces: r, Authorizer: r, Visits: r, Targets: r.targets(), Tx: tx{r.world, "read"}})
+	return app.NewListRecentVisits(app.ListRecentVisitsDeps{Workspaces: r, Authorizer: r, Visits: r, Targets: r.targets(), Tx: r.tx("read")})
 }
 
 // visitOf is alice's stored visit in acme of the target of kind with id, in project, visited n minutes before moment.
@@ -173,9 +173,5 @@ func wroteNoVisit(t *testing.T, r *recents) {
 	if len(r.recorded)+len(r.trims) != 0 {
 		t.Errorf("wrote: recorded %+v, trimmed %+v; want nothing", r.recorded, r.trims)
 	}
-	for _, call := range r.calls {
-		if call == "now" || strings.HasPrefix(call, "lock visits") {
-			t.Errorf("called %q; want no advisory lock and no clock", call)
-		}
-	}
+	sharedtest.WantNone(t, r.calls, "LockRecentVisits", "Now")
 }

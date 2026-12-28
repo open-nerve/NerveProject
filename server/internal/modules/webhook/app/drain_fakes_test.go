@@ -15,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The moments of the drains' tests: the runtime clock starts at drainStart and moves drainTick at each read, a request
@@ -34,9 +35,6 @@ const (
 	drainTook = 100 * time.Millisecond
 )
 
-// inDrainTx marks the context of a drain's fake transaction with its name, "write" or "read".
-type inDrainTx struct{}
-
 // drainRequest is a call of Post.
 type drainRequest struct {
 	url    string
@@ -49,6 +47,11 @@ type drainRequest struct {
 type drainLog struct {
 	calls []string
 	names map[uuid.UUID]string
+}
+
+// note logs a call; log, one that takes no context, which only the transactions' beginnings and ends place.
+func (l *drainLog) note(ctx context.Context, format string, args ...any) {
+	sharedtest.Note(ctx, &l.calls, format, args...)
 }
 
 func (l *drainLog) log(format string, args ...any) {
@@ -109,7 +112,7 @@ func newDrainWorld(n int) *drainWorld {
 // failed, or fallen behind, for an hour, the release "1.2.3".
 func (w *drainWorld) drain() *app.Drain {
 	return app.NewDrain(app.DrainDeps{Store: w.drainStore, Authorizer: w.drainOwners, Sealer: w.drainSealer, Renderer: w.drainRenderer,
-		Poster: w.drainPoster, Slots: w.drainSlots, Tx: drainTx{w.drainLog, "write"}, ReadTx: drainTx{w.drainLog, "read"},
+		Poster: w.drainPoster, Slots: w.drainSlots, Tx: &sharedtest.Tx{Log: &w.calls, Name: "write"}, ReadTx: &sharedtest.Tx{Log: &w.calls, Name: "read"},
 		Clock: clocktest.At(moment), RuntimeNow: w.now, NewID: uuid.NewV7, Enabled: w.enabled, RetryDelays: drainDelays,
 		DisableAfter: time.Hour, Version: "1.2.3", Slice: 2 * time.Second, SlowAttempt: time.Second, StartedAt: w.started,
 		Logger: slog.New(slog.NewTextHandler(&w.logged, nil))})
@@ -127,8 +130,8 @@ type drainOwners struct {
 	refuse map[uuid.UUID]error
 }
 
-func (o *drainOwners) Authorize(_ context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
-	o.log("authorize %s %s %s", o.names[actor.UserID], action, o.names[t.WorkspaceID])
+func (o *drainOwners) Authorize(ctx context.Context, actor shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
+	o.note(ctx, "Authorize %s %s %s", o.names[actor.UserID], action, o.names[t.WorkspaceID])
 	return admin, o.refuse[actor.UserID]
 }
 
@@ -143,7 +146,7 @@ func (s *drainSealer) Seal([]byte, uuid.UUID) []byte { panic("a drain seals no s
 func (s *drainSealer) KeyID() [16]byte { return keyNow }
 
 func (s *drainSealer) Open(sealed []byte, _ uuid.UUID) ([]byte, error) {
-	s.log("open")
+	s.log("Open")
 	if s.openErr != nil || !slices.Equal(sealed, bobsSealed) {
 		return nil, errors.Join(s.openErr, errors.New("not opened"))
 	}
@@ -158,8 +161,8 @@ type drainRenderer struct {
 	inRender  func()
 }
 
-func (d *drainRenderer) Render(_ context.Context, reader uuid.UUID, r domain.Resource) (shared.Rendering, error) {
-	d.log("render %s %s", d.names[reader], r.Kind)
+func (d *drainRenderer) Render(ctx context.Context, reader uuid.UUID, r domain.Resource) (shared.Rendering, error) {
+	d.note(ctx, "Render %s %s", d.names[reader], r.Kind)
 	if d.inRender != nil {
 		d.inRender()
 	}
@@ -177,8 +180,8 @@ type drainPoster struct {
 	sent   []drainRequest
 }
 
-func (p *drainPoster) Post(_ context.Context, url string, header map[string]string, body []byte) app.Answer {
-	p.log("post")
+func (p *drainPoster) Post(ctx context.Context, url string, header map[string]string, body []byte) app.Answer {
+	p.note(ctx, "Post")
 	p.sent = append(p.sent, drainRequest{url, header, body})
 	p.runtime = p.runtime.Add(p.took(len(p.sent)))
 	if p.inPost != nil {
@@ -195,22 +198,9 @@ type drainSlots struct {
 }
 
 func (l *drainSlots) Take(workspace, webhook uuid.UUID) (func(slow bool), app.Refusal) {
-	l.log("take %s %s", l.names[workspace], l.names[webhook])
+	l.log("Take %s %s", l.names[workspace], l.names[webhook])
 	return func(slow bool) {
-		l.log("release slow=%t", slow)
+		l.log("Release slow=%t", slow)
 		l.released = append(l.released, slow)
 	}, l.refusal
-}
-
-// drainTx is a fake transaction manager of a drain: it logs where its transaction begins and ends, named.
-type drainTx struct {
-	*drainLog
-	name string
-}
-
-func (t drainTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	t.log("begin %s", t.name)
-	err := fn(context.WithValue(ctx, inDrainTx{}, t.name))
-	t.log("end %s", t.name)
-	return err
 }

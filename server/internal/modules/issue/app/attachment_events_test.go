@@ -10,11 +10,13 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // attachmentChanges is the store with the one work item item, nil for none:
 // insert is called with each activity it is given, and changed is the last
-// change it is told of.
+// change it is told of. Outside a transaction it refuses, as the port says:
+// the tests handle an event in one, as its publisher does.
 type attachmentChanges struct {
 	item    *domain.Issue
 	failure error // AttachmentIssue's
@@ -22,7 +24,10 @@ type attachmentChanges struct {
 	changed *ChangedRows
 }
 
-func (f *attachmentChanges) AttachmentIssue(_ context.Context, id uuid.UUID) (domain.Issue, bool, error) {
+func (f *attachmentChanges) AttachmentIssue(ctx context.Context, id uuid.UUID) (domain.Issue, bool, error) {
+	if !sharedtest.InTx(ctx) {
+		return domain.Issue{}, false, errors.New("AttachmentIssue outside a transaction")
+	}
 	if f.failure != nil || f.item == nil || f.item.ID != id {
 		return domain.Issue{}, false, f.failure
 	}
@@ -38,7 +43,10 @@ func (f *attachmentChanges) InsertActivities(ctx context.Context, rows []Activit
 	return nil
 }
 
-func (f *attachmentChanges) MarkChanged(_ context.Context, r ChangedRows) error {
+func (f *attachmentChanges) MarkChanged(ctx context.Context, r ChangedRows) error {
+	if !sharedtest.InTx(ctx) {
+		return errors.New("MarkChanged outside a transaction")
+	}
 	f.changed = &r
 	return nil
 }
@@ -58,7 +66,7 @@ func TestAttachmentEventsPayload(t *testing.T) {
 		}
 		failure := errors.New("activity write rejected")
 		calls := 0
-		ctx := t.Context()
+		ctx := sharedtest.TxContext(t.Context())
 		item := domain.Issue{ID: id, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID}
 		store := &attachmentChanges{item: &item, insert: func(got context.Context, row ActivityRow) error {
 			calls++
@@ -111,7 +119,7 @@ func TestAttachmentEventsMatchTheirIssue(t *testing.T) {
 				t.Error("an activity is written")
 				return nil
 			}}
-			err := NewAttachmentChanges(store).Handle(t.Context(), e)
+			err := NewAttachmentChanges(store).Handle(sharedtest.TxContext(t.Context()), e)
 			if err == nil || !errors.Is(err, tt.failure) && tt.failure != nil || store.changed != nil {
 				t.Errorf("%v, changed %v; want an error and nothing written", err, store.changed)
 			}
@@ -159,7 +167,7 @@ func TestAttachmentEventsRejectMalformed(t *testing.T) {
 				item.ID = *e.Changes[0].NewID
 			}
 			s := NewAttachmentChanges(&attachmentChanges{item: &item, insert: func(context.Context, ActivityRow) error { called = true; return nil }})
-			if err := s.Handle(t.Context(), e); err == nil || called {
+			if err := s.Handle(sharedtest.TxContext(t.Context()), e); err == nil || called {
 				t.Fatalf("malformed event reached storage: %v %t", err, called)
 			}
 		})

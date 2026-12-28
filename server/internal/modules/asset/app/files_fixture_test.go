@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -15,15 +14,17 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // files is what a file is asked for, confirmed, copied and deleted over: the
-// hosts, locks and clocks of accessRecording, the rows, and the storage. A
-// transaction that fails takes its rows and events back.
+// hosts, locks and clocks of accessRecording, the rows, and the storage. What
+// a transaction wrote before it failed stays in rows and events, for a test
+// to see: that it was refused after a write, and not before, is a mistake the
+// database's rollback would hide.
 //
 // Its account, accessID(20), may do everything on two work items of a
-// project: source and target. Every step is logged by its name, and the one
-// called fail fails.
+// project: source and target.
 type files struct {
 	*accessRecording
 	actor          shared.Actor
@@ -47,10 +48,34 @@ func newFiles() *files {
 	return f
 }
 
+// publishing are the steps of the transaction that publishes a file's content,
+// confirmed or copied, what it only reads left out.
+var publishing = []string{"Begin", "CredentialClock.Now", "Clock.Now", "SaveAsset uploaded", "BindAttachment", "Publish"}
+
+// throughOr are steps up to at (sharedtest.Through), none when at is "".
+func throughOr(steps []string, at string) []string {
+	if at == "" {
+		return nil
+	}
+	return sharedtest.Through(steps, at)
+}
+
+// wantRolledBack checks a use case that failed with err: its writes, its
+// readings of the clock and what it asked the storage to change were steps
+// (sharedtest.WantWrites), and err is what its last transaction, if it began
+// one, rolled back on.
+func (f *files) wantRolledBack(t *testing.T, err error, steps ...string) {
+	t.Helper()
+	sharedtest.WantWrites(t, f.log, steps...)
+	if f.tx.Calls > 0 && !f.tx.Answered(err) {
+		t.Errorf("failed with %v, and its last transaction ended with %v; want it rolled back on that", err, f.tx.Returned)
+	}
+}
+
 func (f *files) access() *Access {
 	r := f.accessRecording
-	return NewAccess(AccessDeps{Hosts: r, Workspaces: accessParents{r, "W"}, Projects: accessParents{r, "P"}, Drafts: accessParents{r, "D"}, Assets: f, Caller: r, Gate: r, Tx: f,
-		CredentialClock: accessClock{r, "credential-clock", 11}, Clock: accessClock{r, "audit-clock", 29}})
+	return NewAccess(AccessDeps{Hosts: r, Workspaces: accessParents{r, "Workspaces"}, Projects: accessParents{r, "Projects"}, Drafts: accessParents{r, "Drafts"}, Assets: f, Caller: r, Gate: r, Tx: r,
+		CredentialClock: accessClock{r, "CredentialClock", 11}, Clock: accessClock{r, "Clock", 29}})
 }
 
 func (f *files) publication() AttachmentPublication {
@@ -137,18 +162,9 @@ func cloneAsset(a domain.Asset) domain.Asset {
 	return a
 }
 
-func (f *files) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	rows, events := maps.Clone(f.rows), slices.Clone(f.events)
-	err := f.accessRecording.WithinTx(ctx, fn)
-	if err != nil {
-		f.rows, f.events = rows, events
-	}
-	return err
-}
-
-func (f *files) FindAsset(_ context.Context, id uuid.UUID) (domain.Asset, error) {
+func (f *files) FindAsset(ctx context.Context, id uuid.UUID) (domain.Asset, error) {
 	a, ok := f.rows[id]
-	if err := f.step("find"); err != nil {
+	if err := f.step(ctx, "FindAsset"); err != nil {
 		return domain.Asset{}, err
 	}
 	if !ok {
@@ -160,31 +176,27 @@ func (f *files) FindAsset(_ context.Context, id uuid.UUID) (domain.Asset, error)
 	return cloneAsset(a), nil
 }
 
-func (f *files) LockAssets(_ context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+func (f *files) LockAssets(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
 	var out []domain.Asset
 	for _, id := range ids {
 		if a, ok := f.rows[id]; ok {
 			out = append(out, cloneAsset(a))
 		}
 	}
-	return out, f.write("lock")
+	return out, f.write(ctx, "LockAssets")
 }
 
-// only are the steps taken that names name.
-func (f *files) only(names ...string) []string {
-	return slices.DeleteFunc(slices.Clone(f.log), func(step string) bool { return !slices.Contains(names, step) })
-}
-
-// write is a step that belongs in a transaction.
-func (f *files) write(name string) error {
-	if !f.inTx {
-		return errors.New(name + " outside a transaction")
+// write is a step that belongs in a transaction, and fails outside one: the
+// store would save a row on its pool, without the locks or the rollback.
+func (f *files) write(ctx context.Context, call string) error {
+	if !sharedtest.InTx(ctx) {
+		return errors.New(call + " outside a transaction")
 	}
-	return f.step(name)
+	return f.step(ctx, call)
 }
 
-func (f *files) CreateAsset(_ context.Context, a domain.Asset) (domain.Asset, error) {
-	if err := f.write("create"); err != nil {
+func (f *files) CreateAsset(ctx context.Context, a domain.Asset) (domain.Asset, error) {
+	if err := f.write(ctx, "CreateAsset"); err != nil {
 		return domain.Asset{}, err
 	}
 	a.StorageRevision = 1
@@ -192,23 +204,24 @@ func (f *files) CreateAsset(_ context.Context, a domain.Asset) (domain.Asset, er
 	return a, nil
 }
 
-// SaveAsset is the step "save pending", or "save uploaded" once a is so.
-func (f *files) SaveAsset(_ context.Context, a domain.Asset) (domain.Asset, error) {
-	name := "save pending"
+// SaveAsset is the step "SaveAsset pending", or "SaveAsset uploaded" once a is
+// so.
+func (f *files) SaveAsset(ctx context.Context, a domain.Asset) (domain.Asset, error) {
+	call := "SaveAsset pending"
 	if a.Uploaded {
-		name = "save uploaded"
+		call = "SaveAsset uploaded"
 	}
-	return f.store(name, a, a.StorageRevision)
+	return f.store(ctx, call, a, a.StorageRevision)
 }
 
-func (f *files) BindAttachment(_ context.Context, in AttachmentBindingWrite) (domain.Asset, error) {
+func (f *files) BindAttachment(ctx context.Context, in AttachmentBindingWrite) (domain.Asset, error) {
 	a := cloneAsset(f.rows[in.AssetID])
 	a.BoundAt, a.UpdatedAt, a.UpdatedByID = &in.At, in.At, &in.By
-	return f.store("bind", a, in.Revision)
+	return f.store(ctx, "BindAttachment", a, in.Revision)
 }
 
-func (f *files) store(name string, a domain.Asset, revision int64) (domain.Asset, error) {
-	if err := f.write(name); err != nil {
+func (f *files) store(ctx context.Context, call string, a domain.Asset, revision int64) (domain.Asset, error) {
+	if err := f.write(ctx, call); err != nil {
 		return domain.Asset{}, err
 	}
 	if f.rows[a.ID].StorageRevision != revision {
@@ -219,8 +232,8 @@ func (f *files) store(name string, a domain.Asset, revision int64) (domain.Asset
 	return a, nil
 }
 
-func (f *files) Publish(_ context.Context, e shared.Event) error {
-	if err := f.write("publish"); err != nil {
+func (f *files) Publish(ctx context.Context, e shared.Event) error {
+	if err := f.write(ctx, "Publish"); err != nil {
 		return err
 	}
 	f.events = append(f.events, e)
@@ -245,15 +258,15 @@ type objects struct {
 	meanwhile func() // what others do while an object is being sealed; nil is nothing
 }
 
-func (s *objects) ask(ctx context.Context, name string) error {
+func (s *objects) ask(ctx context.Context, call string) error {
 	if _, ok := ctx.Deadline(); !ok || s.r.inTx || s.r.inGate {
-		return errors.New(name + " without a deadline, in a transaction or in the gate")
+		return errors.New(call + " without a deadline, in a transaction or in the gate")
 	}
-	return s.r.step(name)
+	return s.r.step(ctx, call)
 }
 
 func (s *objects) Inspect(ctx context.Context, key domain.ObjectKey) (domain.ObjectInfo, error) {
-	if err := s.ask(ctx, "head "+string(key.Kind())); err != nil {
+	if err := s.ask(ctx, "Storage.Inspect "+string(key.Kind())); err != nil {
 		return domain.ObjectInfo{}, err
 	}
 	o, ok := s.held[key]
@@ -264,7 +277,7 @@ func (s *objects) Inspect(ctx context.Context, key domain.ObjectKey) (domain.Obj
 }
 
 func (s *objects) Open(ctx context.Context, key domain.ObjectKey, etag string) (io.ReadCloser, error) {
-	if err := s.ask(ctx, "open "+string(key.Kind())); err != nil {
+	if err := s.ask(ctx, "Storage.Open "+string(key.Kind())); err != nil {
 		return nil, err
 	}
 	if s.held[key].etag() != etag {
@@ -282,7 +295,7 @@ type openObject struct {
 func (o openObject) Close() error { o.s.open--; return nil }
 
 func (s *objects) Seal(ctx context.Context, from, to domain.ObjectKey, etag string) (domain.ObjectInfo, error) {
-	err := s.ask(ctx, "seal")
+	err := s.ask(ctx, "Storage.Seal")
 	if s.meanwhile != nil {
 		s.meanwhile()
 	}
@@ -298,7 +311,7 @@ func (s *objects) Seal(ctx context.Context, from, to domain.ObjectKey, etag stri
 }
 
 func (s *objects) Validate(ctx context.Context, r io.Reader, size int64, contentType string, image bool) (domain.ContentProof, error) {
-	if err := s.ask(ctx, "validate"); err != nil {
+	if err := s.ask(ctx, "Storage.Validate"); err != nil {
 		return domain.ContentProof{}, err
 	}
 	content, err := io.ReadAll(r)
@@ -317,7 +330,7 @@ func (s *objects) Validate(ctx context.Context, r io.Reader, size int64, content
 }
 
 func (s *objects) Delete(ctx context.Context, key domain.ObjectKey) error {
-	if err := s.ask(ctx, "delete object"); err != nil {
+	if err := s.ask(ctx, "Storage.Delete"); err != nil {
 		return err
 	}
 	delete(s.held, key)
