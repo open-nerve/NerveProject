@@ -39,7 +39,7 @@ func rules() []rule {
 		{"modules do not import each other", modulesAreIsolated},
 		{"platform does not import modules, bootstrap or internal/shared", platformIsBusinessFree},
 		{"only bootstrap imports modules", onlyBootstrapImportsModules},
-		{"bootstrap uses a module through its root, but for the storage drivers", bootstrapStaysAtModuleRoots},
+		{"bootstrap uses a module through its root, but for the adapters it builds itself", bootstrapStaysAtModuleRoots},
 		{"generated code is imported only by its own adapter", generatedCodeStaysInAdapter},
 		{"platform packages do not import each other, except config and containertest", platformPackagesAreIndependent},
 		{"test helpers are imported only by tests and by each other", testHelpersOnlyInTests},
@@ -224,9 +224,10 @@ func onlyBootstrapImportsModules(from, to string) bool {
 		!inModuleDir(from, "internal/modules") && !inModuleDir(from, "internal/bootstrap")
 }
 
-// storageDrivers are the adapters that bootstrap builds itself: it opens the
-// storage the config names before any module exists.
-var storageDrivers = []string{
+// builtByBootstrap are the adapters that bootstrap builds itself, to give the
+// asset module: the drivers of the storage, of which it opens the one the
+// config names before any module exists, and the check of a file's content.
+var builtByBootstrap = []string{
 	"internal/modules/asset/adapter/content",
 	"internal/modules/asset/adapter/local",
 	"internal/modules/asset/adapter/s3",
@@ -240,7 +241,7 @@ func bootstrapStaysAtModuleRoots(from, to string) bool {
 		return false
 	}
 	_, layer, ok := moduleOf(to)
-	return ok && layer != "" && !slices.ContainsFunc(storageDrivers, func(dir string) bool { return inModuleDir(to, dir) })
+	return ok && layer != "" && !slices.ContainsFunc(builtByBootstrap, func(dir string) bool { return inModuleDir(to, dir) })
 }
 
 // generatedCodeStaysInAdapter lets only an adapter import its own generated

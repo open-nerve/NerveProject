@@ -19,7 +19,7 @@ func TestRules(t *testing.T) {
 		isolated = "modules do not import each other"
 		business = "platform does not import modules, bootstrap or internal/shared"
 		entry    = "only bootstrap imports modules"
-		roots    = "bootstrap uses a module through its root, but for the storage drivers"
+		roots    = "bootstrap uses a module through its root, but for the adapters it builds itself"
 		gen      = "generated code is imported only by its own adapter"
 		platform = "platform packages do not import each other, except config and containertest"
 		testOnly = "test helpers are imported only by tests and by each other"
@@ -76,6 +76,7 @@ func TestRules(t *testing.T) {
 		{m("internal/bootstrap"), m("internal/modules/issue/adapter/river"), []string{roots}},
 		{m("internal/bootstrap"), m("internal/modules/asset/adapter/http"), []string{roots}},
 		{m("internal/bootstrap"), m("internal/modules/asset/adapter/s3"), nil},
+		{m("internal/bootstrap"), m("internal/modules/asset/adapter/content"), nil},
 		{m("cmd/nerve"), m("internal/modules/issue"), []string{entry}},
 		{m("internal/platform/httpserver"), m("internal/modules/issue"), []string{business, entry}},
 		{m("internal/platform/httpserver"), m("internal/bootstrap"), []string{business}},
