@@ -90,14 +90,24 @@ async function shown(role: WorkspaceRole, owned: boolean) {
   return { roadmap, link: `${list}/${roadmap.id}` };
 }
 
-const NEW_TAB = "open_in_new_tab";
-const COPY = "copy_link";
+const NEW_TAB = "common.actions.open_in_new_tab";
+const COPY = "common.actions.copy_link";
 
 it.each([
   // its owner changes it while the workspace's admin or member; the admins delete any view, a member his own
-  { who: "its admin", role: ADMIN, owned: true, items: ["edit", NEW_TAB, COPY, "delete"] },
-  { who: "its admin", role: ADMIN, owned: false, items: [NEW_TAB, COPY, "delete"] },
-  { who: "its member", role: MEMBER, owned: true, items: ["edit", NEW_TAB, COPY, "delete"] },
+  {
+    who: "its admin",
+    role: ADMIN,
+    owned: true,
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.delete"],
+  },
+  { who: "its admin", role: ADMIN, owned: false, items: [NEW_TAB, COPY, "common.actions.delete"] },
+  {
+    who: "its member",
+    role: MEMBER,
+    owned: true,
+    items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.delete"],
+  },
   { who: "its member", role: MEMBER, owned: false, items: [NEW_TAB, COPY] },
 ])(
   "offers $who, of a workspace's view he owns ($owned), by his role in the workspace what nerve lets him do: $items",

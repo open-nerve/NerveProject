@@ -1,5 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ComponentProps, RefObject } from "react";
+import { MoreHorizontalOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
+import { getIconButtonStyling } from "@nerve/propel/icon-button";
 import { ContextMenu, CustomMenu, type TContextMenuItem } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 
@@ -37,7 +40,7 @@ export function QuickActionsMenu(props: Props) {
             className={cn("flex items-center gap-2", { "text-placeholder": item.disabled }, item.className)}
             disabled={item.disabled}
           >
-            {item.icon && <item.icon className={cn("h-3 w-3", item.iconClassName)} />}
+            {item.icon && <item.icon className={cn("h-3 w-3 flex-shrink-0", item.iconClassName)} />}
             <div>
               <h5>{item.title}</h5>
               {item.description && (
@@ -50,5 +53,26 @@ export function QuickActionsMenu(props: Props) {
         ))}
       </CustomMenu>
     </>
+  );
+}
+
+type ItemOptionsProps = Pick<Props, "items" | "parentRef"> & {
+  /** The cycle, the module or the view the menu is of: its button is named by it. */
+  name: string;
+  customClassName?: string;
+};
+
+/** The same menu of a cycle, a module or a view: by an icon button named by it. */
+export function ItemOptionsMenu({ name, customClassName, ...menu }: ItemOptionsProps) {
+  const { t } = useTranslation();
+  return (
+    <QuickActionsMenu
+      {...menu}
+      label={t("common.item_options", { name })}
+      customButton={<MoreHorizontalOutline className="size-4" aria-hidden="true" />}
+      customButtonClassName={cn(getIconButtonStyling("tertiary", "lg"), customClassName)}
+      placement="bottom-end"
+      menuItemsClassName="z-30"
+    />
   );
 }

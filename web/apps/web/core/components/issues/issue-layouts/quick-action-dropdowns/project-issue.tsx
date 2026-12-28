@@ -15,11 +15,12 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
 // components
+import { useMenuItems, type MenuOffer } from "@/components/common/menu-commands";
 import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 import { useArchiveRequest, useDeleteRequest, useWorkItemDialogRequest } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
 import { useRowMoves } from "../row-move";
-import { useLinkCommands, useMenuItems, type MenuOffer } from "./menu-commands";
+import { useLinkCommands, type MenuCommands } from "./menu-commands";
 
 /**
  * A row's quick actions, as the project's page has them; a cycle's or a module's page adds the removal of the work item
@@ -69,7 +70,7 @@ export const ProjectIssueQuickActions = observer(function ProjectIssueQuickActio
     if (!requestDialog) throw new Error("Project issue actions require an IssueListCommandHost");
     requestDialog(kind, issue);
   };
-  const items = useMenuItems<"row">({
+  const items = useMenuItems<MenuCommands["row"]>({
     edit: isEditingAllowed && (() => openDialog("edit")),
     "make-a-copy": isEditingAllowed && (() => openDialog("copy")),
     "open-in-new-tab": openInNewTab,

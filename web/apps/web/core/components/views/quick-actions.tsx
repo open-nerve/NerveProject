@@ -10,8 +10,8 @@ import { observer } from "mobx-react";
 import type { View } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 // components
-import { useQuickActionsFactory } from "@/components/common/quick-actions-factory";
-import { PlanningQuickActionsMenu } from "@/components/planning/quick-actions-menu";
+import { useMenuItems } from "@/components/common/menu-commands";
+import { ItemOptionsMenu } from "@/components/common/quick-actions-menu";
 // hooks
 import { useViews } from "@/hooks/store/use-views";
 import { useCopyLink } from "@/hooks/use-copy-link";
@@ -57,24 +57,16 @@ const ViewMenu = observer(function ViewMenu(props: Props & { view: View }) {
   // store hooks
   const { openDialog } = useViewsPage();
   const copyLink = useCopyLink();
-  const items = useQuickActionsFactory();
   // auth
   const { isAdmin, isOwner } = useViewRights(workspaceSlug, container);
 
   const link = viewPath(workspaceSlug, container, view.id);
-  const offered = [
-    items.createEditMenuItem(() => openDialog("edit", view), isOwner(view)),
-    items.createOpenInNewTabMenuItem(() => window.open(link, "_blank", "noopener,noreferrer")),
-    items.createCopyLinkMenuItem(() => void copyLink(link, t("common.link_copied_to_clipboard"))),
-    items.createDeleteMenuItem(() => openDialog("delete", view), isOwner(view) || isAdmin),
-  ].filter((item) => item.shouldRender !== false);
+  const offered = useMenuItems({
+    edit: isOwner(view) && (() => openDialog("edit", view)),
+    "open-in-new-tab": () => window.open(link, "_blank", "noopener,noreferrer"),
+    "copy-link": () => void copyLink(link, t("common.link_copied_to_clipboard")),
+    delete: (isOwner(view) || isAdmin) && (() => openDialog("delete", view)),
+  });
 
-  return (
-    <PlanningQuickActionsMenu
-      name={view.name}
-      items={offered}
-      parentRef={parentRef}
-      customClassName={customClassName}
-    />
-  );
+  return <ItemOptionsMenu name={view.name} items={offered} parentRef={parentRef} customClassName={customClassName} />;
 });

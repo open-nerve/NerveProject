@@ -95,31 +95,47 @@ async function shown(caller: Caller, state: keyof typeof states, created = false
   return { sprint, link: `/${acme.slug}/projects/${web.id}/cycles/${sprint.id}` };
 }
 
-const NEW_TAB = "open_in_new_tab";
-const COPY = "copy_link";
-const NOT_YET = "archive: project_cycles.archive.only_completed (disabled)";
+const NEW_TAB = "common.actions.open_in_new_tab";
+const COPY = "common.actions.copy_link";
+const NOT_YET = "common.actions.archive: project_cycles.archive.only_completed (disabled)";
 const creator = (caller: Caller) => ({ ...caller, who: `${caller.who} who created it`, created: true });
 const other = (caller: Caller) => ({ ...caller, created: false });
 
 it.each([
-  { ...other(its.admin), state: "upcoming", items: ["edit", NEW_TAB, COPY, NOT_YET, "delete"] },
-  { ...creator(its.member), state: "upcoming", items: ["edit", NEW_TAB, COPY, NOT_YET, "delete"] },
-  { ...other(its.member), state: "upcoming", items: ["edit", NEW_TAB, COPY, NOT_YET] },
-  { ...other(its.memberAdmin), state: "in progress", items: ["edit", NEW_TAB, COPY, NOT_YET, "delete"] },
+  {
+    ...other(its.admin),
+    state: "upcoming",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_YET, "common.actions.delete"],
+  },
+  {
+    ...creator(its.member),
+    state: "upcoming",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_YET, "common.actions.delete"],
+  },
+  { ...other(its.member), state: "upcoming", items: ["common.actions.edit", NEW_TAB, COPY, NOT_YET] },
+  {
+    ...other(its.memberAdmin),
+    state: "in progress",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_YET, "common.actions.delete"],
+  },
   { ...creator(its.guest), state: "upcoming", items: [NEW_TAB, COPY] },
   { ...other(its.outsider), state: "upcoming", items: [NEW_TAB, COPY] },
-  { ...creator(its.admin), state: "ended", items: [NEW_TAB, COPY, "archive"] },
-  { ...creator(its.member), state: "ended", items: [NEW_TAB, COPY, "archive"] },
+  { ...creator(its.admin), state: "ended", items: [NEW_TAB, COPY, "common.actions.archive"] },
+  { ...creator(its.member), state: "ended", items: [NEW_TAB, COPY, "common.actions.archive"] },
   { ...other(its.guest), state: "ended", items: [NEW_TAB, COPY] },
-  { ...creator(its.member), state: "archived", items: [NEW_TAB, COPY, "restore"] },
+  { ...creator(its.member), state: "archived", items: [NEW_TAB, COPY, "common.actions.restore"] },
   { ...other(its.guest), state: "archived", items: [NEW_TAB, COPY] },
   // nerve refuses every planning write of one it shows only his own work items, the workspace's admin too (OwnOnly)
   { ...creator(its.guestAdmin), state: "upcoming", items: [NEW_TAB, COPY] },
   { ...other(its.guestAdmin), state: "ended", items: [NEW_TAB, COPY] },
   { ...other(its.guestAdmin), state: "archived", items: [NEW_TAB, COPY] },
-  { ...other(its.guestAdminSeesAll), state: "upcoming", items: ["edit", NEW_TAB, COPY, NOT_YET, "delete"] },
-  { ...other(its.guestAdminSeesAll), state: "ended", items: [NEW_TAB, COPY, "archive"] },
-  { ...other(its.guestAdminSeesAll), state: "archived", items: [NEW_TAB, COPY, "restore"] },
+  {
+    ...other(its.guestAdminSeesAll),
+    state: "upcoming",
+    items: ["common.actions.edit", NEW_TAB, COPY, NOT_YET, "common.actions.delete"],
+  },
+  { ...other(its.guestAdminSeesAll), state: "ended", items: [NEW_TAB, COPY, "common.actions.archive"] },
+  { ...other(its.guestAdminSeesAll), state: "archived", items: [NEW_TAB, COPY, "common.actions.restore"] },
   // a creator deletes his cycle by his role in the project, not the workspace's
   { ...creator(its.guestSeesAll), state: "upcoming", items: [NEW_TAB, COPY] },
 ] as const)("offers $who, of a cycle $state, what nerve lets him do with it: $items", async (caller) => {
@@ -141,7 +157,7 @@ it("names its button by the cycle, a button with none inside it, and keeps its r
   expect(offered([...(panel?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])])).toEqual([
     NEW_TAB,
     COPY,
-    "archive",
+    "common.actions.archive",
   ]);
 });
 
@@ -171,6 +187,6 @@ it("says it could not copy the link when the browser does not let the page write
 it("opens its page's dialog that changes the cycle", async () => {
   const { sprint } = await shown(its.member, "upcoming");
   expect(held.edit?.isOpen ?? false).toBe(false);
-  await choose(sprint.id, "edit");
+  await choose(sprint.id, "common.actions.edit");
   expect(held.edit).toMatchObject({ isOpen: true, cycleId: sprint.id, projectId: sprint.project_id });
 });

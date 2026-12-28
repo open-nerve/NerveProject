@@ -277,7 +277,7 @@ it("reads a guest's module, and one of a project whose modules are turned off, r
   const { alpha } = await opened(its.admin, "Alpha", { project: { module_view: false } });
   expect(held.modules.asked()).toEqual([`module of ${alpha.id}`, `progress of ${alpha.id}`, `links of ${alpha.id}`]);
   expect(sidebar()).toBe(alpha.id);
-  expect(titlesOf(await headerMenu())).toEqual(["open_in_new_tab", "copy_link"]);
+  expect(titlesOf(await headerMenu())).toEqual(["common.actions.open_in_new_tab", "common.actions.copy_link"]);
   await act(async () => root.unmount());
   root = createRoot(host);
   const { beta } = await opened(its.guest, "Beta");
@@ -295,7 +295,11 @@ it("shows an archived module as any other, read-only, out of the switcher of the
     [alpha.id, "Alpha"],
     [beta.id, "Beta"],
   ]);
-  expect(titlesOf(await headerMenu())).toEqual(["open_in_new_tab", "copy_link", "restore"]);
+  expect(titlesOf(await headerMenu())).toEqual([
+    "common.actions.open_in_new_tab",
+    "common.actions.copy_link",
+    "common.actions.restore",
+  ]);
 });
 
 it("says a module nerve does not find does not exist, with the way back to the list", async () => {
@@ -341,7 +345,7 @@ it.each([
 it("mounts the page of another module afresh, its host with it: the dialog of the module before ends", async () => {
   const { alpha, beta } = await opened(its.admin, "Alpha");
   const items = await headerMenu();
-  await act(async () => items.find((item) => item.querySelector("h5")?.textContent === "edit")?.click());
+  await act(async () => items.find((item) => item.querySelector("h5")?.textContent === "common.actions.edit")?.click());
   await settle();
   expect(held.edit).toMatchObject({ isOpen: true, moduleId: alpha.id });
   await act(async () => held.switcher?.onChange?.(beta.id));

@@ -121,6 +121,10 @@ describe("ModuleStore, the reads", () => {
     await loadArchivedModules(nerve, store, [archivedRow]);
     expect(store.getModuleById(auth.id)).toEqual(archivedRow);
     expect(store.getModuleRow(auth.id)).toEqual(archivedRow);
+    // its read answered after both lists: its fields are the read's, its counts those of the list answered last
+    const archivedNow: Module = { ...auth, name: "Sign-in 3", archived_at: LATER };
+    await loadModule(nerve, store, archivedNow);
+    expect(store.getModuleRow(auth.id)).toEqual({ ...archivedRow, ...archivedNow });
   });
 
   it("takes the copy nerve answered last, whichever of the list and the read was asked for first", async () => {

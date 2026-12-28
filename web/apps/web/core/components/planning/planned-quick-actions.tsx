@@ -11,14 +11,14 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // components
-import { useQuickActionsFactory } from "@/components/common/quick-actions-factory";
+import { useMenuItems } from "@/components/common/menu-commands";
+import { ItemOptionsMenu } from "@/components/common/quick-actions-menu";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useFollowedChange } from "@/hooks/use-followed-change";
 // local imports
 import type { Planned, PlannedDomain } from "./planned";
-import { PlanningQuickActionsMenu } from "./quick-actions-menu";
 
 export type PlannedQuickActionsProps = {
   parentRef: RefObject<HTMLElement | null>;
@@ -53,7 +53,6 @@ export const PlannedQuickActions = observer(function PlannedQuickActions<T exten
   const { openDialog, pageMounted } = domain.usePage();
   const { busy: restoreOut, send } = useFollowedChange(pageMounted);
   const copyLink = useCopyLink();
-  const items = useQuickActionsFactory();
   // derived values
   const canWrite = rights.canWrite(workspaceSlug, projectId);
   const canDelete = rights.canDelete(workspaceSlug, projectId, planned.created_by_id === currentUser?.id);
@@ -75,28 +74,21 @@ export const PlannedQuickActions = observer(function PlannedQuickActions<T exten
       },
     });
 
-  const offered = [
-    items.createEditMenuItem(() => openDialog("edit", planned), canWrite && allows.change && !isArchived),
-    items.createOpenInNewTabMenuItem(() => window.open(link, "_blank", "noopener,noreferrer")),
-    items.createCopyLinkMenuItem(() => void copyLink(link, t("common.link_copied_to_clipboard"))),
-    items.createArchiveMenuItem(() => openDialog("archive", planned), {
-      shouldRender: canWrite && !isArchived,
-      disabled: !allows.archive,
-      description: allows.archive ? undefined : t(domain.says.archive.notYet),
-    }),
-    items.createRestoreMenuItem(() => void restore(), {
-      shouldRender: canWrite && isArchived,
-      disabled: restoreOut,
-    }),
-    items.createDeleteMenuItem(() => openDialog("delete", planned), canDelete && allows.change && !isArchived),
-  ].filter((item) => item.shouldRender !== false);
+  const offered = useMenuItems({
+    edit: canWrite && allows.change && !isArchived && (() => openDialog("edit", planned)),
+    "open-in-new-tab": () => window.open(link, "_blank", "noopener,noreferrer"),
+    "copy-link": () => void copyLink(link, t("common.link_copied_to_clipboard")),
+    archive:
+      canWrite &&
+      !isArchived &&
+      (allows.archive
+        ? () => openDialog("archive", planned)
+        : { run: undefined, description: t(domain.says.archive.notYet) }),
+    restore: canWrite && isArchived && { run: restoreOut ? undefined : () => void restore() },
+    delete: canDelete && allows.change && !isArchived && (() => openDialog("delete", planned)),
+  });
 
   return (
-    <PlanningQuickActionsMenu
-      name={planned.name}
-      items={offered}
-      parentRef={parentRef}
-      customClassName={customClassName}
-    />
+    <ItemOptionsMenu name={planned.name} items={offered} parentRef={parentRef} customClassName={customClassName} />
   );
 });

@@ -107,7 +107,7 @@ describe("a project's card", () => {
     const { card, name } = await cardOf(its.member.workspaceRole, its.member.projectRole);
     const actions = /<div data-prevent-progress="[^"]*" class="[^"]*">([\s\S]*?)<\/div>/.exec(card)?.[1] ?? "";
     const names = [...actions.matchAll(/<button [^>]*aria-label="([^"]*)"/g)].map(([, label]) => label);
-    expect(names).toEqual(["copy_link", `favorite_star.add ${name}`]);
+    expect(names).toEqual(["common.actions.copy_link", `favorite_star.add ${name}`]);
     const title = /<div class="([^"]*)"><div class="flex flex-grow items-center gap-2\.5 truncate">/.exec(card)?.[1];
     expect(title?.split(" ")).toContain("pr-[84px]");
   });

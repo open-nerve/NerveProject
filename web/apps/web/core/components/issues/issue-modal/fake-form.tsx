@@ -11,11 +11,13 @@ import type { ModalCore, ModalTitle } from "@nerve/ui";
 import { EIssuesStoreType } from "@nerve/types";
 import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
+import { translate } from "@/lib/fake-i18n";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueFormRoot, type IssueFormProps } from "./form";
+import { issueModalUse, type IssueModalMode } from "./mode";
 import type { IssueFormData, IssueFormValues } from "./types";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "form-login" } }, publicClient: {} }));
@@ -160,14 +162,14 @@ function DialogHost() {
         Open form
       </button>
       <CreateUpdateIssueModalBase
+        kind="create"
         isOpen={open}
         data={{ name: "New", project_id: "A", description_html: "<p>New</p>" }}
-        fetchIssueDetails={false}
         onClose={() => {
           close();
           setOpen(false);
         }}
-        onSubmit={confirmed}
+        onCreated={confirmed}
       />
     </main>
   );
@@ -183,43 +185,31 @@ const withStore = (node: React.ReactNode) => (
   </StoreContext.Provider>
 );
 export const mountDialog = () => act(async () => root.render(withStore(<DialogHost />)));
-/** Mounts the form of an existing work item, issue, which the store holds already, or of an existing draft. */
+/**
+ * Mounts the form of an existing work item, issue, which the store holds already and nerve reads as it is, or of an
+ * existing draft.
+ */
 export async function mountExisting(kind: "issue" | "draft", issue = original()) {
-  let draft: Draft | undefined;
+  let mode: IssueModalMode = { kind: "edit", data: issue };
   if (kind === "draft") {
-    draft = { ...draftOf("d"), payload: { name: "Existing", description_html: "<p>Original</p>" } };
+    const draft: Draft = { ...draftOf("d"), payload: { name: "Existing", description_html: "<p>Original</p>" } };
     const read = await requestedIssue(tab.nerve, () => tab.app.issue.workspaceDraftIssues.fetchIssues("ws"), [
       "GET",
       "/api/v0/workspaces/ws/drafts",
     ]);
     read.call.answer(json(200, { data: [draft], total: 1, next_cursor: null }));
     await read.promise;
-    tab.nerve.calls.length = 0;
+    mode = { kind: "draft-edit", draft, offersPublish: false };
   }
-  await act(async () =>
-    root.render(
-      withStore(
-        kind === "draft" ? (
-          <CreateUpdateIssueModalBase isOpen isDraft draft={draft} onClose={close} onSubmit={confirmed} />
-        ) : (
-          <CreateUpdateIssueModalBase
-            isOpen
-            data={issue}
-            fetchIssueDetails={false}
-            onClose={close}
-            onSubmit={confirmed}
-          />
-        )
-      )
-    )
-  );
+  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={close} />)));
+  const read = tab.nerve.to(`/api/v0/issues/${issue.id}`);
+  await act(async () => read[0]?.answer(json(200, issue)));
+  tab.nerve.calls.length = 0;
 }
 export const mountNew = (data: IssueFormData = { name: "New", project_id: "A", description_html: "<p>New</p>" }) =>
   act(async () =>
     root.render(
-      withStore(
-        <CreateUpdateIssueModalBase isOpen data={data} fetchIssueDetails={false} onClose={close} onSubmit={confirmed} />
-      )
+      withStore(<CreateUpdateIssueModalBase kind="create" isOpen data={data} onClose={close} onCreated={confirmed} />)
     )
   );
 function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
@@ -235,7 +225,7 @@ function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
       onSubmit={async () => true}
       workspaceSlug="ws"
       projectId={null}
-      isDraft={false}
+      use={issueModalUse({ kind: "create" }, translate).use}
       data={{ name: "", description_html: "<p></p>", project_id: null }}
       {...overrides}
     />

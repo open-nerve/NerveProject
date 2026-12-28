@@ -87,16 +87,16 @@ async function shown(caller: Caller, owned: boolean) {
   return { bugs, link: `/${acme.slug}/projects/${web.id}/views/${bugs.id}` };
 }
 
-const NEW_TAB = "open_in_new_tab";
-const COPY = "copy_link";
+const NEW_TAB = "common.actions.open_in_new_tab";
+const COPY = "common.actions.copy_link";
 
 it.each([
   // its owner changes it while the project's admin or member; the admins delete any view, a member his own
-  { caller: its.admin, owned: true, items: ["edit", NEW_TAB, COPY, "delete"] },
-  { caller: its.admin, owned: false, items: [NEW_TAB, COPY, "delete"] },
-  { caller: its.memberAdmin, owned: false, items: [NEW_TAB, COPY, "delete"] },
-  { caller: its.guestAdmin, owned: false, items: [NEW_TAB, COPY, "delete"] },
-  { caller: its.member, owned: true, items: ["edit", NEW_TAB, COPY, "delete"] },
+  { caller: its.admin, owned: true, items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.delete"] },
+  { caller: its.admin, owned: false, items: [NEW_TAB, COPY, "common.actions.delete"] },
+  { caller: its.memberAdmin, owned: false, items: [NEW_TAB, COPY, "common.actions.delete"] },
+  { caller: its.guestAdmin, owned: false, items: [NEW_TAB, COPY, "common.actions.delete"] },
+  { caller: its.member, owned: true, items: ["common.actions.edit", NEW_TAB, COPY, "common.actions.delete"] },
   { caller: its.member, owned: false, items: [NEW_TAB, COPY] },
   // a guest reads the project's views alone: nerve refuses his writes, of a view he owned before he was made one too
   { caller: its.guest, owned: true, items: [NEW_TAB, COPY] },
@@ -133,10 +133,10 @@ it("gives the row one menu, its button named by the view with none inside it, an
   expect(panel?.closest("[inert]")).toBeNull();
   // the right-click menu offers what the button's does
   expect(offered([...(panel?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])])).toEqual([
-    "edit",
+    "common.actions.edit",
     NEW_TAB,
     COPY,
-    "delete",
+    "common.actions.delete",
   ]);
 });
 

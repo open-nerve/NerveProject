@@ -128,7 +128,7 @@ it("goes to the workspace's views once nerve deletes the view from its header, d
   await opened();
   await page.answerRead(first);
   await page.answerList();
-  await choose("delete");
+  await choose("common.actions.delete");
   await act(async () => dialogButton("delete")?.click());
   await until(() => page.writes().length === 1, "the deletion");
   expect(page.writes()[0]).toMatchObject({ method: "DELETE", path: `/api/v0/views/${first.id}` });
@@ -168,7 +168,7 @@ it("mounts afresh for another view: the view before's dialog and draft do not fo
   const second = page.view("Second");
   await page.answerRead(first);
   await page.answerList();
-  await choose("delete");
+  await choose("common.actions.delete");
   expect(dialog(), "First's deletion, asked for").not.toBeNull();
   drawn.length = 0;
   await act(async () => void where.navigate?.(`/ws/workspace-views/${second.id}`));

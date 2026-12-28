@@ -42,7 +42,8 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 // The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
 // give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
-  CreateUpdateIssueModal: ({ isOpen, data }: IssuesModalProps) => isOpen && <div role="dialog">{data?.name}</div>,
+  CreateUpdateIssueModal: (props: IssuesModalProps) =>
+    props.isOpen && props.kind === "draft-copy" && <div role="dialog">{props.seed.name}</div>,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
@@ -162,7 +163,7 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   );
   await settle();
   const copy = [...document.querySelectorAll<HTMLElement>("button")].find(
-    (item) => item.textContent === "make_a_copy" && !row.contains(item)
+    (item) => item.textContent === "common.actions.make_a_copy" && !row.contains(item)
   );
   await act(async () => copy!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");

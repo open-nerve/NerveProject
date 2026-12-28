@@ -8,13 +8,14 @@ import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
+import { useMenuItems } from "@/components/common/menu-commands";
 import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { IQuickActionProps } from "../list/list-view-types";
-import { useLinkCommands, useMenuItems } from "./menu-commands";
+import { useLinkCommands, type MenuCommands } from "./menu-commands";
 import { useDeleteRequest, useRestoreRequest } from "../command-host";
 
 export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickActions(props: IQuickActionProps) {
@@ -37,7 +38,7 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   const { getProjectIdentifierById } = useProject();
 
   const { openInNewTab, copyLink } = useLinkCommands(issue, workspaceSlug, getProjectIdentifierById(issue.project_id));
-  const items = useMenuItems<"archived">({
+  const items = useMenuItems<MenuCommands["archived"]>({
     restore:
       !!handleRestore &&
       !!requestRestore &&

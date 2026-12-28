@@ -44,7 +44,7 @@ vi.mock("@/components/issues/issue-modal/modal", async (original) => {
   return {
     ...real,
     CreateUpdateIssueModal: (props: IssuesModalProps) => {
-      if (props.isOpen) bound.opened.add(props.storeType);
+      if (props.isOpen) bound.opened.add("storeType" in props ? props.storeType : undefined);
       return <real.CreateUpdateIssueModal {...props} />;
     },
   };

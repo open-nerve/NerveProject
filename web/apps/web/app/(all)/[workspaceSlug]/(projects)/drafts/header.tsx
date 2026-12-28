@@ -10,7 +10,6 @@ import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
 import { DraftsOutline } from "@makeplane/propel/icons";
-import { EIssuesStoreType } from "@nerve/types";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
@@ -38,10 +37,9 @@ export const WorkspaceDraftHeader = observer(function WorkspaceDraftHeader() {
   return (
     <>
       <CreateUpdateIssueModal
+        kind="draft-create"
         isOpen={isDraftIssueModalOpen}
-        storeType={EIssuesStoreType.WORKSPACE_DRAFT}
         onClose={() => setIsDraftIssueModalOpen(false)}
-        isDraft
       />
       <Header>
         <Header.LeftItem>

@@ -31,7 +31,7 @@ type Props = {
  * its props alone, its form at the work item as held when it opened but its state, which starts at the project's
  * default state (the work item's triage state is in no catalog; nerve moves an accepted work item to the default
  * state, so the form sends a state only when the user picks one). Its submit accepts the work item first
- * (beforeFormSubmit: onAccept), then sends what the form changed as M4's update, none when it changed nothing; once the
+ * (onAccept), then sends what the form changed as M4's update, none when it changed nothing; once the
  * work item is accepted, the modal says so, its changes not saved until that update is, and its button saves them.
  */
 export const IntakeAcceptModal = observer(function IntakeAcceptModal(props: Props) {
@@ -44,17 +44,13 @@ export const IntakeAcceptModal = observer(function IntakeAcceptModal(props: Prop
   const value = `${getProjectById(projectId)?.identifier}-${detail.sequence_id}`;
   return (
     <CreateUpdateIssueModal
+      kind="accept"
       data={data}
       isOpen
       onClose={onClose}
-      beforeFormSubmit={onAccept}
-      withDraftIssueWrapper={false}
-      fetchIssueDetails={false}
-      showActionItemsOnUpdate
-      modalTitle={
-        accepted ? t("intake_issue.modals.accept.accepted", { value }) : t("intake_issue.actions.move", { value })
-      }
-      primaryButtonText={
+      onAccept={onAccept}
+      title={accepted ? t("intake_issue.modals.accept.accepted", { value }) : t("intake_issue.actions.move", { value })}
+      button={
         accepted
           ? { default: t("update"), loading: t("updating") }
           : { default: t("add_to_project"), loading: t("adding") }

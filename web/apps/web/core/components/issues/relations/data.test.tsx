@@ -79,20 +79,18 @@ vi.mock("./issue-list", () => ({
     </button>
   ),
 }));
-// The child modal boundary emits a confirmed entity, as its onSubmit contract promises.
-// The actual parent consumer must not turn that notification into another write.
+// The child modal boundary has its change confirmed, then closes: its parent must not make another write of that.
 vi.mock("../issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) => {
     const [error, setError] = useState(false);
     const submit = async () => {
       try {
-        const answer = await binding.tab!.app.issue.writes.updateIssue(
+        await binding.tab!.app.issue.writes.updateIssue(
           "target",
           () => ({ name: "Edited title" }),
           undefined,
           binding.tab!.app.issue.scope("ws", "A")
         );
-        if (!props.isDraft) await props.onSubmit?.(answer);
         props.onClose();
       } catch {
         setError(true);

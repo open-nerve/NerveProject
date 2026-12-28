@@ -25,10 +25,9 @@ export enum EIssuesStoreType {
   GLOBAL = "GLOBAL",
   ARCHIVED = "ARCHIVED",
   DEFAULT = "DEFAULT",
-  WORKSPACE_DRAFT = "WORKSPACE_DRAFT",
 }
-/** The kinds of page that list work items: the drafts are no list, and DEFAULT is a page that has none. */
-export type TListPageType = Exclude<EIssuesStoreType, EIssuesStoreType.DEFAULT | EIssuesStoreType.WORKSPACE_DRAFT>;
+/** The kinds of page that list work items: DEFAULT is a page that has none, the drafts' too. */
+export type TListPageType = Exclude<EIssuesStoreType, EIssuesStoreType.DEFAULT>;
 
 export type TWorkItemWidgets = "sub-work-items" | "relations" | "links" | "attachments";
 

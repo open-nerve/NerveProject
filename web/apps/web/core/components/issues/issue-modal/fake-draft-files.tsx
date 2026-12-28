@@ -8,11 +8,9 @@ import type {
   DraftCreate,
   DraftUpdate,
   DuplicateAsset,
-  Issue,
   IssueDetail,
   NewAsset,
 } from "@nerve/api-client";
-import { EIssuesStoreType } from "@nerve/types";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -216,22 +214,16 @@ export async function draftFilesTab() {
     act(async () =>
       tab.renderer.render(
         <StoreContext.Provider value={tab.app}>
-          <CreateUpdateIssueModalBase
-            fetchIssueDetails={false}
-            storeType={EIssuesStoreType.WORKSPACE_DRAFT}
-            withDraftIssueWrapper={false}
-            {...props}
-          />
+          <CreateUpdateIssueModalBase {...props} />
         </StoreContext.Provider>
       )
     );
   const close: Mock<() => void> = vi.fn();
-  const confirmed: Mock<(row: Draft | Issue) => Promise<void>> = vi.fn(async () => {});
   /** Opens the stored draft as the draft list does, after its canonical read. */
-  const openDraft = async (draftID: string, moveToIssue = false) => {
+  const openDraft = async (draftID: string, offersPublish = false) => {
     const draft = tab.app.issue.workspaceDraftIssues.getIssueById(draftID, slug);
     expect(draft, "canonical draft").toBeDefined();
-    await render({ isOpen: true, isDraft: true, draft, moveToIssue, onClose: close, onSubmit: confirmed });
+    await render({ kind: "draft-edit", isOpen: true, draft: draft!, offersPublish, onClose: close });
   };
   const calls = (method: string, path: string | RegExp) =>
     tab.nerve.calls.filter(
@@ -264,7 +256,6 @@ export async function draftFilesTab() {
     seed,
     render,
     close,
-    confirmed,
     openDraft,
     calls,
     writes,

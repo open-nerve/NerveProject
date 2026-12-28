@@ -13,6 +13,7 @@ import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
+import type { IssueModalMode } from "./mode";
 vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext(undefined),
@@ -125,8 +126,21 @@ afterEach(async () => {
 it("reads the independent clone source, locks the real project Controller and submits source HTML without local identity", async () => {
   const data = { name: "Cloned title", project_id: "A", state_id: "state" };
   const original = { ...data };
-  const props = { data, sourceIssueId: "source", isOpen: true, onClose: vi.fn(), withDraftIssueWrapper: false };
-  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...props} />)));
+  await act(async () =>
+    root.render(
+      withStore(
+        <CreateUpdateIssueModalBase
+          kind="copy"
+          data={data}
+          sourceIssueId="source"
+          storeType={EIssuesStoreType.PROJECT}
+          readsDescription
+          isOpen
+          onClose={vi.fn()}
+        />
+      )
+    )
+  );
   await act(async () =>
     container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
@@ -154,24 +168,18 @@ it("reads the independent clone source, locks the real project Controller and su
   expect(boundary.fetch).toHaveBeenCalledWith("ws", "A", "source");
   expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(true);
 });
-it.each([
-  { data: { name: "new", project_id: "A" }, disabled: false },
-  { data: { name: "edit", project_id: "A", id: "existing" }, disabled: true },
-  { data: { name: "forced", project_id: "A" }, isProjectSelectionDisabled: true, disabled: true },
-])("project selection follows actual FormRoot disabled state ($disabled)", async ({ disabled, ...props }) => {
-  await act(async () =>
-    root.render(
-      withStore(<CreateUpdateIssueModalBase {...props} isOpen onClose={() => {}} withDraftIssueWrapper={false} />)
-    )
-  );
+it.each<{ mode: IssueModalMode; disabled: boolean }>([
+  { mode: { kind: "create", data: { name: "new", project_id: "A" } }, disabled: false },
+  { mode: { kind: "edit", data: { name: "edit", project_id: "A", id: "existing" } }, disabled: true },
+  { mode: { kind: "create", data: { name: "forced", project_id: "A" }, isProjectFixed: true }, disabled: true },
+])("project selection follows actual FormRoot disabled state ($disabled)", async ({ disabled, mode }) => {
+  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={() => {}} />)));
   expect(container.querySelector<HTMLSelectElement>("select")!.disabled).toBe(disabled);
 });
 
 it("a create opened before the allowed projects arrive appears once they do, on that project", async () => {
   runInAction(() => (modal.allowed = []));
-  await act(async () =>
-    root.render(withStore(<CreateUpdateIssueModalBase isOpen onClose={() => {}} withDraftIssueWrapper={false} />))
-  );
+  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />)));
   expect(container.querySelector("form")).toBeNull();
   await act(async () => runInAction(() => (modal.allowed = ["A"])));
   expect(container.querySelector("form")).not.toBeNull();
@@ -183,9 +191,7 @@ it.each([
   { may: ["B", "A"], opens: "A", because: "it is the page's" },
 ])("a create of one who may create in $may opens on $opens, and creates there: $because", async ({ may, opens }) => {
   runInAction(() => (modal.allowed = may));
-  await act(async () =>
-    root.render(withStore(<CreateUpdateIssueModalBase isOpen onClose={() => {}} withDraftIssueWrapper={false} />))
-  );
+  await act(async () => root.render(withStore(<CreateUpdateIssueModalBase kind="create" isOpen onClose={() => {}} />)));
   expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
   await act(async () => {
     const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
@@ -210,12 +216,10 @@ it.each(["create", "update"] as const)(
       })
     );
     const onClose = vi.fn();
-    const data = { name: "before", project_id: "A", ...(kind === "update" ? { id: "existing" } : {}) };
-    await act(async () =>
-      root.render(
-        withStore(<CreateUpdateIssueModalBase data={data} isOpen onClose={onClose} withDraftIssueWrapper={false} />)
-      )
-    );
+    const data = { name: "before", project_id: "A" };
+    const mode: IssueModalMode =
+      kind === "update" ? { kind: "edit", data: { ...data, id: "existing" } } : { kind: "create", data };
+    await act(async () => root.render(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={onClose} />)));
     await act(async () => {
       const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "keep my text");

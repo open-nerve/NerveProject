@@ -7,18 +7,15 @@
 import React, { useRef, useState } from "react";
 import type { Draft } from "@nerve/api-client";
 import { draftInput } from "@/lib/draft-input";
-import { draftPayloadFields } from "../issue-modal/draft-form";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
-import { SquareStackIcon } from "lucide-react";
-import { CopyOutline, DeleteOutline, EditOutline } from "@makeplane/propel/icons";
 // nerve utils
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 
-import { EIssuesStoreType } from "@nerve/types";
-import type { TContextMenuItem } from "@nerve/ui";
 import { ContextMenu, Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
+// components
+import { useMenuItems } from "@/components/common/menu-commands";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
@@ -41,9 +38,8 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   const { workspaceSlug, issueId } = props;
   const { t } = useTranslation();
   // states
-  const [moveToIssue, setMoveToIssue] = useState(false);
-  const [createUpdateIssueModal, setCreateUpdateIssueModal] = useState(false);
-  const [issueToEdit, setIssueToEdit] = useState<Draft | undefined>(undefined);
+  // the row's dialog: the draft's as it was when it was opened, or its copy's
+  const [dialog, setDialog] = useState<{ kind: "edit"; draft: Draft; offersPublish: boolean } | { kind: "copy" }>();
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   // hooks
   const { getIssueById, updateIssue, deleteIssue } = useWorkspaceDraftIssues();
@@ -54,48 +50,16 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   // derived values
   const issue = getIssueById(issueId, workspaceSlug);
   const projectIdentifier = (issue && issue.project_id && getProjectIdentifierById(issue.project_id)) || undefined;
+  const MENU_ITEMS = useMenuItems({
+    edit: issue && (() => setDialog({ kind: "edit", draft: issue, offersPublish: false })),
+    "make-a-copy": () => setDialog({ kind: "copy" }),
+    "move-to-issues": issue && (() => setDialog({ kind: "edit", draft: issue, offersPublish: true })),
+    delete: () => setDeleteIssueModal(true),
+  });
   if (!issue) return null;
 
   const copyPayload = { ...issue.payload, name: copyName(issue.payload.name ?? "", t) };
   const name = issue.payload.name || t("workspace_draft_issues.untitled");
-
-  const MENU_ITEMS: TContextMenuItem[] = [
-    {
-      key: "edit",
-      title: t("edit"),
-      icon: EditOutline,
-      action: () => {
-        setIssueToEdit(issue);
-        setCreateUpdateIssueModal(true);
-      },
-    },
-    {
-      key: "make-a-copy",
-      title: t("make_a_copy"),
-      icon: CopyOutline,
-      action: () => {
-        setCreateUpdateIssueModal(true);
-      },
-    },
-    {
-      key: "move-to-issues",
-      title: t("move_to_project"),
-      icon: SquareStackIcon,
-      action: () => {
-        setMoveToIssue(true);
-        setIssueToEdit(issue);
-        setCreateUpdateIssueModal(true);
-      },
-    },
-    {
-      key: "delete",
-      title: t("delete"),
-      icon: DeleteOutline,
-      action: () => {
-        setDeleteIssueModal(true);
-      },
-    },
-  ];
 
   return (
     <>
@@ -107,28 +71,30 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
         handleClose={() => setDeleteIssueModal(false)}
         onSubmit={async () => deleteIssue(workspaceSlug, issueId)}
       />
-      <CreateUpdateIssueModal
-        isOpen={createUpdateIssueModal}
-        onClose={() => {
-          setCreateUpdateIssueModal(false);
-          setIssueToEdit(undefined);
-          setMoveToIssue(false);
-        }}
-        draft={issueToEdit}
-        draftSeed={issueToEdit ? undefined : copyPayload}
-        data={issueToEdit ? undefined : { ...draftPayloadFields(copyPayload), project_id: issue.project_id }}
-        storeType={EIssuesStoreType.WORKSPACE_DRAFT}
-        fetchIssueDetails={false}
-        moveToIssue={moveToIssue}
-        isDraft
-      />
+      {dialog?.kind === "edit" && (
+        <CreateUpdateIssueModal
+          kind="draft-edit"
+          isOpen
+          onClose={() => setDialog(undefined)}
+          draft={dialog.draft}
+          offersPublish={dialog.offersPublish}
+        />
+      )}
+      {dialog?.kind === "copy" && (
+        <CreateUpdateIssueModal
+          kind="draft-copy"
+          isOpen
+          onClose={() => setDialog(undefined)}
+          seed={copyPayload}
+          projectId={issue.project_id}
+        />
+      )}
       <div
         data-issue-id={issue.id}
         className="relative w-full cursor-pointer border-b border-b-subtle-1"
         onDoubleClick={(event) => {
           if (event.target instanceof Element && event.target.closest("button, [data-draft-properties]")) return;
-          setIssueToEdit(issue);
-          setCreateUpdateIssueModal(true);
+          setDialog({ kind: "edit", draft: issue, offersPublish: false });
         }}
       >
         <Row

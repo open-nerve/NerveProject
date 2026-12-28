@@ -137,7 +137,7 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
       )}
 
       {rowDialog?.kind === "update" && (
-        <CreateUpdateIssueModal isOpen onClose={closeRowDialog} data={rowDialog.issue} />
+        <CreateUpdateIssueModal kind="edit" isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
     </>
   );

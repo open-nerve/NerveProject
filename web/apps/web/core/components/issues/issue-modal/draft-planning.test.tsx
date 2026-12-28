@@ -38,6 +38,7 @@ import { draftPayloadFields } from "./draft-form";
 import { fieldRefused, refusedAs } from "./fake-dialog";
 import { draftFilesTab } from "./fake-draft-files";
 import type { IssuesModalProps } from "./modal";
+import type { IssueModalMode } from "./mode";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
@@ -54,7 +55,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.WORKSPACE_DRAFT }));
+vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
     createIssueAsGiven: (project: string, body: IssueCreate) =>
@@ -178,12 +179,7 @@ const shown = (props: IssuesModalProps) =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
-          <CreateUpdateIssueModalBase
-            fetchIssueDetails={false}
-            storeType={EIssuesStoreType.WORKSPACE_DRAFT}
-            withDraftIssueWrapper={false}
-            {...props}
-          />
+          <CreateUpdateIssueModalBase {...props} />
         </SWRConfig>
       </StoreContext.Provider>
     )
@@ -191,14 +187,7 @@ const shown = (props: IssuesModalProps) =>
 /** Opens the stored draft's form as its row does, publishing it from there when publish says so. */
 async function opened(draft: Draft, publish = false) {
   const held = tab.app.issue.workspaceDraftIssues.getIssueById(draft.id, "ws");
-  await shown({
-    isOpen: true,
-    isDraft: true,
-    draft: held,
-    moveToIssue: publish,
-    onClose: tab.close,
-    onSubmit: tab.confirmed,
-  });
+  await shown({ kind: "draft-edit", isOpen: true, draft: held!, offersPublish: publish, onClose: tab.close });
   // a draft of no project shows no cycle's field
   await tab.waitFor(() => !!editor() && (!draft.project_id || cycleField() !== undefined), "the draft's form");
   await act(async () => vi.advanceTimersByTimeAsync(50));
@@ -261,13 +250,13 @@ it.each([
   { from: "a draft's form", draft: true },
   { from: "a new work item's form, saved to the drafts", draft: false },
 ])("saves a new draft from $from with no cycle as no key, its modules as an empty set", async ({ draft }) => {
-  await shown({
-    isOpen: true,
-    data: { project_id: tab.project.id },
-    onClose: tab.close,
-    ...(draft ? { isDraft: true, onSubmit: tab.confirmed } : { storeType: EIssuesStoreType.PROJECT }),
-  });
-  await tab.waitFor(() => !!editor() && cycleField() !== undefined, "the new form");
+  const mode: IssueModalMode = draft
+    ? { kind: "draft-create" }
+    : { kind: "create", data: { project_id: tab.project.id }, storeType: EIssuesStoreType.PROJECT };
+  await shown({ ...mode, isOpen: true, onClose: tab.close });
+  await tab.waitFor(() => !!editor(), "the new form");
+  if (draft) await tab.chooseProject(tab.project.id);
+  await tab.waitFor(() => cycleField() !== undefined, "its project's fields");
   await tab.waitFor(() => cycleField()?.querySelector('[role="status"]') == null, "the form's lists");
   await pick(cycleField, "Now");
   await pick(cycleField, "cycle.no_cycle");
@@ -395,7 +384,7 @@ it("keeps those of the first project picked, of the assignees and labels picked 
   await act(async () => {
     await Promise.all([tab.project, projectB].map(({ id }) => tab.app.label.fetchProjectLabels(id)));
   });
-  await shown({ isOpen: true, isDraft: true, onClose: tab.close, onSubmit: tab.confirmed });
+  await shown({ kind: "draft-create", isOpen: true, onClose: tab.close });
   await tab.waitFor(() => !!editor(), "the new draft's form");
   // a member's option is the initial of his picture, then his name
   await pick(assigneeField, "AAnn");
@@ -588,13 +577,15 @@ async function copiedToB(
     await tab.waitFor(() => sent().length > before && toasts.length > before, `${kind} ${before + 1}`);
     await act(async () => vi.advanceTimersByTimeAsync(50));
   };
-  await shown({
-    isOpen: true,
-    data: { ...draftPayloadFields(copied), project_id: project },
-    onClose: tab.close,
-    withDraftIssueWrapper: true,
-    ...(kind === "draft" ? { isDraft: true, draftSeed: copied } : { storeType: EIssuesStoreType.PROJECT }),
-  });
+  const mode: IssueModalMode =
+    kind === "draft"
+      ? { kind: "draft-copy", seed: copied, projectId: project }
+      : {
+          kind: "create",
+          data: { ...draftPayloadFields(copied), project_id: project },
+          storeType: EIssuesStoreType.PROJECT,
+        };
+  await shown({ ...mode, isOpen: true, onClose: tab.close });
   await tab.waitFor(() => !!editor() && (!project || cycleField()?.textContent === "common.cycle: Now"), "the form");
   await act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
   await tab.chooseProject(projectB.id);
@@ -712,6 +703,8 @@ it("keeps a copy's draft whose cycle nerve refuses to publish, the project's cyc
   const s1 = "44444444-4444-4444-8444-000000000001";
   tab.assets.set(s1, contentAssetOf(s1, tab.hosts.issue, "description"));
   await shown({
+    kind: "copy",
+    readsDescription: false,
     isOpen: true,
     data: {
       name: "Copy",
@@ -723,7 +716,6 @@ it("keeps a copy's draft whose cycle nerve refuses to publish, the project's cyc
     sourceIssueId: tab.issue.id,
     storeType: EIssuesStoreType.PROJECT,
     onClose: tab.close,
-    onSubmit: tab.confirmed,
   });
   await tab.waitFor(() => !!editor() && cycleField()?.textContent === "common.cycle: Now", "the copy's form");
   act(() => tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, cycle_view: false })));

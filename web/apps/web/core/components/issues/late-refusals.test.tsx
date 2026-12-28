@@ -190,13 +190,11 @@ const draft = {} as Parameters<typeof useUpdateCommand>[0]["content"];
 function EditDialog() {
   const update = useUpdateCommand({
     workspaceSlug: "ws",
-    isDraft: false,
-    data: X,
+    use: { isDraft: false, subject: "x", linksOnceChanged: false },
     formScope: usePermissionScope("ws", "A", "x"),
     movesProject: () => false,
     content: draft,
     updateIssue: (project, id, body) => tab.app.issue.projectIssues.updateIssue("ws", project!, id, body),
-    showActionItemsOnUpdate: false,
   });
   change = () => update({ project_id: "A", ...HIGH });
   return null;

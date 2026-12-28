@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueFormData, IssueDescriptionLoadState } from "./types";
+import type { IssueDescriptionLoadState } from "./types";
 import { useEffect, useRef, useState } from "react";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -13,26 +13,17 @@ type DescriptionReadInput = {
   isOpen: boolean;
   workspaceSlug: string | undefined;
   projectId: string | null | undefined;
-  data: IssueFormData | undefined;
-  sourceIssueId: string | undefined;
-  fetchIssueDetails: boolean;
-  isDraft: boolean;
+  /** The HTML the form starts with, when it reads none; none, and it is empty. */
+  given: string | undefined;
+  /** The work item whose description it reads. */
+  issueId: string | undefined;
 };
 
 /**
  * The modal's description: the given HTML, or the edited or copied work item's as nerve answers it, read by itself:
- * what belongs to the work item (its comments, links, reactions) has no part in the form. A work item to edit whose
- * description is neither given nor read is an error, never an empty description; a draft without one has none.
+ * what belongs to the work item (its comments, links, reactions) has no part in the form.
  */
-export function useDescriptionRead({
-  isOpen,
-  workspaceSlug,
-  projectId,
-  data,
-  sourceIssueId,
-  fetchIssueDetails,
-  isDraft,
-}: DescriptionReadInput) {
+export function useDescriptionRead({ isOpen, workspaceSlug, projectId, given, issueId }: DescriptionReadInput) {
   const descriptionRequest = useRef(0);
   const [description, setDescription] = useState<string | undefined>(undefined);
   const [descriptionLoadState, setDescriptionLoadState] = useState<IssueDescriptionLoadState>("loading");
@@ -49,15 +40,12 @@ export function useDescriptionRead({
 
     const loadDescription = async () => {
       try {
-        let html = data?.description_html ?? "<p></p>";
-        const issueId = data?.id ?? sourceIssueId;
-        if (issueId !== undefined && fetchIssueDetails && !isDraft) {
+        let html = given ?? "<p></p>";
+        if (issueId !== undefined) {
           if (!projectId) throw new Error("Missing source project");
           const response = await fetchIssueCore(workspaceSlug, projectId, issueId);
           if (typeof response?.description_html !== "string") throw new Error("Missing source description");
           html = response.description_html;
-        } else if (data?.id !== undefined && !isDraft && typeof data.description_html !== "string") {
-          throw new Error("Missing description");
         }
         if (isCurrentRequest()) {
           setDescription(html);
@@ -72,18 +60,7 @@ export function useDescriptionRead({
     return () => {
       active = false;
     };
-  }, [
-    isOpen,
-    workspaceSlug,
-    projectId,
-    data?.id,
-    data?.description_html,
-    sourceIssueId,
-    fetchIssueDetails,
-    isDraft,
-    fetchIssueCore,
-    descriptionAttempt,
-  ]);
+  }, [isOpen, workspaceSlug, projectId, given, issueId, fetchIssueCore, descriptionAttempt]);
 
   return {
     description,

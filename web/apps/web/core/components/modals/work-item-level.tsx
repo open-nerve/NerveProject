@@ -106,15 +106,16 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
     <>
       <CreateUpdateIssueModal
         key={`create:${scope}`}
+        kind="create"
         isOpen={isCreateIssueModalOpen}
         onClose={() => {
           if (owns()) toggleCreateIssueModal(false);
         }}
-        onSubmit={handleCreateIssueSubmit}
+        onCreated={handleCreateIssueSubmit}
         allowedProjectIds={createWorkItemAllowedProjectIds}
         // a cycle's or a module's page's own entries open it for a work item of the page's cycle or module, of its
         // project (P5b spec 2.5, P6b spec 2.6); any other opening, the app's own included, lets the project be chosen
-        isProjectSelectionDisabled={isPlanningPageStoreType(createIssueStoreType)}
+        isProjectFixed={isPlanningPageStoreType(createIssueStoreType)}
       />
       {workspaceSlug && workItemId && workItemDetails && workItemDetails.project_id && (
         <DeleteIssueModal

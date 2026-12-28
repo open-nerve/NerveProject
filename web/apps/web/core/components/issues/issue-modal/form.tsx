@@ -39,6 +39,7 @@ import {
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
+import type { IssueModalUse } from "./mode";
 import { useOwnOfProject } from "./use-own-of-project";
 import { useParentIssue } from "./use-parent-issue";
 
@@ -49,9 +50,8 @@ export type IssueFormHandle = {
 };
 
 export interface IssueFormProps {
+  use: IssueModalUse;
   data?: IssueFormData;
-  sourceIssueId?: string;
-  hasDraftSeed?: boolean;
   canSaveDraft?: boolean;
   descriptionLoadState?: IssueDescriptionLoadState;
   onRetryDescription?: () => void;
@@ -66,15 +66,7 @@ export interface IssueFormProps {
   pending?: IssueFormCommand;
   workspaceSlug: string;
   projectId: string | null;
-  isDraft: boolean;
-  moveToIssue?: boolean;
   onPublish?: (values: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) => Promise<void>;
-  modalTitle?: string;
-  primaryButtonText?: {
-    default: string;
-    loading: string;
-  };
-  isProjectSelectionDisabled?: boolean;
   /** A stored draft's files and images; a form without it creates no file request. */
   content?: DraftContent;
   publishBlocked?: boolean;
@@ -89,9 +81,8 @@ export interface IssueFormProps {
 export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormProps) {
   const { t } = useTranslation();
   const {
+    use,
     data,
-    sourceIssueId,
-    hasDraftSeed = false,
     canSaveDraft = false,
     descriptionLoadState = "ready",
     onRetryDescription,
@@ -106,20 +97,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     projectId: defaultProjectId,
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
-    isDraft,
-    moveToIssue = false,
-    modalTitle = `${data?.id ? t("update") : isDraft ? t("create_a_draft") : t("create_new_issue")}`,
-    primaryButtonText = {
-      default: `${data?.id ? t("update") : isDraft ? t("save_to_drafts") : t("save")}`,
-      loading: `${data?.id ? t("updating") : t("saving")}`,
-    },
-    isProjectSelectionDisabled = false,
     content,
     publishBlocked = false,
     notice,
     planningLoading = false,
     planningRefusals,
   } = props;
+  const { isDraft, isStored } = use;
 
   // states: the form's attempts beside its submit (saved to drafts, a draft published), for a refused field's focus
   const [draftSubmitCount, setDraftSubmitCount] = useState(0);
@@ -147,9 +131,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
   const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
     methods,
+    use,
     data,
-    hasDraftSeed,
-    isDraft,
     descriptionLoadState,
     editorRef,
     isCreateMoreToggleEnabled,
@@ -234,14 +217,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             className="flex w-full flex-col"
           >
             <div className="rounded-t-lg bg-surface-1 p-5">
-              <ModalTitle className="pb-2 text-h4-medium text-secondary">{modalTitle}</ModalTitle>
+              <ModalTitle className="pb-2 text-h4-medium text-secondary">{use.title}</ModalTitle>
               <div className="flex items-center justify-between pt-2 pb-4">
                 <div className="flex items-center gap-x-1">
-                  <IssueProjectSelect
-                    control={control}
-                    disabled={(!isDraft && !!data?.id) || !!sourceIssueId || isProjectSelectionDisabled}
-                    isDraft={isDraft}
-                  />
+                  <IssueProjectSelect control={control} disabled={use.isProjectFixed} isDraft={isDraft} />
                 </div>
               </div>
               {parent && (
@@ -286,7 +265,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   <DraftFiles content={content} publishBlocked={publishBlocked} />
                 </div>
               ) : (
-                !data?.id && (
+                !isStored && (
                   <p className="px-5 text-13 text-secondary">
                     {canSaveDraft
                       ? t("content_files.draft.files_after_save")
@@ -300,7 +279,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
               <div className="pb-3">
                 <IssueDefaultProperties
                   control={control}
-                  id={data?.id}
+                  id={isStored ? use.subject : undefined}
                   projectId={projectId}
                   workspaceSlug={workspaceSlug}
                   parentId={parentId}
@@ -311,16 +290,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 />
               </div>
               <IssueFormFooter
-                id={data?.id}
-                isDraft={isDraft}
+                use={use}
                 canSaveDraft={canSaveDraft}
                 descriptionLoadState={descriptionLoadState}
                 listsLoading={planningPending || ownPending}
                 isCreateMoreToggleEnabled={isCreateMoreToggleEnabled}
                 onCreateMoreToggleChange={onCreateMoreToggleChange}
                 pending={pending}
-                moveToIssue={moveToIssue}
-                primaryButtonText={primaryButtonText}
                 onClose={onClose}
                 onSaveDraft={async () => {
                   clearErrors();

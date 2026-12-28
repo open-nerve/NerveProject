@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 // nerve imports
 import type { View } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
@@ -11,6 +11,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { problemCode } from "@/lib/api-error";
+import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { viewEntryOn } from "@/lib/views/views-entry";
 import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
@@ -37,11 +38,9 @@ const READ_KEY = {
 
 /**
  * A view's page's read of its view (P6a spec 2.6, R2; re-96 I1, I2), which seeds the page's draft of it: each mount of
- * the page makes its own as it mounts (mutate, which never joins an earlier read), and only an explicit retry reads
- * again, never SWR on a mount or a reconnect. An answer SWR keeps of an earlier mount is not this mount's: within SWR's
- * dedupe window it would be taken for one, and the page, whose draft the earlier mount ended, would wait for nothing
- * (use-session-swr.ts). It ends the page's draft as the page unmounts (a leave, another view, another project), any
- * read of it still out with it: entering again shows nothing of the old draft until nerve answers anew. The draft
+ * the page makes its own (useOwnRead), and only an explicit retry reads again: the draft an earlier mount's answer
+ * seeded ended with that mount. It ends the page's draft as the page unmounts (a leave, another view, another project),
+ * any read of it still out with it: entering again shows nothing of the old draft until nerve answers anew. The draft
  * service's refusal (NoViewDraftError) is no failure of the read (noDraftIsNoFailure). The page is a project's view's
  * or a workspace's own view's (storeType), each with its own draft of the view; a workspace's view's page takes nerve's
  * refusal (forbidden: its owner made the workspace's guest meanwhile) as no such view to the caller (M7/P6b spec 2.8,
@@ -52,25 +51,13 @@ export function useViewPageRead(storeType: ViewPageStoreType, workspaceSlug: str
   const read = useSessionSWR(
     [READ_KEY[storeType], workspaceSlug, viewId],
     (slug, id) => issuesFilter.fetchFilters(slug, id).catch(noDraftIsNoFailure),
-    { revalidateOnMount: false, revalidateOnReconnect: false }
+    OWN_READ
   );
-  const { mutate } = read;
-  // whether this mount's own read has answered: what SWR keeps of an earlier mount's is not its own
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    // mutate reads the view anew, never joining an earlier read, and settles once SWR holds its answer
-    void mutate().finally(() => {
-      if (mounted) setAnswered(true);
-    });
-    return () => {
-      mounted = false;
-      issuesFilter.discard(viewId);
-    };
-  }, [mutate, issuesFilter, viewId]);
+  const { settled } = useOwnRead(read);
+  useEffect(() => () => issuesFilter.discard(viewId), [issuesFilter, viewId]);
 
-  if (!answered || read.isValidating) return { state: "reading" };
-  const { error } = read;
+  if (!settled) return { state: "reading" };
+  const { error, mutate } = read;
   if (error === undefined) return { state: "read" };
   const code = problemCode(error);
   if (code === "navigation.view_not_found" || (storeType === EIssuesStoreType.GLOBAL && code === "forbidden"))
