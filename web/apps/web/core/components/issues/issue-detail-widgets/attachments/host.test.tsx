@@ -189,9 +189,13 @@ for (const kind of ["detail", "peek"] as const) {
     expect([titleField(), document.activeElement]).toEqual([field, field]);
     expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.disabled, "free for the next").toBe(false);
   });
-  it(`${kind}: an unknown deletion found gone leaves only Close, resends nothing and leaves no unknown notice`, async () => {
+  it(`${kind}: an unknown deletion found gone leaves only Close, resends nothing, leaves no unknown notice and is counted`, async () => {
+    const held = tab.app.issue.issues;
+    held.acceptRead({ ...tab.issue, attachment_count: 1 }, tab.app.issue.captureRead());
+    core = (call) => call.answer(json(200, held.held(tab.issue.id)));
     await render(kind);
     await openFiles();
+    expect(widget()?.textContent).toBe("content_files.title1");
     await click("content_files.remove file-a.txt");
     await waitForPickerDOM(() => !!dialog(), "dialog");
     await click("content_files.confirm_delete");
@@ -199,6 +203,7 @@ for (const kind of ["detail", "peek"] as const) {
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.fail());
     await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "unknown");
     page = { data: [], next_cursor: null };
+    core = (call) => call.answer(json(200, { ...tab.issue, attachment_count: 0 }));
     const respond = tab.nerve.respond!;
     tab.nerve.respond = (call) => {
       if (call.path === "/api/v0/assets/file-a" && call.method === "GET") call.answer(problem(404, "asset.not_found"));
@@ -209,6 +214,7 @@ for (const kind of ["detail", "peek"] as const) {
     expect(names("button", dialog())).toEqual(["close"]);
     await click("close", dialog());
     await waitForPickerDOM(() => !dialog(), "closed");
+    expect(widget()?.textContent).toBe("content_files.title0");
     expect(document.body.textContent).not.toContain("content_files.unknown_delete");
     expect(said()).toEqual([]);
     expect(document.body.textContent).not.toContain("file-a.txt");

@@ -212,6 +212,8 @@ pageFileStory(
     // Nothing was sent again, and nothing says that a file is deleted whose deletion this page never saw confirmed.
     expect(files.calls("DELETE", `/api/v0/assets/${unknown.id}`)).toHaveLength(1);
     expect(await told()).not.toContain("File deleted.");
+    // The section counts the files as they are now.
+    await expect(trigger(49)).toBeVisible();
     expect(await issueRead(api, owner.token, issue.id)).toMatchObject({ issue: { attachment_count: 49 } });
 
     // The spreadsheet sorts by the server's count, both ways, and shows each total.
