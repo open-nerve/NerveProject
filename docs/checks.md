@@ -5,10 +5,11 @@
 ## make lint-web 里有什么
 
 - `tools/*.test.mjs`：守卫自己的测试。每个守卫的规则都有样本：好的一份不报，改坏一处报那一条。改守卫的规则时，连同它的样本一起改。
+  样本只在这里判：`make dist`（`tools/notices.mjs`）、`make audit`（`tools/audit-pnpm.mjs`）与发布的 `gate` 作业（`tools/release-gate.mjs`）真跑时不先判一遍。发布因此靠打标签的提交在 main 上已经过了 `make lint-web`：先看它的持续集成是绿的，再打标签。
 - `tools/keywords.mjs`：关键词，见下。
 - `tools/workflows.mjs`：工作流的结构，见下。
 - `tools/browsers.mjs`：每条页面故事都在某一份三浏览器配置里，或在这个文件里写明理由。
-- `tools/oxlint-files.mjs`：`.oxlintrc.json` 按文件生效的规则，列的每一项都还对得上文件。
+- `tools/oxlint-files.mjs`：`.oxlintrc.json` 按文件生效的规则，列的每一项都还对得上文件；按名字放过的文件与处数不多不少，见“web 的导入”。
 - `tools/web-layers.mjs`：web 应用每一层只从下面的层导入，见下。
 - `tools/import-rules.mjs`：放过导入规则的每一处都有登记，`import("…")` 没有绕过它，见下。
 - `tools/i18n-keys.mjs`：代码里读的文案键，英文的文案里都有。
@@ -32,7 +33,9 @@
 
 ## web 的导入
 
-`.oxlintrc.json` 的 `no-restricted-imports` 对全部文件生效，只放过测试（`*.test.*`、`fake-*`、`*.fixture.ts`）与 `vitest.config.ts`。从 `swr` 只许导入类型：会话的取数经 `useSessionSWR`；与会话无关的，在那一行上写 `oxlint-disable-next-line no-restricted-imports -- <理由>`。测试的替身（`fake-*`）与 `vitest` 只有测试能导入；动态的 `import()` 它看不到，由关键词规则 `stand-in-import` 管。站内存储只经 `@nerve/hooks` 的 `siteStorage`（关键词规则 `site-storage`）。非空断言（`!`）在生产代码里一律不许，测试不算；开这条之前就有的几十个文件列在 `.oxlintrc.json` 末尾，那份名单只减不增：文件改名、搬走，或里面的断言都去掉了，`make lint-web`（`tools/oxlint-files.mjs`）就红，照它说的改名单。
+`.oxlintrc.json` 的 `no-restricted-imports` 对全部文件生效，只放过测试（`*.test.*`、`fake-*`、`*.fixture.ts`）与 `vitest.config.ts`。从 `swr` 只许导入类型：会话的取数经 `useSessionSWR`；与会话无关的，在那一行上写 `oxlint-disable-next-line no-restricted-imports -- <理由>`。测试的替身（`fake-*`）与 `vitest` 只有测试能导入；动态的 `import()` 它看不到，由关键词规则 `stand-in-import` 管。站内存储只经 `@nerve/hooks` 的 `siteStorage`（关键词规则 `site-storage`）。
+
+非空断言（`!`）在生产代码里一律不许，测试不算。开这条之前就有的文件按名字列在 `.oxlintrc.json` 末尾，名单有几个文件、里面一共几处断言，记在 `tools/oxlint-files.mjs` 的 `LEFT` 里，与实际不等 `make lint-web` 就红：加一个文件、在名单里的文件再写一处都不行；去掉一处或一个文件，在同一个提交里把数改小。它也不许拿目录或通配关掉一条规则，测试的几种除外。它看不到行上的 `oxlint-disable-next-line`，那要写理由，由审查看。
 
 ## web 的分层
 

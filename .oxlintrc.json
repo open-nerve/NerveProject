@@ -201,13 +201,7 @@
       }
     },
     {
-      "files": [
-        "**/*.test.{ts,tsx,mjs}",
-        "**/fake-*",
-        "**/*.fixture.ts",
-        "web/packages/editor/src/editor-test-fixture.ts",
-        "e2e/**"
-      ],
+      "files": ["**/*.test.{ts,tsx,mjs}", "**/fake-*", "**/*.fixture.ts", "**/editor-test-fixture.ts", "e2e/**"],
       "rules": {
         "typescript/no-non-null-assertion": "off"
       }
