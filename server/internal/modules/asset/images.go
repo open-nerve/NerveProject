@@ -4,6 +4,15 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+)
+
+// The purposes of the images that the owners bind and read.
+const (
+	UserAvatar    = domain.UserAvatar
+	UserCover     = domain.UserCover
+	WorkspaceLogo = domain.WorkspaceLogo
+	ProjectCover  = domain.ProjectCover
 )
 
 type ImageBindingHost = app.ImageBindingHost

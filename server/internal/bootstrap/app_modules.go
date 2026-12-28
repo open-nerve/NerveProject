@@ -5,7 +5,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/instance"
@@ -316,7 +315,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 		UploadSigner: c.storage.store,
 		ReadSigner:   c.storage.store,
 		Parents:      assetParentReader{workspaces: c.workspace.AssetParents, projects: c.project.AssetParents, issues: c.issue.AssetParents},
-		Access: assetapp.AccessDeps{
+		Access: asset.AccessDeps{
 			Hosts:           assetHostAccess{workspaces: workspaces.AssetAccess(), projects: projects.AssetAccess(), issues: issues.AssetAccess()},
 			Workspaces:      assetWorkspaceLocks{parents: c.workspace.AssetParents},
 			Projects:        assetProjectLocks{projects: c.project.Projects},
