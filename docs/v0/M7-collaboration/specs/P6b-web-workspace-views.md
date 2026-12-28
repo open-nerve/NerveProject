@@ -211,6 +211,8 @@ P6 在设计 §12 分两段，P6b 是工作区一半（`D:309`）。P6b 交付�
 
 ### 2.11 弹窗、宿主、行菜单与删除按容器（R14、R15，L!）
 
+> 2026-12-28 起，`WORKSPACE_VIEW_CONTENT` 换成 `C/lib/views/view-content.ts` 的 `DEFAULT_VIEW_DISPLAY`（四个默认视图的显示与属性）；工作区的 “Add view” 只发其中的 `display_filters`，属性由 nerve 给。
+
 - **弹窗**（`VC/modal.tsx`，133）：`projectId` 换成 `container: ViewContainer`；新建经 `views.create(container, …)`，成功之后转到对应的视图页（项目：今天的地址；工作区：`/{slug}/workspace-views/{id}`）；工作区容器新建的默认内容是 `WORKSPACE_VIEW_CONTENT`（`VC/view-content.ts` 加；修复轮改（整审 m2）：文件移到 `C/store/views/view-content.ts`，store 不再从 components 引；`NEW_VIEW_CONTENT` 的表格版：`layout: "spreadsheet"`、不分组、`-created_at`、显示子工作项与空组、日历按月不含周末，14 个属性全开）；提示按容器取键（键写全的一张表，`tools/i18n-keys.mjs` 才认得：项目 `project_views.action.{create,update}.success`，工作区 `workspace_views.action.{create,update}.success`）。关闭政策、`ModalTitle`、`FieldError`、被拒取得焦点、自然 Tab、只管名字说明图标都不变（P6a R11、R12、R28、R30）。`C/components/modals/project-level.tsx` 的 `create_view` 只换 props 的形状。
 - **宿主**（`VC/actions-host.tsx`，102）：`projectId` 换成 `container`；`pageMounted`、`pageLeaving` 照旧。
 - **行菜单**（`VC/quick-actions.tsx`，106）：角色按容器（项目角色 / 工作区角色），`isAdmin` 是那一级的管理员，`isOwner` 是所有者且那一级的角色是管理员或成员；链接按容器；复制经 `useCopyLink`（`C/hooks/use-copy-link.ts:42`）。容器的角色与写权限收成一个 hook（新 `VC/use-view-rights.ts`，读者是行菜单与两份另存）；地址收成新 `VC/view-paths.ts`（`viewPath`、`viewsPath`，与路由的形状同一处的 `pageViewParam`，下一条），读者是弹窗、行、菜单、删除。

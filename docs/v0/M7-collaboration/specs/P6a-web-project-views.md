@@ -79,6 +79,8 @@ P6 在设计 §12 分两段：P6a 项目视图、P6b 工作区视图（`D:308`�
 
 ### 2.4 视图的弹窗（R11、R12、R28、R30）
 
+> 2026-12-28 起，“Add view” 只发名字、说明与图标，显示与属性由 nerve 给（`ViewCreate` 的默认）；`NEW_VIEW_CONTENT` 去掉了。
+
 - **只管视图的身份**（R28）：名字、说明、图标（`logo_props`）。筛选、布局与显示都不进弹窗，在视图页改、以“更新视图”存（同 R12 的筛选）：编辑弹窗改布局而视图页另有未存的草稿时，同一个视图就有两个真相来源。删 `VC/form.tsx:197-246` 的布局（`LayoutDropDown`）与显示（`FiltersDropdown` + `DisplayFiltersSelection`）两个控件与 `:41-47` 里的 `access`、显示的初值；`LayoutDropDown`（`C/components/dropdowns/layout.tsx`，唯一的产品读者是 `VC/form.tsx:32`、`:204`）与它的测试 `C/components/dropdowns/layout.test.tsx` 随之删（§2.9）。M4/M6 的显示换算不动、不导出。
 - **形状**：`VC/modal.tsx`、`VC/form.tsx` 照 M6 的迭代、模块弹窗（`C/components/cycles/modal.tsx:126`、`C/components/modules/modal.tsx:144`、`C/components/cycles/form.tsx`）：
   - 在途不给 `ModalCore` 的 `handleClose`、Cancel 停用；不在途时 Escape、点背景、Cancel 直接关；删文档级 Escape（`VC/modal.tsx:80-82`）。没有“确认放弃”（表单只有名字、说明、图标，丢了不贵）。
