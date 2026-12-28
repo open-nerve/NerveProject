@@ -1,7 +1,7 @@
-// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogoProps } from "@nerve/api-client";
+import { drawnOnce } from "@/lib/fake-component";
 import { acme, beta, lab, ops, web } from "@/store/fake-project-lists";
 import { fakeRoot } from "@/store/fake-root";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
@@ -19,7 +19,7 @@ import { useFavoriteItemDetails } from "./use-favorite-item-details";
 // shows its target's name, and a project's and a view's icon, as the target's own store holds it when nerve answered
 // that copy after the favorites' list, and the favorite's own when the list is the newer: a store's older copy never
 // hides a name the list has newer. A cycle's and a module's icon is its kind's. Every store is real, over one fake
-// nerve that answers each request when the test says; the store hooks run as plain functions.
+// nerve that answers each request when the test says; the hook runs in a component drawn once.
 
 type World = Awaited<ReturnType<typeof world>>;
 const held = vi.hoisted(() => ({ world: undefined as unknown as World }));
@@ -57,7 +57,7 @@ const star: LogoProps = { in_use: "emoji", emoji: { value: "11088" } };
 
 /** What a favorite's row shows: its name and its icon's props. */
 const shown = (favorite: ReturnType<typeof favoriteOfTarget>) => {
-  const { itemTitle, itemIcon } = useFavoriteItemDetails(acme.slug, favorite);
+  const { itemTitle, itemIcon } = drawnOnce(() => useFavoriteItemDetails(acme.slug, favorite));
   return { title: itemTitle, icon: itemIcon.props };
 };
 
