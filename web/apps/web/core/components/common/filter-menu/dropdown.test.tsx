@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,27 +11,9 @@ import { FiltersDropdown } from "./dropdown";
 
 // The button of a filters' popover given no button of its own (M3 closeout spec 2.9): one button, Headless UI's
 // Popover.Button itself, named by the title whatever it shows (a narrow header shows the mini icon alone), and saying
-// whether the panel is open; closed, the panel is out of the page. The first case preserves the server-rendered
-// contract; the DOM cases below exercise both trigger variants, opening, closing and focus return.
+// whether the panel is open; closed, the panel is out of the page.
 
-describe("FiltersDropdown's own button", () => {
-  it("is the popover's one button, named by the title beside a mini icon, saying the panel is closed and out of the page", () => {
-    const markup = renderToStaticMarkup(
-      <FiltersDropdown title="Display" miniIcon={<svg data-mini-icon="" />}>
-        <p>the panel</p>
-      </FiltersDropdown>
-    );
-    const buttons = markup.match(/<button[^>]*>/g) ?? [];
-    expect(buttons).toHaveLength(1);
-    expect([buttons[0]?.includes('aria-label="Display"'), buttons[0]?.includes('aria-expanded="false"')]).toEqual([
-      true,
-      true,
-    ]);
-    expect([markup.includes("data-mini-icon"), markup.includes("the panel")]).toEqual([true, false]);
-  });
-});
-
-describe("FiltersDropdown's actual button and panel", () => {
+describe("FiltersDropdown's button and panel", () => {
   let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
   beforeEach(() => {
     vi.useFakeTimers();
@@ -95,13 +76,20 @@ describe("FiltersDropdown's actual button and panel", () => {
     it(`${custom ? "custom" : "default"} names one trigger, locates the real panel, and returns focus after Escape`, async () => {
       await act(async () =>
         root.render(
-          <FiltersDropdown title="Display" placement="bottom-end" menuButton={custom ? <svg /> : undefined}>
+          <FiltersDropdown
+            title="Display"
+            miniIcon={<svg data-icon="" />}
+            placement="bottom-end"
+            menuButton={custom ? <svg data-icon="" /> : undefined}
+          >
             <button>Panel option</button>
           </FiltersDropdown>
         )
       );
       const button = host.querySelector<HTMLButtonElement>("button")!;
       expect(host.querySelectorAll("button")).toHaveLength(1);
+      expect(button.querySelector("[data-icon]")).not.toBeNull();
+      expect(host.textContent).not.toContain("Panel option");
       expect(button.getAttribute("aria-label")).toBe("Display");
       expect(button.getAttribute("aria-expanded")).toBe("false");
       await act(async () => {

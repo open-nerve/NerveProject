@@ -1,121 +1,79 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
-import { heldChange, pageSettled } from "@/lib/auth/fake-tab";
-import { emptyShown, shown } from "@/lib/fake-controls";
-import { refusal, underFields } from "@/lib/fake-refusal";
+import { json, problem } from "@/lib/auth/fake-nerve";
+import { names, press, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { labelOf, projectOf } from "@/store/project/fake-projects";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { loadLabels } from "@/store/fake-project-lists";
+import { labelOf } from "@/store/project/fake-projects";
 import { CreateUpdateLabelInline } from "./create-update-label-inline";
 
 // What the label settings' inline form sends to create or change a label, and how it follows nerve's answer (M3
-// design 3.16, 7.6; v0 design 7.7). The form renders on the server with stand-ins for the name's input and the buttons,
-// which keep the props they were given: the test types the name as the input would, and clicks the form's button; the
-// label store's changes are stand-ins nerve answers when the test says. The form is react-hook-form's own, its setError
-// also kept for the test: what the form says under its fields. Its session is fake-tab.ts's.
+// design 3.16, 7.6; v0 design 7.7): the form and the stores are real, over a fake nerve.
 
-const form = vi.hoisted(() => ({ setError: vi.fn() }));
-vi.mock("react-hook-form", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-hook-form")>();
-  return {
-    ...actual,
-    useForm: (...args: Parameters<typeof actual.useForm>) => {
-      const methods = actual.useForm(...args);
-      const setError: typeof methods.setError = (...error) => {
-        form.setError(...error);
-        methods.setError(...error);
-      };
-      return { ...methods, setError };
-    },
-  };
-});
-const store = vi.hoisted(() => ({ createLabel: vi.fn(), updateLabel: vi.fn() }));
-vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => store }));
-vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-
-const web = projectOf("WEB", "w-acme");
-const bug = labelOf(web, "bug", 65535);
 const onClose = vi.fn();
+let tab: PageTab;
+let bug: Label;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  onClose.mockReset();
+  tab = await pageTab();
+  bug = labelOf(tab.web, "bug", 65535);
+});
 
-/** Renders the form, types the name, and clicks its button, which sends what the form holds: what the button says. */
-function submit(element: ReactElement, name: string) {
-  emptyShown();
-  renderToStaticMarkup(element);
-  const [input] = shown.inputs;
-  const button = shown.buttons.find((props) => props.variant === "primary");
-  if (!input || !button?.onClick) throw new Error("the form showed no name or no button");
-  input.onChange(name);
-  button.onClick({ preventDefault: () => {} });
-  return button.children;
+const field = () => document.querySelector<HTMLInputElement>("#labelName")!;
+/** Shows the form, of a change of label or of a creation with none, and names it: Enter's way, by its button, send. */
+async function named(name: string, send: "add" | "update", label?: Label) {
+  if (label) await loadLabels(tab.nerve, tab.app.label, [label], tab.web);
+  tab.nerve.calls.length = 0;
+  await tab.show(<CreateUpdateLabelInline projectId={tab.web.id} labelToUpdate={label} onClose={onClose} />);
+  expect(document.activeElement, "the name has the focus once the form shows").toBe(field());
+  await type(field(), name);
+  expect(names("button")).toEqual(["common.color", "cancel", send]);
+  await press(send);
 }
 
-/** The form for a change of a label, or for a creation with none. */
-const formOf = (label?: Label) => (
-  <CreateUpdateLabelInline projectId={web.id} labelToUpdate={label} onClose={onClose} />
-);
-
-beforeEach(() => {
-  store.createLabel.mockReset();
-  store.createLabel.mockResolvedValue(bug);
-  store.updateLabel.mockReset();
-  store.updateLabel.mockResolvedValue(bug);
-  onClose.mockReset();
-  form.setError.mockReset();
-});
-
 describe("the label settings' inline form", () => {
-  it("creates a label in the page's project, at the top, with the name and colour it holds, its button Add", async () => {
-    const said = submit(formOf(), "Feature");
-    await vi.waitFor(() => expect(store.createLabel).toHaveBeenCalled());
-    expect([said, store.createLabel.mock.calls]).toEqual([
-      "add",
-      [[web.id, { name: "Feature", color: expect.any(String) }]],
+  it("creates a label in the page's project, at the top, with the name and colour it holds", async () => {
+    await named("Feature", "add");
+    expect(tab.sent()).toEqual([
+      ["POST", `/api/v0/projects/${tab.web.id}/labels`, { name: "Feature", color: expect.stringMatching(/^#/) }],
     ]);
   });
 
-  it("changes a label with the fields its form edits, the only ones LabelUpdate takes, its button Update", async () => {
-    const said = submit(formOf(bug), "defect");
-    await vi.waitFor(() => expect(store.updateLabel).toHaveBeenCalled());
-    expect([said, store.updateLabel.mock.calls]).toEqual(["update", [[bug.id, { name: "defect", color: "#F59E0B" }]]]);
+  it("changes a label with the fields its form edits, the only ones LabelUpdate takes", async () => {
+    await named("defect", "update", bug);
+    expect(tab.sent()).toEqual([["PATCH", `/api/v0/labels/${bug.id}`, { name: "defect", color: "#F59E0B" }]]);
   });
 
   it("renames a label made without a colour with none, as nerve holds it", async () => {
-    const docs = labelOf(web, "docs", 75535, { color: "" });
-    submit(formOf(docs), "guides");
-    await vi.waitFor(() => expect(store.updateLabel).toHaveBeenCalled());
-    expect(store.updateLabel.mock.calls).toEqual([[docs.id, { name: "guides", color: "" }]]);
-  });
-
-  it("closes once nerve has made the change, not before", async () => {
-    const answer = heldChange<Label>();
-    store.updateLabel.mockReturnValueOnce(answer.sent);
-    submit(formOf(bug), "defect");
-    await vi.waitFor(() => expect(store.updateLabel).toHaveBeenCalled());
-    await pageSettled();
-    expect(onClose).not.toHaveBeenCalled();
-    answer.answer(bug);
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await named("guides", "update", labelOf(tab.web, "docs", 75535, { color: "" }));
+    expect(tab.sent().map(([, , body]) => body)).toEqual([{ name: "guides", color: "" }]);
   });
 
   it.each([
-    { change: "creation", form: () => formOf(), sent: () => store.createLabel },
-    { change: "change", form: () => formOf(bug), sent: () => store.updateLabel },
+    { change: "creation", send: "add" as const, busy: "adding", label: (): Label | undefined => undefined },
+    { change: "change", send: "update" as const, busy: "updating", label: () => bug },
+  ])("closes once nerve has made the $change, not before, and sends it once", async ({ send, busy, label }) => {
+    await named("Feature", send, label());
+    await press(busy);
+    expect(onClose).not.toHaveBeenCalled();
+    await tab.answer(json(200, { ...bug, name: "Feature" }));
+    expect([onClose.mock.calls.length, tab.nerve.calls.length]).toEqual([1, 1]);
+  });
+
+  it.each([
+    { change: "creation", send: "add" as const, label: (): Label | undefined => undefined },
+    { change: "change", send: "update" as const, label: () => bug },
   ])("stays open when nerve refuses a $change, its name taken said under the name, no toast", async (row) => {
-    row.sent().mockRejectedValueOnce(refusal(409, "project.label_name_taken"));
-    submit(row.form(), "BUG");
-    await vi.waitFor(() => expect(row.sent()).toHaveBeenCalled());
-    await pageSettled();
-    expect([underFields(form.setError), onClose.mock.calls, toasts]).toEqual([
-      [["name", "errors.project_label_name_taken"]],
-      [],
-      [],
-    ]);
+    await named("BUG", row.send, row.label());
+    await tab.answer(problem(409, "project.label_name_taken"));
+    expect(document.getElementById(field().getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "errors.project_label_name_taken"
+    );
+    expect(document.activeElement).toBe(field());
+    expect([onClose.mock.calls, toasts]).toEqual([[], []]);
   });
 });

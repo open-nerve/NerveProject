@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
-import { emptyShown, shown } from "@/lib/fake-controls";
+import { all, escape, host, names, press, type } from "@/lib/fake-dom";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
 import { cycleOf, moduleOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { CycleDropdownBase } from "./cycle/base";
 import { MemberDropdownBase } from "./member/base";
@@ -13,19 +13,13 @@ import { ProjectDropdownBase } from "./project/base";
 import { WorkItemStateDropdownBase } from "./state/base";
 
 // What the list of every property's dropdown has in common, whatever the property: where it stands and opens, and what
-// it says; where the focus goes as it opens is phone.test.tsx. The select is a stand-in that keeps the props it is given
-// (fake-controls.ts).
+// it says; where the focus goes as it opens is phone.test.tsx. The lists and the stores are real.
 
-vi.mock("@nerve/ui", async () => ({ ...(await import("@/lib/fake-controls")), Spinner: () => null }));
-vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
-vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
-vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
-vi.mock("@/hooks/store/use-member", () => ({
-  useMember: () => ({ workspace: { isUserSuspended: () => false }, getUserDetails: () => undefined }),
-}));
-vi.mock("./member/avatar", () => ({ ButtonAvatars: () => null }));
-
-beforeEach(emptyShown);
+let tab: PageTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await pageTab();
+});
 
 const none = () => undefined;
 const web = projectOf("WEB", "w");
@@ -34,13 +28,12 @@ const given = {
   buttonVariant: "border-with-text",
   buttonContainerClassName: "caller-button",
   className: "caller-place",
-  disabled: true,
   onChange: none,
   onClose: none,
   placement: "top-end",
   tabIndex: 3,
 } as const;
-type Reading = { isInitializing?: boolean; readStatus?: ReactNode };
+type Reading = { disabled?: boolean; isInitializing?: boolean; readStatus?: ReactNode };
 interface Dropdown {
   of: string;
   draw: (reading?: Reading) => ReactNode;
@@ -103,45 +96,63 @@ const dropdowns: Dropdown[] = [
       />
     ),
   },
-  { of: "priority", isRead: false, draw: () => <PriorityDropdown {...given} value="none" /> },
+  { of: "priority", isRead: false, draw: (reading) => <PriorityDropdown {...given} {...reading} value="none" /> },
   {
     of: "project",
     isRead: false,
-    draw: () => <ProjectDropdownBase {...given} getProjectById={none} projectIds={[]} multiple={false} value={null} />,
+    draw: (reading) => (
+      <ProjectDropdownBase
+        {...given}
+        {...reading}
+        getProjectById={none}
+        projectIds={[]}
+        multiple={false}
+        value={null}
+      />
+    ),
   },
 ];
-/** The props the list of node is given. */
-function listOf(node: ReactNode) {
-  emptyShown();
-  renderToStaticMarkup(node);
-  return shown.searchSelects[0] as unknown as Record<string, unknown>;
+const button = () => all("button", host)[0] as HTMLButtonElement;
+/** Shows the dropdown, and opens its list. */
+async function open(dropdown: ReactNode) {
+  await tab.show(dropdown);
+  await press(button());
 }
+const search = () => document.querySelector<HTMLInputElement>('[role="combobox"]');
+/** What the open list says in place of options. */
+const said = () => document.querySelector('[role="listbox"]')?.textContent;
 
-it.each(dropdowns)("the $of's list stands and opens as every property's", ({ draw }) => {
-  const list = listOf(draw());
-  expect(list).toMatchObject({
-    disabled: true,
-    placement: "top-end",
-    tabIndex: 3,
-    className: "h-full shrink caller-place",
-    optionsClassName: "w-48",
-    searchPlaceholder: expect.stringContaining("search"),
-    loadingMessage: expect.stringContaining("loading"),
-    noResultsMessage: "no_matching_results",
-    popperModifiers: [{ name: "preventOverflow", options: { padding: 12 } }],
-  });
-  const button = String(list.customButtonClassName).split(" ");
-  expect(["group", "h-full", "max-w-full", "hover:bg-transparent", "caller-button"]).toSatisfy((classes: string[]) =>
-    classes.every((one) => button.includes(one))
-  );
+it.each(dropdowns)("the $of's list stands and opens as every property's", async ({ draw }) => {
+  await open(draw());
+  expect([button().tabIndex, button().matches(".caller-button"), !!button().closest(".caller-place")]).toEqual([
+    3,
+    true,
+    true,
+  ]);
+  expect(document.querySelector("[data-popper-placement]")?.getAttribute("data-popper-placement")).toBe("top-end");
+  expect(search()?.placeholder).toBe("common.search.label");
+  await type(search(), "zzz");
+  expect([names("option"), said()]).toEqual([[], "no_matching_results"]);
+  await escape();
+  expect(search()).toBeNull();
+});
+
+it.each(dropdowns)("the $of's list, out of use, does not open", async ({ draw }) => {
+  await tab.show(draw({ disabled: true }));
+  expect(button().disabled).toBe(true);
+  button().click();
+  expect(search()).toBeNull();
 });
 
 it.each(dropdowns.filter(({ isRead }) => isRead))(
   "the $of's list waits for what it offers, and says why it has none",
-  ({ draw }) => {
-    expect(listOf(draw()).options).toMatchObject([{ value: "one" }]);
-    expect(listOf(draw({ isInitializing: true })).options).toBeUndefined();
-    const refused = listOf(draw({ readStatus: "Could not be read" }));
-    expect([refused.options, refused.footerOption, refused.noResultsMessage]).toEqual([[], "Could not be read", ""]);
+  async ({ draw }) => {
+    await open(draw());
+    expect(all("option")).toHaveLength(1);
+    // it stays open, drawn again
+    await tab.show(draw({ isInitializing: true }));
+    expect([all("option"), said()]).toEqual([[], "common.loading"]);
+    await tab.show(draw({ readStatus: "Could not be read" }));
+    expect([all("option"), said()]).toEqual([[], "Could not be read"]);
   }
 );
