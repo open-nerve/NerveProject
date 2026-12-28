@@ -1,4 +1,4 @@
-// Package usecase is what TestWantNoneRefusesANameNoFakeLogs reads: a use case
+// Package usecase is what TestWantNone reads: a use case
 // over ports, and their fakes in its test file.
 package usecase
 
