@@ -7,7 +7,7 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
+import { byId, expectCellPage, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
 import { bearer } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
 import { groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
@@ -127,7 +127,9 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
           sub_group_key: key,
           cursor,
         });
-        expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
+        // both cells of high count the two that have both labels
+        const totals = { cell: ids.length, group: priority === "high" ? 3 : 2, lane: key === "none" ? 1 : 3, list: 5 };
+        expectCellPage(page, [id], totals, index < ids.length - 2);
         cursor = page.next_cursor;
       }
     }
