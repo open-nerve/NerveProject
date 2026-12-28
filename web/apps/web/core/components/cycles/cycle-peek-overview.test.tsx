@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
-import { button, draw, host } from "@/lib/fake-dom";
+import { button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclePeekOverview } from "./cycle-peek-overview";
@@ -81,6 +81,19 @@ it.each(["cycle", "progress"])(
     expect(sidebar()).toBe("gone of p-web");
   }
 );
+
+it("keeps the sidebar as nerve fails to give the cycle again, and says so above it", async () => {
+  vi.useFakeTimers();
+  await previewing("?peekCycle=cold");
+  for (const what of ["cycle", "progress"]) await held.cycles.answer(what, {});
+  await settle(5_000);
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await settle();
+  expect(held.cycles.asked()).toHaveLength(4);
+  await held.cycles.refuse("cycle", refusal(503, "server_busy"));
+  expect(sidebar()).toBe("cold of p-web");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
+});
 
 it("closes while it says nerve does not find the cycle", async () => {
   await previewing("?peekCycle=gone");

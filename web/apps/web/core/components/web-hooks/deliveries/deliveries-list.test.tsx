@@ -250,11 +250,12 @@ it.each([
   expect(host.textContent).toContain(`${D}.no_response`);
 });
 
-it("reads the first page again on Refresh; why nerve could not read the log, with a retry", async () => {
+it("reads the first page again on Refresh; the rows held stay, with why nerve could not, and a retry", async () => {
   await shown({ data: [deliveryOf(1)], next_cursor: "c-1" });
   await press(`${D}.refresh`);
   await answer(logReads, problem(503, "server_busy"), 1);
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("common.reread_failederrors.server_busycommon.retry");
+  expect(rows()).toHaveLength(1);
   expect(logReads().map((call) => call.query)).toEqual([{}, {}]);
   await press("common.retry");
   await answer(logReads, json(200, { data: [deliveryOf(2), deliveryOf(1)], next_cursor: null }), 2);

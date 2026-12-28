@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
@@ -85,31 +85,35 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
           {t("workspace_settings.settings.webhooks.deliveries.not_owner")}
         </p>
       )}
-      {read.error !== undefined && <ReadFailure error={read.error} onRetry={() => void read.mutate()} />}
-      {read.error === undefined && page === undefined && (
-        <div className="grid place-items-center p-4">
-          <LogoSpinner />
-        </div>
-      )}
-      {read.error === undefined && page !== undefined && (
-        <>
-          {page.data.length === 0 && page.next_cursor === null && (
-            <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.deliveries.empty")}</p>
-          )}
-          {page.data.length > 0 && (
-            <ul>
-              {page.data.map((delivery) => (
-                <DeliveryRow key={delivery.id} delivery={delivery} />
-              ))}
-            </ul>
-          )}
-          {page.next_cursor !== null && (
-            <Button variant="secondary" disabled={olderOut > 0} onClick={() => void older()}>
-              {t("workspace_settings.settings.webhooks.deliveries.older")}
-            </Button>
-          )}
-        </>
-      )}
+      <ReadGate
+        reads={[read]}
+        held={page}
+        loader={
+          <div className="grid place-items-center p-4">
+            <LogoSpinner />
+          </div>
+        }
+      >
+        {(held) => (
+          <>
+            {held.data.length === 0 && held.next_cursor === null && (
+              <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.deliveries.empty")}</p>
+            )}
+            {held.data.length > 0 && (
+              <ul>
+                {held.data.map((delivery) => (
+                  <DeliveryRow key={delivery.id} delivery={delivery} />
+                ))}
+              </ul>
+            )}
+            {held.next_cursor !== null && (
+              <Button variant="secondary" disabled={olderOut > 0} onClick={() => void older()}>
+                {t("workspace_settings.settings.webhooks.deliveries.older")}
+              </Button>
+            )}
+          </>
+        )}
+      </ReadGate>
     </div>
   );
 });

@@ -14,6 +14,10 @@ export type PageRead = Pick<SWRResponse, "error" | "mutate">;
  */
 export const pageRead = ({ error, mutate }: PageRead): PageRead => ({ error, mutate });
 
+/** The reads that have given nothing yet: one that failed as it read again has, and what it gave stays. */
+export const unanswered = <T extends PageRead & { data?: unknown }>(reads: readonly T[]) =>
+  reads.filter((read) => read.data === undefined);
+
 /** Why the first of reads that failed did, and the read again of each that did; none while none did. */
 export function failureOf(reads: readonly (PageRead | undefined)[]): { error: unknown; retry: () => void } | undefined {
   const failed = reads.filter((read) => read?.error !== undefined);

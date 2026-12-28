@@ -11,9 +11,11 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { ReadFailure } from "@/components/common/read-failure";
+import { RereadFailure } from "@/components/common/reread-failure";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 // lib
+import { failureOf, unanswered } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { CycleDetailsSidebar } from "./progress-sidebar/root";
@@ -59,7 +61,9 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
 
   if (!peekCycle) return null;
 
-  const failed = [read, progress].filter((fetch) => fetch.error !== undefined);
+  const reads = [read, progress];
+  const unread = failureOf(unanswered(reads));
+  const reread = failureOf(reads);
   // the route's project's cycles alone, as a cycle's own page: one of another project is not found here
   const held = getCycleById(peekCycle);
   const isElsewhere = held !== undefined && held.project_id !== projectId;
@@ -72,7 +76,7 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
     >
-      {isElsewhere || failed.length > 0 ? (
+      {isElsewhere || unread ? (
         <>
           {/* the sidebar's close, which the panel has without the sidebar */}
           <button
@@ -88,20 +92,23 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
               {t("project_cycles.not_found.title")}
             </div>
           ) : (
-            <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+            unread && <ReadFailure error={unread.error} onRetry={unread.retry} />
           )}
         </>
       ) : (
-        // Keyed by the cycle previewed (v0 design 7.7), as a cycle's own page is: the preview of another mounts its
-        // sidebar afresh, so nothing of the cycle before (days picked, a change of days still out, its progress' tab)
-        // carries into it.
-        <CycleDetailsSidebar
-          key={peekCycle}
-          handleClose={handleClose}
-          projectId={projectId}
-          workspaceSlug={workspaceSlug}
-          cycleId={peekCycle}
-        />
+        <>
+          {reread && <RereadFailure error={reread.error} onRetry={reread.retry} />}
+          {/* Keyed by the cycle previewed (v0 design 7.7), as a cycle's own page is: the preview of another mounts its
+          sidebar afresh, so nothing of the cycle before (days picked, a change of days still out, its progress' tab)
+          carries into it. */}
+          <CycleDetailsSidebar
+            key={peekCycle}
+            handleClose={handleClose}
+            projectId={projectId}
+            workspaceSlug={workspaceSlug}
+            cycleId={peekCycle}
+          />
+        </>
       )}
     </div>
   );

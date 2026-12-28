@@ -215,6 +215,17 @@ describe("IntakeSidebar's list", () => {
     expect(rowNames()).toEqual(["WEB-1 One"]);
   });
 
+  it("keeps the rows as nerve fails to give them again, and says so above them", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([one, two]));
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    (await listRead(1)).answer(problem(503, "server_busy"));
+    await settle();
+    expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+    expect(failure()?.textContent).toContain("common.reread_failed");
+  });
+
   it("says each tab's own empty state, and that no work item matches filters of the tab's own", async () => {
     await render();
     await answer(await listRead(0), pageOf([]));

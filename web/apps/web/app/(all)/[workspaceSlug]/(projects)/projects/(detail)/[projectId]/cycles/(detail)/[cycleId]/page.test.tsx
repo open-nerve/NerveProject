@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState, type ComponentType } from "react";
+import { act, Fragment, useState, type ComponentType, type ReactNode } from "react";
 import { observable, runInAction } from "mobx";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
+import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 import { button, draw, host, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
+import { pageRead } from "@/lib/page-read";
+import { useSessionSWR } from "@/lib/use-session-swr";
 import { cycleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -165,7 +168,13 @@ const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
  * The caller of a role in acme and in web, at the page of web's cycle of name: the cycles listed are web's Alpha and
  * Beta (not archived, in nerve's order), the page's own one too unless unlisted (its read then gives it).
  */
-async function opened(caller: Caller, name: string, fields: Partial<Cycle> = {}, unlisted = false) {
+async function opened(
+  caller: Caller,
+  name: string,
+  fields: Partial<Cycle> = {},
+  unlisted = false,
+  Shell: ComponentType<{ children?: ReactNode }> = Fragment
+) {
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects });
   const alpha = cycleOf(web, "Alpha", { status: "upcoming" });
@@ -178,7 +187,11 @@ async function opened(caller: Caller, name: string, fields: Partial<Cycle> = {},
         <Routes>
           <Route
             path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
-            element={<RouteOf Component={routeOf(Layout)} />}
+            element={
+              <Shell>
+                <RouteOf Component={routeOf(Layout)} />
+              </Shell>
+            }
           >
             <Route index element={<RouteOf Component={routeOf(Page)} />} />
           </Route>
@@ -257,6 +270,39 @@ it.each([
   await settle();
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(sidebar()).toBe(cycle.id);
+});
+
+/** The project's wrapper: it reads the project's cycles too, and hands its read to the pages inside. */
+function ProjectShell({ children }: { children?: ReactNode }) {
+  const cycles = useSessionSWR(["PROJECT_CYCLES", useParams().projectId], (id) => held.cycles.fetchCycles(id));
+  return <ShellReadsProvider reads={{ cycles: pageRead(cycles) }}>{children}</ShellReadsProvider>;
+}
+
+it.each([
+  { failing: "cycle", shell: Fragment, lines: 1 },
+  { failing: "progress", shell: Fragment, lines: 1 },
+  { failing: "list", shell: Fragment, lines: 1 },
+  // the line of the page's work items says it (IssueListFrame), which this test stands in for
+  { failing: "list", shell: ProjectShell, lines: 0 },
+])("keeps the page as the $failing it has cannot be read again, $lines line saying so", async (row) => {
+  const { cycle, web } = await opened(its.member, "Gamma", { status: "upcoming" }, true, row.shell);
+  await held.cycles.answer("cycle", cycle);
+  await settle();
+  for (const what of ["progress", "list"]) await held.cycles.answer(what, {});
+  await settle(5_000);
+  const before = held.cycles.asked().length;
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await settle();
+  const again = [`cycle of ${cycle.id}`, `progress of ${cycle.id}`, `list of ${web.id}`];
+  expect(held.cycles.asked().slice(before).toSorted()).toEqual(again.toSorted());
+  await held.cycles.refuse(row.failing, refusal(503, "server_busy"));
+  await settle();
+  expect([sidebar(), host.querySelector("[data-work-items]")]).toEqual([cycle.id, expect.anything()]);
+  // one mount: what the person has open in the page stays
+  expect(held.sidebars).toEqual([cycle.id]);
+  const lines = [...host.querySelectorAll('[role="alert"]')];
+  expect(lines).toHaveLength(row.lines);
+  for (const line of lines) expect(line.textContent).toContain("common.reread_failed");
 });
 
 /** Chooses the item of title in the menu of the header's quick actions. */

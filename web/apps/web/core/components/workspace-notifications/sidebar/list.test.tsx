@@ -92,6 +92,17 @@ describe("NotificationList", () => {
     expect(cards(host)).toEqual(["WEB-1 One"]);
   });
 
+  it("keeps the cards as nerve fails to give them again, and says so above them", async () => {
+    await renderList();
+    await answer(await listRead(nerve(), 0), pageOf([one]));
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    (await listRead(nerve(), 1)).answer(problem(503, "server_busy"));
+    await settle();
+    expect(cards(host)).toEqual(["WEB-1 One"]);
+    expect(failure()?.textContent).toContain("common.reread_failed");
+  });
+
   it("says each tab's own empty state", async () => {
     await renderList();
     await answer(await listRead(nerve(), 0), pageOf([]));

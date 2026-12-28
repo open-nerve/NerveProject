@@ -8,17 +8,20 @@ import { Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
 import { ReadFailure } from "@/components/common/read-failure";
+import { RereadFailure } from "@/components/common/reread-failure";
 import { PageHead } from "@/components/core/page-title";
 import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
 import { problemCode } from "@/lib/api-error";
+import { failureOf, unanswered, type PageRead } from "@/lib/page-read";
 // local imports
 import type { PlanningPageChrome } from "./planning-page-chrome";
 import { usePlanningSidebar } from "./use-planning-sidebar";
 
-type Read = { data?: unknown; error?: unknown; mutate: () => Promise<unknown> };
+type Read = PageRead & { data?: unknown };
 
 type Props = {
   chrome: PlanningPageChrome;
@@ -37,7 +40,8 @@ type Props = {
 /**
  * What a cycle's or a module's page shows of what it reads: that nerve finds no such one in the project (deleted, or
  * never there), with the way back to its list; why nerve could not read one of them, with a retry; that nerve's first
- * answer is out; else its work items, and its progress sidebar on their right while it is open.
+ * answer is out; else its work items, and its progress sidebar on their right while it is open, both kept, under a line
+ * that says so, as a read of what the page has fails.
  */
 export const PlanningPageBody = observer(function PlanningPageBody(props: Props) {
   const { chrome, workspaceSlug, projectId, entity, reads, sidebar, children } = props;
@@ -46,11 +50,11 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   const navigate = useNavigate();
   const { getProjectById } = useProject();
   const { isOpen, toggle } = usePlanningSidebar(chrome);
+  const shell = Object.values(useShellReads()).map((read) => read.error);
 
-  const failed = reads.filter((read) => read.error !== undefined);
   // nerve has no such one: it said so, it deleted it since, or it gave one of another project
   if (
-    failed.some((read) => problemCode(read.error) === notFound.code) ||
+    reads.some((read) => problemCode(read.error) === notFound.code) ||
     (entity === undefined && reads[0].data !== undefined)
   )
     return (
@@ -65,8 +69,8 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
       />
     );
 
-  if (failed.length > 0)
-    return <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((read) => void read.mutate())} />;
+  const unread = failureOf(unanswered(reads));
+  if (unread) return <ReadFailure error={unread.error} onRetry={unread.retry} />;
 
   if (entity === undefined)
     return (
@@ -76,22 +80,27 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
       </Loader>
     );
 
+  // the project's list, which its wrapper reads too, the line of the page's work items says (IssueListFrame)
+  const reread = failureOf(reads.filter((read) => !shell.includes(read.error)));
   const project = getProjectById(projectId);
   return (
     <>
       <PageHead title={project ? `${project.name} - ${entity.name}` : undefined} />
-      <div className="flex h-full w-full">
-        {children}
-        {isOpen && (
-          <div
-            className={cn(
-              "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
-              shape.className
-            )}
-          >
-            {sidebar(toggle)}
-          </div>
-        )}
+      <div className="flex h-full w-full flex-col">
+        {reread && <RereadFailure error={reread.error} onRetry={reread.retry} />}
+        <div className="relative flex min-h-0 w-full flex-1">
+          {children}
+          {isOpen && (
+            <div
+              className={cn(
+                "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
+                shape.className
+              )}
+            >
+              {sidebar(toggle)}
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

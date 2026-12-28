@@ -11,6 +11,7 @@ import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { Loader } from "@nerve/ui";
 // components
 import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { IntakeSidebarLoader } from "@/components/ui/loader/layouts/project-intake/intake-sidebar-loader";
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
@@ -59,7 +60,7 @@ type Props = {
 /**
  * The list of the intake page's tab (P5a spec 2.5, 2.7, R6): the project's work items its filters select, as nerve
  * gives them 50 at a time. Until nerve answers, a wait (IntakeSidebarLoader); why nerve could not read it, with a retry
- * (never a wait that does not end); with no work item, the tab's own empty state, or that none matches filters of the
+ * (ReadGate: never a wait that does not end, and never in place of the rows held); with no work item, the tab's own empty state, or that none matches filters of the
  * tab's own; else a row for each (IntakeListItem). As its end comes into view, it reads the next page by nerve's
  * cursor, while nerve gives one and no read of it is out (fetchMore, which adds the page only if the list still ends
  * there); why nerve could not, there with a retry, and it reads again too as the end comes back into view. A page of no
@@ -92,50 +93,54 @@ export const IntakeList = observer(function IntakeList(props: Props) {
   }, [page, fetchMore, projectId, filters]);
   useIntersectionObserver(container, end, readMore, "20%");
 
-  if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
-  if (page === undefined) return <IntakeSidebarLoader />;
-  if (page.data.length === 0 && !cursor) {
-    const empty = EMPTY[customized(filters) ? "filtered" : filters.tab];
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <EmptyStateDetailed
-          assetKey={empty.asset}
-          title={t(empty.title)}
-          description={t(empty.description)}
-          assetClassName="size-20"
-          rootClassName="px-page-x"
-        />
-      </div>
-    );
-  }
+  const empty = EMPTY[customized(filters) ? "filtered" : filters.tab];
   return (
-    <div ref={container} className="vertical-scrollbar scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
-      <ul>
-        {page.data.map((row) => (
-          <li key={row.id}>
-            <IntakeListItem
-              workspaceSlug={workspaceSlug}
-              projectId={projectId}
-              row={row}
-              selected={row.id === selectedId}
-              onOpen={onOpen}
+    <ReadGate reads={[read]} held={page} loader={<IntakeSidebarLoader />}>
+      {(held) =>
+        held.data.length === 0 && !cursor ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <EmptyStateDetailed
+              assetKey={empty.asset}
+              title={t(empty.title)}
+              description={t(empty.description)}
+              assetClassName="size-20"
+              rootClassName="px-page-x"
             />
-          </li>
-        ))}
-      </ul>
-      <div ref={setEnd}>
-        {cursor &&
-          (failure?.page === page ? (
-            <div className="px-2 py-4">
-              <ReadFailure error={failure.error} onRetry={readMore} />
+          </div>
+        ) : (
+          <div
+            ref={container}
+            className="vertical-scrollbar scrollbar-md h-full w-full overflow-hidden overflow-y-auto"
+          >
+            <ul>
+              {held.data.map((row) => (
+                <li key={row.id}>
+                  <IntakeListItem
+                    workspaceSlug={workspaceSlug}
+                    projectId={projectId}
+                    row={row}
+                    selected={row.id === selectedId}
+                    onOpen={onOpen}
+                  />
+                </li>
+              ))}
+            </ul>
+            <div ref={setEnd}>
+              {cursor &&
+                (failure?.page === held ? (
+                  <div className="px-2 py-4">
+                    <ReadFailure error={failure.error} onRetry={readMore} />
+                  </div>
+                ) : (
+                  <Loader className="mx-auto w-full space-y-4 px-2 py-4">
+                    <Loader.Item height="64px" width="w-100" />
+                    <Loader.Item height="64px" width="w-100" />
+                  </Loader>
+                ))}
             </div>
-          ) : (
-            <Loader className="mx-auto w-full space-y-4 px-2 py-4">
-              <Loader.Item height="64px" width="w-100" />
-              <Loader.Item height="64px" width="w-100" />
-            </Loader>
-          ))}
-      </div>
-    </div>
+          </div>
+        )
+      }
+    </ReadGate>
   );
 });

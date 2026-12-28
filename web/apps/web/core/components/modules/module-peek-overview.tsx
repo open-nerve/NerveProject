@@ -11,10 +11,12 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { ReadFailure } from "@/components/common/read-failure";
+import { RereadFailure } from "@/components/common/reread-failure";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
+import { failureOf, unanswered } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { ModuleDetailsSidebar } from "./progress-sidebar/root";
@@ -63,7 +65,9 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
 
   if (!previewed) return null;
 
-  const failed = [read, progress, links].filter((fetch) => fetch.error !== undefined);
+  const reads = [read, progress, links];
+  const unread = failureOf(unanswered(reads));
+  const reread = failureOf(reads);
   // the route's project's modules alone, as a module's own page: one of another project is not found here
   const held = getModuleById(previewed);
   const isElsewhere = held !== undefined && held.project_id !== projectId;
@@ -76,7 +80,7 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
     >
-      {isElsewhere || failed.length > 0 ? (
+      {isElsewhere || unread ? (
         <>
           {/* the sidebar's close, which the panel has without the sidebar */}
           <button
@@ -92,20 +96,23 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
               {t("project_module.not_found.title")}
             </div>
           ) : (
-            <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+            unread && <ReadFailure error={unread.error} onRetry={unread.retry} />
           )}
         </>
       ) : (
-        // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its
-        // sidebar afresh, so nothing of the module before (days picked, a change still out, its progress' tab)
-        // carries into it.
-        <ModuleDetailsSidebar
-          key={previewed}
-          moduleId={previewed}
-          projectId={projectId}
-          workspaceSlug={workspaceSlug}
-          handleClose={handleClose}
-        />
+        <>
+          {reread && <RereadFailure error={reread.error} onRetry={reread.retry} />}
+          {/* Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its
+          sidebar afresh, so nothing of the module before (days picked, a change still out, its progress' tab)
+          carries into it. */}
+          <ModuleDetailsSidebar
+            key={previewed}
+            moduleId={previewed}
+            projectId={projectId}
+            workspaceSlug={workspaceSlug}
+            handleClose={handleClose}
+          />
+        </>
       )}
     </div>
   );
