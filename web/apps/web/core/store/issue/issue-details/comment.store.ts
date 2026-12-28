@@ -53,7 +53,7 @@ export class IssueCommentStore {
       let rows: IssueComment[] = [];
       const seen = new Set<string>();
       const pageFrom = async (cursor: string | undefined): Promise<Comments> => {
-        const page = await this.root.commentApi.getIssueComments(id, cursor === undefined ? {} : { cursor });
+        const page = await this.root.commentApi.list(id, cursor === undefined ? {} : { cursor });
         if (!read.isCurrent()) throw new SessionChangedError();
         this.validate(page.data, id);
         rows = merged(rows, page.data);
@@ -117,7 +117,7 @@ export class IssueCommentStore {
       project,
       id,
       () =>
-        this.root.commentApi.createIssueComment(id, {
+        this.root.commentApi.create(id, {
           comment_html: body.comment_html,
           attachment_ids: body.attachment_ids,
         }),
@@ -139,7 +139,7 @@ export class IssueCommentStore {
       ws,
       project,
       id,
-      () => this.root.commentApi.patchIssueComment(commentId, { comment_html: body.comment_html }),
+      () => this.root.commentApi.update(commentId, { comment_html: body.comment_html }),
       (answer, held) => {
         this.validate([answer], id);
         if (answer.id !== commentId) throw new SessionChangedError();
@@ -158,7 +158,7 @@ export class IssueCommentStore {
       ws,
       project,
       id,
-      () => this.root.commentApi.deleteIssueComment(commentId),
+      () => this.root.commentApi.delete(commentId),
       (_, held) => ({ ...held, data: held.data.filter((row) => row.id !== commentId) }),
       { commentId, onConfirmed }
     );

@@ -1,8 +1,9 @@
 {
-  "extends": "@nerve/typescript-config/react-library.json",
+  "extends": "@nerve/typescript-config/base.json",
   "include": ["src"],
   "compilerOptions": {
-    "exactOptionalPropertyTypes": false
+    "exactOptionalPropertyTypes": false,
+    "lib": ["es2023", "DOM", "DOM.Iterable"]
   },
   "exclude": ["dist", "node_modules"]
 }

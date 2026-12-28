@@ -13,7 +13,7 @@ import {
   VideoOutline,
   X,
 } from "@makeplane/propel/icons";
-import { getIconForLink } from "./get-icon-for-link";
+import { getIconForLink } from "./icon-for-link";
 
 it.each([
   ["https://github.com/open-nerve", Github, "the site's"],

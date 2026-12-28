@@ -10,7 +10,7 @@ import { EmptyStores } from "@/hooks/store/fake-stores";
 import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
 import { listedModules } from "./fake-module-lists";
 import { ModuleListItem } from "./module-list-item";
@@ -27,7 +27,7 @@ import { useModuleDisplay } from "./use-module-display";
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   setLayout: undefined as ((layout: "list" | "board") => void) | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));

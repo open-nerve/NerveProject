@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { reaction } from "mobx";
 import { describe, expect, it, vi } from "vitest";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 
 // A modules list's favorites filter (M7/P7 spec 2.6, R17): whether the list shows the caller's favorites alone, kept by
 // the project's id and the list for the session, apart from the filters of the module's own fields; clearing the

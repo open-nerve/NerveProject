@@ -8,7 +8,7 @@ import { button, draw, host, strike } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { ModulesListMobileHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(list)/mobile-header";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
 import { listedModules } from "./fake-module-lists";
 import { ModuleViewHeader } from "./module-view-header";
@@ -23,7 +23,7 @@ import { ModulesListView } from "./modules-list-view";
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
 }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));

@@ -24,7 +24,7 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useSize from "@/hooks/use-window-size";
 import { startOfToday } from "@/lib/today";
 // store
-import type { ICalendarStore } from "@/store/issue/issue_calendar_view.store";
+import type { ICalendarStore } from "@/store/issue/issue-calendar-view.store";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
 import type { TUpdateCalendarDisplay } from "./dropdowns";

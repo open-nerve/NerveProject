@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-export * from "./issue_comment";
+export * from "./issue-comment";
 
 /** A display entry refers to a native resource, never a second copy of that resource. */
 export type TIssueActivityComment = {

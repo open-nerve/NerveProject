@@ -5,7 +5,7 @@
 
 import { reaction } from "mobx";
 import { describe, expect, it, vi } from "vitest";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 
 // What each project's modules list and archive are filtered and searched by (P6a spec 2.4, R4), kept by the
 // project's id for the session: every reader and change takes it from its caller (the route's). The store is built

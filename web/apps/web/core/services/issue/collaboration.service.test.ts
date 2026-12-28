@@ -31,7 +31,7 @@ const cases: {
 }[] = [
   {
     name: "list description versions",
-    run: (s) => new WorkItemVersionService(s).listDescriptionVersions("x", { cursor: "opaque+/=", limit: 2 }),
+    run: (s) => new WorkItemVersionService(s).list("x", { cursor: "opaque+/=", limit: 2 }),
     endpoint: ["GET", "/api/v0/issues/x/description-versions"],
     answer: { data: [], next_cursor: "next+/=" },
     status: 200,
@@ -42,7 +42,7 @@ const cases: {
   },
   {
     name: "get description version",
-    run: (s) => new WorkItemVersionService(s).retrieveDescriptionVersion("version-z"),
+    run: (s) => new WorkItemVersionService(s).get("version-z"),
     endpoint: ["GET", "/api/v0/issue-description-versions/version-z"],
     answer: {
       id: "version-z",
@@ -56,7 +56,7 @@ const cases: {
   },
   {
     name: "list activities",
-    run: (s) => new IssueActivityService(s).getIssueActivities("x", { limit: 3, cursor: "opaque+/=" }),
+    run: (s) => new IssueActivityService(s).list("x", { limit: 3, cursor: "opaque+/=" }),
     endpoint: ["GET", "/api/v0/issues/x/activities"],
     answer: { data: [issueActivityOf("activity")], next_cursor: "next+/=" },
     status: 200,
@@ -67,7 +67,7 @@ const cases: {
   },
   {
     name: "list",
-    run: (s) => new IssueCommentService(s).getIssueComments("x", { limit: 2, cursor: "next+/=" }),
+    run: (s) => new IssueCommentService(s).list("x", { limit: 2, cursor: "next+/=" }),
     endpoint: ["GET", "/api/v0/issues/x/comments"],
     answer: page,
     status: 200,
@@ -78,7 +78,7 @@ const cases: {
   },
   {
     name: "create",
-    run: (s) => new IssueCommentService(s).createIssueComment("x", { comment_html: "<p>new</p>" }),
+    run: (s) => new IssueCommentService(s).create("x", { comment_html: "<p>new</p>" }),
     endpoint: ["POST", "/api/v0/issues/x/comments"],
     body: { comment_html: "<p>new</p>" },
     answer: comment,
@@ -86,7 +86,7 @@ const cases: {
   },
   {
     name: "update",
-    run: (s) => new IssueCommentService(s).patchIssueComment(comment.id, { comment_html: "<p>edit</p>" }),
+    run: (s) => new IssueCommentService(s).update(comment.id, { comment_html: "<p>edit</p>" }),
     endpoint: ["PATCH", "/api/v0/issue-comments/comment-z"],
     body: { comment_html: "<p>edit</p>" },
     answer: comment,
@@ -94,7 +94,7 @@ const cases: {
   },
   {
     name: "delete",
-    run: (s) => new IssueCommentService(s).deleteIssueComment(comment.id),
+    run: (s) => new IssueCommentService(s).delete(comment.id),
     endpoint: ["DELETE", "/api/v0/issue-comments/comment-z"],
     status: 204,
   },
@@ -114,14 +114,14 @@ const cases: {
   },
   {
     name: "list issue reactions",
-    run: (s) => new IssueReactionService(s).listIssueReactions("x"),
+    run: (s) => new IssueReactionService(s).list("x"),
     endpoint: ["GET", "/api/v0/issues/x/reactions"],
     answer: { data: [issueReactionOf("reaction")] },
     status: 200,
   },
   {
     name: "add issue reaction",
-    run: (s) => new IssueReactionService(s).createIssueReaction("x", { reaction: "128077" }),
+    run: (s) => new IssueReactionService(s).add("x", { reaction: "128077" }),
     endpoint: ["POST", "/api/v0/issues/x/reactions"],
     body: { reaction: "128077" },
     answer: issueReactionOf("reaction"),
@@ -129,7 +129,7 @@ const cases: {
   },
   {
     name: "remove issue reaction",
-    run: (s) => new IssueReactionService(s).deleteIssueReaction("x", "128077"),
+    run: (s) => new IssueReactionService(s).remove("x", "128077"),
     endpoint: ["DELETE", "/api/v0/issues/x/reactions/128077"],
     status: 204,
   },

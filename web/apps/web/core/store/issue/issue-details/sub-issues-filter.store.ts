@@ -16,7 +16,7 @@ import type {
   ISubWorkItemFilters,
 } from "@nerve/types";
 import { getFilteredWorkItems, getGroupedWorkItemIds, updateSubWorkItemFilters } from "./sub-work-item-lists";
-import type { IssueSubIssuesStore } from "./sub_issues.store";
+import type { IssueSubIssuesStore } from "./sub-issues.store";
 
 export class WorkItemSubIssueFiltersStore {
   // observables

@@ -36,7 +36,7 @@ export class IssueReactionStore {
   fetchReactions = async (ws: string, project: string, id: string): Promise<IssueReaction[]> => {
     const resource = this.resources.entry(ws, project, id);
     const value = await resource.fetch(async (read) => {
-      const answer = await this.root.reactionApi.listIssueReactions(id);
+      const answer = await this.root.reactionApi.list(id);
       if (!read.isCurrent()) throw new SessionChangedError();
       this.validate(answer.data, id);
       return answer.data;
@@ -65,7 +65,7 @@ export class IssueReactionStore {
       ws,
       project,
       id,
-      () => this.root.reactionApi.createIssueReaction(id, { reaction }),
+      () => this.root.reactionApi.add(id, { reaction }),
       (answer, held) => {
         this.validate([answer], id);
         if (answer.actor_id !== this.root.currentUserId || answer.reaction !== reaction)
@@ -80,7 +80,7 @@ export class IssueReactionStore {
       ws,
       project,
       id,
-      () => this.root.reactionApi.deleteIssueReaction(id, reaction),
+      () => this.root.reactionApi.remove(id, reaction),
       (_, held) => held.filter((row) => row.actor_id !== actorId || row.reaction !== reaction)
     );
   };
