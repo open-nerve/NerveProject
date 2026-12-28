@@ -82,6 +82,7 @@ export class ImageSource {
           !!workspace && this.root.projectRoot.project.getProjectById(source.projectID)?.workspace_id === workspace.id
         );
       case "member":
+        // fewer than nerve's workspace_member.list allows, never another: store/user/access-rules.test.ts holds it
         return isMemberOrAdmin(workspace?.role);
       default:
         return source satisfies never;

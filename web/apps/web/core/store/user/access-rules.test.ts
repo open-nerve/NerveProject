@@ -12,6 +12,7 @@ import { allows, levelOf, RULES, type Action } from "@/lib/permissions";
 import { planningEntryOn, planningListRefusal } from "@/lib/planning-switch";
 import { viewEntryOn, workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views/views-entry";
 import { contentAssetTab } from "@/store/asset/fake-assets";
+import { ImageSource, type ProfileImageSource } from "@/store/asset/image-source";
 import { profileUploadPolicy, type ProfileUploadTarget } from "@/store/asset/upload-policy";
 import { allowsRole, scopeRole, type IssueListScope } from "@/store/issue/helpers/issue-list-read";
 import { detailOf } from "@/store/issue/intake/fake-intake";
@@ -312,6 +313,37 @@ describe("by the caller's roles, in an open page", () => {
     const offered = await whom(PAIRS, (pair) => inPage(pair, offers));
     for (const action of actions) expect(offered, action).toEqual(allowedIn(rules.project, action));
   });
+});
+
+/** By which of nerve's rules a page reads each profile image, and whom it is read for. */
+const IMAGES: [ProfileImageSource["kind"], string, WorkspaceRole[], (page: Page) => ProfileImageSource][] = [
+  ["workspace", "workspace.read", [20, 15, 5], ({ workspace }) => ({ kind: "workspace", workspaceID: workspace.id })],
+  [
+    "project",
+    "project.list",
+    [20, 15, 5],
+    ({ workspace, project }) => ({ kind: "project", workspaceID: workspace.id, projectID: project.id }),
+  ],
+  // For fewer than nerve gives the members to: the web asks for no other's picture for a guest (M5 P6 spec).
+  [
+    "member",
+    "workspace_member.list",
+    [20, 15],
+    ({ workspace }) => ({ kind: "member", workspaceID: workspace.id, memberID: other }),
+  ],
+];
+
+describe("the profile images", () => {
+  it.each(IMAGES)(
+    "the %s's is read by nerve's %s, for no one whom that refuses",
+    async (_, action, readers, sourceOf) => {
+      const offered = await whom([...ROLES], (role) =>
+        inPage([role, 5], (page) => new ImageSource(page.app, sourceOf(page)).allowed)
+      );
+      expect(offered).toEqual(readers);
+      expect(allowedIn(rules.workspace, action)).toEqual(expect.arrayContaining(offered));
+    }
+  );
 });
 
 // The rest of nerve's rules of a role, those the web's table has no row of. (project_visible is none: who sees the
