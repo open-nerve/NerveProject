@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -49,6 +50,10 @@ func updateWorkspace(store *fakeWorkspaces, auth shared.Authorizer, tx shared.Tx
 }
 func callerImageCall(user app.AccountState) string {
 	return fmt.Sprintf("LockCaller %s session %s token %s at %s", user.ID, uuid.Nil(), uuid.Nil(), clockNow.Format(time.RFC3339Nano))
+}
+
+func callerAccountCall(user app.AccountState) string {
+	return strings.Replace(callerImageCall(user), "LockCaller", "LockCallerAccount", 1)
 }
 
 // fakeCallerCheck logs whose credential it is asked of, and at what moment,

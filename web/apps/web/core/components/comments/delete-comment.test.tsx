@@ -166,12 +166,12 @@ for (const kind of ["page", "peek"] as const) {
         .forEach((control) => control.click())
     );
     await escape();
-    expect([...dialog()!.querySelectorAll("button")].map((control) => control.disabled)).toEqual([true, true]);
+    expect(dialog(), "neither cancelled nor sent again").not.toBeNull();
     expect(deletions()).toHaveLength(1);
     await act(async () => first.answer(problem(503, "server_busy")));
     await settle(500);
     expect(toasts).toEqual([refused]);
-    expect([...dialog()!.querySelectorAll("button")].map((control) => control.disabled)).toEqual([false, false]);
+    expect(button("cancel", dialog()!).disabled).toBe(false);
     expect(card()).not.toBeNull();
     expect(deletions()).toHaveLength(1);
     const focus = vi.spyOn(HTMLFormElement.prototype, "focus");

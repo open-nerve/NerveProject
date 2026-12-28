@@ -23,6 +23,7 @@ import (
 // Defines values for WebhookDeliveryError.
 const (
 	WebhookDeliveryErrorBlocked     WebhookDeliveryError = "blocked"
+	WebhookDeliveryErrorInternal    WebhookDeliveryError = "internal"
 	WebhookDeliveryErrorTimeout     WebhookDeliveryError = "timeout"
 	WebhookDeliveryErrorUnreachable WebhookDeliveryError = "unreachable"
 )
@@ -31,6 +32,8 @@ const (
 func (e WebhookDeliveryError) Valid() bool {
 	switch e {
 	case WebhookDeliveryErrorBlocked:
+		return true
+	case WebhookDeliveryErrorInternal:
 		return true
 	case WebhookDeliveryErrorTimeout:
 		return true
@@ -187,18 +190,18 @@ type WebhookCreate struct {
 	URL WebhookURL `json:"url"`
 }
 
-// WebhookDelivery A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller.
+// WebhookDelivery A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Or a delivery nerve gave up before it could send or record it, steps of its own failing (error_kind internal): it is not tried again. Its webhook is the one listed, and its owner the caller.
 type WebhookDelivery struct {
-	// Attempt Which attempt of the delivery it was, from 1.
+	// Attempt Which attempt of the delivery it was, from 1; of a delivery given up, the one nerve could not make or record.
 	Attempt int `json:"attempt"`
 
-	// CreatedAt When the request was sent, by the instance's business clock.
+	// CreatedAt When the request was logged or the delivery given up, by the instance's business clock.
 	CreatedAt time.Time `json:"created_at"`
 
 	// DeliveryID The delivery's id, the same on each of its attempts (X-Nerve-Delivery).
 	DeliveryID uuid.UUID `json:"delivery_id"`
 
-	// DurationMs How long the request took, in milliseconds.
+	// DurationMs How long the request took, in milliseconds; 0 when the delivery was given up.
 	DurationMs int `json:"duration_ms"`
 
 	// ErrorKind Why no status came; null when one did.
@@ -208,19 +211,22 @@ type WebhookDelivery struct {
 	EventID uuid.UUID `json:"event_id"`
 
 	// EventType The event's type (X-Nerve-Event); webhook.ping for a test delivery.
-	EventType string    `json:"event_type"`
-	ID        uuid.UUID `json:"id"`
+	EventType string `json:"event_type"`
 
-	// RequestBody The body sent, its first 64 KiB.
+	// GivenUpAfter How many times nerve tried before it gave the delivery up, for good; null on a request's row (error_kind other than internal).
+	GivenUpAfter nullable.Nullable[int] `json:"given_up_after"`
+	ID           uuid.UUID              `json:"id"`
+
+	// RequestBody The body sent, its first 64 KiB; empty when the delivery was given up.
 	RequestBody string `json:"request_body"`
 
-	// RequestHeaders The five headers the request was sent with, each as sent, the signature among them.
-	RequestHeaders WebhookDeliveryHeaders `json:"request_headers"`
+	// RequestHeaders The headers sent; null when the delivery was given up.
+	RequestHeaders nullable.Nullable[WebhookDeliveryHeaders] `json:"request_headers"`
 
 	// RequestTruncated Whether the body sent was longer than request_body.
 	RequestTruncated bool `json:"request_truncated"`
 
-	// RequestURL The URL the request was sent to, the webhook's then.
+	// RequestURL The URL the request was sent to, or was for, the webhook's then.
 	RequestURL string `json:"request_url"`
 
 	// ResponseBody The first 4 KiB of the body the receiver answered, as text, NUL and bytes that are no UTF-8 replaced; null when no status came.
@@ -230,7 +236,7 @@ type WebhookDelivery struct {
 	ResponseStatus nullable.Nullable[int] `json:"response_status"`
 }
 
-// WebhookDeliveryError Why a request has no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed.
+// WebhookDeliveryError Why there is no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed; internal, steps of nerve's own failed again and again, not the receiver, and nerve gave the delivery up: it is not tried again. The instance's log has why, an ERROR line with the delivery's id.
 type WebhookDeliveryError string
 
 // WebhookDeliveryHeaders The five headers the request was sent with, each as sent, the signature among them.

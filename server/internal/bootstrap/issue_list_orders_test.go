@@ -150,14 +150,14 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 					if id, exists := labels[name]; exists {
 						target = id
 					} else {
-						listSeedSQL(t, w, "INSERT INTO labels(id,workspace_id,project_id,name) VALUES($1,$2,$3,$4)", target, w.acme, w.web, name)
+						insertLabel(t, w.pool, target, w.acme, w.web, name)
 						labels[name] = target
 					}
-					listSeedSQL(t, w, "INSERT INTO issue_labels(id,workspace_id,project_id,issue_id,label_id) VALUES($1,$2,$3,$4,$5)", uuid.NewV7(), w.acme, w.web, r.ID, target)
+					insertIssueLabel(t, w.pool, itemPlace{w.acme, w.web, r.ID}, target)
 					want.labels = append(want.labels, target)
 				} else {
 					insertUser(t, w.pool, target, name, columns{"email": target.String() + "@example.com"})
-					listSeedSQL(t, w, "INSERT INTO issue_assignees(id,workspace_id,project_id,issue_id,assignee_id) VALUES($1,$2,$3,$4,$5)", uuid.NewV7(), w.acme, w.web, r.ID, target)
+					insertIssueAssignee(t, w.pool, itemPlace{w.acme, w.web, r.ID}, target)
 					want.assignees = append(want.assignees, target)
 				}
 			}
@@ -211,8 +211,11 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 				t.Fatal(err)
 			}
 			for link := int64(0); link <= want.links; link++ {
-				listSeedSQL(t, w, `INSERT INTO issue_links(id,workspace_id,project_id,issue_id,url,created_by_id,deleted_at)
-                    VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now() END)`, uuid.NewV7(), w.acme, w.web, r.ID, fmt.Sprintf("https://example.com/%s/%d", r.ID, link), w.ids["alice"], link == want.links)
+				more := columns{"created_by_id": w.ids["alice"]}
+				if link == want.links {
+					more["deleted_at"] = time.Now()
+				}
+				insertIssueLink(t, w.pool, itemPlace{w.acme, w.web, r.ID}, fmt.Sprintf("https://example.com/%s/%d", r.ID, link), more)
 			}
 		case "sub_issues_count":
 			want.children = []int{0, 0, 1, 2}[n]
@@ -229,7 +232,7 @@ func seedListOrder(t *testing.T, sc *listOrderSample) (issueWorld, map[uuid.UUID
 			}
 		}
 		// A deleted relation must not remove the none group or alter a name key.
-		listSeedSQL(t, w, "INSERT INTO issue_labels(id,workspace_id,project_id,issue_id,label_id,deleted_at) VALUES($1,$2,$3,$4,$5,now())", uuid.NewV7(), w.acme, w.web, r.ID, w.bug)
+		insertIssueLabel(t, w.pool, itemPlace{w.acme, w.web, r.ID}, w.bug, columns{"deleted_at": time.Now()})
 		wants[r.ID] = want
 	}
 	if id, exists := targets["😀"]; exists {

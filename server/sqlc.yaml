@@ -164,6 +164,7 @@ sql:
       - migrations/sql/00056_webhook_webhook_logs.sql
       - migrations/sql/00057_webhook_webhooks_failing_since.sql
       - migrations/sql/00058_webhook_webhook_deliveries.sql
+      - migrations/sql/00069_webhook_webhook_logs_given_up.sql
     queries: internal/modules/webhook/adapter/postgres/queries
     gen:
       go:

@@ -115,3 +115,18 @@ func TestDeleteExpiredSessionsSkipsLockedRows(t *testing.T) {
 		t.Errorf("the next run = %d, %v; want the released session deleted", n, err)
 	}
 }
+
+// The cleanup deletes at most its limit whatever plan the planner picks, one
+// that rescans here (pgtest.Rescanning, M7-M8-05).
+func TestDeleteExpiredSessionsDeletesAtMostItsLimitWhateverThePlan(t *testing.T) {
+	s, pool := newStore(t)
+	alice := newUser("alice@corp.com")
+	mustCreate(t, s, alice)
+	for range 5 {
+		sessionUntil(t, s, alice, now.Add(-time.Hour))
+	}
+	n, err := postgresadapter.New(pgtest.Rescanning(t, pool)).DeleteExpiredSessions(context.Background(), now, 2)
+	if left := len(sessionIDs(t, pool)); err != nil || n != 2 || left != 3 {
+		t.Errorf("a call of 2 under a rescanning plan deleted %d, left %d, %v; want 2 and 3", n, left, err)
+	}
+}

@@ -11,7 +11,6 @@ type TControlLink = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   onClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   children: React.ReactNode;
   target?: string;
-  disabled?: boolean;
   className?: string;
   draggable?: boolean;
 };
@@ -20,7 +19,7 @@ export const ControlLink = React.forwardRef(function ControlLink(
   props: TControlLink,
   ref: React.ForwardedRef<HTMLAnchorElement>
 ) {
-  const { href, onClick, children, target = "_blank", disabled = false, className, draggable = false, ...rest } = props;
+  const { href, onClick, children, target = "_blank", className, draggable = false, ...rest } = props;
   const LEFT_CLICK_EVENT_CODE = 0;
 
   const handleOnClick = (event: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
@@ -30,17 +29,6 @@ export const ControlLink = React.forwardRef(function ControlLink(
       onClick(event);
     }
   };
-
-  // if disabled but still has a ref or a className then it has to be rendered without a href
-  if (disabled && (ref || className))
-    return (
-      <a ref={ref} className={className}>
-        {children}
-      </a>
-    );
-
-  // else if just disabled return without the parent wrapper
-  if (disabled) return <>{children}</>;
 
   return (
     <a

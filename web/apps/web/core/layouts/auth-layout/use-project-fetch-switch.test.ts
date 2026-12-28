@@ -6,6 +6,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { handed, response } from "@/lib/fake-session-swr";
 import { projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -53,7 +54,7 @@ function fetchedOf(fields: Partial<Project>) {
   const project = projectOf("WEB", acme.id, fields);
   stores.projects = [project];
   response.current = { data: project };
-  useProjectFetch("acme", project.id);
+  drawnOnce(() => useProjectFetch("acme", project.id));
   return { cycles: handed[5]?.[0] ?? null, modules: handed[6]?.[0] ?? null };
 }
 

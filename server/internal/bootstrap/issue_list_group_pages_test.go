@@ -67,6 +67,31 @@ func TestIssueListAllGroupingFields(t *testing.T) {
 		q.Set("group_key", f.w.ids["olga"].String())
 		checkListPages(t, f.w, "walt", project, q, nil, f.keys, f.rows)
 	})
+	t.Run("missing-cell", func(t *testing.T) {
+		q := maps.Clone(projectRaw)
+		q.Set("group_by", "priority")
+		q.Set("sub_group_by", "label_id")
+		empty := 0
+		for _, group := range f.groups["priority"].keys {
+			for _, lane := range f.groups["label_id"].keys {
+				of, across := listIntersection(projectIDs, f.groups["priority"].members[group]), f.groups["label_id"].members[lane]
+				if len(of) == 0 || len(listIntersection(projectIDs, across)) == 0 || len(listIntersection(of, across)) > 0 {
+					continue
+				}
+				empty++
+				q.Set("group_key", group)
+				q.Set("sub_group_key", lane)
+				checkListPages(t, f.w, "walt", project, q, nil, f.keys, f.rows)
+			}
+		}
+		if empty == 0 {
+			t.Fatal("no empty cell of a group and a lane that hold work items")
+		}
+		// of a group that holds some and a lane that holds none
+		q.Set("sub_group_by", "created_by_id")
+		q.Set("sub_group_key", f.w.ids["olga"].String())
+		checkListPages(t, f.w, "walt", project, q, nil, f.keys, f.rows)
+	})
 	t.Run("own-only", func(t *testing.T) {
 		listSeedSQL(t, f.w, "UPDATE project_members SET role=5 WHERE project_id=$1 AND member_id=$2", f.w.web, f.w.ids["walt"])
 		r := f.rows[f.ids[6]]

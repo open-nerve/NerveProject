@@ -52,8 +52,8 @@ describe("the menu of a tab of a project's header", () => {
     expect(menuOf({ ...DEFAULT_NAVIGATION, default_tab: "cycles" })).toContain("tab_navigation.clear_default");
   });
 
-  it("opens by a long press, a finger's only way to it, and marks no item until the keyboard comes to one", () => {
+  it("opens by a long press, a finger's only way to it", () => {
     menuOf(DEFAULT_NAVIGATION);
-    expect(drawn.menu).toMatchObject({ longPress: true, pointerMarksNone: true });
+    expect(drawn.menu).toMatchObject({ longPress: true });
   });
 });

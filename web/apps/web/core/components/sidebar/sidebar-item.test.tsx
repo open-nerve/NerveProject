@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { draw, host, settle } from "@/lib/fake-dom";
+import { draw, host, rest, settle } from "@/lib/fake-dom";
 import { AppSidebarItem } from "./sidebar-item";
 
 // An item of the app's bars as the trigger of a tooltip (the top navigation's inbox, T15's ruling): the real Propel
@@ -46,15 +46,7 @@ describe("AppSidebarItem, a link, as a tooltip's trigger", () => {
 
   it("opens the tooltip as the pointer rests on the link", async () => {
     await render();
-    // a mouse's, as a browser gives it: the pointer's events, then the mouse's; Base UI opens once it rests (mousemove)
-    await act(async () => {
-      link().dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
-      link().dispatchEvent(new MouseEvent("pointerenter"));
-      link().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-      link().dispatchEvent(new MouseEvent("mouseenter"));
-      link().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    });
-    await settle(1_000);
+    await rest(link());
     expect(tooltip()?.textContent).toBe("Inbox");
   });
 });

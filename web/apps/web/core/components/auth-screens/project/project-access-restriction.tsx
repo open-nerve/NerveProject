@@ -41,7 +41,7 @@ export const ProjectAccessRestriction = observer(function ProjectAccessRestricti
                 ? t("project_empty_state.no_access.cta_loading")
                 : t("project_empty_state.no_access.cta_primary"),
               onClick: props.handleJoinProject,
-              disabled: props.isJoinButtonDisabled,
+              loading: props.isJoinButtonDisabled,
             },
           ]}
         />

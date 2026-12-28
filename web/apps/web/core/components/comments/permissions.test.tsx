@@ -116,7 +116,8 @@ it.each([
     );
     const call = binding.tab!.nerve.to("/api/v0/issue-comments/comment")[0]!;
     expect(call.method).toBe("DELETE");
-    expect([cancel.disabled, confirm.disabled]).toEqual([true, true]);
+    await act(async () => cancel.click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     await act(async () => confirm.click());
     expect(binding.tab!.nerve.calls).toHaveLength(1);
     await act(async () => call.answer(noContent()));

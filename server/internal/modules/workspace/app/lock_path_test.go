@@ -16,7 +16,7 @@ import (
 
 // lockPath are the calls of those paths in a write's transaction.
 var lockPath = sharedtest.LockPath{"LockWorkspaceBySlug", "ShareWorkspaceBySlug", "LockWorkspace", "ShareWorkspace", "MemberByID", "InvitationByID",
-	"LockInvitation", "ShareAccount", "Authorize"}
+	"LockInvitation", "ShareAccount", "LockCallerAccount", "Authorize"}
 
 // How far a write got that its lock path refused, or that refuses what the
 // path read, before a call of its own after it (lockPath.WantGotTo):
@@ -52,11 +52,15 @@ func decision(user app.AccountState, workspace uuid.UUID, action shared.Action) 
 	return "Authorize " + user.ID.String() + " " + string(action) + " on " + workspace.String() + "/" + uuid.Nil().String()
 }
 
-// answering are the steps of user's answer to inv up to its writes: the token;
-// in the transaction his account's lock, the workspace's by lock, the
-// invitation's.
-func answering(user app.AccountState, inv domain.Invitation, lock string) []string {
-	return []string{"Verify " + inv.ID.String(), "Begin", "ShareAccount " + user.ID.String(), lock + " " + inv.WorkspaceID.String(), "LockInvitation " + inv.ID.String()}
+// accepting and declining are the steps of user's answer to inv up to its
+// writes: the token; in the transaction his account's lock, his credential's
+// too when he accepts, the workspace's and the invitation's.
+func accepting(user app.AccountState, inv domain.Invitation) []string {
+	return []string{"Verify " + inv.ID.String(), "Begin", callerAccountCall(user), "LockWorkspace " + inv.WorkspaceID.String(), "LockInvitation " + inv.ID.String()}
+}
+
+func declining(user app.AccountState, inv domain.Invitation) []string {
+	return []string{"Verify " + inv.ID.String(), "Begin", "ShareAccount " + user.ID.String(), "ShareWorkspace " + inv.WorkspaceID.String(), "LockInvitation " + inv.ID.String()}
 }
 
 // afterHisCredential is steps, a write's, with the lock of user's credential

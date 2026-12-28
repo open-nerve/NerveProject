@@ -22,9 +22,13 @@ func TestDraftCRUD(t *testing.T) {
 	t.Run("create nil skips P D and stamps actor time", func(t *testing.T) {
 		w := newDraftWorld()
 		d, err := w.create().Execute(as(alice), "acme", domain.NewDraft{Payload: []byte(`{}`)})
-		if err != nil || d.ID == (uuid.UUID{}) || d.WorkspaceID != acme || d.CreatedByID != alice || !d.CreatedAt.Equal(clockNow) || d.ProjectID != nil || string(d.Payload) != "{}" {
-			t.Fatalf("draft=%+v err=%v", d, err)
+		if err != nil {
+			t.Fatal(err)
 		}
+		sharedtest.WantAll(t, d, map[string]bool{
+			"an id": d.ID != uuid.UUID{}, "of acme": d.WorkspaceID == acme, "alice's": d.CreatedByID == alice, "created at the write's moment": d.CreatedAt.Equal(clockNow),
+			"of no project": d.ProjectID == nil, "its payload as given": string(d.Payload) == "{}",
+		})
 		want := []string{line("WorkspaceBySlug", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
 		sharedtest.WantWrites(t, w.log.calls, want...)
 		sharedtest.WantNone(t, w.log.calls, "ShareMany", "LockDraft")

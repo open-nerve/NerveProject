@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ReactNode, SyntheticEvent } from "react";
+import type { ReactNode } from "react";
 import type { Issue } from "@nerve/api-client";
 import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
+import { cn } from "@nerve/utils";
 
 /** What a property of a list's row or a board's card is drawn from. */
 export type RowPropertyProps = {
@@ -14,17 +15,7 @@ export type RowPropertyProps = {
   change: (change: IssueChange) => void;
 };
 
-function keepIn(event: SyntheticEvent<HTMLDivElement>) {
-  event.stopPropagation();
-  event.preventDefault();
-}
-
-/** A property's control: a pick in it never reaches the row, which would open the work item. */
+/** A property's control, over the row's link (RowLink): a click on it, disabled too, does not open the work item. */
 export function RowControl({ className = "h-5", children }: { className?: string; children: ReactNode }) {
-  return (
-    // oxlint-disable-next-line jsx_a11y/click-events-have-key-events oxlint-disable-next-line jsx_a11y/no-static-element-interactions
-    <div className={className} onFocus={keepIn} onClick={keepIn}>
-      {children}
-    </div>
-  );
+  return <div className={cn("relative", className)}>{children}</div>;
 }

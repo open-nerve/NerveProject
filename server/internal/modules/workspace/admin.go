@@ -4,19 +4,16 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// AdminDeps are what the server administrator's commands need: the pool,
+// AdminDeps are what the server administrator's commands need: Provide's,
 // identity's Accounts and project's ProjectMembershipCounts, and no
 // Authorizer, signing key, project cascade or jobs client (M3 design 6.6).
 type AdminDeps struct {
-	Pool     *pgxpool.Pool
+	Ports    Provided
 	Tx       shared.TxManager
 	Clock    app.Clock
 	Logger   *slog.Logger
@@ -31,11 +28,11 @@ type Admin struct {
 	reactivate *app.ReactivateMember
 }
 
-// NewAdmin wires the administrator's use cases on the pool alone: the
+// NewAdmin wires the administrator's use cases alone: the
 // command line builds no HTTP server, so it is the module's own minimal
 // composition, not New's.
 func NewAdmin(d AdminDeps) *Admin {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	return &Admin{
 		create: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 			Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,

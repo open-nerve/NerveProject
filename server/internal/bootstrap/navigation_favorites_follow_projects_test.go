@@ -131,7 +131,7 @@ func refusesAMalformedArchive(t *testing.T, w issueWorld) {
 	path := "/api/v0/projects/" + steady.String() + "/archive"
 	route := func(amend bool) moduleRoute {
 		return newProjectRouteWithPublisher(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second), authorizerOn(w.pool),
-			workspace.Provide(w.pool, nil).WorkspaceMembers, amendedEvents{next: projectDeletionPublisher(t, w.pool), amend: amend})
+			workspace.Provide(w.pool).WorkspaceMembers, amendedEvents{next: projectDeletionPublisher(t, w.pool), amend: amend})
 	}
 	route(true).answerWithin(t, w.contract, http.MethodPost, path, w.ids["alice"], "", http.StatusInternalServerError)
 	var archived *time.Time

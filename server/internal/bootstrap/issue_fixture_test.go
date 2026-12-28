@@ -39,7 +39,7 @@ func archivalOf(t *testing.T, w issueWorld, id uuid.UUID) (*time.Time, time.Time
 }
 
 func autoArchiveOn(w issueWorld, c issueapp.Clock, events shared.EventBatchPublisher) *issueapp.AutoArchive {
-	p := project.Provide(w.pool, nil)
+	p := project.Provide(w.pool)
 	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
 }
 
@@ -161,9 +161,11 @@ func issueEventCount(t *testing.T, w issueWorld) int {
 }
 
 type issueListHTTP struct {
-	Total     int64  `json:"total"`
-	ListTotal *int64 `json:"list_total"`
-	Data      []struct {
+	Total         int64  `json:"total"`
+	ListTotal     *int64 `json:"list_total"`
+	GroupTotal    *int64 `json:"group_total"`
+	SubgroupTotal *int64 `json:"subgroup_total"`
+	Data          []struct {
 		ID              uuid.UUID
 		ParentID        *uuid.UUID  `json:"parent_id"`
 		SubIssuesCount  int         `json:"sub_issues_count"`
@@ -191,6 +193,10 @@ func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueLi
 		if page.ListTotal != nil {
 			// a group's or a cell's page (checkListPages)
 			keys = append(keys, "list_total")
+		}
+		if page.GroupTotal != nil {
+			// a cell's alone
+			keys = append(keys, "group_total", "subgroup_total")
 		}
 		obj := listKeys(t, []byte(answer), keys...)
 		checkListRows(t, obj)

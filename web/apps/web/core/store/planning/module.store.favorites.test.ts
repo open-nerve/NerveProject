@@ -1,13 +1,13 @@
-// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
+import { drawnOnce } from "@/lib/fake-component";
 import { acme, listTab, web } from "@/store/fake-project-lists";
 import { sent } from "@/store/fake-queue";
-import { favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
+import { favoriteFolder, favoriteOfTarget, loadFavorites, shownFavorites } from "@/store/favorites/fake-favorites";
 import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import { loadArchivedModules, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -32,11 +32,11 @@ vi.mock("@/hooks/store/use-views", () => ({ useViews: () => ({}) }));
 const { at, archive, unarchive } = moduleRequests;
 const auth = moduleOf(web, "Auth", { status: "completed", member_ids: ["u-ann"] });
 const cache = moduleOf(web, "Cache");
-const ofAuth = favoriteOfTarget("module", auth.id, web.id, { name: "Auth" });
+const ofAuth = favoriteOfTarget("module", auth.id, web.id, { name: "Auth", sequence: 30000 });
 const others = [
-  favoriteOfTarget("module", cache.id, web.id, { name: "Cache" }),
-  favoriteOfTarget("project", web.id, web.id),
-  favoriteFolder("Later"),
+  favoriteOfTarget("module", cache.id, web.id, { name: "Cache", sequence: 40000 }),
+  favoriteOfTarget("project", web.id, web.id, { sequence: 20000 }),
+  favoriteFolder("Later", { sequence: 10000 }),
 ];
 /** The caller's favorites in acme as nerve lists them: Auth's among the others. */
 const listed = [others[0], ofAuth, ...others.slice(1)];
@@ -66,11 +66,12 @@ type Tab = Awaited<ReturnType<typeof loaded>>;
 
 /** What the tab asked nerve since both were read: each request's method and path. */
 const asked = (tab: Tab) => tab.nerve.calls.map(({ method, path }) => [method, path]);
-const heldIds = (tab: Tab) => tab.favorites.lists.get(acme.id)?.map(({ id }) => id);
+const shownIds = (tab: Tab) => shownFavorites(tab.favorites)?.map(({ id }) => id);
 /** The name the sidebar's row of Auth's favorite shows, as the favorites' list holds it now. */
 const shownName = (tab: Tab) => {
   const favorite = tab.favorites.favoriteOf(acme.id, "module", auth.id);
-  return favorite && isTargetFavorite(favorite) ? useFavoriteItemDetails(acme.slug, favorite).itemTitle : undefined;
+  if (!favorite || !isTargetFavorite(favorite)) return undefined;
+  return drawnOnce(() => useFavoriteItemDetails(acme.slug, favorite)).itemTitle;
 };
 
 /** Auth as nerve answers its archiving. */
@@ -99,7 +100,7 @@ describe("a module's favorite", () => {
       const tab = await loaded();
       const done = await sent(tab.nerve, () => send(tab.store), request, answer());
       expect(done.error).toBeUndefined();
-      expect(heldIds(tab)).toEqual(ids(others));
+      expect(shownIds(tab)).toEqual(ids(others));
       expect(asked(tab)).toEqual([request]);
     }
   );
@@ -108,7 +109,7 @@ describe("a module's favorite", () => {
     const tab = await loaded();
     const refused = await sent(tab.nerve, () => send(tab.store), request, problem(403, "forbidden"));
     expect(refused.error).toBeDefined();
-    expect(heldIds(tab)).toEqual(ids(listed));
+    expect(shownIds(tab)).toEqual(ids(listed));
   });
 
   it("does not come back when nerve unarchives the module", async () => {
@@ -118,7 +119,7 @@ describe("a module's favorite", () => {
     const restore: Endpoint = ["POST", unarchive(auth)];
     await sent(tab.nerve, () => tab.store.unarchive(auth.id), restore, json(200, auth));
     expect(tab.store.getProjectModuleIds(web.id)).toContain(auth.id);
-    expect(heldIds(tab)).toEqual(ids(others));
+    expect(shownIds(tab)).toEqual(ids(others));
   });
 
   it.each([

@@ -142,7 +142,7 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 // issue.New makes them.
 func issueDeletionSteps(pool *pgxpool.Pool) rowdeletion.Steps {
 	store := issuepg.New(pool)
-	relations := issueapp.NewRelationDeletions(store, newIssueProjects(project.Provide(pool, nil)))
+	relations := issueapp.NewRelationDeletions(store, newIssueProjects(project.Provide(pool)))
 	return rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion(relations), issueriver.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}
 }
 

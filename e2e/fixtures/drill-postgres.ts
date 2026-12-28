@@ -11,6 +11,7 @@ import { Client, type QueryResultRow } from "pg";
 
 import type { Database } from "./db";
 import { onHostPort } from "./host-port";
+import { runLabel } from "./run";
 
 // The drill's PostgreSQL (M8 P7b spec §2.8, R6): a container of deploy/compose.yaml's db image (its one image line,
 // pinned by digest, as deploy/smoke.sh reads it) initialized with compose's POSTGRES_INITDB_ARGS: the server the
@@ -101,6 +102,7 @@ async function startOn(
     .withUsername("postgres")
     .withPassword(password)
     .withEnvironment({ POSTGRES_INITDB_ARGS: compose.initdbArgs })
+    .withLabels(runLabel())
     .withExposedPorts({ container: 5432, host: port });
   try {
     return await container.start();

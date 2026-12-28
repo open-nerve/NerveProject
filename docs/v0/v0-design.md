@@ -185,13 +185,15 @@ GET   /api/v0/issues/{issue_id}/comments
 - **集合型的列表不分页**：页面要整个集合、大小由管理员的操作决定的列表（工作区、成员、邀请、项目、项目成员、状态、标签）一次返回全部，响应仍是 `{ "data": [...] }` 封套，没有 `limit`、`cursor`、`next_cursor`；每个列表写明顺序，同值时按 `id`（M3 设计 3.12）。一个工作项的子工作项、关联、链接、表情同样是集合型：它们的大小由人对这一个工作项的操作决定，页面要整个集合（M4 设计 3.16）。以后要给其中一个分页，是接口的改动，调用方同时改。第一个是 M3/P1 的 `listWorkspaces`，工作项一侧的第一个是 M4/P3 的 `listSubIssues`。
 - **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssuePage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。`listWorkspaceIssues` 只答平面页（分组参数 422，M7 设计 §3.7）；三种形状为：
   ```text
-  平面/组格续页 {total,data:Issue[],next_cursor}
+  平面          {total,data:Issue[],next_cursor}
+  一组的续页    {total,list_total,data:Issue[],next_cursor}
+  一格的续页    {total,list_total,group_total,subgroup_total,data:Issue[],next_cursor}
   分组          {total,groups:[{key,total,data:Issue[],next_cursor}]}
   泳道          {total,groups:[{key,total,subgroups:[{key,total,data,next_cursor}]}],
                       subgroup_totals:[{key,total}]}
   ```
   - 没有的分支省略，空数组为 `[]`，末页游标为 `null`；整体、组、泳道、格的 `total` 分别是该层去重的工作项数，不能相加格计数充当泳道总数。只返回非空组，`limit` 是每组/格条数，多标签/负责人行的数组仍完整。
-  - `group_by=state_id&sub_group_by=priority` 返回组内 `subgroups`。组续页保留原筛选、`group_by`、`order_by`，另加 `group_key` 和该组游标；泳道还保留 `sub_group_by` 并加 `sub_group_key`。返回平面封套，`total` 为该组/格总数；`label_id=A&group_by=label_id&group_key=C` 仍是 A AND C。
+  - `group_by=state_id&sub_group_by=priority` 返回组内 `subgroups`。组续页保留原筛选、`group_by`、`order_by`，另加 `group_key` 和该组游标；泳道还保留 `sub_group_by` 并加 `sub_group_key`。返回平面封套，`total` 为该组/格总数，旁边是它所在各处的总数：整张的 `list_total`，一格另有那一组跨各泳道的 `group_total`、那一道跨各组的 `subgroup_total`；这一组、这一格是空的时候照样给；`label_id=A&group_by=label_id&group_key=C` 仍是 A AND C。
   - 未知 `order_by`、`group_by`、`sub_group_by`、不合格组键及缺少续页所需组/格键均 422；有子分组时只支持格续页。键组合和错误优先级见 [P5 spec §2.4](M4-issue-core/specs/P5-issue-list.md#24-分组与响应)。
   - 列表鉴权、目录、三条静态 SQL、隐藏父项及空游标页补 `total` 都在同一独立 READ ONLY / REPEATABLE READ 快照内。目录里只有状态每次都读（按状态组筛选），标签、负责人与显示名、附件数、迭代名、模块名只在按它排序时读，分组不需要它们（2026-12-27 起）。每次请求重新鉴权，不承诺两次请求共用快照。
   - 工作项默认 `order_by=-created_at`，当前支持27码（P5原19码，P8新增正反向 `link_count`，M5 新增正反向 `attachment_count`，M6/P3b 新增正反向 `cycle_name`、`module_name`）；载荷为 `[order,key,id]`，键按排序定型、同键以同方向 `id` 稳序。时间保留微秒、名字按仅折 ASCII 大写后的 Unicode 码点序、两方向 null 均末尾。canonical 封套仍复用 shared；姓名或子项数跨请求变化可使行移动。精确键/游标和后续前端共用样例见 [P5 spec §2.5](M4-issue-core/specs/P5-issue-list.md#25-排序与游标)。
@@ -205,7 +207,7 @@ GET   /api/v0/issues/{issue_id}/comments
   ```
 - 看不到的资源返回 **404**，不泄露它是否存在；能看到但没权限执行操作，返回 **403**。
 - `title` 固定为 HTTP 状态短语，即 Go 的 `http.StatusText(status)`（不带 `type` 时符合 RFC 9457 的语义），具体说明放在 `detail`，程序按 `code` 分支。
-- 平台自己的错误码不带模块前缀：`bad_request`（400）、`unauthorized`（401）、`forbidden`（403，`access` 的拒绝：看得到而角色不允许，M3 设计 3.4）、`not_found`（404）、`payload_too_large`（413）、`validation_failed`（422）、`rate_limited`（429，带 `Retry-After`）、`internal_error`（500）、`not_ready`（503，只用于 `/readyz`）、`server_busy`（503，带 `Retry-After`）、`outcome_unknown`（503，不带 `Retry-After`，2026-12-27 起：提交发出后没有得到回答，改动可能已经存下，先重新读，不要直接重发）；模块的错误码带模块前缀，例如 `identity.email_taken`（M2 设计 3.11）。
+- 平台自己的错误码不带模块前缀：`bad_request`（400）、`unauthorized`（401）、`forbidden`（403，`access` 的拒绝：看得到而角色不允许，M3 设计 3.4）、`not_found`（404）、`payload_too_large`（413）、`validation_failed`（422）、`rate_limited`（429，带 `Retry-After`）、`internal_error`（500）、`not_ready`（503，只用于 `/readyz`）、`server_busy`（503，带 `Retry-After`；2026-12-28 起任何操作都可能答它：等到期限也没等到连接池里的连接）、`outcome_unknown`（503，不带 `Retry-After`，2026-12-27 起：提交发出后没有得到回答，改动可能已经存下，先重新读，不要直接重发）；模块的错误码带模块前缀，例如 `identity.email_taken`（M2 设计 3.11）。
 - **结构在接口边界，取值在领域**（M2 设计 3.11）：请求体不是合法 JSON、能有两种读法（同一个对象里同名的成员出现两次，名字按解码之后比较；字符串不是合法的 Unicode）、有未声明的字段、不可为空的字段传了 `null`、缺少必填字段、生成为 Go 类型的格式（`date-time`、`uuid`）写错，一律 400 `bad_request`，`errors` 一次列出全部问题（能有两种读法的请求体只列出这两种问题；每个问题只报一次，最多 16 个，路径最长 256 字节）；长度、其余格式、枚举、取值范围和跨字段的规则由领域层校验，一次返回 422 `validation_failed`。
 - `errors` 的每一项是 `{field, code, message}`：`field` 是 JSON 路径（超过 256 字节的截短，以 `…` 结尾），`code` 取自一个封闭的集合（`required`、`invalid_format`、`too_short`、`too_long`、`out_of_range`、`not_allowed`、`duplicate`、`weak_password`、`common_password`、`must_be_future`、`contains_url`），前端按 `code` 显示文案。
 - **错误码写进接口描述**：每个操作用扩展字段 `x-problem-codes` 列出它可能返回的码；所有操作都可能返回的平台码只写在 `api/openapi.yaml` 的顶层，声明了 `bearer` 的操作另外隐含 `unauthorized`。`apitest` 核对码的写法、测试中返回的码都已声明、每个声明的码都有测试返回过（M2 设计 3.11）。码的状态与一句话说明由 `make gen-go` 从 Go 的错误定义导出到 `api/problem-codes.json`；对外的那一份由 `tools/public-api.mjs` 把每个操作的码与状态写进它的说明，总说明末尾另有全部码的目录（2026-12-25 起）。
@@ -255,11 +257,11 @@ GET   /api/v0/issues/{issue_id}/comments
 
      新写的路径要同时碰投递行与 Webhook 行时，先碰投递行；非先锁 Webhook 行不可的，用 `FOR UPDATE`。资产的物理清理先摘掉图片的引用、再删资产：`users` → `workspaces` → `projects` → `file_assets`，每张表按 `id` 升序，与带图片的写同一个次序。
 
-  "先锁父行，再判定"从 M3/P2 起落地（修改、删除工作区，改成员的角色，修改显示设置）：两位管理员互相降级时，先拿到工作区锁的一方成功，后到的一方判定时已是成员而被拒绝。约定六的接受邀请一段从 M3/P3 起落地：接受、忽略邀请最先以 `FOR SHARE` 锁住调用者的账户行，在锁下重读 `is_active` 和邮箱，再锁工作区（接受 `FOR NO KEY UPDATE`，忽略 `FOR SHARE`）和邀请行（`FOR UPDATE`）；接受比较的是在账户行锁下读到的邮箱，与改邮箱在账户行上串行：改邮箱先持有这一行时，接受等它提交，比较的是改后的邮箱；接受先持有时，比较的是原来的邮箱，改邮箱等接受结束（M3 设计 9.3 交错 12）。约定六的停用一段从 M3/P6 起落地：停用（自助的和服务器管理员的命令）最先以 `FOR NO KEY UPDATE` 锁住账户行，在锁下读邮箱，写完账户、新手引导和会话之后，按 `id` 锁住他有效成员关系所在的全部工作区（`FOR NO KEY UPDATE`，上锁时已删除的跳过），以一条语句按 `id` 锁住要删除的邀请（发给这个邮箱的全部邀请和他是唯一有效成员的工作区的待接受邀请，`FOR NO KEY UPDATE`：发给他邮箱的邀请多在他不锁的工作区里，两个停用不在这样锁住的邀请上互相等成环），在这之后读时刻，按锁回答的 `id` 删除这些邀请、不写别的（控制者的裁定 F-1），结束他的工作区成员行，再列举他的项目成员关系、按 `id` 一次锁住那些项目并结束它们；工作区一侧的增长在账户行上、项目一侧的增长在工作区行上与它串行（M3 设计 3.9，9.3 交错 7、8、13–16、19）。
+  "先锁父行，再判定"从 M3/P2 起落地（修改、删除工作区，改成员的角色，修改显示设置）：两位管理员互相降级时，先拿到工作区锁的一方成功，后到的一方判定时已是成员而被拒绝。约定六的接受邀请一段从 M3/P3 起落地：接受、忽略邀请最先锁住调用者的账户行（忽略以 `FOR SHARE`，接受以凭据锁的 `FOR NO KEY UPDATE`），在锁下重读 `is_active` 和邮箱，再锁工作区（接受 `FOR NO KEY UPDATE`，忽略 `FOR SHARE`）和邀请行（`FOR UPDATE`）；接受比较的是在账户行锁下读到的邮箱，与改邮箱在账户行上串行：改邮箱先持有这一行时，接受等它提交，比较的是改后的邮箱；接受先持有时，比较的是原来的邮箱，改邮箱等接受结束（M3 设计 9.3 交错 12）。约定六的停用一段从 M3/P6 起落地：停用（自助的和服务器管理员的命令）最先以 `FOR NO KEY UPDATE` 锁住账户行，在锁下读邮箱，写完账户、新手引导和会话之后，按 `id` 锁住他有效成员关系所在的全部工作区（`FOR NO KEY UPDATE`，上锁时已删除的跳过），以一条语句按 `id` 锁住要删除的邀请（发给这个邮箱的全部邀请和他是唯一有效成员的工作区的待接受邀请，`FOR NO KEY UPDATE`：发给他邮箱的邀请多在他不锁的工作区里，两个停用不在这样锁住的邀请上互相等成环），在这之后读时刻，按锁回答的 `id` 删除这些邀请、不写别的（控制者的裁定 F-1），结束他的工作区成员行，再列举他的项目成员关系、按 `id` 一次锁住那些项目并结束它们；工作区一侧的增长在账户行上、项目一侧的增长在工作区行上与它串行（M3 设计 3.9，9.3 交错 7、8、13–16、19）。
 
   工作项一侧的写从 M4/P1a 起落地（M4 设计 3.5，决策点 1 负责人裁定 B）。约定二对它们的延伸是**最先锁项目行，不锁工作区行**：不加锁地读出资源（按项目 id 的写读项目，按资源 id 的写读资源、得到工作项和项目，没有时答资源的 404），再做一次不加锁的预检，**凡是判定拒绝的都在这里答**（看不到答资源的 404，看得到而不能做答 403），不取行锁；放行的写开始事务，以 `FOR NO KEY UPDATE` 锁住项目行（带 `deleted_at IS NULL`），重读资源、在锁下再判定一次（等锁期间被移出、降级的人照样得到 404 或 403，锁下的判定是最终的），然后检查依赖的行、读时刻、写入。项目的 N 让同一个项目里的写一个接一个（取号、同一状态最大的 `sort_order`、动态按提交的顺序得到不减的时刻都靠它）；不锁工作区行，最频繁的写就不会像 M3 设计 17.4 的探针 B 那样让工作区一级的写一直等下去。删除工作区在锁住它的邀请之后、读时刻之前，按 `id` 升序以 `FOR NO KEY UPDATE` 锁住它的全部未删除项目（`ProjectCascade.LockWorkspaceProjects`），所以它的时刻不早于这些项目上已提交的每个写。B 的两个代价：一、授权与时刻的先后可以不一致：只改工作区角色（不降为访客）的写不锁项目，降为访客、结束成员关系的连带在锁项目之前读时刻，一个工作项的写可以在成员关系的变更读了时刻之后才写下更晚的时刻、按旧的角色生效；二、草稿的写、发布草稿（M4 的 P8）和 M3 的项目管理类的写仍先取工作区 S，M3 设计 17.4 的饥饿在这些较少的路径上仍在。
 
-  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；每个接口请求的事务，每一次等锁至多 `database.lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`；2026-12-25 起管所有模块，原来只管工作项一侧的写）。排满、等不到、在闸门上请求到期和等锁到期都答 503 `server_busy`，带 `Retry-After: 1`，只在组合根换成这个码：闸门的在 `bootstrap/gate.go`，等锁的在 `bootstrap/transactions.go`（提交没有回答的 `outcome_unknown` 也在那里）。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 24），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 12 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。v0 只支持一个进程连一个库。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
+  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；每个接口请求的事务，每一次等锁至多 `database.lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`；2026-12-25 起管所有模块，原来只管工作项一侧的写）。排满、等不到、在闸门上请求到期、等锁到期，和连着等几把锁、加起来先到了请求的期限，都答 503 `server_busy`，带 `Retry-After: 1`（末一种由 `platform/postgres` 在期限只剩半秒时问数据库才知道，`lock_wait.go`：整个进程共用池外的一个连接，用到时才开，闲 1 秒就关，每隔 50 毫秒替所有快到期的事务一次问完；开始时已不足半秒的事务，50 毫秒之后还在才问；连不上的，隔 1 秒再连，免得连接数满了的数据库在日志里一条接一条地记；问不到时，以及请求在做别的事时到期，仍是 500），只在组合根换成这个码：闸门的在 `bootstrap/gate.go`，等锁的在 `bootstrap/transactions.go`（提交没有回答的 `outcome_unknown` 也在那里）。不论读写、在不在事务里，请求等到期限也没等到连接、而池里的连接都在用（期限前 50 毫秒看一眼）时，答的也是 503 `server_busy`（2026-12-28 起，原来是 500；`platform/postgres/pool_wait.go`，换成这个码仍在 `bootstrap/transactions.go`，由 `httpserver` 答错误的那一处调它，因为头一个等连接的是核对凭证，还没有到任何模块）；连接正在建、建不起来的不算，数据库连不上仍答 500；占着连接的都在等一个没有回应的数据库时分不出来，答的是忙。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 24），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 12 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。v0 只支持一个进程连一个库。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
 - **重复使用检测**：一旦发现某个已经换过新的刷新令牌又被使用，就作废这次登录派生出的所有令牌。只有交出的旧令牌确是这个会话签发过的（它的 MAC 标签成立）才作废；会话 id 和代数对、密文和标签是伪造的旧令牌得到 401，会话不受影响（M2 设计 3.5）。
 - **密码哈希**：用 argon2id。
 - **登录方式**：v0 只有邮箱加密码。是否开放注册由配置 `auth.signup_enabled` 控制：prod 默认关闭，dev、test 默认开放；关闭时，不带有效的邀请链接的注册先答"注册已关闭"，不查邮箱。prod 的第一个账户由服务器管理员用 `nerve users create` 创建（M2 设计决策点 2）。注册关闭时，带着有效的邀请链接、注册邮箱（规范化后）与邀请的邮箱相同的人仍可注册，按注册平常的规则回答（密码不合规 422、邮箱已注册 409，这两种不建账户）；邀请无效的各种情况（令牌不对、邀请不存在、已删除、已回应、邮箱不同）与不带邀请得到同一个"注册已关闭"。公开的邀请查看不显示被邀请的邮箱（M3 设计 3.8、决策点 1）。
@@ -450,7 +452,7 @@ modules/issue/
    - 订阅者在同一个事务内被调用，通常只做一件事：往 River 里投递任务。所以事务是原子的，同时各模块之间解耦。
     - M4/P9已接入 `project.deleted`、`workspace.deleted` 与 `issue_delete_rows_on_deletion`：原事务InsertTx投 `issue.delete_rows`，投递失败整体回滚；workspace Changes仅含本次锁住的活项目，另投workspace_drafts。邀请/M3行仍同步，更早删除项目保留自己的审计；未增加outbox或事件持久化。同一事务里另有 M6 的订阅者投 `planning.delete_rows`、M7 的两个订阅者投 `notification.delete_rows`（每个项目一个，等该项目的工作项删完再删通知）与 `navigation.delete_rows`（每个项目一个，工作区的删除另投工作区自己的一个）（M7 设计 §4.3）；Webhook 的责任不变。
 4. **只在组合根接线**：禁止全局可变状态，禁止 `init()` 副作用，禁止服务定位器。所有依赖都通过构造函数显式传入。
-   - 模块之间的端口可以是双向的，所以给别的模块提供适配器的模块分两段构造（M3 设计 6.6）：`Provide` 只返回给别的模块用的适配器，不建用例，只依赖连接池，与另一个模块在同一段里交出的端口（今天只有 planning 要 project 的）；`New(Deps)` 建出全部用例和 HTTP 的一侧，`Deps` 是它要的全部端口，构造之后不再登记、不再注入任何东西。组合根先调这些模块的 `Provide`，再按依赖的顺序调各模块的 `New`，没有构造的环。每一步的结果是下一步的参数，装它们的结构体按位置写、不写字段名：次序错了、漏了一个模块，编译不过。
+   - 模块之间的端口可以是双向的，所以给别的模块提供适配器的模块分两段构造（M3 设计 6.6）：`Provide` 只返回给别的模块用的适配器，不建用例，只依赖连接池（webhook 另收投递的开关与时钟，它的订阅者照它们决定排不排）；`New(Deps)` 建出全部用例和 HTTP 的一侧，`Deps` 是它要的全部端口，其中 `Ports` 是本模块 `Provide` 的结果，存储只在那里建一次。各模块的入口同一个写法：`Provide(pool)`、`New(Deps)`、`Subscribers(ports, inserter)`、`Register(router, api)`、`Jobs()`；在 `Provided` 之上另建的一件是 `NewXxx(ports, …)`（如 `asset.NewPurger`、`planning.NewIssueTargets`、`project.NewCascade`）。构造之后不再登记、不再注入任何东西。组合根先调这些模块的 `Provide`，再按依赖的顺序调各模块的 `New`，没有构造的环。每一步的结果是下一步的参数，装它们的结构体按位置写、不写字段名：次序错了、漏了一个模块，编译不过。
    - 一个模块交给组合根的路由、任务与不要令牌的操作在一张表里各占一行（`bootstrap/app_modules.go` 的 `served`），路由、任务与公开操作都由它得出；事件的订阅与清理各有一张有次序的表，次序由各自的测试守住。架构测试核对每个模块交出的东西都有人用。投递端口建出来的时候说它投哪一种任务，说过的种类缺了 worker，程序起不来。
 5. **不写大文件、不建大杂烩包**：
    - 一个文件只做一件事；超过约 400 行的文件在评审时必须说明理由或者拆分。接口描述按模块一个文件（3.1），不受这一条的限制（M2/P3a 评审）。
@@ -480,7 +482,7 @@ modules/issue/
 给已有的东西加一个字段（以工作项的一个标量字段为例，它要改的地方最多）：
 1. 契约里它出现的每个形状：列表的一行、详情、收集箱的一行、Webhook 的一份、草稿的内容（`TestShapesAreTheShapesTheyRepeat`、`TestIssueShape`、`TestWebhookContractShapesAreTheReadShapesLessTheReadersFields`）；请求体里的字段要有处理函数读它（`TestHandlersReadEveryFieldOfABody`）。
 2. 迁移，与写它、读它的每条 SQL。读工作项的几条各列各的列：先加 `domain` 的字段，每处映射就都来要这一列。
-3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。
+3. 层与层之间的映射，写成给出全部字段的字面量：请求到输入、输入到要写的行、行到语句的参数、查出的行到 `domain`、`domain` 到回答（`TestMappingsGiveEveryField`；有意留空的在 `partialMappings` 里写明理由）。图标、列表的显示设置与筛选在用到它们的模块里各写一份转换（`project`、`planning`、`navigation` 的 `adapter/http`），加一栏要逐份加：`shared` 只有标准库、不认得生成的类型，`platform` 不认得 `shared`，两边都认得的只有模块的适配器；漏一份由同一条测试指出来。
 4. 修改的一条路：`IssuePatch` 到 `Changes` 到写下的行与动态（`TestUpdateIssueWritesEveryFieldAPatchGives`、`TestChangesNone`）；收集箱里也能改的，加进 `IntakeIssueUpdate`（`TestAnIntakeEditIsThePatchOfItsFields`），访客缺省改不了它（`TestContentIsTheNameAndTheDescriptionAlone`）。
 5. 事件：新建时的一条（`TestIssueCreatedEventSaysEveryFieldOfTheRow`），改动时 Webhook 怎么写、通知发不发（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`、`TestEveryFieldOfAnUpdateNotifiesOrIsLeftOutOnPurpose`）。
 6. **没有测试会提醒的**，要自己想一遍：值的校验（`CheckNewIssue`、`CheckIssuePatch`）；要不要能筛选、分组、排序、进搜索（`listvocab.go`、列表的语句、保存的视图与各页的筛选键）；列表的显示设置里要不要有它的一栏；`docs/v0/plane-diff.md` 与前端。
@@ -729,6 +731,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
 - **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
+- **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。应用的按钮只有 `@nerve/propel` 的 `Button` 与 `IconButton` 两份，这一条写在它们共用的 `button/press-props.ts`。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
@@ -750,9 +753,10 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 一条行命令 | `quick-action-dropdowns/menu-commands.ts` 的 `MenuCommands`（哪几份菜单有它） | `components/common/menu-commands.ts` 的 `COMMANDS`（字与图标，迭代、模块、视图与草稿的菜单也从这里取）；有它的每份菜单里写上什么时候给、做什么，次序就是写的次序 |
 
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，`refs` 自己（它在哪一格）、`counters`（一次修改动不动它、怎么数）与 `paged-groups`（读回来的数写到哪）按种类分的地方都编译不过；`changes` 除下面这一处不按种类分，不用改。
-- **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`）。那一页说不清它算没算进一次修改时，整张重读；几组的页可以同时在路上，回来的先后不等于 nerve 数的先后：一页在路上时另一页到了，两边的数又不同，也整张重读；它与各组、各泳道加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
+- **整张的合计**：各组不会有同一个工作项时，是各组之和；按标签、负责人、模块分组或分泳道时不是，由 nerve 数，一组或一格的那一页也带着它（`list_total`），一格的那一页还带着它那一列、那一道的（`group_total`、`subgroup_total`），翻一格的下一页时数目变了，照答里的改，不重读。那一页说不清它们算没算进一次修改时，整张重读；几组的页可以同时在路上，回来的先后不等于 nerve 数的先后：一页在路上时另一页到了，两边的数又不同，也整张重读；它与各组、各泳道加不到一起，或者一列、一道与它的各格加不到一起，就是别人改了没有读的那一处，也整张重读（`paged-groups.totals.ts` 的 `makeUpTheList`）。
 - **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
-- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着有没有重复的 `id`：故事自带的上下文与另开的浏览器（第二个人的页面、重新登录、局域网的那一页，都经 `e2e/fixtures/people.ts` 的 `newBrowser`）里每个页面开着时一直看，关掉之前再看一眼；拨住时钟的页面只有最后那一眼，中途画了又收起的要自己核。自己 `browser.newContext` 的不看。
+- **一个工作项在一页里可以画在几处**（几组、几条泳道、展开的父项下面、日历下面选中的那天、速览里的子工作项）：行与卡片用 `data-issue-id` 说自己是哪一个，按它找；DOM 的 `id` 说的是哪一处，由工作项与它所在的组、泳道、日子或它在哪一行下面拼成（`issue-layouts/utils.tsx` 的 `getIssueBlockId`），拖放落下后按它找；不拿工作项的 id 单独做 `id`。端到端的故事看着页面里看不出来的毛病，重复的 `id` 是其中一种，另一种见下一条（`e2e/fixtures/document-faults.ts`）：故事自带的上下文与另开的浏览器（第二个人的页面、重新登录、局域网的那一页，都经 `e2e/fixtures/people.ts` 的 `newBrowser`）里每个页面开着时一直看，关掉之前再看一眼；拨住时钟的页面只有最后那一眼，中途画了又收起的要自己核。自己 `browser.newContext` 的不看。
+- **带着控件的行与卡片，链接只包名字**：用 `components/common/row-link.tsx` 的 `RowLink`。它靠一层透明的 `::before` 接住整行的点按（样式是 `row-link`，焦点环也画在这一层上），所以点空白处、⌘/Ctrl/中键、右键都还是这条链接的，读屏念出的只有名字。这一层有多大，看链接外面最近的那个定了位的元素，就是行自己（写上 `data-linked-row`）：链接与行之间不能再有定了位的。行里要自己被点、被悬停的（按钮、下拉、名字上的提示）要定位（`relative`），并且在文档里排在链接后面，才压在层上面；其余的不定位，留在层下面。只说一句话、不是控件的（链接数、附件数）压在上面才有提示，点它等于点这一行（`clickRowLink`）。控件都排在链接后面，Tab 先到链接再到它们；看起来在链接前面的（展开的箭头）用 `order` 或负边距摆回去。编号不是控件，照看起来的次序排在链接前面，复制与读屏就是先编号后名字。看板的卡片滚出视野后只剩这条链接，前后是同一个节点，焦点不丢（`RenderIfVisible` 的孩子写成函数）。链接或按钮里又包着控件，层不是它的行，控件压在层下面，任何一条端到端故事都不过。
 - **工作项弹窗的用法**各有名字，写在 `issue-modal/mode.ts` 的 `IssueModalMode`：新建、编辑、收集箱转正、复制，草稿的新建、编辑（可以带发布）、复制。每种只收它用得到的，凑不出不合法的组合。弹窗按用法做什么（改手上的还是新建一个、描述读不读、项目能不能改、标题与按钮）只由同一文件的 `issueModalUse` 说，弹窗与表单里不从“有没有 id”之类再推一遍。加一种，先写进类型，`issueModalUse` 没有说全就编译不过。
 - **迭代页与模块页**的页头、框架与正文各一份（`issue-layouts/planning-page-{header,frame,body}.tsx`），两边不同的写在各自路由的 `chrome.tsx`，不合成一张表：合了，一边的页面就带上另一边的弹窗与代码。
 
@@ -833,8 +837,8 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 怎么写：
 
-- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 经一个探针组件渲染，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
-- 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器。
+- 渲染用的文件第一行写 `// @vitest-environment jsdom`，页面用 `fake-dom.tsx` 的 `draw` 画：每条从空的页面开始，结束时一定拆掉。要 store 的静态导入它，不在钩子里 `import()`：装模块的时间会算进第一条测试的时限，机器一忙就超。hook 在组件里用，不当普通函数调：给 hook 加一个 `useCallback` 不该让测试红。只看它这一次给出什么，用 `core/lib/fake-component.ts` 的 `drawnOnce`（effect 在里面不跑，有 effect 的 hook 它直接报错）；看重画、收起、换了账户之后的，用 `draw` 画一个用它的组件。不替 `react`，也不在静态的渲染（`renderToStaticMarkup`）里拿控件的 props 当结果：那看不到提交之后的页面。
+- 找元素用角色与念出来的名字；断言写看得见的结果与发出去的请求。store 的测试只经公开的读法断言，不读它内部的容器：收藏、视图、周期、模块的容器是私有的，读它过不了类型检查。同一样东西 store 有两份（列表里的一行，它自己的读取）时，只显示 nerve 后回答的那一份；一次修改写没写进每一份，就让两份轮流做后回答的那一份，各看一遍。
 - **词汇只有 `fake-dom.tsx` 一套**，每个测试里意思都一样，各文件自己的帮手不用这些名字：
 
   | 词 | 意思 |
@@ -843,6 +847,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
   | `press(名字或元素, 范围?)` | 人按下它：焦点过去，点下，再等页面静下来 |
   | `click` | 只有点这一下：不动焦点，不走时间。看的就是点下之后那一刻，或者焦点本身时用 |
   | `pick` | 在列表里选一项（`mousedown`、`mouseup`、点下） |
+  | `rest` | 指针移到它上面停住，等到提示打开 |
   | `type(栏, 文字)`、`key(键, 修饰?, 在哪?)`、`strike(控件, 键)`、`escape()` | 输入；按一个键；在控件上按键，回车与空格照浏览器的样子把它点下；按 Escape 再静下来 |
   | `settle(毫秒?)` | 走假时间，缺省 100 毫秒：过渡、菜单打开、应答的效果都落定 |
 
@@ -850,7 +855,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - 用例的名字是一句话，说规则是什么，不是函数名。
 - 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
 - 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、把 hook 当函数调、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
+- 早先的写法（逐个替 store 的 hook、`fake-controls`、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 

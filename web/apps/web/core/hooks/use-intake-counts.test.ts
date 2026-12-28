@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import type { WorkspaceRef } from "@/lib/workspace-ref";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -63,7 +64,7 @@ const lastKey = () => handed.at(-1)?.[0];
 describe("useIntakeCounts", () => {
   it("fetches the route's workspace's counts, keyed by its id and the projects that pass, from its slug", async () => {
     await callerOf([projectIn("WEB")]);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(lastKey()).toEqual(["INTAKE_COUNTS", acme.id, acme.slug, "p-web"]);
     await fetchHanded();
     expect(held.fetched).toEqual(["the counts of acme (id-acme)"]);
@@ -71,7 +72,7 @@ describe("useIntakeCounts", () => {
 
   it("fetches nothing while the route names no workspace of the caller's", async () => {
     await callerOf([projectIn("WEB")], [], null);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
     await fetchHanded();
     expect(held.fetched).toEqual([]);
@@ -84,7 +85,7 @@ describe("useIntakeCounts", () => {
   ])("fetches nothing when the caller's one project does not pass: %s", async (_, listed, archived) => {
     const { projects } = await callerOf(listed, archived);
     expect(projects.getProjectById("p-web")).toBeDefined();
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
     await fetchHanded();
     expect(held.fetched).toEqual([]);
@@ -92,7 +93,7 @@ describe("useIntakeCounts", () => {
 
   it("fetches for a guest of a project whose intake is on", async () => {
     await callerOf([projectIn("WEB", { member_role: 5 })]);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(lastKey()).toEqual(["INTAKE_COUNTS", acme.id, acme.slug, "p-web"]);
   });
 
@@ -106,7 +107,7 @@ describe("useIntakeCounts", () => {
       ],
       [projectIn("DOCS", { archived_at: "2026-11-01T00:00:00Z" })]
     );
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(lastKey()).toEqual(["INTAKE_COUNTS", acme.id, acme.slug, "p-api,p-web"]);
   });
 
@@ -114,12 +115,12 @@ describe("useIntakeCounts", () => {
     const api = projectIn("API");
     const web = projectIn("WEB", { intake_view: false });
     const { nerve, projects } = await callerOf([web, api]);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     const before = lastKey();
     expect(before).toEqual(["INTAKE_COUNTS", acme.id, acme.slug, "p-api"]);
 
     await loadProjects(nerve, projects, acme, [{ ...web, intake_view: true }, api]);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     const after = lastKey();
     expect(after).toEqual(["INTAKE_COUNTS", acme.id, acme.slug, "p-api,p-web"]);
     expect(after).not.toEqual(before);
@@ -130,7 +131,7 @@ describe("useIntakeCounts", () => {
 
   it("asks SWR to fetch the counts again as the tab regains focus (M8 P5 spec §2.10)", async () => {
     await callerOf([projectIn("WEB")]);
-    useIntakeCounts();
+    drawnOnce(useIntakeCounts);
     expect(handed.at(-1)?.[2]).toEqual({ revalidateOnFocus: true });
   });
 });

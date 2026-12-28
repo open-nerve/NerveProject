@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -26,7 +27,7 @@ beforeEach(() => {
 
 describe("useWorkspaceLabelCatalog", () => {
   it("reads the catalog of the route's workspace, keyed by its id and its slug, into the label store", async () => {
-    useWorkspaceLabelCatalog("beta", true);
+    drawnOnce(() => useWorkspaceLabelCatalog("beta", true));
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACE_LABELS", "id-beta", "beta"]]);
     await fetchHanded();
     expect(stores.fetched).toEqual(["the labels of beta (id-beta)"]);
@@ -36,7 +37,7 @@ describe("useWorkspaceLabelCatalog", () => {
     { when: "its gate is closed", slug: "acme", enabled: false },
     { when: "the caller's list has not the route's workspace", slug: "elsewhere", enabled: true },
   ])("reads nothing when $when", async ({ slug, enabled }) => {
-    useWorkspaceLabelCatalog(slug, enabled);
+    drawnOnce(() => useWorkspaceLabelCatalog(slug, enabled));
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
     await fetchHanded();
     expect(stores.fetched).toEqual([]);

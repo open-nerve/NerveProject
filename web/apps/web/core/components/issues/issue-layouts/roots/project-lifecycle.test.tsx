@@ -164,7 +164,7 @@ it("a failed first list read exposes a GET retry outside the loading gate", asyn
   await act(async () => retry!.click());
   await until(() => lists().length === 2, "first page retry");
   await act(async () => lists()[1]!.answer(json(200, list("list"))));
-  expect(document.querySelector('a[data-issue-id="parent"]')).not.toBeNull();
+  expect(document.querySelector('[data-issue-id="parent"]')).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it("spreadsheet child refusal has an accessible expansion control and a read-only retry", async () => {
@@ -219,6 +219,35 @@ it.each([
   expect(tab.app.issue.issues.getIssueById("parent")?.sub_issues_count).toBe(children.length);
   expect(tab.nerve.to("/api/v0/issues/parent")).toHaveLength(children.length === 1 ? 0 : 1);
 });
+
+it.each(["list", "spreadsheet"] as const)(
+  "%s: the rows under a row open in their turn, to the third level",
+  async (layout) => {
+    await mount(layout);
+    const under: Record<string, string> = { parent: "child", child: "grandchild", grandchild: "great" };
+    tab.nerve.respond = (call) => {
+      if (call.path.endsWith("/states"))
+        call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
+      const [, asked] = /issues\/(\w+)\/sub-issues$/.exec(call.path) ?? [];
+      if (!asked) return;
+      const id = under[asked]!;
+      call.answer(
+        json(200, {
+          data: [{ ...issueOf(id), state_id: "state", parent_id: asked, sub_issues_count: under[id] ? 1 : 0 }],
+        })
+      );
+    };
+    const open = async (id: string) => {
+      await act(async () => document.querySelector<HTMLButtonElement>(`[data-issue-id="${id}"] button.grid`)!.click());
+      await act(async () =>
+        until(() => !!document.querySelector(`[data-issue-id="${under[id]}"]`), `what is under ${id}`)
+      );
+    };
+    await open("parent");
+    await open("child");
+    await open("grandchild");
+  }
+);
 
 it.each(["list", "spreadsheet"] as const)(
   "%s expanded intent ends across a permission loss and recovery",

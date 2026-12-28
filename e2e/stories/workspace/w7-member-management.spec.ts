@@ -19,14 +19,7 @@ import {
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import {
-  announced,
-  closedByEscape,
-  closedWithin,
-  focusInDialog,
-  modalDialog,
-  pageBehindHidden,
-} from "../../fixtures/dialogs";
+import { announced, closedByEscape, closedWithin, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
@@ -367,20 +360,20 @@ test("W7 (page): the admin changes and removes the workspace's members", async (
   });
 
   await test.step("His leaving, as the only admin, by the keyboard", async () => {
-    // While it is out its button is disabled under the focus, which stays in the dialog, an Escape meanwhile too
-    // (ModalCore stops it before Headless UI's Dialog, which would blur the dialog itself); nerve refuses it, the
-    // focus goes back to the button, and the page says why, read beside the dialog, which stays until Cancel
-    // closes it.
+    // While it is out its button is busy and keeps the focus, an Escape meanwhile too (ModalCore stops it before
+    // Headless UI's Dialog, which would blur what has the focus); nerve refuses it, and the page says why, read beside
+    // the dialog, which stays until Cancel closes it.
     const leaving = { method: "POST", path: `/api/v0/workspaces/${slug}/leave` };
     await askToEndMembership(page, adminEmail, "Leave");
     await expect(modalDialog(page)).toHaveAccessibleName("Leave workspace?");
     const leave = modalDialog(page).getByRole("button", { name: "Leave", exact: true });
     const releaseLeaving = await holdAnswer(page, leaving.method, leaving.path);
     const refused = answerTo(page, leaving.method, leaving.path, () => leave.press("Enter"));
-    await expect(modalDialog(page).getByRole("button", { name: "Leaving", exact: true })).toBeDisabled();
-    expect(await focusInDialog(page)).toBe(true);
+    const leavingNow = modalDialog(page).getByRole("button", { name: "Leaving", exact: true });
+    await expect(leavingNow).toBeDisabled();
+    await expect(leavingNow).toBeFocused();
     expect(await closedByEscape(page)).toBe(false);
-    expect(await focusInDialog(page)).toBe(true);
+    await expect(leavingNow).toBeFocused();
     await releaseLeaving();
     expect((await refused).status()).toBe(409);
     await expect(leave).toBeFocused();

@@ -13,12 +13,15 @@ import (
 )
 
 const deleteProjectActivityRows = `-- name: DeleteProjectActivityRows :many
-UPDATE issue_activities AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_activities r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_activities AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -58,12 +61,15 @@ func (q *Queries) DeleteProjectActivityRows(ctx context.Context, arg DeleteProje
 }
 
 const deleteProjectAssigneeRows = `-- name: DeleteProjectAssigneeRows :many
-UPDATE issue_assignees AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_assignees r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_assignees AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -103,12 +109,15 @@ func (q *Queries) DeleteProjectAssigneeRows(ctx context.Context, arg DeleteProje
 }
 
 const deleteProjectCommentReactionRows = `-- name: DeleteProjectCommentReactionRows :many
-UPDATE comment_reactions AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM comment_reactions r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE comment_reactions AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -148,12 +157,15 @@ func (q *Queries) DeleteProjectCommentReactionRows(ctx context.Context, arg Dele
 }
 
 const deleteProjectCommentRows = `-- name: DeleteProjectCommentRows :many
-UPDATE issue_comments AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_comments r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_comments AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -193,12 +205,15 @@ func (q *Queries) DeleteProjectCommentRows(ctx context.Context, arg DeleteProjec
 }
 
 const deleteProjectCycleRows = `-- name: DeleteProjectCycleRows :many
-UPDATE cycle_issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM cycle_issues r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE cycle_issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -238,12 +253,15 @@ func (q *Queries) DeleteProjectCycleRows(ctx context.Context, arg DeleteProjectC
 }
 
 const deleteProjectDescriptionVersionRows = `-- name: DeleteProjectDescriptionVersionRows :many
-UPDATE issue_description_versions AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_description_versions r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_description_versions AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -283,12 +301,15 @@ func (q *Queries) DeleteProjectDescriptionVersionRows(ctx context.Context, arg D
 }
 
 const deleteProjectDraftRows = `-- name: DeleteProjectDraftRows :many
-UPDATE draft_issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM draft_issues r
     WHERE r.project_id = $3::uuid AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE draft_issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -328,12 +349,15 @@ func (q *Queries) DeleteProjectDraftRows(ctx context.Context, arg DeleteProjectD
 }
 
 const deleteProjectIntakeRows = `-- name: DeleteProjectIntakeRows :many
-UPDATE intake_issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM intake_issues r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE intake_issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -373,12 +397,15 @@ func (q *Queries) DeleteProjectIntakeRows(ctx context.Context, arg DeleteProject
 }
 
 const deleteProjectIssueRows = `-- name: DeleteProjectIssueRows :many
-UPDATE issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issues r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -396,6 +423,8 @@ type DeleteProjectIssueRowsParams struct {
 // runs the tables' statements in the global order (3.5) and, for each table, again from the batch's greatest id until
 // a batch finds none (a row deleted while the batch waits for it is passed over and the next one taken; each batch
 // reads a new snapshot). The primary key's index serves the id order and the bound. It returns the ids it deleted.
+// The locked rows are a MATERIALIZED CTE, read once: an IN subquery the plan rescans locks again on each scan, passing
+// over the rows this statement deleted, so it deletes past its batch (M7-M8-05).
 func (q *Queries) DeleteProjectIssueRows(ctx context.Context, arg DeleteProjectIssueRowsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectIssueRows,
 		arg.At,
@@ -423,12 +452,15 @@ func (q *Queries) DeleteProjectIssueRows(ctx context.Context, arg DeleteProjectI
 }
 
 const deleteProjectLabelRows = `-- name: DeleteProjectLabelRows :many
-UPDATE issue_labels AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_labels r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_labels AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -468,12 +500,15 @@ func (q *Queries) DeleteProjectLabelRows(ctx context.Context, arg DeleteProjectL
 }
 
 const deleteProjectLinkRows = `-- name: DeleteProjectLinkRows :many
-UPDATE issue_links AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_links r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_links AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -513,12 +548,15 @@ func (q *Queries) DeleteProjectLinkRows(ctx context.Context, arg DeleteProjectLi
 }
 
 const deleteProjectMentionRows = `-- name: DeleteProjectMentionRows :many
-UPDATE issue_mentions AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_mentions r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_mentions AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -558,12 +596,15 @@ func (q *Queries) DeleteProjectMentionRows(ctx context.Context, arg DeleteProjec
 }
 
 const deleteProjectModuleRows = `-- name: DeleteProjectModuleRows :many
-UPDATE module_issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM module_issues r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE module_issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -603,12 +644,15 @@ func (q *Queries) DeleteProjectModuleRows(ctx context.Context, arg DeleteProject
 }
 
 const deleteProjectReactionRows = `-- name: DeleteProjectReactionRows :many
-UPDATE issue_reactions AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_reactions r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_reactions AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -648,12 +692,15 @@ func (q *Queries) DeleteProjectReactionRows(ctx context.Context, arg DeleteProje
 }
 
 const deleteProjectSubscriberRows = `-- name: DeleteProjectSubscriberRows :many
-UPDATE issue_subscribers AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_subscribers r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_subscribers AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -693,12 +740,15 @@ func (q *Queries) DeleteProjectSubscriberRows(ctx context.Context, arg DeletePro
 }
 
 const deleteWorkspaceDraftRows = `-- name: DeleteWorkspaceDraftRows :many
-UPDATE draft_issues AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM draft_issues r
     WHERE r.workspace_id = $3 AND r.project_id IS NULL AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE draft_issues AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 

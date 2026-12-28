@@ -46,7 +46,7 @@ func (c composition) modules() (modules, error) {
 	issues := issue.New(c.issueDeps())
 	plans := planning.New(c.planningDeps(issues))
 	projects := project.New(c.projectDeps())
-	workspaces := workspace.New(c.workspaceDeps(projects))
+	workspaces := workspace.New(c.workspaceDeps())
 	accounts, err := c.identityModule(workspaces)
 	if err != nil {
 		return modules{}, err
@@ -73,7 +73,7 @@ type served struct {
 
 // served lists what each module gives. The rows are unkeyed: a module without
 // jobs, or without a public operation, says so.
-func (m modules) served(transfers asset.TransferLimiters) []served {
+func (m modules) served() []served {
 	return []served{
 		{m.identity.Register, m.identity.Jobs(), m.identity.PublicOperations()},
 		{m.instance.Register, nil, m.instance.PublicOperations()},
@@ -81,7 +81,7 @@ func (m modules) served(transfers asset.TransferLimiters) []served {
 		{m.project.Register, nil, nil},
 		{m.issue.Register, m.issue.Jobs(), nil},
 		{m.planning.Register, m.planning.Jobs(), nil},
-		{func(router *httpserver.Router, api *httpserver.API) { m.asset.Register(router, api, transfers) }, m.asset.Jobs(), nil},
+		{m.asset.Register, m.asset.Jobs(), nil},
 		{m.notification.Register, m.notification.Jobs(), nil},
 		{m.navigation.Register, m.navigation.Jobs(), nil},
 		{m.webhook.Register, m.webhook.Jobs(), nil},
@@ -93,7 +93,7 @@ func (c composition) issueDeps() issue.Deps {
 	attachments := asset.NewAttachmentReads(c.asset)
 	attachmentReads := issueAttachments{reader: attachments, counter: attachments, catalog: attachments}
 	return issue.Deps{
-		Pool:                 c.pool,
+		Ports:                c.issue,
 		Tx:                   c.tx.requests,
 		ReadTx:               c.tx.snapshots,
 		JobTx:                c.tx.jobs,
@@ -107,7 +107,7 @@ func (c composition) issueDeps() issue.Deps {
 		Members:              c.workspace.WorkspaceMemberDirectory,
 		Profiles:             issueProfiles{profiles: c.identity.PublicProfiles},
 		Projects:             newIssueProjects(c.project),
-		Planning:             issuePlanning{IssueTargets: c.planning.IssueTargets, directory: c.planning.IssueDirectory},
+		Planning:             issuePlanning{IssueTargets: planning.NewIssueTargets(c.planning, newPlanningProjects(c.project)), directory: c.planning.IssueDirectory},
 		AttachmentReader:     attachmentReads,
 		AttachmentCounter:    attachmentReads,
 		AttachmentCatalog:    attachmentReads,
@@ -124,7 +124,7 @@ func (c composition) issueDeps() issue.Deps {
 
 func (c composition) planningDeps(issues *issue.Module) planning.Deps {
 	return planning.Deps{
-		Pool:           c.pool,
+		Ports:          c.planning,
 		Tx:             c.tx.requests,
 		ReadTx:         c.tx.snapshots,
 		JobTx:          c.tx.jobs,
@@ -145,7 +145,7 @@ func (c composition) planningDeps(issues *issue.Module) planning.Deps {
 
 func (c composition) notificationDeps() notification.Deps {
 	return notification.Deps{
-		Pool:       c.pool,
+		Ports:      c.notification,
 		Tx:         c.tx.requests,
 		ReadTx:     c.tx.snapshots,
 		JobTx:      c.tx.jobs,
@@ -171,7 +171,7 @@ func (c composition) notificationDeps() notification.Deps {
 func (c composition) navigationDeps() navigation.Deps {
 	// A view's write enters no write gate (M7 P3b spec 2.4).
 	return navigation.Deps{
-		Pool:                  c.pool,
+		Ports:                 c.navigation,
 		Tx:                    c.tx.requests,
 		ReadTx:                c.tx.snapshots,
 		Clock:                 c.businessClock,
@@ -222,7 +222,7 @@ func (c composition) webhookModule(issues *issue.Module, plans *planning.Module,
 
 func (c composition) projectDeps() project.Deps {
 	return project.Deps{
-		Pool:          c.pool,
+		Ports:         c.project,
 		Tx:            c.tx.requests,
 		ReadTx:        c.tx.snapshots,
 		Clock:         c.businessClock,
@@ -240,31 +240,32 @@ func (c composition) projectDeps() project.Deps {
 	}
 }
 
-func (c composition) workspaceDeps(projects *project.Module) workspace.Deps {
+func (c composition) workspaceDeps() workspace.Deps {
 	return workspace.Deps{
-		Pool:            c.pool,
-		Tx:              c.tx.requests,
-		ReadTx:          c.tx.snapshots,
-		Clock:           c.businessClock,
-		Logger:          c.logger,
-		Authorizer:      c.authorizer,
-		CallerLock:      c.identity.CredentialLock,
-		CallerCheck:     c.identity.CredentialCheck,
-		Events:          c.events,
-		Accounts:        workspaceAccounts{accounts: c.identity.Accounts},
-		Profiles:        workspaceProfiles{profiles: c.identity.PublicProfiles},
-		InvitationMAC:   c.invitations,
-		Projects:        projects.Cascade(),
-		ImageBindings:   workspaceImageBindings{bindings: c.imageBindings},
-		Images:          workspaceImageReader{images: c.imageReader},
-		MemberAvatars:   memberAvatarReader{images: c.imageReader},
-		CreationEnabled: c.cfg.Workspace.CreationEnabled,
+		Ports:             c.workspace,
+		Tx:                c.tx.requests,
+		ReadTx:            c.tx.snapshots,
+		Clock:             c.businessClock,
+		Logger:            c.logger,
+		Authorizer:        c.authorizer,
+		CallerLock:        c.identity.CredentialLock,
+		CallerAccountLock: workspaceCallerAccount{lock: c.identity.CredentialLock},
+		CallerCheck:       c.identity.CredentialCheck,
+		Events:            c.events,
+		Accounts:          workspaceAccounts{accounts: c.identity.Accounts},
+		Profiles:          workspaceProfiles{profiles: c.identity.PublicProfiles},
+		InvitationMAC:     c.invitations,
+		Projects:          project.NewCascade(c.project),
+		ImageBindings:     workspaceImageBindings{bindings: c.imageBindings},
+		Images:            workspaceImageReader{images: c.imageReader},
+		MemberAvatars:     memberAvatarReader{images: c.imageReader},
+		CreationEnabled:   c.cfg.Workspace.CreationEnabled,
 	}
 }
 
 func (c composition) identityModule(workspaces *workspace.Module) (*identity.Module, error) {
 	return identity.New(identity.Deps{
-		Pool:            c.pool,
+		Ports:           c.identity,
 		Tx:              c.tx.requests,
 		ReadTx:          c.tx.snapshots,
 		Clock:           c.businessClock,
@@ -305,7 +306,11 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 			CleanupBatch:     c.cfg.Files.CleanupBatch,
 			CleanupBudget:    c.cfg.Files.CleanupBudget,
 		},
-		PurgeAfter:   c.cfg.Cleanup.PurgeAfter,
+		PurgeAfter: c.cfg.Cleanup.PurgeAfter,
+		Transfers: asset.TransferLimiters{
+			Upload: bucket(c.limiter, "file_upload", c.cfg.Files.UploadRate),
+			Read:   bucket(c.limiter, "file_read", c.cfg.Files.ReadRate),
+		},
 		RuntimeNow:   c.storage.runtimeNow,
 		Transfer:     c.storage.transfer,
 		Sealing:      c.storage.sealing,
@@ -333,7 +338,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 // clock's moment and writes it on a goroutine of its own, apart from any
 // business transaction (M8 P3a spec §2.7, R5).
 func (c composition) auditModule() *audit.Module {
-	return audit.New(audit.Deps{Pool: c.pool, Clock: c.businessClock, Logger: c.logger})
+	return audit.New(audit.Deps{Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
 }
 
 // instanceModule hands the module the API document that platform/apidoc

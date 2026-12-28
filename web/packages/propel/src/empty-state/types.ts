@@ -11,6 +11,7 @@ import type { CompactAssetType, DetailedAssetType } from "./assets/asset-types";
 interface ActionButton extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
   variant?: TButtonVariant;
+  loading?: boolean;
   [key: `data-${string}`]: string | undefined;
 }
 

@@ -41,7 +41,7 @@ it("losing one project during its list read does not clear another project's lis
   gone.call.answer(json(200, issuePageOf([listIssue("old", 1)])));
   await gone.promise;
   expect(app.issue.projectIssues.groups).toBeUndefined();
-  expect(retained.reconciled.value?.groups.get("")?.rows.map((row) => row.id)).toEqual(["other"]);
+  expect(retained.value?.groups.get("")?.rows.map((row) => row.id)).toEqual(["other"]);
   expect(app.issue.issues.held("old")).toBeUndefined();
 });
 

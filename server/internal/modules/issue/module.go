@@ -64,8 +64,6 @@ type ListSettings interface {
 
 // Provided are the adapters bootstrap builds before wiring consuming modules.
 type Provided struct {
-	attachmentChanges     app.AttachmentChangeStore
-	membershipRemovals    app.MembershipRemovals
 	AssetParents          AssetParents
 	IssueCascade          Cascade
 	ListSettings          ListSettings
@@ -75,12 +73,13 @@ type Provided struct {
 	NotificationIssues    NotificationIssues
 	PlanningStats         PlanningStats
 	Purger                *purge.Purger
+	store                 *postgresadapter.Store
 }
 
 // Provide builds issue's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: store.Purger(protected), IssueCascade: store, ListSettings: app.ListSettings{},
+	return Provided{store: store, AssetParents: store, Purger: store.Purger(), IssueCascade: store, ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
 		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }
@@ -162,7 +161,8 @@ type Deps struct {
 	// issue.relation_added for each relation (M8 P2a spec 2.9). The app's
 	// dispatcher, which Events also is.
 	BatchEvents shared.EventBatchPublisher
-	Pool        *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Tx are the transactions of the module's writes, each of which waits
 	// for a lock at most database.lock_timeout (bootstrap/transactions.go).
 	Tx shared.TxManager
@@ -218,7 +218,7 @@ type Module struct {
 // New wires the module's use cases and its HTTP side from d; nothing is
 // registered or injected after it (M4 design 6.6).
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	locks := app.NewLocks(d.Projects, store, d.Authorizer, d.WriteGate, d.Tx)
 	answers := app.NewAnswers(store, d.AttachmentCounter, d.Clock)
 	draftLocks := app.NewDraftLocks(locks, d.Workspaces, d.Projects, store)

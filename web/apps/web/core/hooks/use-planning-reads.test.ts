@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { drawnOnce } from "@/lib/fake-component";
 import { planningOn } from "@/lib/planning-switch";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { IProjectStore } from "@/store/project/project.store";
@@ -27,6 +28,8 @@ vi.mock("@/hooks/store/use-project", () => ({
 }));
 
 const { usePlanningReads } = await import("./use-planning-reads");
+/** What a page of the project's reads of the domain. */
+const planningReads = (...at: Parameters<typeof usePlanningReads>) => drawnOnce(() => usePlanningReads(...at));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -50,8 +53,8 @@ async function gateOf(caller: Caller, fields: Partial<Project> = {}) {
     member_role: caller.projectRole,
   });
   return {
-    cycles: usePlanningReads(acme.slug, web.id, "cycles"),
-    modules: usePlanningReads(acme.slug, web.id, "modules"),
+    cycles: planningReads(acme.slug, web.id, "cycles"),
+    modules: planningReads(acme.slug, web.id, "modules"),
   };
 }
 
@@ -91,11 +94,11 @@ describe("usePlanningReads", () => {
     const web = projectOf("WEB", acme.id);
     const { permissions, projects } = await permissionsOver([acme, beta], [web]);
     Object.assign(held, { permissions, projects });
-    expect(usePlanningReads(acme.slug, web.id, "cycles")).toEqual({ readable: true, listed: true });
-    expect(usePlanningReads(beta.slug, web.id, "cycles")).toEqual({ readable: false, listed: false });
-    expect(usePlanningReads(beta.slug, web.id, "modules")).toEqual({ readable: false, listed: false });
-    expect(usePlanningReads(undefined, web.id, "modules")).toEqual({ readable: false, listed: false });
-    expect(usePlanningReads(acme.slug, "p-gone", "modules")).toEqual({ readable: false, listed: false });
+    expect(planningReads(acme.slug, web.id, "cycles")).toEqual({ readable: true, listed: true });
+    expect(planningReads(beta.slug, web.id, "cycles")).toEqual({ readable: false, listed: false });
+    expect(planningReads(beta.slug, web.id, "modules")).toEqual({ readable: false, listed: false });
+    expect(planningReads(undefined, web.id, "modules")).toEqual({ readable: false, listed: false });
+    expect(planningReads(acme.slug, "p-gone", "modules")).toEqual({ readable: false, listed: false });
   });
 
   describe.each([its.member, its.guest])("for $who", (caller) => {

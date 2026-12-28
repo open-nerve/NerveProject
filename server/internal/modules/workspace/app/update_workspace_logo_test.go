@@ -140,32 +140,32 @@ func TestARefusedCredentialStopsAnImageWrite(t *testing.T) {
 	refused := func(log *callLog) app.CallerLock { return &fakeCallerLock{log: log, err: shared.Unauthenticated()} }
 	for _, tt := range []struct {
 		name string
-		user app.AccountState
+		lock string // the credential's
 		run  func() (calls []string, err error)
 	}{
-		{"updateWorkspace", alice, func() ([]string, error) {
+		{"updateWorkspace", callerImageCall(alice), func() ([]string, error) {
 			_, f := newUpdate()
 			_, err := app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: f.workspaces, Auth: f.auth, Caller: refused(f.log), Images: noWorkspaceImages{}, Bindings: noWorkspaceImages{}, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}}).
 				Execute(as(alice), "acme", domain.WorkspacePatch{Name: ptr("Renamed")})
 			return f.log.calls, err
 		}},
-		{"updateWorkspaceMember", alice, func() ([]string, error) {
+		{"updateWorkspaceMember", callerImageCall(alice), func() ([]string, error) {
 			f := newMembers()
 			_, err := app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: f.workspaces, Projects: f.projects, Profiles: f.profiles, Auth: f.auth, Tx: &sharedtest.Tx{}, Clock: sharedtest.Clock{At: clockNow}, Caller: refused(f.log), Images: noWorkspaceImages{}}).
 				Execute(as(alice), bobInAcme.ID, shared.RoleGuest)
 			return f.log.calls, err
 		}},
-		{"acceptWorkspaceInvitation", frank, func() ([]string, error) {
+		{"acceptWorkspaceInvitation", callerAccountCall(frank), func() ([]string, error) {
 			f := responding(frankToAcme)
-			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: refused(f.log), Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac}).
+			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerAccountLock{log: f.log, accounts: f.accounts, err: shared.Unauthenticated()}, Images: noWorkspaceImages{}, Invitations: f.invitations, Projects: f.projects, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac}).
 				Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 			return f.log.calls, err
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			calls, err := tt.run()
-			if at := slices.Index(calls, callerImageCall(tt.user)); !errors.Is(err, shared.Unauthenticated()) || at < 0 || at != len(calls)-1 {
-				t.Errorf("%v by %q; want %v, and nothing after %q", err, calls, shared.Unauthenticated(), callerImageCall(tt.user))
+			if at := slices.Index(calls, tt.lock); !errors.Is(err, shared.Unauthenticated()) || at < 0 || at != len(calls)-1 {
+				t.Errorf("%v by %q; want %v, and nothing after %q", err, calls, shared.Unauthenticated(), tt.lock)
 			}
 		})
 	}

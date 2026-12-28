@@ -93,7 +93,7 @@ export function decodePage(page: IssuePage, meta: PageReadMeta, context: ListCon
     resetCounters: [],
     rowParts: [],
   };
-  // A selected page's total belongs to its group/cell, never to its parent; it brings the whole list's beside it.
+  // A selected page's total belongs to its group/cell, never to its parent; it brings those beside it.
   const draft = new GroupsDraft({ total: meta.part === null ? page.total : 0, groups: new Map() });
   const counted = new Set<string>();
   function counter(ref: CounterRef) {
@@ -134,10 +134,17 @@ export function decodePage(page: IssuePage, meta: PageReadMeta, context: ListCon
   }
   if (meta.part !== null) {
     decodeRows(meta.part, page.total, page.data ?? [], page.next_cursor ?? null);
-    // How many the list has is what its groups have together (listTotal), unless they may share work items.
-    if (page.list_total !== undefined && mayShare(context.query)) {
-      draft.value.total = checkedTotal(page.list_total);
-      counter({ kind: "outer" });
+    // How many the list has is what its groups have together (listTotal), unless they may share work items; and so
+    // have the column and the lane of a cell what their cells have (groupTotal, laneTotal).
+    if (!mayShare(context.query)) return { ...draft.value, read };
+    const { group, subgroup } = meta.part;
+    const beside: [CounterRef, number | undefined][] = [[{ kind: "outer" }, page.list_total]];
+    if (subgroup !== undefined)
+      beside.push([{ kind: "group", group }, page.group_total], [{ kind: "subgroup", subgroup }, page.subgroup_total]);
+    for (const [ref, total] of beside) {
+      if (total === undefined) continue;
+      setCounter(draft, ref, total);
+      counter(ref);
     }
     return { ...draft.value, read };
   }

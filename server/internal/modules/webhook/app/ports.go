@@ -209,7 +209,9 @@ type DeliveryStore interface {
 	// id and their moment after a success, writing nothing when it has
 	// none.
 	ClearFailures(ctx context.Context, id uuid.UUID) error
-	// InsertLog stores the log row of a request sent.
+	// InsertLog stores the log row of a request sent or of a delivery given
+	// up. Its foreign key's check holds the webhook's row FOR KEY SHARE until
+	// the transaction ends, so it comes before a lock of a pending row.
 	InsertLog(ctx context.Context, l DeliveryLog) error
 }
 
@@ -258,17 +260,19 @@ type DeliveryHook struct {
 	DeletedAt *time.Time
 }
 
-// ErrorKind is why a request sent has no status (M8 design 3.7): it timed
-// out, its receiver was unreachable, or the outbound client blocked its
-// address when it dialed (M8 P2c spec R11).
+// ErrorKind is why a log row has no status (M8 design 3.7): its request
+// timed out, its receiver was unreachable, or the outbound client blocked
+// its address when it dialed (M8 P2c spec R11); or it is of no request:
+// steps of nerve's own failed until it gave the delivery up.
 type ErrorKind string
 
-// The three kinds of error, as webhook_logs.error_kind holds them; the
+// The four kinds of error, as webhook_logs.error_kind holds them; the
 // zero value is none, for a request answered.
 const (
 	ErrorTimeout     ErrorKind = "timeout"
 	ErrorUnreachable ErrorKind = "unreachable"
 	ErrorBlocked     ErrorKind = "blocked"
+	ErrorInternal    ErrorKind = "internal"
 )
 
 // DeliveryLog is a row of the delivery log (M8 design 3.7, M8 P2c spec
@@ -277,7 +281,10 @@ const (
 // attempt; the request's URL, headers and body, the body cut and whether it
 // was; the receiver's status and the first 4 KiB of its body, normalized
 // (domain.LogResponseBody), or the kind of error with neither; how long it
-// took; and when, on the business clock.
+// took; and when, on the business clock. Or, of ErrorInternal, one delivery
+// given up: the attempt that never came to be logged, the URL it was for, no
+// headers and no body, and GivenUpAfter, how many times nerve tried, 0 on a
+// request's row.
 type DeliveryLog struct {
 	ID, WebhookID, OwnerID, DeliveryID, EventID uuid.UUID
 	EventType                                   string
@@ -288,6 +295,7 @@ type DeliveryLog struct {
 	RequestTruncated                            bool
 	ResponseStatus                              *int
 	ErrorKind                                   ErrorKind
+	GivenUpAfter                                int
 	ResponseBody                                *string
 	DurationMS                                  int
 	CreatedAt                                   time.Time

@@ -5,8 +5,8 @@
 
 // A stand-in for use-session-swr.ts, for the tests of the hooks that make a page's fetches (M3 design 7.1): a test
 // file mocks that module with this one, vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr")), and
-// reads what its hook handed over. The hooks then run as plain functions, outside React. How a fetch is keyed, and
-// SWR's configuration of every session fetch, are use-session-swr.test.ts.
+// reads what its hook handed over. How a fetch is keyed, and SWR's configuration of every session fetch, are
+// use-session-swr.test.ts.
 
 import type { SessionFetch, SessionFetchOptions } from "./use-session-swr";
 

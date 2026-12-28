@@ -25,15 +25,16 @@ type DeclineWorkspaceInvitation struct {
 
 // NewDeclineWorkspaceInvitation returns the use case.
 func NewDeclineWorkspaceInvitation(d DeclineInvitationDeps) *DeclineWorkspaceInvitation {
-	return &DeclineWorkspaceInvitation{d: d, responder: responder{accounts: d.Accounts, invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
+	return &DeclineWorkspaceInvitation{d: d, responder: responder{invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
 }
 
-// Execute takes responder's locks, the workspace FOR SHARE: declining adds
-// no membership, and the account's lock comes first all the same, so the
-// two answers check the address alike and neither locks the account after
-// a workspace (M3 design 3.8, 3.6 convention 1). Then it reads the clock
-// and records the answer. The invitation stays, declined, and holds its
-// address until an admin deletes it.
+// Execute locks the caller's account FOR SHARE, 401 unauthorized for one
+// deactivated or gone, then takes responder's locks, the workspace FOR SHARE:
+// declining adds no membership, and the account's lock comes first all the
+// same, so the two answers check the address alike and neither locks the
+// account after a workspace (M3 design 3.8, 3.6 convention 1). Then it reads
+// the clock and records the answer. The invitation stays, declined, and holds
+// its address until an admin deletes it.
 func (u *DeclineWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, token string) error {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -43,7 +44,14 @@ func (u *DeclineWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, 
 		return err
 	}
 	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		account, inv, err := u.responder.lock(ctx, actor, id, u.d.Invitations.ShareWorkspace)
+		account, found, err := u.d.Accounts.ShareAccount(ctx, actor.UserID)
+		switch {
+		case err != nil:
+			return err
+		case !found || !account.Active:
+			return shared.Unauthenticated()
+		}
+		inv, err := u.responder.lock(ctx, account.Email, id, u.d.Invitations.ShareWorkspace)
 		if err != nil {
 			return err
 		}

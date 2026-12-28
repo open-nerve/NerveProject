@@ -180,7 +180,10 @@ func (f *fakeSessions) RevokeForReuse(ctx context.Context, id uuid.UUID, now tim
 	return nil
 }
 
-func (f *fakeSessions) EndSession(_ context.Context, g app.SessionGeneration) (bool, error) {
+func (f *fakeSessions) EndSession(ctx context.Context, g app.SessionGeneration) (bool, error) {
+	if !sharedtest.InTx(ctx) {
+		return false, errAlone
+	}
 	s, ok := f.at(g)
 	if ok {
 		s.State.Revoked, s.reason, s.changedAt = true, "logout", g.Now

@@ -55,6 +55,19 @@ const PopoverTrigger = memo(function PopoverTrigger(props: React.ComponentProps<
   return <BasePopover.Trigger data-slot="popover-trigger" {...props} />;
 });
 
+/** What the trigger would say of itself as a button. */
+const noButton = {
+  nativeButton: false,
+  role: undefined,
+  tabIndex: undefined,
+  "aria-haspopup": undefined,
+  "aria-expanded": undefined,
+};
+/** What shows a panel as the pointer rests on it and is no button: a link, or a card with a link and a menu in it. */
+const PopoverHoverTrigger = memo(function PopoverHoverTrigger(props: React.ComponentProps<typeof BasePopover.Trigger>) {
+  return <PopoverTrigger {...noButton} {...props} />;
+});
+
 const PopoverPortal = memo(function PopoverPortal(props: React.ComponentProps<typeof BasePopover.Portal>) {
   return <BasePopover.Portal data-slot="popover-portal" {...props} />;
 });
@@ -70,6 +83,7 @@ const Popover = Object.assign(
   }),
   {
     Button: PopoverTrigger,
+    HoverTrigger: PopoverHoverTrigger,
     Panel: PopoverContent,
   }
 );
@@ -79,6 +93,7 @@ PopoverContent.displayName = "PopoverContent";
 Popover.displayName = "Popover";
 PopoverPortal.displayName = "PopoverPortal";
 PopoverTrigger.displayName = "PopoverTrigger";
+PopoverHoverTrigger.displayName = "PopoverHoverTrigger";
 PopoverPositioner.displayName = "PopoverPositioner";
 
 export { Popover };

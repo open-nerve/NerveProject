@@ -1,12 +1,18 @@
-// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogoProps, View } from "@nerve/api-client";
 import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
+import { drawnOnce } from "@/lib/fake-component";
 import { sent } from "@/store/fake-queue";
-import { acme, favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
+import {
+  acme,
+  favoriteFolder,
+  favoriteOfTarget,
+  loadFavorites,
+  shownFavorites,
+} from "@/store/favorites/fake-favorites";
 import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import { its } from "@/store/user/fake-permissions";
@@ -41,11 +47,12 @@ beforeEach(() => {
 /** The caller's favorites in acme as nerve lists them: the view's among the others, a folder and a project's. */
 const listedWith = (view: View) => {
   const others = [
-    favoriteOfTarget("view", "v-other", view.project_id, { name: "Other" }),
-    favoriteOfTarget("project", "p-web", "p-web"),
-    favoriteFolder("Later"),
+    favoriteOfTarget("view", "v-other", view.project_id, { name: "Other", sequence: 40000 }),
+    favoriteOfTarget("project", "p-web", "p-web", { sequence: 20000 }),
+    favoriteFolder("Later", { sequence: 10000 }),
   ];
-  const own = favoriteOfTarget("view", view.id, view.project_id, { name: view.name, logo_props: star });
+  const fields = { name: view.name, logo_props: star, sequence: 30000 };
+  const own = favoriteOfTarget("view", view.id, view.project_id, fields);
   return { others, listed: [others[0], own, ...others.slice(1)] };
 };
 
@@ -92,13 +99,13 @@ async function inOrder(tab: Omit<Tab, "view">, view: View, views: () => Promise<
 
 /** What the tab asked nerve since both were read: each request's method and path. */
 const asked = (tab: Tab) => tab.nerve.calls.map(({ method, path }) => [method, path]);
-const heldIds = (tab: Tab) => tab.favorites.lists.get(acme.id)?.map(({ id }) => id);
+const shownIds = (tab: Tab) => shownFavorites(tab.favorites)?.map(({ id }) => id);
 const ids = (favorites: { id: string }[]) => favorites.map(({ id }) => id);
 /** What the sidebar's row of the view's favorite shows, as the favorites' list holds it now: its name and its icon. */
 const shown = (tab: Tab) => {
   const favorite = tab.favorites.favoriteOf(acme.id, "view", tab.view.id);
   if (!favorite || !isTargetFavorite(favorite)) return undefined;
-  const { itemTitle, itemIcon } = useFavoriteItemDetails(acme.slug, favorite);
+  const { itemTitle, itemIcon } = drawnOnce(() => useFavoriteItemDetails(acme.slug, favorite));
   return { title: itemTitle, icon: itemIcon.props.logo };
 };
 
@@ -108,7 +115,7 @@ describe.each(kinds)("the favorite of $kind", ({ open }) => {
     const request: Endpoint = ["DELETE", viewRequests.at(tab.view)];
     const done = await sent(tab.nerve, () => tab.views.remove(tab.view.id), request, noContent());
     expect(done.error).toBeUndefined();
-    expect(heldIds(tab)).toEqual(ids(listedWith(tab.view).others));
+    expect(shownIds(tab)).toEqual(ids(listedWith(tab.view).others));
     expect(asked(tab)).toEqual([request]);
   });
 
@@ -117,7 +124,7 @@ describe.each(kinds)("the favorite of $kind", ({ open }) => {
     const request: Endpoint = ["DELETE", viewRequests.at(tab.view)];
     const refused = await sent(tab.nerve, () => tab.views.remove(tab.view.id), request, problem(403, "forbidden"));
     expect(refused.error).toBeDefined();
-    expect(heldIds(tab)).toEqual(ids(listedWith(tab.view).listed));
+    expect(shownIds(tab)).toEqual(ids(listedWith(tab.view).listed));
   });
 
   it.each([

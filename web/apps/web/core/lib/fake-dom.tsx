@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { isComposing } from "@nerve/utils";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 /** Where the page is drawn. */
 export let host: HTMLDivElement;
@@ -151,17 +151,17 @@ export async function press(target: Target, within: Within = document) {
 }
 
 /**
- * A browser's blur of a control that holds the focus as it is disabled (Chromium, Firefox): to nothing, the document's
- * body having it. jsdom blurs no disabled control, so the control is let go of for the blur.
+ * The pointer comes onto it and rests there, long enough for a tooltip to open: a mouse's events as a browser gives
+ * them, the pointer's and then the mouse's, on the element alone and up from it.
  */
-export const disabledBlur = async (control: HTMLButtonElement) => {
+export async function rest(target: Element | null | undefined) {
   await act(async () => {
-    expect(control.disabled).toBe(true);
-    control.disabled = false;
-    control.blur();
-    control.disabled = true;
+    if (!target) throw new Error("There is nothing there to rest on");
+    for (const type of ["pointerover", "pointerenter", "mouseover", "mouseenter", "mousemove"])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: !type.endsWith("enter") }));
   });
-};
+  await settle(1_000);
+}
 
 /**
  * Picks an option, by its name or as an element, with the pointer: a list that opens under a field picks as the pointer

@@ -66,8 +66,9 @@ type IssueReads interface {
 	// archived or not; found is false when there is none.
 	NotificationIssue(ctx context.Context, issueID uuid.UUID) (i IssueColumns, found bool, err error)
 	// SubscriberIDs reads the accounts of the work item's undeleted
-	// subscribers, each once, in id order, none for none.
-	SubscriberIDs(ctx context.Context, issueID uuid.UUID) ([]uuid.UUID, error)
+	// subscribers who were its at the moment at, each once, in id order, none
+	// for none.
+	SubscriberIDs(ctx context.Context, issueID uuid.UUID, at time.Time) ([]uuid.UUID, error)
 	// CommentText reads the plain text the undeleted comment stores; found
 	// is false when there is none.
 	CommentText(ctx context.Context, commentID uuid.UUID) (text string, found bool, err error)

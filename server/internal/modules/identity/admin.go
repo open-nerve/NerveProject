@@ -3,21 +3,18 @@ package identity
 import (
 	"log/slog"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	argon2adapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/argon2"
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// AdminDeps are what the server administrator's commands need: the pool,
+// AdminDeps are what the server administrator's commands need: Provide's,
 // the password hashing and the deactivation's MembershipDeactivator, and
 // no signing key, rate limit or sign-up policy (M2 design 3.17, M3 design
 // 6.6).
 type AdminDeps struct {
-	Pool     *pgxpool.Pool
+	Ports    Provided
 	Tx       shared.TxManager
 	Clock    app.Clock
 	Logger   *slog.Logger
@@ -38,13 +35,13 @@ type Admin struct {
 	Activate      *app.Activate
 }
 
-// NewAdmin wires the administrator's use cases on the pool alone: the
+// NewAdmin wires the administrator's use cases alone: the
 // command line builds no HTTP server and no jobs client, so it is the
 // module's own minimal composition, not New's.
 func NewAdmin(d AdminDeps) *Admin {
 	hasher := argon2adapter.New(d.Password, d.Logger)
 	rules := domain.NewPasswordRules()
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	return &Admin{
 		CreateUser: app.NewCreateUser(app.CreateUserDeps{
 			Rules: rules, Hasher: hasher, Tx: d.Tx, Users: store, Profiles: store, Clock: d.Clock, Logger: d.Logger,

@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -18,13 +17,7 @@ import (
 func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
 	t.Parallel()
 	// The barriers below hold the workers across a loop over the whole catalog.
-	// They keep the issue, planning, asset and navigation deletion workers on
-	// four of the app's five connections (testConfig's four and one), leaving
-	// the requests below one.
-	contract, base, pool, alice, aliceID, web, _ := twoProjectsWith(t, func(cfg *config.Config) {
-		barriersOutlasted(cfg)
-		cfg.Database.MaxConns++
-	})
+	contract, base, pool, alice, aliceID, web, _ := twoProjectsWith(t, barriersOutlasted)
 	keys := keysTo(t, pool, "projects")
 	before := map[string]string{}
 	recorded := map[string][]uuid.UUID{}
@@ -61,7 +54,7 @@ func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
 		}
 		return nil
 	}})
-	route := newProjectRouteWithPublisher(t, pool, postgres.NewTxManager(pool, 2*time.Second), authorizerOn(pool), workspace.Provide(pool, nil).WorkspaceMembers, events)
+	route := newProjectRouteWithPublisher(t, pool, postgres.NewTxManager(pool, 2*time.Second), authorizerOn(pool), workspace.Provide(pool).WorkspaceMembers, events)
 	// A synchronous cascade cannot return 204 while the first issue batch is held.
 	route.answerWithin(t, contract, http.MethodDelete, "/api/v0/projects/"+web.String(), aliceID, "", 204)
 	for _, k := range keys {
@@ -142,7 +135,7 @@ func TestProjectDeletionPublicationFailuresRollback(t *testing.T) {
 				}
 				return errors.New("reject project subscriber")
 			}})
-			route := newProjectRouteWithPublisher(t, pool, postgres.NewTxManager(pool, 2*time.Second), authorizerOn(pool), workspace.Provide(pool, nil).WorkspaceMembers, events)
+			route := newProjectRouteWithPublisher(t, pool, postgres.NewTxManager(pool, 2*time.Second), authorizerOn(pool), workspace.Provide(pool).WorkspaceMembers, events)
 			actor, status := aliceID, 500
 			if failure == "unseen" {
 				actor, status = uuid.NewV7(), 404

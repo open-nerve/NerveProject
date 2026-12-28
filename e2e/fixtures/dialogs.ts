@@ -142,8 +142,7 @@ export async function pageBehindHidden(page: Page): Promise<boolean> {
 
 /**
  * Resolves with whether the focus is within the one modal dialog page shows, on the dialog itself or on something in
- * it, and so not on the page's body: ModalCore keeps it there while a button pressed in the dialog is disabled under
- * it, its request out (M3 closeout, C11-3).
+ * it, and so not on the page's body: ModalCore keeps it there while the dialog is busy (M3 closeout, C11-3).
  */
 export async function focusInDialog(page: Page): Promise<boolean> {
   return modalDialog(page).evaluate((dialog) => dialog.contains(dialog.ownerDocument.activeElement));

@@ -5,7 +5,7 @@ import { beforeIssue, issueMembership, issueParts } from "./issue-membership";
 import { compareIssueTime, compareRows, issueSortKey } from "./issue-order";
 import type { ListContext, PageAnswer, PagedGroups, PageRange, Row } from "./paged-groups";
 import type { ConfirmedIssueChange } from "./paged-groups.changes";
-import { countsPart, pagePartKey, partCounter, type CounterRef, type PagePart } from "./paged-groups.refs";
+import { countsPart, pagePartKey, partCounter, readsAll, type CounterRef, type PagePart } from "./paged-groups.refs";
 
 /**
  * The rows that came with a count, all that it counts if complete; earlier, those of the pages before, which the count
@@ -77,10 +77,7 @@ export function priorAnswerMembership(
   if (membership === false) return false;
   const relevant = before
     ? issueParts(before, context).filter((part) => countsPart(ref, part))
-    : // the list's own count, given with the page of one part, counts others that the page says nothing of
-      read.whole || ref.kind !== "outer"
-      ? parts.map((entry) => entry.part)
-      : [];
+    : parts.map((entry) => entry.part).filter((part) => readsAll(read.whole ? null : part, ref));
   if (
     relevant.length &&
     relevant.every((part) =>

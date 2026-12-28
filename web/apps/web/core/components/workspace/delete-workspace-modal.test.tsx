@@ -101,10 +101,11 @@ describe("DeleteWorkspaceModal", () => {
   it("cannot be dismissed while the deletion is out; shows nerve's reason when it refuses, and stays", async () => {
     await confirm("Acme");
     expect((get("button", "cancel") as HTMLButtonElement).disabled).toBe(true);
-    expect((get("button", "deleting") as HTMLButtonElement).disabled).toBe(true);
+    await press("deleting");
     await key("Escape");
     expect(onClose).not.toHaveBeenCalled();
     await answer(problem(403, "forbidden"));
+    expect(nerve.calls, "sent once, nor again once answered").toHaveLength(1);
     expect([onClose.mock.calls, address]).toEqual([[], SETTINGS]);
     expect(toasts).toEqual([{ type: "error", title: `${WORDS}.error_title`, message: "errors.forbidden" }]);
     await key("Escape");

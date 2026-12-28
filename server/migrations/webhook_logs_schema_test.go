@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 // logRow is the insertion of a log row of the webhook hook rendered for
@@ -22,7 +24,8 @@ func logRow(hook, owner, status, kind, body, request string) string {
 
 // The webhook_logs table (M8 design 3.7, 4.2, M8 P2c spec §2.7, R15): its
 // columns, no workspace_id and no deleted_at, no default on any; its
-// indexes and foreign keys by name. A row is a request sent: its attempt
+// indexes and foreign keys by name. A row is a request sent, or a delivery
+// given up (TestWebhookLogsOfADeliveryGivenUp): its attempt
 // counted from 1; its request's body at most 64 KiB; the receiver's status
 // as net/http hands it back, any three digits, 0 to 999, or why there was
 // none, exactly one of the two; the response's body at most 4 KiB and only
@@ -35,9 +38,9 @@ func TestWebhookLogsSchema(t *testing.T) {
 	pool := newPool(t, pgtest.NewDatabase(t))
 	if got, want := columnsOf(t, pool, "webhook_logs"), []string{
 		"id uuid NO -", "webhook_id uuid NO -", "owner_id uuid NO -", "delivery_id uuid NO -", "event_id uuid NO -", "event_type text NO -",
-		"attempt integer NO -", "request_url character varying NO -", "request_headers jsonb NO -", "request_body text NO -",
+		"attempt integer NO -", "request_url character varying NO -", "request_headers jsonb YES -", "request_body text NO -",
 		"request_truncated boolean NO -", "response_status integer YES -", "error_kind text YES -", "response_body text YES -",
-		"duration_ms integer NO -", "created_at timestamp with time zone NO -",
+		"duration_ms integer NO -", "created_at timestamp with time zone NO -", "given_up_after integer YES -",
 	}; !slices.Equal(got, want) {
 		t.Fatalf("webhook_logs columns\n%q\nwant\n%q", got, want)
 	}
@@ -109,8 +112,9 @@ func TestWebhookLogsSchema(t *testing.T) {
 	accepted(t, pool, set("attempt=6"), set("attempt=1"))
 	refusedBy(t, pool, set("duration_ms=-1"), "23514", "webhook_logs_duration_ms_check")
 	accepted(t, pool, set("duration_ms=0"))
-	for _, column := range []string{"webhook_id", "owner_id", "delivery_id", "event_id", "event_type", "attempt", "request_url", "request_headers",
-		"request_body", "request_truncated", "duration_ms", "created_at"} {
+	refusedBy(t, pool, set("request_headers=NULL"), "23514", "webhook_logs_given_up_check")
+	for _, column := range []string{"webhook_id", "owner_id", "delivery_id", "event_id", "event_type", "attempt", "request_url", "request_body",
+		"request_truncated", "duration_ms", "created_at"} {
 		nullRefused(t, pool, set(column+"=NULL"), column)
 	}
 	refusedBy(t, pool, set("request_url='https://hooks.example/'||repeat('x', 1003)"), "22001", "")
@@ -135,6 +139,94 @@ func TestWebhookLogsSchema(t *testing.T) {
 	left("DELETE FROM users WHERE id=" + hookOwner)
 }
 
+// givenUpRow is the insertion of the log row of a delivery given up after
+// tries, its other columns as given, SQL expressions.
+func givenUpRow(kind, tries, headers, status, body, request, truncated string) string {
+	return "INSERT INTO webhook_logs (id, webhook_id, owner_id, delivery_id, event_id, event_type, attempt, request_url, request_headers, " +
+		"request_body, request_truncated, response_status, error_kind, given_up_after, response_body, duration_ms, created_at) VALUES (gen_random_uuid(), " +
+		acmeHook + ", " + hookOwner + ", gen_random_uuid(), gen_random_uuid(), 'issue.updated', 3, 'https://hooks.example/acme', " + headers + ", " +
+		request + ", " + truncated + ", " + status + ", " + kind + ", " + tries + ", " + body + ", 0, now())"
+}
+
+// 00069 on a database with log rows. A row of a delivery given up (internal)
+// has no headers, no body, no answer, and says after how many tries; a
+// request's has its headers and no tries: each half of that is refused
+// without the other. The rows stored before Up are requests', and come
+// through it, through Down and through Up again as they were; the rows of
+// deliveries given up, for which the table before it has no place, are gone
+// after Down.
+func TestWebhookLogsOfADeliveryGivenUp(t *testing.T) {
+	ctx := context.Background()
+	pool := newPool(t, pgtest.NewEmptyDatabase(t))
+	m, err := postgres.NewMigrator(pool, migrations.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	up := func() {
+		t.Helper()
+		if _, err := m.Up(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	down := func() {
+		t.Helper()
+		for version := int64(0); version != 69; {
+			down, err := m.Down(ctx)
+			if err != nil || down == nil {
+				t.Fatalf("Down = %v, %v; want 69 to go down", down, err)
+			}
+			version = down.Version
+		}
+	}
+	up()
+	down()
+	accepted(t, pool,
+		"INSERT INTO users (id, email, password, display_name) VALUES ("+hookOwner+", 'carol@corp.com', 'x', 'carol'), ("+
+			hookWriter+", 'erin@corp.com', 'x', 'erin')",
+		"INSERT INTO workspaces (id, name, slug) VALUES ("+hookAcme+", 'Acme', 'acme')",
+		hookRow(acmeHook, hookAcme, hookOwner, "'https://hooks.example/acme'", leastSealed, keyID),
+		logRow(acmeHook, hookOwner, "200", "NULL", "'ok'", "'{}'"), logRow(acmeHook, hookOwner, "NULL", "'timeout'", "NULL", "'{}'"))
+	stored := func() []string {
+		t.Helper()
+		return names(t, pool, "SELECT (to_jsonb(l) - 'given_up_after')::text FROM webhook_logs AS l ORDER BY id")
+	}
+	before := stored()
+
+	up()
+	if got := stored(); len(before) != 2 || !slices.Equal(got, before) {
+		t.Errorf("after Up the logs are\n%q\nwant\n%q", got, before)
+	}
+	accepted(t, pool, givenUpRow("'internal'", "10", "NULL", "NULL", "NULL", "''", "false"))
+	const bound = "webhook_logs_given_up_check"
+	for name, refused := range map[string][2]string{
+		"no tries":              {givenUpRow("'internal'", "NULL", "NULL", "NULL", "NULL", "''", "false"), bound},
+		"zero tries":            {givenUpRow("'internal'", "0", "NULL", "NULL", "NULL", "''", "false"), bound},
+		"headers":               {givenUpRow("'internal'", "10", "'{}'", "NULL", "NULL", "''", "false"), bound},
+		"a request's body":      {givenUpRow("'internal'", "10", "NULL", "NULL", "NULL", "'{}'", "false"), bound},
+		"a body cut":            {givenUpRow("'internal'", "10", "NULL", "NULL", "NULL", "''", "true"), bound},
+		"a status":              {givenUpRow("'internal'", "10", "NULL", "200", "NULL", "''", "false"), "webhook_logs_outcome_check"},
+		"an answer's body":      {givenUpRow("'internal'", "10", "NULL", "NULL", "'ok'", "''", "false"), "webhook_logs_response_body_check"},
+		"answered, no headers":  {givenUpRow("NULL", "NULL", "NULL", "200", "NULL", "''", "false"), bound},
+		"answered, tries":       {givenUpRow("NULL", "10", "'{}'", "200", "NULL", "''", "false"), bound},
+		"timed out, no headers": {givenUpRow("'timeout'", "NULL", "NULL", "NULL", "NULL", "''", "false"), bound},
+		"timed out, tries":      {givenUpRow("'timeout'", "10", "'{}'", "NULL", "NULL", "''", "false"), bound},
+	} {
+		t.Run(name, func(t *testing.T) { refusedBy(t, pool, refused[0], "23514", refused[1]) })
+	}
+
+	down()
+	if got := stored(); !slices.Equal(got, before) {
+		t.Errorf("after Down the logs are\n%q\nwant\n%q", got, before)
+	}
+	refusedBy(t, pool, logRow(acmeHook, hookOwner, "NULL", "'internal'", "NULL", "''"), "23514", "webhook_logs_error_kind_check")
+	nullRefused(t, pool, "UPDATE webhook_logs SET request_headers=NULL", "request_headers")
+	up()
+	if got := stored(); !slices.Equal(got, before) {
+		t.Errorf("after Up again the logs are\n%q\nwant\n%q", got, before)
+	}
+}
+
 // webhookLogNames are the webhook module's webhook_logs constraint and
 // index names with what each is (TestConstraintAndIndexNames).
 var webhookLogNames = []string{
@@ -142,6 +234,7 @@ var webhookLogNames = []string{
 	"webhook_logs_created_at_idx i",
 	"webhook_logs_duration_ms_check c",
 	"webhook_logs_error_kind_check c",
+	"webhook_logs_given_up_check c",
 	"webhook_logs_outcome_check c",
 	"webhook_logs_owner_id_fkey f c",
 	"webhook_logs_owner_id_idx i",

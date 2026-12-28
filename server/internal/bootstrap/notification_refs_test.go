@@ -161,7 +161,7 @@ func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
 	exec("UPDATE issues SET archived_at = now() WHERE id = $1", shelved)
 	exec("UPDATE issues SET deleted_at = now() WHERE id = $1", deleted)
 
-	wp, pp := workspace.Provide(pool, nil), project.Provide(pool, nil)
+	wp, pp := workspace.Provide(pool), project.Provide(pool)
 	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: wp.WorkspaceRoles,
 		Projects: accessMemberProjects{projects: pp.MemberProjectAccess}})
 	answered, err := readable.Readable(ctx, shared.Actor{UserID: gail}, acme)
@@ -172,7 +172,7 @@ func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
 	if want := map[uuid.UUID]bool{web: true, old: false}; err != nil || len(answered) != len(want) || !maps.Equal(ownOnly, want) {
 		t.Fatalf("Readable(gail, acme) = %+v, %v; want Web own-only and Old", answered, err)
 	}
-	refs := notificationIssueRefs{issues: issue.Provide(pool, nil).IssueRefs, projects: pp.Projects}
+	refs := notificationIssueRefs{issues: issue.Provide(pool).IssueRefs, projects: pp.Projects}
 	got, err := refs.IssueRefs(ctx, gail, answered, []uuid.UUID{far, secrets, olds, deleted, unknown, alices, shelved, hers, uuid.NewV7()})
 	want := map[uuid.UUID]notification.IssueRef{hers: {ID: hers, SequenceID: 1, Identifier: "WEB", Name: "Hers"},
 		shelved: {ID: shelved, SequenceID: 2, Identifier: "WEB", Name: "Shelved"}, olds: {ID: olds, SequenceID: 1, Identifier: "OLD", Name: "Old's"}}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Unused ports panic through the embedded interface, so the core cannot
@@ -84,15 +85,27 @@ func TestCreateCoreReturnsItsWriteMoment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.clockReads != 1 || !at.Equal(r.at) || !r.row.At.Equal(at) || r.row.CompletedAt == nil || !r.row.CompletedAt.Equal(at) || !r.subscribers.At.Equal(at) || !r.version.LastSavedAt.Equal(at) || !r.version.CreatedAt.Equal(at) || !r.version.UpdatedAt.Equal(at) || !r.event.OccurredAt.Equal(at) {
-		t.Fatalf("clock=%d at=%v row=%+v version=%+v event=%+v", r.clockReads, at, r.row, r.version, r.event)
-	}
+	sharedtest.WantAll(t, r, map[string]bool{
+		"the clock read once":           r.clockReads == 1,
+		"its moment answered":           at.Equal(r.at),
+		"the row's moment":              r.row.At.Equal(at),
+		"its completion's":              r.row.CompletedAt != nil && r.row.CompletedAt.Equal(at),
+		"the subscribers'":              r.subscribers.At.Equal(at),
+		"the version saved then":        r.version.LastSavedAt.Equal(at),
+		"the version created then":      r.version.CreatedAt.Equal(at),
+		"the version last changed then": r.version.UpdatedAt.Equal(at),
+		"the event's moment":            r.event.OccurredAt.Equal(at),
+	})
 	if len(r.activities) != 1 || !r.activities[0].At.Equal(at) {
 		t.Fatalf("activities=%+v", r.activities)
 	}
-	if got.ID != r.row.ID || got.Name != "stored projection" || r.row.By != actor || r.subscribers.By != actor || r.version.OwnedByID != actor || r.event.ActorID == nil || *r.event.ActorID != actor {
-		t.Fatalf("result=%+v rows=%+v", got, r)
-	}
+	sharedtest.WantAll(t, r, map[string]bool{
+		"the row answered":    got.ID == r.row.ID && got.Name == "stored projection",
+		"the row the actor's": r.row.By == actor,
+		"the subscribers his": r.subscribers.By == actor,
+		"the version his":     r.version.OwnedByID == actor,
+		"the event his":       r.event.ActorID != nil && *r.event.ActorID == actor,
+	})
 }
 
 func TestCreateCorePreparationDoesNotReadClockOrWriteRows(t *testing.T) {
@@ -112,7 +125,15 @@ func TestCreateCorePreparationDoesNotReadClockOrWriteRows(t *testing.T) {
 	}
 	at := r.at.Add(48 * time.Hour)
 	got, err := u.writePreparedAt(context.Background(), p, at)
-	if err != nil || r.clockReads != 0 || got.ID != p.row.ID || r.row.SequenceID != 7 || !r.row.At.Equal(at) || !r.event.OccurredAt.Equal(at) || r.row.CompletedAt == nil || !r.row.CompletedAt.Equal(at) {
-		t.Fatalf("separate creation graph or time: %+v %v %+v", got, err, r)
+	if err != nil {
+		t.Fatal(err)
 	}
+	sharedtest.WantAll(t, r, map[string]bool{
+		"the clock not read":     r.clockReads == 0,
+		"the prepared row":       got.ID == p.row.ID,
+		"its number":             r.row.SequenceID == 7,
+		"the row's moment given": r.row.At.Equal(at),
+		"the event's":            r.event.OccurredAt.Equal(at),
+		"the completion's":       r.row.CompletedAt != nil && r.row.CompletedAt.Equal(at),
+	})
 }

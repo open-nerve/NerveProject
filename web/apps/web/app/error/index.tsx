@@ -15,16 +15,17 @@ import { DevErrorComponent } from "./dev";
 import { ProdErrorComponent } from "./prod";
 import { UnloadedPage } from "./unloaded";
 
+const reload = () => window.location.reload();
+
 export function CustomErrorComponent({ error }: { error: unknown }) {
   // router
   const navigate = useNavigate();
   const { t } = useTranslation();
 
   const handleGoHome = () => navigate("/");
-  const handleReload = () => window.location.reload();
 
   if (import.meta.env.DEV) {
-    return <DevErrorComponent error={error} onGoHome={handleGoHome} onReload={handleReload} />;
+    return <DevErrorComponent error={error} onGoHome={handleGoHome} onReload={reload} />;
   }
 
   if (isStaleAssetError(error)) return <UnloadedPage onGoHome={handleGoHome} />;

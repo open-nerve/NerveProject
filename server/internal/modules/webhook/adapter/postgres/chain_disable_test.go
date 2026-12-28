@@ -32,7 +32,7 @@ func TestADisableAndAnOldChainsRecordTakeTheWebhookFirst(t *testing.T) {
 				}
 				logged := func(ctx context.Context) error {
 					return f.store.InsertLog(ctx, app.DeliveryLog{ID: uuid.NewV7(), WebhookID: h, OwnerID: f.owner, DeliveryID: sent.ID, EventID: sent.Event.ID,
-						EventType: sent.Event.Type, Attempt: 1, RequestURL: "https://hooks.example/1", ErrorKind: app.ErrorTimeout, CreatedAt: fenceAt})
+						EventType: sent.Event.Type, Attempt: 1, RequestURL: "https://hooks.example/1", RequestHeaders: map[string]string{"X-Nerve-Event": sent.Event.Type}, ErrorKind: app.ErrorTimeout, CreatedAt: fenceAt})
 				}
 				settled := func(ctx context.Context) error {
 					if err := f.store.Finish(ctx, sent.ID); err != nil {

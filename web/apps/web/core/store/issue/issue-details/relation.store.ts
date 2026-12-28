@@ -53,9 +53,8 @@ export class IssueRelationStore {
     };
     check();
     for (const project of projects) {
-      if (!this.root.rootStore.projectRoot.project.getProjectById(project))
-        // oxlint-disable-next-line no-await-in-loop
-        await this.root.rootStore.projectRoot.project.fetchProject(project);
+      // oxlint-disable-next-line no-await-in-loop
+      await this.root.rootStore.projectRoot.project.ensureProject(scope.workspaceID, project);
       check();
       this.root.assertProjectReadable(scope.workspaceSlug, project);
     }

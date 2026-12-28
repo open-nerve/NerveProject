@@ -42,7 +42,7 @@ func TestListingHistoricalAssignees(t *testing.T) {
 	// A single connection is held by the snapshot. Escaping ctx in any catalog,
 	// Flat/Groups, parent read, or empty-page total query must hit the deadline.
 	one := poolOfOne(t, w.pool.Config().ConnString())
-	projects := newIssueProjects(project.Provide(one, nil))
+	projects := newIssueProjects(project.Provide(one))
 	store := issuepostgres.New(one)
 	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: projects, Labels: projects, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

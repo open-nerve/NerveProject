@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { areSameConditions } from "@nerve/utils";
-import { disabledBlur, settle } from "@/lib/fake-dom";
+import { settle } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -69,7 +69,8 @@ it("saves the page's change as the view once nerve answers: the view, the draft 
     display_properties: draft.display_properties,
   });
   expect(updateButton()?.textContent, "while nerve answers").toBe("common.filter_options.confirming");
-  expect(updateButton()?.disabled).toBe(true);
+  await clickUpdate();
+  expect(page.patches()).toHaveLength(1);
   // nerve keeps urgent work items, and shows no empty groups
   const answer: View = {
     ...page.view,
@@ -100,7 +101,7 @@ it("saves the page's change as the view once nerve answers: the view, the draft 
 });
 
 it.each([
-  [409, "navigation.views_disabled", "errors.navigation_views_disabled", "the button again"],
+  [409, "navigation.views_disabled", "errors.navigation_views_disabled", "the button still"],
   [404, "navigation.view_not_found", "errors.navigation_view_not_found", "where the person put it"],
 ])(
   "keeps the change when nerve refuses it (%s %s): says why, %s; button, draft and baseline stay, the focus on %s",
@@ -110,16 +111,16 @@ it.each([
     const button = updateButton()!;
     await clickUpdate();
     await until(() => page.patches().length === 1, "the change of the view");
-    await disabledBlur(button);
+    expect(document.activeElement, "the focus on the button while nerve answers").toBe(button);
     const elsewhere = document.querySelector<HTMLElement>("header [data-filters-toggle] button")!;
-    if (focused !== "the button again") elsewhere.focus();
+    if (focused !== "the button still") elsewhere.focus();
     await act(async () => page.patches()[0]!.answer(problem(status, code)));
     // the row's button says Confirming for a moment more, against flickering
     await act(async () => vi.advanceTimersByTimeAsync(300));
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message }]);
     expect(updateButton()?.textContent, "its button stays").toBe("common.filter_options.update_view");
-    expect(updateButton()?.disabled).toBe(false);
-    expect(document.activeElement).toBe(focused === "the button again" ? button : elsewhere);
+    expect(updateButton()?.getAttribute("aria-disabled")).toBeNull();
+    expect(document.activeElement).toBe(focused === "the button still" ? button : elsewhere);
     expect(page.draft()).toEqual(draft);
     expect(bothAre({}), "the change stays the page's").toBe(false);
     expect(page.filter().hasChanges).toBe(true);

@@ -11,14 +11,18 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 )
 
-// InsertLog stores the log row of a request sent, every column as given
+// InsertLog stores the log row of a request sent, or of a delivery given up,
+// which has no headers and says after how many tries, every column as given
 // (logs.sql, app.DeliveryStore): the attempt normalized what the receiver
 // answered into the columns' checks (M8 P2c spec §2.5), so a violation is
 // a bug, an internal error.
 func (s *Store) InsertLog(ctx context.Context, l app.DeliveryLog) error {
-	headers, err := json.Marshal(l.RequestHeaders)
-	if err != nil {
-		return fmt.Errorf("log delivery %s: %w", l.DeliveryID, err)
+	var headers []byte
+	if l.RequestHeaders != nil {
+		var err error
+		if headers, err = json.Marshal(l.RequestHeaders); err != nil {
+			return fmt.Errorf("log delivery %s: %w", l.DeliveryID, err)
+		}
 	}
 	p := gen.InsertLogParams{ID: l.ID, WebhookID: l.WebhookID, OwnerID: l.OwnerID, DeliveryID: l.DeliveryID, EventID: l.EventID,
 		EventType: l.EventType, Attempt: int32(l.Attempt), RequestUrl: l.RequestURL, RequestHeaders: headers, RequestBody: l.RequestBody,
@@ -30,6 +34,10 @@ func (s *Store) InsertLog(ctx context.Context, l app.DeliveryLog) error {
 	if l.ErrorKind != "" {
 		kind := string(l.ErrorKind)
 		p.ErrorKind = &kind
+	}
+	if l.GivenUpAfter != 0 {
+		tries := int32(l.GivenUpAfter)
+		p.GivenUpAfter = &tries
 	}
 	if err := s.queries(ctx).InsertLog(ctx, p); err != nil {
 		return fmt.Errorf("log delivery %s: %w", l.DeliveryID, err)
@@ -54,8 +62,10 @@ func (s *Store) ListLogs(ctx context.Context, webhookID, ownerID uuid.UUID, afte
 		l := app.DeliveryLog{ID: r.ID, WebhookID: r.WebhookID, OwnerID: r.OwnerID, DeliveryID: r.DeliveryID, EventID: r.EventID,
 			EventType: r.EventType, Attempt: int(r.Attempt), RequestURL: r.RequestUrl, RequestBody: r.RequestBody,
 			RequestTruncated: r.RequestTruncated, ResponseBody: r.ResponseBody, DurationMS: int(r.DurationMs), CreatedAt: r.CreatedAt}
-		if err := json.Unmarshal(r.RequestHeaders, &l.RequestHeaders); err != nil {
-			return nil, fmt.Errorf("read the headers of log %s: %w", r.ID, err)
+		if r.RequestHeaders != nil {
+			if err := json.Unmarshal(r.RequestHeaders, &l.RequestHeaders); err != nil {
+				return nil, fmt.Errorf("read the headers of log %s: %w", r.ID, err)
+			}
 		}
 		if r.ResponseStatus != nil {
 			status := int(*r.ResponseStatus)
@@ -63,6 +73,9 @@ func (s *Store) ListLogs(ctx context.Context, webhookID, ownerID uuid.UUID, afte
 		}
 		if r.ErrorKind != nil {
 			l.ErrorKind = app.ErrorKind(*r.ErrorKind)
+		}
+		if r.GivenUpAfter != nil {
+			l.GivenUpAfter = int(*r.GivenUpAfter)
 		}
 		out = append(out, l)
 	}

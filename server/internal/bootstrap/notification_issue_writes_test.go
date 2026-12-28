@@ -306,7 +306,7 @@ func archivePublishers(t *testing.T, pool *pgxpool.Pool) (without, with shared.E
 		t.Fatal(err)
 	}
 	inserter := jobInserter{client: client}
-	others := slices.Concat(issue.Subscribers(issue.Provide(pool, protectedAssetReferences()), inserter), planning.Subscribers(inserter),
+	others := slices.Concat(issue.Subscribers(issue.Provide(pool), inserter), planning.Subscribers(planning.Provide(pool), inserter),
 		asset.Subscribers(asset.Provide(pool), inserter))
 	plain, err := newDispatcher(eventTypes(), others)
 	if err != nil {

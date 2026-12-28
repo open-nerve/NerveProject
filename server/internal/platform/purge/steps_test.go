@@ -99,8 +99,8 @@ func TestProtectedPurgeProgress(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM probe_parent").Scan(&before); err != nil || before != 3 {
 		t.Fatalf("bulk rollback: %d %v", before, err)
 	}
-	step := Protected("probe_parent", q.Candidates, q.Delete, protectedRefs())
-	got, err := step.Delete(ctx, Batch{Cutoff: cutoff, Limit: 3})
+	step := Protected("probe_parent", q.Candidates, q.Delete)
+	got, err := step.Delete(ctx, Batch{Cutoff: cutoff, Limit: 3, References: protectedRefs()})
 	want := Page{Scanned: 3, Deleted: 1, Blocked: 2, After: protectedID(3)}
 	if err != nil || got != want {
 		t.Fatalf("protected page=%+v %v; want %+v", got, err, want)

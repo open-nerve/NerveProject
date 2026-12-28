@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
@@ -49,7 +50,9 @@ func TestProjectIssuesRemain(t *testing.T) {
 
 // A work item's subscribers are the accounts of its undeleted rows, each once, in id order (M7 P1b spec 2.6): a row
 // deleted by an unsubscription does not count, an account that subscribed again counts once, another work item's
-// subscribers do not count, and a work item without any has none. It reads what is committed, without a lock.
+// subscribers do not count, and a work item without any has none. Those of the moment asked about are its subscribers of
+// then who still are: one of that very moment, as the write of it subscribes, counts, one after it does not. It reads
+// what is committed, without a lock.
 func TestSubscriberIDs(t *testing.T) {
 	s, pool := newStore(t)
 	by := newAccount(t, pool, "subscribers@corp.com")
@@ -60,27 +63,30 @@ func TestSubscriberIDs(t *testing.T) {
 	}
 	first, second, again, gone, elsewhere := newAccount(t, pool, "first@corp.com"), newAccount(t, pool, "second@corp.com"),
 		newAccount(t, pool, "again@corp.com"), newAccount(t, pool, "gone@corp.com"), newAccount(t, pool, "elsewhere@corp.com")
-	subscribe := func(issue, account uuid.UUID, deleted bool) {
-		exec(t, pool, `INSERT INTO issue_subscribers (id, workspace_id, project_id, issue_id, subscriber_id, deleted_at)
-			VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)`, uuid.NewV7(), web.workspace, web.id, issue, account, deleted)
+	at := time.Date(2026, 12, 1, 9, 0, 0, 123456000, time.UTC)
+	subscribe := func(issue, account uuid.UUID, since time.Duration, deleted bool) {
+		exec(t, pool, `INSERT INTO issue_subscribers (id, workspace_id, project_id, issue_id, subscriber_id, created_at, deleted_at)
+			VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END)`, uuid.NewV7(), web.workspace, web.id, issue, account, at.Add(since), deleted)
 	}
-	subscribe(item, again, true)
-	subscribe(item, second, false)
-	subscribe(item, gone, true)
-	subscribe(item, first, false)
-	subscribe(item, again, false)
-	subscribe(other, elsewhere, false)
+	subscribe(item, again, -time.Hour, true)
+	subscribe(item, second, 0, false)
+	subscribe(item, gone, -time.Hour, true)
+	subscribe(item, first, -time.Hour, false)
+	subscribe(item, again, time.Microsecond, false)
+	subscribe(other, elsewhere, 0, false)
 	for _, tt := range []struct {
 		issue uuid.UUID
+		at    time.Time
 		want  []uuid.UUID
-	}{{item, []uuid.UUID{first, second, again}}, {other, []uuid.UUID{elsewhere}}, {quiet, nil}} {
-		if got, err := s.SubscriberIDs(context.Background(), tt.issue); err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("SubscriberIDs(%s) = %v, %v; want %v", tt.issue, got, err, tt.want)
+	}{{item, at.Add(time.Microsecond), []uuid.UUID{first, second, again}}, {item, at, []uuid.UUID{first, second}}, {other, at, []uuid.UUID{elsewhere}},
+		{other, at.Add(-time.Microsecond), nil}, {quiet, at, nil}} {
+		if got, err := s.SubscriberIDs(context.Background(), tt.issue, tt.at); err != nil || !slices.Equal(got, tt.want) {
+			t.Errorf("SubscriberIDs(%s, %s) = %v, %v; want %v", tt.issue, tt.at, got, err, tt.want)
 		}
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := s.SubscriberIDs(cancelled, item); !errors.Is(err, context.Canceled) {
+	if _, err := s.SubscriberIDs(cancelled, item, at); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled read=%v", err)
 	}
 }

@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
@@ -41,8 +40,8 @@ const poolCloseTimeout = 5 * time.Second
 // call log's 5 s of the 41 s a shutdown takes at worst (README's shutdown).
 const callLogStopTimeout = 5 * time.Second
 
-// versionCheckTimeout is how long the start waits to read the database's
-// version (refuseNewerDatabase).
+// versionCheckTimeout is how long one reading of the database's version may
+// take (checkNotNewer).
 const versionCheckTimeout = 5 * time.Second
 
 // app is a fully wired nerve server.
@@ -162,11 +161,8 @@ func (a *app) build(keys *identity.Keys, invitations identity.MAC, webhookSealer
 		return err
 	}
 	a.callLog = m.audit
-	all := m.served(asset.TransferLimiters{
-		Upload: bucket(c.limiter, "file_upload", a.cfg.Files.UploadRate),
-		Read:   bucket(c.limiter, "file_read", a.cfg.Files.ReadRate),
-	})
-	if a.jobs, err = c.schedule(all); err != nil {
+	all := m.served()
+	if a.jobs, err = c.schedule(all, a.checkNotNewer); err != nil {
 		return err
 	}
 	return a.route(c, m, all, webFiles)
@@ -210,16 +206,24 @@ func (a *app) run(ctx context.Context) error {
 // refuseNewerDatabase fails if a newer nerve has migrated the database. One
 // whose version cannot be read in versionCheckTimeout passes, with a warning
 // that it went unchecked: nerve serves without its database, and /readyz says
-// so until it is there.
+// so until it is there. Its jobs wait until the version has been read and is
+// not newer (schedule).
 func (a *app) refuseNewerDatabase(ctx context.Context) error {
-	check, cancel := context.WithTimeout(ctx, versionCheckTimeout)
-	defer cancel()
-	err := a.migrator.CheckNotNewer(check)
+	err := a.checkNotNewer(ctx)
 	if err == nil || errors.Is(err, postgres.ErrDatabaseNewer) {
 		return err
 	}
 	a.logger.WarnContext(ctx, "database version not checked", slog.Any("error", err))
 	return nil
+}
+
+// checkNotNewer is the migrator's CheckNotNewer within versionCheckTimeout. It
+// keeps every other use of the migrator waiting, /readyz's among them, so one
+// that a silent database holds must end.
+func (a *app) checkNotNewer(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, versionCheckTimeout)
+	defer cancel()
+	return a.migrator.CheckNotNewer(ctx)
 }
 
 // stopCallLog stops the call log's writer, its last writes bounded by
