@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { draw, takeDown } from "@/lib/fake-dom";
+import { toasts } from "@/lib/fake-toast";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -16,34 +16,14 @@ import { signedIn } from "@/lib/auth/fake-tab";
 const state = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
   projectId: "A",
-  toasts: [] as unknown[],
 }));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: state.projectId, userId: "actor" }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => ({
-  TOAST_TYPE: { ERROR: "error" },
-  setToast: (toast: unknown) => state.toasts.push(toast),
-}));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => state.tab!.app.user.permission }));
-vi.mock("@/hooks/store/use-issues", () => ({
-  useIssues: (type: EIssuesStoreType) => {
-    const root = state.tab!.app.issue;
-    if (type === EIssuesStoreType.GLOBAL) return { issues: root.globalIssues, issuesFilter: root.globalIssuesFilter };
-    if (type === EIssuesStoreType.PROFILE)
-      return { issues: root.profileIssues, issuesFilter: root.profileIssuesFilter };
-    if (type === EIssuesStoreType.ARCHIVED)
-      return { issues: root.archivedIssues, issuesFilter: root.archivedIssuesFilter };
-    if (type === EIssuesStoreType.CYCLE) return { issues: root.cycleIssues, issuesFilter: root.cycleIssuesFilter };
-    return { issues: root.projectIssues, issuesFilter: root.projectIssuesFilter };
-  },
-}));
 beforeEach(async () => {
   vi.useFakeTimers();
   state.projectId = "A";
-  state.toasts = [];
   state.tab = await issueStoreTab();
   const root = state.tab.app.issue;
   const binding = new IssueListBinding(root, {
@@ -61,25 +41,22 @@ beforeEach(async () => {
   });
   state.tab.nerve.calls.length = 0;
 });
-afterEach(() => {
+afterEach(async () => {
+  await takeDown();
   state.tab!.app.dispose();
 });
 async function mounted(
   type: Parameters<typeof useGroupIssuesDragNDrop>[0] = EIssuesStoreType.PROJECT,
   order: TIssueOrderByOptions = "sort_order"
 ) {
-  const renderer = createRoot(document.createElement("div"));
   let drop!: ReturnType<typeof useGroupIssuesDragNDrop>;
   function Probe() {
     drop = useGroupIssuesDragNDrop(type, order, undefined);
     return null;
   }
-  await act(async () => renderer.render(<Probe />));
-  return {
-    drop,
-    render: () => act(async () => renderer.render(<Probe />)),
-    close: () => act(async () => renderer.unmount()),
-  };
+  const render = () => draw(<Probe />, state.tab!.app);
+  await render();
+  return { drop, render, close: takeDown };
 }
 it("actual hook and actions issue delayed PATCH; session change suppresses refusal toast", async () => {
   const probe = await mounted();
@@ -92,7 +69,7 @@ it("actual hook and actions issue delayed PATCH; session change suppresses refus
   signedIn("two");
   request.call.answer(problem(403, "forbidden"));
   await request.promise;
-  expect(state.toasts).toEqual([]);
+  expect(toasts).toEqual([]);
   expect(state.tab!.app.issue.issues.getIssueById("x")!.sort_order).toBe(1000);
   await probe.close();
 });
@@ -132,7 +109,7 @@ it.each([
   }
   request.call.answer(problem(403, "forbidden"));
   await request.promise;
-  expect(state.toasts).toEqual(said);
+  expect(toasts).toEqual(said);
   if (change !== "unmount") await probe.close();
 });
 it("a refusal tells of the work item dropped, by its number and nerve's reason, while its list is shown too", async () => {
@@ -144,7 +121,7 @@ it("a refusal tells of the work item dropped, by its number and nerve's reason, 
   );
   request.call.answer(problem(403, "forbidden"));
   await request.promise;
-  expect(state.toasts).toEqual([byNumber]);
+  expect(toasts).toEqual([byNumber]);
   await probe.close();
 });
 it("a non-manual sort never sends same-column manual reorder", async () => {
