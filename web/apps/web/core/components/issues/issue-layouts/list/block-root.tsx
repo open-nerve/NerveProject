@@ -43,7 +43,9 @@ type Props = {
   shouldRenderByDefault?: boolean;
 };
 
-export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
+// The function has a name of its own: by the const's, the rows inside would be it and not its observer, and never drawn
+// again as what is under them is read.
+export const IssueBlockRoot = observer(function IssueBlockWithChildren(props: Props) {
   const {
     issueId,
     groupId,

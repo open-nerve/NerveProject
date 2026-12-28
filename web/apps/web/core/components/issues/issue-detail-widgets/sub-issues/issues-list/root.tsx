@@ -31,7 +31,9 @@ type Props = {
   subIssueOperations: TSubIssueOperations;
 };
 
-export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Props) {
+// The function has a name of its own: by the const's, the lists inside would be it and not its observer, and not drawn
+// again as they are read again.
+export const SubIssuesListRoot = observer(function SubIssuesListOf(props: Props) {
   const {
     workspaceSlug,
     projectId,

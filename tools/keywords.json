@@ -2529,6 +2529,28 @@
       }
     },
     {
+      "id": "observer-inside-itself",
+      "phase": "M8/P7",
+      "why": "observer(function X …) 里面写的 <X> 是没有包 observer 的那个函数自己，不是外面的常量：从第二层起，它读的 store 变了也不重画，展开的子工作项的子工作项就这样什么都不出来，没有错也没有提示。组件要画自己，里面的函数另起一个名字，<X> 才是外面的那个",
+      "files": "source",
+      "content": {
+        "source": "\\bobserver\\(\\s*(?:forwardRef(?:<[^(]*>)?\\(\\s*)?function (\\w+)\\b(?=(?:(?!\\n\\}?\\);).)*<\\1\\b)",
+        "flags": "s"
+      },
+      "samples": {
+        "hit": [
+          "export const Row = observer(function Row(props: Props) {\n  return <Row id={props.below} />;\n});",
+          "export const Row = observer(function Row({\n  below,\n}: {\n  below: string[];\n}) {\n  return below.map((id) => (\n    <Row\n      key={id}\n    />\n  ));\n});",
+          "export const Row = observer(\n  forwardRef<HTMLDivElement, Props>(function Row(props, ref) {\n    return <Row id={props.below} />;\n  })\n);"
+        ],
+        "miss": [
+          "export const Row = observer(function RowWithBelow(props: Props) {\n  return <Row id={props.below} />;\n});",
+          "export const Row = observer(function Row(props: Props) {\n  return <RowCells id={props.id} />;\n});",
+          "const Row = observer(function Row(props: Props) {\n  return <Cells id={props.id} />;\n});\nexport const Rows = observer(function Rows(props: Props) {\n  return <Row id={props.first} />;\n});"
+        ]
+      }
+    },
+    {
       "id": "role-by-name",
       "phase": "M8/P7",
       "why": "页面给不给看、让不让做，按 nerve 的动作名问，不按角色问：权限 store 的 can(\"issue.update\", …) 与 web/apps/web/core/lib/permissions.ts 的 allows，角色只写在那一份表里，动作名与服务端 access/domain/rules.go 的一样；规则之外只看角色的几处用同一份的 isAdmin、isGuest、isMemberOrAdmin，按项写着给谁看的（设置页、侧栏）用 isOpenTo。页面里写角色的列表或拿角色与 5、15、20 比，服务端改一条规则时没有名字可搜，漏改的地方按钮点不动或该有的人看不到。拦的是：角色的名字（@nerve/constants 的 ROLE），名字以 role 结尾的值、名字里带 role 的函数给出的值与 5、15、20 比，这三个数的列表上调 includes。角色选择框列出的三个角色（PROJECT_ROLES、WORKSPACE_ROLES）是给人选的值，不算；测试与替身不算",
