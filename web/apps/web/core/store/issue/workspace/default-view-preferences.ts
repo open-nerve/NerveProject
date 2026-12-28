@@ -3,7 +3,7 @@ import type { IssueListDisplayProperties } from "@nerve/api-client";
 import { siteStorage } from "@nerve/hooks";
 import { isListOrder } from "@/lib/issue-list/display-words";
 import type { WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
-import { WORKSPACE_VIEW_CONTENT } from "@/lib/views/view-content";
+import { DEFAULT_VIEW_DISPLAY } from "@/lib/views/view-content";
 import type { PagePreferences, PagePreferencesService } from "../helpers/page-preferences-filter.store";
 
 type Preferences = PagePreferences<WorkspacePageFilters>;
@@ -11,12 +11,6 @@ type Display = Pick<Preferences, "display_filters" | "display_properties">;
 
 /** The browser's entry of the default views' displays: by account id, then by page id (M7/P6b spec 2.4). */
 const KEY = "workspace_view_display";
-/** What a default view shows before its page changes it: a new workspace's view's display (M7/P6b spec 2.11). */
-const SHOWN: Display = {
-  display_filters: WORKSPACE_VIEW_CONTENT.display_filters!,
-  display_properties: WORKSPACE_VIEW_CONTENT.display_properties!,
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -39,8 +33,8 @@ function stored(): Record<string, unknown> {
 function readBack(entry: unknown): Display {
   const display = isRecord(entry) && isRecord(entry.display_filters) ? entry.display_filters : {};
   const shown = isRecord(entry) && isRecord(entry.display_properties) ? entry.display_properties : {};
-  const base = SHOWN.display_filters;
-  const properties = { ...SHOWN.display_properties };
+  const base = DEFAULT_VIEW_DISPLAY.display_filters;
+  const properties = { ...DEFAULT_VIEW_DISPLAY.display_properties };
   for (const key of Object.keys(properties) as (keyof IssueListDisplayProperties)[]) {
     const value = shown[key];
     if (typeof value === "boolean") properties[key] = value;
@@ -74,7 +68,7 @@ export class DefaultViewPreferences implements PagePreferencesService<WorkspaceP
 
   private display(id: string): Display {
     const account = this.account();
-    if (!account) return SHOWN;
+    if (!account) return DEFAULT_VIEW_DISPLAY;
     const entries = stored()[account];
     return readBack(isRecord(entries) ? entries[id] : undefined);
   }
