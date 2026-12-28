@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
-import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
+import { IssueDetailModalContext, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -134,6 +135,9 @@ it.each(["sub_issue", "relation"] as const)(
   }
 );
 
+/** What the page around hears: a peek stays while one of its dialogs is open, and closes on Escape once none is. */
+const Around = observer(() => <output>{useIssueDetailModals().isAnyModalOpen ? "a dialog is open" : "none"}</output>);
+const heard = () => document.querySelector("output")?.textContent;
 const dialogs = () => document.querySelectorAll('[role="dialog"]').length;
 /** The address of the link's form, its first field. */
 const url = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
@@ -146,6 +150,7 @@ describe("the buttons under a work item", () => {
         <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="source">
           <IssueDetailWidgetActionButtons issueId="source" />
           <IssueDetailWidgetModals workspaceSlug="ws" projectId="A" issueId="source" />
+          <Around />
         </IssueDetailHost>
       </GuardedPage>
     );
@@ -167,8 +172,9 @@ describe("the buttons under a work item", () => {
       await add("sub_issue");
       await choose("common.create_new");
       expect(document.querySelector('[role="dialog"]')?.textContent).toContain("a new one under source");
+      expect(heard()).toBe("a dialog is open");
       await cancel();
-      expect(dialogs()).toBe(0);
+      expect([dialogs(), heard()]).toEqual([0, "none"]);
     };
     await openAndClose();
     await openAndClose();
@@ -188,9 +194,9 @@ describe("the buttons under a work item", () => {
   it("relate it by the kind chosen last, one closed without a choice being none", async () => {
     await add("relation");
     await choose("issue.relation.blocking");
-    expect(dialogs()).toBe(1);
+    expect([dialogs(), heard()]).toEqual([1, "a dialog is open"]);
     await cancel();
-    expect(dialogs()).toBe(0);
+    expect([dialogs(), heard()]).toEqual([0, "none"]);
     await add("relation");
     await choose("issue.relation.duplicate");
     await act(async () =>
@@ -212,8 +218,9 @@ describe("the buttons under a work item", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), "https://example.com");
       url().dispatchEvent(new Event("input", { bubbles: true }));
     });
+    expect(heard()).toBe("a dialog is open");
     await cancel();
-    expect(dialogs()).toBe(0);
+    expect([dialogs(), heard()]).toEqual([0, "none"]);
     await add("link");
     expect([dialogs(), url().value]).toEqual([1, ""]);
   });

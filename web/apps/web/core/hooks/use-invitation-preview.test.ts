@@ -155,6 +155,23 @@ it("a person's retry asks once however often it is pressed; refused, its button 
   expect(image()?.getAttribute("src")).toBe("/static/back.png");
   expect(host.querySelector("button")).toBeNull();
 });
+it("a person's retry stands for the automatic one: a picture that fails after it is not read again by itself", async () => {
+  await render();
+  await count(1);
+  await answer(0, preview());
+  // the page is left and come back to: the picture is kept, its read again refused
+  await render(null);
+  await render();
+  await count(2);
+  await act(async () => requiredCall(1).answer(problem(503, "server_busy")));
+  await act(async () => retryButton().click());
+  await count(3);
+  await answer(2, preview("/static/again.png"));
+  await act(async () => picture().dispatchEvent(new Event("error")));
+  await act(async () => vi.advanceTimersByTimeAsync(120_000));
+  expect(nerve().calls).toHaveLength(3);
+  expect(retryButton().disabled).toBe(false);
+});
 it("image failures have one automatic retry; an old node cannot spoil the newer picture", async () => {
   await render();
   await count(1);
