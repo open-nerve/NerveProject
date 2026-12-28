@@ -160,6 +160,9 @@ it("reads the older records after the first page, by the cursor nerve answered l
   await answer(logReads, json(200, { data: [callOf(2), callOf(1)], next_cursor: null }), 1);
   expect(rows().map((cells) => cells[7])).toEqual(["req-3", "req-2", "req-1"]);
   expect(find("button", `${AC}.older`)).toBeUndefined();
+  expect(document.activeElement, "the first that came, its cells to be read").toBe(
+    host.querySelectorAll("tbody tr")[1]
+  );
 });
 
 it.each([
@@ -185,6 +188,19 @@ it("says why nerve could not read the log, with a retry that reads it again", as
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
   await press("common.retry");
   await answer(logReads, json(200, { data: [callOf(1, deploy.id)], next_cursor: null }), 2);
+  expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
+});
+
+it("says above the log why the tokens that name its calls could not be read, and reads them again", async () => {
+  await render();
+  await answer(tokenReads, problem(503, "server_busy"));
+  await answer(logReads, json(200, { data: [callOf(1, deploy.id)], next_cursor: null }));
+  expect([rows().length, host.querySelector('[role="alert"]')?.textContent]).toEqual([
+    1,
+    expect.stringContaining("errors.server_busy"),
+  ]);
+  await press("common.retry");
+  await answer(tokenReads, json(200, { data: [deploy], next_cursor: null }), 1);
   expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
 });
 

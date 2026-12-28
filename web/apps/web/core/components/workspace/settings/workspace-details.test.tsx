@@ -47,8 +47,8 @@ vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 
 /**
- * Renders the page, has edit change its fields (the size by the label the select shows), and clicks the update;
- * settles once the page has followed nerve.
+ * Renders the page, has edit change its fields (the size by the label the select shows), the name alone unless it says,
+ * and clicks the update; settles once the page has followed nerve.
  */
 async function update(edit: (form: { name: string; size?: string; zone?: string }) => void = () => {}) {
   renderToStaticMarkup(<WorkspaceDetails />);
@@ -57,7 +57,7 @@ async function update(edit: (form: { name: string; size?: string; zone?: string 
   const [zone] = page.zones;
   const button = shown.buttons.at(-1);
   if (!name || !size || !zone || !button?.onClick) throw new Error("the page showed no form to update");
-  const form: { name: string; size?: string; zone?: string } = { name: acme.name };
+  const form: { name: string; size?: string; zone?: string } = { name: "Acme Corp" };
   edit(form);
   name.onChange({ target: { value: form.name } });
   if (form.size) chooseIn(size, form.size);
@@ -76,7 +76,7 @@ beforeEach(() => {
 describe("WorkspaceDetails", () => {
   it("sends the fields its form edits, the size as nerve names it, and says the workspace is updated", async () => {
     const size = "workspace_creation.form.organization_size.sizes.11_50";
-    await update((form) => Object.assign(form, { name: "Acme Corp", size, zone: "Asia/Shanghai" }));
+    await update((form) => Object.assign(form, { size, zone: "Asia/Shanghai" }));
     expect(page.updateWorkspace.mock.calls).toEqual([
       ["acme", { name: "Acme Corp", organization_size: "11-50", timezone: "Asia/Shanghai" }],
     ]);
@@ -85,10 +85,12 @@ describe("WorkspaceDetails", () => {
     ]);
   });
 
-  // nerve cannot set the size to none (WorkspaceUpdate): a null would be refused
-  it("sends no size while the workspace has none and none was picked", async () => {
+  it("sends the field changed alone, and nothing while none is", async () => {
     await update();
-    expect(page.updateWorkspace.mock.calls).toEqual([["acme", { name: "Acme", timezone: "UTC" }]]);
+    expect(page.updateWorkspace.mock.calls).toEqual([["acme", { name: "Acme Corp" }]]);
+    page.updateWorkspace.mockClear();
+    await update((form) => (form.name = acme.name));
+    expect(page.updateWorkspace).not.toHaveBeenCalled();
   });
 
   it("says nothing when the workspace write returns no current result", async () => {

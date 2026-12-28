@@ -13,7 +13,7 @@ declare global {
 
 // Error signatures of a file of the app that the browser did not get: an open tab's, once a deploy removed the hashed
 // assets it still references; or any, once the network or the server fails.
-const STALE_ASSET_ERROR_SIGNATURES = [
+export const STALE_ASSET_ERROR_SIGNATURES = [
   "Failed to fetch dynamically imported module", // Chromium
   "error loading dynamically imported module", // Firefox
   "Importing a module script failed", // Safari

@@ -11,6 +11,7 @@ import { peekView } from "../../fixtures/locators/issue-peek";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { pageMain } from "../../fixtures/view-pages";
 
 // A work item the page already holds, opened again: at once from what it holds, then as nerve answers.
 
@@ -84,7 +85,8 @@ for (const status of [403, 404]) {
       await received.promise;
       await expectArrival(page, idPath);
       expect((await answerTo(page, "GET", path, async () => released.resolve())).status()).toBe(status);
-      await expect(retryButton(page)).toBeVisible();
+      await expect(pageMain(page).getByRole("alert")).toBeVisible();
+      await expect(retryButton(page)).toHaveCount(0);
       await expectArrival(page, idPath);
       await expect(title).toHaveCount(0);
       await expectListPageQuiet(page, watch, {

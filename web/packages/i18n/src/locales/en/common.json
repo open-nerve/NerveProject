@@ -262,9 +262,6 @@
     "remove": "Remove folder and its favorites",
     "name_too_long": "Folder name can have at most 255 characters"
   },
-  "favorite_list": {
-    "load_failed": "Favorites could not be loaded"
-  },
   "project_link_copied_to_clipboard": "Project link copied to clipboard",
   "add_project": "Add project",
   "create_project": "Create project",
@@ -599,6 +596,9 @@
       "copy_markdown": "Copy markdown"
     },
     "retry": "Retry",
+    "reading_again": "Reading again…",
+    "tried_again": "{count, plural, one {Tried again once.} other {Tried again # times.}}",
+    "reread_failed": "Part of this could not be read, so it may be incomplete or out of date.",
     "projects": "Projects",
     "workspace": "Workspace",
     "members": "Members",

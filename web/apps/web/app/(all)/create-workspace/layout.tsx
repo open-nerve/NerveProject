@@ -5,7 +5,13 @@
  */
 
 import { Outlet } from "react-router";
+// components
+import { PageMain } from "@/components/common/page-main";
 
 export default function CreateWorkspaceLayout() {
-  return <Outlet />;
+  return (
+    <PageMain className="size-full">
+      <Outlet />
+    </PageMain>
+  );
 }

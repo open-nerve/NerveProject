@@ -12,11 +12,12 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageWithPanel } from "@/components/common/page-with-panel";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
+import { problemCode } from "@/lib/api-error";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { ModuleDetailsSidebar } from "./progress-sidebar/root";
@@ -66,14 +67,27 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
   const progress = useSessionSWR(previewed ? ["MODULE_PROGRESS", previewed] : null, (id) => fetchProgress(id));
   const links = useSessionSWR(previewed ? ["MODULE_LINKS", previewed] : null, (id) => fetchLinks(id));
 
-  const failed = [read, progress, links].filter((fetch) => fetch.error !== undefined);
+  const reads = [read, progress, links];
   // the route's project's modules alone, as a module's own page: one of another project is not found here
   const held = getModuleById(previewed);
-  const isElsewhere = held !== undefined && held.project_id !== projectId;
+  const isNotFound =
+    (held !== undefined && held.project_id !== projectId) ||
+    reads.some(({ error }) => problemCode(error) === "planning.module_not_found");
   const handleClose = () => peek(null);
+  // the sidebar's close, which the panel has without the sidebar
+  const close = (
+    <button
+      type="button"
+      aria-label={t("close")}
+      className="mt-5 flex size-5 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
+      onClick={handleClose}
+    >
+      <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
+    </button>
+  );
   return (
     <PageWithPanel
-      label={isElsewhere ? undefined : held?.name}
+      label={isNotFound ? undefined : held?.name}
       close={handleClose}
       className="absolute right-0 z-13 flex h-full w-full max-w-[24rem] flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 px-6 duration-300 md:relative md:z-[9]"
       style={{
@@ -81,34 +95,21 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
       panel={
-        previewed && (
+        previewed &&
+        (isNotFound ? (
           <>
-            {isElsewhere || failed.length > 0 ? (
-              <>
-                {/* the sidebar's close, which the panel has without the sidebar */}
-                <button
-                  type="button"
-                  aria-label={t("close")}
-                  className="mt-5 flex size-5 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
-                  onClick={handleClose}
-                >
-                  <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
-                </button>
-                {isElsewhere ? (
-                  <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
-                    {t("project_module.not_found.title")}
-                  </div>
-                ) : (
-                  <ReadFailure
-                    error={failed[0]?.error}
-                    onRetry={() => failed.forEach((fetch) => void fetch.mutate())}
-                  />
-                )}
-              </>
-            ) : (
-              // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its
-              // sidebar afresh, so nothing of the module before (days picked, a change still out, its progress' tab)
-              // carries into it.
+            {close}
+            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+              {t("project_module.not_found.title")}
+            </div>
+          </>
+        ) : (
+          // Drawn in one place from the first, not anew as it is read: a press on its close would be lost.
+          <ReadGate whole reads={reads} held={previewed} above={close}>
+            {() => (
+              // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts
+              // its sidebar afresh, so nothing of the module before (days picked, a change still out, its progress'
+              // tab) carries into it.
               <ModuleDetailsSidebar
                 key={previewed}
                 moduleId={previewed}
@@ -117,8 +118,8 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
                 handleClose={handleClose}
               />
             )}
-          </>
-        )
+          </ReadGate>
+        ))
       }
     >
       {children}

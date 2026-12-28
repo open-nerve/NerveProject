@@ -5,7 +5,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module, Project } from "@nerve/api-client";
-import { click, draw, host, settle, takeDown } from "@/lib/fake-dom";
+import { click, draw, get, host, settle, takeDown } from "@/lib/fake-dom";
 import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -151,15 +151,22 @@ it("nativeSearchOrderSurvivesCommandFiltering and selection uses native identifi
   expect(ui.navigate).toHaveBeenCalledExactlyOnceWith("/ws/browse/A-3");
   expect(ui.close).toHaveBeenCalledExactlyOnceWith();
 });
-it.each([403, 404, 500])("searchRefusalIsNotNoResults: %s is shown and retries only GET", async (status) => {
+it.each([403, 404])("a search nerve refuses (%s) says why, no results nor a retry", async (status) => {
+  await render("problem");
+  await settle(500);
+  await act(async () => searches()[0]!.answer(problem(status, "forbidden")));
+  expect([host.querySelector('[role="alert"]')?.textContent, options()]).toEqual(["errors.forbidden", []]);
+});
+it("a search that failed says why, not that nothing was found, and is made again by the row under that, only by GET", async () => {
   await render("problem");
   await settle(500);
   expect(searches()).toHaveLength(1);
-  await act(async () => searches()[0]!.answer(problem(status, "forbidden")));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
-  expect(host.textContent).not.toContain("power_k.search_menu.no_results");
-  const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
-  await act(async () => retry.click());
+  await act(async () => searches()[0]!.answer(problem(503, "server_busy")));
+  expect([host.querySelector('[role="alert"]')?.textContent, options()]).toEqual([
+    "errors.server_busy",
+    ["common.retry"],
+  ]);
+  await click(get("option", "common.retry"));
   await settle(500);
   expect(searches()).toHaveLength(2);
   await answer();
@@ -183,7 +190,7 @@ it("localProjectsUseRouteWorkspace, exclude archived and wait for the directory 
   await act(async () => directory()[0]!.answer(problem(500, "internal_error")));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.internal_error");
   holdDirectory = false;
-  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "common.retry")!.click());
+  await click(get("option", "common.retry"));
   await settle(0);
   expect(options()).toEqual(["Beta"]);
   expect(tab.app.router.workspaceSlug).toBe("ws");

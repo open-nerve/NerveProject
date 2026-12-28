@@ -8,6 +8,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, RecentVisit } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
+import { issueDetailOf } from "@/store/issue/fake-issues";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { loadArchivedProjects, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { acme, issueVisitOf, NOW, projectVisitOf, recentsPage } from "./fake-recents-page";
@@ -155,6 +156,57 @@ describe("a work item's row", () => {
     await shown([issueVisitOf(web, 12)]);
     expect(await follow(browse(web, 12), type, init)).toBe(true);
     expect([peeked(), page.location()]).toEqual([undefined, "/acme"]);
+  });
+});
+
+describe("the peek a work item's row opened", () => {
+  const item = { ...issueDetailOf("i-WEB-12", web.id), workspace_id: acme.id };
+  const visit = issueVisitOf(web, 12);
+  const closed = () =>
+    act(async () => {
+      page.app.issue.issueDetail.setPeekIssue(undefined);
+      await vi.advanceTimersByTimeAsync(20);
+    });
+  const titles = () => [...page.host.querySelectorAll("section li a")].map((link) => link.textContent);
+
+  it("has the visits read again once it closes, for the work item changed or deleted there, the list in place", async () => {
+    await shown([visit, projectVisitOf(web)]);
+    await follow(browse(web, 12));
+    expect(page.reads()).toHaveLength(1);
+    await closed();
+    const again = await page.read(2);
+    expect(titles()).toEqual(["WEB-12Item 125 minutes ago", "WEBWEB5 minutes ago"]);
+    await page.answer(again, [projectVisitOf(web)]);
+    expect(titles()).toEqual(["WEBWEB5 minutes ago"]);
+    await page.later(500);
+    expect(page.reads()).toHaveLength(2);
+  });
+
+  it("has them read once more when nerve confirms a change made there only after it has closed", async () => {
+    const issues = page.app.issue.issueDetail.issue;
+    const path = `/api/v0/issues/${item.id}`;
+    await answered(
+      page.nerve,
+      () => issues.fetchIssueCore("acme", web.id, item.id),
+      ["GET", path],
+      item,
+      "the work item"
+    );
+    await shown([visit]);
+    await follow(browse(web, 12));
+    let saving: Promise<unknown> | undefined;
+    await act(async () => void (saving = issues.updateIssue("acme", web.id, item.id, { name: "Typed last" })));
+    await closed();
+    await page.answer(await page.read(2), [visit]);
+    const later = { ...item, name: "Typed last", updated_at: "2026-11-29T10:00:01Z" };
+    await act(async () => {
+      page.nerve.calls.find((call) => call.method === "PATCH" && call.path === path)?.answer(json(200, later));
+      await saving;
+    });
+    await page.answer(await page.read(3), [issueVisitOf(web, 12, { name: "Typed last" })]);
+    expect(titles()).toEqual(["WEB-12Typed last5 minutes ago"]);
+    await page.later(500);
+    expect(page.reads()).toHaveLength(3);
   });
 });
 

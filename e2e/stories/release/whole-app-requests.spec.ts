@@ -34,7 +34,7 @@ function thrown(page: Page, watch: PageWatch, where: string): string {
 
 /**
  * Visits the stops of tour on page, one after another, each a step: its address, where it sends, its main area, what
- * it does; then nothing elsewhere, and no control without a name. after runs once a stop is judged, with its route.
+ * it does; then nothing elsewhere, one main region, and no control without a name. after runs once a stop is judged, with its route.
  */
 async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, after?: (route: string) => Promise<void>) {
   for (const stop of stopsOf(tour)) {
@@ -44,6 +44,8 @@ async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, aft
       await expect(stop.shown(page), `${stop.page}: its main area`).toBeVisible({ timeout: 30_000 });
       await stop.act?.(page, watch);
       expectNothingElsewhere(page, watch, stop.page);
+      // where a screen reader goes by its landmark: never none, nor one inside another (RapiDoc has its own)
+      expect.soft(await page.locator("main").count(), `${stop.page}: its main regions`).toBe(1);
       // the API docs' page is RapiDoc's, whose controls are not the app's
       if (stop.route !== "/api-docs")
         expect.soft(await unnamedControls(page), `${stop.page}: the controls without a name`).toEqual([]);

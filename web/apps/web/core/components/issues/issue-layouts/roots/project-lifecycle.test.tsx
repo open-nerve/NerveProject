@@ -167,22 +167,23 @@ it("a failed first list read exposes a GET retry outside the loading gate", asyn
   expect(document.querySelector('[data-issue-id="parent"]')).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
-it("spreadsheet child refusal has an accessible expansion control and a read-only retry", async () => {
+it("a failed read of a spreadsheet row's children has an accessible expansion control and a read-only retry, a refused one none", async () => {
   await mount("spreadsheet");
   const expand = document.querySelector<HTMLButtonElement>('[data-issue-id="parent"] button.grid')!;
   expect(expand).not.toBeNull();
   await act(async () => expand.click());
   const children = () => tab.nerve.to("/api/v0/issues/parent/sub-issues");
   await until(() => children().length >= 1, "children");
-  await act(async () => children().forEach((call) => call.answer(problem(403, "forbidden"))));
+  await act(async () => children().forEach((call) => call.answer(problem(503, "server_busy"))));
   expect(children()).toHaveLength(1);
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(expand.getAttribute("aria-label")).toContain("parent");
   expect(expand.getAttribute("aria-expanded")).toBe("true");
   await act(async () => document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await until(() => children().length === 2, "children retry");
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   await act(async () => children()[1]!.answer(problem(403, "forbidden")));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
 });
 it.each([
   { layout: "list", children: ["child"], reads: "nothing more" },

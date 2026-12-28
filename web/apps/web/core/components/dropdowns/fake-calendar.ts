@@ -5,9 +5,11 @@ import { act } from "react";
 // open its calendar by its button, pick days in it, clear its days. A test file that mounts it says the day a week
 // starts on (useUserProfile of @/hooks/store/user).
 
-/** The button of the control labelled label, which says its days and opens its calendar. */
+/** The button of the control labelled label, whatever days it says after that, which opens its calendar. */
 export function datesButton(label = "project_cycles.date_range", within: ParentNode = document) {
-  const button = within.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const button = within.querySelector<HTMLButtonElement>(
+    `button[aria-label="${label}"], button[aria-label^="${label}: "]`
+  );
   if (!button) throw new Error(`No date range is labelled ${label}`);
   return button;
 }

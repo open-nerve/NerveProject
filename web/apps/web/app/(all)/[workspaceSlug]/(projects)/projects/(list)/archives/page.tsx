@@ -4,10 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import { ProjectPageRoot } from "@/components/project/page";
+import { ProjectRoot } from "@/components/project/root";
 
 function ProjectsPage() {
-  return <ProjectPageRoot />;
+  return <ProjectRoot />;
 }
 
 export default ProjectsPage;

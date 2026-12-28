@@ -5,7 +5,7 @@
  */
 
 import type { IssueDescriptionLoadState } from "./types";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
@@ -25,47 +25,45 @@ type DescriptionReadInput = {
  */
 export function useDescriptionRead({ isOpen, workspaceSlug, projectId, given, issueId }: DescriptionReadInput) {
   const descriptionRequest = useRef(0);
-  const [description, setDescription] = useState<string | undefined>(undefined);
-  const [descriptionLoadState, setDescriptionLoadState] = useState<IssueDescriptionLoadState>("loading");
-  const [descriptionAttempt, setDescriptionAttempt] = useState(0);
+  const [read, setRead] = useState<{ html?: string; error?: unknown }>({});
   const { fetchIssueCore } = useIssueDetail().issue;
 
-  useEffect(() => {
+  /** Reads it; what the last read gave stays until this one answers. */
+  const readDescription = useCallback(async () => {
     const request = ++descriptionRequest.current;
-    let active = true;
-    const isCurrentRequest = () => active && descriptionRequest.current === request;
-    setDescription(undefined);
-    setDescriptionLoadState("loading");
-    if (!isOpen || !workspaceSlug || issueId === undefined) return;
-
-    const loadDescription = async () => {
-      try {
-        if (!projectId) throw new Error("Missing source project");
-        const response = await fetchIssueCore(workspaceSlug, projectId, issueId);
-        if (typeof response?.description_html !== "string") throw new Error("Missing source description");
-        if (isCurrentRequest()) {
-          setDescription(response.description_html);
-          setDescriptionLoadState("ready");
-        }
-      } catch {
-        if (isCurrentRequest()) setDescriptionLoadState("error");
-      }
+    const give = (answer: typeof read) => {
+      if (descriptionRequest.current === request) setRead(answer);
     };
+    try {
+      if (!workspaceSlug || !projectId || issueId === undefined) throw new Error("Missing source project");
+      const response = await fetchIssueCore(workspaceSlug, projectId, issueId);
+      if (typeof response?.description_html !== "string") throw new Error("Missing source description");
+      give({ html: response.description_html });
+    } catch (error) {
+      give({ error });
+    }
+  }, [workspaceSlug, projectId, issueId, fetchIssueCore]);
+  /** Retires the request on the wire, so that its answer never reaches a later opening. */
+  const retireDescription = useCallback(() => {
+    descriptionRequest.current++;
+  }, []);
+
+  useEffect(() => {
+    setRead({});
     // This effect owns both success and failure, including requests retired by close/source changes.
-    void loadDescription();
-    return () => {
-      active = false;
-    };
-  }, [isOpen, workspaceSlug, projectId, issueId, fetchIssueCore, descriptionAttempt]);
+    if (isOpen && workspaceSlug && issueId !== undefined) void readDescription();
+    return retireDescription;
+  }, [isOpen, workspaceSlug, issueId, readDescription, retireDescription]);
 
-  const read = issueId !== undefined;
+  const loadState: IssueDescriptionLoadState =
+    read.error !== undefined ? "error" : read.html === undefined ? "loading" : "ready";
+  const isRead = issueId !== undefined;
   return {
-    description: read ? description : (given ?? "<p></p>"),
-    descriptionLoadState: read ? descriptionLoadState : "ready",
-    retryDescription: () => setDescriptionAttempt((attempt) => attempt + 1),
-    /** Retires the request on the wire, so that its answer never reaches a later opening. */
-    retireDescription: () => {
-      descriptionRequest.current++;
-    },
+    description: isRead ? read.html : (given ?? "<p></p>"),
+    descriptionLoadState: isRead ? loadState : "ready",
+    /** Why it could not be read, while it could not. */
+    descriptionError: read.error,
+    retryDescription: readDescription,
+    retireDescription,
   };
 }

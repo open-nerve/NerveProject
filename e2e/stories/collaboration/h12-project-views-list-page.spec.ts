@@ -305,13 +305,11 @@ test("H12 (page): alice's Add view creates a view from the dialog, its name aske
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
   await expectArrival(page, viewPath(w.slug, w.web.id, made.id));
-  // The body: who the view is, and nerve's default display and properties; no filters.
+  // The body: who the view is alone; its display and properties are nerve's defaults, and it has no filters.
   expect(sent.body).toEqual({
     name: "Sprint board",
     description: "This sprint's",
     logo_props: {},
-    display_filters: viewDefaults.display_filters,
-    display_properties: viewDefaults.display_properties,
   });
   expect(made).toEqual({
     ...viewDefaults,

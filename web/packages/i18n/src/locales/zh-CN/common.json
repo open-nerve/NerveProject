@@ -262,9 +262,6 @@
     "remove": "移除文件夹及其中的收藏",
     "name_too_long": "文件夹名称最多 255 个字符"
   },
-  "favorite_list": {
-    "load_failed": "无法加载收藏"
-  },
   "project_link_copied_to_clipboard": "项目链接已复制到剪贴板",
   "add_project": "添加项目",
   "create_project": "创建项目",
@@ -599,6 +596,9 @@
       "copy_markdown": "复制Markdown"
     },
     "retry": "重试",
+    "reading_again": "正在重读…",
+    "tried_again": "已重试 {count} 次。",
+    "reread_failed": "这里有一部分没能读到，看到的可能不全，也可能不是最新的。",
     "projects": "项目",
     "workspace": "工作区",
     "members": "成员",

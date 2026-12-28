@@ -67,6 +67,18 @@ describe("a default view's preferences", () => {
     });
   });
 
+  it("are the browser's newest: a display another tab of the account changed since shows, and is what a change here changes", async () => {
+    const [here, elsewhere] = [of("u-me"), of("u-me")];
+    await here.update(ACME, { display_filters: { ...SHOWN, order_by: "priority" } });
+    await elsewhere.update(ACME, { display_filters: { ...SHOWN, order_by: "-updated_at" } });
+    expect((await here.get(ACME)).display_filters.order_by).toBe("-updated_at");
+    await here.update(ACME, { display_properties: { ...EVERY, labels: false } });
+    await expect(elsewhere.get(ACME)).resolves.toMatchObject({
+      display_filters: { order_by: "-updated_at" },
+      display_properties: { labels: false },
+    });
+  });
+
   it("forget the entry's filters when the page leaves, and keep its display", async () => {
     const preferences = of("u-me");
     await preferences.update(ACME, { filters: { priority: ["high"] } });

@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
-import { ReadFailure } from "@/components/common/read-failure";
+import { FirstRead, ReadGate } from "@/components/common/read-gate";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
@@ -33,7 +33,7 @@ import { WebhookStatus } from "./webhook-status";
 export function RouteWebhookFallback(props: { route: RouteWebhook; workspaceSlug: string | undefined }) {
   const { route, workspaceSlug } = props;
   const { t } = useTranslation();
-  if (route.status === "failed") return <ReadFailure error={route.error} onRetry={route.retry} />;
+  if (route.status === "failed") return <FirstRead reads={[route.read]} />;
   if (route.status === "not-found" && workspaceSlug !== undefined)
     return (
       <div className="flex flex-col items-start gap-2 py-8">
@@ -60,7 +60,7 @@ type Props = {
  * owner, and for a caller who is not, what a change of his does to it, before anything he may change; whether it is
  * on, and the switch; its form; its test delivery and the way to its delivery log; a new secret; its deletion. Its
  * dialogs are its own state, so that another webhook's page (the route's key) opens with none. Until it has the
- * webhook, RouteWebhookFallback's, with no action.
+ * webhook, RouteWebhookFallback's, with no action; read again in vain, it stays, with what its form holds (ReadGate).
  */
 export const WebhookDetail = observer(function WebhookDetail(props: Props) {
   const { webhookId } = props;
@@ -72,49 +72,60 @@ export const WebhookDetail = observer(function WebhookDetail(props: Props) {
   if (!workspace || route.status !== "found")
     return <RouteWebhookFallback route={route} workspaceSlug={workspace?.slug} />;
 
-  const { webhook } = route;
   return (
     <div className="w-full space-y-8">
-      <SettingsHeading
-        title={t("workspace_settings.settings.webhooks.detail.title")}
-        description={<span className="break-all">{webhook.url}</span>}
-      />
-      <WebhookOwner webhook={webhook} workspaceSlug={workspace.slug} />
-      <WebhookStatus webhook={webhook} onRegenerate={() => setDialog("regenerate")} />
-      <WebhookEditForm webhook={webhook} />
-      <section className="flex flex-col items-start gap-2">
-        <h4 className="text-h6-medium text-primary">{t("workspace_settings.settings.webhooks.deliveries.title")}</h4>
-        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.ping.description")}</p>
-        <div className="flex items-center gap-4">
-          <WebhookPingButton webhook={webhook} />
-          <Link
-            to={`/${workspace.slug}/settings/webhooks/${webhook.id}/deliveries`}
-            className="text-13 text-accent-primary"
-          >
-            {t("workspace_settings.settings.webhooks.deliveries.open")}
-          </Link>
-        </div>
-      </section>
-      <section className="flex flex-col items-start gap-2">
-        <h4 className="text-h6-medium text-primary">{t("workspace_settings.settings.webhooks.detail.secret_title")}</h4>
-        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.detail.secret_description")}</p>
-        <Button variant="secondary" onClick={() => setDialog("regenerate")}>
-          {t("workspace_settings.settings.webhooks.regenerate.action")}
-        </Button>
-      </section>
-      <section className="flex flex-col items-start gap-2">
-        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.delete.description")}</p>
-        <Button variant="error-outline" onClick={() => setDialog("delete")}>
-          {t("workspace_settings.settings.webhooks.delete.action")}
-        </Button>
-      </section>
-      <RegenerateSecretModal isOpen={dialog === "regenerate"} onClose={() => setDialog(null)} webhook={webhook} />
-      <DeleteWebhookModal
-        isOpen={dialog === "delete"}
-        onClose={() => setDialog(null)}
-        webhook={webhook}
-        workspaceSlug={workspace.slug}
-      />
+      <ReadGate reads={[route.read]} held={route.webhook}>
+        {(webhook) => (
+          <>
+            <SettingsHeading
+              title={t("workspace_settings.settings.webhooks.detail.title")}
+              description={<span className="break-all">{webhook.url}</span>}
+            />
+            <WebhookOwner webhook={webhook} workspaceSlug={workspace.slug} />
+            <WebhookStatus webhook={webhook} onRegenerate={() => setDialog("regenerate")} />
+            <WebhookEditForm webhook={webhook} />
+            <section className="flex flex-col items-start gap-2">
+              <h4 className="text-h6-medium text-primary">
+                {t("workspace_settings.settings.webhooks.deliveries.title")}
+              </h4>
+              <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.ping.description")}</p>
+              <div className="flex items-center gap-4">
+                <WebhookPingButton webhook={webhook} />
+                <Link
+                  to={`/${workspace.slug}/settings/webhooks/${webhook.id}/deliveries`}
+                  className="text-13 text-accent-primary"
+                >
+                  {t("workspace_settings.settings.webhooks.deliveries.open")}
+                </Link>
+              </div>
+            </section>
+            <section className="flex flex-col items-start gap-2">
+              <h4 className="text-h6-medium text-primary">
+                {t("workspace_settings.settings.webhooks.detail.secret_title")}
+              </h4>
+              <p className="text-13 text-secondary">
+                {t("workspace_settings.settings.webhooks.detail.secret_description")}
+              </p>
+              <Button variant="secondary" onClick={() => setDialog("regenerate")}>
+                {t("workspace_settings.settings.webhooks.regenerate.action")}
+              </Button>
+            </section>
+            <section className="flex flex-col items-start gap-2">
+              <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.delete.description")}</p>
+              <Button variant="error-outline" onClick={() => setDialog("delete")}>
+                {t("workspace_settings.settings.webhooks.delete.action")}
+              </Button>
+            </section>
+            <RegenerateSecretModal isOpen={dialog === "regenerate"} onClose={() => setDialog(null)} webhook={webhook} />
+            <DeleteWebhookModal
+              isOpen={dialog === "delete"}
+              onClose={() => setDialog(null)}
+              webhook={webhook}
+              workspaceSlug={workspace.slug}
+            />
+          </>
+        )}
+      </ReadGate>
     </div>
   );
 });

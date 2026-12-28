@@ -89,6 +89,18 @@ describe("a view's draft", () => {
     expect(draft.value).toEqual(fieldsOf(changed));
   });
 
+  it("tells its changes by the view as it began: as read, then as nerve answered; none once it ended", async () => {
+    const { service, seed } = drafts();
+    expect(service.opened(V)).toBeUndefined();
+    await seed();
+    await service.update(V, { filters: { priority: ["high"] } });
+    expect(service.opened(V)).toEqual(fieldsOf(saved));
+    service.adopt(V, changed);
+    expect(service.opened(V)).toEqual(fieldsOf(changed));
+    service.discard(V);
+    expect(service.opened(V)).toBeUndefined();
+  });
+
   it("takes no answer once the page ended it: the next page reads the view again, once", async () => {
     const { reads, service, seed } = drafts();
     await seed();

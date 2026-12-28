@@ -11,10 +11,12 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { SearchOutline } from "@makeplane/propel/icons";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 import { MembersSettingsLoader } from "@/components/ui/loader/settings/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // local imports
 import { MemberListFiltersDropdown } from "./dropdowns/filters/member-list";
 import { ProjectMembersTable } from "./members-table";
@@ -34,6 +36,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
     project: { getFilteredProjectMemberIds, getFilteredProjectMemberDetails, filters },
   } = useMember();
   const { can } = useUserPermissions();
+  const reads = useShellReads();
 
   const { t } = useTranslation();
 
@@ -111,22 +114,22 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
           )}
         </div>
       </div>
-      {!memberIds ? (
-        <MembersSettingsLoader />
-      ) : (
-        <div className="divide-y divide-subtle overflow-scroll">
-          {searchedProjectMembers.length !== 0 && (
-            <ProjectMembersTable
-              memberDetails={memberDetails ?? []}
-              projectId={projectId}
-              workspaceSlug={workspaceSlug}
-            />
-          )}
-          {searchedProjectMembers.length === 0 && (
-            <h4 className="mt-16 text-center text-13 text-placeholder">{t("no_matching_members")}</h4>
-          )}
-        </div>
-      )}
+      <ReadGate reads={[reads.members]} held={memberIds} loader={<MembersSettingsLoader />}>
+        {() => (
+          <div className="divide-y divide-subtle overflow-scroll">
+            {searchedProjectMembers.length !== 0 && (
+              <ProjectMembersTable
+                memberDetails={memberDetails ?? []}
+                projectId={projectId}
+                workspaceSlug={workspaceSlug}
+              />
+            )}
+            {searchedProjectMembers.length === 0 && (
+              <h4 className="mt-16 text-center text-13 text-placeholder">{t("no_matching_members")}</h4>
+            )}
+          </div>
+        )}
+      </ReadGate>
     </>
   );
 });

@@ -6,7 +6,7 @@ import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
 import { EmptyStores } from "@/hooks/store/fake-stores";
-import { button, draw, host } from "@/lib/fake-dom";
+import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -112,10 +112,31 @@ it.each(["module", "progress", "links"])(
   }
 );
 
+it.each([
+  {
+    gone: "deleted meanwhile",
+    error: refusal(404, "planning.module_not_found"),
+    says: "project_module.not_found.title",
+  },
+  { gone: "the caller's no more", error: refusal(403, "forbidden"), says: "errors.forbidden" },
+])("takes the sidebar away once nerve says that the module is $gone, with no retry", async (row) => {
+  vi.useFakeTimers();
+  held.modules.show("modules", "p-web", [{ id: "m-auth", project_id: "p-web" } as ModuleListItem]);
+  await previewing("?peekModule=m-auth");
+  await held.modules.answer("module", { project_id: "p-web" });
+  await held.modules.answer("progress", {});
+  await held.modules.answer("links", []);
+  await backOnline();
+  await settle();
+  expect([held.modules.asked().length, sidebar()]).toEqual([6, "m-auth of p-web"]);
+  await held.modules.refuse("module", row.error);
+  expect([sidebar(), host.querySelector('[role="alert"]')?.textContent]).toEqual([undefined, row.says]);
+});
+
 it("closes while it says nerve does not find the module", async () => {
   await previewing("?peekModule=m-gone");
   await held.modules.refuse("module", refusal(404, "planning.module_not_found"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_module_not_found");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_module.not_found.title");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
   expect(host.textContent).toBe("The list");

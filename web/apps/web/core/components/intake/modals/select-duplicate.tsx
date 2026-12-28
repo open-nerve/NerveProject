@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { Combobox } from "@headlessui/react";
 import { SearchOutline } from "@makeplane/propel/icons";
@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
@@ -51,12 +51,12 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
   const { t } = useTranslation();
   const { rootIssueStore: root } = useIssueDetail();
   const [term, setTerm] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   // while the work item is being marked, the modal waits for nerve
   const { sending: marking, send } = useSending();
   // An intake item is not an Issue source. Its duplicate picker reads the project's candidates only.
   const search = useIssueSearch(root, workspaceSlug, { project_id: projectId, ...(term ? { q: term } : {}) }, isOpen);
   const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
-  const message = useRefusalMessage();
   const issues = search.ids.flatMap((id) => {
     const issue = root.issues.getIssueById(id);
     return issue && issue.id !== issueId ? [issue] : [];
@@ -100,6 +100,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
             aria-hidden="true"
           />
           <Combobox.Input
+            ref={input}
             aria-label={t("common.search.placeholder")}
             placeholder={t("common.search.placeholder")}
             className="h-12 w-full bg-transparent pr-4 pl-11 text-13 outline-none"
@@ -108,12 +109,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
           />
         </div>
         {search.error !== undefined && (
-          <div role="alert" className="p-3">
-            {message(search.error)}{" "}
-            <button type="button" onClick={search.retry}>
-              {t("common.retry")}
-            </button>
-          </div>
+          <DirectoryReadError error={search.error} retry={search.retry} onward={() => () => input.current} />
         )}
         {search.loading && (
           <p role="status" className="p-3">

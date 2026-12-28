@@ -6,8 +6,11 @@
 // are real.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
+import { siteStorage } from "@nerve/hooks";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "../fake-issues";
 import { issueStoreTab } from "../fake-issue-tab";
@@ -17,6 +20,8 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // the display is kept by account
+  await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
     projectOf("B", tab.workspace.id, { id: "B" }),
@@ -25,6 +30,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
+  siteStorage.removeItem("workspace_view_display");
 });
 
 const A = "019a0000-0000-7000-8000-000000000001";

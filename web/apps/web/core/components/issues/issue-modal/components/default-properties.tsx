@@ -39,7 +39,7 @@ type TIssueDefaultPropertiesProps = {
   isDraft: boolean;
   /** Whether the form waits for its project's lists: its cycle and modules show loading. */
   planningLoading: boolean;
-  /** Each of its project's lists nerve refused: its field says so, with a retry. */
+  /** Each of its project's lists that could not be read: its field says why (IssuePlanningFields). */
   planningRefusals?: ComponentProps<typeof IssuePlanningFields>["refusals"];
 };
 

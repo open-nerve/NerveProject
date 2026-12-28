@@ -7,9 +7,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
+import { siteStorage } from "@nerve/hooks";
 import { json } from "@/lib/auth/fake-nerve";
 import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import { track, until } from "@/lib/auth/fake-time";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { requestedIssue } from "../fake-issues";
 import { issueStoreTab } from "../fake-issue-tab";
@@ -19,9 +22,12 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // the display is kept by account
+  await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
 });
 afterEach(() => {
   tab.app.dispose();
+  siteStorage.removeItem("workspace_view_display");
 });
 
 const A = "019a0000-0000-7000-8000-000000000001";

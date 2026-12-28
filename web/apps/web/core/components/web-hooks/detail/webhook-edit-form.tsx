@@ -14,6 +14,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useSending } from "@/hooks/use-sending";
 // lib
+import { changedFields, isEmptyChange } from "@/lib/changed-fields";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
@@ -42,12 +43,8 @@ const valuesOf = (webhook: Webhook): FormValues => ({
  * again). The URL is compared as the text it is: one that differs only in case or its default port is sent, and nerve,
  * normalizing it, changes nothing.
  */
-function changeOf(opened: FormValues, values: FormValues): WebhookUpdate {
-  const change: WebhookUpdate = values.url === opened.url ? {} : { url: values.url };
-  for (const kind of Object.keys(values.events) as (keyof WebhookEventKinds)[])
-    if (values.events[kind] !== opened.events[kind]) change[kind] = values.events[kind];
-  return change;
-}
+const changeOf = (opened: FormValues, values: FormValues): WebhookUpdate =>
+  changedFields({ url: opened.url, ...opened.events }, { url: values.url, ...values.events });
 
 type Props = {
   /** The webhook as nerve answered it when the page showed it: the values the form opens with. */
@@ -80,11 +77,11 @@ export function WebhookEditForm(props: Props) {
   } = useForm<FormValues>({ defaultValues: opened, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const { sending, send } = useSending();
-  const unchanged = Object.keys(changeOf(opened, watch())).length === 0;
+  const unchanged = isEmptyChange(changeOf(opened, watch()));
 
   const save = async (values: FormValues) => {
     const change = changeOf(opened, values);
-    if (Object.keys(change).length === 0) return;
+    if (isEmptyChange(change)) return;
     await send(() =>
       followInSession(() => updateWebhook(webhook.id, change), {
         done: (answer) => {

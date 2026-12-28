@@ -15,7 +15,7 @@ import { ModuleAppliedFiltersList } from "@/components/modules/applied-filters/r
 import { ModulesListView } from "@/components/modules/modules-list-view";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { FeatureOff } from "@/components/empty-state/feature-off";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 import { CycleModuleBoardLayoutLoader } from "@/components/ui/loader/cycle-module-board-loader";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
@@ -69,41 +69,44 @@ function ProjectModulesPage({ params }: Route.ComponentProps) {
 
   if (!listed) return null;
 
-  if (modules.error !== undefined) return <ReadFailure error={modules.error} onRetry={() => void modules.mutate()} />;
-
-  if (moduleIds === undefined)
-    return layout === "board" ? <CycleModuleBoardLayoutLoader /> : <CycleModuleListLayoutLoader />;
-
   return (
-    <>
-      {pageHead}
-      <div className="flex h-full w-full flex-col">
-        {moduleIds.length === 0 ? (
-          <EmptyStateDetailed
-            assetKey="module"
-            title={t("project_empty_state.modules.title")}
-            description={t("project_empty_state.modules.description")}
-            actions={[
-              {
-                label: t("project_empty_state.modules.cta_primary"),
-                onClick: () => toggleCreateModuleModal(true),
-                disabled: !canWriteModules(workspaceSlug, projectId),
-                variant: "primary",
-              },
-            ]}
-          />
-        ) : (
-          <>
-            {isFiltered(projectId, "default") && (
-              <Header variant={EHeaderVariant.TERNARY}>
-                <ModuleAppliedFiltersList projectId={projectId} list="default" />
-              </Header>
+    <ReadGate
+      reads={[modules]}
+      held={moduleIds}
+      loader={layout === "board" ? <CycleModuleBoardLayoutLoader /> : <CycleModuleListLayoutLoader />}
+    >
+      {(held) => (
+        <>
+          {pageHead}
+          <div className="flex h-full w-full flex-col">
+            {held.length === 0 ? (
+              <EmptyStateDetailed
+                assetKey="module"
+                title={t("project_empty_state.modules.title")}
+                description={t("project_empty_state.modules.description")}
+                actions={[
+                  {
+                    label: t("project_empty_state.modules.cta_primary"),
+                    onClick: () => toggleCreateModuleModal(true),
+                    disabled: !canWriteModules(workspaceSlug, projectId),
+                    variant: "primary",
+                  },
+                ]}
+              />
+            ) : (
+              <>
+                {isFiltered(projectId, "default") && (
+                  <Header variant={EHeaderVariant.TERNARY}>
+                    <ModuleAppliedFiltersList projectId={projectId} list="default" />
+                  </Header>
+                )}
+                <ModulesListView workspaceSlug={workspaceSlug} projectId={projectId} />
+              </>
             )}
-            <ModulesListView workspaceSlug={workspaceSlug} projectId={projectId} />
-          </>
-        )}
-      </div>
-    </>
+          </div>
+        </>
+      )}
+    </ReadGate>
   );
 }
 

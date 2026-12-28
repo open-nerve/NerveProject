@@ -14,7 +14,6 @@ import { namedPerson } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { toast } from "../../fixtures/toasts";
 import { pageMain, rowButton } from "../../fixtures/view-pages";
 import {
   catalogRead,
@@ -76,10 +75,10 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     Typo: "Select labels",
   });
 
-  // Label: the catalog's, Bug and Infra, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
+  // Label: the catalog's, Web's Bug and Ops' Infra, each with its project, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
   await addCondition(page, "Label");
-  expect((await offered(page)).toSorted()).toEqual(["Bug", "Infra", "None"]);
-  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug", exact: true }).click());
+  expect((await offered(page)).toSorted()).toEqual(["Bug · Web", "Infra · Ops", "None"]);
+  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug · Web", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await addCondition(page, "Projects");
@@ -314,7 +313,7 @@ test("H13 (page): gus, a guest, reads All work items as far as he may see them",
     );
     await switcher(page, "All work items").click();
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Created" }).click());
-    await expect(toast(page, "Something went wrong. Please try again.")).toBeVisible();
+    await expect(pageMain(page).getByRole("alert")).toContainText("Something went wrong. Please try again.");
     await answerTo(page, "GET", issues, () => retryButton(page).click());
     await expect.poll(() => shownItems(page)).toEqual(["Note"]);
     await expect(retryButton(page)).toHaveCount(0);

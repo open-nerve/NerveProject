@@ -7,8 +7,10 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { errorMessageKey } from "@/lib/error-messages";
+import { toFirstNew } from "@/lib/focus";
 import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
@@ -51,7 +53,13 @@ export const Attachments = observer(function Attachments({
   const upload = useContentUpload(readOnly ? undefined : view, "attachment");
   const refresh = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
-  const { asking, ask } = useAskedReads(resource);
+  const { asking, askingMore, ask } = useAskedReads(resource);
+  const list = useRef<HTMLDivElement>(null);
+  const nextPage = useNextPage({
+    reading: askingMore,
+    load: () => ask("more", () => resource.more()),
+    onward: toFirstNew(() => list.current?.querySelectorAll("li")),
+  });
   const failedLate = useLateFailure();
   // A file on its way is lost with the page and with the session, which wait for it, or ask first. A leaving inside the
   // app, which ends this section, gives it up unasked.
@@ -115,21 +123,23 @@ export const Attachments = observer(function Attachments({
       {resource.uncertainIDs.length > 0 && (
         <p className="text-13 text-secondary">{t("content_files.unknown_delete")}</p>
       )}
-      <AttachmentList
-        rows={resource.rows}
-        download={(id) => root.asset.content(view).download(id)}
-        remove={
-          !readOnly && view.canRemoveAttachment()
-            ? (row) => {
-                // What has the focus as the dialog opens gets it back, and the row goes with its file.
-                refresh.current?.focus();
-                setSelection({ resource, row });
-              }
-            : undefined
-        }
-      />
+      <div ref={list}>
+        <AttachmentList
+          rows={resource.rows}
+          download={(id) => root.asset.content(view).download(id)}
+          remove={
+            !readOnly && view.canRemoveAttachment()
+              ? (row) => {
+                  // What has the focus as the dialog opens gets it back, and the row goes with its file.
+                  refresh.current?.focus();
+                  setSelection({ resource, row });
+                }
+              : undefined
+          }
+        />
+      </div>
       {resource.nextCursor && (
-        <Button type="button" variant="secondary" onClick={() => ask("more", () => resource.more())}>
+        <Button type="button" variant="secondary" {...nextPage}>
           {t("content_files.more")}
         </Button>
       )}

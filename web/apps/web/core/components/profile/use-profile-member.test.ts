@@ -42,7 +42,7 @@ describe("useProfileMember", () => {
       when: "they failed to load",
       fetched: { error: new Error("nerve cannot be reached") },
       members: {},
-      shows: { kind: "load-failed" },
+      shows: { kind: "load-failed", read: expect.objectContaining({ error: new Error("nerve cannot be reached") }) },
     },
     {
       when: "a refetch failed, the store still holding him",

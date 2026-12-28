@@ -14,7 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 // ui
 import type { DateRange, Matcher } from "@nerve/propel/calendar";
 import { Calendar } from "@nerve/propel/calendar";
-import { renderFormattedDate } from "@nerve/utils";
+import { formatDateRange, renderFormattedDate } from "@nerve/utils";
 // hooks
 import { useUserProfile } from "@/hooks/store/user";
 // local imports
@@ -151,6 +151,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
   return (
     <DatePopover
       label={label}
+      days={formatDateRange(dateRange.from, dateRange.to, language)}
       isOpen={isOpen}
       setIsOpen={show}
       onClear={canClear ? () => onSelect?.({ from: undefined, to: undefined }) : undefined}

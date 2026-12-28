@@ -213,7 +213,6 @@ describe("the project's intake turned off (P5b T11 m2)", () => {
   const embed = {
     kind: "embed" as const,
     leave: () => {},
-    close: () => {},
     leaving: { current: false },
     region: { current: null },
   };

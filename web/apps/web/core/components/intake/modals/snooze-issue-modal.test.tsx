@@ -40,7 +40,7 @@ const render = async (value: string | null = null) => {
   await settle(400);
 };
 const dateButton = () =>
-  dialog()?.querySelector<HTMLButtonElement>('button[aria-label="intake_issue.modals.snooze.day"]') ?? null;
+  dialog()?.querySelector<HTMLButtonElement>('button[aria-label^="intake_issue.modals.snooze.day"]') ?? null;
 const day = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"] button`);
 const describedBy = (control: HTMLElement) =>
   document.getElementById(control.getAttribute("aria-describedby") ?? "")?.textContent;

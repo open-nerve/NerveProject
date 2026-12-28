@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The palette's pages that list what a project has, while the tab has not got it: each reads it itself, says that it
-// does, or why nerve did not give it, and reads it again as the row under that is chosen. The pages, their menus and the
+// does, or why nerve did not give it, and reads it again as the row under that is chosen, which a refusal has none of. The pages, their menus and the
 // stores are real.
 import { act } from "react";
 import { Command } from "cmdk";
@@ -60,20 +60,29 @@ const reads = (of: string) => tab.nerve.to(`/api/v0/projects/A/${of}`);
 const said = (role: string) => host.querySelector(`[role="${role}"]`)?.textContent;
 const rows = () => [...host.querySelectorAll<HTMLElement>('[role="option"]')];
 
-it.each(PAGES)("the project's %s: read as their page opens, and again once refused", async (of, page, given, name) => {
+it.each(PAGES)(
+  "the project's %s: read as their page opens, and again once that failed",
+  async (of, page, given, name) => {
+    await show(page);
+    expect(reads(of)).toHaveLength(1);
+    expect(said("status")).toBe("common.loading");
+    await act(async () => reads(of)[0]!.answer(problem(500, "internal")));
+    expect(said("status")).toBeUndefined();
+    expect(said("alert")).toBeTruthy();
+    expect(rows().map((row) => row.textContent)).toEqual(["common.retry"]);
+    await act(async () => rows()[0]!.click());
+    expect(reads(of)).toHaveLength(2);
+    expect(said("status")).toBe("common.loading");
+    await act(async () => reads(of)[1]!.answer(json(200, { data: given() })));
+    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining(name)]);
+    expect([said("status"), said("alert")]).toEqual([undefined, undefined]);
+  }
+);
+
+it.each(PAGES)("the project's %s: why nerve refuses them, with no row that reads them again", async (of, page) => {
   await show(page);
-  expect(reads(of)).toHaveLength(1);
-  expect(said("status")).toBe("common.loading");
-  await act(async () => reads(of)[0]!.answer(problem(500, "internal")));
-  expect(said("status")).toBeUndefined();
-  expect(said("alert")).toBeTruthy();
-  expect(rows().map((row) => row.textContent)).toEqual(["common.retry"]);
-  await act(async () => rows()[0]!.click());
-  expect(reads(of)).toHaveLength(2);
-  expect(said("status")).toBe("common.loading");
-  await act(async () => reads(of)[1]!.answer(json(200, { data: given() })));
-  expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining(name)]);
-  expect([said("status"), said("alert")]).toEqual([undefined, undefined]);
+  await act(async () => reads(of)[0]!.answer(problem(403, "forbidden")));
+  expect([said("status"), said("alert"), rows()]).toEqual([undefined, "errors.forbidden", []]);
 });
 
 it("says that a project has no one to assign, once its members are read", async () => {

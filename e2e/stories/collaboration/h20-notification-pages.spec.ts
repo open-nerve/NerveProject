@@ -17,7 +17,7 @@ import {
 import { createIssue, updateIssue } from "../../fixtures/issues";
 import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { peekInPreview } from "../../fixtures/intake-embed";
 import { displayButton } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard, expectListBesideButton } from "../../fixtures/menus";
 import {
@@ -213,7 +213,7 @@ test("H20 (page): bob works the notifications page's tabs, cards, type filter an
     const first = cards.first();
     await mainOf(first).focus();
     await page.keyboard.press("Enter");
-    await expect(closePeekButton(page)).toBeVisible();
+    await expect(peekInPreview(page)).toBeVisible();
   });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);

@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import { Outlet, useMatch } from "react-router";
 import { OutOfReach } from "@/components/common/out-of-reach";
+import { PageMain } from "@/components/common/page-main";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { ProjectsAppPowerKProvider } from "@/components/power-k/projects-app-provider";
 // hooks
@@ -33,11 +34,11 @@ function WorkspaceLayout() {
         <div className="relative flex size-full overflow-hidden">
           {hasSidebar && <ProjectAppSidebar />}
           <OutOfReach when={isCovered}>
-            <main className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
+            <PageMain className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
               <RegionErrorBoundary>
                 <Outlet />
               </RegionErrorBoundary>
-            </main>
+            </PageMain>
           </OutOfReach>
         </div>
       </div>

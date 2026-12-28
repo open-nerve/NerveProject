@@ -152,13 +152,13 @@ it("keepsNativeIdRedirect with a replaced history entry and the proven project i
   expect(lookupReads().map((call) => call.path)).toEqual(["/api/v0/workspaces/ws/issues/A-1"]);
 });
 
-it("browse entry exposes a native refusal and a read-only retry through its real layout", async () => {
+it("browse entry says why its read failed, with a read-only retry, and a native refusal, with none, through its real layout", async () => {
   holdIdentifier = true;
   await mount();
   await act(async () => until(() => lookupReads().length === 1, "numbered entry native GET"));
   const path = lookupReads()[0]!.path;
-  await act(async () => lookupReads()[0]!.answer(problem(403, "forbidden")));
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
+  await act(async () => lookupReads()[0]!.answer(problem(503, "server_busy")));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   await act(async () => {
     [...document.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
     await until(() => lookupReads().length === 2, "numbered entry retry");
@@ -167,6 +167,8 @@ it("browse entry exposes a native refusal and a read-only retry through its real
     ["GET", path],
     ["GET", path],
   ]);
+  await act(async () => lookupReads()[1]!.answer(problem(403, "forbidden")));
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
 });
 it.each([401, 403, 404])("does not redirect a refused native id (%s)", async (status) => {
   refusal = status;

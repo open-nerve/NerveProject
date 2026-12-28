@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { Combobox } from "@headlessui/react";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
@@ -13,11 +13,11 @@ import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { useRefusedAdditions, useRefusedChange } from "@/hooks/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
@@ -79,6 +79,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const { rootIssueStore: root } = useIssueDetail();
   const { isMobile } = usePlatformOS();
   const [term, setTerm] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const query: IssueSearchQuery = {
     ...searchParams,
     ...(!workspaceLevel && projectId ? { project_id: projectId } : {}),
@@ -93,7 +94,6 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();
   const refusedChange = useRefusedChange();
   const refusedAdditions = useRefusedAdditions();
-  const refusalMessage = useRefusalMessage();
   useLayoutEffect(() => {
     owner.active = isOpen;
     return () => {
@@ -177,12 +177,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
       <ModalTitle className="px-4 pt-4 text-16 font-medium">{t("issue.add.existing")}</ModalTitle>
       <Combobox as="div" multiple value={selected.map((choice) => choice.id)} onChange={choose} disabled={pending}>
         {search.error !== undefined && (
-          <div role="alert" className="p-3">
-            {refusalMessage(search.error)}{" "}
-            <button type="button" onClick={search.retry}>
-              {t("common.retry")}
-            </button>
-          </div>
+          <DirectoryReadError error={search.error} retry={search.retry} onward={() => () => input.current} />
         )}
         <div className="relative m-1">
           <SearchOutline
@@ -192,6 +187,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
           {/* the dialog gives its search the focus as it opens, as the dropdowns do; not on a phone, whose keyboard would
               come up over it (P7c spec 2.8) */}
           <Combobox.Input
+            ref={input}
             data-autofocus={isMobile ? undefined : true}
             aria-label={t("common.search.placeholder")}
             className="h-12 w-full bg-transparent pr-4 pl-11 text-13 outline-none"

@@ -67,6 +67,11 @@ export class GlobalIssuesFilter extends PagePreferencesFilter<WorkspacePageFilte
     runInAction(() => remove(this.filters, id));
   }
 
+  /** The view as its draft began, by which the draft's changes are told; none while no draft is held. */
+  opened(viewId: string) {
+    return this.pages.drafts.opened(viewId);
+  }
+
   /** Takes nerve's answer to Update view as the view's draft, only while the page holds the draft (re-96 I2). */
   adopt(viewId: string, view: View): void {
     this.pages.drafts.adopt(viewId, view);

@@ -4,7 +4,7 @@ import { act } from "react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Workspace, WorkspaceUpdate } from "@nerve/api-client";
-import { click, allNamed, type } from "@/lib/fake-dom";
+import { allNamed, button, click, type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -47,6 +47,7 @@ const render = (slug = tab.workspace.slug) =>
 const editName = async (name: string) => {
   const input = tab.container.querySelector<HTMLInputElement>('input[name="name"]');
   if (!input) throw new Error("name field absent");
+  await act(async () => input.focus());
   await type(input, name);
   expect(input.value).toBe(name);
 };
@@ -101,7 +102,20 @@ it.each([15, 5] as const)("role %s only sees the current logo and has no image e
   expect(tab.nerve.to("/api/v0/assets")).toHaveLength(0);
 });
 
-it("URL refresh leaves dirty form values alone, but actual workspace field/identity changes still reset them", async () => {
+it("sends the fields changed alone, and starts anew from nerve's answer", async () => {
+  const update = () => button("workspace_settings.settings.general.update_workspace");
+  await render();
+  expect(update().disabled).toBe(true);
+  await editName("Mine ");
+  await click(update());
+  await act(async () => until(() => toasts.length > 0, "the update"));
+  expect(writes().map((call) => call.body)).toEqual([{ name: "Mine " }]);
+  expect(update().disabled).toBe(true);
+  // nothing more to press it for: back to the field changed
+  expect(document.activeElement).toBe(tab.container.querySelector('input[name="name"]'));
+});
+
+it("follows the workspace in the fields left alone, keeps those changed, and starts anew for another workspace", async () => {
   await render();
   await editName("Local draft");
   await directory([
@@ -109,7 +123,10 @@ it("URL refresh leaves dirty form values alone, but actual workspace field/ident
   ]);
   expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Local draft");
   await directory([{ ...tab.workspace, name: "Server rename" }]);
-  expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Server rename");
+  expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Local draft");
+  await editName("Server rename");
+  await directory([{ ...tab.workspace, name: "Renamed again" }]);
+  expect(tab.container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Renamed again");
   const other = workspaceOf("other", { role: 20 });
   await directory([tab.workspace, other]);
   await editName("Another draft");

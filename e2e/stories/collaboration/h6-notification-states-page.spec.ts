@@ -8,7 +8,7 @@ import { zonedDay, zonedMoment } from "../../fixtures/days";
 import { createIssue, updateIssue } from "../../fixtures/issues";
 import { tabKey } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { peekInPreview } from "../../fixtures/intake-embed";
 import { displayButton } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import {
@@ -290,7 +290,7 @@ test("H6 (page): bob reads, archives and snoozes notifications by their cards, b
     const peekRead = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v0/issues/${fix.id}`);
     await cardSaying(page, "Alice mentioned you in a comment").getByRole("button").first().click();
     expect((await peekRead).status()).toBe(200);
-    await expect(closePeekButton(page)).toBeVisible();
+    await expect(peekInPreview(page)).toBeVisible();
     await expect
       .poll(() => states("mention"))
       .toEqual([{ read: true, archived: false, snoozed: false, by_receiver: true }]);

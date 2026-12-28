@@ -223,6 +223,20 @@ describe("NotificationsRoot, the preview", () => {
     expect(fixture.reads).toHaveLength(2);
   });
 
+  it("reads the project again when another read of it overtook its own, which then says nothing, and peeks", async () => {
+    await render();
+    await select(archived);
+    (await projectRead("p-old")).resolve(undefined);
+    await settle(3_000);
+    expect(fixture.reads).toHaveLength(2);
+    expect(placeholder()?.textContent).toContain("common.loading");
+    fixture.roles.add("p-old");
+    fixture.reads[1]?.resolve({ id: "p-old" });
+    await settle(3_000);
+    expect(peek()?.getAttribute("aria-label")).toBe(scopeOf(archived));
+    expect(fixture.reads).toHaveLength(2);
+  });
+
   it("reads the labels of the work item's project once the caller's role in it is known, by the project pages' key (P5b T9)", async () => {
     await render();
     await select(archived);

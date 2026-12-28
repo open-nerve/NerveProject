@@ -8,12 +8,11 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useTranslation } from "@nerve/i18n";
-import { errorMessageKey } from "@/lib/error-messages";
 // nerve constants
 import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 // components
+import { FirstRead } from "@/components/common/read-gate";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
@@ -26,7 +25,6 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { IssuePeekOverview } from "../../peek-overview";
 import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { PreferencesRereadFailure } from "../preferences-reread-failure";
 
 export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
   // router
@@ -45,17 +43,12 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId) : undefined;
 
   const allowed = mayReadList(EIssuesStoreType.PROJECT, useUserPermissions(), { workspaceSlug, projectId });
-  const { t } = useTranslation();
-  const { error, mutate } = useSessionSWR(
+  const preferences = useSessionSWR(
     allowed ? ["PROJECT_ISSUE_FILTERS", workspaceSlug, projectId] : null,
     (slug, project) => issuesFilter.fetchFilters(slug, project)
   );
-  // nerve could not give the page's preferences first: M4's words (P6b spec 2.8 leaves them; M8). Once given, a read
-  // of them again that fails leaves the list under the preferences read, with a line above it that says so (R4).
-  if (error !== undefined && !workItemFilters) return <div role="alert">{t(errorMessageKey(error))}</div>;
-  if (!allowed) return null;
-
-  if (!workspaceSlug || !projectId || !workItemFilters) return <></>;
+  if (!allowed || !workspaceSlug || !projectId) return null;
+  if (!workItemFilters) return <FirstRead reads={[preferences]} />;
   return (
     <IssuesStoreContext.Provider value={EIssuesStoreType.PROJECT}>
       <ProjectLevelWorkItemFiltersHOC
@@ -71,9 +64,8 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
       >
         {({ filter: projectWorkItemsFilter }) => (
           <div className="relative flex h-full w-full flex-col overflow-hidden">
-            {error !== undefined && <PreferencesRereadFailure error={error} onRetry={() => void mutate()} />}
             {projectWorkItemsFilter && <FiltersRow filter={projectWorkItemsFilter} />}
-            <IssueListFrame>
+            <IssueListFrame reads={[preferences]}>
               <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             {/* peek overview */}

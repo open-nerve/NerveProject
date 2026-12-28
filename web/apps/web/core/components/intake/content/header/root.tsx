@@ -20,13 +20,13 @@ import type { TNameDescriptionLoader } from "@nerve/types";
 import { ControlLink, CustomMenu, Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
+import { BESIDE_EMBED_CLOSE } from "@/components/common/embed-close";
 import { NameDescriptionUpdateStatus } from "@/components/issues/issue-update-status";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 // local imports
 import type { IntakeSelectionPort } from "../selection-port";
-import { IntakeEmbedClose } from "./embed-close";
 import { INTAKE_ACTION_LABELS, type IntakeAction, type IntakeActions } from "./intake-actions";
 import { IntakeStatusChip } from "./status-chip";
 
@@ -38,19 +38,19 @@ type Props = {
   issueId: string;
   actions: IntakeActions;
   isSubmitting: TNameDescriptionLoader;
-  /** The selection, as what shows it gives it: the wide screen's navigation (R18), or the embed's close (R17). */
+  /** The selection, as what shows it gives it: the wide screen's navigation (R18). */
   selection: IntakeSelectionPort;
 };
 
 /**
  * The header of the selected work item of a project's intake, on a wide screen (P5a spec 2.7, 2.8): its identifier in
  * the route's project, its status, whether its name and description are saved, the navigation its selection gives (the
- * intake page's: the previous and the next work items of its list; embedded in the notifications page, a button named
- * Close before the rest, P5b R17), and the actions the action model offers: accepting and declining, copying its link
- * and opening it (at the action model's openLink, R30) as buttons, the others in a menu; accepting is the status's
- * primary action (data-intake-primary, R35). Each control gives the action model itself, where the focus goes back
- * once the action ends; the triages and the menu wait while one is out (busy), the read again after it too (R34), which
- * they say without the native disabled, as that would take the focus from them. Drawn only while the work item is held.
+ * intake page's: the previous and the next work items of its list; none embedded in the notifications page, P5b R17),
+ * and the actions the action model offers: accepting and declining, copying its link and opening it (at the action
+ * model's openLink, R30) as buttons, the others in a menu; accepting is the status's primary action
+ * (data-intake-primary, R35). Each control gives the action model itself, where the focus goes back once the action
+ * ends; the triages and the menu wait while one is out (busy), the read again after it too (R34), which they say
+ * without the native disabled, as that would take the focus from them. Drawn only while the work item is held.
  */
 export const IntakeHeader = observer(function IntakeHeader(props: Props) {
   const { projectId, issueId, actions, isSubmitting, selection } = props;
@@ -66,9 +66,13 @@ export const IntakeHeader = observer(function IntakeHeader(props: Props) {
   const inMenu = MENU_ACTIONS.filter((action) => offered.includes(action));
   const waiting = busy && { "aria-busy": true, "aria-disabled": true, className: "cursor-progress" };
   return (
-    <Row className="relative z-15 hidden h-full w-full items-center justify-between gap-2 border-b border-subtle bg-surface-1 lg:flex">
+    <Row
+      className={cn(
+        "relative z-15 hidden h-full w-full items-center justify-between gap-2 border-b border-subtle bg-surface-1 lg:flex",
+        selection.kind === "embed" && BESIDE_EMBED_CLOSE
+      )}
+    >
       <div className="flex items-center gap-4">
-        {selection.kind === "embed" && <IntakeEmbedClose onClose={selection.close} />}
         <h3 className="flex-shrink-0 text-14 font-medium text-tertiary">
           {getProjectById(projectId)?.identifier}-{detail.sequence_id}
         </h3>

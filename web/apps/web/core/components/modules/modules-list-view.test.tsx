@@ -172,7 +172,7 @@ it("shows a module's lead by the avatar, one who has left by the former member's
 it("gives a row its preview, its days, its status, its star and its quick actions", () => {
   expect(buttonsOf("Auth")).toEqual([
     "project_module.more_details",
-    "project_cycles.date_range",
+    "project_cycles.date_range: Nov 23 - 29, 2026",
     "project_modules.status.in_progress",
     "star of m-WEB-Auth",
     "options of m-WEB-Auth",
@@ -221,7 +221,7 @@ it("shows each card's progress as a count and a bar, the completed of those not 
   expect(buttonsOf("Auth")).toEqual([
     "project_modules.status.in_progress",
     "project_module.more_details",
-    "project_cycles.date_range",
+    "project_cycles.date_range: Nov 23 - 29, 2026",
     "star of m-WEB-Auth",
     "options of m-WEB-Auth",
   ]);

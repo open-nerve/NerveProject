@@ -79,6 +79,6 @@ describe("WorkspaceAuthWrapper", () => {
   });
 
   it("renders the workspace's pages when it is the caller's", () => {
-    expect(render({ kind: "ready", workspace: workspaceOf("acme") })).toBe(PAGES);
+    expect(render({ kind: "ready", workspace: workspaceOf("acme"), reads: {} })).toBe(PAGES);
   });
 });

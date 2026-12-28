@@ -25,6 +25,7 @@ import {
 import { storedRows } from "../../fixtures/assert/stored";
 import { shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueArchived, issueUpdated, updateIssue, type IssueUpdate } from "../../fixtures/issues";
+import { datesButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo } from "../../fixtures/requests";
@@ -154,11 +155,11 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   const labels = page.getByText("Labels", { exact: true }).locator("../..");
   await change({ remove_label_ids: [bug.id] }, () => labels.getByRole("button", { name: "Bug", exact: true }).click());
   await change({ remove_label_ids: [ui.id] }, () => labels.getByRole("button", { name: "UI", exact: true }).click());
-  await page.getByRole("button", { name: "Add start date", exact: true }).hover();
+  await datesButton(page, "Add start date").hover();
   await change({ start_date: null }, () =>
     page.getByRole("button", { name: "Clear date: Add start date", exact: true }).click()
   );
-  await page.getByRole("button", { name: "Add due date", exact: true }).hover();
+  await datesButton(page, "Add due date").hover();
   await change({ target_date: null }, () =>
     page.getByRole("button", { name: "Clear date: Add due date", exact: true }).click()
   );

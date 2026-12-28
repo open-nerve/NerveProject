@@ -23,21 +23,70 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser, useUserProfile } from "@/hooks/store/user";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
+import { useWorkspacesFetch } from "@/hooks/use-workspaces-fetch";
 import { useSignOut } from "@/components/common/use-sign-out";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 import { LeaveWorkspaceModal } from "../leave-workspace-modal";
 import { WorkspaceLogo } from "../logo";
 import SidebarDropdownItem from "./dropdown-item";
 
+/**
+ * The caller's workspaces in the open menu, the one shown first. They are read again each time it opens: one made or
+ * joined in another tab since is then there. Those held stay while that is out, and under a line that says so once it
+ * failed, with no retry: the menu's keys reach its entries alone, and to open it again reads them again.
+ */
+const WorkspaceEntries = observer(function WorkspaceEntries() {
+  // store hooks
+  const { closeNarrowSidebar } = useAppTheme();
+  const { updateUserProfile } = useUserProfile();
+  const { workspaces } = useWorkspace();
+  const activeWorkspace = useRouteWorkspace();
+  const read = useWorkspacesFetch();
+
+  // the workspace opened last is a best-effort preference: the link opens the workspace whether nerve saves it or not
+  const handleWorkspaceNavigation = (workspace: Workspace) => {
+    void updateUserProfile({ last_workspace_id: workspace.id }).catch(() => undefined);
+  };
+
+  return (
+    <ReadGate
+      reads={[read]}
+      retry={false}
+      held={workspaces && orderWorkspacesList(workspaces)}
+      loader={
+        <Loader className="w-full space-y-2">
+          <Loader.Item height="30px" />
+          <Loader.Item height="30px" />
+        </Loader>
+      }
+    >
+      {(held) => (
+        <div className="flex size-full flex-col items-start justify-start">
+          {(activeWorkspace
+            ? [activeWorkspace, ...held.filter((workspace) => workspace.id !== activeWorkspace.id)]
+            : held
+          ).map((workspace) => (
+            <SidebarDropdownItem
+              key={workspace.id}
+              workspace={workspace}
+              activeWorkspace={activeWorkspace}
+              handleItemClick={closeNarrowSidebar}
+              handleWorkspaceNavigation={handleWorkspaceNavigation}
+            />
+          ))}
+        </div>
+      )}
+    </ReadGate>
+  );
+});
+
 /** The workspace menu of the top navigation: the account's workspaces, a new one, leaving this one, signing out. */
 export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   // store hooks
-  const { closeNarrowSidebar } = useAppTheme();
   const { config } = useInstance();
   const { data: currentUser } = useUser();
   const signOut = useSignOut();
-  const { updateUserProfile } = useUserProfile();
-  const { workspaces } = useWorkspace();
   const activeWorkspace = useRouteWorkspace();
   // derived values
   const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;
@@ -46,14 +95,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   // the leaving's dialog outlives the menu, which closes as its entry is picked
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
 
-  // the workspace opened last is a best-effort preference: the link opens the workspace whether nerve saves it or not
-  const handleWorkspaceNavigation = (workspace: Workspace) => {
-    void updateUserProfile({ last_workspace_id: workspace?.id }).catch(() => undefined);
-  };
-
   const handleSignOut = () => void signOut();
-
-  const workspacesList = workspaces && orderWorkspacesList(workspaces);
 
   return (
     <>
@@ -104,32 +146,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
                       <span className="sticky top-0 z-21 h-full w-full flex-shrink-0 truncate rounded-md bg-surface-1 px-4 pt-3 pb-1 text-left text-13 font-medium text-placeholder">
                         {currentUser?.email}
                       </span>
-                      {workspacesList ? (
-                        <div className="flex size-full flex-col items-start justify-start">
-                          {(activeWorkspace
-                            ? [
-                                activeWorkspace,
-                                ...workspacesList.filter((workspace) => workspace.id !== activeWorkspace?.id),
-                              ]
-                            : workspacesList
-                          ).map((workspace) => (
-                            <SidebarDropdownItem
-                              key={workspace.id}
-                              workspace={workspace}
-                              activeWorkspace={activeWorkspace}
-                              handleItemClick={closeNarrowSidebar}
-                              handleWorkspaceNavigation={handleWorkspaceNavigation}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="w-full">
-                          <Loader className="space-y-2">
-                            <Loader.Item height="30px" />
-                            <Loader.Item height="30px" />
-                          </Loader>
-                        </div>
-                      )}
+                      <WorkspaceEntries />
                     </div>
                     {/* each item shows as the menu marks it, by the arrows as by the pointer (Headless UI's data-focus) */}
                     <div className="flex w-full flex-col items-start justify-start gap-2 px-4 py-2 text-13">

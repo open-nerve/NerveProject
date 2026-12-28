@@ -143,6 +143,19 @@ it("says why nerve could not list them, waiting no more, and lists them again on
   expect(text()).toContain(`the cycles of ${web.id}`);
 });
 
+it("keeps the cycles held when nerve fails to list them again, and says so above them", async () => {
+  const { web } = await opened(its.member);
+  await held.cycles.answer("cycles", [rowOf(cycleOf(web, "S1"))]);
+  await settle(5_000);
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await settle();
+  expect(held.cycles.asked()).toHaveLength(2);
+  await held.cycles.refuse("cycles", refusal(503, "server_busy"));
+  await settle();
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
+  expect(text()).toContain(`the cycles of ${web.id}`);
+});
+
 it.each([
   { caller: its.member, may: true },
   { caller: its.guest, may: false },

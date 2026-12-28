@@ -15,3 +15,42 @@ export function controlOf(element: HTMLElement): HTMLElement | null {
   const menu = element.closest('[role="menu"]');
   return menu === null ? element : document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
 }
+
+/**
+ * Hands the focus that from has on to what to gives, once React has drawn; not once the user has gone from there, to
+ * another control, or to none while from is there still. An element that is no stop of the keyboard's is given it too,
+ * and is none after that either. What to gives only later, as a row drawn once it comes into sight, is waited for some
+ * frames.
+ */
+export function handFocus(from: Element, to: () => Element | null | undefined): void {
+  const land = (frames: number) => {
+    if (from.isConnected ? document.activeElement !== from : !isFocusLost()) return;
+    const next = to();
+    if (!(next instanceof HTMLElement)) {
+      if (frames > 0) requestAnimationFrame(() => land(frames - 1));
+      return;
+    }
+    const isStop = next.tabIndex >= 0 || next.hasAttribute("tabindex");
+    if (!isStop) {
+      next.tabIndex = -1;
+      next.addEventListener("blur", () => next.removeAttribute("tabindex"), { once: true });
+    }
+    next.focus({ preventScroll: !isStop });
+  };
+  queueMicrotask(() => land(20));
+}
+
+/**
+ * Where the focus goes on to from the button of a list's next page: asked as that is read, it gives, once the page is
+ * in, the first of the rows that came, or what control selects in it.
+ */
+export type Onward = () => () => Element | null | undefined;
+export const toFirstNew =
+  (rows: () => ArrayLike<Element> | undefined, control?: string): Onward =>
+  () => {
+    const held = rows()?.length ?? 0;
+    return () => {
+      const row = rows()?.[held];
+      return control === undefined ? row : row?.querySelector(control);
+    };
+  };
