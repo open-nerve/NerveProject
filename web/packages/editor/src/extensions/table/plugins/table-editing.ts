@@ -159,7 +159,7 @@ export const wholeTable = (table: Node): Node => {
   if (!TableMap.get(table).problems || needTooMuch([table])) return table;
   const { tr } = EditorState.create({ doc: table.type.schema.topNodeType.create(null, table) });
   makeWhole(tr, 0);
-  return tr.doc.firstChild!;
+  return tr.doc.child(0);
 };
 
 /** Ends the cells of a table with its last row, however many repairs it needs otherwise. */
@@ -185,8 +185,8 @@ const withWholeTable = (slice: Slice) => {
   const around = type === table ? [] : type === row ? [table] : [row, table];
   let content = around.reduce((inside, outside) => Fragment.from(outside.create(null, inside)), slice.content);
   if (content.childCount > 1) return slice;
-  content = Fragment.from(wholeTable(withinRows(content.firstChild!)));
-  for (let depth = 0; depth < around.length; depth++) content = content.firstChild!.content;
+  content = Fragment.from(wholeTable(withinRows(content.child(0))));
+  for (let depth = 0; depth < around.length; depth++) content = content.child(0).content;
   return new Slice(content, slice.openStart, slice.openEnd);
 };
 

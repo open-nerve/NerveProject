@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, failing, gitFiles } from "./repo.mjs";
 
-const LEFT = { "typescript/no-non-null-assertion": { files: 52, places: 116 } };
+const LEFT = { "typescript/no-non-null-assertion": { files: 51, places: 114 } };
 const TESTS = new Set([
   "**/*.test.{ts,tsx,mjs}",
   "**/fake-*",
