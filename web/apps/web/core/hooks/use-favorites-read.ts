@@ -23,7 +23,7 @@ export type FavoritesRead = {
   /** Why the latest read failed, while it did (SWR's error); a list held stays the store's meanwhile. */
   error: unknown;
   /** Reads them again. */
-  retry: () => void;
+  retry: () => Promise<unknown>;
 };
 
 /**
@@ -50,6 +50,6 @@ export function useFavoritesRead(workspaceSlug: string | undefined): FavoritesRe
     workspace: { id: workspace.id, slug: workspace.slug },
     tree: getFavoriteTree(workspace.id),
     error,
-    retry: () => void mutate(),
+    retry: mutate,
   };
 }

@@ -18,7 +18,6 @@ import { expectIssueList } from "../../fixtures/assert/issue";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { retryButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount, registerOnboarded } from "../../fixtures/people";
@@ -309,7 +308,9 @@ test("I18 (page): search errors offer GET retry and a delayed previous query can
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Something went wrong on the server. Please try again.");
   await expect(page.getByRole("option", { name: /^No results found/ })).toHaveCount(0);
-  expect((await answerTo(page, "GET", path, () => retryButton(alert).click())).status()).toBe(200);
+  // the row under why, which the keyboard has chosen already
+  await expect(page.getByRole("option", { name: "Retry", exact: true })).toHaveAttribute("aria-selected", "true");
+  expect((await answerTo(page, "GET", path, () => input.press("Enter"))).status()).toBe(200);
   const firstResult = page.locator(`[role="option"][data-value="issue-${first.id}"]`);
   await expect(firstResult).toBeVisible();
   const release = await holdAnswer(page, "GET", path);

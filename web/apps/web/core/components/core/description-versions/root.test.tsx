@@ -4,7 +4,7 @@ import { act } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { button, click, draw, host } from "@/lib/fake-dom";
+import { all, button, click, draw, find, host } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { DescriptionVersionsRoot } from "./root";
 vi.mock("./dropdown", () => ({
@@ -68,7 +68,11 @@ beforeEach(() => {
   reads.length = 0;
   cache = new Map();
 });
-function render(scopeKey = "one", loadMore?: () => Promise<unknown>) {
+function render(
+  scopeKey = "one",
+  loadMore?: () => Promise<unknown>,
+  list: { listError?: unknown; retryList?: () => Promise<unknown> } = {}
+) {
   return draw(
     <SWRConfig value={{ provider: () => cache }}>
       <DescriptionVersionsRoot
@@ -83,6 +87,7 @@ function render(scopeKey = "one", loadMore?: () => Promise<unknown>) {
           isRestoreDisabled: false,
         }}
         retryList={async () => {}}
+        {...list}
         loadMore={loadMore}
         readDescription={readDescription}
         handleRestore={async () => {}}
@@ -118,6 +123,24 @@ it("goes to the versions' menu from the button of their next page once it is in,
   await click(more);
   await act(async () => pages[1]!.answer());
   expect(document.activeElement).toBe(host.querySelector('[data-version="a"]'));
+});
+it("reads the list again by the retry beside why its next page could not be read, which stays until it is, then gives the focus to the menu", async () => {
+  const [next, again] = [heldChange<void>(), heldChange<void>()];
+  await render("one", () => next.sent, { retryList: () => again.sent });
+  await click("common.load_more");
+  await act(async () => next.refuse(refusal(503, "server_busy")));
+  const retry = button("common.retry");
+  await click(retry);
+  expect([all("alert").length, document.activeElement]).toEqual([1, retry]);
+  await act(async () => again.answer());
+  expect([all("alert"), document.activeElement]).toEqual([[], host.querySelector('[data-version="a"]')]);
+});
+it("says why nerve refused the list, without a retry", async () => {
+  await render("one", undefined, { listError: refusal(403, "forbidden") });
+  expect([all("alert").map(({ textContent }) => textContent), find("button", "common.retry")]).toEqual([
+    ["errors.forbidden "],
+    undefined,
+  ]);
 });
 it("close clears selection immediately and an old close timer cannot clear a reopened version", async () => {
   await render();

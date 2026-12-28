@@ -262,9 +262,6 @@
     "remove": "移除文件夹及其中的收藏",
     "name_too_long": "文件夹名称最多 255 个字符"
   },
-  "favorite_list": {
-    "load_failed": "无法加载收藏"
-  },
   "project_link_copied_to_clipboard": "项目链接已复制到剪贴板",
   "add_project": "添加项目",
   "create_project": "创建项目",

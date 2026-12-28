@@ -54,7 +54,6 @@ if (typeof document !== "undefined") {
   // from here as its control does what loading does, and the list goes with the last.
   const notYet = [
     "comments/edit-base",
-    "core/description-versions/modal",
     "issues/body-images",
     "issue-layouts/calendar/view",
     "issue-layouts/group-consumers",

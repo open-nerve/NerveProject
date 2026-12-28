@@ -97,13 +97,14 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     isDraft ? "alone" : true
   );
 
-  const { description, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead({
+  const read = useDescriptionRead({
     isOpen,
     workspaceSlug,
     projectId,
     given: data?.description_html,
     issueId: use.readsDescriptionOf,
   });
+  const { description, descriptionLoadState, retireDescription } = read;
 
   useEffect(() => {
     // if modal is closed, reset active project to null
@@ -267,7 +268,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     use,
     canSaveDraft: canKeepDrafts,
     descriptionLoadState,
-    onRetryDescription: retryDescription,
+    descriptionError: read.descriptionError,
+    onRetryDescription: read.retryDescription,
     data: {
       ...start.data,
       description_html: description,

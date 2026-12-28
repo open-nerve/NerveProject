@@ -27,7 +27,11 @@ export function DirectoryReadError({ error, retry, onward }: Props) {
     return () => search;
   };
   return (
-    <div ref={alert} role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-secondary">
+    <div
+      ref={alert}
+      role="alert"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-13 text-secondary"
+    >
       <span>{message(error)}</span> {again && <RetryRead onRetry={again} onward={onward ?? toSearch} />}
     </div>
   );

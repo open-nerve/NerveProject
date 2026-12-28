@@ -16,6 +16,8 @@ import { useTranslation } from "@nerve/i18n";
 import { IconButton } from "@nerve/propel/icon-button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { cn } from "@nerve/utils";
+// components
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 // hooks
 import { useFavorites } from "@/hooks/store/use-favorites";
 import type { FavoritesRead } from "@/hooks/use-favorites-read";
@@ -41,15 +43,15 @@ type Props = {
  * a new folder, offered where the pointer or the focus is in the section once a list is held, which
  * opens the section with the folder's line first, and takes the focus back as the line closes by Escape or by nerve's
  * answer (FavoriteFolderForm's onClose). Open, it lists the tree of the list nerve answered last, in its
- * order, each favorite of a target a row, each folder a toggle of what it holds; while no list is held, why the read
- * failed, with a retry. A row's or a folder's removal goes through the store's queue (removeFavorite), said on nerve's
+ * order, each favorite of a target a row, each folder a toggle of what it holds; while no list is held, why it could not
+ * be read. A row's or a folder's removal goes through the store's queue (removeFavorite), said on nerve's
  * answer while the tab is in the session it was sent in, and its refusal too (useRefusalToast). The pointer drags the
  * rows and folders (spec 2.4): a drop moves the favorite through the same queue (move), one PATCH of what changes
  * reckoned in its turn, its refusal said likewise; a favorite dropped on the header leaves its folder (a ring round the
  * header while one is over it); a favorite whose change is queued or out is not dragged.
  */
 export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ favorites }: Props) {
-  const { workspace, tree, retry } = favorites;
+  const { workspace, tree, error, retry } = favorites;
   // states
   const [creating, setCreating] = useState(false);
   // refs
@@ -146,12 +148,7 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
               )
             )
           ) : (
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-11 text-placeholder">
-              <span>{t("favorite_list.load_failed")}</span>
-              <button type="button" className="text-11 font-medium text-accent-primary hover:underline" onClick={retry}>
-                {t("common.retry")}
-              </button>
-            </div>
+            <DirectoryReadError error={error} retry={retry} />
           )}
         </div>
       )}

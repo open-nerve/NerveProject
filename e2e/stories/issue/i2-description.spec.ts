@@ -28,7 +28,7 @@ import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
-import { answerTo, bodiesSentTo } from "../../fixtures/requests";
+import { answerTo, bodiesSentTo, busyOnce, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
@@ -574,6 +574,26 @@ test("I2 (API): ordinary title/description writes audit in order and repeated sa
   const version = merged.data[0];
   if (!version) throw new Error("no merged version");
   expect((await descriptionVersion(api, admin.token, version.id)).description_html).toBe("<p>Third</p>");
+});
+
+test("I2 (page): who can be mentioned could not be read: once the retry has read them, Enter, in the editor still, mentions the first", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Mentions" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  await editor.click();
+  const failure = await busyOnce(page, `/api/v0/workspaces/${seed.slug}/members`);
+  await page.keyboard.type("@");
+  await expect(page.getByRole("alert")).toContainText("The server is busy. Please try again later.");
+  await retryButton(page).click();
+  await expect(page.locator('[id^="mention-item-"]').first()).toBeVisible();
+  await expect(editor).toBeFocused();
+  const saved = await sentTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () => page.keyboard.press("Enter"));
+  expect(saved.body).toEqual({ description_html: expect.stringContaining('entity_name="user_mention"') });
+  expect([watch.apiFailures, watch.pageErrors]).toEqual([[failure], []]);
 });
 
 for (const property of ["href", "checked"] as const) {

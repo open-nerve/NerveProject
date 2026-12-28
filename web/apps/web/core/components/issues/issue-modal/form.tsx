@@ -22,13 +22,13 @@ import { FormProvider, useForm } from "react-hook-form";
 import type { EditorRefApi } from "@nerve/editor";
 // i18n
 import { useTranslation } from "@nerve/i18n";
-import { Button } from "@nerve/propel/button";
 // hooks
 import { ModalTitle } from "@nerve/ui";
 import type { PlanningListRefusal } from "@/hooks/use-planning-names";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import type { PlanningDomain } from "@/lib/planning-switch";
 // components
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import {
   IssueDefaultProperties,
   IssueDescriptionEditor,
@@ -56,7 +56,9 @@ export interface IssueFormProps {
   data?: IssueFormData;
   canSaveDraft?: boolean;
   descriptionLoadState?: IssueDescriptionLoadState;
-  onRetryDescription?: () => void;
+  /** Why the description could not be read, while it could not, and the read again. */
+  descriptionError?: unknown;
+  onRetryDescription: () => Promise<unknown>;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   editorRef: React.RefObject<EditorRefApi | null>;
   handleRef?: React.Ref<IssueFormHandle>;
@@ -95,6 +97,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     data,
     canSaveDraft = false,
     descriptionLoadState = "ready",
+    descriptionError,
     onRetryDescription,
     issueTitleRef,
     editorRef,
@@ -260,11 +263,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             <div className="space-y-3 bg-surface-1 pb-4">
               <div className="px-5">
                 {descriptionLoadState === "error" ? (
-                  <div role="alert" className="space-y-2 rounded-md border border-danger-subtle p-3">
-                    <p>{t("entity.fetch.failed", { entity: t("description") })}</p>
-                    <Button type="button" variant="secondary" onClick={onRetryDescription}>
-                      {t("common.retry")}
-                    </Button>
+                  <div className="rounded-md border border-danger-subtle py-1.5">
+                    <p className="px-3 py-1.5 text-13">{t("entity.fetch.failed", { entity: t("description") })}</p>
+                    <DirectoryReadError error={descriptionError} retry={onRetryDescription} />
                   </div>
                 ) : (
                   <IssueDescriptionEditor

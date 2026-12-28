@@ -262,9 +262,6 @@
     "remove": "Remove folder and its favorites",
     "name_too_long": "Folder name can have at most 255 characters"
   },
-  "favorite_list": {
-    "load_failed": "Favorites could not be loaded"
-  },
   "project_link_copied_to_clipboard": "Project link copied to clipboard",
   "add_project": "Add project",
   "create_project": "Create project",

@@ -11,7 +11,6 @@
     "api_tokens": {
       "title": "Personal Access Tokens",
       "description": "Generate secure API tokens to integrate your data with external systems and applications.",
-      "load_failed": "The tokens could not be loaded.",
       "active": "Active",
       "expired": "Expired",
       "expires_at": "Expires {date} at {time}",

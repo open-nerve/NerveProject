@@ -6,6 +6,7 @@ import { draw, takeDown } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
+import { refusal } from "@/lib/fake-refusal";
 import { DescriptionVersionsModal } from "./modal";
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
@@ -67,13 +68,15 @@ it.each([403, 422])("keeps the dialog and HTML when restoration is refused (%s)"
   const restore = vi.fn(() => promise);
   await render("<p>chosen</p>", restore);
   await act(async () => restoreButton().click());
+  await act(async () => restoreButton().click());
+  expect(restore).toHaveBeenCalledOnce();
   expect(close).not.toHaveBeenCalled();
-  expect(restoreButton().disabled).toBe(true);
   await act(async () => reject(new ApiError(status, { code: "forbidden", title: "refused", status })));
   expect(close).not.toHaveBeenCalled();
   expect(shown()).toBe("<p>chosen</p>");
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
-  expect(restoreButton().disabled).toBe(false);
+  await act(async () => restoreButton().click());
+  expect(restore).toHaveBeenCalledTimes(2);
 });
 it("empty HTML is a loaded value and success closes only after confirmation", async () => {
   let resolve!: () => void;
@@ -97,10 +100,19 @@ it("unread HTML cannot be restored as an invented empty description", async () =
   expect(restore).not.toHaveBeenCalled();
 });
 
-it("keeps a revalidation error visible beside cached HTML with a read-only retry", async () => {
-  await render("cached HTML", async () => {}, new Error("read refused"));
+const said = () => document.querySelector('[role="alert"]')?.textContent;
+it("keeps the HTML it has under why it could not be read again, with a retry, and restores nothing meanwhile", async () => {
+  await render("cached HTML", async () => {}, refusal(503, "server_busy"));
   expect(shown()).toBe("cached HTML");
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain("common.retry");
+  expect(said()).toBe("common.reread_failederrors.server_busycommon.retry");
+  expect(restoreButton().disabled).toBe(true);
+});
+it.each([
+  ["with the HTML it had", "cached HTML"],
+  ["with none", undefined],
+])("says why nerve refused the version, without a retry nor what it holds, %s", async (_, html) => {
+  await render(html, async () => {}, refusal(403, "forbidden"));
+  expect([shown(), said()]).toEqual([undefined, "errors.forbidden"]);
   expect(restoreButton().disabled).toBe(true);
 });
 
@@ -121,13 +133,15 @@ it.each([true, false])("markdownCopyWaitsAndReportsRefusalOnce (accepted=%s)", a
   });
   expect.soft(write.mock.calls).toEqual([["# Chosen\n\n**bold**\n"]]);
   expect.soft(toasts).toHaveLength(0);
-  expect(copy.disabled).toBe(true);
+  await act(async () => copy.click());
+  expect(write).toHaveBeenCalledOnce();
   await act(async () =>
     accepted ? clipboard.answer() : clipboard.refuse(new DOMException("denied", "NotAllowedError"))
   );
   expect(toasts).toHaveLength(1);
   expect(toasts[0]?.type).toBe(accepted ? "success" : "error");
-  expect(copy.disabled).toBe(false);
+  await act(async () => copy.click());
+  expect(write).toHaveBeenCalledTimes(2);
 });
 it("copies the Markdown of a description with an image that has no file, and none for the image", async () => {
   await render("<p>chosen</p><image-component></image-component>", async () => {});
