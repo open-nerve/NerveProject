@@ -136,6 +136,10 @@ describe("ViewStore, the changes", () => {
     );
     expect(store.getProjectViews(web.id)).toEqual([changed, described, triage]);
     expect(store.getViewById(mine.id)).toEqual(described);
+    // nor has it now: deleted elsewhere, it goes with its project's views
+    const left = { data: [changed, triage] };
+    await answered(nerve, () => store.fetchProjectViews(web.id), ["GET", list(web)], left, "the views");
+    expect(store.getViewById(mine.id)).toBeUndefined();
   });
 
   it("writes nerve's answer to a change of nothing: the view as nerve holds it, which another tab changed", async () => {
@@ -174,6 +178,11 @@ describe("ViewStore, the changes", () => {
     await sent(nerve, () => store.remove(mine.id), ["DELETE", at(mine)], noContent());
     expect(store.getProjectViews(web.id)).toEqual([triage]);
     expect(store.getViewById(mine.id)).toBeUndefined();
+
+    // deleted here, it stays so whatever a change of it is answered
+    const rename = () => store.update(bugs.id, () => ({ name: "Late" }));
+    await sent(nerve, rename, ["PATCH", at(bugs)], json(200, { ...bugs, name: "Late" }));
+    expect(store.getViewById(bugs.id)).toBeUndefined();
   });
 });
 

@@ -253,14 +253,14 @@ describe("CycleStore, the changes", () => {
   it("archives again a cycle archived elsewhere, in its place; one of no row the store holds gets none", async () => {
     const { nerve, store } = await loadedCycles();
     // another tab archived S1, then S-1 after it; this one's list still has S1, its archive, fetched since, has both
-    const elsewhere: Cycle = { ...ended, archived_at: LATER, updated_at: LATER };
-    const later = cycleOf(web, "S-1", { status: "completed", archived_at: LATEST });
-    const archivedRows = [rowOf(later, { total_issues: 1 }), rowOf(elsewhere, { total_issues: 4 }), shelvedRow];
-    await loadArchivedCycles(nerve, store, archivedRows);
-    // nerve writes nothing and answers S1 as it holds it
-    await sent(nerve, () => store.archive(ended.id), ["POST", archive(ended)], json(200, elsewhere));
+    const elsewhere = rowOf({ ...ended, archived_at: LATER }, { total_issues: 4 });
+    const later = rowOf(cycleOf(web, "S-1", { status: "completed", archived_at: LATEST }), { total_issues: 1 });
+    await loadArchivedCycles(nerve, store, [later, elsewhere, shelvedRow]);
+    // nerve writes nothing, and answers S1 as it holds it, renamed there since
+    const holds: Cycle = { ...ended, name: "S1, over", archived_at: LATER, updated_at: LATEST };
+    await sent(nerve, () => store.archive(ended.id), ["POST", archive(ended)], json(200, holds));
     expect(store.getProjectCycleIds(web.id)).toEqual([ideas.id, current.id]);
-    expect(shownArchive(store)).toEqual(archivedRows);
+    expect(shownArchive(store)).toEqual([later, { ...elsewhere, ...holds }, shelvedRow]);
 
     // ops's Rollout, of which the store holds its read alone and ops's empty archive: its read shows nerve's answer
     const rollout = cycleOf(ops, "Rollout", { status: "completed" });
