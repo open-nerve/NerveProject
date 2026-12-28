@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
-import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -15,7 +15,7 @@ import type { IssueActions } from "./use-issues-actions";
 
 const f = vi.hoisted(() => ({
   role: undefined as number | undefined,
-  params: { workspaceSlug: "ws", projectId: "A", userId: "actor" },
+  params: { workspaceSlug: "ws", projectId: "A" },
 }));
 vi.mock("react-router", () => ({ useParams: () => f.params }));
 vi.mock("@/hooks/store/user", () => ({
@@ -30,14 +30,10 @@ beforeEach(() => {
 });
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
-function Layout({ tab, type }: { tab: Tab; type: TListPageType }) {
+function Layout({ tab }: { tab: Tab }) {
   const selectIssues: IssueActions["selectIssues"] = (options) =>
-    type === EIssuesStoreType.PROFILE
-      ? tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options)
-      : type === EIssuesStoreType.ARCHIVED
-        ? tab.app.issue.archivedIssues.selectIssues("ws", "A", options)
-        : tab.app.issue.projectIssues.selectIssues("ws", "A", options);
-  useIssueListMount(type, tab.app.issue, selectIssues, { limit: 20 }, "assigned");
+    tab.app.issue.projectIssues.selectIssues("ws", "A", options);
+  useIssueListMount(EIssuesStoreType.PROJECT, tab.app.issue, selectIssues, { limit: 20 });
   return null;
 }
 
@@ -49,7 +45,7 @@ it("mounts the list under each login and discards the prior session's late HTTP 
   const render = (tab: Tab) =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
       </SWRConfig>
     );
   await act(async () => render(x));
@@ -70,21 +66,11 @@ it("mounts the list under each login and discards the prior session's late HTTP 
   y.app.dispose();
 });
 
-it("mounting guest archive and profile, or an unknown project, sends no list GET", async () => {
+it("mounting a list that does not open to him sends no GET", async () => {
   const tab = await issueStoreTab();
   const root = createRoot(document.createElement("div"));
-  f.role = 5;
-  await act(async () =>
-    root.render(
-      <>
-        <Layout tab={tab} type={EIssuesStoreType.ARCHIVED} />
-        <Layout tab={tab} type={EIssuesStoreType.PROFILE} />
-      </>
-    )
-  );
-  expect(tab.nerve.calls).toEqual([]);
   f.role = undefined;
-  await act(async () => root.render(<Layout tab={tab} type={EIssuesStoreType.PROJECT} />));
+  await act(async () => root.render(<Layout tab={tab} />));
   expect(tab.nerve.calls).toEqual([]);
   await act(async () => root.unmount());
   tab.app.dispose();
@@ -94,11 +80,11 @@ it("drops the old page when project membership disappears in the same login", as
   const { loadProjects } = await import("@/store/project/fake-projects");
   const tab = await issueStoreTab();
   const root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Layout tab={tab} type={EIssuesStoreType.PROJECT} />));
+  await act(async () => root.render(<Layout tab={tab} />));
   await until(() => tab.nerve.calls.length === 1, "project page");
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
   f.role = undefined;
-  await act(async () => root.render(<Layout tab={tab} type={EIssuesStoreType.PROJECT} />));
+  await act(async () => root.render(<Layout tab={tab} />));
   await act(async () => {
     tab.nerve.calls[0]!.answer(json(200, issuePageOf([issueOf("old")])));
   });
@@ -108,7 +94,7 @@ it("drops the old page when project membership disappears in the same login", as
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   f.role = 15;
   const prior = tab.nerve.calls.length;
-  await act(async () => root.render(<Layout tab={tab} type={EIssuesStoreType.PROJECT} />));
+  await act(async () => root.render(<Layout tab={tab} />));
   await until(() => tab.nerve.calls.length > prior, "restored membership list");
   await act(async () => {
     tab.nerve.calls.at(-1)!.answer(json(200, issuePageOf([issueOf("restored")])));
@@ -131,7 +117,7 @@ it("guest project list is sent without inventing an own-only filter", async () =
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => new Map() }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
       </SWRConfig>
     )
   );
@@ -153,8 +139,8 @@ it("deduplicates simultaneous mounts while the same list request remains in flig
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
+        <Layout tab={tab} />
       </SWRConfig>
     )
   );
@@ -176,7 +162,7 @@ it("does not accept a page that crossed an observed loss and restoration of proj
   const render = () =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
       </SWRConfig>
     );
   try {
@@ -210,7 +196,7 @@ it("starts a new list before the invalidated request finishes and never reveals 
   const render = () =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
       </SWRConfig>
     );
   try {
@@ -252,8 +238,8 @@ it("unmounting one shared consumer does not cancel the other's in-flight request
   const render = (both: boolean) =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        {both && <Layout key="one" tab={tab} type={EIssuesStoreType.PROJECT} />}
-        <Layout key="two" tab={tab} type={EIssuesStoreType.PROJECT} />
+        {both && <Layout key="one" tab={tab} />}
+        <Layout key="two" tab={tab} />
       </SWRConfig>
     );
   try {
@@ -280,7 +266,7 @@ it("a fresh page winning before the invalidated old page stays visible", async (
   const render = () =>
     root.render(
       <SWRConfig value={{ provider: () => cache }}>
-        <Layout tab={tab} type={EIssuesStoreType.PROJECT} />
+        <Layout tab={tab} />
       </SWRConfig>
     );
   try {

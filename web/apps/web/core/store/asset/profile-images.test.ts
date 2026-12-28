@@ -231,6 +231,34 @@ it.each([403, 500])("failed owner response %i leaves placeholder until manual re
 });
 
 it.each([
+  ["nerve's 500", problem(500, "internal"), true],
+  ["a proxy's page of 403", new Response("<html></html>", { status: 403 }), true],
+  ["no answer at all", undefined, true],
+  ["nerve's 403", problem(403, "workspace.forbidden"), false],
+  ["nerve's 404", problem(404, "workspace.not_found"), false],
+])("an image proven before, once a later read of its owner ends in %s", async (_, answer, shows) => {
+  const { nerve, workspace, images, readWorkspace } = await fixture();
+  nerve.respond = (call) => call.answer(json(200, { data: [workspace] }));
+  const lease = images.acquire({ kind: "workspace", workspaceID: workspace.id });
+  await lease.read(readWorkspace);
+  expect(lease.url).toBe(workspace.logo_url);
+
+  nerve.respond = (call) => (answer ? call.answer(answer) : call.fail());
+  const failure = await readWorkspace().catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(Error);
+  // what still shows has no failure to speak of
+  expect([lease.url, lease.error]).toEqual(shows ? [workspace.logo_url, undefined] : [undefined, failure]);
+  // and shows no longer than its own address is good for
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect([lease.url, lease.error]).toEqual([undefined, failure]);
+
+  nerve.respond = (call) =>
+    call.answer(json(200, { data: [{ ...workspace, logo_url: "/static/new", logo_url_expires_at: expiry() }] }));
+  await readWorkspace();
+  expect([lease.url, lease.error]).toEqual(["/static/new", undefined]);
+});
+
+it.each([
   [15, 1, "/static/bob"],
   [5, 0, undefined],
 ] as const)("with role %i in the workspace, another member's image is asked for %i times", async (role, asked, url) => {

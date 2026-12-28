@@ -4,7 +4,7 @@ import { act, StrictMode, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { draw, host, root, takeDown } from "@/lib/fake-dom";
+import { all, draw, host, press, root, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { settle } from "@/lib/auth/fake-time";
@@ -88,7 +88,6 @@ const openAll = (state: Modals) => {
   state.toggleEditIssueModal(true);
   state.toggleParentIssueModal("old");
   state.toggleDeleteIssueModal("old");
-  state.setRelationKey("relates_to");
   state.toggleRelationModal("old", "relates_to");
   state.openSubIssueDialog("create", "old");
 };
@@ -99,7 +98,6 @@ it("closesOwnedModalsOnScopeChange", async () => {
   await render(detail("new"));
   expect(old.isAnyModalOpen).toBe(false);
   expect(old.issueLinkData).toBeNull();
-  expect(old.relationKey).toBeNull();
   expect(old.isRelationModalOpen).toBeNull();
   expect(old.subIssueDialog).toBeNull();
   expect(held.get("new")!.isAnyModalOpen).toBe(false);
@@ -186,6 +184,31 @@ it("the page of a work item not held yet says that it loads while that is read, 
   const gone = await readAgain("first");
   await gone(problem(404, "issue.not_found"));
   expect(host.textContent).toContain("issue.empty_state.issue_detail");
+});
+it("the real detail host still offers resource retry while its canonical issue is awaiting verification", async () => {
+  await render(detail("old"));
+  const respond = tab.nerve.respond;
+  tab.nerve.respond = undefined;
+  const { relation } = tab.app.issue.issueDetail;
+  let saving!: Promise<void>;
+  await act(async () => {
+    saving = relation.createRelation("ws", "A", "old", "blocking", ["new"]);
+  });
+  const related = { id: "relation", relation_type: "blocking", issue: issueDetailOf("new"), created_at: "2026-10-29" };
+  const sent = () => tab.nerve.calls.filter((call) => call.method === "POST");
+  await act(async () => sent()[0]!.answer(json(200, { data: [related] })));
+  // nerve related them, and cannot say how the two are since
+  await act(async () => {
+    for (const id of ["old", "new"]) tab.nerve.to(`/api/v0/issues/${id}`).at(-1)!.answer(problem(500, "unavailable"));
+    await saving;
+  });
+  expect(all("alert")).toHaveLength(1);
+  expect(host.textContent).not.toContain("issue.empty_state.issue_detail");
+  tab.nerve.respond = respond;
+  await press("common.retry");
+  expect(all("alert")).toEqual([]);
+  expect(host.querySelector("button")?.textContent).toBe("old:false");
+  expect(sent()).toHaveLength(1);
 });
 /** A read again that fails withdraws the item: the body, with every dialog drawn in it, unmounts. */
 const withdrawn = async (id: string) => {

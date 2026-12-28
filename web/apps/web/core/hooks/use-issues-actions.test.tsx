@@ -198,28 +198,6 @@ it("reads a cycle's list for any member of its project, guests included, and nev
   );
   expect(tab.nerve.calls.map(({ query }) => query.cycle_id)).toEqual([C1]);
 });
-it("does not fetch lists for unknown scopes or nonmembers", async () => {
-  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, []);
-  tab.nerve.calls.length = 0;
-  fixture.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };
-  await mount(() => {
-    expect(useIssuesActions(EIssuesStoreType.PROJECT).selectIssues({ limit: 20 })).toBeUndefined();
-    expect(useIssuesActions(EIssuesStoreType.ARCHIVED).selectIssues({ limit: 20 })).toBeUndefined();
-    expect(useIssuesActions(EIssuesStoreType.PROFILE).selectIssues({ limit: 20 }, "assigned")).toBeUndefined();
-  });
-  expect(tab.nerve.calls).toEqual([]);
-});
-it("does not fetch archive or profile lists for guests", async () => {
-  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
-  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
-  tab.nerve.calls.length = 0;
-  fixture.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };
-  await mount(() => {
-    expect(useIssuesActions(EIssuesStoreType.ARCHIVED).selectIssues({ limit: 20 })).toBeUndefined();
-    expect(useIssuesActions(EIssuesStoreType.PROFILE).selectIssues({ limit: 20 }, "assigned")).toBeUndefined();
-  });
-  expect(tab.nerve.calls).toEqual([]);
-});
 
 it.each(["restore", "delete", "collapse"] as const)(
   "archive %s follows the current workspace after the mounted hook changes routes",

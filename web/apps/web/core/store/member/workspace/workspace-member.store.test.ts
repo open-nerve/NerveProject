@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api-error";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { fetchedWhileChangeIsOut, inTurn } from "@/store/fake-queue";
-import { accountOf } from "@/store/member/fake-users";
+import { accountOf, userOf } from "@/store/member/fake-users";
 import { memberStore, membershipOf } from "@/store/member/workspace/fake-members";
 import type { WorkspaceMemberStore } from "@/store/member/workspace/workspace-member.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -86,6 +86,68 @@ describe("WorkspaceMemberStore, the members", () => {
       created_at: "2026-09-01T09:00:00Z",
     });
     expect(store.getWorkspaceMemberIds("acme")).toEqual(["u-bob", "u-ann", "u-cat", "u-Dee"]);
+  });
+
+  it.each([
+    ["display_name", ["u-cat", "u-ann", "u-bob"]],
+    ["full_name", ["u-bob", "u-ann", "u-cat"]],
+    ["email", ["u-bob", "u-cat", "u-ann"]],
+    ["joining_date", ["u-cat", "u-bob", "u-ann"]],
+    ["role", ["u-ann", "u-cat", "u-bob"]],
+  ] as const)("the members page orders them by %s, up and down", async (field, ascending) => {
+    const { nerve, store } = await memberStore();
+    // Each field puts them in an order of its own, none of them nerve's.
+    await load(nerve, store, [
+      membershipOf("ann", {
+        role: 5,
+        created_at: "2026-10-02T09:00:00.5Z",
+        member: {
+          ...userOf("ann"),
+          display_name: "moe",
+          first_name: "Kim",
+          last_name: "Young",
+          email: "c@example.com",
+        },
+      }),
+      membershipOf("bob", {
+        role: 20,
+        created_at: "2026-10-02T09:00:00Z",
+        member: { ...userOf("bob"), display_name: "Zed", first_name: "Kim", last_name: "Adams", email: null },
+      }),
+      membershipOf("cat", {
+        role: 15,
+        created_at: "2026-10-01T09:00:00Z",
+        member: { ...userOf("cat"), display_name: "abe", first_name: "", last_name: "Lee", email: "a@example.com" },
+      }),
+    ]);
+    expect(store.getFilteredWorkspaceMemberIds("acme"), "before an order is asked for").toEqual([
+      "u-ann",
+      "u-bob",
+      "u-cat",
+    ]);
+    store.updateFilters("acme", { order_by: field });
+    expect(store.getFilteredWorkspaceMemberIds("acme")).toEqual(ascending);
+    store.updateFilters("acme", { order_by: `-${field}` });
+    expect(store.getFilteredWorkspaceMemberIds("acme")).toEqual(ascending.toReversed());
+  });
+
+  it("the members page filters them by role, the ended ones by that alone, whatever their role was", async () => {
+    const { nerve, store } = await memberStore();
+    /** Removed as the member he was, which bob still is. */
+    const dee = membershipOf("dee", { is_active: false });
+    await load(nerve, store, [ann, bob, cat, dee]);
+    const shownBy = (roles: string[]) => {
+      store.updateFilters("acme", { roles });
+      return store.getFilteredWorkspaceMemberIds("acme");
+    };
+    expect(shownBy(["15"])).toEqual(["u-bob"]);
+    expect(shownBy(["5"])).toEqual([]);
+    expect(shownBy(["suspended"])).toEqual(["u-cat", "u-dee"]);
+    expect(shownBy(["20", "suspended"])).toEqual(["u-ann", "u-cat", "u-dee"]);
+    expect(shownBy([])).toEqual(["u-ann", "u-bob", "u-cat", "u-dee"]);
+    // the filter keeps the order asked for before it
+    store.updateFilters("acme", { order_by: "-display_name" });
+    expect(shownBy(["suspended"])).toEqual(["u-dee", "u-cat"]);
   });
 
   it("fails when nerve cannot list them, keeping the members it had", async () => {
