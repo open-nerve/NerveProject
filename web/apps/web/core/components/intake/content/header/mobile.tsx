@@ -49,7 +49,7 @@ export const IntakeMobileHeader = observer(function IntakeMobileHeader(props: Pr
     <div className="lg:hidden">
       <Header
         variant={EHeaderVariant.SECONDARY}
-        className={cn("justify-start gap-2", selection.kind === "embed" && BESIDE_EMBED_CLOSE)}
+        className={cn("items-center justify-start gap-2", selection.kind === "embed" && BESIDE_EMBED_CLOSE)}
       >
         {selection.kind === "page" && selection.navigation("narrow")}
         <IntakeStatusChip intake={detail.intake} />
