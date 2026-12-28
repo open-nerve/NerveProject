@@ -15,6 +15,7 @@ import type { RootStore } from "@/store/root.store";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
+import { offered } from "@/components/common/fake-quick-actions";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import type { IssuesModalProps } from "@/components/issues/issue-modal/modal";
 import { draftOf } from "@/store/issue/fake-issues";
@@ -167,6 +168,24 @@ it("says what a draft has none of, and names its copy, in the page's language", 
   );
   await act(async () => copy!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name Bare");
+});
+
+it("offers of a draft, by its button and by a right click: changing it, copying it, moving it to the work items, deleting it", async () => {
+  await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
+  const row = document.querySelector<HTMLElement>('[data-issue-id="bare"]')!;
+  const itemsOf = (menu: ParentNode | null) => [
+    ...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
+  ];
+  const items = ["common.actions.edit", "common.actions.make_a_copy", "move_to_project", "common.actions.delete"];
+  const button = row.querySelector<HTMLButtonElement>('button[aria-label="common.item_options Bare"]')!;
+  await act(async () => button.click());
+  await settle();
+  expect(offered(itemsOf(document.getElementById(button.getAttribute("aria-controls") ?? "")))).toEqual(items);
+  await act(async () =>
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }))
+  );
+  await settle();
+  expect(offered(itemsOf(document.querySelector('[data-context-menu="true"]')))).toEqual(items);
 });
 
 it("names the drafts' archived cycle and modules with their caption, each project's lists read once for all its drafts", async () => {

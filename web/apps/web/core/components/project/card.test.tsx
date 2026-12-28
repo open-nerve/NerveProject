@@ -67,10 +67,8 @@ async function offeredTo(workspaceRole: WorkspaceRole, projectRole: ProjectRole 
     buttons: shown.buttons.map((button) => button.children),
   };
   // the items the menu shows, as ContextMenu picks them: every item but one whose shouldRender is false
-  const menu = shown.menus.flatMap(({ items }) =>
-    items.filter((item) => item.shouldRender !== false).map((item) => item.key)
-  );
-  return { inCard, menu, project };
+  const items = shown.menus.flatMap((menu) => menu.items.filter((item) => item.shouldRender !== false));
+  return { inCard, menu: items.map(({ key }) => key), names: items.map(({ title }) => title), project };
 }
 
 describe("a project's card", () => {
@@ -128,6 +126,15 @@ describe("a project's card", () => {
       expect(menu).toContain("open-new-tab");
     }
   );
+
+  it("names what its menu offers in the page's language, in one order: its settings or joining it, a new tab, its link; archived, restoring and deleting it", async () => {
+    const names = async (caller: Caller, archived = false) =>
+      (await offeredTo(caller.workspaceRole, caller.projectRole, archived)).names;
+    const anyone = ["common.actions.open_in_new_tab", "common.actions.copy_link"];
+    expect(await names(its.admin)).toEqual(["settings", ...anyone]);
+    expect(await names(its.outsider)).toEqual(["common.join", ...anyone]);
+    expect(await names(its.admin, true)).toEqual(["common.actions.restore", "common.actions.delete"]);
+  });
 
   it("names its settings link by the project, tells a guest he joined it and offers one who is no member joining, in the page's language", async () => {
     const admin = await offeredTo(its.admin.workspaceRole, its.admin.projectRole, false);

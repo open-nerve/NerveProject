@@ -44,8 +44,8 @@ type Alert = {
   primaryButtonText?: { default: string; loading: string };
   secondaryButtonText?: string;
 };
-/** A context menu: its items, each by its key, with whether it shows. */
-type ContextItems = { items: { key: string; shouldRender?: boolean }[] };
+/** A context menu: its items, each by its key, with its name and whether it shows. */
+type ContextItems = { items: { key: string; title?: string; shouldRender?: boolean }[] };
 /** An item of a menu: the link it is, if one, its title, and what a click on it does. */
 type MenuEntry = { children?: ReactNode; render?: ReactElement; title?: string; onClick?: () => void };
 
