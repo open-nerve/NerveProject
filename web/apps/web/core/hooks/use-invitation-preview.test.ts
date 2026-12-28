@@ -58,6 +58,13 @@ function picture() {
   if (!found) throw new Error("Missing invitation picture");
   return found;
 }
+function retryButton() {
+  const found = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "image_upload.retry_image"
+  );
+  if (!found) throw new Error("Missing image retry");
+  return found;
+}
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
@@ -126,15 +133,32 @@ it("already invalid refreshed expiry stops automatically and offers explicit ret
   await act(async () => vi.advanceTimersByTimeAsync(120_000));
   expect(image()).toBeNull();
   expect(nerve().calls).toHaveLength(2);
-  const retry = [...host.querySelectorAll("button")].find(
-    (button) => button.textContent === "image_upload.retry_image"
-  );
-  expect(retry).toBeDefined();
-  if (!retry) throw new Error("Missing image retry");
-  await act(async () => retry.click());
+  await act(async () => retryButton().click());
   await count(3);
   await answer(2, preview("/static/retried.png"));
   expect(image()?.getAttribute("src")).toBe("/static/retried.png");
+});
+it("a person's retry asks once however often it is pressed; refused, its button stays and asks again", async () => {
+  await render();
+  await count(1);
+  await answer(0, preview());
+  await act(async () => picture().dispatchEvent(new Event("error")));
+  await count(2);
+  expect(retryButton().disabled).toBe(true);
+  await act(async () => requiredCall(1).answer(problem(503, "server_busy")));
+  expect(retryButton().disabled).toBe(false);
+  await act(async () => {
+    retryButton().click();
+    retryButton().click();
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(1_000));
+  expect(nerve().calls).toHaveLength(3);
+  await act(async () => requiredCall(2).answer(problem(503, "server_busy")));
+  await act(async () => retryButton().click());
+  await count(4);
+  await answer(3, preview("/static/back.png"));
+  expect(image()?.getAttribute("src")).toBe("/static/back.png");
+  expect(host.querySelector("button")).toBeNull();
 });
 it("image failures have one automatic retry; an old node cannot spoil the newer picture", async () => {
   await render();
