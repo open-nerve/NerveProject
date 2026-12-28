@@ -68,14 +68,14 @@ export function usePlanningNames(
   useSessionSWR(next === "archive" ? [archive.key, projectId] : null, (id) => archive.fetch(id));
 }
 
-/** A project's list nerve refused, as a new work item's form says it: nerve's refusal, and a read of it again. */
+/** A project's list that could not be read, as a new work item's form says it: why, and a read of it again. */
 export type PlanningListRefusal = { error: unknown; retry: () => Promise<void> };
 
 /**
  * The project's list of what is not archived of a domain, read while the caller reads the project's domain
- * (usePlanningReads), by the key the project's pages read it by (DIRECTORIES): out while nothing answered it (the
- * store holds none, and nothing reads it: the domain off, no role), or while it is read again; else refused, nerve's
- * refusal with its retry, once its read failed.
+ * (usePlanningReads), by the key the project's pages read it by (DIRECTORIES): out while nothing answered it (the store
+ * holds none, and nothing reads it: the domain off, no role), or while it is read again; else refused, why and the read
+ * again, once its read failed.
  */
 function useListRead(workspaceSlug: string | undefined, projectId: string | undefined, domain: PlanningDomain) {
   const { listed } = usePlanningReads(workspaceSlug, projectId, domain);
@@ -98,8 +98,8 @@ function useListRead(workspaceSlug: string | undefined, projectId: string | unde
  * Reads a project's two lists of what is not archived, its cycles and its modules, of which a work item's options are
  * (P7a spec 2.6, re-72 F7): a new work item's form reads them as it opens with its project, by the keys its pages share
  * (one read, whoever asks), and holds its values, its fields loading, while either is out (useListRead). Whether one
- * is, and each nerve refused, its field saying so with a retry (the controller's ruling on T12). Its caller observes
- * the store.
+ * is, and each that could not be read, its field saying why, with a retry where nerve did not refuse it
+ * (DirectoryReadError). Its caller observes the store.
  */
 export function usePlanningListReads(workspaceSlug: string | undefined, projectId: string | undefined) {
   const cycles = useListRead(workspaceSlug, projectId, "cycles");

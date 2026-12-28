@@ -99,11 +99,7 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
                 <BreadcrumbNavigationSearchDropdown
                   selectedItem={viewId}
                   navigationItems={switcherOptions}
-                  footer={
-                    failure && (
-                      <DirectoryReadError error={failure.error} retry={failure.denied ? undefined : failure.retry} />
-                    )
-                  }
+                  footer={failure && <DirectoryReadError error={failure.error} retry={failure.retry} />}
                   onOpen={() => setSwitcherOpened(true)}
                   onChange={(value: string) => {
                     void navigate(`/${workspaceSlug}/projects/${projectId}/views/${value}`);
