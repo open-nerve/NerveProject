@@ -69,9 +69,9 @@ it("fails on a name that is not there, and on one that two have, unless told whe
   expect(button("Twice", document.querySelector("section"))).toBe(allNamed("button", "Twice")[0]);
 });
 
-it("a click leaves the focus and the time as they are; a press takes the focus, and what it begins is done", async () => {
+it("a click gives the button the focus and leaves the time as it is; what a press begins is done", async () => {
   await click("Save it");
-  expect([document.activeElement, heard.mock.calls]).toEqual([document.body, []]);
+  expect([document.activeElement, heard.mock.calls]).toEqual([button("Save it"), []]);
   await press("Save it");
   expect([document.activeElement, heard.mock.calls]).toEqual([button("Save it"), [["saved"], ["saved"]]]);
   await expect(press(null)).rejects.toThrow("nothing there");

@@ -113,6 +113,31 @@ it("native image selection publishes only the confirmed ID, with busy feedback a
   expect(tab.ref.isEditorReadyToDiscard()).toBe(true);
   expect(tab.read).toHaveBeenCalledWith(TARGET_IMAGE);
 });
+it("is ready to be discarded with an image that was stored without a file, but not once the user picks one for it", async () => {
+  const tab = await fixture(
+    '<image-component id="stored"></image-component><image-component src="gone"></image-component>'
+  );
+  const ready = () => tab.ref.isEditorReadyToDiscard();
+  expect(ready()).toBe(true);
+  await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
+  expect(ready()).toBe(false);
+  await act(async () => tab.pending[0]!.reject(new Error("Refused")));
+  expect(ready(), "his file is not there").toBe(false);
+  const cancel = () =>
+    act(async () => [...tab.host.querySelectorAll("button")].find((one) => one.textContent === "Cancel")!.click());
+  await cancel();
+  expect(ready(), "he gives it up").toBe(true);
+  expect(tab.host.querySelector('[role="alert"]')).toBeNull();
+  expect(tab.images.write!.release).toHaveBeenLastCalledWith("stored");
+  await pickFile(tab.host.querySelector("[data-node-view-wrapper]")!);
+  await cancel();
+  expect(ready(), "he wants none").toBe(true);
+  // one that the user puts in waits for him from the start
+  await act(async () => tab.editor.commands.insertImageComponent({ event: "insert" }));
+  expect(ready()).toBe(false);
+  await act(async () => tab.editor.commands.undo());
+  expect(ready()).toBe(true);
+});
 /** The user picks a file for the last image that has none yet. */
 const pickFile = async (host: HTMLElement) => {
   const input = [...host.querySelectorAll<HTMLInputElement>('input[type="file"]')].at(-1)!;
@@ -242,7 +267,7 @@ it.each(["upload", "copy"] as const)(
     // The move replaced the node view; the transfer belongs to the node, which never left the document.
     expect(uploaderOf(tab.host)).not.toBe(before);
     expect(transfer.operation.signal.aborted).toBe(false);
-    expect(tab.images.write!.cancel).not.toHaveBeenCalled();
+    expect(tab.images.write!.release).not.toHaveBeenCalled();
     expect(uploaderOf(tab.host)?.textContent).toContain("Preparing image");
     await act(async () => transfer.resolve(TARGET_IMAGE));
     expect(onlyImage(tab.editor)).toMatchObject({ id: start.id, src: TARGET_IMAGE });
@@ -313,7 +338,7 @@ it("undoing an uploading image's insertion ends its transfer; redo shows it was 
   });
   expect(tab.editor.getHTML()).not.toContain("image-component");
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
   await act(async () => {
     tab.editor.commands.redo();
   });
@@ -335,7 +360,7 @@ it("an uploading node given another id ends its transfer and the late answer is 
     );
   });
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
   await act(async () => transfer.resolve(TARGET_IMAGE));
   expect(onlyImage(tab.editor).src).toBeNull();
 });
@@ -346,7 +371,28 @@ it("destroying the editor ends an uploading transfer", async () => {
   const { id } = onlyImage(tab.editor);
   await act(async () => tab.editor.destroy());
   expect(transfer.operation.signal.aborted).toBe(true);
-  expect(tab.images.write!.cancel).toHaveBeenCalledWith(id);
+  expect(tab.images.write!.release).toHaveBeenCalledWith(id);
+});
+it.each<[how: string, end: (tab: Awaited<ReturnType<typeof fixture>>) => void]>([
+  ["the image is deleted", ({ editor }) => editor.commands.clearContent()],
+  ["the editor ends", ({ editor }) => editor.destroy()],
+])("lets go of a file that did not get there once %s", async (_how, end) => {
+  const tab = await fixture('<image-component id="stored"></image-component>');
+  await pickFile(tab.host);
+  await act(async () => tab.pending[0]!.reject(new Error("Refused")));
+  expect(tab.images.write!.release, "it may be sent again").not.toHaveBeenCalled();
+  await act(async () => end(tab));
+  expect(tab.images.write!.release).toHaveBeenCalledWith("stored");
+});
+it("lets go of a file once it is in the document, not before", async () => {
+  const tab = await fixture('<image-component id="stored"></image-component>');
+  await pickFile(tab.host);
+  let src: unknown;
+  vi.mocked(tab.images.write!.release).mockImplementation(() => {
+    src = onlyImage(tab.editor).src;
+  });
+  await act(async () => tab.pending[0]!.resolve(TARGET_IMAGE));
+  expect(src).toBe(TARGET_IMAGE);
 });
 it("Undo and Redo reuse a completed UUID without a new copy or deletion command", async () => {
   const tab = await fixture();
@@ -396,6 +442,72 @@ it("address renewal and actual image load do not change the document; abort remo
   expect(tab.editor.getHTML()).toBe(before);
 });
 
+const KEPT = "https://x.test/a";
+/** What a click, with a key held or none, opens on the first such element of the page, which has no layout here. */
+const clickOn = async (
+  { editor, host }: Awaited<ReturnType<typeof fixture>>,
+  selector: string,
+  held: MouseEventInit = {}
+) => {
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  opened.mockClear();
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue(null);
+  const target = host.querySelector(selector)!;
+  await act(async () => {
+    for (const type of ["mousedown", "mouseup", "click"])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...held }));
+  });
+  return [...opened.mock.calls];
+};
+// The image itself, and what stands in the place of one that the editor does not load.
+it.each([
+  ["img.image-component", `<image-component src="${SOURCE_IMAGE}"></image-component>`],
+  ["[data-node-view-wrapper] span:not([data-href])", '<img src="https://x.test/i.png">'],
+])("opens the link of an image that is clicked on, where it is edited with a key held: %s", async (drawn, image) => {
+  const content = `<a href="${KEPT}">${image}</a>`;
+  const edited = await fixture(content);
+  expect(edited.host.querySelector("a")).toBeNull();
+  // which selects it, to be changed
+  expect(await clickOn(edited, drawn)).toEqual([]);
+  for (const held of [{ metaKey: true }, { ctrlKey: true }])
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    expect(await clickOn(edited, drawn, held)).toEqual([[KEPT, "_blank", "noopener,noreferrer"]]);
+
+  const read = await fixture(content, false);
+  const link = read.host.querySelector("a")!;
+  expect([link.href, link.target, link.rel]).toEqual([KEPT, "_blank", "noopener noreferrer nofollow"]);
+  // which the browser follows
+  expect(await clickOn(read, drawn)).toEqual([]);
+
+  const alone = await fixture(image);
+  expect(await clickOn(alone, drawn, { ctrlKey: true })).toEqual([]);
+});
+it.each([
+  { says: "what the image is said to show", alt: ' alt="The plan"', name: "The plan" },
+  { says: "where it goes, where nothing is said", alt: "", name: KEPT },
+])("has a link around an image that is only read say $says", async ({ alt, name }) => {
+  const image = `<image-component src="${SOURCE_IMAGE}"${alt}></image-component>`;
+  const { host } = await fixture(`<a href="${KEPT}">${image}</a>`, false);
+  expect(host.querySelector("a")!.getAttribute("aria-label")).toBe(name);
+});
+it("selects the image whose link is clicked on, and opens nothing for its buttons", async () => {
+  const tab = await fixture(`<p>a</p><a href="${KEPT}"><image-component src="${SOURCE_IMAGE}"></image-component></a>`);
+  expect(await clickOn(tab, '[aria-label="Resize image"]', { ctrlKey: true })).toEqual([]);
+  await clickOn(tab, "img.image-component");
+  expect((tab.editor.state.selection as NodeSelection).node.attrs.href).toBe(KEPT);
+});
+it("pastes an image with its link, and with none that cannot be stored", async () => {
+  const tab = await fixture();
+  const image = `<image-component src="${SOURCE_IMAGE}"></image-component>`;
+  await act(async () => {
+    imageClipboard(tab.editor, `<a href="${KEPT}">${image}</a><a href="javascript:alert(1)">${image}</a>`);
+  });
+  const { body } = new DOMParser().parseFromString(tab.editor.getHTML(), "text/html");
+  expect(
+    [...body.querySelectorAll("image-component")].map((pasted) => pasted.closest("a")?.getAttribute("href"))
+  ).toEqual([KEPT, undefined]);
+});
+
 it("download failures and cancellation never open a new tab or report success", async () => {
   const tab = await fixture(`<image-component src="${SOURCE_IMAGE}"></image-component>`);
   const opened = vi.spyOn(window, "open");
@@ -416,7 +528,10 @@ it("download failures and cancellation never open a new tab or report success", 
     });
   });
   await click("Download image");
-  expect(tab.host.querySelector<HTMLButtonElement>('button[aria-label="Downloading image"]')!.disabled).toBe(true);
+  // it says so, and takes no other click for one that starts it again
+  expect(tab.host.querySelector('button[aria-label="Downloading image"]')!.getAttribute("aria-disabled")).toBe("true");
+  await click("Downloading image");
+  expect(download).toHaveBeenCalledTimes(2);
   await act(async () => {
     Array.from(tab.host.querySelectorAll("button"))
       .find((button) => button.textContent === "Cancel")!

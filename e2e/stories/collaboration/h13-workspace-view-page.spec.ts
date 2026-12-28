@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
-import { menuEntries } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition } from "../../fixtures/issue-filters-page";
@@ -15,6 +15,7 @@ import { titleField } from "../../fixtures/locators/issue-dialog";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, bodiesSent, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
@@ -34,6 +35,7 @@ import {
   workspaceViewsPath,
   workspaceViewsRead,
   workspaceViewWorld,
+  workspaceViewsWorld,
 } from "../../fixtures/workspace-view-pages";
 
 // H13's page version, a saved workspace view's page (M7 design 2, 3.7; M7/P6b spec 2.7–2.9, 2.15; R8, R10, R11, R29,
@@ -267,6 +269,28 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
+});
+
+// The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page, as it
+// does a default view's; on a phone, whose Add view says Add alone, a short name is there whole.
+test("H13 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await workspaceViewsWorld(api, testInfo);
+  const view = await w.view(w.alice, { name: LONG_NAME });
+  const page = await signedInPage(w.alice.tokens);
+  await expectInSight(page, workspaceViewPath(w.slug, "all-issues"), itemMenu(page, "All work items"));
+  await expectInSight(page, workspaceViewPath(w.slug, view.id), itemMenu(page, LONG_NAME));
+  expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
+
+  const hot = await w.view(w.alice, { name: "Hot" });
+  const add = pageMain(page).getByRole("button", { name: "Add", exact: true });
+  await expectInSight(page, workspaceViewPath(w.slug, hot.id), itemMenu(page, "Hot"), add, [390]);
+  const name = pageMain(page).getByText("Hot", { exact: true });
+  expect(await name.evaluate(({ scrollWidth, clientWidth }) => clientWidth > 0 && scrollWidth <= clientWidth)).toBe(
+    true
+  );
 });
 
 // A view nerve does not have and Web's project view, at a workspace view's address, do not exist, and Go to views goes

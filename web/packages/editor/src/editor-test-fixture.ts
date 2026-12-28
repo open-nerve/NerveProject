@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps } from "@tiptap/pm/view";
 import { CoreEditorExtensions } from "@/extensions/extensions";
 import { SideMenuExtension } from "@/extensions/side-menu";
@@ -36,8 +37,11 @@ export const bare = (html: string) => html.replace(/ (?:class|data-tight|spellch
 export const typeText = (editor: Editor, text: string) => {
   for (const character of text) {
     const { view } = editor;
-    const { from, to } = view.state.selection;
-    const insert = () => view.state.tr.insertText(character, from, to);
+    const { selection, tr } = view.state;
+    const { from, to } = selection;
+    // where the selection is not in a text, a text comes around what is typed, and the caret goes into it
+    const insert = () =>
+      selection instanceof TextSelection ? tr.insertText(character, from, to) : tr.insertText(character);
     if (!view.someProp("handleTextInput", (handle) => handle(view, from, to, character, insert))) {
       view.dispatch(insert());
     }

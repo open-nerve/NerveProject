@@ -86,6 +86,15 @@ it("ends the window within thirty seconds despite repeated empty responses; expl
     .map((call) => call.at);
   expect(times.slice(1).every((at, i) => at - times[i]! >= 1000)).toBe(true);
 });
+it("offers Retry out of use while the window's last read is still out", async () => {
+  await loaded();
+  await settle(31000);
+  expect(reads()).toHaveLength(1);
+  const retry = button("common.retry");
+  expect(retry.getAttribute("aria-disabled")).toBe("true");
+  await act(async () => reads()[0]!.answer(json(200, { data: [pendingLink] })));
+  expect(retry.hasAttribute("aria-disabled")).toBe(false);
+});
 it("stops automatic reads after a refusal, preserves the link and retries the read explicitly", async () => {
   await loaded();
   await settle(1000);

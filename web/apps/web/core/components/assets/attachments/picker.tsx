@@ -36,7 +36,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
   const alert = useRef<HTMLParagraphElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
   const command = useUploadCommand({ upload, words: "content_files", onBusyChange });
-  const { disabled, error, choice } = command;
+  const { busy, disabled, error, choice } = command;
   /** The choice whose file has gone where it was for. */
   const [used, setUsed] = useState<typeof choice>();
   const completed = !!choice && used === choice;
@@ -97,6 +97,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
           ref={submit}
           type="button"
           variant="secondary"
+          loading={busy}
           disabled={disabled || completed || !upload.next}
           onClick={() => {
             void perform();

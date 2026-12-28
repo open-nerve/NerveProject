@@ -56,7 +56,8 @@ function ProjectCreateHeader(props: Props) {
           type="button"
           variant="secondary"
           size="sm"
-          disabled={busy || !canEditCover}
+          loading={busy}
+          disabled={!canEditCover}
           onClick={onEditCover}
         >
           {t("image_upload.change_cover")}

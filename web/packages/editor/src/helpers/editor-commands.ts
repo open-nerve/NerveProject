@@ -8,7 +8,7 @@ import type { Editor, Range } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
-import { replaceCodeWithText } from "@/extensions/code/utils/replace-code-block-with-text";
+import { codeToParagraphs } from "@/extensions/code/utils/code-to-text";
 import { textOf } from "@/extensions/code/utils/write-out";
 import type { InsertImageComponentProps } from "@/extensions/custom-image/types";
 // helpers
@@ -44,7 +44,8 @@ export const toggleCodeBlock = (editor: Editor, range?: Range) => {
   try {
     // if it's a code block, replace it with the code with paragraphs
     if (editor.isActive(CORE_EXTENSIONS.CODE_BLOCK)) {
-      replaceCodeWithText(editor);
+      editor.view.dispatch(codeToParagraphs(editor.state.tr));
+      editor.commands.focus();
       return;
     }
 

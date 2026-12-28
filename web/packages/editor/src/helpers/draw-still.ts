@@ -8,6 +8,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { CALLOUT_CLASS, CALLOUT_CONTENT_CLASS } from "@/extensions/callout/block";
 import { CODE_BLOCK_CLASS, CODE_BLOCK_CONTENT_CLASS } from "@/extensions/code/code-block-node-view";
 import { CoreEditorExtensions } from "@/extensions/extensions";
+import { inItsLink } from "@/extensions/image/image-link";
 import { IMAGE_NODE_CLASS } from "@/extensions/custom-image/components/node-view";
 import type { TCustomImageAttributes } from "@/extensions/custom-image/types";
 import { getImageFrameClass, getKnownImageSize, IMAGE_PLACE_CLASS } from "@/extensions/custom-image/utils";
@@ -91,7 +92,7 @@ export const drawnViews = (
       : ["br"];
     return ["div", ["div", { class: IMAGE_NODE_CLASS }, place]];
   },
-  [CORE_EXTENSIONS.IMAGE]: () => ["div", unavailable],
+  [CORE_EXTENSIONS.IMAGE]: ({ attrs }) => ["div", inItsLink(["span", unavailable], attrs.href)],
 });
 
 let schema: ReturnType<typeof getSchema> | undefined;

@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
+import type { NodeViewProps } from "@tiptap/react";
 import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 // nerve imports
@@ -13,15 +13,15 @@ import { useTranslation } from "@nerve/i18n";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import { cn, copyTextToClipboard } from "@nerve/utils";
+// extensions
+import { controlTabIndex } from "@/extensions/block-controls";
 
 export const CODE_BLOCK_CLASS = "my-2 rounded-lg bg-layer-3 p-4 text-primary";
 export const CODE_BLOCK_CONTENT_CLASS = "whitespace-pre-wrap";
 
-type Props = {
-  node: ProseMirrorNode;
-};
+type Props = Pick<NodeViewProps, "editor" | "node">;
 
-export function CodeBlockComponent({ node }: Props) {
+export function CodeBlockComponent({ editor, node }: Props) {
   const { t } = useTranslation();
   const [copy, setCopy] = useState<"copied" | "failed">();
   // The copied mark's reset, ended with the code block so it never sets state on an unmounted view.
@@ -46,6 +46,7 @@ export function CodeBlockComponent({ node }: Props) {
       <Tooltip tooltipContent={t("editor.copy_code")}>
         <button
           type="button"
+          tabIndex={controlTabIndex(editor.isEditable)}
           aria-label={t("editor.copy_code")}
           contentEditable={false}
           className={cn(

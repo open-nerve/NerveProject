@@ -156,54 +156,30 @@ it("knows the card holds it still when a blur's listener gives it back into the 
   expect(document.activeElement).toBe(main("WEB-3 Three"));
 });
 
-/**
- * A browser's blur of a control that holds the focus as it is disabled (Chromium, Firefox): to nothing, the document's
- * body having it. jsdom blurs no disabled control, so the control is let go of for the blur.
- */
-const disabledBlur = (button: HTMLButtonElement) =>
-  act(async () => {
-    expect(button.disabled).toBe(true);
-    button.disabled = false;
-    button.blur();
-    button.disabled = true;
-  });
-
-it("gives it to the next card once the card leaves though its pressed archive, disabled while out, lost it to nothing", async () => {
+it("gives it to the next card once the card leaves though its pressed archive lost it to nothing", async () => {
   await listed(pageOf([one, two, three]));
   const archive = action("WEB-2 Two", "archive");
   await press(archive);
-  await disabledBlur(archive);
+  await act(async () => archive.blur());
   await changed(two, json(200, { ...two, archived_at: NOW }));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
   expect(document.activeElement).toBe(main("WEB-3 Three"));
 });
 
-it("gives it back to the pressed control once it is enabled again, the card in its place, having lost it to nothing", async () => {
-  await listed(pageOf([one, two]), (state) => state.toggleUnread());
-  const mark = action("WEB-1 One", "mark_read");
-  await press(mark);
-  await disabledBlur(mark);
-  expect(document.activeElement).toBe(document.body);
-  await changed(one, json(200, { ...one, read_at: NOW }));
-  expect(document.activeElement).toBe(mark);
-  expect(mark.disabled).toBe(false);
-});
-
-it("gives it back to the snooze menu's button once nerve refuses its preset, the card in its place, the menu gone (O4)", async () => {
+it("gives it back to the snooze menu's button as a preset is chosen, which keeps it once nerve refuses, the card in its place (O4)", async () => {
   await listed(pageOf([one, two]));
   const snooze = action("WEB-1 One", "snooze");
   await strike(snooze, "Enter");
   await strike(document.querySelector<HTMLElement>('[role="menu"]')!, "Enter");
-  // the menu went with the focus, its button disabled while the snooze is out: the focus has nowhere to go back to
-  expect(snooze.disabled).toBe(true);
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(snooze);
+  await strike(snooze, "Enter");
+  expect(document.querySelector('[role="menu"]'), "it opens no more while the snooze is out").toBeNull();
   await changed(one, problem(503, "server_busy"));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-2 Two"]);
-  expect(snooze.disabled).toBe(false);
   expect(document.activeElement).toBe(snooze);
 });
 
-it("gives it back to the snooze menu's button once nerve refuses its preset chosen by the pointer, which focused the item (O4)", async () => {
+it("gives it back to the snooze menu's button as a preset is chosen by the pointer, which focused the item (O4)", async () => {
   await listed(pageOf([one, two]));
   const snooze = action("WEB-1 One", "snooze");
   // the pointer opens the menu: its button takes no focus, the menu does
@@ -223,8 +199,7 @@ it("gives it back to the snooze menu's button once nerve refuses its preset chos
     day.click();
   });
   await act(async () => vi.advanceTimersByTimeAsync(200));
-  expect(snooze.disabled).toBe(true);
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(snooze);
   await changed(one, problem(503, "server_busy"));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-2 Two"]);
   expect(document.activeElement).toBe(snooze);
@@ -235,64 +210,12 @@ it("leaves it where it went meanwhile, the pressed control having lost it to not
   await answer(await listRead(nerve(), 0), pageOf([one, two, three]));
   const archive = action("WEB-2 Two", "archive");
   await press(archive);
-  await disabledBlur(archive);
+  await act(async () => archive.blur());
   const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
   await act(async () => elsewhere.focus());
   await changed(two, json(200, { ...two, archived_at: NOW }));
   expect(cards(host)).toEqual(["WEB-1 One", "WEB-3 Three"]);
   expect(document.activeElement).toBe(elsewhere);
-});
-
-it("leaves it where it went meanwhile as the pressed control, having lost it to nothing, is enabled again in its card", async () => {
-  await renderList(<button type="button">elsewhere</button>);
-  await answer(await listRead(nerve(), 0), pageOf([one, two]));
-  const mark = action("WEB-1 One", "mark_read");
-  await press(mark);
-  await disabledBlur(mark);
-  const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
-  await act(async () => elsewhere.focus());
-  await changed(one, json(200, { ...one, read_at: NOW }));
-  expect(cards(host)).toEqual(["WEB-1 One", "WEB-2 Two"]);
-  expect(mark.disabled).toBe(false);
-  expect(document.activeElement).toBe(elsewhere);
-});
-
-/** The watches of elements' disabled the page makes from now on: each with its element, and whether it was ended. */
-function watchesMade() {
-  const made: { element: Node; ended: boolean }[] = [];
-  const { observe, disconnect } = MutationObserver.prototype;
-  const of = new WeakMap<MutationObserver, (typeof made)[number]>();
-  vi.spyOn(MutationObserver.prototype, "observe").mockImplementation(
-    function (this: MutationObserver, element, options) {
-      const watch = { element, ended: false };
-      made.push(watch);
-      of.set(this, watch);
-      observe.call(this, element, options);
-    }
-  );
-  vi.spyOn(MutationObserver.prototype, "disconnect").mockImplementation(function (this: MutationObserver) {
-    const watch = of.get(this);
-    if (watch) watch.ended = true;
-    disconnect.call(this);
-  });
-  return made;
-}
-
-it("ends the watch of a card's control once the card leaves, the focus gone elsewhere before (re-review m1)", async () => {
-  await renderList(<button type="button">elsewhere</button>);
-  await answer(await listRead(nerve(), 0), pageOf([one, two]));
-  const watches = watchesMade();
-  const archive = action("WEB-1 One", "archive");
-  await act(async () => archive.focus());
-  const elsewhere = [...host.querySelectorAll("button")].find((button) => button.textContent === "elsewhere")!;
-  await act(async () => elsewhere.focus());
-  const archiving = tab.store.update(acme, one.id, { archived: true });
-  await changed(one, json(200, { ...one, archived_at: NOW }));
-  await archiving;
-  expect(cards(host)).toEqual(["WEB-2 Two"]);
-  expect(document.activeElement).toBe(elsewhere);
-  // nothing watches the control the card took away: no detached element is kept
-  expect(watches.filter((watch) => watch.element === archive && !watch.ended)).toEqual([]);
 });
 
 it("keeps it where it is as another card leaves the list", async () => {

@@ -50,7 +50,7 @@ export class ContentCopy {
     });
   }
   static needed(html: string | undefined): boolean {
-    return contentImageIDs(html ?? "").ids.length > 0;
+    return contentImageIDs(html ?? "").length > 0;
   }
   get blocked(): boolean {
     return this.published || (this.unknown !== undefined && !this.checked);
@@ -97,7 +97,7 @@ export class ContentCopy {
       draftID: target.id,
     });
     try {
-      for (const source of contentImageIDs(html).ids) {
+      for (const source of contentImageIDs(html)) {
         if (this.copies.has(source)) continue;
         // One at a time in document order, so a refusal leaves a known prefix that the retry continues from.
         try {

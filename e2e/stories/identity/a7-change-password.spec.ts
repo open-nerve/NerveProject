@@ -94,7 +94,7 @@ test("A7 (page): the security page changes the password, keeps its own session, 
   await expectQuietConsole(page, watch, { errors: [refusedResourceError, refusedResourceError] });
 });
 
-test("A7 (page): sent from the keyboard, the change leaves the focus on its button while it is out and when nerve cannot make it, and on the field nerve refuses", async ({
+test("A7 (page): sent from the keyboard, the change leaves the focus on its button while it is out and when nerve cannot make it, and on a field when nerve refuses it or has made it", async ({
   api,
   db,
   signedInPage,
@@ -151,6 +151,9 @@ test("A7 (page): sent from the keyboard, the change leaves the focus on its butt
   const answer = await answerTo(page, "POST", path, () => page.keyboard.press("Enter"));
   expect(answer.status()).toBe(204);
   await expect(page.getByText("Password changed successfully.")).toBeVisible();
+  // Its fields empty again, the button is out of use: the focus is back on the field it came from.
+  await expect(change).toBeDisabled();
+  await expect(oldField).toBeFocused();
 
   expect(watch.apiFailures).toEqual([`422 POST ${path}`, `503 POST ${path}`]);
   expect(watch.pageErrors).toEqual([]);

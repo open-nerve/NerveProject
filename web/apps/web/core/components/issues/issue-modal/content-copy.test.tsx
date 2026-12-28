@@ -274,7 +274,7 @@ it.each([
   ]);
   const made = source ? tab.drafts().find((draft) => draft.id !== source.id)!.payload : tab.issues[0]!;
   expect(made.description_html).toMatch(/^<p>First<\/p><p>Second<\/p><image-component [^>]*><\/image-component>$/);
-  expect(contentImageIDs(made.description_html!).ids).toEqual(created().copies);
+  expect(contentImageIDs(made.description_html!)).toEqual(created().copies);
   expect([creates().length, duplicates().length, publishes().length]).toEqual([1, 2, source ? 0 : 1]);
   expect(text()).not.toContain("content_files.copy.kept");
 });
@@ -298,7 +298,7 @@ it.each([
   const { name, description_html: html } = tab.drafts()[0]!.payload;
   expect(name).toBe("Typed since");
   if (row.left) expect(html).toBe(row.left);
-  else expect(contentImageIDs(html!).ids).toEqual(created().copies);
+  else expect(contentImageIDs(html!)).toEqual(created().copies);
   expect(duplicates()).toHaveLength(2);
   // how many, which, of how many
   const said = `content_files.copy.saved_without_images ${2 - row.kept.length} ${row.places} 2`;
@@ -323,7 +323,7 @@ it("the form of a draft deleted elsewhere keeps its new draft when an image's co
   await tab.submit();
   await tab.waitFor(() => tab.close.mock.calls.length === 1, "saved as a new draft");
   expect(creates()).toHaveLength(1);
-  expect(contentImageIDs(tab.drafts()[0]!.payload.description_html!).ids).toHaveLength(2);
+  expect(contentImageIDs(tab.drafts()[0]!.payload.description_html!)).toHaveLength(2);
   expect(toasts.at(-1)!.message).toBe("draft_created");
 });
 
@@ -471,7 +471,7 @@ const createMore = () => click(document.querySelector<HTMLElement>('[role="switc
 /** What a reader sees of a description: its text, and which images it refers to. */
 const seenIn = (html: string) => ({
   text: new DOMParser().parseFromString(html, "text/html").body.textContent,
-  images: contentImageIDs(html).ids,
+  images: contentImageIDs(html),
 });
 /** The description's editor itself, as TipTap leaves it on its element: its document is what it shows. */
 const tiptap = () =>

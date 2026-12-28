@@ -6,6 +6,7 @@
 
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { DetailResourceError } from "../resource-error";
 // components
@@ -43,9 +44,9 @@ export const IssueLinksCollapsibleContent = observer(function IssueLinksCollapsi
       {refresh.expired && !link.getError(issueId) && (
         <div role="status">
           {t("links.metadata.expired")}{" "}
-          <button type="button" disabled={refresh.busy} onClick={() => void refresh.retry()}>
+          <PlainButton loading={refresh.busy} onClick={() => void refresh.retry()}>
             {t("common.retry")}
-          </button>
+          </PlainButton>
         </div>
       )}
       <LinkList issueId={issueId} linkOperations={handleLinkOperations} disabled={disabled} />

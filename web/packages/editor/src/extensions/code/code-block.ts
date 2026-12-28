@@ -24,11 +24,6 @@ export type CodeBlockOptions = {
    */
   exitOnTripleEnter: boolean;
   /**
-   * Define whether the node should be exited on arrow down if there is no node after it.
-   * Defaults to `true`.
-   */
-  exitOnArrowDown: boolean;
-  /**
    * Custom HTML attributes that should be added to the rendered HTML tag.
    */
   HTMLAttributes: Record<string, unknown>;
@@ -62,7 +57,6 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
     return {
       languageClassPrefix: "language-",
       exitOnTripleEnter: true,
-      exitOnArrowDown: true,
       HTMLAttributes: {},
     };
   },
@@ -193,46 +187,6 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
             .run();
         } catch (error) {
           console.error("Error handling Enter in code block:", error);
-          return false;
-        }
-      },
-
-      // exit node on arrow down
-      ArrowDown: ({ editor }) => {
-        try {
-          if (!this.options.exitOnArrowDown) {
-            return false;
-          }
-
-          const { state } = editor;
-          const { selection, doc } = state;
-          const { $from, empty } = selection;
-
-          if (!empty || $from.parent.type !== this.type) {
-            return false;
-          }
-
-          const isAtEnd = $from.parentOffset === $from.parent.nodeSize - 2;
-
-          if (!isAtEnd) {
-            return false;
-          }
-
-          const after = $from.after();
-
-          if (after === undefined) {
-            return false;
-          }
-
-          const nodeAfter = doc.nodeAt(after);
-
-          if (nodeAfter) {
-            return false;
-          }
-
-          return editor.commands.exitCode();
-        } catch (error) {
-          console.error("Error handling ArrowDown in code block:", error);
           return false;
         }
       },

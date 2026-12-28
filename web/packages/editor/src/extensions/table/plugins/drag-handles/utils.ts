@@ -4,9 +4,13 @@
  * See the LICENSE file for details.
  */
 
+import { findParentNodeClosestToPos } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
+import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
+import type { Mappable } from "@tiptap/pm/transform";
+import type { EditorView } from "@tiptap/pm/view";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // extensions
@@ -16,6 +20,36 @@ import type { Axis, TableNodeLocation } from "@/extensions/table/table/utilities
 import { updateTransactionMeta } from "../drag-state";
 import { inWholeTable } from "../table-editing";
 import type { getMove } from "./actions";
+
+/** The handles of the row and of the column that a position is in, of the table at a depth. */
+export const handlesAt = (view: EditorView, $pos: ResolvedPos, depth: number): HTMLElement[] => {
+  const cell = depth + 2;
+  if ($pos.depth < cell) return [];
+  const map = TableMap.get($pos.node(depth));
+  const start = $pos.start(depth);
+  const { top, left } = map.findCell($pos.before(cell) - start);
+  const handleOf = (first: number, axis: string) => {
+    const element = view.nodeDOM(start + map.map[first]);
+    if (!(element instanceof HTMLElement)) return [];
+    return Array.from(element.querySelectorAll<HTMLElement>(`:scope > div > .table-${axis}-handle-container > button`));
+  };
+  return [...handleOf(top * map.width, "row"), ...handleOf(left, "col")];
+};
+
+/**
+ * Where a position goes whose cell a change has taken out of its table: into the one that is in that place then, or into
+ * the last one that is left on that side. Nowhere if the cell still is there, or the whole table is gone.
+ */
+export const cellInPlace = ($pos: ResolvedPos, mapping: Mappable, doc: ProseMirrorNode): ResolvedPos | undefined => {
+  const table = findParentNodeClosestToPos($pos, ({ type }) => type.spec.tableRole === "table");
+  if (!table) return undefined;
+  const start = mapping.mapResult(table.start, -1);
+  const cell = $pos.before(table.depth + 2);
+  if (start.deletedAcross || !mapping.mapResult(cell + 1).deletedAcross) return undefined;
+  const { top, left } = TableMap.get(table.node).findCell(cell - table.start);
+  const { map, width, height } = TableMap.get(doc.resolve(start.pos).parent);
+  return doc.resolve(start.pos + map[Math.min(top, height - 1) * width + Math.min(left, width - 1)] + 1);
+};
 
 /**
  * Selects the row or the column of a handle, which needs a table that has all of its cells. One that needs too many

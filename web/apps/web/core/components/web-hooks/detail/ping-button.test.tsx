@@ -3,7 +3,7 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WebhookPingAccepted } from "@nerve/api-client";
-import { draw, host, settle } from "@/lib/fake-dom";
+import { draw, host, press, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -50,14 +50,20 @@ const ping = () => host.querySelector("button")!;
 /** The page shows webhook's button; the caller presses it twice, the second time while the first is out. */
 async function pressed(webhook: Webhook) {
   await draw(<WebhookPingButton webhook={webhook} />);
-  expect([ping().textContent, ping().disabled]).toEqual([`${P}.action`, false]);
+  expect(ping().textContent).toBe(`${P}.action`);
   await act(async () => {
     ping().click();
     ping().click();
   });
   await settle();
+  await press(ping());
   expect(ui.ping.mock.calls).toEqual([[webhook.id]]);
-  expect(ping().disabled).toBe(true);
+  expect(ping().getAttribute("aria-disabled")).toBe("true");
+}
+/** Pressed again, it sends another, the one before being over. */
+async function pressedAgain() {
+  await press(ping());
+  expect(ui.ping).toHaveBeenCalledTimes(2);
 }
 
 it.each([
@@ -69,7 +75,7 @@ it.each([
   await act(async () => sent.answer(ACCEPTED));
   await settle();
   expect(toasts).toEqual([{ type: "success", title: "toast.success", message: `${P}.queued` }]);
-  expect(ping().disabled).toBe(false);
+  await pressedAgain();
 });
 
 it("adds, to a caller who is not its owner, that its record is the owner's alone", async () => {
@@ -84,7 +90,7 @@ it("says nerve's refusal in its own words: the instance's deliveries are off", a
   await act(async () => sent.refuse(refusal(409, "webhook.delivery_disabled")));
   await settle();
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.webhook_delivery_disabled" }]);
-  expect(ping().disabled).toBe(false);
+  await pressedAgain();
 });
 
 it.each(lateSettlingsAnswering(ACCEPTED))(

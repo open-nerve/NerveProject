@@ -1,15 +1,18 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Plugin } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
-import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "@nerve/i18n";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 import { ImageExtensionConfig } from "./extension-config";
-function LegacyImage() {
+import { ImageLink } from "./image-link";
+function LegacyImage({ editor, node }: NodeViewProps) {
   const { t } = useTranslation();
   return (
     <NodeViewWrapper>
-      <span>{t("content_files.image.unavailable")}</span>
+      <ImageLink editor={editor} href={node.attrs.href}>
+        <span>{t("content_files.image.unavailable")}</span>
+      </ImageLink>
     </NodeViewWrapper>
   );
 }

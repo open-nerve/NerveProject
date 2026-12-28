@@ -84,7 +84,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
               workspaceSlug={workspaceSlug}
               workspaceId={workspaceId}
               projectId={projectId ?? undefined}
-              onChange={(_description, description_html) => onEdit(description_html)}
+              onChange={onEdit}
               ref={editorRef}
               placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
               containerClassName="pt-3 min-h-[120px]"

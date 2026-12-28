@@ -14,11 +14,10 @@ import type { Editor } from "@tiptap/react";
 type Props = {
   editor: Editor | null;
   id: string;
-  tabIndex?: number;
 };
 
 export function EditorContentWrapper(props: Props) {
-  const { editor, tabIndex, id } = props;
+  const { editor, id } = props;
   const { t } = useTranslation();
   const imageError = useEditorState({
     editor,
@@ -36,12 +35,7 @@ export function EditorContentWrapper(props: Props) {
   );
 
   return (
-    <div
-      tabIndex={tabIndex}
-      onFocus={(event) => {
-        if (event.target === event.currentTarget) editor?.chain().focus(undefined, { scrollIntoView: false }).run();
-      }}
-    >
+    <div>
       <EditorContent editor={editor} id={id} />
       {imageError && <p role="alert">{t(IMAGE_INPUT_ERRORS[imageError])}</p>}
     </div>

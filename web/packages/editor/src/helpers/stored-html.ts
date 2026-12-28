@@ -1,7 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { JSONContent } from "@tiptap/core";
 import { DOMParser as DocumentParser } from "@tiptap/pm/model";
-import type { NodeType, Schema } from "@tiptap/pm/model";
+import type { Schema } from "@tiptap/pm/model";
+// extensions
+import { checkboxOf } from "@/extensions/task-list";
+// helpers
+import { beginItems, elementsOf } from "./list-items";
 
 // The elements ProseMirror's parser starts a new block for without a node of the schema (blockTags in
 // prosemirror-model). Any other element without one is transparent to it: only a space keeps its text apart.
@@ -20,13 +24,6 @@ const INLINE_NODE = "\uFFFC";
 const CHECKBOX = "";
 type Line = (Text | typeof INLINE_NODE | typeof CHECKBOX)[];
 
-const elementsOf = (schema: Schema, kind: (type: NodeType) => boolean): string =>
-  Object.values(schema.nodes)
-    .filter(kind)
-    .flatMap((type) => type.spec.parseDOM ?? [])
-    .flatMap((rule) => rule.tag ?? [])
-    .join(",");
-
 /** Makes the blocks that the parser is transparent to <div>s, so that their texts stay apart from those beside them. */
 const makeBlocks = (body: HTMLElement) => {
   for (const element of body.querySelectorAll(BLOCKS_WITHOUT_A_NODE)) {
@@ -34,6 +31,13 @@ const makeBlocks = (body: HTMLElement) => {
     while (element.firstChild) block.append(element.firstChild);
     element.replaceWith(block);
   }
+};
+
+/** Makes a checkbox that is no task's a character of its text. It has no node, and would go with the next edit. */
+const writeCheckboxes = (body: HTMLElement) => {
+  const ofTasks = new Set<Element | undefined>(Array.from(body.querySelectorAll("li"), checkboxOf));
+  for (const checkbox of body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    if (!ofTasks.has(checkbox)) checkbox.replaceWith(checkbox.checked ? "\u2611" : "\u2610");
 };
 
 const isBlank = (line: Line) =>
@@ -78,7 +82,7 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
       if (!(child instanceof Element)) continue;
       if (child.matches("br,pre")) endLine();
       else if (child.matches("input")) {
-        // Within a line, the space beside a checkbox is the one between two words.
+        // Within a line, the space beside an input of another kind is the one between two words.
         if (!isBlank(line)) continue;
         endLine(); // so that a long row of checkboxes is not read again at each of them
         line.push(CHECKBOX);
@@ -99,6 +103,8 @@ export const readStoredHTML = (html: string, schema: Schema): JSONContent => {
   // the explicit body keeps the spaces a text without a block starts with
   const { body } = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   makeBlocks(body);
+  writeCheckboxes(body);
+  beginItems(body, schema);
   foldLineBreaks(body, schema);
   return DocumentParser.fromSchema(schema).parse(body, { preserveWhitespace: true }).toJSON();
 };

@@ -5,7 +5,6 @@
  */
 
 import { Disclosure } from "@headlessui/react";
-import type { Editor } from "@tiptap/core";
 import { Ban } from "lucide-react";
 import { ChevronRightOutline, PaletteOutline } from "@makeplane/propel/icons";
 // nerve imports
@@ -13,24 +12,13 @@ import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
 import { COLORS_LIST } from "@/constants/common";
-import { CORE_EXTENSIONS } from "@/constants/extension";
 
 type Props = {
-  editor: Editor;
-  onSelect: (color: string | null) => void;
-};
-
-const handleBackgroundColorChange = (editor: Editor, background: string | null) => {
-  editor
-    .chain()
-    .focus()
-    .updateAttributes(CORE_EXTENSIONS.TABLE_CELL, { background })
-    .updateAttributes(CORE_EXTENSIONS.TABLE_HEADER, { background })
-    .run();
+  onSelect: (background: string | null) => void;
 };
 
 export function TableDragHandleDropdownColorSelector(props: Props) {
-  const { editor, onSelect } = props;
+  const { onSelect } = props;
   const { t } = useTranslation();
 
   return (
@@ -67,20 +55,14 @@ export function TableDragHandleDropdownColorSelector(props: Props) {
                 style={{
                   backgroundColor: color.backgroundColor,
                 }}
-                onClick={() => {
-                  handleBackgroundColorChange(editor, color.key);
-                  onSelect(color.key);
-                }}
+                onClick={() => onSelect(color.key)}
               />
             ))}
             <button
               aria-label={t("editor.table.no_background")}
               type="button"
               className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1-hover"
-              onClick={() => {
-                handleBackgroundColorChange(editor, null);
-                onSelect(null);
-              }}
+              onClick={() => onSelect(null)}
             >
               <Ban className="size-4" />
             </button>

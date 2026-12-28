@@ -37,7 +37,6 @@ export const useEditor = (props: TEditorHookProps) => {
     onChange,
     placeholder,
     showPlaceholderOnEmpty,
-    tabIndex,
   } = props;
 
   const mergedEditorProps = useMemo(() => {
@@ -64,7 +63,6 @@ export const useEditor = (props: TEditorHookProps) => {
         mentionHandler,
         placeholder: latestPlaceholder,
         showPlaceholderOnEmpty,
-        tabIndex,
       }),
       ...extensions,
     ],
@@ -85,9 +83,7 @@ export const useEditor = (props: TEditorHookProps) => {
       extensions: editorExtensions,
       content: initialValue,
       onCreate: () => handleEditorReady?.(true),
-      onUpdate: ({ editor: updatedEditor }) => {
-        onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));
-      },
+      onUpdate: ({ editor: updatedEditor }) => onChange?.(getDocumentHTML(updatedEditor)),
       onDestroy: () => handleEditorReady?.(false),
     },
     [editable, signal]

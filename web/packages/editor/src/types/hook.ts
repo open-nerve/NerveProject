@@ -24,7 +24,6 @@ export type TEditorHookProps = TCoreHookProps &
     | "onChange"
     | "placeholder"
     | "showPlaceholderOnEmpty"
-    | "tabIndex"
   > & {
     editable: boolean;
     enableHistory: boolean;

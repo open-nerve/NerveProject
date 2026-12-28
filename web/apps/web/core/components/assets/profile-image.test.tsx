@@ -2,9 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { draw, host } from "@/lib/fake-dom";
+import { button, draw, host } from "@/lib/fake-dom";
 import type { ProfileImageView } from "@/hooks/use-profile-image";
-import { ProfileImage, ProfileAvatar } from "./profile-image";
+import { ProfileAvatar, ProfileImage, ProfileImageRetry } from "./profile-image";
 const state = vi.hoisted(() => ({ view: undefined as ProfileImageView | undefined }));
 vi.mock("@/hooks/use-profile-image", () => ({ useProfileImage: () => state.view! }));
 const source = { kind: "self", image: "avatar" } as const;
@@ -48,3 +48,15 @@ it.each(["image", "avatar"])(
     expect(host.querySelector("img")).not.toBe(image);
   }
 );
+
+it("retries a picture that failed once at a time, the button pressed keeping the focus", async () => {
+  state.view = { ...state.view!, url: undefined, error: new Error("gone") };
+  await draw(<ProfileImageRetry source={{ ...source }} />);
+  const retry = button("image_upload.retry_image");
+  await act(async () => retry.click());
+  state.view = { ...state.view, loading: true };
+  await draw(<ProfileImageRetry source={{ ...source }} />);
+  await act(async () => retry.click());
+  expect(state.view.retry).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(retry);
+});

@@ -7,7 +7,7 @@
 import { Extension } from "@tiptap/core";
 import type { NodeType } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
 import { canJoin } from "@tiptap/pm/transform";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -111,7 +111,24 @@ export const CustomKeymap = Extension.create({
     ];
   },
   addKeyboardShortcuts() {
+    /**
+     * To the start of the document, or with Shift the selection up to there. The browser stays where it is if the document
+     * begins with a callout, whose first element, the icon, is no text.
+     */
+    const goToStart = (isSelecting: boolean) => () => {
+      const { state, view } = this.editor;
+      const first = Selection.findFrom(state.doc.resolve(0), 1, true);
+      if (!first) return false;
+      const { tr, selection } = state;
+      const anchor = isSelecting ? selection.anchor : first.from;
+      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, anchor, first.from)).scrollIntoView());
+      return true;
+    };
     return {
+      "Cmd-ArrowUp": goToStart(false),
+      "Shift-Cmd-ArrowUp": goToStart(true),
+      "Ctrl-Home": goToStart(false),
+      "Shift-Ctrl-Home": goToStart(true),
       // ProseMirror deletes a mention or an emoji before the caret by itself, but where the browser says that the caret is
       // at the start of the paragraph. Firefox says so right behind one that a right-to-left paragraph begins with.
       Backspace: ({ editor }) => {

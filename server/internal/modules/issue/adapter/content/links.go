@@ -9,7 +9,7 @@ import (
 
 // maxLinkRepeated is how many bytes of a link the editor may write after it
 // has written the link once. It writes a link anew, address and all, in every
-// block that the link runs through: a long address around many paragraphs, in
+// block that the link runs through, an image being one: a long address around many paragraphs, in
 // a body of ordinary length, could be gigabytes, and crash the browser as soon
 // as the body is edited. An address of a few thousand characters may run
 // through some twenty blocks, one of a hundred through hundreds, and a link
@@ -68,6 +68,12 @@ func (l *links) follow(token html.Token, from, to int) {
 			l.content()
 			l.all = append(l.all, &link{tag: token, start: from, end: to, from: l.blocks})
 			l.nesting.attach(l.all[len(l.all)-1])
+		}
+	case token.Data == "img" || token.Data == "image-component":
+		l.apart = true
+		if token.Type != html.EndTagToken {
+			l.content()
+			l.apart = true
 		}
 	case breaks(token.Data):
 		l.apart = true

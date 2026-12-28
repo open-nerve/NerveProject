@@ -1,30 +1,16 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
-import type { ProjectNavigation } from "@nerve/api-client";
-import type { TContextMenuItem } from "@nerve/ui";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProjectNavigation, ProjectTab } from "@nerve/api-client";
+import { draw, get, names, press, settle } from "@/lib/fake-dom";
 import type { TNavigationItem } from "./tab-navigation-root";
 import { DEFAULT_NAVIGATION } from "./tab-navigation-utils";
 import { TabNavigationVisibleItem } from "./tab-navigation-visible-item";
-import type { TTabChanges } from "./use-tab-preferences";
 
 // What the menu of a tab of a project's header offers, in the page's language (M3 design 3.18): making the tab the one
-// the project opens on, or no longer, and moving it to the "more" menu. The tab renders on the server with a stand-in
-// for the context menu, which renders its items as the open menu does, and the language says each key
-// (fake-i18n.ts).
-
-const drawn = vi.hoisted(() => ({ menu: {} as Record<string, unknown> }));
-vi.mock("@nerve/ui", () => ({
-  ContextMenu: ({ items, ...menu }: { items: TContextMenuItem[] }) => {
-    drawn.menu = menu;
-    return items.map(({ key, title }) => <p key={key}>{title}</p>);
-  },
-}));
+// the project opens on, or no longer, and moving it to the "more" menu.
 
 const cycles: TNavigationItem = {
   href: "/acme/projects/p-web/cycles",
@@ -32,28 +18,50 @@ const cycles: TNavigationItem = {
   i18n_key: "sidebar.cycles",
   key: "cycles",
 };
-const changes = { toggleDefault: () => undefined, hide: () => undefined, show: () => undefined } satisfies TTabChanges;
+const changes = {
+  toggleDefault: vi.fn((_tab: ProjectTab) => undefined),
+  hide: vi.fn((_tab: ProjectTab) => undefined),
+  show: vi.fn((_tab: ProjectTab) => undefined),
+};
+beforeEach(() => {
+  vi.useFakeTimers();
+  for (const change of Object.values(changes)) change.mockClear();
+});
 
-/** The menu of the cycles' tab, with the tab bar given. */
-function menuOf(navigation: ProjectNavigation): string {
-  return renderToStaticMarkup(
+const tab = () => get("link", "sidebar.cycles");
+const show = (navigation: ProjectNavigation) =>
+  draw(
     <MemoryRouter>
       <TabNavigationVisibleItem item={cycles} isActive={false} navigation={navigation} changes={changes} />
     </MemoryRouter>
   );
+async function openMenu() {
+  await act(async () => tab().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  await settle();
 }
 
 describe("the menu of a tab of a project's header", () => {
-  it("offers making the tab the one the project opens on, or no longer, and moving it to the more menu", () => {
-    const menu = menuOf(DEFAULT_NAVIGATION);
-    expect([menu.includes("tab_navigation.set_as_default"), menu.includes("tab_navigation.hide_in_more_menu")]).toEqual(
-      [true, true]
-    );
-    expect(menuOf({ ...DEFAULT_NAVIGATION, default_tab: "cycles" })).toContain("tab_navigation.clear_default");
+  it("offers making the tab the one the project opens on, or no longer, and moving it to the more menu", async () => {
+    await show(DEFAULT_NAVIGATION);
+    await openMenu();
+    expect(names("menuitem")).toEqual(["tab_navigation.set_as_default", "tab_navigation.hide_in_more_menu"]);
+    await press(get("menuitem", "tab_navigation.set_as_default"));
+    await openMenu();
+    await press(get("menuitem", "tab_navigation.hide_in_more_menu"));
+    expect(Object.values(changes).map((change) => change.mock.calls)).toEqual([[["cycles"]], [["cycles"]], []]);
+    await show({ ...DEFAULT_NAVIGATION, default_tab: "cycles" });
+    await openMenu();
+    expect(names("menuitem")).toContain("tab_navigation.clear_default");
   });
 
-  it("opens by a long press, a finger's only way to it", () => {
-    menuOf(DEFAULT_NAVIGATION);
-    expect(drawn.menu).toMatchObject({ longPress: true });
+  it("opens by a long press, a finger's only way to it", async () => {
+    await show(DEFAULT_NAVIGATION);
+    const touch = Object.assign(new Event("touchstart", { bubbles: true, cancelable: true }), {
+      touches: [{ clientX: 10, clientY: 10, target: tab() }],
+    });
+    await act(async () => tab().dispatchEvent(touch));
+    expect(names("menuitem")).toEqual([]);
+    await settle(1_000);
+    expect(names("menuitem")).toHaveLength(2);
   });
 });

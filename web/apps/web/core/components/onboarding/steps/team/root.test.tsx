@@ -54,6 +54,19 @@ it.each([
   expect(tab.container.textContent).toContain("onboarding.invite.links.title");
 });
 
+it("sends the invitations once however often it is asked, Continue out of use until nerve answers", async () => {
+  tab.nerve.respond = undefined;
+  await type(addresses()[0]!, "ann@example.com");
+  const sends = button("continue");
+  await enter(sends);
+  expect(sends.getAttribute("aria-disabled")).toBe("true");
+  await enter(sends);
+  await enter(addresses()[0]!);
+  expect(sent()).toHaveLength(1);
+  await act(async () => tab.nerve.to(INVITATIONS)[0]!.answer(json(201, { data: [invitationOf("ann", {}, "ws")] })));
+  expect(tab.container.textContent).toContain("onboarding.invite.links.title");
+});
+
 it("Enter on the step's other buttons adds a row, takes it out, and puts the invitations off", async () => {
   await enter(button("onboarding.invite.add_another"));
   expect(addresses()).toHaveLength(2);

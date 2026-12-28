@@ -64,7 +64,8 @@ export const suggestionDropdown =
         if (event.key === "Escape") close();
         else if (!open.list.ref?.onKeyDown({ event })) {
           // Without anything to choose, Enter breaks the line, or sends the comment, which it only does with nothing open.
-          if (event.key === "Enter") close();
+          // Tab may leave the editor.
+          if (event.key === "Enter" || event.key === "Tab") close();
           return false;
         }
         event.stopPropagation();

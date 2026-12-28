@@ -8,6 +8,8 @@ import type { Editor } from "@tiptap/core";
 import { useState } from "react";
 // nerve imports
 import { cn } from "@nerve/utils";
+// extensions
+import { controlTabIndex } from "@/extensions/block-controls";
 // local imports
 import type { TCustomImageAlignment } from "../../types";
 import { ImageAlignmentAction } from "./alignment";
@@ -41,7 +43,7 @@ export function ImageToolbarRoot(props: Props) {
           }
         )}
       >
-        <ImageDownloadAction download={download} />
+        <ImageDownloadAction download={download} tabIndex={controlTabIndex(isEditable)} />
         {isEditable && (
           <ImageAlignmentAction
             activeAlignment={alignment}

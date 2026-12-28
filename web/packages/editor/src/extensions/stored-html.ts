@@ -3,11 +3,14 @@ import { Extension, extensions, getExtensionField } from "@tiptap/core";
 import type { Editor, RawCommands } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { TableMap } from "@tiptap/pm/tables";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // helpers
 import { readStoredHTML } from "@/helpers/stored-html";
 import { writeHTML } from "@/helpers/write-html";
+// local imports
+import { wholeTable } from "./table/plugins/table-editing";
 
 /** The stored HTML that the host last put in the editor, and the document that became of it. */
 type OpenedDocument = { html: string; doc: ProseMirrorNode };
@@ -28,12 +31,28 @@ const openedDocument = (initial: string | undefined) =>
   });
 
 /**
+ * Whether nothing of a document has changed but that a table got the cells that it lacked, which it does with the first
+ * letter typed in it and keeps when that letter goes again.
+ */
+const isUnchanged = (opened: ProseMirrorNode, current: ProseMirrorNode): boolean => {
+  if (opened === current) return true;
+  if (opened.isTextblock || opened.type !== current.type) return opened.eq(current);
+  const isMadeWhole = opened.type.spec.tableRole === "table" && !TableMap.get(current).problems;
+  const before = isMadeWhole ? wholeTable(opened) : opened;
+  return (
+    before.sameMarkup(current) &&
+    before.childCount === current.childCount &&
+    before.children.every((child, index) => isUnchanged(child, current.child(index)))
+  );
+};
+
+/**
  * The document as HTML. As long as it is the one that was opened, or once it is that again, this is the HTML it was opened
  * from, to the letter: the editor writes the same document in other words than an API client does, which is no change.
  */
 export const getDocumentHTML = (editor: Editor): string => {
   const opened = openedDocumentKey.getState(editor.state);
-  return opened?.doc.eq(editor.state.doc) ? opened.html : writeHTML(editor.state.doc);
+  return opened && isUnchanged(opened.doc, editor.state.doc) ? opened.html : writeHTML(editor.state.doc);
 };
 
 /**
