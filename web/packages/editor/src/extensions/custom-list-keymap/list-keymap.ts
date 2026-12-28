@@ -4,39 +4,20 @@
  * See the LICENSE file for details.
  */
 
-import { Extension } from "@tiptap/core";
+import { Extension, isiOS, isMacOS } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
 import { handleBackspace, handleDelete } from "@/extensions/custom-list-keymap/list-helpers";
 
-type ListKeymapOptions = {
-  listTypes: Array<{
-    itemName: string;
-    wrapperNames: string[];
-  }>;
-};
-
 export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
-  Extension.create<ListKeymapOptions>({
+  Extension.create({
     name: "listKeymap",
 
-    addOptions() {
-      return {
-        listTypes: [
-          {
-            itemName: "listItem",
-            wrapperNames: ["bulletList", "orderedList"],
-          },
-          {
-            itemName: "taskItem",
-            wrapperNames: ["taskList"],
-          },
-        ],
-      };
-    },
-
     addKeyboardShortcuts() {
+      const onBackspace = () => handleBackspace(this.editor);
+      const onDelete = () => handleDelete(this.editor);
+      // every key that tiptap's own keymap has for the two, whose fallback deletes what it could not join
       return {
         Tab: () => {
           if (this.editor.isActive(CORE_EXTENSIONS.LIST_ITEM) || this.editor.isActive(CORE_EXTENSIONS.TASK_ITEM)) {
@@ -65,76 +46,19 @@ export const ListKeymap = ({ tabIndex }: { tabIndex?: number }) =>
           }
           return true;
         },
-        Delete: ({ editor }) => {
-          try {
-            let handled = false;
-
-            this.options.listTypes.forEach(({ itemName }) => {
-              if (editor.state.schema.nodes[itemName] === undefined) {
-                return;
-              }
-
-              if (handleDelete(editor, itemName)) {
-                handled = true;
-              }
-            });
-
-            return handled;
-          } catch (e) {
-            console.error("Error in handling Delete:", e);
-            return false;
-          }
-        },
-        "Mod-Delete": ({ editor }) => {
-          let handled = false;
-
-          this.options.listTypes.forEach(({ itemName }) => {
-            if (editor.state.schema.nodes[itemName] === undefined) {
-              return;
-            }
-
-            if (handleDelete(editor, itemName)) {
-              handled = true;
-            }
-          });
-
-          return handled;
-        },
-        Backspace: ({ editor }) => {
-          try {
-            let handled = false;
-
-            this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-              if (editor.state.schema.nodes[itemName] === undefined) {
-                return;
-              }
-
-              if (handleBackspace(editor, itemName, wrapperNames)) {
-                handled = true;
-              }
-            });
-
-            return handled;
-          } catch (e) {
-            console.error("Error in handling Backspace:", e);
-            return false;
-          }
-        },
-        "Mod-Backspace": ({ editor }) => {
-          let handled = false;
-
-          this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-            if (editor.state.schema.nodes[itemName] === undefined) {
-              return;
-            }
-
-            if (handleBackspace(editor, itemName, wrapperNames)) {
-              handled = true;
-            }
-          });
-
-          return handled;
-        },
+        Backspace: onBackspace,
+        "Mod-Backspace": onBackspace,
+        "Shift-Backspace": onBackspace,
+        Delete: onDelete,
+        "Mod-Delete": onDelete,
+        ...((isMacOS() || isiOS()) && {
+          "Ctrl-h": onBackspace,
+          "Alt-Backspace": onBackspace,
+          "Ctrl-d": onDelete,
+          "Ctrl-Alt-Backspace": onDelete,
+          "Alt-Delete": onDelete,
+          "Alt-d": onDelete,
+        }),
       };
     },
   });
