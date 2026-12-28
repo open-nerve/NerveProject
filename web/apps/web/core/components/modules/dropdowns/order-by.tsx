@@ -54,7 +54,8 @@ export function ModuleOrderByDropdown({ value, onChange }: Props) {
           ) : (
             <SortAscendingOutline className="size-3" aria-hidden="true" />
           )}
-          {label}
+          {/* in a narrow header its icon alone; its name says the order all the same */}
+          <span className="hidden @2xl:inline">{label}</span>
           <ChevronDownOutline className="size-3" aria-hidden="true" />
         </span>
       }

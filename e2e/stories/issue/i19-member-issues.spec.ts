@@ -449,7 +449,8 @@ test("I19 (page): view and target navigation end the old display panel and late 
 });
 
 // The member's name, as long as it is, is cut short in the page's crumb: the header keeps the list's display clear of the
-// member's card beside it, and, on a phone, the button that opens the card in the page.
+// member's card beside it, and, on a phone, the button that opens the card in the page. Where the card leaves the page
+// little room, its tabs take a second line.
 test("I19 (page): the header of a member's work items has its controls in sight, the member's name long", async ({
   api,
   signedInPage,
@@ -461,6 +462,7 @@ test("I19 (page): the header of a member's work items has its controls in sight,
   const crumb = page.getByText(`${LONG_NAME} Work`, { exact: true });
   await expectInSight(page, path, crumb, displayButton(page), [1280, 900]);
   await expectInSight(page, path, crumb, page.getByRole("button", { name: "Toggle details", exact: true }), [480, 390]);
+  await expectInSight(page, path, page.getByRole("link", { name: "Subscribed", exact: true }), undefined, [1280, 768]);
 });
 
 // A label selected from a visible detail remains a real restriction after a cold profile reload, its option still
