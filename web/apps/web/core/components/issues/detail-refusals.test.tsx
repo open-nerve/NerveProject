@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";

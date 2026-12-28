@@ -8,7 +8,8 @@ import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
-import { acme, detailOf, loadProjectList, writesTab } from "@/store/issue/intake/fake-intake";
+import { acme, detailOf } from "@/store/issue/intake/fake-intake";
+import { loadProjectList, writesTab } from "@/store/issue/intake/fake-intake-tab";
 import { IntakeDuplicateOf } from "./duplicate-of";
 
 // The work item a work item of a project's intake duplicates (P5a spec 2.5, 2.9, R17; re-94 m3): read once, by the

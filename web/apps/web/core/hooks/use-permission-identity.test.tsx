@@ -4,7 +4,7 @@ import { act } from "react";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { usePermissionIdentity } from "./use-permission-identity";

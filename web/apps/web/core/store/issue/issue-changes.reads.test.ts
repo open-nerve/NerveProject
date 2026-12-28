@@ -3,7 +3,8 @@
 // answer is shared by, and what an answer that comes late may still change (R31).
 import { expect, it, vi } from "vitest";
 import { toJS } from "mobx";
-import { issueDetailOf, issueLinkOf, issueOf, issuePageOf, requestedIssue, wholeView } from "./fake-issues";
+import { issueDetailOf, issueLinkOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { wholeView } from "./fake-issue-tab";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";

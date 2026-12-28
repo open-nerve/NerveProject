@@ -8,7 +8,8 @@ import type { IssueChange } from "@nerve/types";
 import { isUnanswered, NotMadeError, problemCode } from "@/lib/api-error";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab } from "./fake-issues";
+import { issueDetailOf } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 const BEFORE: Partial<IssueDetail> = {

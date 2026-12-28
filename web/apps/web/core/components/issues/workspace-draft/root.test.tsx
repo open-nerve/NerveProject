@@ -6,7 +6,8 @@ import { expect, it, vi } from "vitest";
 import { SWRConfig } from "swr";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { draftOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 
 import { WorkspaceDraftIssuesRoot } from "./root";
 

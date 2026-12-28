@@ -6,14 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import {
-  changedElsewhere,
-  deletedIssue,
-  issueDetailOf,
-  issueStoreTab,
-  listIssue,
-  requestedIssue,
-} from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListRefresh } from "./use-issue-list-refresh";

@@ -8,7 +8,8 @@ import { json, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { IssueRootStore } from "../root.store";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import type { IssueListBinding } from "./issue-list-binding";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

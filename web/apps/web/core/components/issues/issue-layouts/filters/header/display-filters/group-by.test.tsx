@@ -12,7 +12,7 @@ import type { Project } from "@nerve/api-client";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, TIssueGroupByOptions } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { FilterGroupBy } from "./group-by";
 import { FilterSubGroupBy } from "./sub-group-by";

@@ -15,7 +15,6 @@ import {
   countsPath,
   detailOf,
   intakeIssueOf,
-  intakeTab,
   listPath,
   loadCounts,
   loadList,
@@ -23,6 +22,7 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 

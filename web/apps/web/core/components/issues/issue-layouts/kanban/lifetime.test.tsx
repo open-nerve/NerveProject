@@ -7,7 +7,7 @@ import { CustomMenu } from "@nerve/ui";
 import { restoreIssuePeekFocus } from "../../peek-overview/selection";
 import { draw, host } from "@/lib/fake-dom";
 import { dragBy } from "@/lib/fake-drag";
-import { deletedIssue } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { cardOf } from "../fake-issue-drag";
 
 it.each(["Enter", " "])(

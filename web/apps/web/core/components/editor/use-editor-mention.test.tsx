@@ -7,7 +7,7 @@ import { draw, takeDown } from "@/lib/fake-dom";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import type { WorkspaceMember } from "@nerve/api-client";
 import { useEditorMention } from "./use-editor-mention";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";

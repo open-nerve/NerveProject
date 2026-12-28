@@ -5,7 +5,8 @@ import { act } from "react";
 import { expect, it } from "vitest";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { changedElsewhere, listIssue } from "@/store/issue/fake-issues";
+import { listIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere } from "@/store/issue/fake-issue-tab";
 import { labelOf } from "@/store/project/fake-projects";
 import { host } from "@/lib/fake-dom";
 

@@ -12,7 +12,8 @@ import { IssuePeekOverview } from "@/components/issues/peek-overview/root";
 import type { IssueView } from "@/components/issues/peek-overview/view";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 
 // A work item's preview records no visit (M7/P7 spec 2.8, R11): the shared peek, its host and its own read real, the
 // session's stores real over a fake nerve; its view a stand-in that shows what the read gave. Once the peek shows the

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, vi } from "vitest";
-import { issueDetailOf, issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 import { json } from "@/lib/auth/fake-nerve";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 

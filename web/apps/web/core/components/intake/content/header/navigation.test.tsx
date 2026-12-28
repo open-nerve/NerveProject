@@ -4,7 +4,8 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { acme, intakeIssueOf, intakeTab, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { IntakePageStateProvider } from "../../page-state";
 import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 

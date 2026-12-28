@@ -3,7 +3,7 @@
 import React, { StrictMode, useLayoutEffect } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { draw, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { usePermissionScope } from "./use-permission-scope";
 

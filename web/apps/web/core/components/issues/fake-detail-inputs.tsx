@@ -6,7 +6,8 @@
 
 import type { ReactNode } from "react";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssueDetailInputState } from "@/hooks/issue-detail/detail-input-state";
 
 /** The keeping of one mounted detail of issueID; another owner has another. */

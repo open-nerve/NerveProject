@@ -16,7 +16,7 @@ import { until } from "@/lib/auth/fake-time";
 import type { PlanningDomain } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import type { SessionFetchName } from "@/lib/use-session-swr";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";

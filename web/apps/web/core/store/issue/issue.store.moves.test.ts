@@ -2,7 +2,8 @@
 // A work item whose place in its lists is inferred, or changed by someone else: which groups are read again, how often,
 // and what the lists say until then.
 import { expect, it, vi } from "vitest";
-import { issueDetailOf, issueOf, issuePageOf, requestedIssue, wholeView } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { wholeView } from "./fake-issue-tab";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";

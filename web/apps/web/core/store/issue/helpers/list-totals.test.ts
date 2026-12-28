@@ -8,7 +8,8 @@ import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "../fake-issues";
+import { changedElsewhere, issueStoreTab, wholeView } from "../fake-issue-tab";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;

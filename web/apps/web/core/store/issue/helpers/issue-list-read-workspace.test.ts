@@ -10,7 +10,8 @@ import type { Role } from "@/lib/permissions";
 import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { IssueListBinding } from "./issue-list-binding";
 import { allowsRole, type IssueListScope } from "./issue-list-read";
 

@@ -12,7 +12,8 @@ import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fa
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueDetailOf, issueStoreTab, updatedBy } from "@/store/issue/fake-issues";
+import { issueDetailOf, updatedBy } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { IssueDetailHost } from "../../detail-host";

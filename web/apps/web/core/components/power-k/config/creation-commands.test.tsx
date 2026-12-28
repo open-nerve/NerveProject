@@ -7,7 +7,7 @@ import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { usePowerKCreationCommands } from "./creation-commands";

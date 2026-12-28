@@ -86,7 +86,7 @@ export async function dragBy(pressed: Element) {
 
 /** Whether the pointer may drag any of these, each taken and let go of: by itself, all the page has. */
 export async function isAnyDragged(elements: Iterable<Element> = document.querySelectorAll('[draggable="true"]')) {
-  for (const element of [...elements]) {
+  for (const element of elements) {
     // oxlint-disable-next-line no-await-in-loop -- one pointer, from one to the next
     const drag = await dragBy(element);
     // oxlint-disable-next-line no-await-in-loop -- as above

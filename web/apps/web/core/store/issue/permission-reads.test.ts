@@ -4,7 +4,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueStoreTab } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 
 const dispose: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());

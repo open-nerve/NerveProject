@@ -9,7 +9,8 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
-import { issueStoreTab, requestedIssue } from "../fake-issues";
+import { requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {

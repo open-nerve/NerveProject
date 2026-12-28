@@ -9,7 +9,7 @@ import type { Project } from "@nerve/api-client";
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType, type IIssueDisplayProperties, type TListPageType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects } from "@/store/project/fake-projects";
 import { FilterDisplayProperties } from "./display-properties";
 

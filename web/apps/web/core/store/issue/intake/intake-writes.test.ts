@@ -18,16 +18,14 @@ import {
   countsOf,
   countsPath,
   detailOf,
-  holdDetail,
   intakeIssueOf,
   loadCounts,
   loadList,
-  loadProjectList,
   open,
   pageOf,
   shownList,
-  writesTab,
 } from "@/store/issue/intake/fake-intake";
+import { holdDetail, loadProjectList, writesTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 

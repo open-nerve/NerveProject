@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
 import { MemberDropdown } from "./dropdown";

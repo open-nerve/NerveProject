@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { configure } from "mobx";
-import { issueStoreTab, issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { until, track } from "@/lib/auth/fake-time";

@@ -9,7 +9,8 @@ import { EIssueFilterType } from "@nerve/constants";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { workspaceViewOf } from "@/store/views/fake-views";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { workspacePageId, workspacePageWords } from "@/lib/views/page-id";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

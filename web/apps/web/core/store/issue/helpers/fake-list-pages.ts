@@ -5,7 +5,8 @@ import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { issueDetailOf, listIssue, requestedIssue } from "../fake-issues";
+import { changedElsewhere, issueStoreTab } from "../fake-issue-tab";
 import { IssueListBinding } from "./issue-list-binding";
 
 // A project's list of work items and nerve's (FakeIssueLists), for the tests of its pages: the list's requests are

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueChange, SetChange } from "@nerve/types";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { gate } from "@/lib/auth/fake-browser";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { IssuePlanningProperties } from "./planning-properties";
 
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

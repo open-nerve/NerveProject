@@ -3,7 +3,8 @@
 import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
+import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";

@@ -2,7 +2,8 @@
 import type { Issue } from "@nerve/api-client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { runInAction } from "mobx";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";

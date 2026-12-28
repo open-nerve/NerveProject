@@ -6,7 +6,8 @@ import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { deletedIssue, listIssue, wholeView } from "../fake-issues";
+import { listIssue } from "../fake-issues";
+import { deletedIssue, wholeView } from "../fake-issue-tab";
 import {
   tab,
   nerve,

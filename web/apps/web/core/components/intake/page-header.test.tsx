@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { acme, intakeTab } from "@/store/issue/intake/fake-intake";
+import { acme } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageHeader } from "./page-header";
 

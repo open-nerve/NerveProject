@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, deletedIssue, issueDetailOf, listIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, listIssue } from "../fake-issues";
+import { changedElsewhere, deletedIssue, wholeView } from "../fake-issue-tab";
 import {
   tab,
   nerve,

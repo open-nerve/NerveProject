@@ -9,7 +9,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { WorkspaceDraftIssuesRoot } from "./root";
 

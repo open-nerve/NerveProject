@@ -3,7 +3,8 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
+import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import {
   issueSelectionTab,

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { issueOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueOf, issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

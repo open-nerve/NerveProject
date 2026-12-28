@@ -9,7 +9,8 @@ import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 /** The page's module, another module, and an archived module of the project. */
 const MA = "019a0000-0000-7000-8000-0000000000d1";

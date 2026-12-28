@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // Which answer about a work item the stores keep, and what a deletion takes with it.
 import { expect, it } from "vitest";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue, wholeView } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab, wholeView } from "./fake-issue-tab";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";

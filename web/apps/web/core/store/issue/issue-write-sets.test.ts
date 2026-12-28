@@ -7,8 +7,10 @@ import type { IssueChange, SetChange } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { inTurn } from "@/store/fake-queue";
-import { issueDetailOf, issueStoreTab } from "./fake-issues";
-import { acme, detailOf, holdDetail, writesTab } from "./intake/fake-intake";
+import { issueDetailOf } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
+import { acme, detailOf } from "./intake/fake-intake";
+import { holdDetail, writesTab } from "./intake/fake-intake-tab";
 
 const SETS = [
   ["labels", "label"],

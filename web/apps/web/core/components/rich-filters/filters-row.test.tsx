@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { FiltersRow } from "./filters-row";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

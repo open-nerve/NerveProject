@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueDetailOf, issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { wholeView } from "../fake-issue-tab";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];

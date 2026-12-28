@@ -14,7 +14,8 @@ import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadLabels, loadStates } from "@/store/fake-project-lists";
 import { sent } from "@/store/fake-queue";
-import { issueDetailOf, issueStoreTab, listIssue, wholeView } from "@/store/issue/fake-issues";
+import { issueDetailOf, listIssue } from "@/store/issue/fake-issues";
+import { issueStoreTab, wholeView } from "@/store/issue/fake-issue-tab";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { labelOf, loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { getIssueBlockId } from "./utils";
@@ -206,9 +207,13 @@ it.each([
   expect(host.querySelectorAll('[data-issue-id="y"]')).toHaveLength(shown);
   const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
   expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([]);
-  for (const key of ["u-Ann", "u-Gil"]) {
-    const place = document.getElementById(getIssueBlockId("y", key, lane));
-    expect((await groupAt(key, lane)).contains(place), `y's place in ${key}`).toBe(true);
+  const [ann, gil] = [await groupAt("u-Ann", lane), await groupAt("u-Gil", lane)];
+  for (const [key, place] of [
+    ["u-Ann", ann],
+    ["u-Gil", gil],
+  ] as const) {
+    const row = document.getElementById(getIssueBlockId("y", key, lane));
+    expect(place.contains(row), `y's place in ${key}`).toBe(true);
     expect(place!.parentElement!.closest('[id^="issue_"]'), "under no other work item").toBeNull();
   }
 });

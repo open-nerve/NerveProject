@@ -9,7 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CyclePreferences, Issue } from "@nerve/api-client";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueOf, issuePageOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";

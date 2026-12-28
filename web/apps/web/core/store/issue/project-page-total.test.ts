@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import { issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {

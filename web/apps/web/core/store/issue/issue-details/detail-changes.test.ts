@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, requestedIssue } from "../fake-issues";
+import { issueStoreTab, wholeView } from "../fake-issue-tab";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

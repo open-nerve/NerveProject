@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 
-import { issueOf, issueStoreTab } from "./fake-issues";
+import { issueOf } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

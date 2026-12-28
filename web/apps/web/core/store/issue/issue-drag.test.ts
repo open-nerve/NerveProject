@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueChange } from "@nerve/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueDetailOf, issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, requestedIssue } from "./fake-issues";
+import { issueStoreTab } from "./fake-issue-tab";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
 import { SessionChangedError } from "@/lib/auth/token-manager";

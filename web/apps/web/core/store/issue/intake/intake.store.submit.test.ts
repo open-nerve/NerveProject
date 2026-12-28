@@ -19,11 +19,10 @@ import {
   listPath,
   loadCounts,
   loadList,
-  loadProjectList,
   open,
   pageOf,
-  writesTab,
 } from "@/store/issue/intake/fake-intake";
+import { loadProjectList, writesTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IntakeFilters } from "@/lib/intake/filters";
 
 // The submission of a work item to a project's intake (P5a spec 2.3, R8, R30). It is no creation of a project's work

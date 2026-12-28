@@ -7,7 +7,8 @@ import { track, until } from "@/lib/auth/fake-time";
 import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { FakeIssueLists } from "./fake-issue-lists";
 import { IssueListBinding } from "./helpers/issue-list-binding";
-import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "./fake-issues";
+import { issueDetailOf, issueOf } from "./fake-issues";
+import { deletedIssue, issueStoreTab, wholeView } from "./fake-issue-tab";
 
 const X = "/api/v0/issues/x";
 const EARLIER = "2026-10-27T00:00:00Z";

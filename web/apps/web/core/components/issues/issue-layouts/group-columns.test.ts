@@ -21,7 +21,7 @@ import {
 } from "@/store/project/fake-projects";
 import { loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { getGroupByColumns } from "./group-columns";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

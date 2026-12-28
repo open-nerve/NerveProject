@@ -10,9 +10,9 @@ import {
   issueDetailOf,
   issueLinkOf,
   issueReactionOf,
-  issueStoreTab,
   requestedIssue,
 } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const kinds = ["core", "link", "comment", "commentReaction", "issueReaction", "relation", "subIssues"] as const;
 type Kind = (typeof kinds)[number];

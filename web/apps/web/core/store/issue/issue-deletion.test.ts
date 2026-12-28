@@ -13,7 +13,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { stateOf } from "@/store/project/fake-projects";
 import { seedAccount } from "@/store/user/fake-account";
 import {
-  deletedIssue,
   descriptionVersionOf,
   draftOf,
   issueActivityOf,
@@ -23,10 +22,9 @@ import {
   issueOf,
   issuePageOf,
   issueReactionOf,
-  issueStoreTab,
   requestedIssue,
-  wholeView,
 } from "./fake-issues";
+import { deletedIssue, issueStoreTab, wholeView } from "./fake-issue-tab";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

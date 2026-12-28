@@ -6,7 +6,8 @@ import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { labelOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issueDetailOf, issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { wholeView } from "../fake-issue-tab";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];

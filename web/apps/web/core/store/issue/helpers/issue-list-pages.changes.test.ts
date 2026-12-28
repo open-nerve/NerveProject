@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { deletedIssue, issueDetailOf, listIssue, wholeView } from "../fake-issues";
+import { issueDetailOf, listIssue } from "../fake-issues";
+import { deletedIssue, wholeView } from "../fake-issue-tab";
 import { IssueListBinding } from "./issue-list-binding";
 import {
   tab,

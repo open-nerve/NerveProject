@@ -6,16 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
-import {
-  acme,
-  intakeIssueOf,
-  intakeTab,
-  listPath,
-  loadList,
-  open,
-  pageOf,
-  snoozedToo,
-} from "@/store/issue/intake/fake-intake";
+import { acme, intakeIssueOf, listPath, loadList, open, pageOf, snoozedToo } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { filterKey } from "@/lib/intake/filters";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 

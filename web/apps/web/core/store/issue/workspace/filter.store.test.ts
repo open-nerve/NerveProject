@@ -11,7 +11,8 @@ import { json } from "@/lib/auth/fake-nerve";
 import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import { track, until } from "@/lib/auth/fake-time";
 import { workspaceViewOf } from "@/store/views/fake-views";
-import { issueStoreTab, requestedIssue } from "../fake-issues";
+import { requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { workspacePageId } from "@/lib/views/page-id";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

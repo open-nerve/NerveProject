@@ -9,7 +9,8 @@ import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";
-import { issueDetailOf, issueStoreTab } from "../fake-issues";
+import { issueDetailOf } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 
 // The caller's subscriptions to work items (P4 spec 2.3, R13): never optimistic. A change goes through the work item's
 // queue, after the writes of it already out; whether nerve made it or refused it, the work item is read again in the

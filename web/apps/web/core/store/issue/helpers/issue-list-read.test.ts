@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
-import { issuePageOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { issueStoreTab } from "../fake-issue-tab";
 import { IssueListBinding } from "./issue-list-binding";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {

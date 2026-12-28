@@ -10,7 +10,8 @@ import type { DateFilterModal } from "@/components/core/filters/date-filter-moda
 import { press } from "@/components/workspace-notifications/sidebar/fake-header-menus";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { acme, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { acme, listPath, pageOf } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageStateProvider, useIntakePageState } from "../page-state";
 import { useIntakeList } from "../use-intake-list";

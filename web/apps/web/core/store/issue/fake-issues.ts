@@ -13,11 +13,9 @@ import type {
 } from "@nerve/api-client";
 import { expect } from "vitest";
 import type { Group } from "@/lib/issue-list/paged-groups";
-import { rowParts } from "@/lib/issue-list/paged-groups.counters";
-import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
+import { FakeNerve, type Endpoint } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { setAfter } from "@/lib/set-change";
-import type { IssueListBinding } from "./helpers/issue-list-binding";
 
 /** A complete service response fixture, never used to fill a production create request. */
 export const issueOf = (id: string, projectId = "A", workspaceId = "id-ws"): Issue => ({
@@ -166,59 +164,6 @@ export const listGroup = (
   cursorBoundary: { id: "edge", key: edge },
   stale: false,
 });
-
-/** Real session stores and directory responses shared by issue HTTP behavior tests. */
-export async function issueStoreTab() {
-  const [{ RootStore }, { FakeNerve }, { workspaceOf, loadWorkspaces }, { projectOf, loadProjects }, { runInAction }] =
-    await Promise.all([
-      import("@/store/root.store"),
-      import("@/lib/auth/fake-nerve"),
-      import("@/store/workspace/fake-workspaces"),
-      import("@/store/project/fake-projects"),
-      import("mobx"),
-    ]);
-  const nerve = new FakeNerve();
-  const api = nerve.client();
-  const app = new RootStore(api);
-  const workspace = workspaceOf("ws");
-  const project = projectOf("A", workspace.id, { id: "A" });
-  runInAction(() => {
-    app.router.setQuery({ workspaceSlug: workspace.slug, projectId: project.id });
-  });
-  await loadWorkspaces(nerve, app.workspaceRoot, [workspace]);
-  await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
-  nerve.calls.length = 0;
-  return { app, nerve, api, workspace, project };
-}
-
-/**
- * Someone else has made the work item this, as a read of the tab's beside the lists' own tells it: those are to be read
- * again where that moved it.
- */
-export function changedElsewhere({ app }: Awaited<ReturnType<typeof issueStoreTab>>, issue: Issue): void {
-  app.issue.acceptListIssues([issue], app.issue.captureRead());
-}
-
-/** The list as a page has it that shows all of its groups or cells: what of it is due, and has it read. */
-export function wholeView(list: IssueListBinding) {
-  const visible = () => (list.value ? rowParts(list.value) : []);
-  return {
-    due: () => list.due(visible()),
-    refreshStale: () => list.refreshStale(visible()),
-    retryFailed: () => list.retryFailed(visible()),
-  };
-}
-
-/** nerve deletes the work item and this tab's stores confirm it; whatever else is out stays out. */
-export async function deletedIssue({ app, nerve }: Awaited<ReturnType<typeof issueStoreTab>>, id: string) {
-  const root = app.issue;
-  const sent = await requestedIssue(nerve, () => root.writes.deleteIssue(id, root.scope("ws", "A")), [
-    "DELETE",
-    `/api/v0/issues/${id}`,
-  ]);
-  sent.call.answer(new Response(null, { status: 204 }));
-  await sent.promise;
-}
 
 export function issueActivityOf(id: string, issueId = "x", projectId = "A"): IssueActivity {
   return {

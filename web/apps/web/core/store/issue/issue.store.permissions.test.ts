@@ -3,7 +3,8 @@
 // out meanwhile.
 import { expect, it, vi } from "vitest";
 import { autorun } from "mobx";
-import { issueDetailOf, issueOf, issuePageOf, requestedIssue, wholeView } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { wholeView } from "./fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects } from "@/store/project/fake-projects";

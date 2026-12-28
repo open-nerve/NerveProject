@@ -13,7 +13,6 @@ import {
   countsOf,
   countsPath,
   intakeIssueOf,
-  intakeTab,
   listPath,
   loadCounts,
   loadList,
@@ -21,6 +20,7 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
+import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 

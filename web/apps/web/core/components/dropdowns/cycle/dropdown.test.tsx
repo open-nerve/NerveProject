@@ -10,7 +10,7 @@ import { CYCLE_GROUP_COLORS } from "@nerve/propel/icons";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { cycleRequests, loadArchivedCycles, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { TButtonVariants } from "@/components/dropdowns/types";

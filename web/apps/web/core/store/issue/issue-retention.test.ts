@@ -6,15 +6,8 @@ import type { Issue } from "@nerve/api-client";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { stateOf } from "@/store/project/fake-projects";
-import {
-  deletedIssue,
-  issueCommentOf,
-  issueDetailOf,
-  issueOf,
-  issuePageOf,
-  issueStoreTab,
-  requestedIssue,
-} from "./fake-issues";
+import { issueCommentOf, issueDetailOf, issueOf, issuePageOf, requestedIssue } from "./fake-issues";
+import { deletedIssue, issueStoreTab } from "./fake-issue-tab";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;

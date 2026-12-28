@@ -7,7 +7,7 @@ import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { membershipOf } from "@/store/member/workspace/fake-members";

@@ -10,7 +10,7 @@ import type { Module, Project } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueStoreTab } from "@/store/issue/fake-issues";
+import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import {
   loadArchivedModules,
   loadModule,
