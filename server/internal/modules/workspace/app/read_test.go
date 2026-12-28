@@ -20,7 +20,8 @@ import (
 func TestListWorkspacesIsTheCallersList(t *testing.T) {
 	log := &callLog{}
 	aliceList := []domain.Workspace{acme, beta}
-	store := &fakeWorkspaces{log: log, lists: map[uuid.UUID][]domain.Workspace{alice.ID: aliceList, bob.ID: {beta}}}
+	store := newFakeWorkspaces(log)
+	store.lists = map[uuid.UUID][]domain.Workspace{alice.ID: aliceList, bob.ID: {beta}}
 	uc := listWorkspaces(store)
 	for user, want := range map[app.AccountState][]domain.Workspace{alice: aliceList, bob: {beta}, carol: nil} {
 		t.Run(user.Email, func(t *testing.T) {
@@ -50,7 +51,7 @@ func TestListWorkspacesIsTheCallersList(t *testing.T) {
 // carries the caller's role from the grant. Two callers, two workspaces.
 func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 	log := &callLog{}
-	store := &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}}
+	store := newFakeWorkspaces(log, acme, beta)
 	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 		{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleGuest},
 		{alice.ID, beta.ID}: {WorkspaceRole: shared.RoleAdmin},
@@ -93,7 +94,8 @@ func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 func TestGetWorkspaceNotFound(t *testing.T) {
 	log := &callLog{}
 	failure := errors.New("connection reset")
-	store := &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}, slugErrs: map[string]error{"gamma": failure}}
+	store := newFakeWorkspaces(log, acme, beta)
+	store.slugErrs = map[string]error{"gamma": failure}
 	auth := &sharedtest.Authorizer{Log: &log.calls, Errs: map[sharedtest.Who]error{
 		{bob.ID, beta.ID}:   shared.Forbidden(),
 		{carol.ID, beta.ID}: failure,
@@ -127,7 +129,7 @@ func TestGetWorkspaceNotFound(t *testing.T) {
 // refuses on its own, whoever calls it.
 func TestGetWorkspaceWithoutACaller(t *testing.T) {
 	log := &callLog{}
-	uc := getWorkspace(&fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme}}, &sharedtest.Authorizer{Log: &log.calls})
+	uc := getWorkspace(newFakeWorkspaces(log, acme), &sharedtest.Authorizer{Log: &log.calls})
 	if _, err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(log.calls) != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and no call", err, log.calls)
 	}
@@ -139,7 +141,9 @@ func TestGetWorkspaceWithoutACaller(t *testing.T) {
 func TestCheckSlug(t *testing.T) {
 	log := &callLog{}
 	failure := errors.New("connection reset")
-	uc := app.NewCheckSlug(&fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme}, slugErrs: map[string]error{"gamma": failure}})
+	store := newFakeWorkspaces(log, acme)
+	store.slugErrs = map[string]error{"gamma": failure}
+	uc := app.NewCheckSlug(store)
 	tests := []struct {
 		slug   string
 		want   domain.SlugReason

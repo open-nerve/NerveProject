@@ -10,10 +10,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 )
 
-// prefsKey is one (workspace, user) pair of fakeWorkspaces' preferences.
+// fakePreferences is the display settings' repository.
+type fakePreferences struct {
+	log      *callLog
+	prefs    map[prefsKey]domain.Preferences
+	prefIDs  map[prefsKey]uuid.UUID // the id each row UpsertPreferences inserted took
+	prefsErr error
+	upserts  []app.PreferencesRow
+}
+
+// prefsKey is one (workspace, user) pair.
 type prefsKey struct{ workspace, user uuid.UUID }
 
-func (f *fakeWorkspaces) Preferences(ctx context.Context, workspaceID, userID uuid.UUID) (domain.Preferences, bool, error) {
+func (f *fakePreferences) Preferences(ctx context.Context, workspaceID, userID uuid.UUID) (domain.Preferences, bool, error) {
 	f.log.add(ctx, "Preferences %s %s", workspaceID, userID)
 	if f.prefsErr != nil {
 		return domain.Preferences{}, false, fmt.Errorf("read workspace preferences: %w", f.prefsErr)
@@ -25,7 +34,7 @@ func (f *fakeWorkspaces) Preferences(ctx context.Context, workspaceID, userID uu
 // UpsertPreferences logs the row without its id, which the use case makes
 // anew each time; upserts keeps it whole. A row it inserts takes r's id and
 // keeps it through later changes, as the store's does (prefIDs).
-func (f *fakeWorkspaces) UpsertPreferences(ctx context.Context, r app.PreferencesRow) (domain.Preferences, error) {
+func (f *fakePreferences) UpsertPreferences(ctx context.Context, r app.PreferencesRow) (domain.Preferences, error) {
 	var limit *string
 	if r.Patch.NavigationProjectLimit != nil {
 		limit = ptr(fmt.Sprint(*r.Patch.NavigationProjectLimit))

@@ -39,12 +39,13 @@ var lockedInvitations, lockedProjects = []uuid.UUID{uuid.NewV7(), uuid.NewV7()},
 
 func newDelete() (*app.DeleteWorkspace, *deleteFixture) {
 	log := &callLog{}
-	f := &deleteFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
-		invitations: lockedInvitations}, projects: &fakeProjects{log: log, locked: lockedProjects},
+	f := &deleteFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: newFakeWorkspaces(log, acme, beta),
+		projects: &fakeProjects{log: log, locked: lockedProjects},
 		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
 		}}, logs: &strings.Builder{}}
+	f.workspaces.pending = lockedInvitations
 	return app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: f.workspaces, Projects: f.projects, Auth: f.auth, Tx: f.tx, Clock: ticking{clocktest.At(now)}, Events: f, Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
 }
 

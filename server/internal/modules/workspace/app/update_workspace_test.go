@@ -25,7 +25,7 @@ type updateFixture struct {
 
 func newUpdate() (*app.UpdateWorkspace, *updateFixture) {
 	log := &callLog{}
-	f := &updateFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}},
+	f := &updateFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: newFakeWorkspaces(log, acme, beta),
 		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
