@@ -20,7 +20,8 @@ import {
 
 void polyfills;
 
-// The session of the tab, before the root layout is loaded, whose stores are that session's (store-provider.tsx).
+// The session of the tab, before app/layout.tsx is loaded, whose stores are that session's (store-provider.tsx). Neither
+// this file nor root.tsx, which runs before it, may bring the stores' provider in: it makes the first of them at once.
 startTabSession();
 
 // Production-only: in dev these errors come from the dev server itself (restarts,

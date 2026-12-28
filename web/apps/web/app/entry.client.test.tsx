@@ -5,8 +5,8 @@ import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { accountOf } from "@/store/member/fake-users";
 
-// How the app starts (v0 design 7.7): its entry, then the root layout, which React Router loads after it and which holds
-// the stores. The session is decided once, before the stores exist, so that the first RootStore is of that session and
+// How the app starts (v0 design 7.7): the root route's file, its entry, then app/layout.tsx, which React Router loads after
+// them and which holds the stores (store-provider.tsx). The session is decided once, before the stores exist, so that the first RootStore is of that session and
 // stays. The entry, the token manager, its clients, the browser's storage and the stores are real; nerve is a fake behind
 // fetch, and React Router's own start, which would read the server's page, is left out.
 
@@ -39,10 +39,20 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-/** The app starts: its entry runs, then the root layout's file, whose stores are there from then on. */
+/** Whether a RootStore's file has been loaded, as the stores' provider does, which makes the first at once. */
+let loaded: boolean;
+/** The app starts: the root route's file and the entry run, then what the layout loads, whose stores are there from then on. */
 async function start() {
+  loaded = false;
+  vi.doMock("@/store/root.store", async (original) => {
+    loaded = true;
+    return original();
+  });
+  await import("./root");
   await import("./entry.client");
+  expect(loaded, "the stores come with the layout, after the entry has decided the session").toBe(false);
   const { snapshot, subscribe } = await import("@/hooks/store/store-provider");
+  expect(loaded).toBe(true);
   const stores = [snapshot()];
   subscribe(() => stores.push(snapshot()));
   return { stores, tokenManager: (await import("@/lib/auth/api-client")).tokenManager };
